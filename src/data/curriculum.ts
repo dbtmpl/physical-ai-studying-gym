@@ -32,7 +32,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     isStartHere: true,
     estimatedMinutes: 7,
     coreInsight:
-      "Explicit time steps leak mass and divergence unless a pressure projection or flux telescope restores conservation."
+      "Real incompressible water never creates or destroys volume, yet unprojected simulation steps leak divergence until Leray pressure projection restores conservation."
   },
   {
     slug: "pde-archetypes-greens-solvers",

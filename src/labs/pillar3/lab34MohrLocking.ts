@@ -446,7 +446,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-3-q4-locking",
       kicker: "Finite-Element Meshes",
       title: "Why Standard Q4 Elements Freeze Like Concrete",
-      body: "To predict deflection across a full beam, engineers chop it into 4-node quadrilateral finite elements (Q4) sampled at 2x2 internal Gauss points. In slender beams (high length-to-thickness ratio L/t) or near-incompressible materials like rubber (Poisson's ratio ν approaching 0.5), forcing all four corner sample points to obey zero parasitic shear and zero volume change over-constrains every cell. The red mesh locks almost flat instead of bending along the dashed exact Timoshenko curve.",
+      body: "A real slender beam or rubber block bends freely along the dashed exact Timoshenko curve. To compute deflection on a computer, engineers chop it into 4-node quadrilateral finite elements (Q4) sampled at 2x2 Gauss points. In slender beams or near-incompressible rubber (`ν` near `0.5`), parasitic shear and volume checks over-constrain each cell: the frozen red beam (< 3% deflection) is a **purely numerical Q4 finite-element locking artifact** that dangerously underpredicts real structural bending unless cured with SRI / B-bar.",
       callout: "Over-constrained 2x2 Gauss points invent fake shear and bulk stiffness, freezing deflection to a few percent of truth.",
       presetPatch: {
         mode: "locking",

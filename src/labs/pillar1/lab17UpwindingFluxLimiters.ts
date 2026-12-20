@@ -429,7 +429,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       id: "intro-1-advection",
       kicker: "Shock-Capturing Numerics",
       title: "The Sharp-Front Dilemma: Ripples vs Smearing",
-      body: "Imagine a sharp step wave (like a burst of smoke or a shock front) gliding steadily right at speed a. Solving u_t + a u_x = 0 on 120 discrete cells faces a stubborn tradeoff: symmetric Central differencing explodes into wild red wiggles (Gibbs dispersion), while safe 1st-order Upwind smears crisp square edges into blurry ramps. Nonlinear MUSCL-TVD schemes combine the best of both, keeping the solid blue curve locked sharply onto the dashed exact wave.",
+      body: "A real physical shock or smoke front (dashed black curve) moves sharply right at speed `a` without inventing fake ripples. Solving `u_t + a u_x = 0` on 120 grid cells exposes **purely numerical artifacts**: symmetric Central differencing explodes into red Gibbs dispersion wiggles (which in real CFD can create negative pressure/density!), while safe 1st-order Upwind smears crisp edges into blurry ramps. Nonlinear MUSCL-TVD blends both to stay locked sharply onto truth.",
       callout: "Compare solid numerical waves against the dashed exact shape: crisp corners with zero overshoots.",
       presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
       visibleLayers: ["wave"],

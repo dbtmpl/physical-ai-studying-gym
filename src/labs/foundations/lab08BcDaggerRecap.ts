@@ -737,7 +737,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Compare Exact CNF (red, full D-column Jacobian-vector products), Hutchinson 1-probe trace (orange, noisy randomized trace estimate), simulation-free CFM (green), and 1-NFE MeanFlow inference (blue). Scale Action/State Dim D and CNF ODE Steps upward until Exact CNF / CFM compute cost exceeds 200×.",
+      body: "On these horizontal log-scale FLOP comparison bars, compare Exact CNF (red, full D-column Jacobian-vector products), Hutchinson 1-probe trace (orange, noisy randomized trace estimate), simulation-free CFM (green), and 1-NFE MeanFlow inference (blue). Scale Action/State Dim D and CNF ODE Steps upward until Exact CNF / CFM compute cost exceeds 200×.",
       tryPrompt: "Increase Action/State Dim D and CNF ODE Steps until Exact CNF / CFM FLOP ratio exceeds 200×.",
       presetPatch: {
         viewMode: "corridor",
@@ -800,7 +800,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           camera: { scale: 1.04, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "Drag the red Obstacle vertically to change which branch is safer. Then tighten GRPO Clip ε ≤ 0.15 (narrowing the shaded purple band on the right so outlier probability ratios get clipped in red) or raise RECAP Adv Gate τ ≥ 0.30 (raising the quality bar so weak or risky rollouts fade gray while safe green branches stay).",
+      body: "On the left is the bimodal obstacle rollout arena; on the right is the GRPO probability-ratio clipping chart showing the purple `[1−ε, 1+ε]` fence. Drag the red Obstacle vertically to change which branch is safer, then tighten GRPO Clip ε ≤ 0.15 (clipping outlier ratios in red) or raise RECAP Adv Gate τ ≥ 0.30 (raising the quality bar so weak or risky rollouts fade gray while safe green branches stay).",
       tryPrompt: "Drag the red Obstacle vertically, then tighten GRPO Clip ε ≤ 0.15 or raise RECAP Adv Gate τ ≥ 0.30.",
       presetPatch: {
         viewMode: "recap_grpo",

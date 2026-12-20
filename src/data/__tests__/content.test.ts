@@ -697,4 +697,28 @@ describe("Physical AI Studying Gym content integrity", () => {
       ).toBeGreaterThanOrEqual(3);
     }
   });
+
+  it("forbids leaked internal experiment/PR identifiers and misleading 'real mass leak' phrasing", () => {
+    const hits: string[] = [];
+    const badPatterns: { name: string; re: RegExp }[] = [
+      { name: "experiment ID", re: /\bE00[0-9]\b/ },
+      { name: "PR identifier", re: /\bPR\s*1[A-Z]\b/ },
+      { name: "misleading 'real mass leak'", re: /\breal mass leak\b/i }
+    ];
+
+    for (const lab of ALL_LABS) {
+      for (const { label, text } of collectLabTexts(lab)) {
+        for (const { name, re } of badPatterns) {
+          if (re.test(text)) {
+            hits.push(`${label} (${name})`);
+          }
+        }
+      }
+    }
+
+    expect(
+      hits,
+      `Found forbidden internal IDs or misleading phrases: ${hits.join(", ")}`
+    ).toEqual([]);
+  });
 });

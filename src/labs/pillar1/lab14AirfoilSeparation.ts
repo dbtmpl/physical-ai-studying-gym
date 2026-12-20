@@ -446,7 +446,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-1-lift",
       kicker: "Aerodynamics",
       title: "How Tilting and Camber Generate Wing Lift",
-      body: "Picture steady air flowing over a curved wing cross-section (NACA airfoil) of chord length c, where x/c runs from nose (0) to trailing edge (1). Tilting the nose up sets angle of attack α, while centerline curve sets camber m/c and thickness sets t/c. Air must leave the sharp trailing edge smoothly (the Kutta condition), creating net circulation Γ that speeds top air faster than bottom air. Lift coefficient Cl measures upward force, drag coefficient Cd (in drag counts, 1 ct = 0.0001) measures resistance, and L/D measures glide efficiency.",
+      body: "On screen, the top-left panel draws a curved wing cross-section (NACA airfoil, green = attached boundary layer, red = separated stall) above chordwise pressure and skin-friction plots, with a zoomed-in wall velocity profile on the right. Chord `x/c` runs from nose (0) to trailing edge (1). Tilting sets angle of attack `α`, camber `m/c`, and thickness `t/c`. The Kutta condition forces smooth trailing-edge exit, creating circulation `Γ` and lift `Cl`, against drag `Cd` (1 count = 0.0001) and glide ratio `L/D`.",
       callout: "Green shading hugs the wing when viscous air flows cleanly from nose to tail without peeling off.",
       presetPatch: {
         mode: "airfoil",

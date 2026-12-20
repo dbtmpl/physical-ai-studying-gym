@@ -482,7 +482,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-1-hook",
       kicker: "Edge Deployment",
       title: "Why Robot Brains Need an Onboard Reflex During Wi-Fi Blackouts",
-      body: "Running a 3-billion-parameter Vision-Language-Action model on an embedded Jetson GPU hits two physical walls: streaming weights from memory limits control speed, and garbage-collection pauses or 200 ms Wi-Fi dropouts freeze feedback loops. Splitting slow semantic planning from a deterministic 100 Hz onboard reflex (AsyncVLA) keeps balancing robots upright right through network blackouts.",
+      body: "This lab rotates through three views: a log-log Jetson Roofline chart (Steps 1 and 2), a 512-sample INT8 activation histogram with clip threshold `α` (Step 3), and a live 100 Hz balancing inverted pendulum crossing an amber Wi-Fi / GC blackout band (Step 4). Splitting slow semantic planning from a deterministic 100 Hz onboard reflex (AsyncVLA) keeps robots upright through wireless dropouts.",
       callout: "Split-compute AsyncVLA keeps local balance rock-solid even when high-level wireless guidance drops out.",
       presetPatch: {
         view: "control",

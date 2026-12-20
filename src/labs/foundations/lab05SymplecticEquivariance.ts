@@ -478,7 +478,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "intro-1-phase-space",
       kicker: "Classical Mechanics",
       title: "Tracking a Swinging Pendulum in Phase Space",
-      body: "Imagine watching a frictionless swinging pendulum over thousands of swings. Its full state at any instant takes two numbers: angle q (how far it leans) and momentum p (how fast it moves). Plotting p vertically against q horizontally creates phase space, where each point is one complete snapshot of motion and the faint gray ovals mark paths of constant total energy H (kinetic plus potential).",
+      body: "On the left is a physical frictionless swinging pendulum; on the right is its **phase space** map, plotting momentum `p` (speed) vertically against angle `q` (lean) horizontally. Each dot in phase space is one complete snapshot of motion, and the faint gray ovals mark closed constant-energy orbits `H` (kinetic plus potential) that a real frictionless pendulum traces forever.",
       callout: "One point (q, p) captures both position and speed; a closed gray oval means energy stays perfectly constant.",
       presetPatch: {
         hamiltonian: "pendulum",
@@ -498,7 +498,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "intro-2-liouville",
       kicker: "Area Conservation",
       title: "Why Standard Time Steppers Leak Energy",
-      body: "Suppose instead of tracking one pendulum, you start a tiny dashed box of slightly different nearby initial states (area A₀). Liouville's theorem states that exact frictionless physics can stretch or twist that box into a thin ribbon, yet its area never changes (A_T / A₀ = 1.0000). Forward Euler steps straight along the old tangent, so its red patch spirals outward and invents fake energy, whereas Störmer-Verlet splits each step into kick-drift-kick shears whose Jacobian determinant det J equals exactly 1.",
+      body: "Suppose instead of tracking one pendulum, you start a tiny dashed box of slightly different nearby initial states (area A₀). Liouville's theorem states that exact frictionless physics can stretch or twist that box into a thin ribbon, yet its area never changes (A_T / A₀ = 1.0000). Forward Euler's outward spiral (inventing fake energy) and Backward Euler's inward shrink (acting like fake friction) are **purely numerical time-stepping artifacts**; Störmer-Verlet splits each step into kick-drift-kick shears with Jacobian det J = 1 exactly.",
       callout: "A swelling red box reveals artificial energy growth; Störmer-Verlet locks area ratio A_T / A₀ at 1.0000.",
       presetPatch: {
         hamiltonian: "pendulum",

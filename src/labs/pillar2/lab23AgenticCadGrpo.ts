@@ -442,7 +442,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
       id: "intro-1-hook",
       kicker: "Physical AI Context",
       title: "Why AI CAD Agents Need Real Stress Tests",
-      body: "An L-bracket bolted to a left wall holds up a hanging weight at its far tip. Modern LLM agents can write parametric Python CAD code (using Boundary Representation, or B-Rep, kernels like OpenCASCADE) to propose five candidate brackets at once: o1 through o5. If you grade those designs only by how closely they match a reference shape's silhouette, the agent picks sleek, lightweight brackets that bend or snap in service.",
+      body: "On screen, a bolted L-bracket stress view sits above five candidate design cards (`o₁..o₅`) tracking safety factor `SF`, group advantage `A`, and sampling probability `π`. Modern LLM agents write parametric Python CAD code (using B-Rep kernels like OpenCASCADE) to propose all five brackets at once. If you grade those designs only by silhouette overlap against a reference shape, the agent picks sleek, lightweight brackets that bend or crack under real load.",
       callout: "Shape matching alone ignores internal forces: a part that looks right in 3D can still fail under its real load.",
       presetPatch: {
         rewardMode: "geometry",

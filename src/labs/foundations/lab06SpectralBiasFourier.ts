@@ -310,7 +310,7 @@ const Lab06Inspector: React.FC<LabInspectorProps<Lab06Sim>> = ({ sim, params }) 
             color: ringingTrap ? PALETTE.red : PALETTE.blue
           }
         },
-        ringingTrap ? "E003 Ringing!" : `RFF ${res.rff.testMse.toExponential(1)}`
+        ringingTrap ? "Jitter Ringing!" : `RFF ${res.rff.testMse.toExponential(1)}`
       )
     ),
     h(
@@ -385,7 +385,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
   title: "Spectral Bias, Fourier Features & Non-Uniqueness",
   shortTitle: "Spectral Bias & RFF",
   subtitle:
-    "Live 24-unit coordinate MLP (Plain ReLU NTK bias vs Random Fourier Features), CAD coordinate jitter ringing (E003), and 2-vane camber non-uniqueness without global geometry conditioning.",
+    "Live 24-unit coordinate MLP (Plain ReLU NTK bias vs Random Fourier Features), CAD coordinate jitter ringing, and 2-vane camber non-uniqueness without global geometry conditioning.",
   tags: ["ML Architecture", "Physics Theory", "Foundational"],
   previewKind: "spectral",
   controlsSummary: "Drag Probe x, RFF Scale σ & Vane Chord x_c · Tune CAD Jitter δ & Geo Conditioning",
@@ -396,7 +396,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-1-setup",
       kicker: "Problem Setup",
       title: "Fitting a Sharp Shock With a Coordinate Neural Network",
-      body: "Imagine teaching a small neural network to predict a 1D physical profile along a pipe of length x ∈ [0, 1]. The dashed black target curve stays nearly flat, jumps sharply at x = 0.38 (like a supersonic pressure shock or thin boundary layer), and then ripples smoothly (like a downstream wake). A coordinate MLP takes a single position number x and outputs a predicted height ŷ(x), trained with Adam gradient descent on N = 64 sample points.",
+      body: "On this graph, the horizontal axis `x ∈ [0, 1]` runs along a 1D shock tube and the vertical axis `y(x)` shows a physical profile such as pressure. The dashed black curve is the true flow: nearly flat, jumping sharply at `x = 0.38` (like a supersonic pressure shock or thin boundary layer), then rippling smoothly (a wake). The 64 gray dots are sample measurements, and a live browser-trained coordinate MLP learns to map each position `x` to predicted value `ŷ(x)` using Adam gradient descent.",
       callout: "Orange Plain ReLU learns the broad overall slope quickly, yet glides right across the sharp x = 0.38 shock.",
       presetPatch: {
         archView: "relu",
@@ -436,7 +436,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-3-rff-ringing",
       kicker: "Bandwidth Tradeoff",
       title: "Fourier Features vs the Jitter Ringing Trap",
-      body: "Random Fourier Features (RFF) cure spectral bias by mapping each position x onto sine and cosine waves scaled by bandwidth σ: [cos(2πσBx), sin(2πσBx)]. At moderate σ ≈ 5.5, the blue curve snaps crisply onto the shock. However, real engineering geometries from CAD (computer-aided design) contain slight sample noise or jitter δ shown as gray dots. Push σ too high under jitter and the curve wiggles wildly between dots (the E003 ringing trap), spiking Sobolev slope error ||∇e||.",
+      body: "Random Fourier Features (RFF) cure spectral bias by mapping each position `x` onto sine and cosine waves scaled by bandwidth `σ`: `[cos(2πσBx), sin(2πσBx)]`. At moderate `σ ≈ 5.5`, the blue curve snaps crisply onto the shock. However, real engineering geometries from CAD (computer-aided design) contain slight sample noise or jitter `δ` shown as gray dots. Push `σ` too high under jitter and the curve wiggles wildly between dots (**neural overfitting / Runge-Gibbs ringing**, never real physical pressure ripples!), spiking Sobolev slope error `||∇e||`.",
       callout: "Excessive σ fits noise between gray sample dots, causing clean test error and derivative error ||∇e|| to spike.",
       presetPatch: {
         archView: "both",
@@ -551,7 +551,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     },
     {
       id: "e003-ringing-trap",
-      label: "E003 High-σ + Jitter Ringing Trap",
+      label: "High-σ + Jitter Ringing Trap",
       description: "Over-tuned σ = 16 with CAD sample jitter δ = 0.07 overfits noise and spikes Sobolev gradient error.",
       params: {
         archView: "both",
@@ -677,9 +677,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     },
     {
       id: "jitter-ringing-trap",
-      title: "E003 Trap: High σ + CAD Sample Jitter",
-      body: "Step 2 proved higher Fourier bandwidth σ sharpens shocks, so why not crank σ to the maximum? Real engineering meshes exported from CAD (computer-aided design) carry small sample jitter δ, plotted here as gray training dots shifted slightly off the true curve. With overly high σ, the network wiggles wildly between adjacent dots (the E003 ringing trap): training MSE stays tiny while unseen Test MSE and Sobolev slope error ||∇e|| explode. Push σ ≥ 14 to see ringing firsthand.",
-      tryPrompt: "Push σ ≥ 14 under CAD Jitter δ ≥ 0.05 to trigger E003 ringing, then inspect the slope error.",
+      title: "Over-Tuned Bandwidth: High σ + CAD Sample Jitter",
+      body: "Step 2 proved higher Fourier bandwidth σ sharpens shocks, so why not crank σ to the maximum? Real engineering meshes exported from CAD (computer-aided design) carry small sample jitter δ, plotted here as gray training dots shifted slightly off the true curve. With overly high σ, the network wiggles wildly between adjacent dots (a purely neural overfitting / Runge-Gibbs ringing artifact, not real physical ripples): training MSE stays tiny while unseen Test MSE and Sobolev slope error ||∇e|| explode. Push σ ≥ 14 to see ringing firsthand.",
+      tryPrompt: "Push σ ≥ 14 under CAD Jitter δ ≥ 0.05 to trigger jitter ringing, then inspect the slope error.",
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -697,7 +697,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push σ ≥ 14 with CAD Jitter δ ≥ 0.05 to trigger E003 ringing (Test MSE > Train MSE).",
+        prompt: "Push σ ≥ 14 with CAD Jitter δ ≥ 0.05 to trigger jitter ringing (Test MSE > Train MSE).",
         check: (sim, params) => {
           const r = ensureResult(sim, params);
           return (
@@ -725,7 +725,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         explanation:
           "Excessive bandwidth lets the MLP interpolate sample jitter between training nodes, inflating Sobolev derivative residuals and clean test error even while training loss drops."
       },
-      takeaway: "Over-tuned Fourier bandwidth σ under CAD jitter causes E003 ringing, inflating derivative error between samples.",
+      takeaway: "Over-tuned Fourier bandwidth σ under CAD jitter causes overfitting ringing, inflating derivative error between samples.",
       whyExplanation:
         "Cranking Fourier bandwidth too high on noisy CAD coordinates let the network memorize point-to-point jitter, sending clean test error and spatial derivative error ||∇e|| soaring even when training loss looked tiny. Production PDE surrogates therefore pair moderate bandwidth or spectral mode truncation with Sobolev derivative regularization.",
       camera: { scale: 1.06, nx: 0.48, ny: 0.52 },
@@ -868,7 +868,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         "Training MSE drops very low while clean Test MSE rises above Train MSE and ||∇e|| spikes"
       ],
       correctIndex: 3,
-      hint: "Compare clean Test MSE against noisy Train MSE during the E003 ringing trap.",
+      hint: "Compare clean Test MSE against noisy Train MSE during the high-σ jitter ringing trap.",
       explanation:
         "Overfitting noise between jittered CAD samples drives training loss down while pushing unseen test error higher than training error (generalization gap reversal) and inflating slope error ||∇e||. Moderate σ captures true shocks without fitting sample noise.",
       presetPatch: {
@@ -1219,7 +1219,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         layout.botLeftFrame.h,
         "FFT Error Spectrum |ê_k| (k = 1..16)",
         ringing
-          ? `E003 Ringing! ||∇e||=${res.rff.sobolevGradErr.toFixed(1)}`
+          ? `Jitter Ringing! ||∇e||=${res.rff.sobolevGradErr.toFixed(1)}`
           : "NTK Spectral Bias (Orange) vs RFF Bandwidth (Blue)",
         ringing ? PALETTE.red : PALETTE.orange
       );

@@ -700,7 +700,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "delay-phase-margin",
       title: "Feedback Delay Instability: ωc τd ≥ φm",
-      body: "Step 1 tuned PID assuming instant position readings. Real hardware always suffers sensor, communication, or compute latency τ_d (measured in milliseconds). At the loop's crossover frequency ω_c (where open-loop gain crosses 1), the controller has a safety angle buffer called phase margin φ_m before feedback arrives inverted (−180°) and pushes in the same direction as the error. Delay steals ω_c τ_d radians from φ_m. Raise Feedback Delay τ_d past τ_crit in the right gauge until oscillation grows.",
+      body: "Step 1 tuned PID assuming instant position readings. On screen, the left panel shows the 2D thruster arena while the right semicircular arc is the **Phase Margin gauge**. Real hardware always suffers sensor, communication, or compute latency τ_d (ms). At crossover frequency ω_c (where open-loop gain crosses 1), phase margin φ_m is the safety angle buffer before feedback arrives inverted (−180°) and pushes with the error. Delay steals ω_c τ_d radians from φ_m; raise Feedback Delay τ_d past τ_crit until oscillation grows.",
       tryPrompt: "Increase Feedback Delay τd past τ_crit in the right gauge to push PID into oscillation.",
       presetPatch: {
         plantMode: "thruster2d",
@@ -785,7 +785,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           camera: { scale: 1.08, nx: 0.54, ny: 0.50 }
         }
       ],
-      body: "Switch Dynamics View from 2D Thruster to Cart-Pole DARE. The simulation solves a 4×4 discrete Riccati equation down to residual < 10⁻¹¹ and applies optimal force u = −K x to balance the upright pole while steering toward the green target line. Watch all four purple closed-loop eigenvalues inside the unit circle on the right, and tune State Weight Q to see how tighter error penalties pull the poles further inward toward faster decay.",
+      body: "Switch Dynamics View from 2D Thruster to Cart-Pole DARE: the left view switches to a side-view sliding cart balancing an upright pole, and the right circle is the complex unit disk `|λ| < 1`. The simulation solves a 4×4 discrete Riccati equation down to residual `< 10⁻¹¹` and applies optimal force `u = −K x`. Watch all four purple closed-loop eigenvalues stay inside the unit circle, and tune State Weight `Q` to pull them further inward for faster decay.",
       tryPrompt: "Switch Dynamics View to Cart-Pole DARE (and tune Q) to verify all four poles sit inside |λ| < 1.",
       presetPatch: {
         plantMode: "thruster2d",

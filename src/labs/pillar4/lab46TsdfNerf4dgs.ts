@@ -405,7 +405,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "tsdf-loss-antenna",
       title: "Try Not to Lose the Antenna",
-      body: "We open our scene-representation tour with Truncated Signed Distance Function (`TSDF`) voxel grids, the classic tool for robot collision mapping. Depth rays fuse distances into uniform cells, and Marching Squares traces the blue surface around the disk and orange antenna. Lower grid resolution to `16²` to watch Nyquist spatial aliasing erase the thin wire.",
+      body: "We open our scene-representation tour with Truncated Signed Distance Function (`TSDF`) voxel grids, the classic tool for robot collision mapping. Depth rays fuse distances into uniform cells, and Marching Squares traces the blue surface around the disk and thin orange antenna. The HUD badge `Ant. Contours` counts how many extracted surface segments capture that antenna: lowering resolution to `16²` causes Nyquist spatial aliasing to drop `Ant. Contours` to `0`, making the robot's collision map go blind to a real physical wire still sitting in front of it!",
       tryPrompt: "Lower **TSDF Grid Resolution** down to `16²` (and move **Depth Cam** if you like) until the thin antenna disappears.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleControls: ["tsdfRes"],

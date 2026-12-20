@@ -465,7 +465,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-hook",
       kicker: "State Estimation & SLAM",
       title: "How Robots Map Buildings Without Losing Track of Reality",
-      body: "Imagine walking around a dark square office building counting only your own paces. Tiny step-length and turning errors accumulate until your mental map fails to reconnect when you return to the front door. Simultaneous Localization and Mapping (SLAM) fixes that drift by fusing wheel odometry with landmark pings or closing full trajectory loops via sparse factor graphs.",
+      body: "On screen, the dashed corridor is the robot's **true physical path**, while the orange/green trajectory and `2σ` ellipses show the **onboard SLAM estimator's internal belief**. Tiny pacing and turning errors cause that internal map belief to drift until Simultaneous Localization and Mapping (SLAM) fuses landmark pings or closes loops via sparse factor graphs.",
       callout: "Watch iterative optimization pull a drifting orange wheel-odometry path back onto the dashed true corridor.",
       presetPatch: {
         mode: "graph",

@@ -174,7 +174,7 @@ const Lab19Inspector: React.FC<LabInspectorProps<FrontierOperatorsSim>> = ({
       React.createElement(
         "div",
         { style: { fontSize: "11px", color: PALETTE.sub, fontWeight: 600 } },
-        "E005 Near-Wall Jitter & Lipschitz-1 Bound"
+        "Near-Wall Jitter & Lipschitz-1 Bound"
       ),
       React.createElement(
         "svg",
@@ -260,7 +260,7 @@ const Lab19Inspector: React.FC<LabInspectorProps<FrontierOperatorsSim>> = ({
     React.createElement(
       "div",
       { style: { fontSize: "11px", color: PALETTE.sub, fontWeight: 600 } },
-      "Rotor37 E007 Permutation Drift (Pa)"
+      "Rotor37 Permutation Drift (Pa)"
     ),
     React.createElement(
       "svg",
@@ -426,7 +426,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "intro-4-tiebreak",
       kicker: "Exact Determinism",
       title: "Eliminating Equidistant Shuffle Bugs (_vec3_gt)",
-      body: "Structured turbine meshes (like NASA Rotor 37) place 12 or more neighbor nodes at the exact same radius r from a query point. When mesh vertices are reordered (shuffled), naive first-K stopping or distance-only heaps pick different tied neighbors, causing 29 to 199 Pa pressure drift! Defining a strict total order _vec3_gt that breaks distance ties lexicographically by (x, y, z) coordinates guarantees exactly 0.000 Pa permutation drift.",
+      body: "Structured turbine meshes (like NASA Rotor 37) place 12 or more neighbor nodes at the exact same radius r from a query point. When mesh vertices are reordered (shuffled), naive first-K stopping or distance-only heaps pick different tied neighbors, causing 29 to 199 Pa of pressure drift: a **purely software non-determinism artifact** (the physical rotor airflow did not change!). Defining a strict total order `_vec3_gt` that breaks distance ties lexicographically by `(x, y, z)` coordinates guarantees exactly 0.000 Pa permutation drift.",
       callout: "Green _vec3_gt arrows stay locked to the exact same neighbors across every vertex shuffle seed.",
       presetPatch: {
         mode: "tie_break",
@@ -556,7 +556,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     },
     {
       id: "globe-vs-sdfcad-e005",
-      label: "E005 CAD Jitter & Sobolev",
+      label: "CAD Jitter & Sobolev",
       description: "Singular 2D GLOBE dipole spikes vs Lipschitz-1 sdf_cad stability.",
       params: {
         mode: "cad_jitter",
@@ -570,7 +570,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     },
     {
       id: "rotor37-tiebreak-e007",
-      label: "PR 1B _vec3_gt Tie-Break",
+      label: "Coordinate _vec3_gt Tie-Break",
       description: "Eliminates permutation variance across equidistant stencil shells.",
       params: {
         mode: "tie_break",
@@ -749,7 +749,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     },
     {
       id: "vec3-gt-tiebreak",
-      title: "PR 1B: Deterministic _vec3_gt Neighbor Tie-Breaking",
+      title: "Deterministic Coordinate Neighbor Tie-Breaking",
       bridgePages: [
         {
           id: "bridge-jitter-to-tiebreak",
@@ -1544,7 +1544,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     }
 
     // ========================================================================
-    // MODE 3: PR 1B / E007 Neighbor-Gathering Tie-Break & Vertex-Shuffle Test
+    // MODE 3: Neighbor-Gathering Tie-Break & Vertex-Shuffle Test
     // ========================================================================
     const tie = runNeighborTieBreakExperiment(shuffleSeed, 6);
     const inner = drawPanelFrame(
@@ -1553,7 +1553,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       outer.y,
       outer.w,
       outer.h,
-      "PR 1B / E007: Equidistant Neighbor Tie-Break Under Vertex Shuffle",
+      "Equidistant Neighbor Tie-Break Under Vertex Shuffle",
       `Shuffle #${shuffleSeed} · K=6 · 12 Exact Ties @ r=0.14`,
       PALETTE.green
     );

@@ -590,7 +590,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-1-hook",
       kicker: "Contact & Tactile Physics",
       title: "Why Robot Fingers Feel Slip Before Cameras See Anything Drop",
-      body: "Hold a smooth glass lightly between two fingers and tilt it slowly. You feel the rubbery skin along the outer rim creep before the glass actually falls, long before your eyes notice motion. On a robot, fingers block the wrist camera and heavy gearbox friction hides light fingertip tugs from motor current sensors, so soft optical tactile pads like GelSight and DIGIT watch the gel deform directly from inside.",
+      body: "On screen, the left circle shows a GelSight silicone pad lit by RGB LEDs with tracking marker dots, the top-right plots its Hertz pressure dome `p(r)`, and the bottom-right races three slip detectors. Human fingers feel rim micro-slip before a glass drops; soft optical tactile pads give robots that same early warning when wrist cameras are blocked.",
       callout: "Detecting micro-slip along the outer rim warns a robot well before an object drops.",
       presetPatch: {
         normalForceN: 6.0,

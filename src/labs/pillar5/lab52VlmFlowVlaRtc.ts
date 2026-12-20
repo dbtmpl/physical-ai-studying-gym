@@ -291,7 +291,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-1-hook",
       kicker: "Vision-Language-Action",
       title: "Why Robot Brains Need Smooth Motion Between Thoughts",
-      body: "A Vision-Language-Action model (VLA) takes roughly 160 milliseconds on a GPU to turn camera pixels and a spoken prompt into the next chunk of robot actions. Meanwhile the physical arm keeps moving at 50 Hz. If a new action chunk starts with a sudden jump from where the arm already moved, actuators jerk violently or freeze between thoughts.",
+      body: "This lab switches across three views: a `4×4` token attention mask (Step 1), a 1D joint-angle trajectory over time comparing 256-bin steps, smooth flow, and the 160 ms chunk seam (Steps 2 and 3), and a 2D latent feature cluster with an OOD intruder (Step 4). A VLA takes ~160 ms per GPU pass while motors run at 50 Hz; Real-Time Action Chunking (RTC) pins in-flight commands and bends the upcoming tail smoothly.",
       callout: "Real-Time Action Chunking (RTC) pins actions already in flight while smoothly bending the upcoming tail.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleLayers: ["rtc"],

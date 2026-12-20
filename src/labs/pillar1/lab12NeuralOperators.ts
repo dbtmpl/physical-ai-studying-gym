@@ -337,7 +337,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "intro-1-fno-aliasing",
       kicker: "Operator Learning",
       title: "Why Uniform FFT Grids Blur Curved Boundary Layers",
-      body: "Predicting airflow over a wing in milliseconds requires neural operators that map geometry and boundary conditions directly to full flow fields on heavily stretched meshes (here nodes pack 20× tighter near the blade wall than in open air). Fourier Neural Operators (FNO) mix signals globally in O(N log N) using Fast Fourier Transforms (FFTs) on uniform Cartesian grids. Notice the red grid boxes over the wing wall: coarse square cells lump thin wall layers together and alias steep boundary-layer gradients.",
+      body: "Here you are looking at a 2D airfoil surrounded by a 20× wall-stretched CFD mesh (nodes pack tightly near the curved blade wall to capture thin viscous boundary layers, and spread wide in open air). Predicting airflow over that wing in milliseconds requires neural operators that map geometry and boundary conditions directly to full flow fields. Fourier Neural Operators (FNO) mix signals globally in O(N log N) using Fast Fourier Transforms (FFTs) on uniform Cartesian grids. Notice the red grid boxes over the wing wall: coarse square cells lump thin wall layers together and alias steep boundary-layer gradients.",
       callout: "Uniform blue FFT squares turn red wherever they average across the 20× stretched near-wall mesh.",
       presetPatch: {
         arch: "fno",
@@ -359,7 +359,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "intro-2-mgn-bqwarp",
       kicker: "Local Stencils",
       title: "Graph Hops and the BQWarp Negative-Octant Bug",
-      body: "MeshGraphNets (MGN) avoid uniform-grid blurring by passing messages directly along real mesh edges, yet k layers reach only k hops outward (O(k |E|)). To gather broader neighborhoods fast on GPUs, BQWarp uses a 5×5 spatial hash grid of cell width r/2 around query point q. If a kernel scans cells in fixed lexicographic order (starting at (−2, −2)) and stops early at K neighbors, dense wall nodes fill K entirely from negative offsets, producing a lopsided red bias arrow!",
+      body: "MeshGraphNets (MGN) avoid uniform-grid blurring by passing messages directly along real mesh edges, yet k layers reach only k hops outward (O(k |E|)). To gather broader neighborhoods fast on GPUs, NVIDIA Warp's ball-query kernel (BQWarp) uses a 5×5 spatial hash grid of cell width r/2 around query point q. If a kernel scans cells in fixed lexicographic order (starting at (−2, −2)) and stops early at K neighbors, dense wall nodes fill K entirely from negative offsets. The resulting lopsided red bias arrow is a pure GPU neighbor-search software bug, never a real physical fluid force!",
       callout: "A red arrow reveals directional centroid bias whenever early-exit scanning misses positive-offset neighbors.",
       presetPatch: {
         arch: "bqwarp",

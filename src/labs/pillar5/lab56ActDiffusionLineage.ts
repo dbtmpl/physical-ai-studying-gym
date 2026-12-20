@@ -451,7 +451,7 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-1-hook",
       kicker: "Policy Architectures",
       title: "Why Averaging Two Safe Paths Causes Robot Crashes",
-      body: "Imagine dodging around a pillar directly ahead: steering left (+z) works, and steering right (-z) works. If a simple regression policy averages both safe demonstrations straight down the middle, the robot rams straight into the pillar! Handling multimodal human choices cleanly drove the evolution from ACT (CVAE latent styles) to Diffusion Policy (DDIM denoising) to 2026 flow VLAs and World-Action Models.",
+      body: "This lab spans three views: a top-down 2D bimodal obstacle arena (Steps 1 and 2), a 1D velocity-reversal waveform (Step 3), and a 2026 VLA/WAM latency-vs-VRAM Pareto scatter (Step 4). Averaging safe left (`+z`) and right (`-z`) paths steers straight into the pillar, motivating ACT (CVAE styles), Diffusion Policy (DDIM denoising), and flow VLAs.",
       callout: "Multimodal robot policies must commit cleanly to one coherent branch rather than averaging safe paths.",
       presetPatch: { mode: "act", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena"],

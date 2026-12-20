@@ -667,7 +667,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       ],
       body:
-        "Train Analytical SGD up to ≥ 180 epochs with plain Linear MSE, local stencils only, and no realizability clamp. Confirm the red curve cannot escape the trivial mean null (~0.90 Rel L₂) and notice how negative eddy-viscosity predictions (unphysical anti-friction!) creep in.",
+        "On this cross-wake eddy-viscosity profile chart (quiet `10⁻⁶` outer flow flanking a narrow turbulent wake core), train Analytical SGD up to ≥ 180 epochs with plain Linear MSE, local stencils only, and no realizability clamp. Confirm the red curve stalls near the trivial mean null (~0.90 Rel L₂), and notice negative `νₜ < 0` predictions: a **purely unphysical neural artifact** (real turbulent mixing only diffuses momentum; negative viscosity acts like destabilizing anti-friction).",
       tryPrompt:
         "Drag **SGD Epochs** up to `≥ 180` and verify that red `Linear MSE` remains trapped near the `~0.9` trivial mean null.",
       presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 60, useGlobalCamber: false, wallClamp: false },

@@ -693,7 +693,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now compare those two solvers head-to-head on our 64-interval Poisson grid. The top chart overlays the exact dashed tent against orange **Jacobi** and green **2-Grid Multigrid** guesses. As you step **Solver Iterations k** upward, watch the bottom-left wavenumber bars (`k = 1..16`): orange fine ripples on the right drop immediately, yet tall orange bars on `k = 1, 2` linger stubbornly while green Multigrid crushes every bar together.",
+      body: "Now compare those two solvers head-to-head on our 64-interval Poisson grid. The dashed tent is the real string's unique equilibrium, while the orange **Jacobi** and green **2-Grid Multigrid** curves are in-progress iterative computer guesses converging toward it. As you step **Solver Iterations k** upward, watch the bottom-left wavenumber bars (`k = 1..16`): orange fine ripples on the right drop immediately, yet tall orange bars on `k = 1, 2` linger stubbornly while green Multigrid crushes every bar together.",
       tryPrompt: "Raise Solver Iterations k ≥ 10 (or drag the scrub handle) and answer the concept check.",
       presetPatch: {
         archetype: "elliptic",
@@ -755,7 +755,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "parabolic-diffusion",
       title: "Parabolic Heat Diffusion & Spectral Damping",
-      body: "Moving from steady equilibrium in Steps 1 and 2 to time-evolving physics, consider a **parabolic PDE**: heat conduction along our 1-meter rod starting from the jagged dashed gray profile `u₀`. Notice how fast the tall right-hand bars (`k = 8..16`) collapse compared to `k = 1`: diffusion damps each sine mode as `exp(-ν k² π² t)`, killing sharp spikes quadratically faster! **Explicit FTCS** (updating strictly from old temperatures) explodes when the dimensionless **diffusion number `r = ν Δt / Δx²`** exceeds `0.5`, whereas **Crank-Nicolson** averages old and new curvatures implicitly so it stays smooth at any `r`.",
+      body: "Moving from steady equilibrium in Steps 1 and 2 to time-evolving physics, consider a **parabolic PDE**: heat conduction along our 1-meter rod starting from the jagged dashed gray profile `u₀`. Notice how fast the tall right-hand bars (`k = 8..16`) collapse compared to `k = 1`: diffusion damps each sine mode as `exp(-ν k² π² t)`, killing sharp spikes quadratically faster! Note that real heat in a rod only smooths out: the explosive wiggles when **Explicit FTCS** crosses **diffusion number `r = ν Δt / Δx² > 0.5`** are a **purely numerical time-stepping instability**, whereas implicit **Crank-Nicolson** stays smooth at any `r`.",
       tryPrompt: "Raise Diffusivity ν ≥ 0.016 to push Diffusion r > 0.75 while Crank-Nicolson stays smooth.",
       presetPatch: {
         archetype: "parabolic",
@@ -800,7 +800,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "hyperbolic-cfl",
       title: "Hyperbolic Waves & the CFL Cone",
-      body: "Unlike Step 3's heat diffusion that erases spikes forever, our third family, the **hyperbolic wave equation** (`u_tt = c² u_xx`), preserves energy and carries pulses at finite **wave speed `c`**. The **CFL (Courant-Friedrichs-Lewy) number `c Δt / Δx`** measures how many grid cells of width `Δx` the real wave crosses during one clock tick `Δt`. Each explicit **Verlet** update only checks immediate neighbors one cell away, so if `CFL > 1.0`, the physical signal arrives before the grid formula can see it, triggering wild checkerboard blowup.",
+      body: "Unlike Step 3's heat diffusion that erases spikes forever, our third family, the **hyperbolic wave equation** (`u_tt = c² u_xx`), preserves energy and carries pulses at finite **wave speed `c`**. The **CFL (Courant-Friedrichs-Lewy) number `c Δt / Δx`** measures how many grid cells of width `Δx` the real wave crosses during one clock tick `Δt`. Each explicit **Verlet** update only checks immediate neighbors one cell away: when `CFL > 1.0`, wild checkerboard blowup erupts as a **purely numerical instability** (a real plucked string always conserves energy!).",
       tryPrompt: "Push Wave Speed c past 1.30 until CFL > 1.0 and watch high-k instability erupt.",
       presetPatch: {
         archetype: "hyperbolic",

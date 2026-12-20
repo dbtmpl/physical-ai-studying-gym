@@ -467,7 +467,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-1-fvm-fdm",
       kicker: "Numerical Fluid Dynamics",
       title: "Why Skewed Meshes Leak Mass in FDM but Not FVM",
-      body: "To solve fluid flow on a computer, we chop space into small cells. Finite Difference Methods (FDM) approximate derivatives at isolated points using chain rules, which can subtly invent or erase mass when cells bend around curved wings. Finite Volume Methods (FVM) instead track cell averages and pass a single shared flux F_f across every interior wall between neighbors: green exits left cell, orange enters right cell, canceling out identically (F_{L→R} + F_{R→L} = 0) regardless of cell skewness.",
+      body: "Real airflow conserves mass strictly everywhere. When we chop space into cells on a computer, Finite Difference Methods (FDM) apply chain rules at isolated points, creating a **numerical discretization artifact** that invents or erases mass on curved, skewed wings. Finite Volume Methods (FVM) instead pass one shared flux `F_f` across every interior wall between neighbors: green exits left cell, orange enters right cell, canceling identically (`F_{L→R} + F_{R→L} = 0`) regardless of cell skewness.",
       callout: "Equal and opposite face fluxes telescope cleanly to machine zero (< 10⁻¹³) even when cells warp sharply.",
       presetPatch: {
         mode: "fvm_fdm",
@@ -487,7 +487,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-2-d2q9",
       kicker: "Lattice Boltzmann",
       title: "Fluid Flow From 9 Hopping Particle Populations (D2Q9)",
-      body: "The Lattice Boltzmann Method (LBM) takes a completely different route: instead of solving pressure-velocity PDEs directly, each square lattice cell holds 9 particle populations f₀..f₈ pointing to rest (w₀ = 4/9), 4 axial neighbors (w₁..₄ = 1/9), and 4 diagonals (w₅..₈ = 1/36). Every tick repeats two local steps: collide (BGK relaxation toward equilibrium at rate τ, setting viscosity ν = (τ − 0.5)/3 in lattice units lu) and stream to neighbors, reproducing swirling Von Kármán wakes.",
+      body: "Above is a 2D channel showing cylinder vortex shedding; below is a zoomed-in single cell stencil. The Lattice Boltzmann Method (LBM) is a **computational mesoscopic lattice model**: each square cell holds 9 hopping particle populations `f₀..f₈` (rest `w₀ = 4/9`, 4 axial `1/9`, 4 diagonal `1/36`). Every tick collides populations toward equilibrium (relaxation `τ`, viscosity `ν = (τ − 0.5)/3` in lattice units `lu`) and streams to neighbors, whose averages recover real Navier-Stokes wakes.",
       callout: "Speed u₀ is shown in lattice units (lu), where sound speed squared is c_s² = 1/3 so u₀ ≪ c_s stays nearly incompressible.",
       presetPatch: {
         mode: "lbm",

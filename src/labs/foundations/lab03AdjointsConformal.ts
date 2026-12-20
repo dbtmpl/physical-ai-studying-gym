@@ -482,7 +482,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       id: "intro-1-hook",
       kicker: "Design Sensitivity & UQ",
       title: "Two Big Questions: How to Improve Fast, and When to Trust",
-      body: "Suppose you are designing an aircraft wing with 1,000 adjustable surface knobs `θ` to minimize drag `J(u)`. How do you know which direction to turn all 1,000 knobs without running 1,001 separate airflow simulations? And once you deploy a fast neural surrogate trained on past runs, how do you build an honest safety alarm that knows when a new flight condition is too unfamiliar to trust?",
+      body: "On screen, the 6 blue bars represent a coupled physical rod or wing chain and the bottom bars compare gradient solve counts. Suppose you are designing an aircraft wing with 1,000 adjustable surface knobs `θ` to minimize drag `J(u)`. How do you know which direction to turn all 1,000 knobs without running 1,001 separate airflow simulations? And once you deploy a fast neural surrogate trained on past runs, how do you build an honest safety alarm that knows when a new flight condition is too unfamiliar to trust?",
       callout: "Adjoint gradients compute all sensitivities in 2 passes; conformal guardrails raise an alarm under distribution shift.",
       presetPatch: {
         mode: "adjoint",
@@ -786,7 +786,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "Now test **Split Conformal Prediction** directly on the 120 calibration points inside the dashed rings. Each dot contributes equal weight when test inputs match training (**exchangeability**). Lower **Miscoverage `α`** from `10%` down to `5%` or less (demanding at least **95% guaranteed coverage**) and watch the gray `Split τ̂` bar widen to guard against rarer outlier errors.",
+      body: "Now switch to the two-panel Uncertainty Quantification view: the left plot shows 120 past blue calibration runs in 2D operating space plus draggable test point `x_test`, and the right plot sorts past residual errors to draw the safety margin `τ̂`. Each dot contributes equal weight when test inputs match training (**exchangeability**). Lower **Miscoverage `α`** from `10%` down to `5%` or less (demanding at least **95% guaranteed coverage**) and watch the gray `Split τ̂` bar widen to guard against rarer outlier errors.",
       tryPrompt: "Tighten Miscoverage α ≤ 5% (95% coverage) to watch the Split Conformal band widen.",
       presetPatch: {
         mode: "conformal",

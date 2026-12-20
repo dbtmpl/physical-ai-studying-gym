@@ -446,7 +446,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "intro-1-hook",
       kicker: "Why Physical AI Cares",
       title: "Why Robots and Physics AI Must Choose, Not Average",
-      body: "Imagine a self-driving car or robot arm approaching a concrete pillar dead ahead. Going cleanly **above** the pillar (**Mode A**, green ring) is safe, and going cleanly **below** it (**Mode B**, blue ring) is equally safe. A standard neural network trained by minimizing **Mean Squared Error (MSE)** tries to stay close to both answers simultaneously: its best compromise is their exact midpoint, steering straight into the pillar!",
+      body: "On this map, left to right traces **generative transport time `τ` from `0` (gray random noise seed) to `1` (chosen safe action)** rather than a physical highway. Imagine a self-driving car or robot arm approaching a concrete pillar (red hatched disk) dead ahead: going cleanly **above** (**Mode A**, green ring) or cleanly **below** (**Mode B**, blue ring) are both safe. A standard neural network trained with **Mean Squared Error (MSE)** tries to stay close to both answers at once, so its best compromise steers straight into the pillar!",
       callout: "Two equally safe paths around a hazard average into one crash unless the model can sample distinct branches.",
       presetPatch: {
         mode: "flow",
@@ -825,7 +825,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "meanflow-drifting",
       title: "1-Step Gaussian-Parzen Drifting",
       body: "Even straight OT flows in Step 3 take multiple ODE steps, which is too slow for 100 Hz robot control. Equilibrium Drifting jumps from noise to target in one step by balancing attraction to data against repulsion from peer samples, tuned by mode spread σ₁. Watch the green 1-step paths and top-right σ_intra readout as both target clouds widen.",
-      tryPrompt: "Raise Mode Spread σ₁ ≥ 0.18 at NFE = 1 to expand continuous metamer spread.",
+      tryPrompt: "Raise Mode Spread σ₁ ≥ 0.18 at NFE = 1 to expand within-mode sample diversity.",
       presetPatch: {
         mode: "meanflow",
         coupling: "ot",
@@ -843,7 +843,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       usesClock: true,
       autoPlay: true,
       goal: {
-        prompt: "In 1-Step Drift mode, raise Mode Spread σ₁ ≥ 0.18 to broaden metamer diversity.",
+        prompt: "In 1-Step Drift mode, raise Mode Spread σ₁ ≥ 0.18 to broaden within-mode sample diversity.",
         check: (_sim, params) =>
           String(params.mode ?? "meanflow") === "meanflow" &&
           Number(params.modeSigma ?? 0.08) >= 0.18,

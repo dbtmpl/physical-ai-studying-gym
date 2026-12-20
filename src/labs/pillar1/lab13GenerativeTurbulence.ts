@@ -415,7 +415,7 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-1-vorticity",
       kicker: "Turbulent Cascades",
       title: "Energy Cascades Across Swirling Eddies (K41)",
-      body: "Real turbulent flow packs large swirling eddies together with tiny rapid vortices across every length scale (orange and blue patches show opposite vorticity ω = ∂v/∂x − ∂u/∂y, spin rate in s⁻¹). In 3D Kolmogorov K41 theory, kinetic energy cascades down wavenumber k as E(k) ∝ k^(−5/3) (while 2D enstrophy yields a steeper k^(−3) slope). By Parseval's identity, total energy summed over grid points equals total energy summed over Fourier shells.",
+      body: "On the left is a 2D slice of turbulent swirling vorticity ω = ∂v/∂x − ∂u/∂y (orange vs. blue counter-rotating eddies, spin rate in s⁻¹), paired on the right with its log-log kinetic energy spectrum `E(k)` across wavenumber `k`. **Direct Numerical Simulation (DNS)** solves the full Navier-Stokes equations across every eddy scale as our exact physics reference. In 3D Kolmogorov K41 theory, energy cascades down wavenumber `k` as `E(k) ∝ k^(−5/3)` (while 2D enstrophy yields a steeper `k^(−3)` slope). By Parseval's identity, total energy summed over grid points equals total energy summed over Fourier shells.",
       callout: "Orange and blue patches represent counter-rotating turbulent eddies; arrows trace local velocity vectors.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity"],
@@ -441,7 +441,7 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-3-fm-div",
       kicker: "Generative Transport",
       title: "Raw Flow Matching Recovers Eddies but Leaks Mass",
-      body: "Generative Flow Matching (FM) replaces deterministic averaging with an ODE velocity field that transports Gaussian noise into one sharp, plausible turbulent snapshot in a few Neural Function Evaluations (NFE = solver steps). Even at 2 NFE, sharp high-k eddies return! Yet unconstrained few-step integration leaves small mass-conservation errors, leaking non-zero divergence ||∇·u||₂ > 0 across the incompressible fluid.",
+      body: "Real incompressible turbulence strictly conserves volume everywhere (`∇·u = 0`, zero mass leak). Generative Flow Matching (FM) replaces deterministic averaging with an ODE velocity field that turns Gaussian noise into one sharp, plausible turbulent snapshot in just a few Neural Function Evaluations (NFE = solver steps). Even at 2 NFE, sharp high-k eddies return! However, unconstrained few-step ODE integration introduces an **artificial generative-model divergence leak** (`||∇·u||₂ > 0`) that does not exist in real water or slow air.",
       callout: "Check the amber pill: unconstrained 2-NFE Flow Matching recovers sharp eddies yet violates ∇·u = 0.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
@@ -636,7 +636,7 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         }
       ],
       body:
-        "In unconstrained Flow Matching (FM) at 2 NFE, sharp vortices reappear along the −5/3 cascade, yet check the amber pill: ||∇·u||₂ > 0 reveals mass leakage. Increase Flow Steps (NFE) ≥ 5 (or drag Vorticity Probe) to observe finer ODE stepping reducing divergence drift.",
+        "In unconstrained Flow Matching (FM) at 2 NFE, sharp vortices reappear along the −5/3 cascade, yet check the amber pill: `||∇·u||₂ > 0` flags a **numerical divergence leak** created by coarse ODE stepping (remember real incompressible turbulence has zero volume leak). Increase Flow Steps (NFE) ≥ 5 (or drag Vorticity Probe) to observe finer ODE stepping reducing divergence drift.",
       tryPrompt:
         "Increase **Flow Steps (NFE)** to ≥ 5 (or move **Vorticity Probe**) to see how finer ODE integration shrinks divergence leakage.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },

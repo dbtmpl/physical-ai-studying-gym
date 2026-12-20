@@ -372,7 +372,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-hook",
       kicker: "3D Scene Reconstruction",
       title: "Turning Camera Snapshots into Interactive 3D Worlds",
-      body: "Instead of building expensive triangle meshes by hand, 3D Gaussian Splatting (3DGS) represents a real kitchen or warehouse using thousands of soft colored 3D ellipsoids called splats. By adjusting each splat's center, orientation, stretch, opacity, and color from ordinary photos, 3DGS renders photorealistic new views at over 100 frames per second. Yet visual splats alone behave like holograms unless paired with real physics.",
+      body: "On screen, the top workspace shows colored 2D Gaussian splats, a camera cone, and a robot gripper disc, while the bottom strip renders the live 32-pixel camera scanline and transmittance curve `T(u)`. Instead of building triangle meshes by hand, 3D Gaussian Splatting (3DGS) represents real scenes as soft colored 3D ellipsoids rendering at 100+ FPS, though visual splats alone behave like holograms until coupled to real physics.",
       callout: "Four colored Gaussian splats project onto the camera strip below to render a live 32-pixel scanline.",
       presetPatch: {
         mode: "ewa",

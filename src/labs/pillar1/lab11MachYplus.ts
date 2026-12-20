@@ -157,7 +157,7 @@ function yPlusTone(yp: number): {
   }
   return {
     color: PALETTE.red,
-    label: "Uniform Grid Failure (XLB)",
+    label: "Uniform Grid Failure",
     tone: "red"
   };
 }
@@ -565,7 +565,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "intro-2-throat-shock",
       kicker: "Turbine Passages",
       title: "Choked Passages and Standing Normal Shocks",
-      body: "Air rushing between curved turbine blades (the VKI-LS59 geometry) accelerates through the narrowest pinch point called the throat. When the throat reaches Mach 1, it is choked: mass flow hits an acoustic limit and supersonic expansion continues into the widening exit. To match higher exit pressure downstream, supersonic air snaps abruptly back to subsonic speed through a paper-thin normal shock (orange line), jumping static pressure p₂/p₁ irreversibly while losing stagnation pressure p₀.",
+      body: "Air rushing between curved gas-turbine blades (modeled on the classic von Karman Institute LS-59 cascade, VKI-LS59) accelerates through the narrowest pinch point called the throat. When the throat reaches Mach 1, it is choked: mass flow hits an acoustic limit and supersonic expansion continues into the widening exit. To match higher exit pressure downstream, supersonic air snaps abruptly back to subsonic speed through a paper-thin normal shock (orange line), jumping static pressure p₂/p₁ irreversibly while losing stagnation pressure p₀.",
       callout: "Orange vertical fronts mark abrupt Rankine-Hugoniot normal shocks across which pressure spikes instantaneously.",
       presetPatch: { mode: "mach", mach: 0.72, camber: 0.32, yLog: 0.0, reynoldsExp: 6.3 },
       visibleLayers: ["acoustic", "shock"],
@@ -578,7 +578,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "intro-3-yplus-wall",
       kicker: "Near-Wall Viscosity",
       title: "The No-Slip Boundary Layer and y+ Grid Tax",
-      body: "Away from walls, air slides freely; right on a solid blade surface, friction pins air velocity to zero (the no-slip condition). Speed climbs steeply inside a microscopic viscous boundary layer. Engineers measure distance from the wall in dimensionless wall units y⁺ = y u_τ / ν (using friction velocity u_τ and viscosity ν). Resolving the linear viscous sublayer (y⁺ ≤ 5) requires a micron-thin first cell Δy₁ at y⁺ ≤ 1, forcing 25× to 800× flat cell stretching. Coarse uniform voxels (y⁺ > 300, marked XLB Fail) skip right over wall friction.",
+      body: "Away from walls, air slides freely; right on a solid blade surface, friction pins air velocity to zero (the no-slip condition). Speed climbs steeply inside a microscopic viscous boundary layer. Engineers measure distance from the wall in dimensionless wall units y⁺ = y u_τ / ν (using friction velocity u_τ and viscosity ν). Resolving the linear viscous sublayer (y⁺ ≤ 5) requires a micron-thin first cell Δy₁ at y⁺ ≤ 1, forcing 25× to 800× flat cell stretching. Coarse uniform cubic grids such as unrefined Lattice Boltzmann solvers (y⁺ > 300, e.g., uniform XLB) skip right over wall friction.",
       callout: "Green stretched wall cells capture y⁺ ≤ 1 accurately; tall red cells skip the viscous sublayer completely.",
       presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
       visibleLayers: ["bl_grid"],
@@ -810,7 +810,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       ],
       body:
-        "Start at Δy₁ = 1 µm where the green stretched mesh cleanly resolves y⁺ ≤ 1 along the blue law-of-the-wall velocity curve u⁺(y⁺). Now drag the Δy₁ Height handle upward past 1,000 µm (or raise Reynolds Number Re to thin the viscous layer even further) until y⁺ exceeds 300 and the red XLB Fail warning fires, showing why coarse uniform Cartesian voxels miss wall friction.",
+        "On screen, the left panel shows near-wall grid cells above the hatched solid blade wall while the right panel plots dimensionless speed `u+` against log wall distance `y+`. Start at Δy₁ = 1 µm where the green stretched mesh cleanly resolves `y+ ≤ 1` along the blue law-of-the-wall curve. Now drag the Δy₁ Height handle upward past 1,000 µm (or raise Reynolds Number Re to thin the viscous layer even further) until `y+` exceeds 300 and the red Uniform Grid Failure warning fires, showing why coarse uniform Cartesian voxels miss real wall friction.",
       tryPrompt:
         "Drag the **Δy₁ Height** handle upward past `1000 µm` until the red `Uniform Grid Failure` warning triggers.",
       presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
@@ -1129,7 +1129,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
             ? "Buffer"
             : yp.yPlus <= 300
             ? "Wall-Fn"
-            : "XLB Fail",
+            : "Uniform Grid Fail",
         tone: tone.tone
       }
     ];

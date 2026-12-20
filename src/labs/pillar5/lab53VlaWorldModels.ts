@@ -329,7 +329,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-1-hook",
       kicker: "Embodied Synthesis",
       title: "Why Robots Need Mental Physics Before They Push",
-      body: "Imagine sliding a drink coaster across a table hiding an unseen patch of slick ice. A purely reactive robot guesses one push speed from sight, sending the puck sliding straight off the far edge. When a robot predicts forward physics inside a world model first, it imagines stopping distances across candidate pushes and halts right on the blue target.",
+      body: "On screen is a top-down tabletop shuffleboard benchmark: a left robot pusher slides an orange puck across a colored variable-friction strip toward the blue target coaster, with a red drop-off edge on the right. A purely reactive robot guesses one dry-friction push and overshoots icy patches; simulating forward inside a world model first stops right on target.",
       callout: "Work-energy balance Δx = v₀² / (2μg) explains why icy strips quadruple stopping distance under nominal pushes.",
       presetPatch: {
         pattern: "hierarchical",

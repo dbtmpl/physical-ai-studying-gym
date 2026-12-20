@@ -672,7 +672,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       id: "intro-3-dls",
       kicker: "Inverse Kinematics",
       title: "Stopping Singularity Blowups With Damped Least-Squares",
-      body: "When a target drifts slightly outside the arm's reach ring, exact Jacobian inversion divides radial error by σ_min -> 0 and demands huge unbounded joint velocities! Damped Least-Squares (DLS / Levenberg-Marquardt) replaces 1/σᵢ with σᵢ / (σᵢ² + λ²), capping joint step magnitude smoothly even right through full extension.",
+      body: "When a target drifts outside the arm's reach ring, exact Jacobian inversion divides radial error by `σ_min -> 0`: the resulting **unbounded joint-velocity spike (`||Δq|| -> ∞`) is an inverse-kinematics controller division-by-zero artifact** at the reach boundary, not real arm physics. Damped Least-Squares (DLS) replaces `1/σᵢ` with `σᵢ / (σᵢ² + λ²)` to cap joint steps smoothly.",
       callout: "A small damping term λ eliminates violent velocity spikes near kinematic singularities.",
       presetPatch: {
         mode: "ik",

@@ -622,7 +622,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kind: "toggle",
       key: "permuteMesh",
       label: "Permute Mesh Vertex IDs (Mode C)",
-      onLabel: "IDs Permuted (E006)",
+      onLabel: "IDs Permuted",
       offLabel: "Canonical Order",
       visibleWhen: (p) => String(p.mode ?? "pareto") === "operators"
     },
@@ -650,7 +650,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     },
     {
       id: "operator-perm-e006",
-      label: "Mesh Permutation Blowup (E006/E007)",
+      label: "Mesh Permutation Blowup",
       description: "Vertex-ID shuffling explodes FixedMesh_POD_Oracle (0.0134 → 277.12) while DeepONet & Shape-DINO stay invariant.",
       params: { mode: "operators", permuteMesh: true }
     },
@@ -717,7 +717,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-4-operators",
       kicker: "Field Surrogates",
       title: "Full-Field Neural Operators and Mesh Renumbering",
-      body: "Instead of predicting one scalar score, engineers often want the entire airfoil surface pressure curve C_p(x/c) from leading edge (0) to trailing edge (1), plotted negative-up so suction peaks rise. Whenever a CAD tool tweaks wing camber or thickness, remeshers routinely shuffle vertex index IDs. Fixed-slot baselines like FixedMesh_POD memorize which index sits where and explode when IDs change. Coordinate-based neural operators (DeepONet and Shape-DINO) query spatial positions directly and stay immune to vertex shuffling.",
+      body: "Instead of predicting one scalar score, engineers often want the entire airfoil surface pressure curve C_p(x/c) from leading edge (0) to trailing edge (1), plotted negative-up so suction peaks rise. Whenever a CAD tool tweaks wing camber or thickness, remeshers routinely shuffle vertex index IDs. Fixed-slot baselines like FixedMesh_POD (Proper Orthogonal Decomposition, a classic SVD linear modal basis tied to fixed vertex array slots) blow up purely from an **array-slot indexing artifact** when IDs change on the exact same wing. Coordinate-based neural operators (DeepONet and Shape-DINO) query spatial positions directly and stay immune to vertex shuffling.",
       callout: "Coordinate-based operators read continuous positions (x, y) instead of array indices, staying accurate even after arbitrary remeshing.",
       presetPatch: {
         mode: "operators",
@@ -1608,7 +1608,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       L.topFrame.w,
       L.topFrame.h,
       "Mode C: Surface C_p(x/c) Surrogates Under Vertex-ID Permutation",
-      permuted ? "VERTEX IDs PERMUTED (E006/E007)" : "CANONICAL MESH ORDERING",
+      permuted ? "VERTEX IDs PERMUTED" : "CANONICAL MESH ORDERING",
       permuted ? PALETTE.red : PALETTE.green
     );
 
@@ -1692,7 +1692,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       L.botFrame.y,
       L.botFrame.w,
       L.botFrame.h,
-      "Benchmark Comparison: Generalization & Fréchet Derivative Error (E006 / E007)",
+      "Benchmark Comparison: Generalization & Fréchet Derivative Error",
       "DeepONet vs Shape-DINO vs FixedMesh_POD",
       PALETTE.purple
     );

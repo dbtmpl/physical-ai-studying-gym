@@ -558,7 +558,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-hook",
       kicker: "World Model Internals",
       title: "How World Models Learn Actions and Stable Features From Raw Video",
-      body: "Web video has no joystick logs or joint-torque labels, yet world models such as Genie, Cosmos 3, and DreamerV4 still learn three critical internal tricks: discovering discrete actions from unlabeled frames, compressing long clips without blowing up GPU attention cost, and keeping latent features from collapsing into useless constants.",
+      body: "On screen, the 2D scatter plot shows 40 colored frame-to-frame motion vectors from unlabeled video clips jittered by background clutter, plus `K` black VQ codebook diamonds discovering the 4 true movement directions. Without joystick labels, world models like Genie, Cosmos 3, and DreamerV4 learn three tricks: latent action discovery, scalable tokenization, and anti-collapse regularization.",
       callout: "Four black codebook diamonds isolate clean movement verbs right through swirling background clutter.",
       presetPatch: {
         mode: "lam",

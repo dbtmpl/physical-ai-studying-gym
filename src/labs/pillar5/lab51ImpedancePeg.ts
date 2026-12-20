@@ -328,7 +328,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       id: "intro-1-hook",
       kicker: "Contact & Impedance",
       title: "Why Rigid Position Control Jams on Millimeter Contact",
-      body: "Try inserting a tight metal peg into a socket with your eyes closed. If your wrist stays completely stiff, a 2 mm offset smashes the rim and wedges the peg tight. If you relax sideways while pushing gently downward, the angled bevel (chamfer) guides the peg straight home. Robot Vision-Language-Action (VLA) policies face this exact trade-off during contact assembly.",
+      body: "On screen is a 2-link robot arm guiding a chamfered peg into a socket bore, with colored shoulder/elbow torque arcs, a dashed wrist stiffness ellipse, and a top-right Coulomb friction cone inset. If your wrist stays rigid, a 2 mm error wedges the peg tight (>100 N); relaxing sideways lets the chamfer guide the peg smoothly home.",
       callout: "Sideways compliance turns a 2 mm alignment error into a gentle slide instead of a >100 N jam.",
       presetPatch: { kx: 140, kz: 950, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg"],

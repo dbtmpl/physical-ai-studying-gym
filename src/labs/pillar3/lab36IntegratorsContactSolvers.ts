@@ -374,7 +374,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       id: "intro-1-hook",
       kicker: "Numerical Mechanics",
       title: "How Timestepping Choices Decide If Vibrations Hold or Explode",
-      body: "Every computational mechanics engine advances motion in discrete time slices Δt. Imagine plucking a guitar string or sending a pulse down a 10-mass elastic spring chain: if Δt exceeds the fastest spring oscillation bound (2 / ω_max), explicit updates blow up exponentially. Meanwhile, safe implicit schemes differ sharply in whether they damp away real motion or conserve mechanical energy.",
+      body: "Real lossless springs conserve 100% energy, real 4-bar steel pins stay locked on circles, and real stacked blocks never interpenetrate. Every computational mechanics engine advances motion in discrete time slices `Δt`: explicit Central Difference CFL blowup, Backward Euler energy drain, linearized velocity-constraint pin tearing, and negative contact-gap sag are **purely numerical solver artifacts**.",
       callout: "Compare three time integrators carrying the exact same elastic pulse: stability alone does not guarantee energy accuracy.",
       presetPatch: {
         mode: "wave",

@@ -463,7 +463,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-1-r2-trap",
       kicker: "Why Physical AI Cares",
       title: "Why High-Accuracy Surrogates (R² = 0.99) Spawn Jagged Wings",
-      body: "Engineers speed up wing optimization by replacing expensive wind-tunnel simulations with fast neural surrogates Ĵ(θ) parameterized by shape knobs θ. Forward R² measures only how accurately Ĵ predicts values on average. Adding a tiny sinusoidal ripple ε sin(ωπθ) barely dents R², yet differentiating multiplies its slope error by frequency ω: ‖∇Ĵ − ∇J‖ ~ εωπ. Optimizers chasing Ĵ sculpt corrugated, unflyable adversarial wings!",
+      body: "On screen, the left panel draws the wing cross-section deformed by Hicks-Henne shape bumps `(θ₁, θ₂)` and the right panel maps objective contours `J(θ₁, θ₂)` toward the optimal star `θ*`. Fast neural surrogates `Ĵ(θ)` can hide tiny high-frequency ripples `ε sin(ωπθ)` that barely dent average `R²` yet rotate slopes wildly (`‖∇Ĵ − ∇J‖ ~ εωπ`). Chasing those ripples sculpts jagged corrugated red wings: an **adversarial optimizer artifact** that fools `Ĵ` while creating terrible real-world drag.",
       callout: "Blue background shows smooth true objective J(θ); jagged orange contours expose tiny high-frequency surrogate ripples.",
       presetPatch: {
         mode: "naive",

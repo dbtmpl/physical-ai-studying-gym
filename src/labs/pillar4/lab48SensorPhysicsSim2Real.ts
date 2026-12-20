@@ -502,7 +502,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-hook",
       kicker: "Camera & Depth Physics",
       title: "Why Real Cameras and Depth Rigs Deviate From Ideal Geometry",
-      body: "Ideal pinhole cameras snap every pixel simultaneously at one exact pose and distance. Real hardware introduces three physical distortions before any AI runs: CMOS rolling shutters scan rows one after another during motion (bending straight walls), stereo rigs magnify disparity noise quadratically with range z, and millimeter-scale mount tilts push ground targets sideways.",
+      body: "Ideal pinhole simulators snap every pixel at one exact pose and range. In reality, corridor pillars are physically straight, yet **CMOS rolling-shutter skew, stereo `z²/(fB)` depth noise, and millimeter mount tilts ARE genuine real-world hardware phenomena** that idealized synthetic cameras miss unless sensor physics is modeled explicitly.",
       callout: "Compare bent rolling-shutter pillars on the left against quadratic stereo depth uncertainty on the right.",
       presetPatch: {
         mode: "sensors",

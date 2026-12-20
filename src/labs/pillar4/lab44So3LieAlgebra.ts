@@ -389,7 +389,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-gimbal",
       kicker: "Euler Singularities",
       title: "Intrinsic ZYX Rings and Pitch ±90° Gimbal Lock",
-      body: "The three nested colored rings on the left show intrinsic yaw (ψ), pitch (θ), and roll (φ) gimbals spinning a body frame. When middle pitch θ approaches ±90°, the inner roll ring folds directly onto the outer yaw ring so both spin about the same world axis. The Euler-rate Jacobian determinant det E = cos θ collapses to zero, forcing angular-rate math to divide by zero.",
+      body: "The three nested colored rings on the left show intrinsic yaw (ψ), pitch (θ), and roll (φ) gimbals spinning a body frame. When middle pitch θ hits ±90°, the inner roll ring folds onto the outer yaw ring so `det E = cos θ` collapses to zero: a **3-angle coordinate-chart math singularity** (a real rigid aircraft or wrist NEVER physically locks up in 3D space!).",
       callout: "At θ = ±90°, Euler angles lose an entire independent degree of rotational control.",
       presetPatch: {
         pitchDeg: 86,
@@ -429,7 +429,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-visual-guide",
       kicker: "Lie-Algebra Optimization",
       title: "Rigid se(3) Tangent Updates vs Euclidean Matrix Shear",
-      body: "To align a 3D wireframe onto dashed gray target points, naive gradient descent treats a 3x3 rotation matrix as 9 independent flat numbers and leaves SO(3), shearing the orange wireframe like rubber (||MᵀM − I|| > 0). On-manifold Gauss-Newton solves a small 6-DoF twist step δξ in tangent space se(3) and wraps it back via Rodrigues' exponential map exp(δξ^), keeping the green wireframe strictly rigid.",
+      body: "To align a 3D wireframe onto dashed gray target points, naive gradient descent treats a 3x3 rotation matrix as 9 independent flat numbers and leaves SO(3): the **sheared rubber-like orange wireframe (`||MᵀM − I|| > 0`) is an off-manifold math artifact**. On-manifold Gauss-Newton takes a small 6-DoF twist step `δξ` in tangent space `se(3)` and wraps it back via Rodrigues' exponential map `exp(δξ^)`, keeping the green wireframe strictly rigid.",
       callout: "Keeping updates on the curved SE(3) manifold preserves exact lengths and right angles to machine precision.",
       presetPatch: {
         pitchDeg: 35,

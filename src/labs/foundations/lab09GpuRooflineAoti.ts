@@ -311,7 +311,7 @@ const Lab09Inspector: React.FC<LabInspectorProps<Lab09Sim>> = ({ sim, params }) 
             marginBottom: 4
           }
         },
-        h("span", null, "Register Top-K (E003) vs HBM-Heap"),
+        h("span", null, "Register Top-K vs HBM-Heap"),
         h(
           "span",
           { style: { fontFamily: "ui-monospace, monospace", color: PALETTE.purple } },
@@ -390,7 +390,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       id: "intro-1-roofline",
       kicker: "Hardware Bottlenecks",
       title: "Compute Speed vs Memory Bandwidth: The Roofline",
-      body: "A GPU has two separate speed limits: peak compute (TFLOP/s, trillions of math ops per second) and off-chip memory bandwidth (GB/s, how fast numbers stream from GDDR6 or HBM3 DRAM to the chip). Operational intensity I measures FLOPs performed per byte fetched. On this log-log Roofline plot, kernels left of ridge point I* sit on the sloped memory-bandwidth ramp (waiting on bytes), while kernels right of I* hit the flat compute ceiling. Note NVIDIA L4 uses 300 GB/s GDDR6 (I* ≈ 403.3 F/B) whereas H100 uses 3350 GB/s HBM3 (I* ≈ 295.2 F/B).",
+      body: "On this log-log Roofline chart, the horizontal axis tracks **Operational Intensity `I`** (FLOPs computed per byte fetched from off-chip DRAM) and the vertical axis tracks **Attainable Throughput** (TFLOP/s). A GPU has two speed limits: peak compute and memory bandwidth (GB/s), so two models with identical FLOP counts can differ by 20× in real latency depending on memory traffic! Kernels left of ridge point `I*` sit on the sloped memory-bandwidth ramp, while kernels right of `I*` hit the flat compute ceiling. Note NVIDIA L4 uses 300 GB/s GDDR6 (`I* ≈ 403.3 F/B`) whereas H100 uses 3350 GB/s HBM3 (`I* ≈ 295.2 F/B`).",
       callout: "Moving right along Operational Intensity I lifts real speed up the ramp toward the chip's Tensor Core ceiling.",
       presetPatch: {
         gpuId: "l4",
@@ -1204,7 +1204,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         lay.geomPanel.y,
         lay.geomPanel.w,
         lay.geomPanel.h,
-        "3D Cube-Sphere Rejection (E004)",
+        "3D Cube-Sphere Candidate Rejection",
         `5³: ${(state.sim.cubeSphere.fine5FillFrac * 100).toFixed(1)}% vs 3³: ${(state.sim.cubeSphere.coarse3FillFrac * 100).toFixed(1)}%`,
         PALETTE.purple
       );
@@ -1468,7 +1468,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         lay.aotiPanel.y,
         lay.aotiPanel.w,
         lay.aotiPanel.h,
-        "AOTI C++20 Dispatch Waterfall (E006)",
+        "AOTI C++20 Dispatch Waterfall",
         `${state.sim.aoti[2]?.speedupVsEager.toFixed(2) ?? "1.00"}× faster step`,
         PALETTE.green
       );

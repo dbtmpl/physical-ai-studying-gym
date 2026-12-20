@@ -467,7 +467,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-1-nurbs",
       kicker: "Computational Geometry",
       title: "Exact Solid Geometry With Rational NURBS Curves",
-      body: "Aerospace wings, turbine blades, and machined brackets start as exact smooth spline curves rather than jagged triangle meshes. Non-Uniform Rational B-Splines (NURBS) blend control points P₀..P₅ using positive weights wᵢ: raising weight wᵢ pulls the curve C(u) tightly toward corner Pᵢ (forming sharp fillets or exact circles) while guaranteeing it never leaves the dashed control polygon's convex hull. The purple diamond marks curve position at parameter u ∈ [0, 1].",
+      body: "On screen is a 2D spline cross-section built from six control points `P₀..P₅`. Aerospace wings, turbine blades, and machined brackets start as exact smooth curves rather than jagged triangle meshes. Non-Uniform Rational B-Splines (NURBS) blend `P₀..P₅` using positive weights `wᵢ`: raising `wᵢ` pulls `C(u)` tightly toward corner `Pᵢ` while staying inside the dashed control polygon's convex hull. The purple diamond marks parameter `u ∈ [0, 1]`.",
       callout: "Exact rational weights let designers sculpt both gentle curves and tight circular arcs from just six control points.",
       presetPatch: {
         fieldMode: "winding",
@@ -527,7 +527,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-4-dirty-cad",
       kicker: "Dirty CAD Defects",
       title: "Why Gaps and Flipped Normals Fool Naive Tests",
-      body: "Real industrial CAD imports frequently arrive with missing seam edges (open gaps) or backward surface normals (n → −n). Naive ray-casting counts crossings along one line, so a single missing edge leaks an entire red outside band straight across the solid. Closest-normal SDF checks dot products against the nearest face normal, turning its Voronoi cell orange whenever a normal flips. GWN heals smoothly across cracks and ignores normal metadata.",
+      body: "A real machined bracket is solid metal, yet exported industrial CAD files frequently drop seam edges (open gaps) or flip surface normals (`n → −n`). These **CAD file-translation defects** break naive ray-casting parity, shooting a single missing-edge leak band straight across the solid interior, and flip closest-normal SDF cells orange. Generalized Winding Numbers (GWN) heal smoothly across cracks and ignore corrupted normal metadata.",
       callout: "Red leak bands expose ray-cast parity failure through a missing edge; GWN keeps inside/outside coherent.",
       presetPatch: {
         fieldMode: "raycast",

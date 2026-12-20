@@ -695,7 +695,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     },
     {
       id: "airfoil-thin-e004",
-      label: "Thin-Airfoil Normal Trap (E004)",
+      label: "Thin-Airfoil Normal Trap",
       description: "At t/c = 0.036, euclidean_knn jumps the thin trailing gap and flips normals backward.",
       params: { mode: "airfoil", airfoilThick: 0.036 }
     },
@@ -750,7 +750,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-3-simp-checker",
       kicker: "Topology Optimization",
       title: "Q4 Finite-Element SIMP and Checkerboard Artifacts",
-      body: "Once CAD geometry is clean, engineers optimize where to place solid metal vs empty air inside a clamped cantilever beam under a tip load F. SIMP (Solid Isotropic Material with Penalization) assigns each bilinear 4-node quad (Q4) element a density ρ_e ∈ [0, 1] with penalized stiffness E_e ∝ ρ_e^p (p = 3) to minimize compliance c = fᵀu (inverse stiffness) within volume fraction Vf. Without filtering, Q4 elements exploit fake corner-hinge stiffness and draw unmanufacturable 1-0-1-0 checkerboards.",
+      body: "Once CAD geometry is clean, engineers optimize where to place solid metal vs empty air inside a clamped cantilever beam under a tip load F. SIMP (Solid Isotropic Material with Penalization) assigns each bilinear 4-node quad (Q4) element a density ρ_e ∈ [0, 1] with penalized stiffness E_e ∝ ρ_e^p (p = 3) to minimize compliance c = fᵀu (inverse stiffness) within volume fraction Vf. Without filtering, Q4 elements draw alternating 1-0-1-0 checkerboards: a **purely numerical corner-hinge stiffness illusion** (real metal blocks touching only at corner points would snap immediately under load!).",
       callout: "Alternating dark-and-white squares meet only at corner nodes, a numerical stiffness illusion in unfiltered Q4 FEM.",
       presetPatch: {
         mode: "simp",
@@ -829,7 +829,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           id: "bridge-csg-to-airfoil",
           kicker: "Concept Bridge",
           title: "Another Geometry Trap: Crossing Thin Airfoil Skins",
-          body: "Step 1 showed how smooth implicit blends violate ||∇φ|| = 1. Module B switches to discrete surface meshes on a thin airfoil trailing edge. When wall thickness t drops below mesh spacing Δs along the surface, Euclidean nearest-neighbor search (euclidean_knn, top panel) grabs a point across the hollow interior gap whose normal points the opposite way! Walking explicit B-Rep coedge adjacency (elem_plus_tangent, bottom panel) never crosses the gap.",
+          body: "Step 1 showed how smooth implicit blends violate ||∇φ|| = 1. Module B switches to discrete surface meshes on a thin airfoil trailing edge. When wall thickness t drops below mesh spacing Δs along the surface, Euclidean nearest-neighbor search (euclidean_knn, top panel) suffers a **point-cloud jump artifact**, grabbing a point across the hollow interior gap whose normal points the opposite way! Walking explicit B-Rep coedge adjacency (elem_plus_tangent, bottom panel) never crosses the gap.",
           callout: "Notice the red flipped arrows in euclidean_knn vs 100% outward green arrows in elem_plus_tangent.",
           presetPatch: { mode: "airfoil", airfoilThick: 0.036 },
           visibleLayers: ["airfoil"],
@@ -1454,7 +1454,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         L.botFrame.y,
         L.botFrame.w,
         L.botFrame.h,
-        "Topology-Aware: Face-Edge BFS elem_plus_tangent (E004 Fix)",
+        "Topology-Aware: Face-Edge BFS elem_plus_tangent",
         "100% SIDE-FAITHFUL",
         PALETTE.green
       );

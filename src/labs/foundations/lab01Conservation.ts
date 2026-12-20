@@ -382,9 +382,9 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Fluid Fundamentals",
-      title: "Why Water Cannot Pile Up or Vanish",
-      body: "Try squeezing a sealed plastic bottle full of water: unlike air, water practically refuses to compress. That means any parcel of water flowing into a small region must push an equal parcel out somewhere else. Each arrow on this 2D slice shows how fast and in which direction fluid moves at that spot (velocity `u`). Healthy incompressible flow glides and swirls in continuous loops without piling up anywhere.",
-      callout: "In incompressible fluids like water or slow air, fluid volume is strictly conserved at every spot.",
+      title: "Why Real Water Never Suffers Mass or Volume Leaks",
+      body: "Here you are looking at a top-down 2D slice of flowing water: each arrow shows local fluid velocity `u` (speed and direction), and drifting dye dots trace the current. Try squeezing a sealed plastic bottle full of water: unlike air, water practically refuses to compress. In bulk real water or slow air (below Mach 0.3, away from any external pipe or drain), **mass and volume leaks never happen in nature**. The instant fluid tries to crowd into a spot, real physical pressure pushes back instantaneously so inflow always equals outflow (`∇·u = 0`).",
+      callout: "Real incompressible fluids never invent or lose volume: internal pressure enforces conservation instantaneously.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 1.0,
@@ -402,10 +402,10 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     },
     {
       id: "intro-2-source",
-      kicker: "Physical Motivation",
-      title: "Why Physicists Measure Divergence (Sources & Sinks)",
-      body: "When we calculate how gravity, wind, or stirring pushes a fluid forward in time, raw forces briefly squeeze some spots inward and fling others outward, creating what physicists call a **mass or volume leak**. Here the orange **Fluid Source** shows a spot where arrows fan outward as if a hidden faucet were pumping new water into the plane (**positive divergence**, written `∇·u > 0`). In real water, internal **pressure `p`** rises instantly at that spot to push back and erase the leak.",
-      callout: "Arrows fanning outward mark positive divergence (a volume leak); real pressure pushes back to cancel it.",
+      kicker: "Simulations vs. Nature",
+      title: "Why Fluid Simulations Leak Volume (and Why Physicists Care)",
+      body: "If real water never leaks volume, why do we study leaks? Because **mass and volume leaks DO happen inside computer simulations**! At each time step `Δt`, a standard fluid solver first advances velocity using inertia, gravity, and viscosity *before* knowing the new pressure. That raw tentative prediction `u*` creates **artificial numerical volume leaks** (`∇·u* > 0`, drawn here as the orange **Fluid Source** acting like a phantom faucet inventing water, or `< 0` like a phantom drain). Left uncorrected, simulated oceans, weather models, and wind tunnels gain fake mass and blow up. Computing the pressure `p` that erases `u*`'s artificial leaks is how every incompressible simulator mimics nature.",
+      callout: "This orange Fluid Source is a simulation-only leak from an unprojected step `u*`, never real water appearing out of nowhere.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -424,9 +424,9 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "intro-3-loop",
       kicker: "Measuring Conservation",
-      title: "How a Closed Loop Detects Fluid Gain or Loss",
-      body: "To locate a volume leak without guessing, physicists draw an imaginary closed hoop (this blue dashed **Measuring Loop**) and tally every drop crossing its rim. Blue arrows pointing inward subtract from orange arrows pointing outward to give **Net Outward Flow (`Out − In`)**, called **flux**. If fluid merely passes straight through the hoop from left to right, inward and outward arrows cancel to zero.",
-      callout: "Out − In measures whether fluid volume is secretly created (positive), lost (negative), or conserved (zero) inside the hoop.",
+      title: "How a Closed Loop Catches Simulation Leaks (Out − In)",
+      body: "To locate artificial leaks inside a solver's unprojected velocity field `u*`, physicists draw an imaginary closed hoop (this blue dashed **Measuring Loop**) and tally every drop crossing its rim. Blue arrows pointing inward subtract from orange arrows pointing outward to give **Net Outward Flow (`Out − In`)**, called **flux**. In real open water, every loop gives `Out − In = 0` because pass-through flow cancels cleanly; inside an unprojected simulation step, a nonzero reading pinpoints exactly where the solver invented or lost volume.",
+      callout: "Zero `Out − In` matches real incompressible flow; nonzero `Out − In` catches artificial volume creation or loss inside `u*`.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -444,10 +444,10 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     },
     {
       id: "intro-4-vortex",
-      kicker: "Swirl vs. Expansion",
-      title: "A Spinning Whirlpool Is NOT a Volume Leak",
-      body: "Compare that orange Fluid Source with the purple **Swirling Vortex** on the right. Imagine a river whirlpool: fluid races fast in tight circles around the center, yet it travels *tangent* to the circle instead of bursting outward across the rim. Physicists measure that spinning strength with **circulation `Γ`**, keeping it separate from divergence so enforcing incompressibility never kills real eddies or smoke rings.",
-      callout: "A pure vortex has high tangential circulation `Γ` (spinning) but zero outward flux `Out − In` (no volume leak).",
+      kicker: "Real Motion vs. Artifacts",
+      title: "Real Physical Whirlpools Spin Without Leaking Volume",
+      body: "Now contrast the simulator's unphysical orange Fluid Source with the purple **Swirling Vortex** on the right. Unlike a phantom source, a vortex IS a **real physical flow feature** (like a river whirlpool, ocean eddy, or wingtip swirl): fluid races fast in tight circles *tangent* to the hoop instead of bursting outward across it, keeping `Out − In = 0` while tangential **circulation `Γ`** is large. This distinction is why projection is so elegant: it must surgically erase artificial simulation leaks without killing real physical eddies.",
+      callout: "Orange source = simulation-only leak (`Out − In > 0`). Purple vortex = real physical swirl (`|Γ| > 0`, `Out − In = 0`).",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -571,7 +571,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "conservation-flux",
       title: "Step 1 · Catching Volume Creation with Gauss's Flux Law",
-      body: "Gauss's Divergence Theorem gives us a direct conservation test: the net flow crossing a closed rim (Out − In) equals the total fluid volume being created or destroyed inside it. Right now the blue Measuring Loop sits in smooth pass-through flow, so fluid entering balances fluid leaving near zero. Move the loop onto the orange Fluid Source to see what happens when it traps an unphysical volume leak inside.",
+      body: "You are inspecting a raw unprojected simulation velocity field `u*`, before pressure correction runs. Gauss's Divergence Theorem gives solvers a direct conservation test: net flow crossing a closed rim (`Out − In`) equals the total fluid volume being created or destroyed inside it. In real open water, `Out − In = 0` everywhere (unless an external pipe injects fluid from outside the 2D slice). Right now the blue Measuring Loop sits in smooth pass-through flow; drag it onto the orange Fluid Source to catch an artificial simulation volume leak.",
       tryPrompt: "Drag the blue Measuring Loop directly over the orange Fluid Source until Out − In exceeds +0.35.",
       presetPatch: {
         geomMode: "mac",
@@ -595,10 +595,10 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
         progressText: (sim, params) =>
           `Out − In: ${ensureField(sim, params).loopFlux.toFixed(3)} (target > +0.350)`,
         insight:
-          "Only sources or sinks enclosed inside the loop create net boundary flux; fluid passing straight through cancels out."
+          "Only unprojected numerical sources/sinks (or external pipes entering a 2D slice) create net boundary flux; pass-through flow cancels out."
       },
       whyExplanation:
-        "Away from the orange Fluid Source, every drop entering the left side of the loop exits the right side, so net outward flow stays near zero. Once you enclose the source, orange outward arrows dominate because fluid is continuously being added inside the rim. In real water or low-speed air, mass conservation demands that this net flux stay zero for every loop you draw.",
+        "Away from the orange Fluid Source, every drop entering the left side of the loop exits the right side, so net outward flow stays near zero. Enclosing the source traps outward arrows because this unprojected simulation step (`u*`) artificially adds fluid volume inside the rim. In real bulk water or low-speed air, instantaneous pressure pushes back so `Out − In` always remains zero for every closed loop.",
       takeaway:
         "Net boundary flux measures the total fluid created or destroyed inside a closed loop.",
       formalization: {
@@ -612,7 +612,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "vortex-circulation",
       title: "Step 2 · Why Whirling Vortices Conserve Volume",
-      body: "In Step 1, you caught an orange Fluid Source where Out − In jumped positive, a real mass leak that violates incompressibility because water is appearing inside the loop. Now compare that leak with the purple Swirling Vortex, which acts like a river whirlpool spinning fluid rapidly in circles. Physicists must distinguish real swirling motion (measured by tangential circulation Γ) from unphysical volume expansion so that fixing pressure never kills eddies or smoke rings.",
+      body: "In Step 1, you caught an orange Fluid Source where Out − In jumped positive, an **artificial simulation volume leak** created when an unprojected time step ignores pressure. Now compare that numerical artifact with the purple Swirling Vortex, a **genuine physical flow feature** (like a river whirlpool or smoke ring) spinning fluid in circles. Solvers must separate real tangential swirl (circulation Γ) from artificial divergence so pressure correction never kills real eddies.",
       tryPrompt: "Drag the blue Measuring Loop onto the purple Swirling Vortex so |Out − In| < 0.08 and |Swirl| > 0.30.",
       presetPatch: {
         geomMode: "mac",
@@ -645,7 +645,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "A pure vortex is already divergence-free (zero net flux), carrying all its energy in tangential circulation."
       },
       whyExplanation:
-        "Even though fluid whips fast around the purple vortex, the arrows run tangent to the blue loop instead of bursting outward across it. That keeps Out − In close to zero (meaning no fluid volume is created or destroyed) while tangential circulation (Γ) grows large. Knowing this tells physicists that enforcing incompressibility means erasing sources while preserving vortices.",
+        "Even though fluid whips fast around the purple vortex, the arrows run tangent to the blue loop instead of bursting outward across it. That keeps Out − In close to zero (meaning zero volume is created or destroyed) while tangential circulation (Γ) grows large. Knowing this tells simulation designers that enforcing incompressibility must erase artificial sources while keeping real vortices spinning.",
       takeaway:
         "Incompressible projection must remove outward source flux without killing swirling vorticity.",
       formalization: {
@@ -664,7 +664,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           id: "bridge-collocated-vs-mac",
           kicker: "Concept Bridge",
           title: "How Computers Store Pressure & Velocity: Two Grid Layouts",
-          body: "In Steps 1 and 2, we worked on a smooth sheet and proved that an orange Fluid Source creates a volume leak (`Out − In > 0`) while a purple Vortex does not (`Out − In = 0`). To solve for the pressure `p` that erases leaks on a computer, we slice the fluid into square cells. In a **collocated grid**, pressure `p` and velocity `(u, v)` live together at every **cell center**: simple to program and great for curved unstructured car/wing meshes, yet naive slope math `(p[i+1] − p[i−1]) / (2h)` skips cell `i` completely and lets alternating `+p / −p` red-blue checkerboard stripes hide unseen! A **Marker-and-Cell (MAC) staggered grid** (Harlow & Welch, 1965) keeps pressure `p` at cell centers but shifts horizontal velocity `u` onto **vertical cell walls** and vertical velocity `v` onto **horizontal cell walls** so neighboring cells touch directly with zero checkerboard blind spots, at the cost of tracking separate face arrays.",
+          body: "In Steps 1 and 2, we worked on a smooth sheet and separated an artificial simulation leak (orange Fluid Source, `Out − In > 0`) from a real physical whirlpool (purple Vortex, `Out − In = 0`). To solve for the pressure `p` that erases artificial leaks on a computer, we slice the fluid into square cells. In a **collocated grid**, pressure `p` and velocity `(u, v)` live together at every **cell center**: simple to program and great for curved unstructured car/wing meshes, yet naive slope math `(p[i+1] − p[i−1]) / (2h)` skips cell `i` completely and lets alternating `+p / −p` red-blue checkerboard stripes (a **purely numerical grid artifact**, never real alternating water pressure!) hide unseen. A **Marker-and-Cell (MAC) staggered grid** (Harlow & Welch, 1965) keeps pressure `p` at cell centers but shifts horizontal velocity `u` onto **vertical cell walls** and vertical velocity `v` onto **horizontal cell walls** so neighboring cells touch directly with zero checkerboard blind spots, at the cost of tracking separate face arrays.",
           callout: "Collocated = simpler storage & curved meshes (needs extra stabilization). Staggered MAC = checkerboard-free face coupling (more bookkeeping on curved grids).",
           presetPatch: {
             geomMode: "collocated",
@@ -682,7 +682,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           camera: { scale: 1.10, nx: 0.5, ny: 0.5, allowBleed: true }
         }
       ],
-      body: "Connecting Steps 1 and 2 to a real computer grid: here you are looking directly at a **collocated** pressure field where the alternating red-blue checkerboard defect (`±p`) sits invisibly inside the central-difference gradient `∇₂ₕp`. Switch **Discretization** to **MAC Staggered** so wall-centered face differences `(p[i+1] − p[i]) / h` couple immediate neighbors directly, wiping out the checkerboard while accepting staggered array indexing.",
+      body: "Connecting Steps 1 and 2 to a real computer grid: here you are looking directly at a **collocated** pressure field where the alternating red-blue checkerboard (`±p`), a purely numerical artifact never found in real water, sits invisibly inside the central-difference gradient `∇₂ₕp`. Switch **Discretization** to **MAC Staggered** so wall-centered face differences `(p[i+1] − p[i]) / h` couple immediate neighbors directly, wiping out the checkerboard while accepting staggered array indexing.",
       tryPrompt: "Switch Discretization from Collocated ±p to MAC Staggered to see staggered edge velocities eliminate the checkerboard defect.",
       presetPatch: {
         geomMode: "collocated",
@@ -737,7 +737,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "helmholtz-hodge",
       title: "Step 4 · Leray Projection: Subtracting Pressure Push to Recover Pure Flow",
-      body: "Now put Steps 1, 2, and 3 together. Using Step 3's checkerboard-free **MAC grid**, the solver finds the pressure field `p` pushing outward wherever Step 1's source tried to invent volume, then runs **Jean Leray's projection** (`u = u* − α ∇p`). The slider **Leray Projection α** controls what fraction of that pressure push gets subtracted from the raw velocity `u*`. Slide `α` toward `100%` to isolate the **solenoidal** (divergence-free) swirling part while checking the exact Pythagorean energy split at the top.",
+      body: "Now put Steps 1, 2, and 3 together in a full two-stage numerical fluid solver. Using Step 3's checkerboard-free **MAC grid**, the solver finds the pressure field `p` pushing outward wherever Step 1's unprojected step `u*` invented artificial volume, then runs **Jean Leray's projection** (`u = u* − α ∇p`) to mimic nature's instantaneous pressure pushback. Slide **Leray Projection α** toward `100%` to erase the artificial simulation leak while preserving Step 2's real physical vortex and checking the green banner's Pythagorean energy split.",
       tryPrompt: "Raise Leray Projection α to 95% or higher so domain divergence drops by at least 95%.",
       presetPatch: {
         geomMode: "mac",
@@ -802,7 +802,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       correctIndex: 1,
       hint: "Trace an arrow entering the left side (blue, inward) and the matching arrow exiting the right side (orange, outward).",
       explanation:
-        "By Gauss's Divergence Theorem, `Out − In` equals the total fluid volume created or destroyed *inside* the loop. Uniform crossflow simply passes through, so inflow and outflow cancel to zero.",
+        "By Gauss's Divergence Theorem, `Out − In` measures any artificial simulation volume leak (or external pipe inflow into a 2D slice) *inside* the loop. Uniform crossflow simply passes through, so inflow and outflow cancel to zero.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,

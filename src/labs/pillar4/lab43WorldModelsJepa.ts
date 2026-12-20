@@ -355,7 +355,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       id: "intro-hook",
       kicker: "Latent World Models",
       title: "How Robots Plan Ahead Without Rebuilding Every Pixel",
-      body: "Imagine trying to catch a ball in front of wind-blown leaves or shimmering water. Predicting where the ball goes is easy; predicting every single trembling leaf pixel is impossible. Modern latent world models like V-JEPA 2.1 skip pixel decoders entirely and imagine future actions inside compact abstract representations.",
+      body: "On screen, the top diagram routes camera frames through an encoder and latent predictor beside the **Pixel Waste** bar, while the bottom panel shows a 2D obstacle-planning arena. Imagine catching a ball in front of wind-blown leaves: predicting the ball is easy, predicting every trembling leaf pixel is impossible. Decoder-free latent world models like V-JEPA 2.1 imagine actions in compact abstract features instead of rebuilding pixels.",
       callout: "Watch signals flow straight from camera frames to latent states, with the pixel decoder crossed out.",
       presetPatch: {
         family: "jepa",

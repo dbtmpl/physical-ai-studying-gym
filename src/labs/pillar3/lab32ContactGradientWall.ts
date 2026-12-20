@@ -275,7 +275,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-1-hook",
       kicker: "Differentiable Physics",
       title: "Why Gradient Optimizers Hit a Wall at Grazing Collisions",
-      body: "Suppose you want an optimizer to aim a thrown ball so it lands on an orange target flag on top of a stepped ledge. In open air, nudging the launch angle slightly upward moves the landing spot smoothly, so derivatives guide optimization right onto the flag. Right at the sharp ledge corner, however, a tiny angle tweak flips the ball from bouncing backward off the vertical wall to skimming across the top deck, creating a sudden jump.",
+      body: "Suppose you want an optimizer to aim a thrown ball onto an orange target flag atop a stepped ledge. At the sharp ledge corner, a tiny launch-angle tweak causes a **genuine real-world physical jump** from bouncing backward off the wall to skimming over the top deck. By contrast, zero/wrong-way slopes inside `wp.Tape` autodiff and mushy floor sinking from soft springs are **differentiable-simulator artifacts** that break naive gradient optimizers.",
       callout: "The ball bounces backward off the ledge face while dashed green perturbed paths peek over the corner.",
       presetPatch: {
         estimator: "smooth",

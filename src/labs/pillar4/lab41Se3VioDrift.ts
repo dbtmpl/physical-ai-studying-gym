@@ -432,7 +432,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-hook",
       kicker: "Kinematics & Sensors",
       title: "How Drones Keep Their Bearings When Cameras Go Dark",
-      body: "Imagine driving through a long unlit tunnel while trying to keep track of your position solely from a blindfold and a seatbelt tug. A quadrotor navigating indoors or through smoke relies on Visual-Inertial Odometry (VIO): combining camera landmark sightings with onboard inertial sensors (accelerometer and gyroscope). When the camera goes dark for a few seconds, tiny sensor biases bend the dead-reckoned path straight toward walls.",
+      body: "On screen, the dashed curve is the **true physical drone path** through the room, while the colored curve and `2σ` ellipses are the **onboard estimator's internal pose belief** (the drone never teleports sideways; its *belief* drifts!). During a visual blackout, tiny IMU biases bend that estimated path straight toward walls.",
       callout: "Watch the drone fly from crisp landmark tracking into a red visual blackout zone and recover afterward.",
       presetPatch: {
         imuBias: 0.24,

@@ -314,7 +314,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-3-gnn-failure",
       kicker: "Visual Guide",
       title: "Illegal Shell Crossings and the Work-Energy Chart",
-      body: "Standard MeshGraphNets (GNN) pass messages only along fixed mesh edges wired at t = 0. When separate outer and inner bumper walls fly toward each other, nodes lack edges warning of impending contact, so the outer wall slices right through the inner wall (red hatched crossing zones). On the right, the stacked energy chart checks whether E_kin + E_int + W_fric stays locked to the dashed initial energy E_0 line.",
+      body: "Standard MeshGraphNets (GNN) pass messages only along fixed mesh edges wired at `t = 0`. When separate outer and inner bumper walls fly toward each other, nodes lack edges warning of impending contact, so the outer wall slices straight through the inner wall (red hatched zones). Those **shell crossings and any energy drift off `E_0` are neural rollout artifacts**, never real steel behavior.",
       callout: "Red hatched overlaps reveal unphysical interpenetration; any drift off the dashed E_0 line exposes energy leakage.",
       presetPatch: {
         model: "gnn",

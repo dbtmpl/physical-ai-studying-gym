@@ -1405,7 +1405,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "finite-strain",
       title: "Finite Strain F & Rotational Invariance",
-      body: "We begin this mechanics arc by separating true stretch from pure rigid rotation. Green-Lagrange finite strain measures actual fiber length changes, whereas linearized strain mistakes turning for compression. Spin the blue grid inside its dashed gray rest outline and watch the top card keep ||E|| at zero while ||eps_lin|| climbs falsely.",
+      body: "We begin this mechanics arc by separating true stretch from pure rigid rotation. Spinning a real steel block in empty space creates **zero physical stretch or stress**. Green-Lagrange finite strain `E` cancels rotations identically, whereas nonzero `||eps_lin||` is a **small-angle math approximation artifact** that makes naive linear-FEA parts inflate artificially when turned. Spin the blue grid inside its dashed gray rest outline and compare both readouts.",
       tryPrompt:
         "Drag **Rotate theta** past 45 degrees without stretching and compare the Green-Lagrange norm vs linearized strain.",
       presetPatch: {

@@ -246,7 +246,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-1-hook",
       kicker: "Structural Mechanics",
       title: "Why Thin Metal Folds Like an Accordion to Absorb Impact",
-      body: "Front automotive crash rails are hollow steel tubes designed to crumple in tidy accordion folds rather than snapping sideways like a soda straw. When a rigid wall pushes down on the square cross-section, each wall creases inward into repeated lobes that convert impact kinetic energy steadily into plastic bending work, protecting occupants from sudden deceleration spikes.",
+      body: "On screen, the left panel views a hollow square steel crash tube under a descending rigid plate, while the right panels plot stiffness scaling, Southwell buckling, and sawtooth crush force. Front automotive crash rails crumple in tidy accordion folds rather than snapping sideways like a soda straw, converting impact kinetic energy steadily into plastic bending work to protect occupants.",
       callout: "Watch the steel tube collapse into stacked plastic hinge lobes under the descending rigid plate.",
       presetPatch: {
         mode: "crush",
