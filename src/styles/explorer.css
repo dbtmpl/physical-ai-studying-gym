@@ -3935,47 +3935,57 @@ body:has(.pe-workspace) {
   .pe-topbar-left,
   .pe-topbar-center,
   .pe-topbar-right {
-    gap: 4px;
+    gap: 3px;
   }
 
   .pe-top-progress {
     display: none;
   }
 
+  .pe-page-counter {
+    font-size: 10.5px;
+    padding: 0 1px;
+  }
+
   .pe-exit-btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
     font-size: 18px;
   }
 
   .pe-page-prev-btn,
   .pe-page-next-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
     font-size: 15px;
+  }
+
+  .pe-mini-transport {
+    gap: 1px;
+    padding: 2px;
   }
 
   .pe-play-toggle,
   .pe-reset-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
   }
 
   .pe-topbar-lab {
-    padding: 4px 7px;
+    padding: 4px 6px;
     font-size: 10.5px;
     gap: 4px;
   }
 
   .pe-mode-switch button {
-    padding: 4px 8px;
-    font-size: 11px;
+    padding: 4px 6px;
+    font-size: 10.5px;
     min-height: 30px;
   }
 }

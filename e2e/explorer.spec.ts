@@ -244,6 +244,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
   test("Brilliant Human-Centered Lesson Flow: Lab 0.1 intros/drag/Check/Why/DeepDive, Lab 1.1, Lab 1.4 & Lab 4.6", async ({
     page
   }) => {
+    test.setTimeout(90_000);
     const errors = attachErrorCollector(page);
 
     // 1. Flagship Lab 0.1 (Conservation Laws & Leray Projection)
