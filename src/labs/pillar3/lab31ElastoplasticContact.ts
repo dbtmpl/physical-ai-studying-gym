@@ -488,7 +488,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-1-hook",
       kicker: "Continuum Mechanics",
       title: "Separating Rigid Spin, True Stretch, and Permanent Denting",
-      body: "Imagine picking up a square rubber eraser, turning it 45 degrees on a desk without squeezing it, and then pressing hard until a steel bracket bends permanently. Physics solvers must tell pure rigid rotation (zero internal stress!) apart from true stretching, know exactly when metal crosses from springy elasticity into permanent denting, and stop colliding surfaces from passing through each other.",
+      body: "Imagine turning a square rubber eraser 45° on a desk without squeezing it, then bending a steel bracket until it stays dented. On screen is a blue `4×4` deformable block inside its dashed gray rest square alongside live strain readouts. Mechanics solvers must separate rigid spin (zero true stress!) from real stretch, detect permanent yielding, and block colliding surfaces from overlapping.",
       callout: "Spinning a solid rigidly creates zero real stretch; bending past the material yield limit leaves lasting deformation.",
       presetPatch: {
         mode: "continuum",
@@ -507,7 +507,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-2-yield-guide",
       kicker: "Visual Guide",
       title: "Reading the Deformed Grid, F = F_e F_p, and the Yield Ellipse",
-      body: "On the left, the dashed gray square is the original unstressed block, while the solid colored grid shows current deformation described by gradient matrix F (mapping rest edges to deformed edges). On the right, the purple ellipse represents the von Mises yield limit σ_y, a distortion threshold in stress space: inside it, elastic stretch F_e springs back cleanly. Pushing outside locks in permanent plastic flow F_p (orange fill and purple dashed ghost outline).",
+      body: "On the left, the dashed gray square is the unstressed block, while the solid grid tracks current shape via deformation gradient `F` (a matrix mapping rest edges to deformed edges). Total deformation splits into reversible spring stretch times permanent dent (`F = F_e F_p`). On the right, the purple ellipse is the von Mises yield limit `σ_y`: inside it, `F_e` springs back. Crossing it triggers **J2 radial return** (scaling trial stress back onto the ellipse), locking permanent plastic dent `F_p` (orange fill, purple ghost).",
       callout: "Staying inside the purple ellipse means reversible elastic stretch; crossing it leaves a permanent plastic dent F_p.",
       presetPatch: {
         mode: "continuum",
@@ -526,7 +526,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-3-contact-cone",
       kicker: "Surface Interfaces",
       title: "Hard Contact: Non-Penetration and the Coulomb Friction Cone",
-      body: "Switch to the steel block resting on a rigid floor. Two laws govern solid contact: Signorini non-penetration keeps gap g >= 0 and normal push λ_n >= 0 (floors push up, never pull like glue), while Coulomb friction limits sideways grip λ_t to at most μ · λ_n. The shaded triangle under the block draws that friction cone: green reaction arrows inside stay stuck, while orange arrows hitting the cone wall slip sideways.",
+      body: "Switch to the steel block resting on a rigid floor. Two laws govern solid contact: **Signorini complementarity** enforces non-penetration (`g ≥ 0`), no adhesive glue (`λ_n ≥ 0`), and `g · λ_n = 0` (force acts only when gap is closed). **Coulomb friction** caps sideways grip `|λ_t| ≤ μ · λ_n`. The shaded triangle beneath the block draws that friction cone: green reaction arrows inside stay stuck, while orange arrows pinned to the cone wall break free and slip.",
       callout: "Green arrows inside the shaded wedge stay locked in static grip; orange arrows touching the cone wall break free and slide.",
       presetPatch: {
         mode: "contact",
@@ -545,7 +545,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-4-cfl-speed",
       kicker: "Wave Speed & Time",
       title: "Acoustic Wave Speed and the Explicit CFL Ceiling",
-      body: "When a hammer strikes steel, stress ripples outward as a sound wave at speed c_wave = sqrt(E / ρ), around 5,170 m/s in stiff steel. Explicit time steppers update nodes using only immediate neighbors, so the Courant-Friedrichs-Lewy (CFL) limit forbids stepping farther than one mesh element Δx per wave transit time (Δt_cfl = Δx / c_wave). Stepping past 1.0x makes the 3-node bar in the corner amplify vibrations exponentially.",
+      body: "Hammering real steel launches an actual sound wave at `c_wave = √(E/ρ)` (~5,170 m/s). Explicit time steppers update nodes using only immediate neighbors, so the **CFL limit** forbids stepping past one element per wave transit (`Δt_cfl = Δx / c_wave`). Stepping above `1.0x` causes a **purely numerical blowup** (the real steel bar stays intact!). Implicit **LCP** (Linear Complementarity Problem) solvers solve coupled contact equations together to step safely larger.",
       callout: "Keep dt / dt_cfl below 1.00x in explicit solvers, or switch to implicit Newton/LCP equations to step safely farther.",
       presetPatch: {
         mode: "contact",

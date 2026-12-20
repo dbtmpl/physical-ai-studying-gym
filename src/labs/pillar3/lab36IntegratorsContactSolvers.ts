@@ -374,7 +374,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       id: "intro-1-hook",
       kicker: "Numerical Mechanics",
       title: "How Timestepping Choices Decide If Vibrations Hold or Explode",
-      body: "Real lossless springs conserve 100% energy, real 4-bar steel pins stay locked on circles, and real stacked blocks never interpenetrate. Every computational mechanics engine advances motion in discrete time slices `Δt`: explicit Central Difference CFL blowup, Backward Euler energy drain, linearized velocity-constraint pin tearing, and negative contact-gap sag are **purely numerical solver artifacts**.",
+      body: "On screen, three stacked 10-mass spring chains carry the exact same elastic pulse using three timestepping algorithms. Real lossless springs keep 100% energy, real 4-bar pins stay locked, and real blocks never overlap. Because solvers slice time into discrete steps `Δt`, explicit CFL explosions, Backward Euler energy drain, pin tearing, and negative-gap sag are **purely numerical solver artifacts**.",
       callout: "Compare three time integrators carrying the exact same elastic pulse: stability alone does not guarantee energy accuracy.",
       presetPatch: {
         mode: "wave",
@@ -394,7 +394,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       id: "intro-2-damping-guide",
       kicker: "Energy Conservation",
       title: "Backward Euler Dissipation vs Newmark-beta Conservation",
-      body: "Open the Total Mechanical Energy plot underneath the spring chains. Implicit Backward Euler never blows up, yet its one-sided backward slope acts like numerical molasses, steadily draining genuine elastic energy E/E_0. Newmark-beta (with β = 1/4, γ = 1/2, equivalent to the symmetric trapezoidal rule) keeps amplification magnitude |ζ| = 1 identically, conserving energy flat at 100%.",
+      body: "Open the Total Mechanical Energy plot underneath the chains. Track per-step amplification **`|ζ|`** (`> 1` explodes, `< 1` drains energy, `= 1` conserves). Implicit Backward Euler never blows up, yet its backward slope has `|ζ| < 1` (numerical molasses draining `E/E_0`). Newmark-beta (`β = 1/4, γ = 1/2`, the symmetric trapezoidal rule) keeps `|ζ| = 1` identically, holding energy flat at 100%.",
       callout: "Flat green Newmark-beta preserves real vibrations; decaying blue Backward Euler adds artificial damping.",
       presetPatch: {
         mode: "wave",
@@ -414,7 +414,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       id: "intro-3-linkage-guide",
       kicker: "Closed Mechanisms",
       title: "Keeping 4-Bar Linkages From Tearing Off Curved Manifolds",
-      body: "In a rigid 4-bar linkage, every pin must stay on a circle defined by nonlinear constraint g(q) = 0. Velocity-only projections keep joint motion tangent to the circle (J v = 0), so large timesteps drift straight off the arc and pull pins apart (red dashed chain). Baumgarte adds PD feedback spring corrections (purple), while Proximal ADMM (P-ADMM, green) iterates primal positions and dual forces together directly onto g(q) = 0.",
+      body: "In a rigid 4-bar linkage, pins must stay on circles defined by `g(q) = 0`. Velocity-only steps keep motion tangent (`J v = 0`), drifting straight off the arc and tearing pins apart (red dashed chain). **Baumgarte** (purple) adds spring-damper PD feedback pulling drifted pins back. **P-ADMM** (Proximal Alternating Direction Method of Multipliers, green) iterates positions and forces directly onto `g(q) = 0`.",
       callout: "Green P-ADMM locks tightly onto the exact circular joint path even under large 24 ms timesteps.",
       presetPatch: {
         mode: "linkage",
@@ -434,7 +434,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       id: "intro-4-contact-guide",
       kicker: "Multi-Body Contact",
       title: "Five Contact Solvers Under an 8:1 Mass Stack",
-      body: "Stacking an 8 kg block on top of light 1 kg blocks exposes how five major contact solvers handle stiff mass ratios. Penalty springs sag below zero gap, Projected Gauss-Seidel (PGS) converges slowly across mass jumps, XPBD softens constraints via compliance α, and MuJoCo trades tiny slip for smooth convex optimization. Incremental Potential Contact (IPC) wraps surfaces in a C^2 log-barrier paired with continuous collision detection (CCD) so gap d_min stays strictly > 0.",
+      body: "Stacking an 8 kg block atop 1 kg blocks stresses five contact solvers. Penalty springs sag below zero gap; **PGS** (Projected Gauss-Seidel sweeping contacts one by one) converges slowly; **XPBD** (Extended Position-Based Dynamics) softens constraints via compliance `α`; MuJoCo uses smooth convex optimization. **IPC** adds a **`C²` log-barrier** (smooth wall shooting to infinity at zero gap) plus **CCD** (continuous collision detection) so `d_min > 0`.",
       callout: "On the gap chart, bars left of zero mean overlap; green IPC guarantees strict non-penetration.",
       presetPatch: {
         mode: "contact",

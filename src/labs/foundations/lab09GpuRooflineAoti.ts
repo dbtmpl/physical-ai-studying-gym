@@ -390,7 +390,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       id: "intro-1-roofline",
       kicker: "Hardware Bottlenecks",
       title: "Compute Speed vs Memory Bandwidth: The Roofline",
-      body: "On this log-log Roofline chart, the horizontal axis tracks **Operational Intensity `I`** (FLOPs computed per byte fetched from off-chip DRAM) and the vertical axis tracks **Attainable Throughput** (TFLOP/s). A GPU has two speed limits: peak compute and memory bandwidth (GB/s), so two models with identical FLOP counts can differ by 20× in real latency depending on memory traffic! Kernels left of ridge point `I*` sit on the sloped memory-bandwidth ramp, while kernels right of `I*` hit the flat compute ceiling. Note NVIDIA L4 uses 300 GB/s GDDR6 (`I* ≈ 403.3 F/B`) whereas H100 uses 3350 GB/s HBM3 (`I* ≈ 295.2 F/B`).",
+      body: "On this log-log **Roofline chart**, **Operational Intensity `I`** (math FLOPs per byte fetched from the off-chip **DRAM warehouse**) runs left to right; **Attainable Throughput** (TFLOP/s) runs upward. Ultra-fast **Tensor Cores** compute far faster than memory wires deliver bytes, so kernels left of **ridge point `I*`** stall waiting on bandwidth (sloped ramp), while kernels right of `I*` hit the flat compute ceiling. L4 uses 300 GB/s **GDDR6** (`I* ≈ 403.3 F/B`); H100 uses 3350 GB/s **HBM3** (`I* ≈ 295.2 F/B`).",
       callout: "Moving right along Operational Intensity I lifts real speed up the ramp toward the chip's Tensor Core ceiling.",
       presetPatch: {
         gpuId: "l4",
@@ -409,7 +409,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       id: "intro-2-cubesphere",
       kicker: "3D Spatial Hashing",
       title: "Shrinking Search Volume and Register Top-K",
-      body: "Mesh and particle neural networks repeatedly search for all neighbors inside a 3D sphere of radius r (green). To avoid scanning all N points, spatial hashing sorts points into grid cells and checks only neighboring cells. Coarse 1.0r cells force a red 3×3×3 cube of volume (3r)³ = 27r³, leaving 84.5% empty corner waste. Halving cell width to 0.5r gives a purple 5×5×5 cube of volume (2.5r)³ = 15.625r³, cutting rejected candidates by 1.728×. On the right, holding Top-K candidates inside fast GPU warp registers skips repeated slow DRAM heap passes.",
+      body: "Mesh networks repeatedly search for neighbors inside a 3D sphere of radius `r` (green). Spatial hashing checks only nearby cells: coarse `1.0r` cells cover a red `3×3×3` cube (`27r³`, 84.5% empty waste), while `0.5r` cells shrink to a purple `5×5×5` cube (`15.625r³`), cutting rejected checks by **1.728×**. On the right, holding Top-K candidates inside **warp registers** (private slots directly inside each 32-thread GPU group) skips slow off-chip DRAM heap passes.",
       callout: "Finer 0.5r cells hug the green sphere tightly while register Top-K slashes global DRAM sorting traffic.",
       presetPatch: {
         gpuId: "l4",
@@ -428,7 +428,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       id: "intro-3-flash",
       kicker: "On-Chip Memory",
       title: "SRAM Tiling and Online Softmax (FlashAttention)",
-      body: "GPUs carry a tiny, ultra-fast scratchpad right next to compute cores called SRAM (128 KB per SM on L4, 228 KB on H100), far faster than large off-chip HBM/GDDR6 memory. Naive attention writes giant [N, K, C] intermediate tensors out to off-chip memory and reads them right back. FlashAttention slices queries and keys into small tiles of width B inside SRAM and uses online softmax (updating running max m and sum ℓ per tile) so intermediates never spill out, as long as tile size fits within the chip's SRAM budget.",
+      body: "Each GPU core block, or **SM (Streaming Multiprocessor)**, holds a tiny ultra-fast **SRAM** scratchpad (`128 KB` on L4, `228 KB` on H100). Standard attention writes giant `[N, K, C]` scores to slow off-chip HBM because ordinary **softmax** scans every neighbor once for the maximum and again for the sum. **FlashAttention** streams small width-`B` tiles inside SRAM using **online softmax** (updating running max `m` and rescaling sum `ℓ` per tile), avoiding HBM spills if the tile fits on chip.",
       callout: "Notice at Tile B = 128 and Head Dim C = 128, the footprint overflows L4's 128 KB SRAM dashed line!",
       presetPatch: {
         gpuId: "l4",
@@ -447,7 +447,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       id: "intro-4-aoti",
       kicker: "Systems Stack",
       title: "Eliminating Python Launch Overhead With AOTI C++20",
-      body: "Once spatial hashing, register Top-K, and SRAM tiling shrink GPU math down to fractions of a millisecond, a surprising bottleneck takes over on the CPU host: eager Python spends ~1.85 ms per step dispatching ops one by one (red bar). Compiling the full model ahead of time with PyTorch AOTI (Ahead-of-Time Inductor) emits standalone C++20 code with fused CUDA graphs, erasing nearly all red host overhead and amber launch gaps.",
+      body: "Once hashing, register Top-K, and SRAM tiling finish GPU math in fractions of a millisecond, a CPU bottleneck takes over: eager Python spends `~1.85 ms` per step queuing ops one by one (red bar), leaving microsecond idle **launch gaps** (amber) between jobs. **PyTorch AOTI (Ahead-of-Time Inductor)** compiles the graph into standalone C++20 with **fused CUDA graphs** (replaying batched GPU jobs in one launch), erasing nearly all red host overhead and amber gaps.",
       callout: "On real-time small meshes (N ≤ 24,576), removing Python host dispatch speeds up each step by more than 3.5×.",
       presetPatch: {
         gpuId: "h100",

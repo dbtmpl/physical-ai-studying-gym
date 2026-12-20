@@ -372,7 +372,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-hook",
       kicker: "3D Scene Reconstruction",
       title: "Turning Camera Snapshots into Interactive 3D Worlds",
-      body: "On screen, the top workspace shows colored 2D Gaussian splats, a camera cone, and a robot gripper disc, while the bottom strip renders the live 32-pixel camera scanline and transmittance curve `T(u)`. Instead of building triangle meshes by hand, 3D Gaussian Splatting (3DGS) represents real scenes as soft colored 3D ellipsoids rendering at 100+ FPS, though visual splats alone behave like holograms until coupled to real physics.",
+      body: "On screen, four colored 2D Gaussian splats sit inside a camera cone beside a gripper disc, while the bottom strip renders the live 32-pixel scanline and **transmittance `T(u)`** (how much light survives past closer splats to reach deeper ones). Instead of hand-built triangle meshes, 3D Gaussian Splatting (`3DGS`) represents scenes as soft ellipsoids rendering at 100+ FPS, though visual splats alone act like holograms until linked to physics.",
       callout: "Four colored Gaussian splats project onto the camera strip below to render a live 32-pixel scanline.",
       presetPatch: {
         mode: "ewa",
@@ -391,7 +391,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-cov-factor",
       kicker: "Ellipsoid Math",
       title: "Keeping Every Gaussian Splat Mathematically Valid",
-      body: "Gradient descent needs to stretch and rotate every ellipsoid freely without flattening it inside out into negative variance. 3DGS solves this by factoring each covariance matrix as Σ = R S Sᵀ Rᵀ, where R is an orthogonal rotation and S holds strictly positive principal scales (s₁, s₂, s₃ > 0). That factorization guarantees det(Σ) > 0 unconditionally at every training step.",
+      body: "Gradient descent must stretch and rotate every ellipsoid freely without flattening it inside out into negative variance. 3DGS factors each **covariance `Σ`** (the matrix describing an ellipsoid's size and tilt) as `Σ = R S Sᵀ Rᵀ`, with orthogonal rotation `R` and positive scales `s₁, s₂, s₃ > 0`. That keeps `Σ` **positive-definite** (strictly positive spread along every axis, `det Σ > 0`) on every step.",
       callout: "Rotating R and scaling S > 0 keeps every ellipse positive-definite without expensive matrix constraints.",
       presetPatch: {
         mode: "ewa",
@@ -410,7 +410,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-visual-guide-splats",
       kicker: "Visual Guide",
       title: "EWA Projection and Front-to-Back Light Blending",
-      body: "Elliptical Weighted Average (EWA) splatting flattens each 3D ellipsoid through the camera Jacobian J onto screen pixels. As viewing rays march past numbered splats from closest to farthest, each splat absorbs a fraction α' of remaining light. The dark transmittance curve T(u) drops behind opaque foreground splats, dimming background color just like stacked tinted glass.",
+      body: "Elliptical Weighted Average (EWA) splatting flattens each 3D ellipsoid onto screen pixels using the **camera Jacobian `J`** (a local linear slope approximating curved perspective lenses). As rays pass numbered splats front to back, each splat absorbs fraction `α'` of remaining light. Transmittance `T(u)` drops behind opaque foreground splats, dimming deeper colors like stacked tinted glass.",
       callout: "Pixel color depends strictly on depth order because closer splats dim all light coming from behind them.",
       presetPatch: {
         mode: "ewa",
@@ -570,7 +570,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           id: "bridge-render-to-ghost",
           kicker: "Concept Bridge",
           title: "Why Photorealistic Scenes Still Feel Like Weightless Holograms",
-          body: "EWA rendering makes Gaussian splats look astonishingly real from any camera angle. However, photometric loss (L1 + D-SSIM) compares only pixel brightness and texture: it never enforces mass, friction, or non-penetration. So when a robot arm enters a vanilla 3DGS scene, it experiences 0 N of resistance and slices straight through walls and cups. Simulation 2.0 attaches rigid or deformable physics proxies directly to the splats so contact feels solid.",
+          body: "EWA rendering makes Gaussian splats look astonishingly real from any angle. However, **photometric loss (`L1 + D-SSIM`)** compares only raw pixel brightness and local patch texture: it never enforces mass, friction, or non-penetration. So when a robot arm enters vanilla 3DGS, it feels `0 N` resistance and slices straight through cups. Simulation 2.0 attaches rigid or deformable physics proxies to splats so contact feels solid.",
           callout: "First test the uncoupled 'Ghost Town' pass-through, then turn on rigid proxy coupling in Step 4.",
           presetPatch: { mode: "sim2", scaleMajor: 0.7, rotationDeg: -20, opacity: 0.85, physicsCoupled: false },
           visibleLayers: ["splats", "physics"],

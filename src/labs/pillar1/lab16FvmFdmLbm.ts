@@ -467,7 +467,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-1-fvm-fdm",
       kicker: "Numerical Fluid Dynamics",
       title: "Why Skewed Meshes Leak Mass in FDM but Not FVM",
-      body: "Real airflow conserves mass strictly everywhere. When we chop space into cells on a computer, Finite Difference Methods (FDM) apply chain rules at isolated points, creating a **numerical discretization artifact** that invents or erases mass on curved, skewed wings. Finite Volume Methods (FVM) instead pass one shared flux `F_f` across every interior wall between neighbors: green exits left cell, orange enters right cell, canceling identically (`F_{L→R} + F_{R→L} = 0`) regardless of cell skewness.",
+      body: "On this 4-cell warped grid, drag the center **Skew Vertex** to compare two solvers. Real airflow conserves mass everywhere. **Finite Difference (FDM)** applies smooth coordinate calculus at isolated points; kinked grid lines stop adjacent derivatives from canceling, creating a **numerical mass-leak artifact**. **Finite Volume (FVM)** tracks whole cell boxes and passes one shared flux `F_f` across each interior wall (green out, orange in), canceling identically (`F_{L→R} + F_{R→L} = 0`) at any skewness.",
       callout: "Equal and opposite face fluxes telescope cleanly to machine zero (< 10⁻¹³) even when cells warp sharply.",
       presetPatch: {
         mode: "fvm_fdm",
@@ -487,7 +487,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-2-d2q9",
       kicker: "Lattice Boltzmann",
       title: "Fluid Flow From 9 Hopping Particle Populations (D2Q9)",
-      body: "Above is a 2D channel showing cylinder vortex shedding; below is a zoomed-in single cell stencil. The Lattice Boltzmann Method (LBM) is a **computational mesoscopic lattice model**: each square cell holds 9 hopping particle populations `f₀..f₈` (rest `w₀ = 4/9`, 4 axial `1/9`, 4 diagonal `1/36`). Every tick collides populations toward equilibrium (relaxation `τ`, viscosity `ν = (τ − 0.5)/3` in lattice units `lu`) and streams to neighbors, whose averages recover real Navier-Stokes wakes.",
+      body: "Above is a 2D channel showing vortices shedding behind a cylinder; below is one zoomed square cell. **D2Q9** (2 dimensions, 9 velocity directions) **Lattice Boltzmann (LBM)** models flow at a **mesoscopic** level between single molecules and bulk PDEs: 9 particle buckets `f₀..f₈` (weights `4/9`, `1/9`, `1/36`) relax toward balance `f^eq` (**BGK collision**, time `τ`, viscosity `ν = (τ − 0.5)/3` in lattice units `lu`) and hop to neighbors, recovering Navier-Stokes wakes.",
       callout: "Speed u₀ is shown in lattice units (lu), where sound speed squared is c_s² = 1/3 so u₀ ≪ c_s stays nearly incompressible.",
       presetPatch: {
         mode: "lbm",
@@ -507,7 +507,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-3-poiseuille",
       kicker: "Wall Verification",
       title: "Halfway Bounce-Back and the Exact Poiseuille Parabola",
-      body: "How does a stair-step square lattice enforce zero velocity (no-slip) on solid channel walls? With halfway bounce-back, any particle population streaming into a solid cell simply bounces straight back where it came from, placing the effective zero-speed wall midway between fluid and solid nodes. Driven by uniform force in a straight channel, exact Navier-Stokes predicts a smooth parabolic velocity profile (Poiseuille flow) that the orange LBM dots match tightly.",
+      body: "How does a stair-step square lattice enforce zero speed (no-slip) on solid walls? **Halfway bounce-back** flips any particle hitting a solid cell straight back, placing zero velocity midway between fluid and solid nodes. In **Poiseuille flow** (steady pressure-pushed flow between two flat stationary plates), exact Navier-Stokes predicts a smooth parabola peaking at centerline and hitting zero at both walls, which orange LBM dots match tightly.",
       callout: "Checking orange LBM velocity dots against the white analytical parabola catches hidden wall-slip bugs immediately.",
       presetPatch: {
         mode: "lbm",

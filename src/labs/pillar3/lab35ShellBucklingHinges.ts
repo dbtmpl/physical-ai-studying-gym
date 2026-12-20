@@ -246,7 +246,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-1-hook",
       kicker: "Structural Mechanics",
       title: "Why Thin Metal Folds Like an Accordion to Absorb Impact",
-      body: "On screen, the left panel views a hollow square steel crash tube under a descending rigid plate, while the right panels plot stiffness scaling, Southwell buckling, and sawtooth crush force. Front automotive crash rails crumple in tidy accordion folds rather than snapping sideways like a soda straw, converting impact kinetic energy steadily into plastic bending work to protect occupants.",
+      body: "On screen, the left panel shows a hollow square steel crash tube folding under a descending rigid plate, while the right panel traces its live orange sawtooth crush-force curve around blue dashed mean force `P_m`. Front automotive crash rails crumple in tidy accordion folds rather than snapping sideways like a soda straw, converting impact kinetic energy steadily into plastic bending work to protect occupants.",
       callout: "Watch the steel tube collapse into stacked plastic hinge lobes under the descending rigid plate.",
       presetPatch: {
         mode: "crush",
@@ -267,7 +267,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-2-scaling-guide",
       kicker: "Thin-Shell Physics",
       title: "Why Membrane Stiffness Scales as t and Bending as t^3",
-      body: "Think of a flat sheet of paper: it tears hard when pulled straight across (membrane stretching), yet bends easily with two fingers. In Kirchhoff-Love shell theory, stretching rigidity C scales linearly with thickness t, whereas bending rigidity D scales as t cubed (C ~ t, D ~ t^3). Halving wall thickness drops stretching resistance by 2x, yet collapses bending resistance by 8x, making thin panels fold rather than squash uniformly.",
+      body: "Flat paper resists tearing (membrane stretching) yet curls easily between two fingers. In **Kirchhoff-Love shell theory** (assuming thin slices stay perpendicular as the wall bends), stretching rigidity `C` scales as thickness `t`, while bending rigidity `D` scales as `t³`. Halving thickness cuts stretching resistance 2× yet collapses bending resistance 8×, making thin panels fold rather than squash flat.",
       callout: "Because D / C = t^2 / 12 shrinks quadratically, thin metal panels always prefer folding over pure compression.",
       presetPatch: {
         mode: "crush",
@@ -288,7 +288,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-3-buckling-guide",
       kicker: "Column Stability",
       title: "How Tiny Imperfections Trigger Early Sideways Buckling",
-      body: "A textbook-perfect ruler snaps sideways only at the sharp Euler critical load P_cr = pi^2 E I / L^2. Real columns always carry a small crookedness e_0 of 1 to 2 millimeters (dashed curve). As compressive load P climbs toward P_cr, Southwell's hyperbola w(P) = e_0 / (P_cr / P - 1) amplifies that tiny bow steeply sideways, causing collapse well before ideal Euler bifurcation.",
+      body: "An ideally straight ruler snaps sideways at the sharp Euler critical load `P_cr = π² E I / L²`, a **bifurcation** (sudden fork where it picks left or right). Real columns always have a tiny bow `e_0` (1 to 2 mm, dashed curve). As load `P` nears `P_cr`, Southwell's hyperbola `w(P) = e_0 / (P_cr/P − 1)` amplifies that bow steeply sideways, collapsing the column before ideal `P_cr`.",
       callout: "Even tiny initial bows e_0 bend the sharp buckling threshold into smooth, early runaway deflection.",
       presetPatch: {
         mode: "buckling",
@@ -309,7 +309,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-4-folding-energy",
       kicker: "Energy Absorption",
       title: "Plastic Hinges, Mean Force P_m, and SEA",
-      body: "Each orange dot marks a plastic hinge line where steel yields in bending. Wierzbicki-Abramowicz super-folding balances bending moment M_p = 0.25 * σ_0 * t^2 against corner stretching to fix fold half-wavelength H = 0.99 * b^(2/3) * t^(1/3). On the right, the orange sawtooth force curve oscillates around Mean Crush Force P_m, and dividing absorbed energy by tube mass gives Specific Energy Absorption (SEA, in kJ/kg).",
+      body: "Each orange dot marks a plastic hinge line where steel yields under bending, using **flow stress `σ_0`** (average stress during plastic folding). Balancing hinge moment `M_p = 0.25 σ_0 t²` against corner stretching sets fold half-wavelength `H`. Each new lobe folding and locking sparks a peak and valley on the orange sawtooth force curve oscillating around `P_m`; dividing absorbed energy by mass gives `SEA` (kJ/kg).",
       callout: "Higher flow stress σ_0 and thicker walls raise SEA per kilogram, anchoring analytical checks on crash simulations.",
       presetPatch: {
         mode: "crush",

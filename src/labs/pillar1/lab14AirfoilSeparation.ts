@@ -446,7 +446,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-1-lift",
       kicker: "Aerodynamics",
       title: "How Tilting and Camber Generate Wing Lift",
-      body: "On screen, the top-left panel draws a curved wing cross-section (NACA airfoil, green = attached boundary layer, red = separated stall) above chordwise pressure and skin-friction plots, with a zoomed-in wall velocity profile on the right. Chord `x/c` runs from nose (0) to trailing edge (1). Tilting sets angle of attack `α`, camber `m/c`, and thickness `t/c`. The Kutta condition forces smooth trailing-edge exit, creating circulation `Γ` and lift `Cl`, against drag `Cd` (1 count = 0.0001) and glide ratio `L/D`.",
+      body: "Picture holding a flattened hand slightly tilted out a moving car window. On screen, the top-left panel draws a curved wing cross-section (**NACA airfoil**, green = attached flow, red = stalled wake), above the live surface suction plot `−Cp(x/c)`. Chord `x/c` runs nose (`0`) to tail (`1`); tilt sets **angle of attack `α`** and spine arch sets **camber `m/c`**. The **Kutta condition** keeps air leaving the sharp tail smoothly, driving **circulation `Γ`**, lift `Cl`, and drag `Cd` (`1 ct = 0.0001`).",
       callout: "Green shading hugs the wing when viscous air flows cleanly from nose to tail without peeling off.",
       presetPatch: {
         mode: "airfoil",
@@ -488,7 +488,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-3-pohlhausen",
       kicker: "Wall Profile",
       title: "Inflection Dots, Backflow, and Wing Stall",
-      body: "The bottom-right panel zooms straight into the boundary layer at the Chord Probe x/c, plotting velocity ratio u/U_e horizontally against normalized wall height η = y/δ (0 = wall, 1 = layer edge). Under rising downstream pressure (dp/dx > 0), sluggish wall fluid slows first, curving the Pohlhausen velocity profile into an S-shape with a purple inflection dot. If it pushes past zero into the shaded red zone (u < 0), air reverses backward, lifting the boundary layer off the wing into a high-drag stall wake.",
+      body: "The bottom-right panel zooms into the boundary layer at **Chord Probe `x/c`**, plotting speed `u/U_e` against wall height `η = y/δ` (`0` = wall, `1` = layer edge). Under rising downstream pressure (`dp/dx > 0`), sluggish wall air slows first, bending the **Pohlhausen velocity profile** (a smooth 4th-degree wall curve) into an S-shape with a purple **inflection dot**. Pushing left of `u = 0` reverses air backward, causing real physical **boundary-layer stall**.",
       callout: "Crossing left of the dashed u = 0 axis marks backflow reversal and local boundary-layer separation.",
       presetPatch: {
         mode: "airfoil",
@@ -509,7 +509,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-4-howarth",
       kicker: "Analytical Benchmark",
       title: "Exact Separation Yardstick: Howarth's Linear Ramp",
-      body: "Before trusting any boundary-layer solver on curved wings, aerodynamicists test it on Howarth's classic ramp where outer flow slows linearly: U_e(x) = U₀(1 − x/L). Thwaites' momentum integral summarizes the entire uphill pressure history into one dimensionless number λθ = (θ²/ν)(dU_e/ds), where θ is momentum thickness. Exact integration hits the red dashed separation line λθ = −0.09 at x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123, right where green skin friction Cf hits zero.",
+      body: "Before trusting boundary-layer solvers on curved wings, engineers test **Howarth's ramp**, where outer flow slows linearly: `U_e(x) = U₀(1 − x/L)`. **Thwaites' momentum integral** tracks **momentum thickness `θ`** (equivalent free-stream thickness matching momentum lost to wall friction) inside `λθ = (θ²/ν)(dU_e/ds)`. Exact integration crosses the red separation line `λθ = −0.09` at `x_sep/L ≈ 0.123`, right where green skin friction `Cf` hits zero.",
       callout: "Thwaites predicts laminar separation wherever blue λθ crosses the red horizontal −0.09 threshold.",
       presetPatch: {
         mode: "howarth",

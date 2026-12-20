@@ -275,7 +275,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-1-hook",
       kicker: "Differentiable Physics",
       title: "Why Gradient Optimizers Hit a Wall at Grazing Collisions",
-      body: "Suppose you want an optimizer to aim a thrown ball onto an orange target flag atop a stepped ledge. At the sharp ledge corner, a tiny launch-angle tweak causes a **genuine real-world physical jump** from bouncing backward off the wall to skimming over the top deck. By contrast, zero/wrong-way slopes inside `wp.Tape` autodiff and mushy floor sinking from soft springs are **differentiable-simulator artifacts** that break naive gradient optimizers.",
+      body: "On screen, a launched ball aims at the orange target flag behind a gray stepped ledge, with dashed green ghost arcs sampling nearby angles. At the sharp corner, a tiny angle tweak causes a **real-world physical jump** from bouncing backward off the wall to skimming over the top deck. By contrast, flat/wrong-way slopes inside `wp.Tape` autodiff and mushy floor sinking from soft springs are **differentiable-simulator artifacts** that stall naive optimizers.",
       callout: "The ball bounces backward off the ledge face while dashed green perturbed paths peek over the corner.",
       presetPatch: {
         estimator: "smooth",
@@ -329,7 +329,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-4-bridges",
       kicker: "Repairing Gradients",
       title: "Three Ways Through the Cliff: Penalty, Smoothing, and KKT",
-      body: "To keep gradients moving past corners, physics engines rely on three complementary tools. Penalty softening replaces rigid walls with compliant springs of stiffness k_pen (easy to differentiate, but mushy). Randomized Gaussian smoothing samples perturbed trajectories within width σ and averages slopes across the cliff. Implicit KKT differentiation applies the implicit function theorem to the exact contact equilibrium equations for crisp local convergence.",
+      body: "To carry slopes past corners, engines use three tools. Penalty softening swaps rigid walls for compliant springs of stiffness `k_pen` (easy to differentiate, yet mushy). Randomized Gaussian smoothing samples perturbed paths within spread `σ` and averages slopes across the cliff. **Implicit KKT** (Karush-Kuhn-Tucker equilibrium conditions) applies the implicit function theorem straight to the rigid contact equations for crisp local slopes.",
       callout: "Smoothing crosses macro cliffs reliably; implicit KKT locks tightly onto the target without spring penetration.",
       presetPatch: {
         estimator: "implicit",
@@ -917,14 +917,14 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           "Why does exact reverse-mode AD (wp.Tape) fail to optimize launch angle across a grazing obstacle corner?",
         options: [
           "Autodiff ignores gravity during backward integration",
-          "Recorded tape derivatives miss the measure-zero contact-switching boundary and stall or spike away from it",
+          "Recorded tape derivatives miss the knife-edge contact-switching boundary and stall or spike away from it",
           "Objective landscapes for quadratic losses have no curvature",
           "Explicit Euler cannot propagate gradients backwards"
         ],
         correctIndex: 1,
         hint: "Look at the Objective J(theta) curve on the right: Hard AD only sees the slope on its own side of the red dashed cliff.",
         explanation:
-          "Exact pathwise AD differentiates only within a fixed contact mode [@warp2022]. Across a grazing boundary, contact switches discontinuously, leaving flat or wrong-way basins on one side and Dirac spikes at the cliff."
+          "Exact pathwise AD differentiates only within a fixed contact mode [@warp2022]. Across a grazing boundary, contact switches abruptly, leaving flat or wrong-way basins on one side and an infinite spike right on the knife-edge cliff."
       },
       takeaway:
         "Pathwise reverse-mode autodiff differentiates within one fixed collision sequence and cannot see across discrete contact cliffs.",

@@ -482,7 +482,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-1-hook",
       kicker: "Edge Deployment",
       title: "Why Robot Brains Need an Onboard Reflex During Wi-Fi Blackouts",
-      body: "This lab rotates through three views: a log-log Jetson Roofline chart (Steps 1 and 2), a 512-sample INT8 activation histogram with clip threshold `α` (Step 3), and a live 100 Hz balancing inverted pendulum crossing an amber Wi-Fi / GC blackout band (Step 4). Splitting slow semantic planning from a deterministic 100 Hz onboard reflex (AsyncVLA) keeps robots upright through wireless dropouts.",
+      body: "Imagine balancing a broomstick on your palm while relying on a helper over Wi-Fi who suddenly freezes for `200 ms`: before guidance returns, the stick falls. On screen right now is a live `100 Hz` balancing inverted pendulum crossing an amber Wi-Fi and garbage-collection blackout band. Splitting slow semantic planning from a deterministic onboard reflex (`AsyncVLA`) keeps robots upright through wireless dropouts.",
       callout: "Split-compute AsyncVLA keeps local balance rock-solid even when high-level wireless guidance drops out.",
       presetPatch: {
         view: "control",
@@ -504,7 +504,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-2-roofline",
       kicker: "Hardware Roofline",
       title: "Reading the Edge Roofline and DRAM Bandwidth Wall",
-      body: "On a log-log Roofline chart, attainable throughput P_att = min(P_peak, I * BW_mem) hits either a sloped left wall (LPDDR5 memory bandwidth GB/s) or a flat ceiling (compute TFLOPS). Because a single robot runs batch size 1, arithmetic intensity I sits on the sloped memory wall: moving fewer bytes per tick lifts control Hz immediately.",
+      body: "On a log-log Roofline chart, speed `P_att = min(P_peak, I · BW_mem)` hits either the sloped **`LPDDR5` memory wall** (`GB/s`) or flat compute ceiling (`TFLOPS`). Because one robot runs **batch size 1** (one frame at a time), it spends most of its time fetching model weights from DRAM instead of doing math. Moving fewer bytes per tick lifts control `Hz` immediately.",
       callout: "Single-batch robot control is memory-bandwidth bound: higher GB/s silicon or smaller weights push control Hz straight up.",
       presetPatch: {
         view: "roofline",
@@ -526,7 +526,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-3-compression",
       kicker: "Compression Tools",
       title: "BitVLA Ternary Weights and VLA-Cache Token Reuse",
-      body: "Two 2025-2026 edge tricks push single-batch VLAs upward on the Roofline simultaneously. BitVLA shrinks model weights down to 1.58-bit ternary values (cutting DRAM traffic roughly 5× over INT8), while VLA-Cache reuses unchanged static background image patches across consecutive frames (lifting arithmetic intensity I without losing dynamic object focus).",
+      body: "Two edge tricks lift single-batch VLAs upward on the Roofline together. **BitVLA** packs weights to **`1.58-bit` ternary** values (`{−1, 0, +1}`, cutting DRAM traffic ~5× vs `INT8`). **VLA-Cache** reuses unchanged static background image patches across frames, trimming **prefill FLOPs** (compute encoding input visual tokens) without losing focus on moving objects.",
       callout: "Shrinking weight bytes and reusing static tokens lift both memory and prefill bottlenecks together.",
       presetPatch: {
         view: "roofline",
@@ -548,7 +548,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-3-quant",
       kicker: "Precision Guide",
       title: "Rescuing 98.8% of Activations From Rare Outliers",
-      body: "In the 512-sample activation histogram below, 98.8% of transformer values cluster tightly near zero, while 6 rare outlier bars sit far out in the tail. Naive Min-Max INT8 wastes most of its 255 integer levels covering empty air! Sliding purple threshold α inward (KL-Entropy calibration) sacrifices those 6 outliers so core quantization step Δ shrinks >3×, boosting dense-core SQNR by more than 5 dB.",
+      body: "In this 512-sample activation histogram, `98.8%` of values cluster near zero while 6 rare outliers stretch out far right. Naive **`INT8` quantization** (mapping floats onto 255 integer levels) wastes slots on empty air! Sliding purple **`α`** inward via **KL-Entropy calibration** (matching the core histogram best) clips 6 outliers, shrinking step `Δ` > 3× and lifting **`SQNR`** (signal-to-noise ratio in `dB`) by > 5 dB.",
       callout: "Tightening clip threshold α packs 8-bit integer levels around the dense activation core for cleaner motor precision.",
       presetPatch: {
         view: "roofline",

@@ -388,7 +388,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "intro-1-les-split",
       kicker: "Turbulence Physics",
       title: "Splitting Big Eddies From Tiny Swirls (LES Filtering)",
-      body: "Turbulent air behind a wing swirls at scales spanning huge wingtip vortices down to millimeter eddies. Large-Eddy Simulation (LES) passes a spatial filter at cutoff wavenumber k_c across velocity u(x): smooth large waves (k ≤ k_c, blue curve) are computed directly on the grid, while tiny fast wiggles (k > k_c, orange tail u'_sgs) are replaced by an eddy-viscosity model (Smagorinsky ν_sgs). By Parseval's identity, total turbulent kinetic energy (TKE) splits cleanly between resolved and subgrid parts.",
+      body: "Turbulent air behind a wing swirls from huge wingtip vortices down to millimeter eddies. Large-Eddy Simulation (LES) filters velocity `u(x)` at cutoff wavenumber `k_c`: big waves (`k ≤ k_c`, blue curve) run directly on the grid, while tiny eddies (`k > k_c`, orange tail `u'_sgs`) exert hidden subgrid stress (drag on big waves) modeled by Smagorinsky eddy viscosity `ν_sgs`, an extra artificial fluid thickness replacing that missing drag. By Parseval's identity, total energy splits cleanly across resolved and modeled bands.",
       callout: "Moving cutoff k_c right shifts more turbulent energy from the orange modeled tail into the blue resolved field.",
       presetPatch: {
         mode: "les",
@@ -408,7 +408,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "intro-2-scaling",
       kicker: "Compute Hierarchy",
       title: "Why Full-Wing DNS Is Impossible (The Re^(9/4) Wall)",
-      body: "Why not resolve all eddies directly (Direct Numerical Simulation, DNS)? As Reynolds number Re grows, the smallest viscous eddy (Kolmogorov scale η) shrinks as Re^(−3/4), so 3D cell count climbs as (L/η)³ ~ Re^(9/4): over 10¹⁵ cells at flight Re = 10⁷! Wall-Resolved LES (WRLES, Re^(13/7)) and Wall-Modeled LES (WMLES, Re) reduce cost, while industrial RANS (Reynolds-Averaged Navier-Stokes, ~ln Re) keeps wing meshes practical by modeling all turbulent fluctuations with closures like Spalart-Allmaras νₜ.",
+      body: "Why not resolve every eddy directly (**DNS**)? As **Reynolds number `Re = U L / ν`** (inertia ÷ viscosity) grows, the tiniest eddy (**Kolmogorov scale `η`**, where viscosity turns swirl into heat) shrinks as `Re^(−3/4)`, blowing 3D cells up as `Re^(9/4)` (> `10¹⁵` cells on a jetliner wing!). **WRLES**, **WMLES**, and industrial **RANS** (`~ln Re`) model smaller eddies instead, keeping wing meshes tractable using closures like Spalart-Allmaras `νₜ`.",
       callout: "Compare steep red DNS climbing past 10¹⁵ cells against flat green RANS along flight Reynolds numbers.",
       presetPatch: {
         mode: "les",
@@ -428,7 +428,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "intro-3-nut-skew",
       kicker: "Closure Modeling",
       title: "Heavy-Tailed Eddy Viscosity νₜ and L2 Collapse",
-      body: "Industrial RANS models predict eddy viscosity νₜ, yet its distribution is brutally skewed: roughly 92% of mesh nodes sit in quiet air near 10⁻⁶ m²/s while narrow turbulent wakes (8% of nodes) spike 100× to 1,000× higher. When a neural surrogate minimizes plain Linear MSE (L2 loss), giant wake spikes dominate gradients and near-zero values get ignored, trapping error near the trivial mean null baseline (just predicting the average everywhere!).",
+      body: "Industrial RANS models predict eddy viscosity `νₜ`, yet `92%` of nodes sit near `10⁻⁶ m²/s` while narrow wakes (`8%`) spike `100×` to `1,000×` higher. Under plain **Linear MSE**, giant spikes dominate gradients so small regions get ignored. Error stalls near the **trivial mean null baseline** (a dumb dummy predictor outputting one flat average everywhere without learning any fluid physics!).",
       callout: "Red Linear MSE stalls close to the gray trivial mean null, and even outputs unphysical negative νₜ values.",
       presetPatch: {
         mode: "nut_sgd",

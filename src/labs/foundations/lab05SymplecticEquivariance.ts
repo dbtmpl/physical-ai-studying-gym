@@ -498,7 +498,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "intro-2-liouville",
       kicker: "Area Conservation",
       title: "Why Standard Time Steppers Leak Energy",
-      body: "Suppose instead of tracking one pendulum, you start a tiny dashed box of slightly different nearby initial states (area A₀). Liouville's theorem states that exact frictionless physics can stretch or twist that box into a thin ribbon, yet its area never changes (A_T / A₀ = 1.0000). Forward Euler's outward spiral (inventing fake energy) and Backward Euler's inward shrink (acting like fake friction) are **purely numerical time-stepping artifacts**; Störmer-Verlet splits each step into kick-drift-kick shears with Jacobian det J = 1 exactly.",
+      body: "Track a tiny dashed box of nearby starting states (area `A₀`). By Liouville's theorem, frictionless physics may **shear** that box (like sliding a deck of cards sideways: the outline tilts, yet total area stays fixed so `A_T / A₀ = 1.0000`). Forward Euler's outward spiral and Backward Euler's inward shrink are **numerical time-stepping artifacts**; Störmer-Verlet composes shears whose **Jacobian determinant `det J`** (one-step area multiplier) equals `1` exactly.",
       callout: "A swelling red box reveals artificial energy growth; Störmer-Verlet locks area ratio A_T / A₀ at 1.0000.",
       presetPatch: {
         hamiltonian: "pendulum",
@@ -518,7 +518,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "intro-3-stability",
       kicker: "Visual Guide",
       title: "Reading the Complex Stability Map |R(z)| ≤ 1",
-      body: "Beyond area drift, every numerical stepper fails if time step Δt is too large for the fastest vibration frequency ω. Writing a small linear mode as ẏ = λy, damped decay has negative real part Re(λ) < 0 and pure lossless swings sit right on the vertical imaginary axis (λ = iω). One time step multiplies that mode by an amplification factor R(z) at scaled step z = λΔt. Inside the shaded region on the right, |R(z)| ≤ 1 keeps solutions bounded; outside, errors explode exponentially.",
+      body: "Every numerical stepper also fails if step `Δt` is too big for the fastest oscillation `ω`. For a linearized mode `ẏ = λy`, the **eigenvalue `λ`** splits into decay/friction (`Re(λ) < 0`, left) and swing speed (`Im(λ) = ω`, vertical). Scaled step `z = λΔt` measures how far one mode swings per tick; each step multiplies amplitude by `R(z)`. Inside the shaded right-hand map, `|R(z)| ≤ 1` stays bounded, while stepping outside explodes exponentially.",
       callout: "Pure oscillations live on the vertical imaginary axis; crossing outside |R(z)| ≤ 1 triggers runaway blowup.",
       presetPatch: {
         hamiltonian: "spring",
@@ -538,7 +538,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "intro-4-equiv",
       kicker: "Geometric Symmetry",
       title: "Force Laws That Rotate With the Physical System",
-      body: "A second fundamental law governs space rather than time: if you rotate a physical cluster of interacting particles by angle θ (a 2D rotation in the group SO(2)), every internal force arrow must rotate by the exact same angle θ. Green arrows built only from pairwise distances ‖x_j − x_i‖ and relative vectors (x_j − x_i) turn in lockstep with the cluster. Dashed orange arrows come from a raw-coordinate model fed absolute (x, y) numbers, which memorizes screen orientation and points the wrong way when rotated.",
+      body: "A second law governs space: rotating a cluster of particles by angle `θ` (a 2D rotation in the group **SO(2)**; adding shifts gives **SE(2)**) must rotate every internal force arrow identically. Green arrows built from pairwise distances `‖x_j − x_i‖` and relative vectors `(x_j − x_i)` turn in lockstep. Dashed orange arrows come from a raw **MLP** (Multi-Layer Perceptron neural network) fed absolute `(x, y)` numbers: a **coordinate-representation artifact**, because empty space has no preferred North.",
       callout: "Relative pairwise vectors keep rotation error near zero while raw absolute coordinates break as soon as the frame turns.",
       presetPatch: {
         hamiltonian: "pendulum",
@@ -833,7 +833,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "robotics-lie-groups",
       title: "Hamiltonian Rollouts & Equivariant Control",
-      body: "Steps 1 to 3 separated three pillars of trustworthy simulation: phase-space area preservation, eigenvalue step stability, and rotation equivariance. Here all three panels appear coupled together. Backward error analysis shows Störmer-Verlet follows a nearby conserved energy called a shadow Hamiltonian H̃ = H + Δt²H₂ + ..., keeping oscillations bounded indefinitely. On the stability map, notice Verlet's highlighted green vertical segment [−2i, +2i] along the imaginary axis where amplification stays exactly |μ| = 1.",
+      body: "Steps 1 to 3 separated three pillars of trustworthy simulation: phase-space area, eigenvalue step stability, and rotation equivariance. Here all three panels run together. Instead of drifting away from true energy `H`, Störmer-Verlet stays locked onto a nearby twin oval called a **shadow Hamiltonian `H̃ = H + Δt²H₂ + ...`**, keeping energy wobble bounded forever along the highlighted green segment `[−2i, +2i]` where `|μ| = 1`.",
       tryPrompt: "Explore the coupled Phase, Stability, and SO(2) views, then answer the concept check.",
       presetPatch: {
         hamiltonian: "spring",

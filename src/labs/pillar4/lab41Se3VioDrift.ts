@@ -432,7 +432,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-hook",
       kicker: "Kinematics & Sensors",
       title: "How Drones Keep Their Bearings When Cameras Go Dark",
-      body: "On screen, the dashed curve is the **true physical drone path** through the room, while the colored curve and `2σ` ellipses are the **onboard estimator's internal pose belief** (the drone never teleports sideways; its *belief* drifts!). During a visual blackout, tiny IMU biases bend that estimated path straight toward walls.",
+      body: "Walk blindfolded through a dark tunnel relying only on your inner ear and steps, and tiny pace errors bend your imagined path toward the wall. On screen, the dashed curve is the **true drone path**, while the colored curve is **visual-inertial odometry (`VIO`) pose belief** (fusing the bottom camera landmark strip with inertial `IMU` sensors) drifting across the red blackout zone toward `WALL`. The drone never teleports; its *belief* drifts.",
       callout: "Watch the drone fly from crisp landmark tracking into a red visual blackout zone and recover afterward.",
       presetPatch: {
         imuBias: 0.24,
@@ -452,7 +452,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-se3-pinhole",
       kicker: "Camera Geometry",
       title: "SE(3) Coordinate Frames and Pinhole Projection",
-      body: "Before fusing inertia, the drone must map 3D world landmarks (colored diamonds) into its moving camera frame via a rigid SE(3) transformation (rotation R plus translation t). A pinhole lens then projects every visible landmark inside the blue field-of-view cone onto pixel position u = f * (x_c / z_c) + c_x along the bottom sensor strip. Raising focal length f zooms in, narrowing the cone so outer landmarks slide out of view.",
+      body: "Before fusing inertia, the drone maps 3D diamond landmarks into its moving camera frame via **`SE(3)`** (the group of rigid 3D moves: rotation `R` plus shift `t`). A **pinhole projection** casts straight sightlines through the lens center onto pixel `u = f · (x_c / z_c) + c_x` along the bottom sensor strip. Raising focal length `f` zooms in, narrowing the blue cone so outer landmarks slide off the strip.",
       callout: "Longer focal length f magnifies center detail but drops peripheral landmarks that anchor yaw and drift.",
       presetPatch: {
         imuBias: 0.1,
@@ -492,7 +492,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-visual-guide",
       kicker: "Uncertainty & Safety",
       title: "ESKF Covariance Bubbles and Conformal Hover Brakes",
-      body: "A real drone cannot peek at ground truth to measure drift, so an Error-State Kalman Filter (ESKF) tracks 2σ uncertainty bubbles propagated from assumed sensor noise Q. If Q is set too small (overconfident), real drift escapes those bubbles (NEES > 5.99). Inflating calibrated bubbles by a split-conformal quantile draws dashed blue safety rings around the vehicle: if a ring touches the gray WALL box, the flight controller triggers an early SAFE HOVER BRAKE.",
+      body: "Without ground truth, an **Error-State Kalman Filter (`ESKF`)** tracks small pose errors around IMU motion to draw `2σ` bubbles from assumed noise `Q`. **`NEES`** (Normalized Estimation Error Squared: squared error divided by predicted variance) tests honesty; at 95% confidence in 2D, it stays below **`5.99`**. If `Q` is too small, drift escapes (`NEES > 5.99`). Inflating bubbles by a conformal quantile draws dashed blue rings that trigger a safe hover brake near `WALL`.",
       callout: "Dashed blue conformal rings turn filter uncertainty into a distribution-free collision clearance shield.",
       presetPatch: {
         imuBias: 0.34,

@@ -2,7 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import katex from "katex";
 import { describe, expect, it } from "vitest";
-import { extractCiteKeys, extractMathBlocks } from "../../components/Rich";
+import {
+  extractCiteKeys,
+  extractMathBlocks,
+  INLINE_TOKEN_RE_SOURCE
+} from "../../components/Rich";
 import { CITATIONS } from "../citations";
 import { CURRICULUM_BY_SLUG, CURRICULUM_LIST } from "../curriculum";
 import { SECTIONS } from "../pillars";
@@ -66,8 +70,7 @@ function findNestedMathInEmphasis(text: string): string[] {
     .replace(/\$\$[\s\S]+?\$\$/g, " ")
     .replace(/^\s*[-*]\s+/gm, "");
 
-  const tokenRe =
-    /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\[(@[a-zA-Z0-9_-]+(?:\s*;\s*@[a-zA-Z0-9_-]+)*)\]|\*\*([^*]+?)\*\*|\*([^*\n]+?)\*|`([^`\n]+?)`/g;
+  const tokenRe = new RegExp(INLINE_TOKEN_RE_SOURCE, "g");
 
   let m: RegExpExecArray | null;
   while ((m = tokenRe.exec(withoutDisplay)) !== null) {
@@ -77,6 +80,62 @@ function findNestedMathInEmphasis(text: string): string[] {
     }
   }
   return hits;
+}
+
+function findBrokenInlineMarkdown(text: string): string[] {
+  const hits: string[] = [];
+  if (!text) return hits;
+
+  const scan = (src: string) => {
+    const re = new RegExp(INLINE_TOKEN_RE_SOURCE, "g");
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+      const gap = src.slice(last, m.index);
+      if (gap.includes("`") || gap.includes("**")) {
+        hits.push(`unmatched in gap: ${gap}`);
+      }
+      if (m[3] !== undefined) {
+        if ((m[3].match(/`/g) ?? []).length % 2 !== 0) {
+          hits.push(`odd backticks in bold: ${m[0]}`);
+        }
+        scan(m[3]);
+      } else if (m[4] !== undefined) {
+        if ((m[4].match(/`/g) ?? []).length % 2 !== 0) {
+          hits.push(`odd backticks in italic: ${m[0]}`);
+        }
+        scan(m[4]);
+      }
+      last = re.lastIndex;
+    }
+    const tail = src.slice(last);
+    if (tail.includes("`") || tail.includes("**")) {
+      hits.push(`unmatched in tail: ${tail}`);
+    }
+  };
+
+  const withoutDisplay = text
+    .replace(/\$\$[\s\S]+?\$\$/g, " ")
+    .replace(/^\s*[-*]\s+/gm, "");
+  scan(withoutDisplay);
+  return hits;
+}
+
+function findItalicMatches(text: string): string[] {
+  const matches: string[] = [];
+  const scan = (src: string) => {
+    const re = new RegExp(INLINE_TOKEN_RE_SOURCE, "g");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+      if (m[3] !== undefined) scan(m[3]);
+      else if (m[4] !== undefined) {
+        matches.push(m[4]);
+        scan(m[4]);
+      }
+    }
+  };
+  scan(text);
+  return matches;
 }
 
 function stableStringify(val: unknown): string {
@@ -260,9 +319,23 @@ describe("Physical AI Studying Gym content integrity", () => {
   });
 
   it("compiles every math expression across all 44 labs with strict KaTeX and forbids $...$ inside **...**/*...*", () => {
+    const ridgeSample = "left of **ridge point `I*`** (`I* ≈ 403`) and `I* ≈ 295`";
+    expect(findBrokenInlineMarkdown(ridgeSample)).toEqual([]);
+    expect(findItalicMatches(ridgeSample)).toEqual([]);
+
+    const mulSample = "0.5 * M * v_0^2";
+    expect(findBrokenInlineMarkdown(mulSample)).toEqual([]);
+    expect(findItalicMatches(mulSample)).toEqual([]);
+
     let totalBlocks = 0;
     for (const lab of ALL_LABS) {
       for (const { label, text } of collectLabTexts(lab)) {
+        const broken = findBrokenInlineMarkdown(text);
+        expect(
+          broken,
+          `Broken inline markdown in ${label}: ${broken.join(" | ")}`
+        ).toEqual([]);
+
         const nested = findNestedMathInEmphasis(text);
         expect(
           nested,
@@ -604,6 +677,9 @@ describe("Physical AI Studying Gym content integrity", () => {
       ...(fs.existsSync(path.join(repoRoot, "README.md"))
         ? [path.join(repoRoot, "README.md")]
         : []),
+      ...(fs.existsSync(path.join(repoRoot, "GEMINI.md"))
+        ? [path.join(repoRoot, "GEMINI.md")]
+        : []),
       ...walkFiles(path.join(repoRoot, "src/components")),
       ...walkFiles(path.join(repoRoot, "src/data")),
       ...walkFiles(path.join(repoRoot, "src/labs"))
@@ -626,6 +702,16 @@ describe("Physical AI Studying Gym content integrity", () => {
     expect(emDashHits, `Found forbidden em-dash in: ${emDashHits.join(", ")}`).toEqual([]);
 
     const disguisedDashHits: string[] = [];
+    for (const docName of ["README.md", "GEMINI.md"]) {
+      const docPath = path.join(repoRoot, docName);
+      if (!fs.existsSync(docPath)) continue;
+      const docLines = fs.readFileSync(docPath, "utf8").split(/\r?\n/);
+      docLines.forEach((line, idx) => {
+        if (line.includes(" -- ") || line.includes(" \u2013 ")) {
+          disguisedDashHits.push(`${docName}:${idx + 1}`);
+        }
+      });
+    }
     for (const lab of ALL_LABS) {
       for (const { label, text } of collectLabTexts(lab)) {
         if (text.includes(" -- ") || text.includes(" \u2013 ")) {
@@ -714,11 +800,15 @@ describe("Physical AI Studying Gym content integrity", () => {
           }
         }
       }
+      const firstIntroBody = lab.introPages?.[0]?.body ?? "";
+      if (/^This lab (switches|spans|rotates) across/i.test(firstIntroBody.trim())) {
+        hits.push(`${lab.code} intro[0].body (Slide-1 multi-view TOC dump)`);
+      }
     }
 
     expect(
       hits,
-      `Found forbidden internal IDs or misleading phrases: ${hits.join(", ")}`
+      `Found forbidden internal IDs, misleading phrases, or Slide-1 TOC dumps: ${hits.join(", ")}`
     ).toEqual([]);
   });
 });

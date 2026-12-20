@@ -337,7 +337,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "intro-1-fno-aliasing",
       kicker: "Operator Learning",
       title: "Why Uniform FFT Grids Blur Curved Boundary Layers",
-      body: "Here you are looking at a 2D airfoil surrounded by a 20× wall-stretched CFD mesh (nodes pack tightly near the curved blade wall to capture thin viscous boundary layers, and spread wide in open air). Predicting airflow over that wing in milliseconds requires neural operators that map geometry and boundary conditions directly to full flow fields. Fourier Neural Operators (FNO) mix signals globally in O(N log N) using Fast Fourier Transforms (FFTs) on uniform Cartesian grids. Notice the red grid boxes over the wing wall: coarse square cells lump thin wall layers together and alias steep boundary-layer gradients.",
+      body: "Here is a 2D airfoil inside a `20×` wall-stretched mesh (cells pack tightly near the curved wall to capture thin viscous layers). **Fourier Neural Operators (FNO)** mix signals globally in `O(N log N)` using Fast Fourier Transforms (**FFTs**) on evenly spaced square boxes. Coarse red boxes **alias** (average slow wall air and fast outer air together into one blurry value) wherever they straddle the thin wall layer.",
       callout: "Uniform blue FFT squares turn red wherever they average across the 20× stretched near-wall mesh.",
       presetPatch: {
         arch: "fno",
@@ -359,7 +359,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "intro-2-mgn-bqwarp",
       kicker: "Local Stencils",
       title: "Graph Hops and the BQWarp Negative-Octant Bug",
-      body: "MeshGraphNets (MGN) avoid uniform-grid blurring by passing messages directly along real mesh edges, yet k layers reach only k hops outward (O(k |E|)). To gather broader neighborhoods fast on GPUs, NVIDIA Warp's ball-query kernel (BQWarp) uses a 5×5 spatial hash grid of cell width r/2 around query point q. If a kernel scans cells in fixed lexicographic order (starting at (−2, −2)) and stops early at K neighbors, dense wall nodes fill K entirely from negative offsets. The resulting lopsided red bias arrow is a pure GPU neighbor-search software bug, never a real physical fluid force!",
+      body: "MeshGraphNets (MGN) follow real curved edges yet move only `k` hops in `k` layers. To gather broader neighbors fast, NVIDIA Warp's **BQWarp** searches a `5×5` hash grid around query `q`. Scanning offsets row-by-row (**lexicographic order**, starting at `(−2, −2)`) and exiting early at `K` points grabs neighbors almost solely from negative offsets, skewing their average center (**centroid bias**). That red arrow is a **GPU neighbor-search bug**, never a real fluid force!",
       callout: "A red arrow reveals directional centroid bias whenever early-exit scanning misses positive-offset neighbors.",
       presetPatch: {
         arch: "bqwarp",
@@ -381,7 +381,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "intro-3-transolver",
       kicker: "Global Attention",
       title: "Compressing Million-Cell Meshes Into Physics Slices",
-      body: "Full self-attention between all N mesh nodes costs O(N²), impossible on industrial CFD meshes. Transolver and FLARE++ sidestep quadratic cost by softly assigning all N mesh points into M compact physics-state slice tokens (like stagnation nose, suction peak, upper wall, and wake). Running attention only among M tokens lets distant flow zones communicate globally in a single layer at linear O(N M) cost.",
+      body: "Full all-pairs attention across `N` mesh nodes costs `O(N²)`. **Transolver** and **FLARE++** avoid that wall by giving each mesh node soft **slice weights** (fractional assignments adding up to 1) across `M` shared physical role buckets (like stagnation nose, suction peak, upper wall, and wake). Running attention only among those `M` buckets lets distant zones talk globally in one layer at linear `O(N M)` cost.",
       callout: "Colored routing arcs show mesh nodes sharing soft weights onto the same global physics token.",
       presetPatch: {
         arch: "transolver",
@@ -403,7 +403,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "intro-4-globe",
       kicker: "Mesh-Free Surface Kernels",
       title: "GLOBE Barnes-Hut Multipoles on Dirty CAD",
-      body: "Industrial CAD geometries often arrive with missing panels or leaks that crash volume meshers. GLOBE skips volume meshing altogether: it computes exact Green's boundary monopole/dipole potentials on nearby surface panels (orange rays), while collapsing distant panel clusters (whose size-to-distance ratio satisfies s/d < θ_BH) into fast Barnes-Hut multipole boxes (dashed blue) in O(N log M) time. Even if 15% of CAD faces drop out, distant multipoles stay smooth.",
+      body: "Dirty CAD exports with missing panels crash volume meshers. **GLOBE** works directly on surface panels: just as gravity sums `1/r` pulls, nearby faces send exact **Green's monopole/dipole boundary potentials** (orange rays), while distant panel clusters of width `s` at distance `d` (`s/d < θ_BH`) merge into fast **Barnes-Hut multipole boxes** (dashed blue) in `O(N log M)` time, keeping predictions smooth even if 15% of panels disappear.",
       callout: "Orange rays hit exact nearby panels; dashed blue boxes summarize distant clusters via Barnes-Hut multipoles.",
       presetPatch: {
         arch: "globe",

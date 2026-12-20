@@ -423,7 +423,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       id: "intro-1-bc-drift",
       kicker: "Imitation Learning",
       title: "Why Pure Behavioral Cloning Drifts Off Course",
-      body: "Imagine teaching a robot to steer down a curved blue lane solely by copying recorded expert drives (blue dashed line). That supervised method is called Behavioral Cloning (BC). On the exact centerline it looks fine, yet a tiny starting bump ε pushes the robot into slightly unfamiliar edge states the expert never demonstrated. Each wrong turn feeds a slightly worse next state, so error snowballs quadratically as O(εT²) over T steps until the orange BC path runs straight off the road.",
+      body: "On this curved blue lane, teach a robot to steer solely by copying recorded expert drives (blue dashed line), called **Behavioral Cloning (BC)**. On the centerline it works fine, yet a tiny starting bump `ε` pushes the orange robot into edge states the expert never demonstrated. Each wrong turn feeds a worse next state: this **closed-loop train/test mismatch (covariate shift) artifact** snowballs quadratically as `O(εT²)` over `T` steps until BC exits the lane.",
       callout: "Small off-center bumps compound step after step because static expert demos never show how to recover from mistakes.",
       presetPatch: {
         viewMode: "corridor",
@@ -465,7 +465,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       id: "intro-3-flows",
       kicker: "Fast Action Models",
       title: "Why Flow Matching Trains Much Faster Than CNFs",
-      body: "Modern robot policies often output smooth multi-step actions via generative flow models rather than one single average. Classic Continuous Normalizing Flows (CNFs) simulate a multi-step ODE forward and backward while computing an exact Jacobian trace (divergence) at every step, costing O(D · N_steps) FLOPs for action dimension D. Conditional Flow Matching (CFM) skips the ODE completely during training by regressing straight velocity arrows (x₁ − x₀), while 1-NFE MeanFlow needs just one network evaluation at inference.",
+      body: "Modern robot policies often generate smooth multi-step actions with flow models instead of averaging conflicting choices. To score exact probability density as a cloud deforms, classic **Continuous Normalizing Flows (CNFs)** simulate an ODE and sum how fast velocity spreads along all `D` axes (**Jacobian trace / divergence**), costing `O(D · N_steps)` FLOPs. **Conditional Flow Matching (CFM)** skips ODE density tracking during training by regressing straight arrows (`x₁ − x₀`), while **1-NFE MeanFlow** predicts in one call.",
       callout: "Notice the log-scale horizontal bars: simulation-free CFM slashes training compute by orders of magnitude vs exact CNF traces.",
       presetPatch: {
         viewMode: "corridor",
@@ -486,7 +486,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       id: "intro-4-rl",
       kicker: "Bimodal RL",
       title: "Clearing Hazards With RECAP Gates and GRPO Clipping",
-      body: "Imitation learns from demos, yet outperforming demos around a new red obstacle requires Reinforcement Learning (RL). Here paths split into two safe routes (bimodal): above or below the hazard. Advantage A measures how much better a rollout scored than average. RECAP filters flow-matching updates to keep only high-advantage green paths (A ≥ τ) on both sides. GRPO (Group Relative Policy Optimization) scores G = 8 rollouts as a group without a separate critic network and clips probability ratios r_i inside [1−ε, 1+ε] so one outlier cannot wreck training.",
+      body: "Imitation copies demos; surpassing them around a new red obstacle requires Reinforcement Learning (RL) across two safe branches (**bimodal**). Advantage `A` measures how much better a rollout scored than average. **RECAP** keeps only high-advantage green paths (`A ≥ τ`), preserving both routes. **GRPO** normalizes `G = 8` rollouts against their group mean with no separate **critic network** (extra baseline-value net), clipping ratio `r_i` inside `[1−ε, 1+ε]` so one outlier cannot wreck updates.",
       callout: "Green RECAP trajectories preserve both safe detours; red dots on the right chart mark GRPO ratios clipped at the purple fence.",
       presetPatch: {
         viewMode: "recap_grpo",
@@ -619,7 +619,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "bc-compounding-error",
       title: "Pure Behavioral Cloning Drifts as O(εT²)",
-      body: "In our intro, a robot trained purely on recorded expert demos (blue dashed line) looked accurate at the center yet wandered off the curved lane after a small starting nudge ε. Behavioral Cloning (BC) fits actions via supervised Ridge regression on clean expert states alone. Each slight off-center error pushes the robot into an unseen state where the next error is larger, snowballing quadratically as O(εT²). Drag Init Shift ε to watch orange BC exit the blue corridor, then add DAgger rounds to compare.",
+      body: "In our intro, pure **Behavioral Cloning (BC)** fit a smooth **Ridge regression** (regularized linear steering law) solely to clean expert centerlines (blue dashed). After a small starting nudge `ε`, closed-loop **covariate shift** pushes the orange path into unseen lane edges where errors snowball as `O(εT²)`. Drag **Init Shift `ε`** to watch BC exit the blue corridor, then add **DAgger Rounds ≥ 2** to compare.",
       tryPrompt: "Drag Init Shift ε to watch pure BC exit the corridor, then raise DAgger Rounds ≥ 2 to compare.",
       presetPatch: {
         viewMode: "corridor",
@@ -737,7 +737,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On these horizontal log-scale FLOP comparison bars, compare Exact CNF (red, full D-column Jacobian-vector products), Hutchinson 1-probe trace (orange, noisy randomized trace estimate), simulation-free CFM (green), and 1-NFE MeanFlow inference (blue). Scale Action/State Dim D and CNF ODE Steps upward until Exact CNF / CFM compute cost exceeds 200×.",
+      body: "On these horizontal log-scale FLOP bars, compare **Exact CNF** (red, computing all `D` divergence derivatives per ODE step), **Hutchinson 1-probe** (orange, noisy random-vector trace estimate), simulation-free **CFM** (green, regressing straight arrows with no ODE trace), and **1-NFE MeanFlow** (blue). Scale **Action/State Dim `D`** and **CNF ODE Steps** upward until Exact CNF / CFM compute exceeds `200×`.",
       tryPrompt: "Increase Action/State Dim D and CNF ODE Steps until Exact CNF / CFM FLOP ratio exceeds 200×.",
       presetPatch: {
         viewMode: "corridor",
@@ -800,7 +800,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           camera: { scale: 1.04, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "On the left is the bimodal obstacle rollout arena; on the right is the GRPO probability-ratio clipping chart showing the purple `[1−ε, 1+ε]` fence. Drag the red Obstacle vertically to change which branch is safer, then tighten GRPO Clip ε ≤ 0.15 (clipping outlier ratios in red) or raise RECAP Adv Gate τ ≥ 0.30 (raising the quality bar so weak or risky rollouts fade gray while safe green branches stay).",
+      body: "On the left is the bimodal obstacle rollout arena; on the right is the GRPO ratio clipping chart with purple fence `[1−ε, 1+ε]`. A **KL penalty** gently leashes updates to the starting policy so behavior never shifts wildly at once. Drag the red Obstacle vertically to change which branch is safer, then tighten **GRPO Clip `ε ≤ 0.15`** or raise **RECAP Adv Gate `τ ≥ 0.30`** so weak rollouts fade gray.",
       tryPrompt: "Drag the red Obstacle vertically, then tighten GRPO Clip ε ≤ 0.15 or raise RECAP Adv Gate τ ≥ 0.30.",
       presetPatch: {
         viewMode: "recap_grpo",

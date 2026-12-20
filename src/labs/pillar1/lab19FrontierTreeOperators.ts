@@ -363,7 +363,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "intro-1-erwin",
       kicker: "Sub-Quadratic Attention",
       title: "Scaling to 150M-Cell Aircraft With Erwin Ball-Trees",
-      body: "Full aircraft aerodynamics meshes hold over 150 million points, making standard all-to-all Transformer attention (O(N²)) millions of times too slow. Erwin solves this by partitioning the point cloud into balanced spherical Ball-Tree leaves of size B for fast local attention, then connecting coarsened balls via rotated cross-ball links (dashed purple lines). Global reach drops to O(log(N/B)) hops at O(N B log N) total cost.",
+      body: "Full aircraft CFD meshes exceed `150 million` points, making all-pairs Transformer attention (`O(N²)`) impossible. On this airfoil point cloud, **Erwin** groups nearby points into balanced circular **Ball-Tree leaves** of size `B` for fast local attention, then rotates splits on alternating layers with dashed purple **cross-ball links** so distant wing zones communicate in `O(log(N/B))` hops at `O(N B log N)` total cost.",
       callout: "Colored circles show local Ball-Tree leaves of size B; dashed purple lines link distant wing zones.",
       presetPatch: {
         mode: "erwin_abupt",
@@ -405,7 +405,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "intro-3-cad-jitter",
       kicker: "Near-Wall Robustness",
       title: "Why Lipschitz-1 sdf_cad Beats Singular 1/r Dipoles",
-      body: "Real CAD exports carry slight vertex jitter δ. Surface boundary-integral kernels like GLOBE's 2D dipole scale as 1/r: tiny noise right near a solid wall explodes into huge red spikes that wreck discrete edge gradients measured by the Sobolev loss (weight γ). In contrast, Euclidean signed distance sdf_cad is 1-Lipschitz (|Δsdf| ≤ ||δ||), keeping green near-wall curves calm and bounded under jitter.",
+      body: "Real CAD exports carry slight vertex jitter `δ`. Surface **boundary-integral dipoles** (`GLOBE`) divide by wall distance (`1/r`), exploding into huge red spikes right near jittered walls and ruining edge slopes measured by the **Sobolev loss** (height error + `γ × slope error`). Euclidean signed distance `sdf_cad` is **1-Lipschitz** (wiggling a corner by `δ` shifts distance by at most `||δ||`), keeping green near-wall curves calm and bounded.",
       callout: "Compare spiky red 1/r dipole error against calm flat green sdf_cad error in the bottom Sobolev plot.",
       presetPatch: {
         mode: "cad_jitter",
@@ -426,7 +426,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "intro-4-tiebreak",
       kicker: "Exact Determinism",
       title: "Eliminating Equidistant Shuffle Bugs (_vec3_gt)",
-      body: "Structured turbine meshes (like NASA Rotor 37) place 12 or more neighbor nodes at the exact same radius r from a query point. When mesh vertices are reordered (shuffled), naive first-K stopping or distance-only heaps pick different tied neighbors, causing 29 to 199 Pa of pressure drift: a **purely software non-determinism artifact** (the physical rotor airflow did not change!). Defining a strict total order `_vec3_gt` that breaks distance ties lexicographically by `(x, y, z)` coordinates guarantees exactly 0.000 Pa permutation drift.",
+      body: "Structured turbine meshes (like NASA Rotor 37) place 12 or more neighbor nodes at the exact same radius `r` from a query point. When mesh vertices are reordered, naive first-K stopping or distance-only heaps pick different tied neighbors, causing 29 to 199 Pa of pressure drift: a **purely software non-determinism artifact** (the physical airflow did not change!). Defining a strict total order `_vec3_gt` that breaks distance ties in dictionary order by `(x, y, z)` coordinates guarantees exactly 0.000 Pa permutation drift.",
       callout: "Green _vec3_gt arrows stay locked to the exact same neighbors across every vertex shuffle seed.",
       presetPatch: {
         mode: "tie_break",

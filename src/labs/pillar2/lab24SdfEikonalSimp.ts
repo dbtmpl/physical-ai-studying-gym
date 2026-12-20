@@ -717,7 +717,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-1-sdf-eikonal",
       kicker: "Implicit Geometry",
       title: "Signed Distance Fields and the Eikonal Rule",
-      body: "A Signed Distance Field (SDF) φ(x) assigns every point in space its shortest distance to the nearest solid boundary: negative inside, zero right on the wall, and positive outside. Exact SDFs obey the Eikonal equation ||∇φ|| = 1, meaning moving 1 unit away changes distance by 1 unit. Combining two primitives (circle and box) via Constructive Solid Geometry (CSG) hard-min preserves unit slope, whereas smooth-min blends (blend k) round corners nicely yet flatten ||∇φ|| < 1 in the red band.",
+      body: "On screen is an overlapping circle and box drawn via a **Signed Distance Field (SDF) `φ(x)`**, which stores every point's shortest distance to the solid wall (negative inside, zero on the curve, positive outside). Exact SDFs obey the **Eikonal rule `||∇φ|| = 1`**: stepping 1 unit away shifts distance by 1 unit. Combining primitives with Constructive Solid Geometry (CSG) hard-min keeps unit slope, whereas smooth-min (`blend k`) rounds the corner nicely yet averages opposing distance arrows, flattening `||∇φ|| < 1` in the red band.",
       callout: "Red shading exposes where opposing circle and box gradients cancel inside a smooth-min blend zone.",
       presetPatch: {
         mode: "csg",
@@ -734,7 +734,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-2-thin-airfoil",
       kicker: "Surface Normals",
       title: "Why Thin Wings Trick Nearest-Neighbor Normals",
-      body: "Outward surface normal vectors tell fluid and structural solvers which side of a skin faces open air. On a very thin airfoil trailing edge (thickness t/c < element spacing Δs), Euclidean nearest-neighbor search (euclidean_knn, top panel) sees the opposite skin closer than the next node along its own side, jumping straight across the hollow gap and flipping arrows backward! Topological coedge traversal (elem_plus_tangent, bottom panel) follows the actual B-Rep edge chain to stay 100% side-faithful.",
+      body: "Outward surface normals tell fluid and stress solvers which side faces open air. On a very thin airfoil trailing edge (thickness `t/c <` element spacing `Δs`), Euclidean nearest-neighbor search (`euclidean_knn`, top panel) commits a **point-cloud jump artifact**: it spots the opposite skin closer than the next node along its own side, jumping the hollow gap and flipping arrows backward! (Real wing skins never swap sides.) Walking explicit B-Rep coedge adjacency (`elem_plus_tangent`, bottom) stays 100% side-faithful.",
       callout: "Red dashed connectors mark cross-gap jumps in euclidean_knn; green arrows along the B-Rep loop stay exact.",
       presetPatch: {
         mode: "airfoil",
@@ -750,7 +750,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-3-simp-checker",
       kicker: "Topology Optimization",
       title: "Q4 Finite-Element SIMP and Checkerboard Artifacts",
-      body: "Once CAD geometry is clean, engineers optimize where to place solid metal vs empty air inside a clamped cantilever beam under a tip load F. SIMP (Solid Isotropic Material with Penalization) assigns each bilinear 4-node quad (Q4) element a density ρ_e ∈ [0, 1] with penalized stiffness E_e ∝ ρ_e^p (p = 3) to minimize compliance c = fᵀu (inverse stiffness) within volume fraction Vf. Without filtering, Q4 elements draw alternating 1-0-1-0 checkerboards: a **purely numerical corner-hinge stiffness illusion** (real metal blocks touching only at corner points would snap immediately under load!).",
+      body: "Once geometry is clean, engineers choose where to put solid metal vs empty space in a beam clamped on the left and pulled down by tip force `F`. **SIMP** gives each 4-node bilinear quad (**Q4** finite element) a density `ρ_e ∈ [0, 1]` with penalized stiffness `E_e ∝ ρ_e³` to minimize **compliance `c = fᵀu`** (force times deflection, measuring floppiness, so lower is stiffer) under volume fraction `Vf`. Unfiltered Q4 draws 1-0-1-0 checkerboards: a **numerical corner-hinge stiffness illusion** (real blocks touching only at corners would snap instantly!).",
       callout: "Alternating dark-and-white squares meet only at corner nodes, a numerical stiffness illusion in unfiltered Q4 FEM.",
       presetPatch: {
         mode: "simp",

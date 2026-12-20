@@ -632,7 +632,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       id: "intro-1-hook",
       kicker: "Manipulator Mechanics",
       title: "Why Fast Robot Arms Need Physics Inside Their Controllers",
-      body: "Hold a gallon of milk straight out at arm's length and feel your shoulder strain; swing your forearm fast and your upper arm kicks backward in reaction. Robot arms obey the exact same Euler-Lagrange physics: M(q)q̈ + C(q,q̇)q̇ + g(q) = τ. Without feeding gravity g(q), Coriolis coupling C, and off-diagonal inertia M₁₂ into motor commands, even high-gain feedback arms sag and overshoot.",
+      body: "Hold a gallon of milk at arm's length to feel gravity pull your shoulder; whip your forearm fast and your upper arm kicks back. On screen, a 2-link arm tracks a dashed blue orbit under Euler-Lagrange physics: `M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`. Without feeding gravity `g(q)`, **Coriolis `C`** (velocity whip forces), and **`M₁₂`** (accelerating one joint tugs the other) into motor torques, arms sag and overshoot.",
       callout: "Model-based computed-torque cancellation turns coupled nonlinear links into a crisp linear follower.",
       presetPatch: {
         mode: "dynamics",
@@ -692,7 +692,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       id: "intro-4-nullspace",
       kicker: "Redundant Arms",
       title: "Moving the Elbow Without Disturbing a Pinned Hand",
-      body: "A 2-link arm in a 2D plane has only one elbow-up/down posture per hand spot. Adding a third link gives more joints than task coordinates (n = 3 > m = 2). The null-space projector (I − J⁺J) maps any posture preference q̇₀ into internal elbow motion that satisfies J q̇_null = 0, letting humanoids and 7-DOF arms dodge obstacles while holding a full cup steady.",
+      body: "A 2-link arm in 2D has one elbow posture per hand spot. Adding a third link gives more joints than task coordinates (`n = 3 > m = 2`). Using the **pseudoinverse `J⁺`** (minimum-norm joint speed mapping), projector `I − J⁺J` sends posture preferences `q̇₀` into the **null space** (elbow swaps satisfying `J q̇_null = 0`), letting humanoids dodge obstacles while holding a cup steady.",
       callout: "Redundant null-space projection separates secondary posture control from primary end-effector tracking.",
       presetPatch: {
         mode: "nullspace",

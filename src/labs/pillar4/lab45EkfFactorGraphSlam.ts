@@ -465,7 +465,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-hook",
       kicker: "State Estimation & SLAM",
       title: "How Robots Map Buildings Without Losing Track of Reality",
-      body: "On screen, the dashed corridor is the robot's **true physical path**, while the orange/green trajectory and `2σ` ellipses show the **onboard SLAM estimator's internal belief**. Tiny pacing and turning errors cause that internal map belief to drift until Simultaneous Localization and Mapping (SLAM) fuses landmark pings or closes loops via sparse factor graphs.",
+      body: "Walk through a dark office counting paces and estimating turns, and your mental map bends until you bump a familiar doorway. On screen, the dashed corridor is the **true robot path**, while orange/green lines and `2σ` ellipses show **onboard SLAM belief** (the robot never jumps; its map belief drifts). Factor-graph **SLAM** (Simultaneous Localization and Mapping) closes loops to snap drifted beliefs back.",
       callout: "Watch iterative optimization pull a drifting orange wheel-odometry path back onto the dashed true corridor.",
       presetPatch: {
         mode: "graph",
@@ -487,7 +487,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-ekf-joseph",
       kicker: "Sequential Filtering",
       title: "SE(2) EKF Uncertainty Ellipses and Joseph-Form Safety",
-      body: "In Extended Kalman Filter (EKF) mode, the robot tracks its current 2D pose (x, y, heading θ in SE(2)) and a covariance matrix P drawn as a green 2σ ellipse. Between blue diamond landmark sightings, dead-reckoning noise swells that ellipse outward; valid range-bearing pings snap it small again. Using the symmetric Joseph-form update P^+ = (I-KH)P(I-KH)ᵀ + KRKᵀ guarantees P stays positive-definite despite floating-point rounding.",
+      body: "In Extended Kalman Filter (EKF) mode, the robot tracks pose `(x, y, heading θ)` in **`SE(2)`** (rigid 2D motion) and covariance `P` (green `2σ` ellipse). Blind travel swells the ellipse; blue diamond landmarks shrink it. Symmetric Joseph-form updates `P⁺ = (I−KH)P(I−KH)ᵀ + KRKᵀ` keep `P` **positive-definite** (strictly positive variance in every direction) despite rounding errors.",
       callout: "Green uncertainty ellipses swell during blind travel and contract cleanly whenever valid landmark pings arrive.",
       presetPatch: {
         mode: "ekf",
@@ -509,7 +509,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-nis-gate",
       kicker: "Outlier Rejection",
       title: "Blocking Sudden Sensor Glitches With Chi-Squared NIS",
-      body: "A single +2.8 m multipath reflection or misread sonar ping can drag an unguarded filter straight off course. Normalized Innovation Squared (NIS) divides the measurement surprise ν by its predicted covariance S = HPHᵀ + R (Mahalanobis distance squared: γ = νᵀ S⁻¹ ν). For a 2D landmark, valid Gaussian readings stay below the 95% chi-squared ceiling (5.99); larger spikes get blocked before updating the state.",
+      body: "One `+2.8 m` multipath glitch can yank an unguarded filter off course. Normalized Innovation Squared (`NIS`) checks the **innovation `ν`** (actual minus predicted reading) via squared **Mahalanobis distance `γ = νᵀ S⁻¹ ν`** (surprise measured in standard deviations, not raw meters, with `S = HPHᵀ + R`). Valid 2D pings stay below `5.99` (95% chi-squared cap); bigger spikes are rejected.",
       callout: "NIS tests how surprising a sensor ping is relative to current uncertainty, catching glitches before state updates.",
       presetPatch: {
         mode: "ekf",
@@ -531,7 +531,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-visual-guide",
       kicker: "Global Optimization",
       title: "Sparse Factor Graphs, Loop Closures, and Huber Robustness",
-      body: "Factor-Graph SLAM keeps all 16 corridor poses (48 variables total) connected in a sparse information matrix H. While driving forward, H stays purely tridiagonal (adjacent steps only). Recognizing the start corner adds a loop-closure edge connecting pose 15 back to 0 (green corner blocks in H), distributing drift across the whole loop. When lookalike hallways create a false red loop edge (perceptual aliasing), switching from squared L₂ error to a Huber IRLS kernel down-weights the liar and rescues the map.",
+      body: "Factor-Graph SLAM optimizes all 16 poses (48 variables) inside sparse information matrix `H`, shown on the right **spy plot** (grid coloring nonzero cells). Driving forward keeps `H` **tridiagonal** (only adjacent steps touch). Loop closure (15→0) adds green corner blocks solved fast by **`LDLᵀ`** sparse factorization. When lookalike hallways plant a false red edge, **Huber IRLS** down-weights the liar.",
       callout: "Bright red edges mark false lookalike corners; Huber IRLS shrinks their influence toward zero automatically.",
       presetPatch: {
         mode: "graph",

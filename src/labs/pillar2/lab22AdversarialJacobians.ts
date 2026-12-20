@@ -463,7 +463,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-1-r2-trap",
       kicker: "Why Physical AI Cares",
       title: "Why High-Accuracy Surrogates (R² = 0.99) Spawn Jagged Wings",
-      body: "On screen, the left panel draws the wing cross-section deformed by Hicks-Henne shape bumps `(θ₁, θ₂)` and the right panel maps objective contours `J(θ₁, θ₂)` toward the optimal star `θ*`. Fast neural surrogates `Ĵ(θ)` can hide tiny high-frequency ripples `ε sin(ωπθ)` that barely dent average `R²` yet rotate slopes wildly (`‖∇Ĵ − ∇J‖ ~ εωπ`). Chasing those ripples sculpts jagged corrugated red wings: an **adversarial optimizer artifact** that fools `Ĵ` while creating terrible real-world drag.",
+      body: "On screen is the 2D wing-design cost landscape `J(θ₁, θ₂)` over two **Hicks-Henne shape bumps** (smooth bell-shaped wing nudges shown on the next slide), comparing smooth blue true physics contours toward optimal star `θ*` against jagged orange neural surrogate contours `Ĵ(θ)`. Average **forward `R²`** (`1.0` = exact fit, `0.0` = flat mean) misses tiny ripples `ε sin(ωπθ)` whose slopes swing wildly (`‖∇Ĵ − ∇J‖ ~ εωπ`), an **adversarial optimizer artifact** that fools `Ĵ` while ruining real drag.",
       callout: "Blue background shows smooth true objective J(θ); jagged orange contours expose tiny high-frequency surrogate ripples.",
       presetPatch: {
         mode: "naive",
@@ -499,7 +499,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-3-sobolev",
       kicker: "Derivative Supervision",
       title: "Fixing Ripples With Sobolev H¹, Shape-DINO, and GANO",
-      body: "The first fix supervises slopes directly during training, not just values. Sobolev H¹ loss adds λ_Sob ‖∇_θ Ĵ − ∇_θ J‖₂² (requiring true adjoint sensitivities when available), while 2026 operator methods like Shape-DINO and GANO align infinite-dimensional Fréchet shape derivatives. Flattening those ripples snaps the orange arrow right back onto the green true-physics direction.",
+      body: "The first fix supervises slopes directly during training, not just values. **Sobolev `H¹` loss** penalizes both value errors and first-derivative slope errors (`λ_Sob ‖∇_θ Ĵ − ∇_θ J‖₂²`, using true adjoint sensitivities when available), while 2026 operator methods like Shape-DINO and GANO align **Fréchet shape derivatives** (how the entire pressure field responds to a tiny smooth nudge anywhere along the wing). Flattening ripples snaps the orange arrow right onto green true physics.",
       callout: "Supervising derivatives kills high-frequency surrogate ripples and keeps inverse-designed wings smooth.",
       presetPatch: {
         mode: "sobolev",
@@ -517,7 +517,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-4-trmm",
       kicker: "Runtime Guardrails",
       title: "Trust-Region Model Management (TRMM) and Conformal Shift",
-      body: "When exact derivative labels are scarce, runtime verification guarantees safe progress. TRMM restricts every surrogate step inside a dashed purple trust circle of radius Δ_k and checks the actual-to-predicted improvement ratio ρ_k = ΔJ_true / ΔĴ_pred. Whenever ρ_k < 0.2, the step is rejected (red X), Δ_k shrinks, and a local Gaussian RBF residual bends the surrogate back toward reality, paired with conformal error bounds ±q_CPC.",
+      body: "When exact derivative labels are scarce, runtime checks guarantee safe progress. **Trust-Region Model Management (TRMM)** keeps every surrogate step inside a dashed purple circle of radius `Δ_k` and checks actual-to-predicted gain `ρ_k = ΔJ_true / ΔĴ_pred`. Whenever `ρ_k < 0.2`, the move is rejected (red X), `Δ_k` shrinks, and a **Gaussian RBF residual** (a smooth bell-curve patch centered on the newly evaluated true point) bends `Ĵ` back toward reality, paired with conformal band `±q_CPC`.",
       callout: "Green path accepts verified improvements; red X marks rejected steps that trigger local RBF surrogate repair.",
       presetPatch: {
         mode: "trmm",

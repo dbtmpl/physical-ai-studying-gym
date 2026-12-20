@@ -467,7 +467,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "intro-2-visual",
       kicker: "Visual Guide",
       title: "Reading the Prior Cloud, Target Modes, and Collision Zone",
-      body: "Read this map from left to right as a journey across fake generation time **`τ` from `0` to `1`**. Every trajectory begins as a random starting point inside the gray **Prior cloud** on the left (`τ = 0`, easy Gaussian noise). The faint arrows show the learned **velocity field** pushing particles toward the two valid target distributions on the right (`τ = 1`): green **Mode A** and blue **Mode B**. The red hatched disk is the forbidden **Obstacle**; red path lines mean a particle crashed straight through it.",
+      body: "Read this map from left to right as a journey across fake generation time `τ` from `0` to `1`. Every trajectory starts inside the gray **Prior cloud** on the left (`τ = 0`, **Gaussian noise**, a simple bell-curve cloud of random starting guesses). The faint arrows show the learned **velocity field**, telling each bead which way and how fast to slide toward two valid targets on the right (`τ = 1`): green **Mode A** and blue **Mode B**. The red hatched disk is the forbidden **Obstacle**; red lines mean a path crashed through it.",
       callout: "Gray prior (`τ = 0`) is random starting noise. Moving beads travel to green Mode A or blue Mode B (`τ = 1`).",
       presetPatch: {
         mode: "mse",
@@ -712,7 +712,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     {
       id: "score-sde",
       title: "Score SDEs & Curved Reverse Diffusion",
-      body: "Unlike Step 1's rigid average, generative diffusion splits particles into both safe branches. A Score SDE (stochastic differential equation) steers noisy samples along the log-density gradient, called the score, while gradually removing noise. With only 3 reverse steps (NFEs), these purple paths and velocity arrows wobble and overshoot the green and blue rings.",
+      body: "Unlike Step 1's rigid average, generative diffusion splits particles into both safe branches. A **Score SDE** (stochastic differential equation) nudges noisy samples along the **score** (an arrow pointing uphill toward likelier data regions) while adding small random **Langevin kicks** so samples stay spread out. With only 3 reverse steps (NFEs), these purple paths wobble and overshoot the target rings: a **coarse ODE/SDE step-size discretization artifact**.",
       tryPrompt: "Raise NFEs from 3 up to ≥ 12 (and optionally tune SDE Diffusion σ) to stabilize mode landings.",
       presetPatch: {
         mode: "sde",
@@ -780,7 +780,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test **Step 2 vs. Step 3** directly on this canvas. Right now **Independent** batch coupling matches prior noise points to random target modes, creating crossing blue paths that collide in the middle. Switch **Batch Coupling** to **OT Mini-Batch** (2-Wasserstein assignment) to untangle the crossings, then scrub **Time `τ` ≥ 0.70** to watch particles glide cleanly around the obstacle into Mode A and Mode B.",
+      body: "Now test **Step 2 vs. Step 3** directly on this canvas. Right now **Independent** batch coupling pairs random noise dots with random targets, creating X-shaped crossings that cancel in the middle. Switch **Batch Coupling** to **OT Mini-Batch** (**2-Wasserstein assignment**, pairing each starting dot with its closest target partner to minimize total squared travel distance), then scrub **Time `τ` ≥ 0.70** to watch beads glide cleanly around the obstacle.",
       tryPrompt: "Switch Batch Coupling from Independent to OT Mini-Batch, then scrub τ ≥ 0.70.",
       presetPatch: {
         mode: "flow",
@@ -824,7 +824,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     {
       id: "meanflow-drifting",
       title: "1-Step Gaussian-Parzen Drifting",
-      body: "Even straight OT flows in Step 3 take multiple ODE steps, which is too slow for 100 Hz robot control. Equilibrium Drifting jumps from noise to target in one step by balancing attraction to data against repulsion from peer samples, tuned by mode spread σ₁. Watch the green 1-step paths and top-right σ_intra readout as both target clouds widen.",
+      body: "Even straight OT flows in Step 3 take multiple ODE steps, which is too slow for 100 Hz robot control. **1-Step Gaussian-Parzen Drifting** uses smooth bell-curve neighbor weights (`σ₁`) to balance attraction toward real data against repulsion from peer samples. That spreads particles evenly across each safe ring's **continuous manifold** (the full smooth curve of valid choices) in one evaluation (`NFE = 1`) instead of memorizing single dots. Raise `σ₁ ≥ 0.18` and watch `σ_intra` widen.",
       tryPrompt: "Raise Mode Spread σ₁ ≥ 0.18 at NFE = 1 to expand within-mode sample diversity.",
       presetPatch: {
         mode: "meanflow",

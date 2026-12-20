@@ -502,7 +502,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-hook",
       kicker: "Camera & Depth Physics",
       title: "Why Real Cameras and Depth Rigs Deviate From Ideal Geometry",
-      body: "Ideal pinhole simulators snap every pixel at one exact pose and range. In reality, corridor pillars are physically straight, yet **CMOS rolling-shutter skew, stereo `z²/(fB)` depth noise, and millimeter mount tilts ARE genuine real-world hardware phenomena** that idealized synthetic cameras miss unless sensor physics is modeled explicitly.",
+      body: "Ideal pinhole simulators snap every pixel at once with exact depth. On screen, the left view shows vertical pillars skewed orange as a **CMOS rolling shutter** reads rows sequentially during fast camera yaw, while the right heatmap maps stereo depth error from **disparity `d = fB / z`** (pixel shift between two lenses spaced `B` apart). These skew, `z²/(fB)` noise, and mount tilts are **real-world hardware phenomena**.",
       callout: "Compare bent rolling-shutter pillars on the left against quadratic stereo depth uncertainty on the right.",
       presetPatch: {
         mode: "sensors",
@@ -554,7 +554,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-open-loop",
       kicker: "Sim-to-Real Gap",
       title: "Why Open-Loop Replay Hides Closed-Loop Crashes",
-      body: "Evaluating a controller on recorded offline trajectories (open-loop replay) looks reassuring because small prediction errors reset every frame instead of compounding. When deployed live on a heavier real robot (θ* ≠ θ_prior), errors feed right back into next-step actions: narrow domain randomization oscillates wildly, while overly wide randomization becomes sluggish and lags behind.",
+      body: "Testing a controller on recorded logs (**open-loop replay**) hides trouble because errors reset every frame. On a heavier real robot (`θ* ≠ θ_prior`), errors feed back into actions. **Domain Randomization (`DR`)** hedges by training across randomized mass/friction ranges: narrow DR oscillates wildly under mismatch, while overly wide DR plays safe and lags sluggishly.",
       callout: "Offline log metrics hide feedback instabilities that only show up during real closed-loop control.",
       presetPatch: {
         mode: "sysid",
@@ -580,7 +580,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-visual-guide-sysid",
       kicker: "Adaptive Control",
       title: "Closing the Gap With Live Recursive Least-Squares SysID",
-      body: "Rather than guessing one fixed randomization range forever, Recursive Least-Squares (RLS) online System Identification estimates true plant parameters θ̂_k (inverse mass and damping) directly from live motion residuals at every tick. With forgetting factor λ near 0.985, the green curve on the right parameter plane spirals rapidly from the wrong red prior straight onto θ*, keeping tracking crisp.",
+      body: "Instead of guessing one fixed range forever, **Recursive Least-Squares (`RLS`)** estimates true mass and damping `θ̂_k` live from motion residuals every tick. Its **forgetting factor `λ`** (`0.985` fades old ticks after ~67 steps) lets the green path on the right plane spiral quickly from the wrong red prior straight onto `θ*`, tracking crisply without wide-DR lag.",
       callout: "Online RLS SysID adapts to true physical mass and damping in milliseconds without conservative wide-DR lag.",
       presetPatch: {
         mode: "sysid",

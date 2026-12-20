@@ -755,7 +755,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "parabolic-diffusion",
       title: "Parabolic Heat Diffusion & Spectral Damping",
-      body: "Moving from steady equilibrium in Steps 1 and 2 to time-evolving physics, consider a **parabolic PDE**: heat conduction along our 1-meter rod starting from the jagged dashed gray profile `u₀`. Notice how fast the tall right-hand bars (`k = 8..16`) collapse compared to `k = 1`: diffusion damps each sine mode as `exp(-ν k² π² t)`, killing sharp spikes quadratically faster! Note that real heat in a rod only smooths out: the explosive wiggles when **Explicit FTCS** crosses **diffusion number `r = ν Δt / Δx² > 0.5`** are a **purely numerical time-stepping instability**, whereas implicit **Crank-Nicolson** stays smooth at any `r`.",
+      body: "Moving from Steps 1 and 2's steady balance to time-evolving **parabolic** heat flow along our rod (starting from jagged dashed `u₀`), watch tall right-hand bars (`k = 8..16`) collapse first: diffusion damps each mode as `exp(-ν k² π² t)`. Real heat only smooths out! The blowup when **Explicit FTCS** (Forward-Time Central-Space, updating solely from current neighbors) crosses **diffusion number `r = ν Δt / Δx² > 0.5`** is a **numerical instability**; implicit **Crank-Nicolson** averages current and next steps together to stay smooth at any `r`.",
       tryPrompt: "Raise Diffusivity ν ≥ 0.016 to push Diffusion r > 0.75 while Crank-Nicolson stays smooth.",
       presetPatch: {
         archetype: "parabolic",
@@ -800,7 +800,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "hyperbolic-cfl",
       title: "Hyperbolic Waves & the CFL Cone",
-      body: "Unlike Step 3's heat diffusion that erases spikes forever, our third family, the **hyperbolic wave equation** (`u_tt = c² u_xx`), preserves energy and carries pulses at finite **wave speed `c`**. The **CFL (Courant-Friedrichs-Lewy) number `c Δt / Δx`** measures how many grid cells of width `Δx` the real wave crosses during one clock tick `Δt`. Each explicit **Verlet** update only checks immediate neighbors one cell away: when `CFL > 1.0`, wild checkerboard blowup erupts as a **purely numerical instability** (a real plucked string always conserves energy!).",
+      body: "Unlike Step 3's heat diffusion, the **hyperbolic wave equation** (`u_tt = c² u_xx`) preserves energy and carries pulses at finite **wave speed `c`**. The **CFL number `c Δt / Δx`** counts how many grid cells of width `Δx` the real wave crosses during one tick `Δt`. Each explicit **Verlet** update (a time-reversible wave stepper checking only immediate left/right neighbors) misses waves that jump past one cell: when `CFL > 1.0`, checkerboard blowup erupts as a **numerical instability** (real plucked strings always conserve energy!).",
       tryPrompt: "Push Wave Speed c past 1.30 until CFL > 1.0 and watch high-k instability erupt.",
       presetPatch: {
         archetype: "hyperbolic",

@@ -705,7 +705,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "adjoint-equation",
       title: "Adjoint Backward Pass & Revolve Memory",
-      body: "Step 1 showed that perturbing parameters individually hits a compute wall as |θ| grows. The adjoint method solves one backward sensitivity pass for Lagrange multipliers λ to get every gradient at once, while Revolve checkpointing saves sparse snapshots to keep VRAM logarithmic. Watch the green λ arrows flow backward and compare the orange Tape bar against green Revolve memory.",
+      body: "Step 1 showed that perturbing parameters individually hits a compute wall as |θ| grows. The adjoint method solves one backward sensitivity pass for **Lagrange multipliers λ** (weights measuring how strongly final error J reacts to a tiny push at each station) to get every gradient at once. For time rollouts, naive autodiff **Tape** stores every step like a full video (linear O(T) VRAM), whereas **Revolve** saves only log₂(T) keyframes and replays short gaps. Raise T ≥ 320 and compare both bars.",
       tryPrompt: "Raise Rollout Horizon T ≥ 320, drag u*₄, and answer the concept check.",
       presetPatch: {
         mode: "adjoint",
@@ -768,7 +768,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           id: "bridge-adjoint-to-uq",
           kicker: "Concept Bridge",
           title: "From Fast Optimization to Honest Safety Bounds",
-          body: "Steps 1 and 2 showed how engineers optimize physical designs rapidly with adjoint gradients. In practice, teams often train a **fast neural surrogate** to replace slow PDE solves inside that loop. Before trusting the surrogate on unseen hardware, we need a mathematically honest error bound that makes **no Gaussian bell-curve assumption**. **Split Conformal Prediction** simply saves a held-out cloud of `n = 120` real test runs, measures each prediction's absolute error (`residual`), sorts them, and sets the safety margin `τ̂_split` to cover `1 − α` of them (e.g., `α = 10%` allows at most 10% misses when future runs come from the same distribution).",
+          body: "Steps 1 and 2 showed how engineers optimize physical designs rapidly with adjoint gradients. Teams often replace slow PDE solves with a fast neural surrogate, so before trusting it we need an honest error bound with no Gaussian bell-curve assumption. **Split Conformal Prediction** holds out n = 120 real runs, measures each absolute error (`residual`), sorts them, and picks the **quantile** (sorted rank cutoff, e.g., the 114th smallest error for 95% coverage) as safety margin `τ̂_split` when future runs match calibration (**exchangeability**).",
           callout: "Smaller miscoverage `α` means fewer allowed misses, pushing the error band `τ̂` outward into the tail of past residuals.",
           presetPatch: {
             mode: "conformal",
@@ -829,7 +829,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "weighted-conformal-ess",
       title: "Covariate Shift & +∞ Abstention Brake",
-      body: "Step 3's split conformal bound assumed new test inputs match the calibration cloud. What if an operating point drifts out of distribution? Weighted conformal prediction reweights calibration runs by proximity to x_test, shrinking Effective Sample Size (ESS, the effective count of nearby neighbors). Drag x_test along the dashed arrow until ESS collapses and τ̂_w hits +∞ ABSTAIN.",
+      body: "Step 3's split bound assumed new test inputs match the calibration cloud. Under **covariate shift**, operating conditions drift outside the blue calibration cloud into unfamiliar territory. Weighted conformal prediction reweights past runs by closeness to `x_test`, shrinking **Effective Sample Size (ESS, the effective count of nearby neighbors)**. Drag `x_test` along the dashed arrow until ESS collapses and `τ̂_w` hits `+∞ ABSTAIN`.",
       tryPrompt: "Push Test Shift ||x_test|| outward (or drag x_test) until +∞ ABSTAIN triggers.",
       presetPatch: {
         mode: "conformal",

@@ -558,7 +558,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-hook",
       kicker: "World Model Internals",
       title: "How World Models Learn Actions and Stable Features From Raw Video",
-      body: "On screen, the 2D scatter plot shows 40 colored frame-to-frame motion vectors from unlabeled video clips jittered by background clutter, plus `K` black VQ codebook diamonds discovering the 4 true movement directions. Without joystick labels, world models like Genie, Cosmos 3, and DreamerV4 learn three tricks: latent action discovery, scalable tokenization, and anti-collapse regularization.",
+      body: "Can an AI learn playable controls just by watching raw video with zero joystick labels? On screen, the 2D scatter plots 40 colored frame-to-frame motion vectors jittered by background clutter, plus `K` black cluster diamonds locking onto the 4 true movement directions. World models like Genie, Cosmos 3, and DreamerV4 combine three ideas: action discovery, scalable tokenization, and anti-collapse learning.",
       callout: "Four black codebook diamonds isolate clean movement verbs right through swirling background clutter.",
       presetPatch: {
         mode: "lam",
@@ -583,7 +583,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-visual-guide-lam",
       kicker: "Latent Action Bottleneck",
       title: "Decoding Codebook Scatter Plots and Noise Memorization",
-      body: "A Vector-Quantized bottleneck (VQ-VAE) forces every frame-to-frame change through K discrete codebook vectors (black diamonds). On the left, 40 colored motion dots are jittered by background noise σ_bg. At K = 4, capacity is scarce so codes capture only the four true directions; expanding to K = 32 lets extra diamonds chase random clutter, spiking the orange Bg Memorize bar on the right.",
+      body: "A **VQ-VAE codebook** (Vector-Quantized bottleneck) snaps every frame-to-frame motion dot onto the nearest of `K` learned black diamond vectors. With `K = 4`, scarce capacity captures only the 4 true movement verbs despite background noise `σ_bg`. Expanding to `K = 32` lets extra diamonds chase random clutter dots, spiking the orange **Bg Memorize** bar on the right.",
       callout: "A tight bottleneck acts as an information filter that throws away nuisance noise and keeps controllable actions.",
       presetPatch: {
         mode: "lam",
@@ -608,7 +608,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-tokens",
       kicker: "Tokenization & Scaling",
       title: "Splitting 3D Attention Into Factorized Space + Time",
-      body: "Video clips contain T × H × W patches. Full joint 3D self-attention compares every patch to every other patch in every frame, scaling as (THW)² and exploding GPU memory on long videos. Factorized attention splits each block into spatial attention inside each frame (blue) plus temporal attention across frames (green), shrinking FLOPs by more than 10x while DreamerV4 block-causal shortcuts damp rollout drift.",
+      body: "Video clips contain `T × H × W` patches. Full 3D self-attention compares every patch across every frame, scaling as `(THW)²` and overwhelming GPUs. Factorized attention splits work into spatial attention per frame (blue) plus temporal attention across frames (green), cutting FLOPs > 10×. **DreamerV4 block-causal shortcuts** pass short past-frame blocks forward to suppress step-by-step rollout drift.",
       callout: "Compare quadratic (THW)² joint attention against factorized T(HW)² + HW·T² scaling across clip lengths.",
       presetPatch: {
         mode: "tokens",
@@ -633,7 +633,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-visual-guide-vicreg",
       kicker: "Anti-Collapse Math",
       title: "Keeping 32 Embedding Particles Spread With VICReg",
-      body: "Without pixel reconstruction, optimizing pure invariance loss (Naive MSE) drives all 32 embedding particles straight to the origin because constant outputs give zero distance error. VICReg adds two explicit forces: a Variance hinge pushing each feature axis up to standard deviation γ = 1.0 (dashed circle) and a Covariance penalty decorrelating axes so singular values σ₁, σ₂ stay balanced (effective rank near 2.0).",
+      body: "Without pixels, Naive MSE pulls all 32 embedding particles straight to the origin (zero loss, useless output). **VICReg** adds a Variance hinge pushing feature spread to `γ = 1.0` (dashed circle) and a Covariance penalty decorrelating axes. That keeps **singular values `σ₁, σ₂`** (cloud spread along main axes) balanced so **effective rank** stays near `2.0` instead of collapsing to `1.0`.",
       callout: "Healthy variance and decorrelated axes keep latent features rich without needing an EMA momentum encoder.",
       presetPatch: {
         mode: "vicreg",

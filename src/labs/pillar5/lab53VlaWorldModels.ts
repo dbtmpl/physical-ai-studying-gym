@@ -329,7 +329,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-1-hook",
       kicker: "Embodied Synthesis",
       title: "Why Robots Need Mental Physics Before They Push",
-      body: "On screen is a top-down tabletop shuffleboard benchmark: a left robot pusher slides an orange puck across a colored variable-friction strip toward the blue target coaster, with a red drop-off edge on the right. A purely reactive robot guesses one dry-friction push and overshoots icy patches; simulating forward inside a world model first stops right on target.",
+      body: "Slide a coaster across a table with hidden ice and you learn fast that one dry-table push sends it flying off the edge (`Δx = v₀²/(2μg)`). On screen is a top-down shuffleboard test: a left pusher slides an orange puck across a colored friction strip toward the blue target coaster before the red drop-off. Simulating forward inside a world model lets the robot pick the right push before moving.",
       callout: "Work-energy balance Δx = v₀² / (2μg) explains why icy strips quadruple stopping distance under nominal pushes.",
       presetPatch: {
         pattern: "hierarchical",
@@ -349,7 +349,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-2-reactive-vs-mpc",
       kicker: "Pattern 1: Hierarchical MPC",
       title: "Separating World Prediction From Action Selection",
-      body: "In Pattern 1 (V-JEPA 2.1 / DINO-WM), the policy does not guess one fixed impulse. Instead, shooting MPC simulates 7 candidate push speeds inside a learned latent world model (dashed ghost rings mark imagined stops) and executes the winner. It adapts cleanly to ice unless its internal friction estimate μ_hat carries mismatch Δμ.",
+      body: "In Pattern 1 (`V-JEPA 2.1` / `DINO-WM`), the policy skips guessing one impulse. Instead, **Shooting MPC** tests 7 candidate push speeds forward inside a learned latent world model (dashed ghost rings mark imagined stops) and executes the winner. It adapts cleanly to ice unless its internal friction estimate `μ_hat` carries mismatch `Δμ`.",
       callout: "Planning accuracy is bounded directly by how closely the world model matches true surface friction μ.",
       presetPatch: {
         pattern: "hierarchical",
@@ -369,7 +369,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-3-visual",
       kicker: "Pattern 2: Unified WAM",
       title: "Co-Training Video and Actions in One Transformer",
-      body: "Unified World-Action Models (UVA, Cosmos 3) eliminate separate planner latency by co-training future video latents and action chunks inside one backbone. At test time, toggling Action-Only Skip bypasses heavy video decoding to jump from 12 Hz to 48 Hz while keeping momentum awareness learned during joint training.",
+      body: "Unified **World-Action Models (`WAM`)** like `UVA` and `Cosmos 3` remove separate planner latency by co-training future video latents and action chunks inside one transformer. Because predicting video teaches Newtonian momentum inside the shared weights, **Action-Only Skip** bypasses heavy video decoding at test time to jump from `12 Hz` to `48 Hz` while keeping physics intuition intact.",
       callout: "Joint video-action training teaches internal features Newtonian momentum even when video decoding is bypassed.",
       presetPatch: {
         pattern: "unified",
@@ -389,7 +389,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-4-arena-rl",
       kicker: "Pattern 3: Arena Distillation",
       title: "Offline 3DGS Practice Distilled Into 50 Hz Policies",
-      body: "Pattern 3 shifts imagination offline completely: simulate thousands of pushes inside a physics-coupled 3DGS arena, score winners with RECAP advantage weights exp(β A), and distill them straight into a zero-rollout 50 Hz student policy. Deployment pays zero planning latency while handling tough friction shifts.",
+      body: "Pattern 3 moves imagination completely offline: simulate thousands of pushes inside a physics-coupled `3DGS` arena, score winners with `RECAP` advantage weights `exp(β A)`, and run **policy distillation** (baking those winning practice runs into one zero-rollout `50 Hz` student network). Deployment pays zero online planning delay while handling sharp friction shifts.",
       callout: "All four paradigms trade online compute against adaptability across changing tabletop friction.",
       presetPatch: {
         pattern: "arena",

@@ -276,7 +276,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-1-hook",
       kicker: "Crash Foundation Models",
       title: "Can Neural Networks Replace Hours of Car Crash Simulation?",
-      body: "Automotive safety teams run thousands of nonlinear finite-element crash simulations per car body, each taking hours on a supercomputer because steel bends plastically and walls smash together in milliseconds. Modern crash foundation models such as DeFormer and Crashtral predict double-wall bumper crumpling orders of magnitude faster, provided they respect physical contact and energy balance.",
+      body: "Automotive safety teams run nonlinear crash simulations taking hours each because steel bends plastically and hollow walls smash together in milliseconds. On screen, the circular rigid pole crushes a hollow double-wall steel bumper beam (solid curves) against the dashed ground-truth outline. Crash foundation models like DeFormer and Crashtral predict that folding orders of magnitude faster, provided they respect physical contact and energy balance.",
       callout: "Watch the rigid pole crush a double-wall steel bumper compared directly against dashed ground-truth lines.",
       presetPatch: {
         model: "deformer",
@@ -333,7 +333,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-4-deformer-crashtral",
       kicker: "2026 Architectures",
       title: "Dynamic Contact Edges vs Direct Geodesic Snapshots",
-      body: "Two leading designs tackle these crash failures differently. DeFormer recomputes dynamic proximity contact edges between approaching walls at each rollout step and constrains predictions to keep work-energy drift below 1%. Crashtral compresses huge million-element shells into geodesic patch and weld tokens to predict one direct snapshot in milliseconds, trading speed for larger drift on unseen oblique pole offsets.",
+      body: "Two leading designs fix crash failures differently. **DeFormer** rebuilds dynamic proximity contact edges between approaching walls at each step to keep energy drift below 1%. **Crashtral** groups million-element shells into **geodesic patches** (walking along the connected sheet, never jumping across air gaps) plus weld tokens to predict one direct snapshot in milliseconds, trading speed for drift on unseen oblique hits.",
       callout: "Compare DeFormer (< 1% drift, active green contact edges) against Crashtral (fast snapshot, sensitive to off-center hits).",
       presetPatch: {
         model: "crashtral",

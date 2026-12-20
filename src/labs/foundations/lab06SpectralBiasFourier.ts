@@ -396,7 +396,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-1-setup",
       kicker: "Problem Setup",
       title: "Fitting a Sharp Shock With a Coordinate Neural Network",
-      body: "On this graph, the horizontal axis `x ∈ [0, 1]` runs along a 1D shock tube and the vertical axis `y(x)` shows a physical profile such as pressure. The dashed black curve is the true flow: nearly flat, jumping sharply at `x = 0.38` (like a supersonic pressure shock or thin boundary layer), then rippling smoothly (a wake). The 64 gray dots are sample measurements, and a live browser-trained coordinate MLP learns to map each position `x` to predicted value `ŷ(x)` using Adam gradient descent.",
+      body: "On this graph, `x ∈ [0, 1]` runs along a 1D shock tube and `y(x)` plots a physical profile like pressure. The dashed black curve is truth: flat, jumping sharply at `x = 0.38` (a supersonic shock or thin wall layer), then rippling smoothly (a wake). The 64 gray dots are sample measurements, and a live **coordinate MLP** (a small neural network mapping position `x` to predicted value `ŷ(x)`) learns them via **Adam gradient descent** (iterative weight updates).",
       callout: "Orange Plain ReLU learns the broad overall slope quickly, yet glides right across the sharp x = 0.38 shock.",
       presetPatch: {
         archView: "relu",
@@ -416,7 +416,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-2-spectral-bias",
       kicker: "Frequency Bias",
       title: "Spectral Bias and the FFT Error Spectrum",
-      body: "Why does a standard ReLU network blur cliffs even after hundreds of training epochs? Under gradient descent, its Neural Tangent Kernel (NTK) acts like a smoothing filter whose learning speeds decay rapidly with frequency (mode k learns at rate ~ k⁻²). The bottom chart uses a Fast Fourier Transform (FFT) to split prediction error |ê_k| by spatial wavenumber: slow broad curves on the left (k = 1) vs sharp rapid jumps on the right (k = 16), plotted on a log scale from 10⁻⁴ to 10⁻¹.",
+      body: "Why does a standard ReLU network blur cliffs even after hundreds of epochs? Its **Neural Tangent Kernel (NTK)** governs how weight nudges bend the output curve: each ripple frequency `k` learns at speed `λ_k ~ 1/k²`, so a sharp `k = 10` cliff trains **100× slower** than a broad `k = 1` arch! Below, the **Fast Fourier Transform (FFT)** splits error `|ê_k|` from broad shapes (left, `k = 1`) to fine jumps (right, `k = 16`) on a log scale (`10⁻⁴` to `10⁻¹`).",
       callout: "Tall orange bars on the right side of the FFT chart prove plain ReLU struggles specifically with steep high-k features.",
       presetPatch: {
         archView: "both",
@@ -436,7 +436,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-3-rff-ringing",
       kicker: "Bandwidth Tradeoff",
       title: "Fourier Features vs the Jitter Ringing Trap",
-      body: "Random Fourier Features (RFF) cure spectral bias by mapping each position `x` onto sine and cosine waves scaled by bandwidth `σ`: `[cos(2πσBx), sin(2πσBx)]`. At moderate `σ ≈ 5.5`, the blue curve snaps crisply onto the shock. However, real engineering geometries from CAD (computer-aided design) contain slight sample noise or jitter `δ` shown as gray dots. Push `σ` too high under jitter and the curve wiggles wildly between dots (**neural overfitting / Runge-Gibbs ringing**, never real physical pressure ripples!), spiking Sobolev slope error `||∇e||`.",
+      body: "Random Fourier Features (RFF) cure spectral bias by mapping `x` onto sine and cosine waves scaled by bandwidth `σ`: `[cos(2πσBx), sin(2πσBx)]`. At moderate `σ ≈ 5.5`, the blue curve hugs the shock. Real CAD geometries carry slight sample jitter `δ` (gray dots): push `σ` too high and the curve wiggles wildly between dots (**neural overfitting / Runge-Gibbs ringing**, never real pressure ripples!), spiking **Sobolev slope error `||∇e||`** (derivative mismatch `|dŷ/dx − dy/dx|`).",
       callout: "Excessive σ fits noise between gray sample dots, causing clean test error and derivative error ||∇e|| to spike.",
       presetPatch: {
         archView: "both",

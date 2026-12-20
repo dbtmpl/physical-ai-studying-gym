@@ -111,11 +111,14 @@ function renderKatex(tex: string, displayMode: boolean): string {
   });
 }
 
+export const INLINE_TOKEN_RE_SOURCE =
+  /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\[(@[a-zA-Z0-9_-]+(?:\s*;\s*@[a-zA-Z0-9_-]+)*)\]|\*\*(?!\s)((?:`[^`\n]+?`|(?!\*\*)[^\n])+?)(?<!\s)\*\*|(?<=^|[\s([{"'])\*(?!\s|\*)([^*\n`]+?)(?<!\s|\*)\*(?=$|[\s.,;:!?)\]}"'])|`([^`\n]+?)`/
+    .source;
+
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   // Tokenize: inline math $...$, [@cite] or [@c1; @c2], **bold**, *italic*, `code`
-  const tokenRe =
-    /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\[(@[a-zA-Z0-9_-]+(?:\s*;\s*@[a-zA-Z0-9_-]+)*)\]|\*\*([^*]+?)\*\*|\*([^*\n]+?)\*|`([^`\n]+?)`/g;
+  const tokenRe = new RegExp(INLINE_TOKEN_RE_SOURCE, "g");
 
   let lastIndex = 0;
   let idx = 0;

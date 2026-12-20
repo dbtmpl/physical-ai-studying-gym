@@ -442,7 +442,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
       id: "intro-1-hook",
       kicker: "Physical AI Context",
       title: "Why AI CAD Agents Need Real Stress Tests",
-      body: "On screen, a bolted L-bracket stress view sits above five candidate design cards (`o₁..o₅`) tracking safety factor `SF`, group advantage `A`, and sampling probability `π`. Modern LLM agents write parametric Python CAD code (using B-Rep kernels like OpenCASCADE) to propose all five brackets at once. If you grade those designs only by silhouette overlap against a reference shape, the agent picks sleek, lightweight brackets that bend or crack under real load.",
+      body: "Hang weight from a bolted shelf bracket and it acts like a tiny diving board whose bending stress peaks right at the inner corner. On screen, that L-bracket load arena sits above five candidate cards (`o₁..o₅`) tracking **safety factor `SF`** (alloy yield limit divided by peak stress) and **volumetric overlap `IoU`** against a reference silhouette. Modern LLM agents write parametric CAD code for all five brackets at once; grading shape overlap alone rewards sleek parts (`o₁`) that crack under real load.",
       callout: "Shape matching alone ignores internal forces: a part that looks right in 3D can still fail under its real load.",
       presetPatch: {
         rewardMode: "geometry",
@@ -648,7 +648,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
           camera: { scale: 1.02, nx: 0.50, ny: 0.56 }
         }
       ],
-      body: "Now that physics rewards rank the five candidates, we control how fast the policy updates its colored probability bars `π`. GRPO [@shao2024] computes each candidate's probability ratio `r_i = π_θ / π_old`, clips jumps outside `[1 − ε, 1 + ε]`, and adds KL penalty `β · D_KL` pulling gently back toward the reference policy. Adjust `KL Penalty β` and `PPO Clip ε`, step epochs, and complete the Concept Check.",
+      body: "Now that physics rewards rank the five candidates, we control how fast the policy updates its colored probability bars `π`. GRPO [@shao2024] computes each candidate's probability ratio `r_i = π_θ / π_old`, clips jumps outside `[1 − ε, 1 + ε]`, and adds **KL divergence penalty `β · D_KL`** (a tether measuring how far updated probabilities `π_θ` drift from starting reference `π_ref`). Adjust `KL Penalty β` and `PPO Clip ε`, step epochs, and complete the Concept Check.",
       tryPrompt:
         "Adjust KL Penalty β and PPO Clip ε, step GRPO epochs, and answer the Concept Check.",
       presetPatch: {

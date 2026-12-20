@@ -418,7 +418,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-1-setup",
       kicker: "Control Theory",
       title: "Steering a Mass-Thruster Under Force Limits",
-      body: "Picture guiding a small frictionless puck (like a hovering spacecraft or robot carriage) from Start x₀ to Goal g using thrusters whose force cannot exceed ceiling u_max. A classical PID controller combines three terms: Proportional (Kp pulls like a spring toward Goal), Integral (Ki removes stubborn steady error), and Derivative (Kd acts like a velocity brake). When thrust clips at u_max, anti-windup prevents the integral term from over-accumulating and overshooting.",
+      body: "On this 2D thruster arena, guide a frictionless puck (like a hovering spacecraft) along the orange path from Start `x₀` to Goal `g`, capped at max force `u_max`. A classical **PID** controller sums three pulls: **Proportional** (`Kp`, spring-like pull), **Integral** (`Ki`, trims stubborn steady offset), and **Derivative** (`Kd`, velocity brake). When thrust clips at `u_max`, **anti-windup** stops `Ki` from banking up a huge unused error backlog that causes overshoot.",
       callout: "Orange PID traces the puck's live motion toward Goal; too little braking Kd overshoots, and clipped thrust triggers saturation.",
       presetPatch: {
         plantMode: "thruster2d",
@@ -443,7 +443,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-2-delay",
       kicker: "Feedback Latency",
       title: "How Sensor and Compute Delay Causes Oscillation",
-      body: "Even a well-tuned PID loop fails when sensor measurements or commands arrive late by delay τ_d milliseconds. Imagine driving while looking at a video delayed by half a second: every steering correction arrives late and pushes you further past center. On the right arc gauge, phase margin φ_m shows the angular safety buffer (in degrees) at the loop's crossover frequency ω_c. Delay subtracts ω_c τ_d radians of lag; once ω_c τ_d ≥ φ_m (past τ_crit), feedback amplifies oscillations instead of damping them.",
+      body: "Even a tuned PID loop oscillates when measurements arrive late by delay `τ_d` ms, like steering from a lagged video feed. At **crossover frequency `ω_c`** (where corrective pushes match motion amplitude), `180°` of lag flips a brake into a push *with* the swing. On the right arc gauge, **phase margin `φ_m`** shows the safety angle remaining before `180°`; delay steals `ω_c τ_d` radians, so once `ω_c τ_d ≥ φ_m` (`τ_crit`), oscillations grow.",
       callout: "Green marks the un-delayed phase margin φ_m; when the needle passes the left boundary, delayed pushes turn destabilizing.",
       presetPatch: {
         plantMode: "thruster2d",
@@ -468,7 +468,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-3-cartpole",
       kicker: "Optimal Balance",
       title: "Balancing an Inverted Pendulum With DARE LQR",
-      body: "Hand-tuning PID gains works on simple 1-axis moves, yet becomes tricky on coupled systems like balancing an upright pole on a moving cart. LQR (Linear Quadratic Regulator) computes the optimal feedback matrix K automatically by solving the Discrete Algebraic Riccati Equation (DARE), trading state error weight Q against actuator effort weight R. On the right unit circle, each discrete step multiplies closed-loop modes by eigenvalues λ (Schur poles); keeping all four inside |λ| < 1 guarantees stability.",
+      body: "Hand-tuning PID gains struggles on coupled balance tasks like keeping an upright pole steady on a moving cart. **LQR (Linear Quadratic Regulator)** solves the **Discrete Algebraic Riccati Equation (DARE)** to balance tracking penalty `Q` against fuel penalty `R`, returning optimal gain `K` automatically. On the right unit circle, each purple dot (**Schur pole `λ`**) is a per-step shrink multiplier: keeping all four strictly inside `|λ| < 1` guarantees perturbations decay.",
       callout: "A green bob means the upright pole stays balanced while all four purple Schur poles sit strictly inside the unit disk.",
       presetPatch: {
         plantMode: "cartpole",
@@ -852,7 +852,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           id: "bridge-lqr-to-mppi",
           kicker: "Concept Bridge",
           title: "Why Linear Feedback Hits Obstacles and How Sampling Solves It",
-          body: "Step 3's DARE LQR is unbeatable for smooth quadratic costs around an equilibrium, yet real robots face blocked corridors where two separate paths go left or right around a hazard. Neither orange PID nor blue LQR checks future collisions, so both drive straight into the red Obstacle. MPPI (Model Predictive Path Integral) fixes this without calculus or smooth barriers: it rolls out K = 64 noisy thrust plans into the future, scores every plan's total cost S_k (goal distance + huge obstacle penalty), and averages the plans using softmax weights w_k ∝ exp(−(S_k − S_min)/λ). Small temperature λ concentrates weight onto the single safest green corridor.",
+          body: "Step 3's DARE LQR excels near an equilibrium, yet real robots face **non-convex** detours where two separate safe corridors pass above and below a red Obstacle. Neither orange PID nor blue LQR checks future collisions, so both aim straight through the hazard. **MPPI (Model Predictive Path Integral)** rolls out `K = 64` noisy thrust plans, scores total cost `S_k` (goal distance + collision penalty), and averages winners via softmax weights `w_k ∝ exp(−(S_k − S_min)/λ)`. Small temperature `λ` locks onto the safest green corridor.",
           callout: "MPPI starts with high λ = 3.2 (blending too many colliding paths equally); lowering λ sharpens focus onto collision-free detours.",
           presetPatch: {
             plantMode: "thruster2d",

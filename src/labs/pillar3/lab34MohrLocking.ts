@@ -404,7 +404,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-1-hook",
       kicker: "Stress & Elasticity",
       title: "Why Internal Forces Depend on How You Slice a Beam",
-      body: "Pull on a steel bar and it stretches, yet diagonal cracks often appear at 45 degrees where sliding shear peaks. Inside any loaded bridge girder or bracket, the force across an imaginary slice changes smoothly with cut angle θ. Structural mechanics captures all slice angles at once using Cauchy stress (normal pull σ_n plus sliding shear τ_n) and visualizes them geometrically on Mohr's circle.",
+      body: "Pull on a steel bar and it stretches, yet diagonal cracks often appear at 45° where sliding shear peaks. On screen, a purple cut plane slices a loaded square block at angle `θ`, splitting force per unit area (**traction `t = σ n`**) into blue normal pull `σ_n` and orange sliding shear `τ_n`. Mechanics captures every slice angle at once via **Cauchy stress `σ`** and maps them onto Mohr's circle.",
       callout: "One stress tensor at a point produces different normal and shear forces depending on the slice angle θ.",
       presetPatch: {
         mode: "mohr",
@@ -425,7 +425,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-2-mohr-guide",
       kicker: "Visual Guide",
       title: "Reading the Cut Plane, 2θ Rotation, and Pressure Shift",
-      body: "On the left, a purple slice cuts through a loaded square block: blue measures straight pull σ_n, orange measures sideways shear τ_n, and green is their total traction vector t = σ n. On the right, Mohr's circle plots every possible slice (σ_n, τ_n) simultaneously at doubled angle 2θ, so rotating the cut 90 degrees sweeps halfway around the circle. Uniform external pressure p slides the circle left without shrinking or growing its radius R, leaving distortion shear unchanged.",
+      body: "On the left, a purple slice cuts the square block: blue shows straight pull `σ_n`, orange shows sliding shear `τ_n`, and green is total traction `t = σ n`. On the right, Mohr's circle plots every slice at doubled angle **`2θ`**: turning the cut `90°` lands on the perpendicular face, sweeping `180°` across the circle! Uniform pressure `p` slides the circle left without changing radius `R` or shear risk.",
       callout: "Hydrostatic squeezing (-p I) shifts normal stress left while leaving shear radius R and metal yield risk identical.",
       presetPatch: {
         mode: "mohr",
@@ -446,7 +446,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-3-q4-locking",
       kicker: "Finite-Element Meshes",
       title: "Why Standard Q4 Elements Freeze Like Concrete",
-      body: "A real slender beam or rubber block bends freely along the dashed exact Timoshenko curve. To compute deflection on a computer, engineers chop it into 4-node quadrilateral finite elements (Q4) sampled at 2x2 Gauss points. In slender beams or near-incompressible rubber (`ν` near `0.5`), parasitic shear and volume checks over-constrain each cell: the frozen red beam (< 3% deflection) is a **purely numerical Q4 finite-element locking artifact** that dangerously underpredicts real structural bending unless cured with SRI / B-bar.",
+      body: "A real slender beam bends along the dashed **Timoshenko curve** (exact bending including shear). Computers split it into 4-node quads (`Q4`) evaluated at **`2×2` Gauss points** (4 internal sample locations per cell). For slender beams or near-incompressible rubber (**Poisson's ratio `ν`** near `0.5`, meaning sideways bulge preserves volume), parasitic checks over-constrain cells: the frozen red beam (< 3% deflection) is a **numerical Q4 locking artifact**.",
       callout: "Over-constrained 2x2 Gauss points invent fake shear and bulk stiffness, freezing deflection to a few percent of truth.",
       presetPatch: {
         mode: "locking",
@@ -467,7 +467,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-4-sri-cure",
       kicker: "Numerical Cure",
       title: "How Selective Reduced Integration (SRI / B-bar) Unlocks Bending",
-      body: "Simply dropping every element to one sample point allows floppy zero-energy hourglass wobbles. Selective Reduced Integration (SRI, closely related to B-bar) splits the energy cleanly: it evaluates distortion (deviatoric bending) at all 2x2 Gauss points to keep rank stability, while sampling volume change and transverse shear at just 1 center point. Even at ν = 0.495, the green SRI beam tracks the exact dashed bending curve.",
+      body: "Dropping every term to 1 center sample point allows floppy **hourglass modes** (unrealistic bowtie wobbles invisible at a cell's center). **Selective Reduced Integration (`SRI` / `B-bar`)** splits energy cleanly: shape-distorting bending stays at `2×2` Gauss points for stability, while volume change and transverse shear sample at 1 center point. Even at `ν = 0.495`, the green `SRI` beam tracks exact bending.",
       callout: "Green SRI lifts artificial locking constraints while full 2x2 deviatoric sampling prevents floppy hourglass modes.",
       presetPatch: {
         mode: "locking",

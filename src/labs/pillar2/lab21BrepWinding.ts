@@ -467,7 +467,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-1-nurbs",
       kicker: "Computational Geometry",
       title: "Exact Solid Geometry With Rational NURBS Curves",
-      body: "On screen is a 2D spline cross-section built from six control points `P₀..P₅`. Aerospace wings, turbine blades, and machined brackets start as exact smooth curves rather than jagged triangle meshes. Non-Uniform Rational B-Splines (NURBS) blend `P₀..P₅` using positive weights `wᵢ`: raising `wᵢ` pulls `C(u)` tightly toward corner `Pᵢ` while staying inside the dashed control polygon's convex hull. The purple diamond marks parameter `u ∈ [0, 1]`.",
+      body: "On screen is a 2D **spline** (a smooth curve stitched across spans) shaped by six control pins `P₀..P₅`. Aerospace wings and turbine blades start as exact smooth curves, not jagged triangles. Non-Uniform Rational B-Splines (NURBS) blend `P₀..P₅` using positive **rational weights `wᵢ`** (dividing by their sum so circles stay exact): raising `wᵢ` pulls `C(u)` toward `Pᵢ` while keeping it inside the dashed control polygon's **convex hull** (like a rubber band stretched around the pins). The purple diamond marks position `u ∈ [0, 1]`.",
       callout: "Exact rational weights let designers sculpt both gentle curves and tight circular arcs from just six control points.",
       presetPatch: {
         fieldMode: "winding",
@@ -487,7 +487,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-2-brep",
       kicker: "CAD Topology",
       title: "Stitching Curves Into Solids With B-Rep Trees",
-      body: "How does a CAD kernel like OpenCASCADE know which curves bound which solid faces? A Boundary Representation (B-Rep) keeps exact parametric geometry separate from an explicit 7-tier topological tree: Solid → Shell → Face → Loop → Coedge → Edge → Vertex. Oriented Coedge pointers track which neighboring faces share each seam so meshes stay watertight without gaps.",
+      body: "How does a CAD kernel like OpenCASCADE know which curves bound which solid faces? A Boundary Representation (B-Rep) keeps exact parametric geometry separate from a 7-tier topological tree: Solid → Shell → Face → Loop → Coedge → Edge → Vertex. Each **Coedge** is a twin half-edge pointer (two meeting faces share one seam edge, walked in opposite directions) so adjacent surfaces stitch watertight without gaps.",
       callout: "Toggle below the curve to compare explicit B-Rep trees (BrepGen) with sketch-extrude command sequences (DeepCAD).",
       presetPatch: {
         fieldMode: "winding",
@@ -507,7 +507,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-3-winding",
       kicker: "Occupancy Queries",
       title: "Reading the Generalized Winding Number Field w(q)",
-      body: "Before meshing a solid part for fluid or stress simulation, software must ask whether every query point q sits inside or outside. The Generalized Winding Number (GWN) sums the signed angle swept by every oriented boundary edge around q divided by 2π. On any clean closed loop, w(q) equals 1.00 everywhere inside (blue shading) and 0.00 everywhere outside, separated cleanly by the dashed 0.5 contour.",
+      body: "Before meshing a solid part for simulation, software must ask whether every query point `q` sits inside or outside. Think of standing inside a closed room: walls wrap a full 360° (`2π`) around you, whereas outside angles sweep forward and back to cancel at 0°. The Generalized Winding Number (GWN) sums the signed angle swept by every oriented edge around `q` divided by `2π`. On a clean closed loop, `w(q) = 1.00` inside (blue) and `0.00` outside (white), separated by the dashed 0.5 contour.",
       callout: "Blue shading marks w(q) ≥ 0.5 (inside solid); white outside has w(q) near 0.0.",
       presetPatch: {
         fieldMode: "winding",
@@ -698,7 +698,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "raycast-anatomy",
       title: "Flipped Normal Voronoi Half-Plane Trap",
-      body: "Step 3 exposed missing seam gaps. Another common dirty-CAD defect flips one stored surface normal backward (n → −n, red top segment). Closest-normal SDF tests the dot product (q − p*) · n with the nearest segment p* (the region closest to each segment is its Voronoi cell). Flipping one normal reverses that entire orange Voronoi wedge to false-outside! Drag probe q inside the orange wedge to see GWN remain exact, then answer the check.",
+      body: "Step 3 exposed missing seam gaps. Another dirty-CAD **file-translation defect** flips one stored surface normal backward (`n → −n`, red top segment). Closest-normal SDF tests the dot product `(q − p*) · n` against the nearest segment `p*`; every point whose single closest wall is that red segment forms its **Voronoi cell**. Flipping one normal reverses that entire orange Voronoi wedge to false-outside! Drag probe `q` inside the orange wedge to see GWN stay exact, then answer the check.",
       tryPrompt:
         "Drag probe q into the orange Voronoi wedge under the top n → -n face, then answer the Concept Check.",
       presetPatch: {

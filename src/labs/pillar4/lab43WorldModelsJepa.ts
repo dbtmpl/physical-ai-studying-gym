@@ -355,7 +355,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       id: "intro-hook",
       kicker: "Latent World Models",
       title: "How Robots Plan Ahead Without Rebuilding Every Pixel",
-      body: "On screen, the top diagram routes camera frames through an encoder and latent predictor beside the **Pixel Waste** bar, while the bottom panel shows a 2D obstacle-planning arena. Imagine catching a ball in front of wind-blown leaves: predicting the ball is easy, predicting every trembling leaf pixel is impossible. Decoder-free latent world models like V-JEPA 2.1 imagine actions in compact abstract features instead of rebuilding pixels.",
+      body: "Imagine catching a ball in front of wind-blown leaves: tracking the ball is easy, predicting every trembling leaf pixel is impossible. On screen, the top diagram routes camera frames through an encoder and predictor beside the **Pixel Waste** bar, above a 2D obstacle arena. Decoder-free world models like V-JEPA 2.1 imagine actions in **latent space** (compact numerical summaries of object state, dropping raw pixels).",
       callout: "Watch signals flow straight from camera frames to latent states, with the pixel decoder crossed out.",
       presetPatch: {
         family: "jepa",
@@ -374,7 +374,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       id: "intro-rssm-waste",
       kicker: "Visual Guide",
       title: "DreamerV3 RSSM and Aleatoric Pixel Capacity Waste",
-      body: "Classic world models such as DreamerV3's Recurrent State-Space Model (RSSM) compress images into states (h_t, z_t), then attach a pixel decoder to reconstruct every future RGB frame. When aleatoric noise σ_leaf (unpredictable background flutter) climbs, pixel-reconstruction loss allocates scarce latent memory to leaves instead of controllable robot positions, driving the orange Pixel Waste bar upward.",
+      body: "Classic world models like DreamerV3's Recurrent State-Space Model (RSSM) compress images into states `(h_t, z_t)`, then decode every future RGB pixel. When **aleatoric noise `σ_leaf`** (inherently unpredictable randomness, like fluttering leaves) climbs, pixel loss wastes scarce latent bits on background texture instead of robot motion, driving the orange **Pixel Waste** bar upward.",
       callout: "Comparing RSSM pixel decoders against decoder-free JEPA shows where scarce model capacity leaks away.",
       presetPatch: {
         family: "rssm",
@@ -393,7 +393,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       id: "intro-ema-collapse",
       kicker: "Representation Stability",
       title: "Why Decoder-Free Predictors Need EMA and Stop-Gradient",
-      body: "Removing the pixel decoder eliminates background waste, but creates a sneaky loophole called representation collapse: if encoder E_θ grades its own predictions, it can output one constant vector for every frame and get zero error immediately! Joint-Embedding Predictive Architectures (JEPA) close that loophole with an asymmetric Exponential Moving Average (EMA) target encoder E_bar plus stop-gradient, forcing embeddings to keep healthy variance.",
+      body: "Dropping the pixel decoder avoids clutter waste, yet invites **representation collapse**: if encoder `E_θ` grades itself, outputting one constant vector gives zero loss instantly! JEPA stops that shortcut using an **EMA** (Exponential Moving Average, a slow-moving copy `E_bar`) plus **stop-gradient** (blocking backpropagation into the target branch), forcing embeddings to retain rich spatial variance.",
       callout: "Without the purple EMA stop-gradient target branch, latent variance var(s) collapses to zero and planning goes blind.",
       presetPatch: {
         family: "jepa",
@@ -412,7 +412,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       id: "intro-mpc-arena",
       kicker: "Visual Guide",
       title: "Planning Around Obstacles With Latent iCEM and MPPI",
-      body: "In the bottom arena, the robot samples 36 candidate action sequences directly inside the fast latent predictor over lookahead horizon H. Gray curves show exploratory rollouts, blue curves highlight top elite paths clearing the circular obstacle, and the bold path is executed. iCEM sharpens around top-k elites, whereas MPPI computes a soft exponential weighted average over all sampled candidates.",
+      body: "In the bottom arena, the robot rolls out 36 candidate action sequences inside the fast latent predictor over lookahead horizon `H` (gray = exploratory, blue = top elites clearing the obstacle, bold = chosen move). **iCEM** (iterative Cross-Entropy Method) refits its sampling around top-k elites, whereas **MPPI** (Model Predictive Path Integral) takes a softmax-weighted average of all rollouts.",
       callout: "Fast decoder-free rollouts let robots replan obstacle detours in milliseconds rather than waiting on video frames.",
       presetPatch: {
         family: "jepa",

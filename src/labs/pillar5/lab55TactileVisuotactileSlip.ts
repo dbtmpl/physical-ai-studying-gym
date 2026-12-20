@@ -590,7 +590,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-1-hook",
       kicker: "Contact & Tactile Physics",
       title: "Why Robot Fingers Feel Slip Before Cameras See Anything Drop",
-      body: "On screen, the left circle shows a GelSight silicone pad lit by RGB LEDs with tracking marker dots, the top-right plots its Hertz pressure dome `p(r)`, and the bottom-right races three slip detectors. Human fingers feel rim micro-slip before a glass drops; soft optical tactile pads give robots that same early warning when wrist cameras are blocked.",
+      body: "Lift a heavy wet glass and your fingertips feel the outer edge creep before the glass actually slips down: that outer **micro-slip is real-world contact physics**. On screen is a **GelSight** soft silicone fingertip pad lit by three colored RGB LEDs with a grid of surface marker dots beside the normal squeeze bar `F_n`, letting robots feel incipient slip warnings even when wrist cameras are blocked.",
       callout: "Detecting micro-slip along the outer rim warns a robot well before an object drops.",
       presetPatch: {
         normalForceN: 6.0,
@@ -610,7 +610,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-2-hertz",
       kicker: "Elastomer Mechanics",
       title: "Hertzian Contact Patches and RGB Photometric Stereo",
-      body: "Pressing a curved object onto a soft silicone pad (modulus E*) with normal squeeze force F_n forms a circular dimple whose radius grows as the cube root: a = (3 F_n R / (4 E*))^(1/3). Inside GelSight and DIGIT, three colored LEDs spaced 120° apart light the indentation from the sides, turning surface slope straight into RGB shading that a tiny camera reads as crisp 3D geometry.",
+      body: "Pressing a curved object onto silicone (**modulus `E*`**, effective combined softness) with force `F_n` forms a circular dimple of radius `a = (3 F_n R / (4 E*))^(1/3)`. Inside GelSight and DIGIT, **RGB photometric stereo** places three colored LEDs 120° apart so light angles turn surface slope directly into RGB shading read by a tiny camera as crisp 3D depth.",
       callout: "Squeezing harder or softening the elastomer widens the circular Hertzian patch and its RGB-shaded dimple.",
       presetPatch: {
         normalForceN: 7.5,
@@ -650,7 +650,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-4-stiction",
       kicker: "Sensor Race",
       title: "Why Gearbox Stiction Blinds Motor Current on Delicate Grasps",
-      body: "Harmonic-drive robot gearboxes exhibit Stribeck breakaway stiction τ_s. On a delicate 2 N grasp, fingertip shear torque τ_load = r_arm · F_t stays trapped underneath that dashed orange deadband, leaving motor current I_m blind at zero. Meanwhile, GelSight catches the amber slip ring at 12% area and triggers a tactile VLA reflex squeeze well before occluded RGB sees the drop.",
+      body: "Compact **harmonic-drive** robot gearboxes exhibit **Stribeck stiction `τ_s`** (extra breakaway stick friction). On a delicate `2 N` grasp, fingertip shear torque `τ_load = r_arm · F_t` stays buried beneath that dashed orange deadband, blinding motor current `I_m` at zero. GelSight spots the real **Cattaneo-Mindlin** rim micro-slip at `12%` area and triggers a reflex squeeze before occluded RGB sees the drop.",
       callout: "Compare all three bars in the bottom-right race: GelSight warns early, Motor I_m hides in stiction, and RGB sees drop too late.",
       presetPatch: {
         normalForceN: 2.0,

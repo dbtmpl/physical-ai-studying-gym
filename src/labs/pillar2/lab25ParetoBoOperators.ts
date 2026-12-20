@@ -666,7 +666,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-1-hook",
       kicker: "Design Optimization",
       title: "Balancing Competing Goals Along the Pareto Frontier",
-      body: "Real engineering parts always face trade-offs: cutting aerodynamic drag (objective J1) often requires thinner wings that increase structural stress or mass (objective J2). In the plot, gray dots represent dominated designs where another part beats them on both drag and mass at once. The solid blue-and-orange curve is the Pareto frontier: the set of no-free-lunch designs where improving one goal forces the other to worsen. When that curve bends inward like the orange arc, sweeping a simple weighted average skips right past the best balanced compromises.",
+      body: "On screen, the plot pits **drag `J₁`** (horizontal) against **mass `J₂`** (vertical), so bottom-left is best. Cutting drag often needs thinner wings that add stress or mass. Gray dots are dominated designs beaten on both goals at once. The solid blue-and-orange **Pareto frontier** tracks the no-free-lunch compromises where improving one goal worsens the other. When that curve bends inward like the orange dent, sweeping a straight weighted-sum line skips right past the best balanced parts.",
       callout: "Every gray dot is strictly beaten on both drag and mass; only points along the Pareto curve deserve engineering trade-off decisions.",
       presetPatch: {
         mode: "pareto",
@@ -683,7 +683,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-2-chebyshev-eps",
       kicker: "Pareto Geometry",
       title: "Reaching Inside Curved Indents With Chebyshev and ε-Caps",
-      body: "Why does a straight weighted-sum line miss the orange dent? Picture stretching a rubber band underneath the curve: a straight line only touches outer shoulders (the convex hull). To land inside concave indents, engineers use two tools. Weighted Chebyshev expands a square L-infinity box outward from the utopia point z* (the unreachable dream corner pairing lowest drag with lowest mass) until its corner touches the curve. The ε-constraint method sets a hard budget cap J2 <= ε on mass and minimizes drag J1 below it.",
+      body: "A straight weighted-sum line works like stretching a plank under the curve: it touches only outer shoulders (convex hull) and misses the orange dent. To enter concave indents, **weighted Chebyshev** uses the **`L∞` max norm** (`max(w₁·ΔJ₁, w₂·ΔJ₂)`), expanding a square frame from **utopia point `z*`** (unreachable lowest drag and lowest mass) until its corner pushes straight into the dent. The **`ε`-constraint** sets a hard mass cap `J₂ ≤ ε` and minimizes drag `J₁` below it.",
       callout: "Expanding square Chebyshev boxes and horizontal mass caps J2 <= ε reach every single point inside curved Pareto indents.",
       presetPatch: {
         mode: "pareto",
@@ -700,7 +700,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-3-ego",
       kicker: "Surrogate Search",
       title: "Searching Expensive Simulations With Bayesian Optimization",
-      body: "Suppose each fluid or structural simulation takes hours, so you can afford only a handful of runs. Efficient Global Optimization (EGO) fits a smooth Matérn-5/2 Gaussian Process (GP) surrogate through the black dots you already evaluated. Its solid blue line is the mean prediction μ(x), while the shaded blue ribbon (±2σ) tracks uncertainty between points. Below, Expected Improvement EI(x) peaks where predicted cost is low AND uncertainty is still wide, telling you which single shape to simulate next.",
+      body: "When each CFD or FEA run takes hours, **Efficient Global Optimization (EGO)** fits a **Matérn-5/2 Gaussian Process (GP)** (a smooth probabilistic curve allowing realistic bends without being infinitely stiff) through tested black dots. **Cholesky conditioning** (an exact matrix factorization) pins the solid blue mean `μ(x)` through noiseless dots so the shaded `±2σ` ribbon pinches to zero there and widens in untested gaps. Below, **Expected Improvement `EI(x)`** peaks where `μ` is low and `σ` is wide.",
       callout: "At noiseless observed points, uncertainty σ shrinks to zero, forcing EI(x) down and steering search toward unexplored valleys.",
       presetPatch: {
         mode: "ego",

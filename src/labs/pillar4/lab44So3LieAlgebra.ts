@@ -369,7 +369,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-hook",
       kicker: "3D Rotation Geometry",
       title: "Why Rigid Bodies and 3D Cameras Need Manifold Rotations",
-      body: "An aircraft pitching straight up, a robotic wrist turning around a bolt, and a camera tracking a room all rotate in 3D space. Unlike ordinary flat coordinates (x, y, z), rotations form the curved non-commutative Lie group SO(3) (orthogonal 3x3 matrices with RᵀR = I and det R = +1). Standard angle triplets can jam two axes together mid-maneuver, and flat matrix steps shear solid bodies out of shape.",
+      body: "Hold a phone flat and try two orders: pitch 90° forward then roll 90° right ends completely differently from roll 90° right then pitch 90° forward! 3D rotations are **non-commutative** and live on the curved group **`SO(3)`** (`3×3` matrices with `RᵀR = I, det R = +1`). On screen, nested gimbal rings sit beside a 3D wireframe alignment view showing why angle triplets lock up and flat matrix steps shear solids.",
       callout: "Compare nested Euler gimbal rings on the left against rigid 3D point-cloud alignment on the right.",
       presetPatch: {
         pitchDeg: 35,
@@ -389,7 +389,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-gimbal",
       kicker: "Euler Singularities",
       title: "Intrinsic ZYX Rings and Pitch ±90° Gimbal Lock",
-      body: "The three nested colored rings on the left show intrinsic yaw (ψ), pitch (θ), and roll (φ) gimbals spinning a body frame. When middle pitch θ hits ±90°, the inner roll ring folds onto the outer yaw ring so `det E = cos θ` collapses to zero: a **3-angle coordinate-chart math singularity** (a real rigid aircraft or wrist NEVER physically locks up in 3D space!).",
+      body: "The three nested rings apply **intrinsic `ZYX` rotations**: yaw (`ψ`), then pitch (`θ`) around the moved axis, then roll (`φ`). The **Euler-rate Jacobian `E`** links angle speeds to body spin. At `θ = ±90°`, roll aligns onto yaw and `det E = cos θ` hits zero: a **3-angle coordinate singularity** (a real aircraft or wrist never physically jams in 3D space!).",
       callout: "At θ = ±90°, Euler angles lose an entire independent degree of rotational control.",
       presetPatch: {
         pitchDeg: 86,
@@ -409,7 +409,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-quaternion",
       kicker: "Quaternion Hypersphere",
       title: "Unit Quaternions, Double-Cover, and Shortest-Arc SLERP",
-      body: "Unit quaternions (4D unit vectors on hypersphere S³) never suffer gimbal lock. However, they double-cover SO(3): antipodal vectors q and -q encode the exact same 3D orientation! If q₀ · q₁ < 0, naive Spherical Linear Interpolation (SLERP) spins the long way around (>180°). Flipping one endpoint sign guarantees the direct purple geodesic arc.",
+      body: "Unit quaternions (4D vectors with `||q|| = 1` on the 4D unit sphere **`S³`**) never suffer gimbal lock. Because `q` and `−q` represent the exact same 3D orientation (a 2-to-1 double cover), naive Spherical Linear Interpolation (SLERP) spins `>180°` when `q₀ · q₁ < 0`. Flipping one sign snaps it onto the direct purple **geodesic** (shortest curve on `S³`).",
       callout: "Checking q₀ · q₁ >= 0 keeps interpolated robot wrist motion smooth along the shortest rotation arc.",
       presetPatch: {
         pitchDeg: 35,
@@ -429,7 +429,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-visual-guide",
       kicker: "Lie-Algebra Optimization",
       title: "Rigid se(3) Tangent Updates vs Euclidean Matrix Shear",
-      body: "To align a 3D wireframe onto dashed gray target points, naive gradient descent treats a 3x3 rotation matrix as 9 independent flat numbers and leaves SO(3): the **sheared rubber-like orange wireframe (`||MᵀM − I|| > 0`) is an off-manifold math artifact**. On-manifold Gauss-Newton takes a small 6-DoF twist step `δξ` in tangent space `se(3)` and wraps it back via Rodrigues' exponential map `exp(δξ^)`, keeping the green wireframe strictly rigid.",
+      body: "To align a 3D wireframe onto dashed gray targets, flat gradient descent edits a `3×3` matrix as 9 loose numbers and leaves `SO(3)`: the **sheared orange wireframe (`||MᵀM − I|| > 0`) is an off-manifold math artifact**. Gauss-Newton takes a 6-DoF twist step `δξ` in the flat **tangent space `se(3)`** and wraps it back via **Rodrigues' `exp(δξ^)`** (the exact formula keeping rotations rigid).",
       callout: "Keeping updates on the curved SE(3) manifold preserves exact lengths and right angles to machine precision.",
       presetPatch: {
         pitchDeg: 35,
