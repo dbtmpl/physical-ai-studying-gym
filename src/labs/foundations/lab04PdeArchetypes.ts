@@ -1,0 +1,1382 @@
+import React from "react";
+import {
+  PALETTE,
+  clamp,
+  divergingColor,
+  drawArrow,
+  drawDragHandle,
+  drawPanelFrame,
+  drawPillLabel,
+  drawRoundedBox,
+  hasLayer,
+  isHandleFocused
+} from "../../components/canvasPrimitives";
+import {
+  type PdeArchetype,
+  type PdeSolverParams,
+  type PdeSolverResult,
+  solvePdeArchetype
+} from "../../sim/foundationsPdeMech";
+import type {
+  DragHandle,
+  HudMetric,
+  LabDefinition,
+  LabInspectorProps,
+  LabParams,
+  LabRenderState,
+  PointerCtx,
+  SafeRect
+} from "../../types/lab";
+
+export interface Lab04Sim {
+  x0: number;
+  impulseAmp: number;
+  uRight: number;
+  mgIter: number;
+  timeStepCount: number;
+  lastParamIter: number;
+  lastParamTimeSteps: number;
+  activeSinglePde: boolean;
+  res: PdeSolverResult;
+  lastKey: string;
+}
+
+function getArchetype(params: LabParams): PdeArchetype {
+  const raw = String(params.archetype ?? "elliptic");
+  return raw === "parabolic" || raw === "hyperbolic" ? raw : "elliptic";
+}
+
+function syncFromParams(sim: Lab04Sim, params: LabParams): void {
+  const pIter = clamp(Math.round(Number(params.mgIter ?? 8)), 1, 25);
+  if (pIter !== sim.lastParamIter) {
+    sim.mgIter = pIter;
+    sim.lastParamIter = pIter;
+  }
+  const pSteps = clamp(Math.round(Number(params.timeStepCount ?? 48)), 0, 180);
+  if (pSteps !== sim.lastParamTimeSteps) {
+    sim.timeStepCount = pSteps;
+    sim.lastParamTimeSteps = pSteps;
+  }
+}
+
+function toSolverParams(sim: Lab04Sim, params: LabParams): PdeSolverParams {
+  syncFromParams(sim, params);
+  return {
+    archetype: getArchetype(params),
+    x0: sim.x0,
+    impulseAmp: sim.impulseAmp,
+    uLeft: Number(params.uLeft ?? 0.0),
+    uRight: sim.uRight,
+    mgIter: sim.mgIter,
+    nu: Number(params.nu ?? 0.012),
+    cSpeed: Number(params.cSpeed ?? 0.9),
+    dt: Number(params.dt ?? 0.012),
+    timeStepCount: sim.timeStepCount,
+    show2DSlice: Boolean(params.show2DSlice ?? false)
+  };
+}
+
+function ensureResult(sim: Lab04Sim, params: LabParams): PdeSolverResult {
+  const sp = toSolverParams(sim, params);
+  const key = [
+    sp.archetype,
+    sp.x0.toFixed(3),
+    sp.impulseAmp.toFixed(3),
+    sp.uLeft.toFixed(3),
+    sp.uRight.toFixed(3),
+    sp.mgIter,
+    sp.nu.toFixed(4),
+    sp.cSpeed.toFixed(3),
+    sp.dt.toFixed(4),
+    sp.timeStepCount
+  ].join("|");
+  if (key !== sim.lastKey) {
+    sim.res = solvePdeArchetype(sp);
+    sim.lastKey = key;
+  }
+  return sim.res;
+}
+
+interface Lab04Layout {
+  topFrame: { x: number; y: number; w: number; h: number };
+  topInner: { x: number; y: number; w: number; h: number };
+  plot1D: { x: number; y: number; w: number; h: number; yMin: number; yMax: number };
+  slice2D: { x: number; y: number; w: number; h: number } | null;
+  botLeftFrame: { x: number; y: number; w: number; h: number };
+  botLeftPlot: { x: number; y: number; w: number; h: number };
+  botRightFrame: { x: number; y: number; w: number; h: number };
+  botRightPlot: { x: number; y: number; w: number; h: number };
+}
+
+function computeLayout(
+  safe: SafeRect,
+  show2D: boolean,
+  singlePde = false
+): Lab04Layout {
+  const margin = 16;
+  const gap = 10;
+  const innerSafeW = Math.max(180, safe.w - margin * 2);
+  const innerSafeH = Math.max(180, safe.h - margin * 2);
+  const baseX = safe.x + margin;
+  const baseY = safe.y + margin;
+
+  const stackBot = !singlePde && (safe.w < 560 || safe.w < safe.h * 0.95);
+  const topH = singlePde
+    ? innerSafeH
+    : stackBot
+    ? Math.max(120, Math.round((innerSafeH - gap * 2) * 0.42))
+    : Math.round((innerSafeH - gap) * 0.54);
+  const botH = singlePde
+    ? 0
+    : stackBot
+    ? Math.max(76, Math.round((innerSafeH - topH - gap * 2) * 0.5))
+    : Math.max(120, innerSafeH - topH - gap);
+  const topFrame = { x: baseX, y: baseY, w: innerSafeW, h: topH };
+  const topInner = {
+    x: topFrame.x + 12,
+    y: topFrame.y + 36,
+    w: Math.max(120, topFrame.w - 24),
+    h: Math.max(72, topFrame.h - 48)
+  };
+
+  let plot1DW = topInner.w - 50;
+  let slice2D: Lab04Layout["slice2D"] = null;
+  if (show2D && topInner.w >= 500) {
+    const sqSize = Math.min(topInner.h - 14, Math.round(topInner.w * 0.34));
+    slice2D = {
+      x: topInner.x + topInner.w - sqSize - 4,
+      y: topInner.y + Math.max(4, (topInner.h - sqSize) * 0.5),
+      w: sqSize,
+      h: sqSize
+    };
+    plot1DW = Math.max(140, slice2D.x - (topInner.x + 42) - 18);
+  }
+
+  const plot1D = {
+    x: topInner.x + 38,
+    y: topInner.y + 12,
+    w: Math.max(100, plot1DW),
+    h: Math.max(52, topInner.h - 32),
+    yMin: -1.4,
+    yMax: 1.8
+  };
+
+  const botY = topFrame.y + topFrame.h + gap;
+  const botLeftFrame = stackBot
+    ? { x: baseX, y: botY, w: innerSafeW, h: botH }
+    : { x: baseX, y: botY, w: Math.round((innerSafeW - gap) * 0.52), h: botH };
+  const botRightFrame = stackBot
+    ? { x: baseX, y: botY + botH + gap, w: innerSafeW, h: Math.max(76, innerSafeH - topH - botH - gap * 2) }
+    : { x: baseX + botLeftFrame.w + gap, y: botY, w: innerSafeW - gap - botLeftFrame.w, h: botH };
+
+  const botLeftPlot = {
+    x: botLeftFrame.x + 42,
+    y: botLeftFrame.y + 40,
+    w: Math.max(80, botLeftFrame.w - 54),
+    h: Math.max(36, botLeftFrame.h - 58)
+  };
+  const botRightPlot = {
+    x: botRightFrame.x + 42,
+    y: botRightFrame.y + 40,
+    w: Math.max(80, botRightFrame.w - 54),
+    h: Math.max(36, botRightFrame.h - 58)
+  };
+
+  return {
+    topFrame,
+    topInner,
+    plot1D,
+    slice2D,
+    botLeftFrame,
+    botLeftPlot,
+    botRightFrame,
+    botRightPlot
+  };
+}
+
+function map1DX(p: Lab04Layout["plot1D"], xVal: number): number {
+  return p.x + clamp(xVal, 0, 1) * p.w;
+}
+
+function map1DY(p: Lab04Layout["plot1D"], yVal: number): number {
+  const t = (clamp(yVal, p.yMin, p.yMax) - p.yMin) / (p.yMax - p.yMin);
+  return p.y + (1 - t) * p.h;
+}
+
+function buildHandles(safe: SafeRect, state: LabRenderState<Lab04Sim>): DragHandle[] {
+  const arch = getArchetype(state.params);
+  const show2D = arch === "elliptic" && Boolean(state.params.show2DSlice);
+  const singlePde = !hasLayer(state, "fft") && !hasLayer(state, "residual");
+  state.sim.activeSinglePde = singlePde;
+  const layout = computeLayout(safe, show2D, singlePde);
+  const { plot1D, botRightPlot } = layout;
+
+  const srcX = map1DX(plot1D, state.sim.x0);
+  const srcY = map1DY(plot1D, clamp(state.sim.impulseAmp, -1.1, 1.55));
+  const bcX = map1DX(plot1D, 1.0);
+  const bcY = map1DY(plot1D, clamp(state.sim.uRight, -1.1, 1.3));
+
+  const scrubT =
+    arch === "elliptic"
+      ? (state.sim.mgIter - 1) / 24
+      : state.sim.timeStepCount / 180;
+  const scrubX = botRightPlot.x + clamp(scrubT, 0, 1) * botRightPlot.w;
+  const scrubY = botRightPlot.y + botRightPlot.h * 0.5;
+
+  const all: DragHandle[] = [
+    {
+      id: "source",
+      x: srcX,
+      y: srcY,
+      radius: 9,
+      label: `x₀=${state.sim.x0.toFixed(2)}`
+    },
+    {
+      id: "bcRight",
+      x: bcX,
+      y: bcY,
+      radius: 8,
+      label: `u(1)=${state.sim.uRight.toFixed(2)}`
+    }
+  ];
+  if (!singlePde && hasLayer(state, "residual")) {
+    all.push({
+      id: "scrub",
+      x: scrubX,
+      y: scrubY,
+      radius: 8,
+      label: arch === "elliptic" ? `k=${state.sim.mgIter}` : `step=${state.sim.timeStepCount}`
+    });
+  }
+  return all.filter((h) => isHandleFocused(state, h.id));
+}
+
+const Lab04Inspector: React.FC<LabInspectorProps<Lab04Sim>> = ({ sim, params }) => {
+  const h = React.createElement;
+  const res = ensureResult(sim, params);
+  const arch = getArchetype(params);
+  const svgW = 264;
+  const svgH = 104;
+  const padL = 30;
+  const padR = 10;
+  const padT = 12;
+  const padB = 22;
+  const pw = svgW - padL - padR;
+  const ph = svgH - padT - padB;
+
+  const maxIter = 25;
+  const jacLogs = res.jacobiResidualHistory.map((r) => Math.log10(Math.max(1e-12, r)));
+  const mgLogs = res.mgResidualHistory.map((r) => Math.log10(Math.max(1e-12, r)));
+  const logMax = Math.max(2, ...jacLogs, ...mgLogs);
+  const logMin = -11;
+
+  const toPath = (arr: number[]) =>
+    arr
+      .map((lv, idx) => {
+        const px = padL + (idx / maxIter) * pw;
+        const t = clamp((lv - logMin) / (logMax - logMin), 0, 1);
+        const py = padT + (1 - t) * ph;
+        return `${idx === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
+      })
+      .join(" ");
+
+  const curX = padL + (sim.mgIter / maxIter) * pw;
+  const lowKJac = 0.5 * (res.errorSpectrumJacobi[0] + res.errorSpectrumJacobi[1]);
+  const lowKMg = 0.5 * (res.errorSpectrumMg[0] + res.errorSpectrumMg[1]);
+  const highKJac =
+    res.errorSpectrumJacobi.slice(7, 16).reduce((a, b) => a + b, 0) / 9;
+  const highKMg = res.errorSpectrumMg.slice(7, 16).reduce((a, b) => a + b, 0) / 9;
+
+  return h(
+    "div",
+    { style: { display: "flex", flexDirection: "column", gap: 9 } },
+    h(
+      "div",
+      {
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          fontSize: 10,
+          fontWeight: 600,
+          color: PALETTE.sub
+        }
+      },
+      h("span", null, "2-Grid V-Cycle vs Jacobi Residual (log₁₀)"),
+      h(
+        "span",
+        { style: { fontFamily: "ui-monospace, monospace", color: PALETTE.green } },
+        `MG ${res.mgResidualInf.toExponential(1)}`
+      )
+    ),
+    h(
+      "svg",
+      { viewBox: `0 0 ${svgW} ${svgH}`, width: "100%", style: { display: "block" } },
+      h("rect", {
+        x: padL,
+        y: padT,
+        width: pw,
+        height: ph,
+        rx: 4,
+        fill: "#f8fafc",
+        stroke: PALETTE.line
+      }),
+      h("line", {
+        x1: curX,
+        y1: padT,
+        x2: curX,
+        y2: padT + ph,
+        stroke: PALETTE.mute,
+        strokeDasharray: "3 2"
+      }),
+      h("path", { d: toPath(jacLogs), fill: "none", stroke: PALETTE.orange, strokeWidth: 2 }),
+      h("path", { d: toPath(mgLogs), fill: "none", stroke: PALETTE.green, strokeWidth: 2.2 }),
+      h("text", { x: padL - 4, y: padT + 8, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, logMax.toFixed(0)),
+      h("text", { x: padL - 4, y: padT + ph, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, String(logMin)),
+      h("text", { x: padL + pw * 0.5, y: svgH - 4, textAnchor: "middle", fontSize: 8, fill: PALETTE.mute }, "Solver Iterations (0..25)")
+    ),
+    h(
+      "div",
+      { style: { borderTop: `1px solid ${PALETTE.line}`, paddingTop: 7, fontSize: 10, color: PALETTE.sub } },
+      h(
+        "div",
+        { style: { display: "flex", justifyContent: "space-between", marginBottom: 4, fontWeight: 600 } },
+        h("span", null, "Modal Error Split (DST k=1..2 vs k=8..16)"),
+        h(
+          "span",
+          { style: { fontFamily: "ui-monospace, monospace", color: PALETTE.blue } },
+          arch.toUpperCase()
+        )
+      ),
+      h(
+        "div",
+        {
+          style: {
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 6,
+            fontFamily: "ui-monospace, monospace",
+            fontSize: 9.5
+          }
+        },
+        h(
+          "div",
+          { style: { background: "#fff7ed", border: `1px solid ${PALETTE.orange}55`, borderRadius: 6, padding: "4px 6px" } },
+          h("div", { style: { color: PALETTE.orange, fontWeight: 700 } }, "Jacobi (ω=2/3)"),
+          h("div", null, `Low k: ${lowKJac.toExponential(1)}`),
+          h("div", null, `High k: ${highKJac.toExponential(1)}`)
+        ),
+        h(
+          "div",
+          { style: { background: "#ecfdf5", border: `1px solid ${PALETTE.green}55`, borderRadius: 6, padding: "4px 6px" } },
+          h("div", { style: { color: PALETTE.green, fontWeight: 700 } }, "2-Grid V-Cycle"),
+          h("div", null, `Low k: ${lowKMg.toExponential(1)}`),
+          h("div", null, `High k: ${highKMg.toExponential(1)}`)
+        )
+      )
+    )
+  );
+};
+
+export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
+  slug: "pde-archetypes-greens-solvers",
+  code: "0.4",
+  pillarId: "foundations",
+  title: "PDE Archetypes, Green's Functions & Multigrid",
+  shortTitle: "PDE Archetypes & MG",
+  subtitle:
+    "Elliptic Poisson (global Green's kernels & 2-grid V-cycle multigrid), parabolic heat diffusion, and hyperbolic wave propagation across physical and spectral bases.",
+  tags: ["Physics Theory", "Foundational"],
+  previewKind: "pde",
+  controlsSummary: "Drag Impulse x₀, Boundary u(1) & Iteration/Time Scrub · Toggle 2D Poisson Slice",
+  landmarkPapers: ["leveque2002", "ferziger2020", "chorin1968", "tancik2020fourier", "li2021fno"],
+  hasTransport: true,
+  introPages: [
+    {
+      id: "intro-1-hook",
+      kicker: "PDE Fundamentals",
+      title: "Three Equations That Govern How Physics Moves",
+      body: "Partial differential equations govern everything from bridge stresses and electric fields to heat flow and acoustics, yet they fall into just three families. Steady equilibrium couples an entire domain at once, heat diffusion smooths sharp spikes, and waves carry signals at finite speed, dictating how each numerical solver must work.",
+      callout: "This Poisson curve responds everywhere at once to a single push, like a taut string held at both ends.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 8,
+        timeStepCount: 48,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleLayers: [],
+      focusHandles: [],
+      hudIndices: [],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.45 }
+    },
+    {
+      id: "intro-2-multigrid",
+      kicker: "Visual Guide",
+      title: "Reading Profiles, Frequency Bars, and Residuals",
+      body: "The top chart compares the exact solution against orange Jacobi and green 2-Grid Multigrid solvers alongside a 2D heat map. Below, the left bars split remaining error from broad low-frequency bumps on the left to fine ripples on the right, while the right chart tracks convergence speed.",
+      callout: "Jacobi stalls on broad k=1..2 bumps, whereas Multigrid crushes every frequency scale together.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 8,
+        timeStepCount: 48,
+        uLeft: -0.2,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: true
+      },
+      visibleLayers: ["fft", "residual"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "intro-3-waves",
+      kicker: "Time-Evolving PDEs",
+      title: "Watching Waves Travel Without Losing Energy",
+      body: "In Hyperbolic Wave mode, the purple curve glides across the domain while blue arrows show local vertical velocity. The bottom panels switch to show which spatial frequencies carry the pulse and whether total wave energy holds steady over time.",
+      callout: "Unlike heat diffusion, an ideal wave preserves its energy as peaks travel and reflect.",
+      presetPatch: {
+        archetype: "hyperbolic",
+        mgIter: 8,
+        timeStepCount: 36,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleLayers: ["fft", "residual"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.42 }
+    }
+  ],
+  defaultParams: {
+    archetype: "elliptic",
+    mgIter: 8,
+    timeStepCount: 48,
+    uLeft: 0.0,
+    nu: 0.012,
+    cSpeed: 0.9,
+    dt: 0.012,
+    show2DSlice: false
+  },
+  controls: [
+    {
+      kind: "segment",
+      key: "archetype",
+      label: "PDE Archetype",
+      options: [
+        { value: "elliptic", label: "Elliptic (Poisson)" },
+        { value: "parabolic", label: "Parabolic (Heat)" },
+        { value: "hyperbolic", label: "Hyperbolic (Wave)" }
+      ]
+    },
+    {
+      kind: "slider",
+      key: "mgIter",
+      label: "Solver Iterations (MG vs Jacobi)",
+      visibleWhen: (p) => getArchetype(p) === "elliptic",
+      min: 1,
+      max: 25,
+      step: 1
+    },
+    {
+      kind: "slider",
+      key: "timeStepCount",
+      label: "Time Steps (Heat / Wave)",
+      visibleWhen: (p) => getArchetype(p) !== "elliptic",
+      min: 0,
+      max: 180,
+      step: 2
+    },
+    {
+      kind: "slider",
+      key: "nu",
+      label: "Diffusivity ν (Heat)",
+      visibleWhen: (p) => getArchetype(p) === "parabolic",
+      min: 0.002,
+      max: 0.04,
+      step: 0.002
+    },
+    {
+      kind: "slider",
+      key: "cSpeed",
+      label: "Wave Speed c (CFL = cΔt/Δx)",
+      visibleWhen: (p) => getArchetype(p) === "hyperbolic",
+      min: 0.2,
+      max: 1.45,
+      step: 0.05
+    },
+    {
+      kind: "toggle",
+      key: "show2DSlice",
+      label: "2D Poisson Slice",
+      visibleWhen: (p) => getArchetype(p) === "elliptic",
+      onLabel: "2D Slice On",
+      offLabel: "1D Profile"
+    }
+  ],
+  presets: [
+    {
+      id: "elliptic-greens-mg",
+      label: "Elliptic Green's vs Multigrid",
+      description: "Localized Dirac source at x₀=0.42: Jacobi stalls on k=1..2 while 2-grid V-cycle converges exponentially.",
+      params: {
+        archetype: "elliptic",
+        mgIter: 6,
+        uLeft: 0.0,
+        show2DSlice: false
+      }
+    },
+    {
+      id: "elliptic-2d-slice",
+      label: "2D Poisson Slice + BCs",
+      description: "Couple 1D centerline Green's profile with a live 17×17 Red-Black SOR 2D Poisson slice.",
+      params: {
+        archetype: "elliptic",
+        mgIter: 10,
+        uLeft: -0.3,
+        show2DSlice: true
+      }
+    },
+    {
+      id: "parabolic-heat-cn",
+      label: "Parabolic Heat (Crank-Nicolson)",
+      description: "Unconditionally stable implicit diffusion damps high-k modes as exp(-ν k² π² t).",
+      params: {
+        archetype: "parabolic",
+        timeStepCount: 44,
+        nu: 0.015,
+        dt: 0.012,
+        show2DSlice: false
+      }
+    },
+    {
+      id: "hyperbolic-wave-cfl",
+      label: "Hyperbolic Wave & CFL Limit",
+      description: "Leapfrog/Verlet propagates ±c d'Alembert fronts cleanly below CFL = 1; push c > 1.3 to break CFL.",
+      params: {
+        archetype: "hyperbolic",
+        timeStepCount: 54,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      }
+    }
+  ],
+  steps: [
+    {
+      id: "elliptic-greens",
+      title: "Elliptic Poisson & Global Green's Tent",
+      body: "Let's begin with the first PDE family from our visual guide: an elliptic steady-state equation like Poisson's law for electrostatics or a taut membrane. Its Green's function gives the exact shape produced by one point push (a Dirac impulse). Drag the orange x₀ handle on the 1D curve to watch the whole tent bend to both fixed boundaries at once.",
+      tryPrompt: "Drag x₀ left or right by at least 0.16 to shift the Green's tent apex.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 8,
+        timeStepCount: 48,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleControls: ["show2DSlice"],
+      visibleLayers: ["pde"],
+      canvasStage: "elliptic-greens",
+      focusHandles: ["source"],
+      hudIndices: [0, 3],
+      usesClock: false,
+      autoPlay: false,
+      goal: {
+        prompt: "Drag the orange x₀ impulse handle at least 0.16 away from 0.42.",
+        check: (sim) => Math.abs(sim.x0 - 0.42) >= 0.16,
+        progressText: (sim) =>
+          `x₀ = ${sim.x0.toFixed(2)} (|Δx₀| = ${Math.abs(sim.x0 - 0.42).toFixed(2)} / 0.16)`,
+        insight:
+          "Because elliptic PDEs have infinite signal speed, moving a single point source tilts the solution across both boundaries immediately."
+      },
+      takeaway:
+        "Elliptic PDEs couple every point globally through a non-local Green's kernel.",
+      whyExplanation:
+        "Moving the single impulse shifted the entire curve all the way to both boundaries at once. Because steady elliptic equations propagate influence instantaneously across the whole domain, purely local stencil updates cannot settle global shapes quickly on their own.",
+      camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
+      formalization: {
+        label: "Formalize the 1D Green's Kernel",
+        formula:
+          "-\\nabla^2 u = \\delta(x - x_0) \\implies G(x, x_0) = \\min(x, x_0)\\big(1 - \\max(x, x_0)\\big)",
+        note: "With Dirichlet boundary conditions, the 1D Poisson Green's function is a piecewise-linear tent peaking at $x_0$ [@ferziger2020].",
+        citations: ["ferziger2020"]
+      }
+    },
+    {
+      id: "jacobi-vs-multigrid",
+      title: "Why Local Smoothers Stall & Multigrid Wins",
+      body: "Step 1 showed that a single point force shapes an elliptic solution across the entire domain. Local Jacobi sweeps only average immediate neighbors, erasing jagged ripples fast while broad bumps stall; a 2-grid V-cycle ships smooth error to a coarse grid where it looks jagged. Watch orange Jacobi bars linger on k=1..2 below as green Multigrid drops.",
+      tryPrompt: "Raise Solver Iterations k ≥ 10 (or drag the scrub handle) and answer the concept check.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 4,
+        timeStepCount: 48,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleControls: ["mgIter"],
+      visibleLayers: ["pde", "fft", "residual"],
+      canvasStage: "multigrid",
+      focusHandles: ["scrub", "source"],
+      hudIndices: [1, 2, 3, 4],
+      usesClock: false,
+      autoPlay: false,
+      goal: {
+        prompt: "Step Solver Iterations k ≥ 10 to watch 2-Grid MG crush low-k error while Jacobi stalls.",
+        check: (sim, params) => {
+          ensureResult(sim, params);
+          return sim.mgIter >= 10;
+        },
+        progressText: (sim, params) => {
+          const res = ensureResult(sim, params);
+          return `k=${sim.mgIter} (target ≥ 10) · MG ||r||∞=${res.mgResidualInf.toExponential(1)}`;
+        },
+        insight:
+          "On the bottom-left FFT spectrum, orange Jacobi bars stall on k=1..2 while green Multigrid drops uniformly across all modes."
+      },
+      microCheck: {
+        question:
+          "Why does a 2-grid V-cycle eliminate low-wavenumber (k = 1, 2) errors that stall weighted Jacobi?",
+        options: [
+          "Coarse-grid restriction doubles the effective wavenumber relative to grid spacing, letting an exact coarse solve remove smooth modes",
+          "Jacobi diverges on high wavenumbers unless ω > 2",
+          "Linear prolongation [1/2, 1, 1/2] sets all Dirichlet boundary values to zero"
+        ],
+        correctIndex: 0,
+        hint: "A smooth wave spanning 64 fine cells spans only 32 coarse cells, so relative to the coarse grid spacing 2h, it looks twice as oscillatory.",
+        explanation:
+          "On a coarse grid of spacing 2h, smooth low-k errors appear twice as oscillatory, so solving the restricted residual equation annihilates the global modes that local stencil sweeps miss."
+      },
+      takeaway:
+        "Multigrid pairs a local high-frequency smoother with a coarse-grid solve that eliminates smooth global error.",
+      whyExplanation:
+        "Advancing the iterations showed orange Jacobi wiping out fine ripples quickly while leaving broad low-frequency error stuck, whereas the 2-grid V-cycle eliminated all modes together. Pairing local smoothers with coarse-grid solves is what gives multigrid linear O(N) speed on elliptic PDEs.",
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      formalization: {
+        label: "Formalize 2-Grid V-Cycle Operators",
+        formula:
+          "\\mathcal{I}_h^{2h} = \\frac{1}{4}\\begin{bmatrix}1 & 2 & 1\\end{bmatrix}, \\qquad \\mathcal{I}_{2h}^h = \\frac{1}{2}\\begin{bmatrix}1 & 2 & 1\\end{bmatrix}^\\top",
+        note: "Weighted Jacobi ($\\omega = 2/3$) damps $k \\ge N/2$ modes locally while coarse-grid restriction solves the $k = 1, 2$ modes directly [@ferziger2020; @chorin1968].",
+        citations: ["ferziger2020", "chorin1968"]
+      }
+    },
+    {
+      id: "parabolic-diffusion",
+      title: "Parabolic Heat Diffusion & Spectral Damping",
+      body: "Moving from steady equilibrium in Steps 1–2 to time-evolving physics, consider a parabolic equation like heat conduction in a metal bar. Diffusion damps sharp high-wavenumber spikes proportional to k², while implicit Crank-Nicolson stepping stays stable past the explicit r = 0.5 limit. Raise diffusivity ν to see tall right-hand bars collapse cleanly.",
+      tryPrompt: "Raise Diffusivity ν ≥ 0.016 to push Diffusion r > 0.75 while Crank-Nicolson stays smooth.",
+      presetPatch: {
+        archetype: "parabolic",
+        mgIter: 8,
+        timeStepCount: 8,
+        uLeft: 0.0,
+        nu: 0.008,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleControls: ["nu", "timeStepCount"],
+      visibleLayers: ["pde", "fft", "residual"],
+      canvasStage: "parabolic",
+      focusHandles: ["scrub"],
+      hudIndices: [0, 1, 2, 3],
+      usesClock: true,
+      autoPlay: true,
+      goal: {
+        prompt: "Raise Diffusivity ν ≥ 0.016 (Diffusion r > 0.75) to test unconditional Crank-Nicolson stability.",
+        check: (sim, params) => ensureResult(sim, params).diffusionNumber > 0.75,
+        progressText: (sim, params) => {
+          const res = ensureResult(sim, params);
+          return `r = ${res.diffusionNumber.toFixed(2)} (target > 0.75) · L² Energy=${res.heatEnergy.toFixed(4)}`;
+        },
+        insight:
+          "Explicit FTCS blows up above r = 0.5, whereas implicit Crank-Nicolson damps high-k Fourier modes smoothly for any r > 0."
+      },
+      takeaway:
+        "Parabolic diffusion exponentially damps high-k modes first, and implicit Crank-Nicolson stays stable past r = 0.5.",
+      whyExplanation:
+        "Pushing diffusivity past the explicit stability limit left Crank-Nicolson completely smooth while high-frequency bars disappeared first. In physics and engineering, diffusion acts as a natural low-pass filter, which is also why running heat flow backward in time amplifies noise.",
+      camera: { scale: 1.06, nx: 0.50, ny: 0.44 },
+      formalization: {
+        label: "Formalize Modal Heat Decay",
+        formula:
+          "u_t = \\nu u_{xx} \\implies \\hat{u}_k(t) = \\hat{u}_k(0)\\,e^{-\\nu (k\\pi)^2 t}",
+        note: "High wavenumbers decay quadratically faster ($k^2$), and Crank-Nicolson averages steps $n$ and $n+1$ for unconditional stability [@leveque2002].",
+        citations: ["leveque2002"]
+      }
+    },
+    {
+      id: "hyperbolic-cfl",
+      title: "Hyperbolic Waves & the CFL Cone",
+      body: "Unlike Step 3's heat diffusion that smears spikes away, a hyperbolic wave carries pulses across space at speed c without damping. The CFL number (cΔt/Δx) counts how many grid cells a wave crosses per time step; exceeding 1.0 means the physical signal outruns the 3-point stencil. Push wave speed c past 1.30 and watch checkerboard instability erupt.",
+      tryPrompt: "Push Wave Speed c past 1.30 until CFL > 1.0 and watch high-k instability erupt.",
+      presetPatch: {
+        archetype: "hyperbolic",
+        mgIter: 8,
+        timeStepCount: 54,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.85,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleControls: ["cSpeed", "timeStepCount"],
+      visibleLayers: ["pde", "fft", "residual"],
+      canvasStage: "hyperbolic",
+      focusHandles: ["scrub", "source"],
+      hudIndices: [0, 1, 2, 3],
+      usesClock: true,
+      autoPlay: true,
+      goal: {
+        prompt: "Raise Wave Speed c until CFL > 1.0 to cross the Courant stability boundary.",
+        check: (sim, params) => ensureResult(sim, params).cflNumber > 1.0,
+        progressText: (sim, params) => {
+          const res = ensureResult(sim, params);
+          return `CFL = ${res.cflNumber.toFixed(2)} (${res.cflNumber > 1.0 ? "BLOWUP ✓" : "target > 1.00"})`;
+        },
+        insight:
+          "When cΔt > Δx, physical waves outrun the 3-point spatial stencil, amplifying checkerboard modes exponentially."
+      },
+      takeaway:
+        "Explicit hyperbolic solvers require CFL = cΔt/Δx ≤ 1 so the numerical stencil encloses the physical cone of dependence.",
+      whyExplanation:
+        "Once wave speed pushed CFL past 1.0, energy exploded and jagged checkerboard oscillations overtook the domain because information outran the grid stencil. Every explicit time-marching simulator must keep its numerical stencil wide enough to enclose the physical cone of dependence.",
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      formalization: {
+        label: "Formalize the CFL Stability Condition",
+        formula:
+          "u_{tt} = c^2 u_{xx}, \\qquad \\mathrm{CFL} = \\frac{c\\,\\Delta t}{\\Delta x} \\le 1",
+        note: "Respecting the physical domain of dependence [@leveque2002] mirrors why Fourier Neural Operators [@li2021fno] and Fourier features [@tancik2020fourier] model multi-scale waves.",
+        citations: ["leveque2002", "li2021fno", "tancik2020fourier"]
+      }
+    }
+  ],
+  diveDeeper: [
+    {
+      id: "pde-classification",
+      title: "Characteristics & PDE Classification (Discriminant B² − 4AC)",
+      category: "theory",
+      markdown:
+        "Second-order linear PDEs $A u_{xx} + B u_{xt} + C u_{tt} + \\dots = 0$ divide by their characteristic discriminant $\\Delta = B^2 - 4AC$: **Elliptic** ($\\Delta < 0$, e.g. Pressure-Poisson $\\nabla^2 p = \\nabla\\cdot\\mathbf{u}^*$ [@chorin1968]), **Parabolic** ($\\Delta = 0$, heat/viscous diffusion), and **Hyperbolic** ($\\Delta > 0$, compressible acoustics/waves [@leveque2002]).",
+      formula:
+        "\\Delta = B^2 - 4AC \\;\\Longrightarrow\\; \\begin{cases} < 0 & \\text{Elliptic (global Green's kernel)} \\\\ = 0 & \\text{Parabolic (diffusive smoothing)} \\\\ > 0 & \\text{Hyperbolic (finite speed } c\\text{)} \\end{cases}",
+      citations: ["leveque2002", "chorin1968"]
+    },
+    {
+      id: "multigrid-fourier-bridge",
+      title: "Multigrid V-Cycles vs Neural Operators (FNO / RFF)",
+      category: "architecture",
+      markdown:
+        "Classical solvers pair a local smoother with a coarse grid to treat all wavenumbers $k$ uniformly [@ferziger2020]. Similarly, vanilla coordinate MLPs suffer from low-frequency spectral bias unless augmented with Random Fourier Features [@tancik2020fourier], while Fourier Neural Operators [@li2021fno] learn spectral multipliers directly in $k$-space alongside local residual skips.",
+      formula:
+        "\\mathcal{I}_{2h}^{h} = \\frac{1}{2}\\begin{bmatrix}1 & 2 & 1\\end{bmatrix}^\\top, \\quad \\mathcal{I}_{h}^{2h} = \\frac{1}{4}\\begin{bmatrix}1 & 2 & 1\\end{bmatrix}, \\quad \\mathcal{K}(v) = \\mathcal{F}^{-1}\\!\\big(R_\\phi \\cdot \\mathcal{F}(v)\\big)",
+      citations: ["ferziger2020", "tancik2020fourier", "li2021fno"]
+    },
+    {
+      id: "thomas-cfl-numerics",
+      title: "O(N) Tridiagonal Thomas Solve & CFL Stability Bounds",
+      category: "systems",
+      markdown:
+        "For 1D elliptic/Crank-Nicolson stencils, the Thomas algorithm solves the $N$-node tridiagonal matrix in $O(N)$ flops to machine precision ($<10^{-14}$). For explicit hyperbolic Verlet, keeping $\\mathrm{CFL} = c\\Delta t/\\Delta x \\le 1$ prevents high-$k$ checkerboard amplification [@leveque2002; @ferziger2020].",
+      formula:
+        "\\mathrm{CFL} = \\frac{c\\,\\Delta t}{\\Delta x} \\le 1, \\qquad r = \\frac{\\nu\\,\\Delta t}{\\Delta x^2} \\le \\frac{1}{2}\\;\\text{(FTCS)} \\;\\big|\\; \\forall r > 0\\;\\text{(Crank-Nicolson)}",
+      citations: ["leveque2002", "ferziger2020"]
+    }
+  ],
+  initSim(params) {
+    const sim: Lab04Sim = {
+      x0: 0.42,
+      impulseAmp: 0.9,
+      uRight: 0.0,
+      mgIter: clamp(Math.round(Number(params.mgIter ?? 8)), 1, 25),
+      timeStepCount: clamp(Math.round(Number(params.timeStepCount ?? 48)), 0, 180),
+      lastParamIter: clamp(Math.round(Number(params.mgIter ?? 8)), 1, 25),
+      lastParamTimeSteps: clamp(Math.round(Number(params.timeStepCount ?? 48)), 0, 180),
+      activeSinglePde: false,
+      res: null as unknown as PdeSolverResult,
+      lastKey: ""
+    };
+    ensureResult(sim, params);
+    return sim;
+  },
+  resetSim(sim, params) {
+    sim.x0 = 0.42;
+    sim.impulseAmp = 0.9;
+    sim.uRight = 0.0;
+    sim.mgIter = clamp(Math.round(Number(params.mgIter ?? 8)), 1, 25);
+    sim.timeStepCount = clamp(Math.round(Number(params.timeStepCount ?? 48)), 0, 180);
+    sim.lastParamIter = sim.mgIter;
+    sim.lastParamTimeSteps = sim.timeStepCount;
+    sim.lastKey = "";
+    ensureResult(sim, params);
+  },
+  stepSim(sim, dt, params) {
+    syncFromParams(sim, params);
+    const arch = getArchetype(params);
+    if (arch === "parabolic" || arch === "hyperbolic") {
+      const next = sim.timeStepCount + Math.max(1, Math.round(dt * 28));
+      sim.timeStepCount = next > 180 ? 0 : next;
+      sim.lastParamTimeSteps = clamp(Math.round(Number(params.timeStepCount ?? 48)), 0, 180);
+    }
+    ensureResult(sim, params);
+  },
+  getHud(sim, params) {
+    const res = ensureResult(sim, params);
+    const arch = getArchetype(params);
+    if (arch === "elliptic") {
+      const speedup =
+        res.jacobiResidualInf / Math.max(1e-12, res.mgResidualInf);
+      return [
+        {
+          label: "Exact ||r||∞",
+          value: res.exactResidualInf.toExponential(1),
+          tone: "green"
+        },
+        {
+          label: "MG ||r||∞",
+          value: res.mgResidualInf.toExponential(1),
+          tone: res.mgResidualInf < 1e-4 ? "green" : "blue"
+        },
+        {
+          label: "Jacobi ||r||∞",
+          value: res.jacobiResidualInf.toExponential(1),
+          tone: "orange"
+        },
+        {
+          label: "MG Gain",
+          value: speedup > 999 ? `${speedup.toExponential(1)}×` : `${speedup.toFixed(1)}×`,
+          tone: "purple"
+        },
+        {
+          label: "Jac k=1 Err",
+          value: res.errorSpectrumJacobi[0].toFixed(3),
+          tone: "amber"
+        }
+      ];
+    }
+    if (arch === "parabolic") {
+      return [
+        {
+          label: "Diffusion r",
+          value: res.diffusionNumber.toFixed(2),
+          tone: res.diffusionNumber > 0.5 ? "blue" : "green"
+        },
+        {
+          label: "Scheme",
+          value: "Crank-Nicolson",
+          tone: "blue"
+        },
+        {
+          label: "L² Energy",
+          value: res.heatEnergy.toFixed(4),
+          tone: "green"
+        },
+        {
+          label: "Time t",
+          value: (sim.timeStepCount * Number(params.dt ?? 0.012)).toFixed(2),
+          unit: "s",
+          tone: "ink"
+        }
+      ];
+    }
+    return [
+      {
+        label: "CFL (cΔt/Δx)",
+        value: res.cflNumber.toFixed(2),
+        tone: res.cflNumber <= 1.0 ? "green" : "red"
+      },
+      {
+        label: "Stability",
+        value: res.cflNumber <= 1.0 ? "Bounded" : "CFL Blowup",
+        tone: res.cflNumber <= 1.0 ? "green" : "red"
+      },
+      {
+        label: "Wave Energy",
+        value: res.waveEnergy.toFixed(3),
+        tone: "purple"
+      },
+      {
+        label: "Time t",
+        value: (sim.timeStepCount * Number(params.dt ?? 0.012)).toFixed(2),
+        unit: "s",
+        tone: "ink"
+      }
+    ];
+  },
+  getHandles: buildHandles,
+  onDrag(handleId, ctx: PointerCtx, sim) {
+    const arch = getArchetype(ctx.params);
+    const show2D = arch === "elliptic" && Boolean(ctx.params.show2DSlice);
+    const layout = computeLayout(ctx.safe, show2D, sim.activeSinglePde);
+    const { plot1D, botRightPlot } = layout;
+
+    if (handleId === "source") {
+      sim.x0 = clamp((ctx.x - plot1D.x) / plot1D.w, 0.12, 0.88);
+      const tY = 1 - (ctx.y - plot1D.y) / plot1D.h;
+      const val = plot1D.yMin + tY * (plot1D.yMax - plot1D.yMin);
+      sim.impulseAmp = clamp(val, -0.95, 1.45);
+    } else if (handleId === "bcRight") {
+      const tY = 1 - (ctx.y - plot1D.y) / plot1D.h;
+      const val = plot1D.yMin + tY * (plot1D.yMax - plot1D.yMin);
+      sim.uRight = clamp(val, -1.0, 1.2);
+    } else if (handleId === "scrub") {
+      const t = clamp((ctx.x - botRightPlot.x) / botRightPlot.w, 0, 1);
+      if (arch === "elliptic") {
+        sim.mgIter = clamp(Math.round(1 + t * 24), 1, 25);
+        sim.lastParamIter = clamp(Math.round(Number(ctx.params.mgIter ?? 8)), 1, 25);
+      } else {
+        sim.timeStepCount = clamp(Math.round(t * 180), 0, 180);
+        sim.lastParamTimeSteps = clamp(Math.round(Number(ctx.params.timeStepCount ?? 48)), 0, 180);
+      }
+    }
+    ensureResult(sim, ctx.params);
+  },
+  draw(ctx, safe, state) {
+    const res = ensureResult(state.sim, state.params);
+    const arch = getArchetype(state.params);
+    const show2D = arch === "elliptic" && Boolean(state.params.show2DSlice);
+    const showFft = hasLayer(state, "fft");
+    const showResidual = hasLayer(state, "residual");
+    const singlePde = !showFft && !showResidual;
+    state.sim.activeSinglePde = singlePde;
+    const layout = computeLayout(safe, show2D, singlePde);
+
+    const titleMap: Record<PdeArchetype, string> = {
+      elliptic: singlePde
+        ? "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's Tent Kernel"
+        : "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's vs Jacobi vs 2-Grid V-Cycle",
+      parabolic: "64-Interval Parabolic Heat (u_t = ν u_xx): Implicit Crank-Nicolson Diffusion",
+      hyperbolic: "64-Interval Hyperbolic Wave (u_tt = c² u_xx): Velocity-Verlet & CFL Cone"
+    };
+    const subMap: Record<PdeArchetype, string> = {
+      elliptic: singlePde
+        ? `x₀=${state.sim.x0.toFixed(2)} · Exact ||r||=${res.exactResidualInf.toExponential(1)}`
+        : `iter=${state.sim.mgIter} · MG ||r||=${res.mgResidualInf.toExponential(1)}`,
+      parabolic: `r=${res.diffusionNumber.toFixed(2)} · steps=${state.sim.timeStepCount}`,
+      hyperbolic: `CFL=${res.cflNumber.toFixed(2)} · steps=${state.sim.timeStepCount}`
+    };
+
+    drawPanelFrame(
+      ctx,
+      layout.topFrame.x,
+      layout.topFrame.y,
+      layout.topFrame.w,
+      layout.topFrame.h,
+      titleMap[arch],
+      subMap[arch],
+      arch === "elliptic" ? PALETTE.green : arch === "parabolic" ? PALETTE.blue : PALETTE.purple
+    );
+
+    const { plot1D } = layout;
+    drawRoundedBox(ctx, plot1D.x, plot1D.y, plot1D.w, plot1D.h, 8, {
+      fill: "#f8fafc",
+      stroke: PALETTE.line
+    });
+
+    // Zero baseline & y-axis ticks
+    ctx.save();
+    const zeroY = map1DY(plot1D, 0);
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(plot1D.x, zeroY);
+    ctx.lineTo(plot1D.x + plot1D.w, zeroY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = PALETTE.mute;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const tick of [-1, 0, 1]) {
+      const ty = map1DY(plot1D, tick);
+      ctx.fillText(tick.toFixed(0), plot1D.x - 6, ty);
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (const xt of [0, 0.25, 0.5, 0.75, 1.0]) {
+      ctx.fillText(xt.toFixed(2), map1DX(plot1D, xt), plot1D.y + plot1D.h + 4);
+    }
+
+    // Clip inside plot1D for curves
+    ctx.beginPath();
+    ctx.rect(plot1D.x, plot1D.y, plot1D.w, plot1D.h);
+    ctx.clip();
+
+    const drawCurve = (
+      ys: number[],
+      color: string,
+      width: number,
+      dash?: number[]
+    ) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath();
+      for (let i = 0; i < ys.length; i++) {
+        const px = map1DX(plot1D, res.x[i]);
+        const py = map1DY(plot1D, ys[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (arch === "elliptic") {
+      // Subtle Dirac impulse density bar at bottom
+      ctx.fillStyle = "rgba(235, 104, 52, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(map1DX(plot1D, 0), zeroY);
+      for (let i = 0; i < res.rhs.length; i++) {
+        const xi = (i + 1) / 64;
+        const fNorm = clamp(res.rhs[i] * 0.012, -0.55, 0.55);
+        ctx.lineTo(map1DX(plot1D, xi), map1DY(plot1D, fNorm));
+      }
+      ctx.lineTo(map1DX(plot1D, 1), zeroY);
+      ctx.closePath();
+      ctx.fill();
+
+      if (singlePde) {
+        drawCurve(res.uExact, PALETTE.green, 2.8);
+      } else {
+        drawCurve(res.uExact, PALETTE.ink, 2.0, [5, 4]);
+        drawCurve(res.uJacobi, PALETTE.orange, 2.3);
+        drawCurve(res.uMultigrid, PALETTE.green, 2.6);
+      }
+    } else if (arch === "parabolic") {
+      drawCurve(res.uSecondary, PALETTE.mute, 1.8, [4, 4]);
+      drawCurve(res.uCurrent, PALETTE.blue, 2.7);
+    } else {
+      // Hyperbolic wave + velocity arrows
+      drawCurve(res.uCurrent, res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red, 2.7);
+      for (let i = 4; i < res.x.length - 4; i += 6) {
+        const px = map1DX(plot1D, res.x[i]);
+        const py = map1DY(plot1D, res.uCurrent[i]);
+        const v = clamp(res.uSecondary[i] * 6, -24, 24);
+        if (Math.abs(v) > 2.2) {
+          drawArrow(ctx, px, py, px, py - v, {
+            color: PALETTE.blue,
+            lineWidth: 1.3,
+            headLen: 4.5,
+            alpha: 0.75
+          });
+        }
+      }
+    }
+    ctx.restore();
+
+    // Legend pills at top-right of plot1D (non-overlapping)
+    const legendX = plot1D.x + plot1D.w - 8;
+    if (arch === "elliptic") {
+      if (singlePde) {
+        drawPillLabel(ctx, "── Exact Green's Tent G(x, x₀)", legendX, plot1D.y + 13, {
+          color: PALETTE.green,
+          border: PALETTE.green + "66",
+          align: "right",
+          maxWidth: Math.max(100, plot1D.w - 12),
+          bounds: { x: plot1D.x, w: plot1D.w }
+        });
+      } else if (plot1D.w < 300) {
+        drawPillLabel(ctx, "── Exact", legendX, plot1D.y + 11, {
+          color: PALETTE.ink,
+          align: "right"
+        });
+        drawPillLabel(ctx, "── Jacobi", legendX, plot1D.y + 30, {
+          color: PALETTE.orange,
+          border: PALETTE.orange + "66",
+          align: "right"
+        });
+        drawPillLabel(ctx, "── 2-Grid MG", legendX, plot1D.y + 49, {
+          color: PALETTE.green,
+          border: PALETTE.green + "66",
+          align: "right"
+        });
+      } else {
+        drawPillLabel(ctx, "── Exact", legendX - 188, plot1D.y + 13, {
+          color: PALETTE.ink,
+          align: "right"
+        });
+        drawPillLabel(ctx, "── Jacobi", legendX - 102, plot1D.y + 13, {
+          color: PALETTE.orange,
+          border: PALETTE.orange + "66",
+          align: "right"
+        });
+        drawPillLabel(ctx, "── 2-Grid MG", legendX, plot1D.y + 13, {
+          color: PALETTE.green,
+          border: PALETTE.green + "66",
+          align: "right"
+        });
+      }
+    } else if (arch === "parabolic") {
+      drawPillLabel(ctx, "── Initial u₀", legendX - 110, plot1D.y + 13, {
+        color: PALETTE.sub,
+        align: "right"
+      });
+      drawPillLabel(ctx, "── Crank-Nicolson u(t)", legendX, plot1D.y + 13, {
+        color: PALETTE.blue,
+        border: PALETTE.blue + "66",
+        align: "right"
+      });
+    } else {
+      drawPillLabel(
+        ctx,
+        res.cflNumber <= 1 ? "── Verlet Wave u(t)" : "⚠ CFL > 1 Instability",
+        legendX,
+        plot1D.y + 13,
+        {
+          color: res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red,
+          border: (res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red) + "66",
+          align: "right"
+        }
+      );
+    }
+
+    // Optional 2D Poisson slice
+    if (layout.slice2D) {
+      const s2 = layout.slice2D;
+      const { nx, ny, values, maxAbs } = res.slice2D;
+      drawRoundedBox(ctx, s2.x, s2.y, s2.w, s2.h, 6, {
+        fill: "#ffffff",
+        stroke: PALETTE.line
+      });
+      const cw = s2.w / (nx - 1);
+      const ch = s2.h / (ny - 1);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(s2.x, s2.y, s2.w, s2.h);
+      ctx.clip();
+      for (let j = 0; j < ny - 1; j++) {
+        for (let i = 0; i < nx - 1; i++) {
+          const v = values[j * nx + i];
+          ctx.fillStyle = divergingColor(clamp(v / maxAbs, -1, 1), 0.92);
+          ctx.fillRect(
+            s2.x + i * cw,
+            s2.y + (ny - 2 - j) * ch,
+            cw + 0.8,
+            ch + 0.8
+          );
+        }
+      }
+      // Impulse marker at (x0, 0.5)
+      const mx = s2.x + state.sim.x0 * s2.w;
+      const my = s2.y + 0.5 * s2.h;
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      drawPillLabel(ctx, "2D Poisson Slice", s2.x + s2.w * 0.5, s2.y + 11, {
+        color: PALETTE.ink,
+        font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+      });
+    }
+
+    // Bottom-Left Panel: FFT Wavenumber Spectrum (k = 1..16)
+    if (showFft) {
+      drawPanelFrame(
+        ctx,
+        layout.botLeftFrame.x,
+        layout.botLeftFrame.y,
+        layout.botLeftFrame.w,
+        layout.botLeftFrame.h,
+        arch === "elliptic"
+          ? "FFT / DST Error Spectrum (k = 1..16)"
+          : "Modal Spectrum |û_k| (k = 1..16)",
+        arch === "elliptic" ? "k=1..2 stall" : "High-k vs wave",
+        PALETTE.orange
+      );
+      const blp = layout.botLeftPlot;
+      drawRoundedBox(ctx, blp.x, blp.y, blp.w, blp.h, 6, {
+        fill: "#f8fafc",
+        stroke: PALETTE.line
+      });
+
+      const nBars = 16;
+      const groupW = blp.w / nBars;
+      const barW = Math.max(3, groupW * 0.34);
+
+      if (arch === "elliptic") {
+        // Log-scaled error magnitude from 10^-6 to 10^0
+        const logBot = -6;
+        const logTop = 0.2;
+        const mapBarH = (v: number) => {
+          const lv = Math.log10(Math.max(1e-6, v));
+          const frac = clamp((lv - logBot) / (logTop - logBot), 0.02, 1);
+          return frac * (blp.h - 8);
+        };
+        for (let k = 0; k < nBars; k++) {
+          const gx = blp.x + k * groupW + groupW * 0.14;
+          const hJac = mapBarH(res.errorSpectrumJacobi[k]);
+          const hMg = mapBarH(res.errorSpectrumMg[k]);
+          ctx.fillStyle = PALETTE.orange;
+          ctx.fillRect(gx, blp.y + blp.h - hJac, barW, hJac);
+          ctx.fillStyle = PALETTE.green;
+          ctx.fillRect(gx + barW + 1.5, blp.y + blp.h - hMg, barW, hMg);
+        }
+        ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "right";
+        ctx.fillText("10⁰", blp.x - 4, blp.y + 8);
+        ctx.fillText("10⁻⁶", blp.x - 4, blp.y + blp.h - 2);
+      } else {
+        // Physical solution modal amplitudes
+        const modes = res.uCurrent.slice(1, -1);
+        const specCurr = discreteModesHelper(modes, 16);
+        const specInit = discreteModesHelper(res.uSecondary.slice(1, -1), 16);
+        const maxM = Math.max(0.15, ...specCurr, ...specInit);
+        for (let k = 0; k < nBars; k++) {
+          const gx = blp.x + k * groupW + groupW * 0.14;
+          const h0 = clamp((specInit[k] / maxM) * (blp.h - 8), 2, blp.h - 8);
+          const h1 = clamp((specCurr[k] / maxM) * (blp.h - 8), 2, blp.h - 8);
+          ctx.fillStyle = "rgba(148, 163, 184, 0.45)";
+          ctx.fillRect(gx, blp.y + blp.h - h0, barW, h0);
+          ctx.fillStyle = arch === "parabolic" ? PALETTE.blue : PALETTE.purple;
+          ctx.fillRect(gx + barW + 1.5, blp.y + blp.h - h1, barW, h1);
+        }
+      }
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const kTick of [1, 4, 8, 12, 16]) {
+        const tx = blp.x + (kTick - 0.5) * groupW;
+        ctx.fillText(`k=${kTick}`, tx, blp.y + blp.h + 4);
+      }
+    }
+
+    // Bottom-Right Panel: Residual Convergence or Energy History
+    if (showResidual) {
+      drawPanelFrame(
+        ctx,
+        layout.botRightFrame.x,
+        layout.botRightFrame.y,
+        layout.botRightFrame.w,
+        layout.botRightFrame.h,
+        arch === "elliptic"
+          ? "Residual Convergence (log₁₀ ||r||∞)"
+          : arch === "parabolic"
+          ? "Thermal L² Energy Decay E(t)"
+          : "Wave Hamiltonian Energy E(t)",
+        arch === "elliptic" ? "Scrub mode k" : "Scrub step",
+        PALETTE.blue
+      );
+      const brp = layout.botRightPlot;
+      drawRoundedBox(ctx, brp.x, brp.y, brp.w, brp.h, 6, {
+        fill: "#f8fafc",
+        stroke: PALETTE.line
+      });
+
+      if (arch === "elliptic") {
+        const jacLogs = res.jacobiResidualHistory.map((r) => Math.log10(Math.max(1e-11, r)));
+        const mgLogs = res.mgResidualHistory.map((r) => Math.log10(Math.max(1e-11, r)));
+        const lMax = Math.max(2, ...jacLogs, ...mgLogs);
+        const lMin = -10.5;
+        const drawLogCurve = (logs: number[], col: string) => {
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          logs.forEach((lv, idx) => {
+            const px = brp.x + (idx / 25) * brp.w;
+            const t = clamp((lv - lMin) / (lMax - lMin), 0, 1);
+            const py = brp.y + (1 - t) * brp.h;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawLogCurve(jacLogs, PALETTE.orange);
+        drawLogCurve(mgLogs, PALETTE.green);
+        ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "right";
+        ctx.fillText(`10^${lMax.toFixed(0)}`, brp.x - 4, brp.y + 8);
+        ctx.fillText("10⁻¹⁰", brp.x - 4, brp.y + brp.h - 2);
+      } else {
+        const eHist = res.energyHistory;
+        const eMax = Math.max(0.05, ...eHist) * 1.15;
+        ctx.save();
+        ctx.strokeStyle = arch === "parabolic" ? PALETTE.blue : PALETTE.purple;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        eHist.forEach((ev, idx) => {
+          const px = brp.x + (idx / Math.max(1, eHist.length - 1)) * brp.w;
+          const t = clamp(ev / eMax, 0, 1);
+          const py = brp.y + (1 - t) * brp.h;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Scrubber vertical line
+      const scrubT =
+        arch === "elliptic"
+          ? (state.sim.mgIter - 1) / 24
+          : state.sim.timeStepCount / 180;
+      const sx = brp.x + clamp(scrubT, 0, 1) * brp.w;
+      ctx.save();
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sx, brp.y);
+      ctx.lineTo(sx, brp.y + brp.h);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw interactive handles
+    const handles = buildHandles(safe, state);
+    for (const h of handles) {
+      const accent =
+        h.id === "source"
+          ? PALETTE.orange
+          : h.id === "bcRight"
+          ? PALETTE.green
+          : PALETTE.blue;
+      drawDragHandle(ctx, h, {
+        accent,
+        hovered: state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id
+      });
+    }
+  }
+};
+
+function discreteModesHelper(arr: number[], maxK: number): number[] {
+  const n = arr.length;
+  const out = new Array<number>(maxK);
+  const scale = 2 / (n + 1);
+  for (let k = 1; k <= maxK; k++) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += arr[i] * Math.sin((k * Math.PI * (i + 1)) / (n + 1));
+    }
+    out[k - 1] = Math.abs(scale * sum);
+  }
+  return out;
+}

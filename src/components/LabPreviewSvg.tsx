@@ -1,0 +1,836 @@
+import React from "react";
+
+export interface LabPreviewSvgProps {
+  previewKind: string;
+  accent?: string;
+}
+
+export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
+  previewKind,
+  accent = "#2a78d6"
+}) => {
+  const k = previewKind.toLowerCase();
+
+  const renderArtwork = () => {
+    // 0a. Airfoil (Kutta-Joukowski circulation & cambered wing)
+    if (k.includes("airfoil")) {
+      return (
+        <g>
+          <path d="M 14 26 Q 58 14, 128 28" fill="none" stroke="#64748b" strokeWidth="1.1" />
+          <path d="M 14 36 Q 56 20, 128 38" fill="none" stroke={accent} strokeWidth="1.5" />
+          <path d="M 14 54 Q 60 58, 128 52" fill="none" stroke="#64748b" strokeWidth="1.1" />
+          <path
+            d="M 32 45 C 32 34, 62 31, 108 43 C 78 49, 46 51, 32 45 Z"
+            fill={`${accent}28`}
+            stroke="#0f172a"
+            strokeWidth="1.6"
+          />
+          <line x1="24" y1="45" x2="116" y2="43" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3 2" />
+          <path d="M 76 23 A 18 18 0 0 1 94 34" fill="none" stroke="#eb6834" strokeWidth="1.4" />
+          <polygon points="95,35 90,32 95,29" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 0b. De Laval Nozzle (converging-diverging + shock diamonds)
+    if (k.includes("nozzle")) {
+      return (
+        <g>
+          <path
+            d="M 16 18 C 36 18, 44 31, 56 31 C 74 31, 98 20, 126 16 L 126 68 C 98 64, 74 53, 56 53 C 44 53, 36 66, 16 66 Z"
+            fill={`${accent}14`}
+            stroke="#0f172a"
+            strokeWidth="1.6"
+          />
+          <line x1="16" y1="42" x2="128" y2="42" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3 2" />
+          <line x1="56" y1="26" x2="56" y2="58" stroke="#eb6834" strokeWidth="1.2" strokeDasharray="2 2" />
+          <polygon points="62,33 80,42 62,51 74,42" fill="none" stroke={accent} strokeWidth="1.3" />
+          <polygon points="84,31 106,42 84,53 96,42" fill="none" stroke={accent} strokeWidth="1.3" />
+        </g>
+      );
+    }
+
+    // 0c. Lattice Boltzmann Method (D2Q9 stencil)
+    if (k.includes("lbm")) {
+      const nodes = [
+        [36, 22], [60, 22], [84, 22],
+        [36, 42], [60, 42], [84, 42],
+        [36, 62], [60, 62], [84, 62]
+      ];
+      return (
+        <g>
+          {nodes.map(([nx, ny], i) => (
+            <circle
+              key={i}
+              cx={nx}
+              cy={ny}
+              r={nx === 60 && ny === 42 ? 3.5 : 2}
+              fill={nx === 60 && ny === 42 ? accent : "#94a3b8"}
+            />
+          ))}
+          {[
+            [60, 42, 78, 42],
+            [60, 42, 42, 42],
+            [60, 42, 60, 26],
+            [60, 42, 60, 58],
+            [60, 42, 76, 27],
+            [60, 42, 44, 27],
+            [60, 42, 76, 57],
+            [60, 42, 44, 57]
+          ].map(([x1, y1, x2, y2], i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={accent} strokeWidth="1.2" />
+          ))}
+          <circle cx="112" cy="42" r="14" fill="#f1f5f9" stroke="#0f172a" strokeWidth="1.6" />
+          <path d="M 94 34 L 100 37 L 94 40" fill="none" stroke="#eb6834" strokeWidth="1.3" />
+        </g>
+      );
+    }
+
+    // 0d. Shock Tube (Sod Riemann problem & x-t wave fan)
+    if (k.includes("shocktube")) {
+      return (
+        <g>
+          <rect x="16" y="14" width="112" height="16" rx="2" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.3" />
+          <rect x="16" y="14" width="52" height="16" rx="2" fill={`${accent}25`} />
+          <line x1="68" y1="14" x2="68" y2="70" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3 2" />
+          <path d="M 68 70 L 34 36 M 68 70 L 46 36 M 68 70 L 58 36" stroke="#2a78d6" strokeWidth="1.2" />
+          <line x1="68" y1="70" x2="86" y2="36" stroke="#1baf7a" strokeWidth="1.4" strokeDasharray="3 2" />
+          <line x1="68" y1="70" x2="114" y2="36" stroke="#e34948" strokeWidth="1.8" />
+          <line x1="16" y1="70" x2="128" y2="70" stroke="#334155" strokeWidth="1.2" />
+        </g>
+      );
+    }
+
+    // 0e. Turbulence (Kolmogorov -5/3 cascade)
+    if (k.includes("turbulence")) {
+      return (
+        <g>
+          <path d="M 22 66 L 22 18 M 22 66 L 126 66" stroke="#334155" strokeWidth="1.3" />
+          <path
+            d="M 26 26 Q 40 20, 56 28 L 116 60"
+            fill="none"
+            stroke={accent}
+            strokeWidth="2"
+          />
+          <line x1="58" y1="24" x2="108" y2="51" stroke="#eb6834" strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="96" cy="28" r="11" fill="none" stroke="#64748b" strokeWidth="1.2" />
+          <circle cx="99" cy="27" r="6" fill="none" stroke={accent} strokeWidth="1.2" />
+          <circle cx="101" cy="26" r="2.2" fill={accent} />
+        </g>
+      );
+    }
+
+    // 0f. BallTree (hierarchical bounding balls)
+    if (k.includes("balltree")) {
+      return (
+        <g>
+          <circle cx="48" cy="42" r="26" fill={`${accent}10`} stroke="#64748b" strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="38" cy="34" r="12" fill={`${accent}22`} stroke={accent} strokeWidth="1.4" />
+          <circle cx="56" cy="52" r="11" fill="#1baf7a22" stroke="#1baf7a" strokeWidth="1.4" />
+          <circle cx="35" cy="32" r="2" fill="#0f172a" />
+          <circle cx="42" cy="37" r="2" fill="#0f172a" />
+          <circle cx="54" cy="50" r="2" fill="#0f172a" />
+          <circle cx="60" cy="55" r="2" fill="#0f172a" />
+          <circle cx="104" cy="22" r="4" fill="#0f172a" />
+          <circle cx="92" cy="46" r="3.5" fill={accent} />
+          <circle cx="116" cy="46" r="3.5" fill="#1baf7a" />
+          <line x1="104" y1="22" x2="92" y2="46" stroke="#334155" strokeWidth="1.3" />
+          <line x1="104" y1="22" x2="116" y2="46" stroke="#334155" strokeWidth="1.3" />
+        </g>
+      );
+    }
+
+    // 0g. SIMP Topology Optimization
+    if (k.includes("simp")) {
+      return (
+        <g>
+          <path
+            d="M 24 22 L 118 22 L 118 62 L 24 62 Z"
+            fill={`${accent}26`}
+            stroke="#0f172a"
+            strokeWidth="1.6"
+          />
+          <polygon points="32,29 64,29 44,54 32,54" fill="#ffffff" stroke="#334155" strokeWidth="1.2" />
+          <polygon points="72,29 104,29 90,54 56,54" fill="#ffffff" stroke="#334155" strokeWidth="1.2" />
+          <line x1="118" y1="10" x2="118" y2="21" stroke="#e34948" strokeWidth="1.8" />
+          <polygon points="118,22 114,16 122,16" fill="#e34948" />
+          <rect x="18" y="20" width="6" height="44" fill="#334155" rx="1" />
+        </g>
+      );
+    }
+
+    // 0h. Pareto Frontier
+    if (k.includes("pareto")) {
+      return (
+        <g>
+          <path d="M 24 16 L 24 66 L 126 66" fill="none" stroke="#334155" strokeWidth="1.4" />
+          <path d="M 34 22 Q 52 54, 118 58" fill="none" stroke={accent} strokeWidth="1.8" />
+          {[
+            [62, 26], [78, 32], [90, 24], [102, 40], [72, 42]
+          ].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="2.2" fill="#94a3b8" />
+          ))}
+          {[
+            [35, 24], [47, 42], [68, 52], [94, 56], [116, 58]
+          ].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="3" fill={accent} stroke="#fff" strokeWidth="1" />
+          ))}
+        </g>
+      );
+    }
+
+    // 0i. Mohr's Circle
+    if (k.includes("mohr")) {
+      return (
+        <g>
+          <line x1="18" y1="42" x2="128" y2="42" stroke="#334155" strokeWidth="1.2" />
+          <line x1="36" y1="14" x2="36" y2="70" stroke="#334155" strokeWidth="1.2" />
+          <circle cx="76" cy="42" r="24" fill={`${accent}18`} stroke={accent} strokeWidth="1.8" />
+          <line x1="60" y1="24" x2="92" y2="60" stroke="#eb6834" strokeWidth="1.5" />
+          <circle cx="60" cy="24" r="2.6" fill="#eb6834" />
+          <circle cx="92" cy="60" r="2.6" fill="#eb6834" />
+          <circle cx="52" cy="42" r="2.5" fill="#0f172a" />
+          <circle cx="100" cy="42" r="2.5" fill="#0f172a" />
+        </g>
+      );
+    }
+
+    // 0j. Euler Column Buckling
+    if (k.includes("buckling")) {
+      return (
+        <g>
+          <line x1="56" y1="68" x2="88" y2="68" stroke="#0f172a" strokeWidth="2" />
+          <line x1="72" y1="18" x2="72" y2="68" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="3 2" />
+          <path d="M 72 68 C 94 52, 94 34, 72 18" fill="none" stroke={accent} strokeWidth="2.4" />
+          <path d="M 72 68 C 52 52, 52 34, 72 18" fill="none" stroke={`${accent}55`} strokeWidth="1.4" strokeDasharray="2 2" />
+          <line x1="72" y1="6" x2="72" y2="16" stroke="#e34948" strokeWidth="1.8" />
+          <polygon points="72,18 68,12 76,12" fill="#e34948" />
+        </g>
+      );
+    }
+
+    // 0k. Newmark-Beta Time Integrator
+    if (k.includes("newmark")) {
+      return (
+        <g>
+          <line x1="16" y1="42" x2="128" y2="42" stroke="#cbd5e1" strokeWidth="1.1" />
+          <path
+            d="M 18 22 C 30 18, 36 62, 48 62 C 60 62, 66 24, 78 24 C 90 24, 96 56, 108 56 C 118 56, 122 36, 128 36"
+            fill="none"
+            stroke={accent}
+            strokeWidth="1.8"
+          />
+          {[
+            [18, 22], [33, 42], [48, 62], [63, 42], [78, 24], [93, 42], [108, 56]
+          ].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="2.4" fill="#fff" stroke="#0f172a" strokeWidth="1.4" />
+          ))}
+        </g>
+      );
+    }
+
+    // 0l. Euler Gimbal Rings / SO(3)
+    if (k.includes("gimbal")) {
+      return (
+        <g>
+          <ellipse cx="72" cy="42" rx="30" ry="26" fill="none" stroke="#334155" strokeWidth="1.6" />
+          <ellipse cx="72" cy="42" rx="22" ry="26" transform="rotate(28 72 42)" fill="none" stroke={accent} strokeWidth="1.6" />
+          <ellipse cx="72" cy="42" rx="24" ry="11" transform="rotate(-18 72 42)" fill={`${accent}18`} stroke="#eb6834" strokeWidth="1.5" />
+          <circle cx="72" cy="42" r="3" fill="#0f172a" />
+        </g>
+      );
+    }
+
+    // 0m. Pose-Graph SLAM & Loop Closure
+    if (k.includes("slam")) {
+      const pts = [
+        [26, 54], [48, 28], [86, 22], [116, 42], [96, 62], [56, 58]
+      ];
+      return (
+        <g>
+          <polyline
+            points={pts.map((p) => p.join(",")).join(" ")}
+            fill="none"
+            stroke="#334155"
+            strokeWidth="1.6"
+          />
+          <line x1="26" y1="54" x2="56" y2="58" stroke="#1baf7a" strokeWidth="2" strokeDasharray="3 2" />
+          {pts.map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="3.2" fill={i === 0 || i === 5 ? "#1baf7a" : accent} stroke="#fff" strokeWidth="1" />
+          ))}
+          <polygon points="72,38 68,45 76,45" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 0n. NeRF Ray Marching
+    if (k.includes("nerf")) {
+      return (
+        <g>
+          <polygon points="18,42 32,34 32,50" fill="#0f172a" />
+          <ellipse cx="90" cy="42" rx="26" ry="18" fill={`${accent}16`} stroke={accent} strokeWidth="1.4" strokeDasharray="3 2" />
+          <line x1="32" y1="42" x2="126" y2="42" stroke={accent} strokeWidth="1.8" />
+          {[68, 78, 88, 98, 108].map((x, i) => (
+            <circle
+              key={i}
+              cx={x}
+              cy={42}
+              r={i === 2 ? 3.5 : 2.3}
+              fill={i === 2 ? "#eb6834" : accent}
+              stroke="#fff"
+              strokeWidth="0.9"
+            />
+          ))}
+        </g>
+      );
+    }
+
+    // 0o. VICReg Joint-Embedding Representation
+    if (k.includes("vicreg")) {
+      return (
+        <g>
+          <rect x="16" y="18" width="22" height="16" rx="4" fill="#f1f5f9" stroke="#475569" strokeWidth="1.3" />
+          <rect x="16" y="50" width="22" height="16" rx="4" fill="#f1f5f9" stroke="#475569" strokeWidth="1.3" />
+          <line x1="38" y1="26" x2="54" y2="26" stroke="#334155" strokeWidth="1.3" />
+          <line x1="38" y1="58" x2="54" y2="58" stroke="#334155" strokeWidth="1.3" />
+          <rect x="54" y="18" width="24" height="16" rx="4" fill={`${accent}25`} stroke={accent} strokeWidth="1.5" />
+          <rect x="54" y="50" width="24" height="16" rx="4" fill={`${accent}25`} stroke={accent} strokeWidth="1.5" />
+          <line x1="66" y1="34" x2="66" y2="50" stroke="#1baf7a" strokeWidth="1.8" strokeDasharray="2 2" />
+          {[0, 1, 2].map((r) =>
+            [0, 1, 2].map((c) => (
+              <rect
+                key={`${r}-${c}`}
+                x={92 + c * 11}
+                y={26 + r * 11}
+                width="9"
+                height="9"
+                rx="2"
+                fill={r === c ? accent : "#e2e8f0"}
+              />
+            ))
+          )}
+        </g>
+      );
+    }
+
+    // 0p. Rolling Shutter Skew
+    if (k.includes("shutter")) {
+      return (
+        <g>
+          {[20, 30, 40, 50, 60].map((y, idx) => (
+            <line key={idx} x1="20" y1={y} x2="124" y2={y} stroke="#cbd5e1" strokeWidth="1" />
+          ))}
+          <line x1="50" y1="16" x2="50" y2="68" stroke="#94a3b8" strokeWidth="2" strokeDasharray="3 2" />
+          <line x1="48" y1="16" x2="94" y2="68" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+          <path d="M 56 26 L 76 26" stroke="#eb6834" strokeWidth="1.4" />
+          <polygon points="78,26 73,23 73,29" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 0q. Planar Robotic Manipulator (IK / Kinematics)
+    if (k.includes("manipulator")) {
+      return (
+        <g>
+          <rect x="20" y="60" width="24" height="8" rx="2" fill="#334155" />
+          <path d="M 48 18 A 54 54 0 0 1 114 54" fill="none" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
+          <line x1="32" y1="60" x2="62" y2="28" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+          <line x1="62" y1="28" x2="106" y2="40" stroke={accent} strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="32" cy="60" r="4" fill="#fff" stroke="#0f172a" strokeWidth="1.8" />
+          <circle cx="62" cy="28" r="4" fill="#fff" stroke="#0f172a" strokeWidth="1.8" />
+          <circle cx="106" cy="40" r="3.5" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 0r. Optical Tactile Sensor (GelSight / DIGIT)
+    if (k.includes("tactile")) {
+      return (
+        <g>
+          <circle cx="72" cy="24" r="14" fill="#f1f5f9" stroke="#0f172a" strokeWidth="1.6" />
+          <path
+            d="M 24 44 Q 48 44, 58 49 Q 72 56, 86 49 Q 96 44, 120 44 L 120 68 L 24 68 Z"
+            fill={`${accent}24`}
+            stroke={accent}
+            strokeWidth="1.6"
+          />
+          {[36, 54, 72, 90, 108].map((x, i) => (
+            <circle
+              key={i}
+              cx={x}
+              cy={i === 2 ? 60 : i === 1 || i === 3 ? 56 : 53}
+              r="2"
+              fill={i === 2 ? "#e34948" : "#0f172a"}
+            />
+          ))}
+        </g>
+      );
+    }
+
+    // 0s. Diffusion / Score Denoising Trajectories
+    if (k.includes("diffusion")) {
+      return (
+        <g>
+          {[
+            [24, 24], [32, 34], [22, 48], [34, 58], [26, 66]
+          ].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="2.2" fill="#94a3b8" />
+          ))}
+          <path d="M 32 34 C 58 26, 82 28, 108 28" fill="none" stroke={accent} strokeWidth="1.5" />
+          <path d="M 24 24 C 56 18, 84 26, 108 28" fill="none" stroke={accent} strokeWidth="1.2" strokeDasharray="3 2" />
+          <path d="M 34 58 C 60 56, 82 54, 108 54" fill="none" stroke="#6250d6" strokeWidth="1.5" />
+          <path d="M 26 66 C 58 64, 84 56, 108 54" fill="none" stroke="#6250d6" strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="110" cy="28" r="5" fill={`${accent}30`} stroke={accent} strokeWidth="1.6" />
+          <circle cx="110" cy="54" r="5" fill="#6250d630" stroke="#6250d6" strokeWidth="1.6" />
+        </g>
+      );
+    }
+
+    // 0t. Roofline Compute vs Memory Bandwidth Model
+    if (k.includes("roofline")) {
+      return (
+        <g>
+          <path d="M 22 16 L 22 68 L 126 68" fill="none" stroke="#334155" strokeWidth="1.4" />
+          <path d="M 26 62 L 68 24 L 122 24" fill="none" stroke={accent} strokeWidth="2.2" />
+          <line x1="68" y1="24" x2="68" y2="68" stroke="#cbd5e1" strokeWidth="1.1" strokeDasharray="3 2" />
+          <circle cx="68" cy="24" r="3" fill="#0f172a" />
+          <circle cx="46" cy="46" r="3.2" fill="#eb6834" />
+          <circle cx="98" cy="30" r="3.2" fill="#1baf7a" />
+        </g>
+      );
+    }
+
+    // 0u. PDE Archetypes (Green's tent + wave / multigrid grid)
+    if (k.includes("pde")) {
+      return (
+        <g>
+          {[22, 36, 50, 64].map((y, idx) => (
+            <line key={`h-${idx}`} x1="18" y1={y} x2="126" y2={y} stroke="#e2e8f0" strokeWidth="0.9" />
+          ))}
+          {[24, 48, 72, 96, 120].map((x, idx) => (
+            <line key={`v-${idx}`} x1={x} y1="16" x2={x} y2="68" stroke="#e2e8f0" strokeWidth="0.9" />
+          ))}
+          <line x1="18" y1="64" x2="126" y2="64" stroke="#334155" strokeWidth="1.3" />
+          <polygon
+            points="22,64 58,20 122,64"
+            fill={`${accent}1c`}
+            stroke={accent}
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 22 52 Q 40 38, 58 48 T 94 42 T 122 54"
+            fill="none"
+            stroke="#6250d6"
+            strokeWidth="1.5"
+            strokeDasharray="3 2"
+          />
+          <circle cx="58" cy="20" r="3.2" fill="#eb6834" stroke="#ffffff" strokeWidth="1" />
+        </g>
+      );
+    }
+
+    // 1. Vector field / conservation
+    if (k.includes("vector") || k.includes("flux")) {
+      const pts = [
+        [24, 18, 12, -4],
+        [52, 16, 14, 2],
+        [82, 20, 10, 8],
+        [110, 24, 6, 11],
+        [24, 42, 14, 0],
+        [54, 42, 12, -6],
+        [84, 44, 11, 5],
+        [112, 46, 8, 9],
+        [26, 66, 11, 5],
+        [56, 66, 13, 1],
+        [86, 64, 12, -4],
+        [114, 62, 10, -7]
+      ];
+      return (
+        <g>
+          <circle
+            cx="72"
+            cy="42"
+            r="22"
+            fill={`${accent}14`}
+            stroke={accent}
+            strokeWidth="1.2"
+            strokeDasharray="3 2"
+          />
+          {pts.map(([x, y, dx, dy], i) => (
+            <g key={i}>
+              <line
+                x1={x}
+                y1={y}
+                x2={x + dx}
+                y2={y + dy}
+                stroke={i % 3 === 0 ? accent : "#334155"}
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              <circle
+                cx={x + dx}
+                cy={y + dy}
+                r="1.5"
+                fill={i % 3 === 0 ? accent : "#334155"}
+              />
+            </g>
+          ))}
+        </g>
+      );
+    }
+
+    // 2. Flow matching / Drifting transport
+    if (k.includes("flow") || k.includes("drift") || k.includes("transport")) {
+      return (
+        <g>
+          <ellipse cx="26" cy="42" rx="12" ry="20" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1.2" />
+          <ellipse cx="114" cy="26" rx="11" ry="10" fill={`${accent}20`} stroke={accent} strokeWidth="1.4" />
+          <ellipse cx="114" cy="58" rx="11" ry="10" fill={`${accent}20`} stroke={accent} strokeWidth="1.4" />
+          <path d="M 32 30 C 60 22, 82 22, 104 25" fill="none" stroke={accent} strokeWidth="1.6" />
+          <path d="M 34 38 C 62 34, 80 28, 103 28" fill="none" stroke="#475569" strokeWidth="1.2" strokeDasharray="3 2" />
+          <path d="M 34 48 C 62 52, 82 56, 103 57" fill="none" stroke={accent} strokeWidth="1.6" />
+          <path d="M 31 56 C 58 62, 82 62, 104 60" fill="none" stroke="#475569" strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="104" cy="25" r="2.5" fill={accent} />
+          <circle cx="103" cy="57" r="2.5" fill={accent} />
+        </g>
+      );
+    }
+
+    // 3. Conformal / UQ intervals
+    if (k.includes("conformal") || k.includes("uq") || k.includes("band")) {
+      return (
+        <g>
+          <path
+            d="M 14 58 Q 46 32, 76 40 T 130 22 L 130 46 Q 100 54, 76 58 T 14 72 Z"
+            fill={`${accent}22`}
+            stroke="none"
+          />
+          <path
+            d="M 14 65 Q 46 42, 76 49 T 130 34"
+            fill="none"
+            stroke={accent}
+            strokeWidth="2"
+          />
+          {[
+            [28, 56],
+            [48, 44],
+            [68, 51],
+            [92, 42],
+            [114, 32]
+          ].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="2.5" fill="#0f172a" stroke="#fff" strokeWidth="1" />
+          ))}
+          <circle cx="104" cy="64" r="3" fill="#e34948" />
+        </g>
+      );
+    }
+
+    // 4. Streamlines / shock cone (CFD)
+    if (k.includes("stream") || k.includes("shock") || k.includes("cfd")) {
+      return (
+        <g>
+          <path d="M 12 22 C 42 22, 56 16, 128 20" fill="none" stroke="#64748b" strokeWidth="1.2" />
+          <path d="M 12 34 C 38 34, 48 25, 128 30" fill="none" stroke={accent} strokeWidth="1.6" />
+          <path d="M 12 50 C 38 50, 48 59, 128 54" fill="none" stroke={accent} strokeWidth="1.6" />
+          <path d="M 12 62 C 42 62, 56 68, 128 64" fill="none" stroke="#64748b" strokeWidth="1.2" />
+          <ellipse cx="58" cy="42" rx="16" ry="7" fill="#0f172a" />
+          <path d="M 50 42 L 120 14 M 50 42 L 120 70" fill="none" stroke="#eb6834" strokeWidth="1.2" strokeDasharray="3 2" />
+        </g>
+      );
+    }
+
+    // 5. Spectral / FNO modes
+    if (k.includes("spectral") || k.includes("fno") || k.includes("fourier")) {
+      return (
+        <g>
+          {[18, 30, 42, 54, 66].map((y, idx) => (
+            <line key={idx} x1="16" y1={y} x2="54" y2={y} stroke="#cbd5e1" strokeWidth="1" />
+          ))}
+          {[16, 28, 40, 52].map((x, idx) => (
+            <line key={idx} x1={x} y1="16" x2={x} y2="68" stroke="#cbd5e1" strokeWidth="1" />
+          ))}
+          <path d="M 60 42 L 76 42" stroke="#0f172a" strokeWidth="1.4" />
+          <rect x="82" y="20" width="8" height="44" rx="2" fill={accent} />
+          <rect x="94" y="30" width="8" height="34" rx="2" fill={`${accent}aa`} />
+          <rect x="106" y="42" width="8" height="22" rx="2" fill={`${accent}66`} />
+          <rect x="118" y="52" width="8" height="12" rx="2" fill={`${accent}33`} />
+        </g>
+      );
+    }
+
+    // 6. Mesh tokens / Transolver
+    if (k.includes("mesh") || k.includes("token") || k.includes("transolver")) {
+      return (
+        <g>
+          <polygon points="22,60 38,24 56,52" fill={`${accent}15`} stroke="#64748b" strokeWidth="1.2" />
+          <polygon points="38,24 66,22 56,52" fill={`${accent}25`} stroke="#64748b" strokeWidth="1.2" />
+          <polygon points="56,52 66,22 76,58" fill={`${accent}10`} stroke="#64748b" strokeWidth="1.2" />
+          <path d="M 80 40 L 94 40" stroke="#0f172a" strokeWidth="1.4" />
+          <rect x="98" y="18" width="28" height="12" rx="6" fill={accent} />
+          <rect x="98" y="36" width="28" height="12" rx="6" fill="#6250d6" />
+          <rect x="98" y="54" width="28" height="12" rx="6" fill="#1baf7a" />
+        </g>
+      );
+    }
+
+    // 7. NURBS / B-Rep CAD curve
+    if (k.includes("nurbs") || k.includes("brep") || k.includes("cad") || k.includes("sketch")) {
+      return (
+        <g>
+          <polyline
+            points="20,62 44,18 96,20 122,58"
+            fill="none"
+            stroke="#94a3b8"
+            strokeWidth="1.2"
+            strokeDasharray="3 2"
+          />
+          <path
+            d="M 20 62 C 44 18, 96 20, 122 58"
+            fill="none"
+            stroke={accent}
+            strokeWidth="2.4"
+          />
+          {[
+            [20, 62],
+            [44, 18],
+            [96, 20],
+            [122, 58]
+          ].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="3.5" fill="#fff" stroke={i === 1 || i === 2 ? accent : "#0f172a"} strokeWidth="1.8" />
+          ))}
+        </g>
+      );
+    }
+
+    // 8. Contour landscape / Adjoint trust region
+    if (k.includes("contour") || k.includes("landscape") || k.includes("trust") || k.includes("adjoint")) {
+      return (
+        <g>
+          <ellipse cx="86" cy="36" rx="40" ry="24" fill="none" stroke="#cbd5e1" strokeWidth="1.1" />
+          <ellipse cx="86" cy="36" rx="28" ry="17" fill="none" stroke="#94a3b8" strokeWidth="1.1" />
+          <ellipse cx="86" cy="36" rx="16" ry="9" fill={`${accent}18`} stroke={accent} strokeWidth="1.3" />
+          <ellipse cx="44" cy="50" rx="20" ry="14" fill="none" stroke="#eb6834" strokeWidth="1.3" strokeDasharray="3 2" />
+          <polyline points="28,60 44,50 64,42 84,36" fill="none" stroke="#0f172a" strokeWidth="1.8" />
+          <circle cx="84" cy="36" r="3" fill={accent} />
+        </g>
+      );
+    }
+
+    // 9. Bracket stresses / Winding SDF
+    if (k.includes("bracket") || k.includes("stress") || k.includes("winding") || k.includes("sdf")) {
+      return (
+        <g>
+          <path
+            d="M 28 16 L 54 16 L 54 48 L 112 48 L 112 68 L 28 68 Z"
+            fill={`${accent}22`}
+            stroke="#0f172a"
+            strokeWidth="1.6"
+          />
+          <circle cx="54" cy="48" r="10" fill="#eb683466" />
+          <circle cx="54" cy="48" r="5" fill="#e34948" />
+          <line x1="102" y1="32" x2="102" y2="46" stroke="#e34948" strokeWidth="1.8" />
+          <polygon points="102,48 98,42 106,42" fill="#e34948" />
+        </g>
+      );
+    }
+
+    // 10. Deformable grid / Hyperelasticity
+    if (k.includes("deform") || k.includes("hyper") || k.includes("elastic")) {
+      return (
+        <g>
+          {[0, 1, 2, 3].map((r) => (
+            <path
+              key={`r-${r}`}
+              d={`M ${22 + r * 2} ${20 + r * 14} Q 72 ${18 + r * 16 + (r - 1.5) * 6}, ${118 - r * 2} ${20 + r * 14}`}
+              fill="none"
+              stroke={r === 1 || r === 2 ? accent : "#64748b"}
+              strokeWidth="1.4"
+            />
+          ))}
+          {[0, 1, 2, 3, 4].map((c) => (
+            <path
+              key={`c-${c}`}
+              d={`M ${22 + c * 24} 20 Q ${22 + c * 24 + (c - 2) * 5} 42, ${22 + c * 24} 62`}
+              fill="none"
+              stroke="#94a3b8"
+              strokeWidth="1.2"
+            />
+          ))}
+        </g>
+      );
+    }
+
+    // 11. Bounce curve / Contact LCP
+    if (k.includes("bounce") || k.includes("contact") || k.includes("lcp")) {
+      return (
+        <g>
+          <line x1="14" y1="64" x2="130" y2="64" stroke="#0f172a" strokeWidth="1.8" />
+          <path
+            d="M 20 20 Q 38 64, 54 64 Q 72 28, 90 64 Q 104 46, 118 64"
+            fill="none"
+            stroke={accent}
+            strokeWidth="2"
+          />
+          <polygon points="54,64 42,40 66,40" fill={`${accent}20`} stroke={accent} strokeWidth="1" strokeDasharray="2 2" />
+          <circle cx="54" cy="58" r="5" fill="#fff" stroke="#0f172a" strokeWidth="1.6" />
+        </g>
+      );
+    }
+
+    // 12. Crash patches / Buckling shell
+    if (k.includes("crash") || k.includes("buckl") || k.includes("shell")) {
+      return (
+        <g>
+          <rect x="18" y="24" width="12" height="36" fill="#334155" rx="2" />
+          <path
+            d="M 30 30 L 48 22 L 62 34 L 78 24 L 94 28 L 122 28 L 122 56 L 94 56 L 78 60 L 62 50 L 48 62 L 30 54 Z"
+            fill={`${accent}22`}
+            stroke={accent}
+            strokeWidth="1.6"
+          />
+          <line x1="48" y1="22" x2="48" y2="62" stroke="#e34948" strokeWidth="1.2" />
+          <line x1="62" y1="34" x2="62" y2="50" stroke="#e34948" strokeWidth="1.2" />
+        </g>
+      );
+    }
+
+    // 13. Gaussian ellipses (3DGS)
+    if (k.includes("gaussian") || k.includes("splat") || k.includes("3dgs")) {
+      return (
+        <g>
+          <ellipse cx="48" cy="36" rx="20" ry="9" transform="rotate(-24 48 36)" fill={`${accent}35`} stroke={accent} strokeWidth="1.4" />
+          <ellipse cx="78" cy="46" rx="22" ry="10" transform="rotate(18 78 46)" fill="#2a78d633" stroke="#2a78d6" strokeWidth="1.4" />
+          <ellipse cx="96" cy="30" rx="14" ry="7" transform="rotate(-40 96 30)" fill="#eb683433" stroke="#eb6834" strokeWidth="1.4" />
+          <circle cx="48" cy="36" r="2" fill="#0f172a" />
+          <circle cx="78" cy="46" r="2" fill="#0f172a" />
+          <circle cx="96" cy="30" r="2" fill="#0f172a" />
+        </g>
+      );
+    }
+
+    // 14. Frustum rays (view synthesis / occupancy)
+    if (k.includes("frustum") || k.includes("ray") || k.includes("view")) {
+      return (
+        <g>
+          <polygon points="20,42 34,32 34,52" fill="#0f172a" />
+          <line x1="34" y1="36" x2="118" y2="18" stroke={accent} strokeWidth="1.4" />
+          <line x1="34" y1="42" x2="122" y2="42" stroke={accent} strokeWidth="1.4" />
+          <line x1="34" y1="48" x2="118" y2="66" stroke={accent} strokeWidth="1.4" />
+          <rect x="80" y="24" width="24" height="36" rx="4" fill={`${accent}18`} stroke="#475569" strokeWidth="1.3" />
+          <circle cx="92" cy="42" r="4" fill={accent} />
+        </g>
+      );
+    }
+
+    // 15. JEPA nodes / World-model MPC
+    if (k.includes("jepa") || k.includes("world") || k.includes("mpc")) {
+      return (
+        <g>
+          <rect x="16" y="28" width="22" height="28" rx="5" fill="#f1f5f9" stroke="#475569" strokeWidth="1.4" />
+          <rect x="58" y="22" width="26" height="24" rx="6" fill={`${accent}24`} stroke={accent} strokeWidth="1.6" />
+          <rect x="104" y="28" width="22" height="28" rx="5" fill="#f1f5f9" stroke="#0f172a" strokeWidth="1.4" strokeDasharray="3 2" />
+          <path d="M 38 40 L 56 34" stroke="#0f172a" strokeWidth="1.4" />
+          <path d="M 84 34 L 102 40" stroke={accent} strokeWidth="1.6" />
+          <path d="M 71 58 L 71 48" stroke="#eb6834" strokeWidth="1.5" />
+          <circle cx="71" cy="61" r="4" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 16. Attention matrix / VLA tokenization
+    if (k.includes("attention") || k.includes("matrix") || k.includes("vla") || k.includes("fast")) {
+      const cells = [
+        [0, 0, 0.9],
+        [1, 0, 0.3],
+        [2, 0, 0.15],
+        [0, 1, 0.2],
+        [1, 1, 0.85],
+        [2, 1, 0.4],
+        [0, 2, 0.1],
+        [1, 2, 0.35],
+        [2, 2, 0.92]
+      ];
+      return (
+        <g>
+          {cells.map(([c, r, a], idx) => (
+            <rect
+              key={idx}
+              x={24 + c * 18}
+              y={16 + r * 18}
+              width="15"
+              height="15"
+              rx="3"
+              fill={accent}
+              fillOpacity={a}
+            />
+          ))}
+          <path d="M 86 42 L 100 42" stroke="#0f172a" strokeWidth="1.4" />
+          <path d="M 104 54 Q 112 20, 126 36" fill="none" stroke={accent} strokeWidth="2.2" />
+        </g>
+      );
+    }
+
+    // 17. Puck trajectories / RTC async inpainting
+    if (k.includes("puck") || k.includes("traject") || k.includes("rtc") || k.includes("async")) {
+      return (
+        <g>
+          <path d="M 18 56 C 42 54, 52 34, 72 34" fill="none" stroke="#0f172a" strokeWidth="2.2" />
+          <path d="M 72 34 C 90 34, 102 22, 124 24" fill="none" stroke={accent} strokeWidth="2.2" />
+          <path d="M 72 34 C 92 42, 108 56, 126 52" fill="none" stroke="#94a3b8" strokeWidth="1.4" strokeDasharray="3 2" />
+          <line x1="72" y1="14" x2="72" y2="70" stroke="#eb6834" strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="72" cy="34" r="4" fill="#fff" stroke="#eb6834" strokeWidth="1.8" />
+        </g>
+      );
+    }
+
+    // 18. Peg-in-hole / Impedance / Fallback
+    return (
+      <g>
+        <path d="M 24 54 L 58 54 L 58 70 L 84 70 L 84 54 L 118 54" fill="none" stroke="#0f172a" strokeWidth="2" />
+        <rect x="63" y="20" width="16" height="38" rx="3" fill={`${accent}25`} stroke={accent} strokeWidth="1.8" />
+        <path d="M 44 30 L 58 30 M 84 30 L 98 30" stroke="#1baf7a" strokeWidth="1.6" strokeDasharray="2 2" />
+        <circle cx="71" cy="18" r="4" fill="#0f172a" />
+      </g>
+    );
+  };
+
+  return (
+    <svg
+      viewBox="0 0 144 84"
+      className="pe-preview-svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <pattern
+          id={`grid-${previewKind.replace(/[^a-zA-Z0-9]/g, "")}`}
+          width="12"
+          height="12"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d="M 12 0 L 0 0 0 12"
+            fill="none"
+            stroke="rgba(15,23,42,0.05)"
+            strokeWidth="0.7"
+          />
+        </pattern>
+      </defs>
+      <rect
+        width="144"
+        height="84"
+        rx="8"
+        fill="#ffffff"
+        stroke="#e2e8f0"
+        strokeWidth="1"
+      />
+      <rect
+        width="144"
+        height="84"
+        rx="8"
+        fill={`url(#grid-${previewKind.replace(/[^a-zA-Z0-9]/g, "")})`}
+      />
+      {renderArtwork()}
+    </svg>
+  );
+};

@@ -1,0 +1,679 @@
+import type { LabDefinition, PillarId } from "../types/lab";
+import { SECTIONS } from "./pillars";
+
+export interface LabCurriculumMeta {
+  slug: string;
+  pillarId: PillarId;
+  trackIndex: 1 | 2 | 3;
+  trackTitle: string;
+  orderInPillar: number;
+  isStartHere?: boolean;
+  estimatedMinutes: number;
+  coreInsight: string;
+  motivatedBy?: { fromCode: string; bridge: string };
+}
+
+export interface PillarTrackGroup {
+  trackIndex: 1 | 2 | 3;
+  trackTitle: string;
+  labs: LabDefinition[];
+}
+
+export const CURRICULUM_LIST: LabCurriculumMeta[] = [
+  // =========================================================
+  // Section 0: Foundations (9 labs)
+  // =========================================================
+  {
+    slug: "conservation-projection",
+    pillarId: "foundations",
+    trackIndex: 1,
+    trackTitle: "Conservation, PDEs & Symplectic Physics",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 7,
+    coreInsight:
+      "Explicit time steps leak mass and divergence unless a pressure projection or flux telescope restores conservation."
+  },
+  {
+    slug: "pde-archetypes-greens-solvers",
+    pillarId: "foundations",
+    trackIndex: 1,
+    trackTitle: "Conservation, PDEs & Symplectic Physics",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "0.1",
+      bridge: "Poisson projection needs fast elliptic solvers"
+    },
+    coreInsight:
+      "Hyperbolic waves travel along characteristics, parabolic fields diffuse locally, and elliptic pressure couples everywhere at once."
+  },
+  {
+    slug: "lagrangian-symplectic-equivariance",
+    pillarId: "foundations",
+    trackIndex: 1,
+    trackTitle: "Conservation, PDEs & Symplectic Physics",
+    orderInPillar: 3,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "0.4",
+      bridge: "Evolving PDEs & mechanics without energy drift"
+    },
+    coreInsight:
+      "Symplectic integrators and E(n)-equivariant forces preserve long-horizon energy and momentum where standard MLPs spiral outward."
+  },
+  {
+    slug: "spectral-bias-fourier-features",
+    pillarId: "foundations",
+    trackIndex: 2,
+    trackTitle: "Neural Representations, Transport & Guardrails",
+    orderInPillar: 4,
+    estimatedMinutes: 7,
+    coreInsight:
+      "Coordinate MLPs learn smooth low frequencies first, so random Fourier features are needed to resolve sharp shocks and fine edges."
+  },
+  {
+    slug: "flow-matching-vs-mse",
+    pillarId: "foundations",
+    trackIndex: 2,
+    trackTitle: "Neural Representations, Transport & Guardrails",
+    orderInPillar: 5,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "0.6",
+      bridge: "When futures bifurcate, MSE averages into obstacles"
+    },
+    coreInsight:
+      "Mean-squared regression averages multi-modal trajectories straight into obstacles, whereas flow matching follows crisp conditional velocity paths."
+  },
+  {
+    slug: "adjoints-and-conformal",
+    pillarId: "foundations",
+    trackIndex: 2,
+    trackTitle: "Neural Representations, Transport & Guardrails",
+    orderInPillar: 6,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "0.2",
+      bridge: "Optimizing designs in O(1) solves & bounding OOD risk"
+    },
+    coreInsight:
+      "Adjoint solves compute shape sensitivities across thousands of parameters in constant cost, while conformal calibration certifies error bounds."
+  },
+  {
+    slug: "pid-lqr-mpc-mppi",
+    pillarId: "foundations",
+    trackIndex: 3,
+    trackTitle: "Feedback Control, Imitation & GPU Systems",
+    orderInPillar: 7,
+    estimatedMinutes: 8,
+    coreInsight:
+      "Reactive PID fights current error, LQR optimizes quadratic linearized cost, and MPPI samples nonlinear rollouts around obstacles."
+  },
+  {
+    slug: "bc-dagger-recap-grpo",
+    pillarId: "foundations",
+    trackIndex: 3,
+    trackTitle: "Feedback Control, Imitation & GPU Systems",
+    orderInPillar: 8,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "0.7",
+      bridge: "Learning policies without compounding drift"
+    },
+    coreInsight:
+      "Pure behavior cloning compounds errors quadratically off-manifold until DAgger queries or advantage-weighted RL pull trajectories back."
+  },
+  {
+    slug: "gpu-roofline-kernels-aoti",
+    pillarId: "foundations",
+    trackIndex: 3,
+    trackTitle: "Feedback Control, Imitation & GPU Systems",
+    orderInPillar: 9,
+    estimatedMinutes: 7,
+    motivatedBy: {
+      fromCode: "0.8",
+      bridge: "Running 3D kernels & VLAs inside GPU memory walls"
+    },
+    coreInsight:
+      "Most physics and attention kernels hit DRAM bandwidth ceilings long before peak FLOPs, making operator fusion and tiling decisive."
+  },
+
+  // =========================================================
+  // Pillar 1: CFD & Neural Operators (9 labs: Pedagogical Order)
+  // =========================================================
+  {
+    slug: "compressible-mach-yplus",
+    pillarId: "pillar1",
+    trackIndex: 1,
+    trackTitle: "Compressible & Boundary-Layer Fluid Physics",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 8,
+    coreInsight:
+      "High-speed flows shift from elliptic to hyperbolic at Mach 1 while shrinking viscous wall layers down to sub-micron y+ scales."
+  },
+  {
+    slug: "airfoil-cp-cf-separation",
+    pillarId: "pillar1",
+    trackIndex: 1,
+    trackTitle: "Compressible & Boundary-Layer Fluid Physics",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.1",
+      bridge: "Climbing into higher pressure peels the boundary layer into stall"
+    },
+    coreInsight:
+      "An adverse pressure gradient slows near-wall fluid until skin friction drops to zero and the boundary layer separates into stall."
+  },
+  {
+    slug: "turbomachinery-thermo-kpis",
+    pillarId: "pillar1",
+    trackIndex: 1,
+    trackTitle: "Compressible & Boundary-Layer Fluid Physics",
+    orderInPillar: 3,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.4",
+      bridge: "Pushing pressure drop further chokes the throat & creates shock entropy"
+    },
+    coreInsight:
+      "Once a nozzle throat reaches Mach 1, mass flow locks at its choked ceiling and excess pressure ratio dissipates across shock waves."
+  },
+  {
+    slug: "fvm-fdm-lbm-discretization",
+    pillarId: "pillar1",
+    trackIndex: 2,
+    trackTitle: "Numerical Discretization Walls",
+    orderInPillar: 4,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.1",
+      bridge: "Skewed FDMs leak mass & uniform 3D LBM hits the y+ VRAM wall"
+    },
+    coreInsight:
+      "Finite volumes conserve fluxes on skewed stretched meshes where finite differences leak mass and uniform LBM grids overflow GPU memory."
+  },
+  {
+    slug: "upwinding-shocks-flux-limiters",
+    pillarId: "pillar1",
+    trackIndex: 2,
+    trackTitle: "Numerical Discretization Walls",
+    orderInPillar: 5,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.5",
+      bridge: "Linear 2nd-order schemes ring at shocks; TVD limiters tame them"
+    },
+    coreInsight:
+      "Second-order linear advection rings violently across shocks, so TVD flux limiters blend back to upwind near steep gradients."
+  },
+  {
+    slug: "turbulence-hierarchy-nut-loss",
+    pillarId: "pillar1",
+    trackIndex: 2,
+    trackTitle: "Numerical Discretization Walls",
+    orderInPillar: 6,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.4",
+      bridge: "Eddy viscosity spans 8 orders of magnitude & stalls naive L2 loss"
+    },
+    coreInsight:
+      "Turbulent eddy viscosity spans eight orders of magnitude from wall to wake, causing naive L2 losses to ignore near-wall drag."
+  },
+  {
+    slug: "neural-operators-mesh",
+    pillarId: "pillar1",
+    trackIndex: 3,
+    trackTitle: "Mesh & Frontier Neural Operators",
+    orderInPillar: 7,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.6",
+      bridge: "FFT grids miss 20× stretched walls; slices & Green's kernels adapt"
+    },
+    coreInsight:
+      "Physics-attention slice tokens and Green's basis operators resolve anisotropic boundary layers on arbitrary meshes without uniform FFT grids."
+  },
+  {
+    slug: "frontier-3d-operators-erwin-abupt",
+    pillarId: "pillar1",
+    trackIndex: 3,
+    trackTitle: "Mesh & Frontier Neural Operators",
+    orderInPillar: 8,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.2",
+      bridge: "Scaling Ball-Tree & anchor operators to 150M cells without CAD jitter"
+    },
+    coreInsight:
+      "Hierarchical ball-tree attention and anchored surface-volume tokens scale 3D aerodynamic surrogates to 100M+ cells in linear time."
+  },
+  {
+    slug: "generative-turbulence-pbfm",
+    pillarId: "pillar1",
+    trackIndex: 3,
+    trackTitle: "Mesh & Frontier Neural Operators",
+    orderInPillar: 9,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "1.8",
+      bridge: "Recovering sharp k⁻⁵/³ eddies in 2–3 NFE via divergence-free PBFM"
+    },
+    coreInsight:
+      "Deterministic regression blurs turbulent eddies toward the mean, while physics-based flow matching restores sharp spectral cascades."
+  },
+
+  // =========================================================
+  // Pillar 2: CAD & Inverse Design (5 labs)
+  // =========================================================
+  {
+    slug: "brep-nurbs-winding",
+    pillarId: "pillar2",
+    trackIndex: 1,
+    trackTitle: "Topological & Implicit Geometry",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 7,
+    coreInsight:
+      "Generalized winding numbers repair open or self-intersecting B-Rep shells into watertight domains ready for meshing."
+  },
+  {
+    slug: "sdf-eikonal-levelset-simp",
+    pillarId: "pillar2",
+    trackIndex: 1,
+    trackTitle: "Topological & Implicit Geometry",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "2.1",
+      bridge: "Implicit CSG fillets break unit gradients & enable SIMP topology opt"
+    },
+    coreInsight:
+      "Naive CSG min/max breaks the Eikonal |∇φ|=1 property near fillets, whereas smooth SDFs and SIMP filters grow clean load-bearing trusses."
+  },
+  {
+    slug: "adversarial-jacobians-trmm",
+    pillarId: "pillar2",
+    trackIndex: 2,
+    trackTitle: "Surrogate Gradients, BO & Agentic CAD",
+    orderInPillar: 3,
+    estimatedMinutes: 8,
+    coreInsight:
+      "Unconstrained gradient ascent exploits noisy surrogate peaks unless Sobolev training and conformal trust regions bound each design step."
+  },
+  {
+    slug: "pareto-bayesian-opt-operators",
+    pillarId: "pillar2",
+    trackIndex: 2,
+    trackTitle: "Surrogate Gradients, BO & Agentic CAD",
+    orderInPillar: 4,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "2.2",
+      bridge: "Navigating non-convex Pareto indents & active GP uncertainty"
+    },
+    coreInsight:
+      "Scalar weighted sums skip non-convex Pareto indents that hypervolume-driven Bayesian optimization explores directly."
+  },
+  {
+    slug: "agentic-cad-grpo",
+    pillarId: "pillar2",
+    trackIndex: 2,
+    trackTitle: "Surrogate Gradients, BO & Agentic CAD",
+    orderInPillar: 5,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "2.5",
+      bridge: "Closing the loop with OCCT + FEA-verified GRPO code agents"
+    },
+    coreInsight:
+      "Verifying generated CAD scripts against an OCCT kernel and FEA solver turns geometric synthesis into a reward-driven GRPO loop."
+  },
+
+  // =========================================================
+  // Pillar 3: Contact & Crash (6 labs)
+  // =========================================================
+  {
+    slug: "stress-mohr-poisson-locking",
+    pillarId: "pillar3",
+    trackIndex: 1,
+    trackTitle: "Continuum Stress, Yield & Structural Collapse",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 7,
+    coreInsight:
+      "Mohr's circle exposes hidden shear planes, while near-incompressible materials lock low-order elements unless reduced integration is used."
+  },
+  {
+    slug: "elastoplasticity-contact",
+    pillarId: "pillar3",
+    trackIndex: 1,
+    trackTitle: "Continuum Stress, Yield & Structural Collapse",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "3.4",
+      bridge: "Large rotations & permanent plastic denting under von Mises yield"
+    },
+    coreInsight:
+      "Once deviatoric stress reaches the von Mises yield cylinder, radial return mapping converts excess elastic strain into permanent denting."
+  },
+  {
+    slug: "shell-buckling-plastic-hinges",
+    pillarId: "pillar3",
+    trackIndex: 1,
+    trackTitle: "Continuum Stress, Yield & Structural Collapse",
+    orderInPillar: 3,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "3.1",
+      bridge: "Thin shells buckle cubically & fold into plastic crush hinges"
+    },
+    coreInsight:
+      "Thin-walled beams buckle at a critical load before folding into localized plastic hinges that absorb crash energy smoothly."
+  },
+  {
+    slug: "time-integrators-contact-solvers",
+    pillarId: "pillar3",
+    trackIndex: 2,
+    trackTitle: "Integrators, Differentiable Contact & Crash Models",
+    orderInPillar: 4,
+    estimatedMinutes: 8,
+    coreInsight:
+      "Explicit central differences hit tight CFL wave limits, while implicit Newton and XPBD trade step size for solver stiffness."
+  },
+  {
+    slug: "contact-gradient-wall",
+    pillarId: "pillar3",
+    trackIndex: 2,
+    trackTitle: "Integrators, Differentiable Contact & Crash Models",
+    orderInPillar: 5,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "3.6",
+      bridge: "Hard contact cliffs break autodiff; smoothing & KKT restore descent"
+    },
+    coreInsight:
+      "Rigid complementarity gives zero gradients before impact and infinite spikes at contact unless smoothed penalties or implicit KKT derivatives are used."
+  },
+  {
+    slug: "deformer-crashtral",
+    pillarId: "pillar3",
+    trackIndex: 2,
+    trackTitle: "Integrators, Differentiable Contact & Crash Models",
+    orderInPillar: 6,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "3.5",
+      bridge: "Why GNNs cross shells & how DeFormer/Crashtral model full crashes"
+    },
+    coreInsight:
+      "Local message-passing GNNs let colliding shells interpenetrate, whereas global contact-aware transformers preserve crush barriers in real time."
+  },
+
+  // =========================================================
+  // Pillar 4: World Models & 3DGS (8 labs)
+  // =========================================================
+  {
+    slug: "so3-quaternions-lie-algebra",
+    pillarId: "pillar4",
+    trackIndex: 1,
+    trackTitle: "3D Rotations, Sensor Physics & SLAM",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 7,
+    coreInsight:
+      "Euler angles lock into gimbal singularities that unit quaternions and Lie-algebra tangent updates avoid on SO(3)."
+  },
+  {
+    slug: "se3-vio-drift",
+    pillarId: "pillar4",
+    trackIndex: 1,
+    trackTitle: "3D Rotations, Sensor Physics & SLAM",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "4.4",
+      bridge: "Tiny IMU biases explode quadratically during visual blackouts"
+    },
+    coreInsight:
+      "Double-integrating a tiny accelerometer bias grows position error quadratically in time whenever camera tracking drops out."
+  },
+  {
+    slug: "ekf-factor-graph-slam",
+    pillarId: "pillar4",
+    trackIndex: 1,
+    trackTitle: "3D Rotations, Sensor Physics & SLAM",
+    orderInPillar: 3,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "4.1",
+      bridge: "Closing corridor drift with Joseph EKF & Huber pose graphs"
+    },
+    coreInsight:
+      "Loop closures snap accumulated odometry drift back onto a globally consistent map when paired with robust Huber kernels."
+  },
+  {
+    slug: "sensor-physics-sim-to-real",
+    pillarId: "pillar4",
+    trackIndex: 1,
+    trackTitle: "3D Rotations, Sensor Physics & SLAM",
+    orderInPillar: 4,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "4.5",
+      bridge: "Rolling shutters, stereo z² noise & open-loop replay fool sim-to-real"
+    },
+    coreInsight:
+      "Stereo depth uncertainty grows quadratically with range and rolling-shutter skew bends fast edges, breaking clean synthetic policies."
+  },
+  {
+    slug: "scene-reps-tsdf-nerf-4dgs",
+    pillarId: "pillar4",
+    trackIndex: 2,
+    trackTitle: "3D/4D Neural Scenes & Predictive World Models",
+    orderInPillar: 5,
+    estimatedMinutes: 7,
+    coreInsight:
+      "TSDF volumes, NeRF rays, and 4D Gaussian splats trade memory footprint, view-dependent appearance, and deformable editing speed."
+  },
+  {
+    slug: "gaussian-splatting-sim2",
+    pillarId: "pillar4",
+    trackIndex: 2,
+    trackTitle: "3D/4D Neural Scenes & Predictive World Models",
+    orderInPillar: 6,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "4.6",
+      bridge: "Coupling photorealistic 3DGS splats to rigid-body contact physics"
+    },
+    coreInsight:
+      "Binding anisotropic 3D Gaussian covariances to physical rigid bodies and particles keeps photorealistic renders synchronized with contact."
+  },
+  {
+    slug: "world-models-jepa-mpc",
+    pillarId: "pillar4",
+    trackIndex: 2,
+    trackTitle: "3D/4D Neural Scenes & Predictive World Models",
+    orderInPillar: 7,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "4.2",
+      bridge: "Planning in V-JEPA latent space without wasting bits on pixel noise"
+    },
+    coreInsight:
+      "Predicting abstract visual representations lets JEPA world models plan goal-reaching MPC trajectories without wasting capacity on pixel clutter."
+  },
+  {
+    slug: "genie-lam-cosmos-jepa-internals",
+    pillarId: "pillar4",
+    trackIndex: 2,
+    trackTitle: "3D/4D Neural Scenes & Predictive World Models",
+    orderInPillar: 8,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "4.3",
+      bridge: "How Genie discovers latent actions & VICReg prevents collapse"
+    },
+    coreInsight:
+      "Latent action quantization extracts controllable verbs from unlabeled video while variance-covariance penalties prevent representation collapse."
+  },
+
+  // =========================================================
+  // Pillar 5: VLM, VLA & WAM (7 labs)
+  // =========================================================
+  {
+    slug: "manipulator-dynamics-dls-ik",
+    pillarId: "pillar5",
+    trackIndex: 1,
+    trackTitle: "Physical Manipulation, Contact & Tactile Sensing",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 7,
+    coreInsight:
+      "Near kinematic singularities, damped least-squares regularizes the Jacobian inverse so joint velocities stay bounded."
+  },
+  {
+    slug: "impedance-peg-in-hole",
+    pillarId: "pillar5",
+    trackIndex: 1,
+    trackTitle: "Physical Manipulation, Contact & Tactile Sensing",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "5.4",
+      bridge: "Why stiff position VLAs jam on chamfers & compliance slides cleanly"
+    },
+    coreInsight:
+      "Stiff position control jams violently on slight alignment errors, whereas soft lateral impedance guides a peg smoothly down the chamfer."
+  },
+  {
+    slug: "tactile-visuotactile-slip",
+    pillarId: "pillar5",
+    trackIndex: 1,
+    trackTitle: "Physical Manipulation, Contact & Tactile Sensing",
+    orderInPillar: 3,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "5.1",
+      bridge: "Catching annular micro-slip optically before current leaves stiction"
+    },
+    coreInsight:
+      "Visuotactile elastomers detect peripheral micro-slip inside the contact ring seconds before bulk sliding shows up in motor current."
+  },
+  {
+    slug: "act-diffusion-policy-lineage",
+    pillarId: "pillar5",
+    trackIndex: 2,
+    trackTitle: "VLM/Flow Policies, World-Action & Edge Determinism",
+    orderInPillar: 4,
+    estimatedMinutes: 8,
+    coreInsight:
+      "Action chunking smooths jittery frame-by-frame control, and diffusion or flow heads capture multi-modal grasp strategies."
+  },
+  {
+    slug: "vlm-to-flow-vla-rtc",
+    pillarId: "pillar5",
+    trackIndex: 2,
+    trackTitle: "VLM/Flow Policies, World-Action & Edge Determinism",
+    orderInPillar: 5,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "5.6",
+      bridge: "Prefix-LM tokenization, RTC inpainting & VLA-FAIL/RECAP"
+    },
+    coreInsight:
+      "Asynchronous real-time chunking inpaints smooth action continuations across VLM inference latency without freezing the robot arm."
+  },
+  {
+    slug: "vla-world-model-synthesis",
+    pillarId: "pillar5",
+    trackIndex: 2,
+    trackTitle: "VLM/Flow Policies, World-Action & Edge Determinism",
+    orderInPillar: 6,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "5.2",
+      bridge: "Unifying reactive VLAs with predictive world-model shooting & RL"
+    },
+    coreInsight:
+      "Pairing fast reactive VLA chunks with forward world-model rollouts catches impending failures before physical contact occurs."
+  },
+  {
+    slug: "edge-split-compute-determinism",
+    pillarId: "pillar5",
+    trackIndex: 2,
+    trackTitle: "VLM/Flow Policies, World-Action & Edge Determinism",
+    orderInPillar: 7,
+    estimatedMinutes: 7,
+    motivatedBy: {
+      fromCode: "5.2",
+      bridge: "Fitting VLAs inside Jetson DRAM walls & surviving 200 ms dropouts"
+    },
+    coreInsight:
+      "Splitting semantic VLM planning off-board from an onboard quantized flow head survives 200 ms network dropouts safely."
+  }
+];
+
+export const CURRICULUM_BY_SLUG: Record<string, LabCurriculumMeta> =
+  Object.fromEntries(CURRICULUM_LIST.map((m) => [m.slug, m]));
+
+const SECTION_ORDER: Record<PillarId, number> = Object.fromEntries(
+  SECTIONS.map((s, idx) => [s.id, idx])
+) as Record<PillarId, number>;
+
+export function getOrderedPillarLabs(
+  pillarId: PillarId,
+  labs: LabDefinition[]
+): LabDefinition[] {
+  return labs
+    .filter((l) => l.pillarId === pillarId)
+    .sort((a, b) => {
+      const ma = CURRICULUM_BY_SLUG[a.slug];
+      const mb = CURRICULUM_BY_SLUG[b.slug];
+      const oa = ma ? ma.orderInPillar : Number.MAX_SAFE_INTEGER;
+      const ob = mb ? mb.orderInPillar : Number.MAX_SAFE_INTEGER;
+      if (oa !== ob) return oa - ob;
+      return a.code.localeCompare(b.code);
+    });
+}
+
+export function getOrderedAllLabs(labs: LabDefinition[]): LabDefinition[] {
+  return [...labs].sort((a, b) => {
+    const sa = SECTION_ORDER[a.pillarId] ?? 99;
+    const sb = SECTION_ORDER[b.pillarId] ?? 99;
+    if (sa !== sb) return sa - sb;
+    const ma = CURRICULUM_BY_SLUG[a.slug];
+    const mb = CURRICULUM_BY_SLUG[b.slug];
+    const oa = ma ? ma.orderInPillar : Number.MAX_SAFE_INTEGER;
+    const ob = mb ? mb.orderInPillar : Number.MAX_SAFE_INTEGER;
+    if (oa !== ob) return oa - ob;
+    return a.code.localeCompare(b.code);
+  });
+}
+
+export function getPillarTracks(
+  pillarId: PillarId,
+  labs: LabDefinition[]
+): PillarTrackGroup[] {
+  const ordered = getOrderedPillarLabs(pillarId, labs);
+  const groups = new Map<1 | 2 | 3, PillarTrackGroup>();
+
+  for (const lab of ordered) {
+    const meta = CURRICULUM_BY_SLUG[lab.slug];
+    const trackIndex: 1 | 2 | 3 = meta?.trackIndex ?? 1;
+    const trackTitle = meta?.trackTitle ?? "Core Labs";
+    let g = groups.get(trackIndex);
+    if (!g) {
+      g = { trackIndex, trackTitle, labs: [] };
+      groups.set(trackIndex, g);
+    }
+    g.labs.push(lab);
+  }
+
+  return Array.from(groups.values()).sort((a, b) => a.trackIndex - b.trackIndex);
+}

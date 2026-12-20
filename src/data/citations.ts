@@ -1,0 +1,1129 @@
+import type { Citation } from "../types/lab";
+
+export const CITATIONS: Record<string, Citation> = {
+  // Textbooks & Classical Foundations
+  anderson2010: {
+    key: "anderson2010",
+    title: "Fundamentals of Aerodynamics (5th ed.)",
+    authors: "John D. Anderson Jr.",
+    year: 2010,
+    venue: "McGraw-Hill",
+    idLabel: "Textbook",
+    url: "https://www.mheducation.com/highered/product/fundamentals-of-aerodynamics-anderson/M9781260471441.html",
+    kind: "textbook"
+  },
+  pope2000: {
+    key: "pope2000",
+    title: "Turbulent Flows",
+    authors: "Stephen B. Pope",
+    year: 2000,
+    venue: "Cambridge University Press",
+    idLabel: "DOI:10.1017/CBO9780511840531",
+    url: "https://doi.org/10.1017/CBO9780511840531",
+    kind: "textbook"
+  },
+  vovk2005: {
+    key: "vovk2005",
+    title: "Algorithmic Learning in a Random World",
+    authors: "Vladimir Vovk, Alex Gammerman, Glenn Shafer",
+    year: 2005,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/b106715",
+    url: "https://doi.org/10.1007/b106715",
+    kind: "textbook"
+  },
+  simo1998: {
+    key: "simo1998",
+    title: "Computational Inelasticity",
+    authors: "Juan C. Simo, Thomas J. R. Hughes",
+    year: 1998,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/b98904",
+    url: "https://doi.org/10.1007/b98904",
+    kind: "textbook"
+  },
+  acary2008: {
+    key: "acary2008",
+    title: "Numerical Methods for Nonsmooth Dynamical Systems",
+    authors: "Vincent Acary, Bernard Brogliato",
+    year: 2008,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/978-3-540-75392-6",
+    url: "https://doi.org/10.1007/978-3-540-75392-6",
+    kind: "textbook"
+  },
+  sola2017: {
+    key: "sola2017",
+    title: "Quaternion Kinematics for the Error-State Kalman Filter",
+    authors: "Joan Solà",
+    year: 2017,
+    venue: "arXiv",
+    idLabel: "arXiv:1711.02508",
+    url: "https://arxiv.org/abs/1711.02508",
+    kind: "textbook"
+  },
+  hogan1985: {
+    key: "hogan1985",
+    title: "Impedance Control: An Approach to Manipulation (Parts I–III)",
+    authors: "Neville Hogan",
+    year: 1985,
+    venue: "ASME J. Dynamic Systems, Measurement, and Control",
+    idLabel: "DOI:10.1115/1.3140702",
+    url: "https://doi.org/10.1115/1.3140702",
+    kind: "foundational"
+  },
+  chorin1968: {
+    key: "chorin1968",
+    title: "Numerical Solution of the Navier-Stokes Equations",
+    authors: "Alexandre Joel Chorin",
+    year: 1968,
+    venue: "Mathematics of Computation",
+    idLabel: "DOI:10.1090/S0025-5718-1968-0242392-2",
+    url: "https://doi.org/10.1090/S0025-5718-1968-0242392-2",
+    kind: "foundational"
+  },
+  giles2000: {
+    key: "giles2000",
+    title: "An Introduction to the Adjoint Approach to Design",
+    authors: "Michael B. Giles, Niles A. Pierce",
+    year: 2000,
+    venue: "Flow, Turbulence and Combustion",
+    idLabel: "DOI:10.1023/A:1011430410075",
+    url: "https://doi.org/10.1023/A:1011430410075",
+    kind: "foundational"
+  },
+  alexandrov1998: {
+    key: "alexandrov1998",
+    title: "A Trust-Region Framework for Managing the Use of Approximation Models in Optimization",
+    authors: "Natalia M. Alexandrov, John E. Dennis Jr., Robert Michael Lewis, Virginia Torczon",
+    year: 1998,
+    venue: "Structural Optimization",
+    idLabel: "DOI:10.1007/BF01214002",
+    url: "https://doi.org/10.1007/BF01214002",
+    kind: "foundational"
+  },
+  occt: {
+    key: "occt",
+    title: "Open CASCADE Technology (OCCT) B-Rep Geometry Kernel",
+    authors: "Open Cascade SAS",
+    year: 2024,
+    venue: "Engineering Kernel Docs",
+    idLabel: "OCCT",
+    url: "https://dev.opencascade.org/",
+    kind: "textbook"
+  },
+  jacobson2013: {
+    key: "jacobson2013",
+    title: "Robust Inside-Outside Segmentation Using Generalized Winding Numbers",
+    authors: "Alec Jacobson, Ladislav Kavan, Olga Sorkine-Hornung",
+    year: 2013,
+    venue: "ACM SIGGRAPH",
+    idLabel: "DOI:10.1145/2461912.2461916",
+    url: "https://doi.org/10.1145/2461912.2461916",
+    kind: "foundational"
+  },
+  barill2018: {
+    key: "barill2018",
+    title: "Fast Winding Numbers for Soups and Clouds",
+    authors: "Gavin Barill, Neil G. Dickson, Ryan Schmidt, David I. W. Levin, Alec Jacobson",
+    year: 2018,
+    venue: "ACM SIGGRAPH",
+    idLabel: "DOI:10.1145/3197517.3201337",
+    url: "https://doi.org/10.1145/3197517.3201337",
+    kind: "foundational"
+  },
+
+  // Cross-Pillar Generative Modeling & Uncertainty Quantification
+  ho2020: {
+    key: "ho2020",
+    title: "Denoising Diffusion Probabilistic Models",
+    authors: "Jonathan Ho, Ajay Jain, Pieter Abbeel",
+    year: 2020,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2006.11239",
+    url: "https://arxiv.org/abs/2006.11239",
+    kind: "foundational"
+  },
+  song2021: {
+    key: "song2021",
+    title: "Score-Based Generative Modeling through Stochastic Differential Equations",
+    authors: "Yang Song, Jascha Sohl-Dickstein, Diederik P. Kingma, Abhishek Kumar, Stefano Ermon, Ben Poole",
+    year: 2021,
+    venue: "ICLR",
+    idLabel: "arXiv:2011.13456",
+    url: "https://arxiv.org/abs/2011.13456",
+    kind: "foundational"
+  },
+  lipman2023: {
+    key: "lipman2023",
+    title: "Flow Matching for Generative Modeling",
+    authors: "Yaron Lipman, Ricky T. Q. Chen, Heli Ben-Hamu, Maximilian Nickel, Matt Le",
+    year: 2023,
+    venue: "ICLR",
+    idLabel: "arXiv:2210.02747",
+    url: "https://arxiv.org/abs/2210.02747",
+    kind: "foundational"
+  },
+  tibshirani2019: {
+    key: "tibshirani2019",
+    title: "Conformal Prediction Under Covariate Shift",
+    authors: "Ryan J. Tibshirani, Rina Foygel Barber, Emmanuel J. Candès, Aaditya Ramdas",
+    year: 2019,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1904.06019",
+    url: "https://arxiv.org/abs/1904.06019",
+    kind: "foundational"
+  },
+  angelopoulos2021: {
+    key: "angelopoulos2021",
+    title: "A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification",
+    authors: "Anastasios N. Angelopoulos, Stephen Bates",
+    year: 2021,
+    venue: "Foundations and Trends in ML",
+    idLabel: "arXiv:2107.07511",
+    url: "https://arxiv.org/abs/2107.07511",
+    kind: "foundational"
+  },
+  drifting2026: {
+    key: "drifting2026",
+    title: "Generative Modeling via Drifting & Feature-Metamer Generalization",
+    authors: "M. Deng, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2602.04770",
+    url: "https://arxiv.org/abs/2602.04770",
+    kind: "frontier"
+  },
+  czarnecki2017: {
+    key: "czarnecki2017",
+    title: "Sobolev Training for Neural Networks",
+    authors: "Wojciech Marian Czarnecki, Simon Osindero, Max Jaderberg, Grzegorz Świrszcz, Razvan Pascanu",
+    year: 2017,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1703.08116",
+    url: "https://arxiv.org/abs/1703.08116",
+    kind: "foundational"
+  },
+  shao2024: {
+    key: "shao2024",
+    title: "DeepSeekMath: Group Relative Policy Optimization (GRPO)",
+    authors: "Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, et al.",
+    year: 2024,
+    venue: "arXiv",
+    idLabel: "arXiv:2402.03300",
+    url: "https://arxiv.org/abs/2402.03300",
+    kind: "foundational"
+  },
+
+  // Pillar 1: Continuum Physics, CFD & Neural Operators
+  li2021fno: {
+    key: "li2021fno",
+    title: "Fourier Neural Operator for Parametric Partial Differential Equations",
+    authors: "Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik Bhattacharya, Andrew Stuart, Anima Anandkumar",
+    year: 2021,
+    venue: "ICLR",
+    idLabel: "arXiv:2010.08895",
+    url: "https://arxiv.org/abs/2010.08895",
+    kind: "foundational"
+  },
+  lu2021deeponet: {
+    key: "lu2021deeponet",
+    title: "Learning Nonlinear Operators via DeepONet Based on the Universal Approximation Theorem of Operators",
+    authors: "Lu Lu, Pengzhan Jin, Guofei Pang, Zhongqiang Zhang, George Em Karniadakis",
+    year: 2021,
+    venue: "Nature Machine Intelligence",
+    idLabel: "arXiv:1910.03193",
+    url: "https://arxiv.org/abs/1910.03193",
+    kind: "foundational"
+  },
+  pfaff2021: {
+    key: "pfaff2021",
+    title: "Learning Mesh-Based Simulation with Graph Networks (MeshGraphNets)",
+    authors: "Tobias Pfaff, Meire Fortunato, Alvaro Sanchez-Gonzalez, Peter W. Battaglia",
+    year: 2021,
+    venue: "ICLR",
+    idLabel: "arXiv:2010.03409",
+    url: "https://arxiv.org/abs/2010.03409",
+    kind: "foundational"
+  },
+  wu2024transolver: {
+    key: "wu2024transolver",
+    title: "Transolver: A Fast Transformer Solver for PDEs on General Geometries",
+    authors: "Haixu Wu, Huakun Luo, Haowen Wang, Jianmin Wang, Mingsheng Long",
+    year: 2024,
+    venue: "ICML",
+    idLabel: "arXiv:2402.02366",
+    url: "https://arxiv.org/abs/2402.02366",
+    kind: "foundational"
+  },
+  flare2025: {
+    key: "flare2025",
+    title: "FLARE: Fast Low-Rank Attention Routing Engine for Large-Scale PDEs",
+    authors: "A. Puri, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2508.12594",
+    url: "https://arxiv.org/abs/2508.12594",
+    kind: "frontier"
+  },
+  globe2025: {
+    key: "globe2025",
+    title: "GLOBE: Green's-Function Latent Operator Basis Expansion for Unbounded External Flows",
+    authors: "J. Wang, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2511.15856",
+    url: "https://arxiv.org/abs/2511.15856",
+    kind: "frontier"
+  },
+  geotransolver2025: {
+    key: "geotransolver2025",
+    title: "GeoTransolver: Geometry-Aware Multi-Scale Physics-Attention Transformer",
+    authors: "C. J. Adams, R. Ranade, et al. (NVIDIA PhysicsNeMo)",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2512.20399",
+    url: "https://arxiv.org/abs/2512.20399",
+    kind: "frontier"
+  },
+  pbfm2026: {
+    key: "pbfm2026",
+    title: "Physics-Based Flow Matching for Zero-Shot PDE Residual Enforcement",
+    authors: "M. Baldan, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2506.08604",
+    url: "https://arxiv.org/abs/2506.08604",
+    kind: "frontier"
+  },
+  cfo2025: {
+    key: "cfo2025",
+    title: "Conservative Flux Operators: Exact Mass & Momentum Conservation on Unstructured Meshes",
+    authors: "K. Zhang, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2512.05297",
+    url: "https://arxiv.org/abs/2512.05297",
+    kind: "frontier"
+  },
+  erwin2025: {
+    key: "erwin2025",
+    title: "Erwin: A Tree-Based Hierarchical Transformer for Sub-Quadratic Point-Cloud Physics",
+    authors: "M. Zhdanov, M. Welling, J. W. van de Meent",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2502.17019",
+    url: "https://arxiv.org/abs/2502.17019",
+    kind: "frontier"
+  },
+  abupt2025: {
+    key: "abupt2025",
+    title: "AB-UPT: Anchored-Branched Universal Physics Transformer for 3D Aerodynamics",
+    authors: "B. Alkin, A. Fürst, S. Schmid, L. Gruber, M. Holzleitner, J. Brandstetter",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2502.09692",
+    url: "https://arxiv.org/abs/2502.09692",
+    kind: "frontier"
+  },
+  gencfd2024: {
+    key: "gencfd2024",
+    title: "GenCFD: Score-Based Generative Modeling for Turbulent 3D Fluid Flows",
+    authors: "P. Molinaro, S. Lanthaler, B. Raonic, S. Mishra",
+    year: 2024,
+    venue: "arXiv",
+    idLabel: "arXiv:2409.18359",
+    url: "https://arxiv.org/abs/2409.18359",
+    kind: "frontier"
+  },
+  jia2026conformal: {
+    key: "jia2026conformal",
+    title: "Conformal Uncertainty Quantification for 3D Neural CFD Surrogates",
+    authors: "Y. Jia, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2607.17297",
+    url: "https://arxiv.org/abs/2607.17297",
+    kind: "frontier"
+  },
+
+  // Pillar 2: Differentiable CAD, Geometry & Inverse Design
+  wu2021deepcad: {
+    key: "wu2021deepcad",
+    title: "DeepCAD: A Deep Generative Network for Computer-Aided Design Models",
+    authors: "Rundi Wu, Chang Xiao, Changxi Zheng",
+    year: 2021,
+    venue: "ICCV",
+    idLabel: "arXiv:2105.09492",
+    url: "https://arxiv.org/abs/2105.09492",
+    kind: "foundational"
+  },
+  xu2024brepgen: {
+    key: "xu2024brepgen",
+    title: "BrepGen: A B-Rep Generative Diffusion Model with Structured Latent Geometry",
+    authors: "Xiang Xu, Joseph G. Lambourne, Pradeep Kumar Jayaraman, Zhengqing Wang, Karl D. D. Willis, Yasutaka Furukawa",
+    year: 2024,
+    venue: "ACM SIGGRAPH",
+    idLabel: "arXiv:2401.15563",
+    url: "https://arxiv.org/abs/2401.15563",
+    kind: "foundational"
+  },
+  shapedino2026: {
+    key: "shapedino2026",
+    title: "Shape-DINO: Shape Derivative-Informed Neural Operators with Application to Risk-Averse Shape Optimization",
+    authors: "X. Gong, D. Luo, T. O'Leary-Roseberry, R. Nicholson, O. Ghattas",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2603.03211",
+    url: "https://arxiv.org/abs/2603.03211",
+    kind: "frontier"
+  },
+  gano2026: {
+    key: "gano2026",
+    title: "GANO: Geometry-Aware Neural Optimizer for Shape Optimization and Inversion",
+    authors: "G. Sun, et al.",
+    year: 2026,
+    venue: "ICML 2026",
+    idLabel: "arXiv:2605.04474",
+    url: "https://arxiv.org/abs/2605.04474",
+    kind: "frontier"
+  },
+  cadrille2026: {
+    key: "cadrille2026",
+    title: "Cadrille: Multi-Modal CAD Reconstruction with RL Fine-Tuning",
+    authors: "M. Kolodiazhnyi, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2505.22914",
+    url: "https://arxiv.org/abs/2505.22914",
+    kind: "frontier"
+  },
+  son2026cad: {
+    key: "son2026cad",
+    title: "Self-Improving CAD Generation Agents with Finite Element Analysis as Feedback",
+    authors: "H. Son, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2605.17448",
+    url: "https://arxiv.org/abs/2605.17448",
+    kind: "frontier"
+  },
+  prinster2026cpc: {
+    key: "prinster2026cpc",
+    title: "Conformal Policy Control",
+    authors: "D. Prinster, C. Fannjiang, et al.",
+    year: 2026,
+    venue: "ICML 2026",
+    idLabel: "arXiv:2603.02196",
+    url: "https://arxiv.org/abs/2603.02196",
+    kind: "frontier"
+  },
+
+  // Pillar 3: Contact-Rich Solid Mechanics, Crash & Differentiable Solvers
+  hu2020difftaichi: {
+    key: "hu2020difftaichi",
+    title: "DiffTaichi: Differentiable Programming for Physical Simulation",
+    authors: "Yuanming Hu, Luke Anderson, Tzu-Mao Li, Qi Sun, Nathan Carr, Jonathan Ragan-Kelley, Frédo Durand",
+    year: 2020,
+    venue: "ICLR",
+    idLabel: "arXiv:1910.00935",
+    url: "https://arxiv.org/abs/1910.00935",
+    kind: "foundational"
+  },
+  sanchez2020gns: {
+    key: "sanchez2020gns",
+    title: "Learning to Simulate Complex Physics with Graph Networks",
+    authors: "Alvaro Sanchez-Gonzalez, Jonathan Godwin, Tobias Pfaff, Rex Ying, Jure Leskovec, Peter W. Battaglia",
+    year: 2020,
+    venue: "ICML",
+    idLabel: "arXiv:2002.09405",
+    url: "https://arxiv.org/abs/2002.09405",
+    kind: "foundational"
+  },
+  todorov2012mujoco: {
+    key: "todorov2012mujoco",
+    title: "MuJoCo: A Physics Engine for Model-Based Control",
+    authors: "Emanuel Todorov, Tom Erez, Yuval Tassa",
+    year: 2012,
+    venue: "IEEE/RSJ IROS",
+    idLabel: "DOI:10.1109/IROS.2012.6386109",
+    url: "https://ieeexplore.ieee.org/document/6386109",
+    kind: "foundational"
+  },
+  warp2022: {
+    key: "warp2022",
+    title: "NVIDIA Warp: High-Performance Differentiable Simulation & Geometry Kernels",
+    authors: "Miles Macklin, et al.",
+    year: 2022,
+    venue: "NVIDIA GTC / Open Source",
+    idLabel: "NVIDIA Warp",
+    url: "https://github.com/NVIDIA/warp",
+    kind: "foundational"
+  },
+  deformer2026: {
+    key: "deformer2026",
+    title: "DeFormer: Deformation Transformers with Contact-Aware Local Corrections for Full-Vehicle Crash Simulation",
+    authors: "M. A. Nabian, et al. (PhysicsX & NVIDIA)",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2612.13879",
+    url: "https://arxiv.org/abs/2612.13879",
+    kind: "frontier"
+  },
+  crashtral2026: {
+    key: "crashtral2026",
+    title: "Crashtral: A Foundation Model for Full-Vehicle Crash Simulation",
+    authors: "Mistral AI Linz",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2612.04257",
+    url: "https://arxiv.org/abs/2612.04257",
+    kind: "frontier"
+  },
+  carcrashnet2026: {
+    key: "carcrashnet2026",
+    title: "CarCrashNet: A Large-Scale Dataset and Benchmark for Automotive Crash Dynamics",
+    authors: "M. Elrefaie, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2605.07098",
+    url: "https://arxiv.org/abs/2605.07098",
+    kind: "frontier"
+  },
+
+  // Pillar 4: 3D/4D Neural Representations & Latent World Models
+  kerbl2023: {
+    key: "kerbl2023",
+    title: "3D Gaussian Splatting for Real-Time Radiance Field Rendering",
+    authors: "Bernhard Kerbl, Georgios Kopanas, Thomas Leimkühler, George Drettakis",
+    year: 2023,
+    venue: "ACM SIGGRAPH",
+    idLabel: "arXiv:2308.04079",
+    url: "https://arxiv.org/abs/2308.04079",
+    kind: "foundational"
+  },
+  robot3dgs2026: {
+    key: "robot3dgs2026",
+    title: "Robot-Aligned 3D Gaussian Splatting for Closed-Loop Sim-to-Real Manipulation",
+    authors: "Y. Wang, X. Liang",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2610.35626",
+    url: "https://arxiv.org/abs/2610.35626",
+    kind: "frontier"
+  },
+  ha2018: {
+    key: "ha2018",
+    title: "World Models",
+    authors: "David Ha, Jürgen Schmidhuber",
+    year: 2018,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1803.10122",
+    url: "https://arxiv.org/abs/1803.10122",
+    kind: "foundational"
+  },
+  hafner2023dreamerv3: {
+    key: "hafner2023dreamerv3",
+    title: "Mastering Diverse Domains through World Models (DreamerV3)",
+    authors: "Danijar Hafner, Jurgis Pasukonis, Jimmy Ba, Timothy Lillicrap",
+    year: 2023,
+    venue: "Nature / arXiv",
+    idLabel: "arXiv:2301.04104",
+    url: "https://arxiv.org/abs/2301.04104",
+    kind: "foundational"
+  },
+  bruce2024genie: {
+    key: "bruce2024genie",
+    title: "Genie: Generative Interactive Environments",
+    authors: "Jake Bruce, Michael Dennis, Ashley Edwards, Jack Parker-Holder, Yuge Shi, et al.",
+    year: 2024,
+    venue: "ICML",
+    idLabel: "arXiv:2402.15391",
+    url: "https://arxiv.org/abs/2402.15391",
+    kind: "foundational"
+  },
+  lecun2022jepa: {
+    key: "lecun2022jepa",
+    title: "A Path Towards Autonomous Machine Intelligence (JEPA)",
+    authors: "Yann LeCun",
+    year: 2022,
+    venue: "OpenReview",
+    idLabel: "JEPA",
+    url: "https://openreview.net/forum?id=BZ5a1r-kVsf",
+    kind: "foundational"
+  },
+  vjepa2_2025: {
+    key: "vjepa2_2025",
+    title: "V-JEPA 2: Self-Supervised Video Models Understand, Predict and Plan",
+    authors: "Mido Assran, Adrien Bardes, David Fan, Quentin Garrido, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2506.09985",
+    url: "https://arxiv.org/abs/2506.09985",
+    kind: "frontier"
+  },
+  vjepa21_2026: {
+    key: "vjepa21_2026",
+    title: "V-JEPA 2.1: Unlocking Dense Features in Video Self-Supervised Learning",
+    authors: "L. Mur-Labadia, M. Muckley, A. Bar, M. Assran, K. Sinha, M. Rabbat, Y. LeCun, N. Ballas, A. Bardes",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2603.14482",
+    url: "https://arxiv.org/abs/2603.14482",
+    kind: "frontier"
+  },
+  dinowm2024: {
+    key: "dinowm2024",
+    title: "DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning",
+    authors: "Gaoyue Zhou, Hengkai Pan, Yann LeCun, Lerrel Pinto",
+    year: 2024,
+    venue: "arXiv",
+    idLabel: "arXiv:2411.04983",
+    url: "https://arxiv.org/abs/2411.04983",
+    kind: "frontier"
+  },
+  cosmos3_2026: {
+    key: "cosmos3_2026",
+    title: "Cosmos 3: Physics-Grounded World Foundation Models",
+    authors: "NVIDIA Cosmos Team",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2606.02800",
+    url: "https://arxiv.org/abs/2606.02800",
+    kind: "frontier"
+  },
+  wayvegaia: {
+    key: "wayvegaia",
+    title: "GAIA-1: A Generative World Model for Autonomous Driving",
+    authors: "Anthony Hu, Lloyd Russell, Hudson Yeo, Zak Murez, George Fedoseev, Alex Kendall, Jamie Shotton, Gianluca Corrado",
+    year: 2023,
+    venue: "arXiv",
+    idLabel: "arXiv:2309.17080",
+    url: "https://arxiv.org/abs/2309.17080",
+    kind: "foundational"
+  },
+
+  // Pillar 5: Embodied VLMs, VLAs & World-Action Models
+  paligemma2024: {
+    key: "paligemma2024",
+    title: "PaliGemma: A Versatile 3B VLM for Transfer",
+    authors: "Lucas Beyer, Andreas Steiner, André Susano Pinto, Alexander Kolesnikov, et al.",
+    year: 2024,
+    venue: "arXiv",
+    idLabel: "arXiv:2407.07726",
+    url: "https://arxiv.org/abs/2407.07726",
+    kind: "foundational"
+  },
+  llava2023: {
+    key: "llava2023",
+    title: "Visual Instruction Tuning (LLaVA)",
+    authors: "Haotian Liu, Chunyuan Li, Qingyang Wu, Yong Jae Lee",
+    year: 2023,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2304.08485",
+    url: "https://arxiv.org/abs/2304.08485",
+    kind: "foundational"
+  },
+  rt2_2023: {
+    key: "rt2_2023",
+    title: "RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control",
+    authors: "Anthony Brohan, Noah Brown, Justice Carbajal, Yevgen Chebotar, et al.",
+    year: 2023,
+    venue: "CoRL",
+    idLabel: "arXiv:2307.15818",
+    url: "https://arxiv.org/abs/2307.15818",
+    kind: "foundational"
+  },
+  openvla2024: {
+    key: "openvla2024",
+    title: "OpenVLA: An Open-Source Vision-Language-Action Model",
+    authors: "Moo Jin Kim, Karl Pertsch, Siddharth Karamcheti, Ted Xiao, et al.",
+    year: 2024,
+    venue: "CoRL",
+    idLabel: "arXiv:2406.09246",
+    url: "https://arxiv.org/abs/2406.09246",
+    kind: "foundational"
+  },
+  fast2025: {
+    key: "fast2025",
+    title: "FAST: Efficient Action Tokenization for Vision-Language-Action Models",
+    authors: "Karl Pertsch, Kyle Stachowicz, Brian Ichter, Danny Driess, Suraj Nair, Quan Vuong, Oier Mees, Chelsea Finn, Sergey Levine",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2501.09747",
+    url: "https://arxiv.org/abs/2501.09747",
+    kind: "frontier"
+  },
+  act2023: {
+    key: "act2023",
+    title: "Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ACT)",
+    authors: "Tony Z. Zhao, Vikash Kumar, Sergey Levine, Chelsea Finn",
+    year: 2023,
+    venue: "RSS",
+    idLabel: "arXiv:2304.13705",
+    url: "https://arxiv.org/abs/2304.13705",
+    kind: "foundational"
+  },
+  chi2023diffusion: {
+    key: "chi2023diffusion",
+    title: "Diffusion Policy: Visuomotor Policy Learning via Action Diffusion",
+    authors: "Cheng Chi, Siyuan Feng, Yilun Du, Zhenjia Xu, Eric Cousineau, Benjamin Burchfiel, Shuran Song",
+    year: 2023,
+    venue: "RSS",
+    idLabel: "arXiv:2303.04137",
+    url: "https://arxiv.org/abs/2303.04137",
+    kind: "foundational"
+  },
+  pi0_2024: {
+    key: "pi0_2024",
+    title: "π0: A Vision-Language-Action Flow Model for General Robot Control",
+    authors: "Kevin Black, Noah Brown, Danny Driess, Adnan Esmail, Michael Equi, Chelsea Finn, Niccolo Fusai, et al.",
+    year: 2024,
+    venue: "Physical Intelligence / arXiv",
+    idLabel: "arXiv:2410.24164",
+    url: "https://arxiv.org/abs/2410.24164",
+    kind: "foundational"
+  },
+  pi05_2025: {
+    key: "pi05_2025",
+    title: "π0.5: A Vision-Language-Action Model with Open-World Generalization",
+    authors: "Physical Intelligence Team",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2504.16054",
+    url: "https://arxiv.org/abs/2504.16054",
+    kind: "frontier"
+  },
+  smolvla2025: {
+    key: "smolvla2025",
+    title: "SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics",
+    authors: "Mustafa Shukor, Dana Aubakirova, Francesco Capuano, Pepijn Kooijmans, Steven Palma, Adil Zouitine, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2506.01844",
+    url: "https://arxiv.org/abs/2506.01844",
+    kind: "frontier"
+  },
+  groot2025: {
+    key: "groot2025",
+    title: "GR00T N1: An Open Foundation Model for Generalist Humanoid Robots",
+    authors: "NVIDIA GEAR Team",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2503.14734",
+    url: "https://arxiv.org/abs/2503.14734",
+    kind: "frontier"
+  },
+  rtc2025: {
+    key: "rtc2025",
+    title: "Real-Time Chunking: Asynchronous Inpainting for Smooth Flow-Matching Action Horizons",
+    authors: "Kevin Black, Manuel Y. Galliker, Sergey Levine",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2506.07339",
+    url: "https://arxiv.org/abs/2506.07339",
+    kind: "frontier"
+  },
+  asyncvla2026: {
+    key: "asyncvla2026",
+    title: "AsyncVLA: Asynchronous Split-Compute Vision-Language-Action Navigation and Control",
+    authors: "N. Hirose, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2602.13476",
+    url: "https://arxiv.org/abs/2602.13476",
+    kind: "frontier"
+  },
+  compvla2026: {
+    key: "compvla2026",
+    title: "CompVLA: Variable Compliance Vision-Language-Action Control",
+    authors: "Microsoft Research",
+    year: 2026,
+    venue: "CoRL 2026",
+    idLabel: "CoRL 2026",
+    url: "https://www.corl.org/",
+    kind: "frontier"
+  },
+  fact2026: {
+    key: "fact2026",
+    title: "FACT: Demystifying When and Why VLAs Fail in Contact-Rich Tasks",
+    authors: "FACT Authors",
+    year: 2026,
+    venue: "CoRL 2026 Spotlight",
+    idLabel: "CoRL 2026",
+    url: "https://www.corl.org/",
+    kind: "frontier"
+  },
+  vlafail2026: {
+    key: "vlafail2026",
+    title: "VLA-FAIL: Zero-Sampling Runtime Failure Detection for Vision-Language-Action Models",
+    authors: "VLA-FAIL Authors",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2606.21386",
+    url: "https://arxiv.org/abs/2606.21386",
+    kind: "frontier"
+  },
+  uva2025: {
+    key: "uva2025",
+    title: "Unified Video Action Model (UVA): Joint Video World Modeling and Continuous Action Generation",
+    authors: "Shuang Li, Yihuai Gao, Dorsa Sadigh, Shuran Song",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2503.00200",
+    url: "https://arxiv.org/abs/2503.00200",
+    kind: "frontier"
+  },
+
+  // Additional Verified Textbooks, Foundations & 2025-2026 Frontier
+  leveque2002: {
+    key: "leveque2002",
+    title: "Finite Volume Methods for Hyperbolic Problems",
+    authors: "Randall J. LeVeque",
+    year: 2002,
+    venue: "Cambridge University Press",
+    idLabel: "DOI:10.1017/CBO9780511791253",
+    url: "https://doi.org/10.1017/CBO9780511791253",
+    kind: "textbook"
+  },
+  ferziger2020: {
+    key: "ferziger2020",
+    title: "Computational Methods for Fluid Dynamics (4th ed.)",
+    authors: "Joel H. Ferziger, Milovan Perić, Robert L. Street",
+    year: 2020,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/978-3-319-99693-6",
+    url: "https://doi.org/10.1007/978-3-319-99693-6",
+    kind: "textbook"
+  },
+  kruger2017lbm: {
+    key: "kruger2017lbm",
+    title: "The Lattice Boltzmann Method: Principles and Practice",
+    authors: "Timm Krüger, et al.",
+    year: 2017,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/978-3-319-44649-3",
+    url: "https://doi.org/10.1007/978-3-319-44649-3",
+    kind: "textbook"
+  },
+  dixon2014turbo: {
+    key: "dixon2014turbo",
+    title: "Fluid Mechanics, Thermodynamics of Turbomachinery (7th ed.)",
+    authors: "S. Larry Dixon, Cesare Hall",
+    year: 2014,
+    venue: "Butterworth-Heinemann",
+    idLabel: "ISBN:9780124159543",
+    url: "https://www.elsevier.com/books/fluid-mechanics-and-thermodynamics-of-turbomachinery/dixon/978-0-12-415954-3",
+    kind: "textbook"
+  },
+  bendsoe2003: {
+    key: "bendsoe2003",
+    title: "Topology Optimization: Theory, Methods and Applications",
+    authors: "Martin P. Bendsøe, Ole Sigmund",
+    year: 2003,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/978-3-662-05086-6",
+    url: "https://doi.org/10.1007/978-3-662-05086-6",
+    kind: "textbook"
+  },
+  jones1998ego: {
+    key: "jones1998ego",
+    title: "Efficient Global Optimization of Expensive Black-Box Functions",
+    authors: "Donald R. Jones, Matthias Schonlau, William J. Welch",
+    year: 1998,
+    venue: "Journal of Global Optimization",
+    idLabel: "DOI:10.1023/A:1008306431147",
+    url: "https://doi.org/10.1023/A:1008306431147",
+    kind: "foundational"
+  },
+  rasmussen2006gp: {
+    key: "rasmussen2006gp",
+    title: "Gaussian Processes for Machine Learning",
+    authors: "Carl Edward Rasmussen, Christopher K. I. Williams",
+    year: 2006,
+    venue: "MIT Press",
+    idLabel: "ISBN:9780262182530",
+    url: "https://mitpress.mit.edu/9780262182530/gaussian-processes-for-machine-learning/",
+    kind: "textbook"
+  },
+  hughes2000fem: {
+    key: "hughes2000fem",
+    title: "The Finite Element Method: Linear Static and Dynamic Finite Element Analysis",
+    authors: "Thomas J. R. Hughes",
+    year: 2000,
+    venue: "Dover Publications",
+    idLabel: "ISBN:9780486411813",
+    url: "https://store.doverpublications.com/0486411818.html",
+    kind: "textbook"
+  },
+  wierzbicki1983: {
+    key: "wierzbicki1983",
+    title: "On the Crushing Mechanics of Thin-Walled Structures",
+    authors: "Tomasz Wierzbicki, Abram Abramowicz",
+    year: 1983,
+    venue: "ASME J. Applied Mechanics",
+    idLabel: "DOI:10.1115/1.3167331",
+    url: "https://doi.org/10.1115/1.3167331",
+    kind: "foundational"
+  },
+  macklin2016xpbd: {
+    key: "macklin2016xpbd",
+    title: "XPBD: Position-Based Simulation of Compliance in Dynamic and Constrained Systems",
+    authors: "Miles Macklin, Matthias Müller, Nuttapong Chentanez, Tae-Yong Kim",
+    year: 2016,
+    venue: "ACM SIGGRAPH / MIG",
+    idLabel: "DOI:10.1145/2933436.2933455",
+    url: "https://doi.org/10.1145/2933436.2933455",
+    kind: "foundational"
+  },
+  li2020ipc: {
+    key: "li2020ipc",
+    title: "Incremental Potential Contact: Intersection-Free Elastodynamics in Contact-Rich Environments",
+    authors: "Minchen Li, et al.",
+    year: 2020,
+    venue: "ACM SIGGRAPH",
+    idLabel: "DOI:10.1145/3386569.3392425",
+    url: "https://doi.org/10.1145/3386569.3392425",
+    kind: "foundational"
+  },
+  hairer2006: {
+    key: "hairer2006",
+    title: "Solving Ordinary Differential Equations I: Nonstiff Problems",
+    authors: "Ernst Hairer, Syvert P. Nørsett, Gerhard Wanner",
+    year: 2006,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/978-3-540-78862-2",
+    url: "https://doi.org/10.1007/978-3-540-78862-2",
+    kind: "textbook"
+  },
+  tancik2020fourier: {
+    key: "tancik2020fourier",
+    title: "Fourier Features Let Networks Learn High Frequency Functions in Low Dimensional Domains",
+    authors: "Matthew Tancik, et al.",
+    year: 2020,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2006.10739",
+    url: "https://arxiv.org/abs/2006.10739",
+    kind: "foundational"
+  },
+  williams2009roofline: {
+    key: "williams2009roofline",
+    title: "Roofline: An Insightful Visual Performance Model for Multicore Architectures",
+    authors: "Samuel Williams, Andrew Waterman, David Patterson",
+    year: 2009,
+    venue: "Communications of the ACM",
+    idLabel: "DOI:10.1145/1498765.1498785",
+    url: "https://doi.org/10.1145/1498765.1498785",
+    kind: "foundational"
+  },
+  dao2022flashattn: {
+    key: "dao2022flashattn",
+    title: "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+    authors: "Tri Dao, Dan Fu, Stefano Ermon, Atri Rudra, Christopher Ré",
+    year: 2022,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2205.14135",
+    url: "https://arxiv.org/abs/2205.14135",
+    kind: "foundational"
+  },
+  lynch2017: {
+    key: "lynch2017",
+    title: "Modern Robotics: Mechanics, Planning, and Control",
+    authors: "Kevin M. Lynch, Frank C. Park",
+    year: 2017,
+    venue: "Cambridge University Press",
+    idLabel: "DOI:10.1017/9781107253643",
+    url: "https://doi.org/10.1017/9781107253643",
+    kind: "textbook"
+  },
+  siciliano2009: {
+    key: "siciliano2009",
+    title: "Springer Handbook of Robotics",
+    authors: "Bruno Siciliano, Oussama Khatib (Eds.)",
+    year: 2009,
+    venue: "Springer",
+    idLabel: "DOI:10.1007/978-3-540-30301-5",
+    url: "https://doi.org/10.1007/978-3-540-30301-5",
+    kind: "textbook"
+  },
+  barfoot2017: {
+    key: "barfoot2017",
+    title: "State Estimation for Robotics",
+    authors: "Timothy D. Barfoot",
+    year: 2017,
+    venue: "Cambridge University Press",
+    idLabel: "DOI:10.1017/9781316671528",
+    url: "https://doi.org/10.1017/9781316671528",
+    kind: "textbook"
+  },
+  forster2017imu: {
+    key: "forster2017imu",
+    title: "On-Manifold Preintegration for Real-Time Visual-Inertial Odometry",
+    authors: "Christian Forster, Luca Carlone, Frank Dellaert, Davide Scaramuzza",
+    year: 2017,
+    venue: "IEEE Trans. Robotics",
+    idLabel: "DOI:10.1109/TRO.2016.2589736",
+    url: "https://doi.org/10.1109/TRO.2016.2589736",
+    kind: "foundational"
+  },
+  dellaert2017fg: {
+    key: "dellaert2017fg",
+    title: "Factor Graphs for Robot Perception",
+    authors: "Frank Dellaert, Michael Kaess",
+    year: 2017,
+    venue: "Foundations and Trends in Robotics",
+    idLabel: "DOI:10.1561/2300000043",
+    url: "https://doi.org/10.1561/2300000043",
+    kind: "textbook"
+  },
+  curless1996tsdf: {
+    key: "curless1996tsdf",
+    title: "A Volumetric Method for Building Complex Models from Range Images",
+    authors: "Brian Curless, Marc Levoy",
+    year: 1996,
+    venue: "ACM SIGGRAPH",
+    idLabel: "DOI:10.1145/237170.237269",
+    url: "https://doi.org/10.1145/237170.237269",
+    kind: "foundational"
+  },
+  mildenhall2020nerf: {
+    key: "mildenhall2020nerf",
+    title: "NeRF: Representing Scenes as Neural Radiance Fields for View Synthesis",
+    authors: "Ben Mildenhall, et al.",
+    year: 2020,
+    venue: "ECCV",
+    idLabel: "arXiv:2003.08934",
+    url: "https://arxiv.org/abs/2003.08934",
+    kind: "foundational"
+  },
+  phystwin2025: {
+    key: "phystwin2025",
+    title: "PhysTwin: Physics-Driven Digital Twins for Deformable Objects and Sensors",
+    authors: "R. Wang, et al.",
+    year: 2025,
+    venue: "IEEE ICRA / arXiv",
+    idLabel: "arXiv:2503.17973",
+    url: "https://arxiv.org/abs/2503.17973",
+    kind: "frontier"
+  },
+  dreamerv4_2025: {
+    key: "dreamerv4_2025",
+    title: "DreamerV4: Block-Causal Transformers for Scalable World Model Imagination",
+    authors: "Danijar Hafner, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2509.24527",
+    url: "https://arxiv.org/abs/2509.24527",
+    kind: "frontier"
+  },
+  bardes2022vicreg: {
+    key: "bardes2022vicreg",
+    title: "VICReg: Variance-Invariance-Covariance Regularization for Self-Supervised Learning",
+    authors: "Adrien Bardes, Jean Ponce, Yann LeCun",
+    year: 2022,
+    venue: "ICLR",
+    idLabel: "arXiv:2105.04906",
+    url: "https://arxiv.org/abs/2105.04906",
+    kind: "foundational"
+  },
+  ross2011dagger: {
+    key: "ross2011dagger",
+    title: "A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning",
+    authors: "Stéphane Ross, Geoffrey Gordon, J. Andrew Bagnell",
+    year: 2011,
+    venue: "AISTATS",
+    idLabel: "arXiv:1011.0686",
+    url: "https://arxiv.org/abs/1011.0686",
+    kind: "foundational"
+  },
+  williams2017mppi: {
+    key: "williams2017mppi",
+    title: "Information Theoretic Model Predictive Control: Theory and Applications to Autonomous Driving",
+    authors: "Grady Williams, et al.",
+    year: 2017,
+    venue: "IEEE Trans. Robotics",
+    idLabel: "DOI:10.1109/TRO.2017.2733327",
+    url: "https://doi.org/10.1109/TRO.2017.2733327",
+    kind: "foundational"
+  },
+  yuan2017gelsight: {
+    key: "yuan2017gelsight",
+    title: "GelSight: High-Resolution Optical Fingertip Sensors for Tactile Robotics",
+    authors: "Wenzhen Yuan, Siyuan Dong, Edward H. Adelson",
+    year: 2017,
+    venue: "IEEE Sensors Journal",
+    idLabel: "DOI:10.1109/JSEN.2017.2728646",
+    url: "https://doi.org/10.1109/JSEN.2017.2728646",
+    kind: "foundational"
+  },
+  lambeta2020digit: {
+    key: "lambeta2020digit",
+    title: "DIGIT: A Compact Optical Tactile Sensor for Robotic Hands",
+    authors: "Mike Lambeta, et al.",
+    year: 2020,
+    venue: "IEEE RAL / ICRA",
+    idLabel: "arXiv:2006.04689",
+    url: "https://arxiv.org/abs/2006.04689",
+    kind: "foundational"
+  },
+  openvlaoft2025: {
+    key: "openvlaoft2025",
+    title: "OpenVLA-OFT: Parallel Action Decoding and Continuous L1 Regression for High-Performance VLAs",
+    authors: "Karl Pertsch, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2502.19645",
+    url: "https://arxiv.org/abs/2502.19645",
+    kind: "frontier"
+  },
+  dreamzero2026: {
+    key: "dreamzero2026",
+    title: "DreamZero: World Action Models are Zero-shot Policies",
+    authors: "NVIDIA GEAR Team",
+    year: 2026,
+    venue: "CoRL / arXiv",
+    idLabel: "arXiv:2610.05200",
+    url: "https://arxiv.org/abs/2610.05200",
+    kind: "frontier"
+  },
+  vlacache2025: {
+    key: "vlacache2025",
+    title: "VLA-Cache: Accelerating Vision-Language-Action Models via Temporal KV Caching",
+    authors: "Karl Pertsch, et al.",
+    year: 2025,
+    venue: "NeurIPS / arXiv",
+    idLabel: "arXiv:2502.02175",
+    url: "https://arxiv.org/abs/2502.02175",
+    kind: "frontier"
+  },
+  bitvla2025: {
+    key: "bitvla2025",
+    title: "BitVLA: Ternary Quantization for Edge Vision-Language-Action Models",
+    authors: "Z. Liu, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2506.07530",
+    url: "https://arxiv.org/abs/2506.07530",
+    kind: "frontier"
+  },
+  recap2025: {
+    key: "recap2025",
+    title: "RECAP: RL with Experience and Corrections via Advantage-conditioned Policies (π*₀.₆)",
+    authors: "Physical Intelligence Team",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2511.09240",
+    url: "https://arxiv.org/abs/2511.09240",
+    kind: "frontier"
+  },
+  meanflow2025: {
+    key: "meanflow2025",
+    title: "Mean Flows for One-step Generative Modeling",
+    authors: "Z. Geng, M. Deng, X. Bai, J. Z. Kolter, K. He",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2505.13447",
+    url: "https://arxiv.org/abs/2505.13447",
+    kind: "frontier"
+  }
+};

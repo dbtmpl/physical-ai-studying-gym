@@ -1,0 +1,1110 @@
+import React from "react";
+import {
+  PALETTE,
+  clamp,
+  drawArrow,
+  drawBadge,
+  drawDashedLeader,
+  drawDragHandle,
+  drawPanelFrame,
+  drawPillLabel,
+  drawRoundedBox,
+  isHandleFocused
+} from "../../components/canvasPrimitives";
+import {
+  runSe2Ekf,
+  solvePoseGraphGn,
+  type EkfResult,
+  type Mat3,
+  type Pose2D,
+  type PoseGraphResult
+} from "../../sim/spatialSlamReps";
+import type {
+  DragHandle,
+  HudMetric,
+  LabDefinition,
+  LabInspectorProps,
+  LabParams,
+  SafeRect
+} from "../../types/lab";
+
+export interface Lab45Sim {
+  ekfStep: number;
+  outlierSpikeM: number;
+  lastParamOutlierSpikeM: number;
+  gnIter: number;
+  odomDriftRad: number;
+  lastParamOdomDriftRad: number;
+  cachedEkfKey: string;
+  cachedEkf: EkfResult;
+  cachedGraphKey: string;
+  cachedGraph: PoseGraphResult;
+}
+
+function syncSimFromParams(sim: Lab45Sim, params: LabParams) {
+  const pSpike = Number(params.outlierSpikeM ?? 2.6);
+  if (Math.abs(pSpike - sim.lastParamOutlierSpikeM) > 1e-4) {
+    sim.outlierSpikeM = pSpike;
+    sim.lastParamOutlierSpikeM = pSpike;
+  }
+  const pDrift = Number(params.odomDriftRad ?? 0.045);
+  if (Math.abs(pDrift - sim.lastParamOdomDriftRad) > 1e-4) {
+    sim.odomDriftRad = pDrift;
+    sim.lastParamOdomDriftRad = pDrift;
+  }
+}
+
+function getEkf(sim: Lab45Sim, params: LabParams): EkfResult {
+  syncSimFromParams(sim, params);
+  const enableNisGate = Boolean(params.enableNisGate ?? true);
+  const updateStride = Math.round(Number(params.updateStride ?? 2));
+  const spike = Number(sim.outlierSpikeM.toFixed(3));
+  const key = `${enableNisGate}|${updateStride}|${spike}`;
+  if (key !== sim.cachedEkfKey) {
+    sim.cachedEkf = runSe2Ekf({
+      numSteps: 42,
+      enableNisGate,
+      updateStride,
+      outlierStep: 20,
+      outlierSpikeM: spike
+    });
+    sim.cachedEkfKey = key;
+  }
+  return sim.cachedEkf;
+}
+
+function getGraph(sim: Lab45Sim, params: LabParams): PoseGraphResult {
+  syncSimFromParams(sim, params);
+  const enableLoopClosure = Boolean(params.enableLoopClosure ?? true);
+  const enableFalseLoopEdge = Boolean(params.enableFalseLoopEdge ?? false);
+  const useHuber = Boolean(params.useHuber ?? true);
+  const drift = Number(sim.odomDriftRad.toFixed(4));
+  const iter = clamp(Math.round(sim.gnIter), 0, 10);
+  const key = `${enableLoopClosure}|${enableFalseLoopEdge}|${useHuber}|${drift}|${iter}`;
+  if (key !== sim.cachedGraphKey) {
+    sim.cachedGraph = solvePoseGraphGn({
+      enableLoopClosure,
+      enableFalseLoopEdge,
+      useHuber,
+      odomDriftRad: drift,
+      iterations: iter
+    });
+    sim.cachedGraphKey = key;
+  }
+  return sim.cachedGraph;
+}
+
+function computeLayout(safe: SafeRect) {
+  const pad = 16;
+  const x = safe.x + pad;
+  const y = safe.y + pad;
+  const w = Math.max(240, safe.w - pad * 2);
+  const h = Math.max(200, safe.h - pad * 2);
+  return { x, y, w, h };
+}
+
+function cov2dEigenEllipse(P: Mat3): { rx: number; ry: number; ang: number } {
+  const a = P[0][0];
+  const b = 0.5 * (P[0][1] + P[1][0]);
+  const c = P[1][1];
+  const tr = a + c;
+  const diff = a - c;
+  const disc = Math.sqrt(diff * diff + 4 * b * b);
+  const l1 = Math.max(1e-6, 0.5 * (tr + disc));
+  const l2 = Math.max(1e-6, 0.5 * (tr - disc));
+  return {
+    rx: 2 * Math.sqrt(l1),
+    ry: 2 * Math.sqrt(l2),
+    ang: 0.5 * Math.atan2(2 * b, diff)
+  };
+}
+
+const Lab45Inspector: React.FC<LabInspectorProps<Lab45Sim>> = ({ sim, params }) => {
+  const mode = String(params.mode ?? "ekf");
+  if (mode === "ekf") {
+    const ekf = getEkf(sim, params);
+    const w = 280;
+    const h = 142;
+    const padL = 32;
+    const padR = 12;
+    const padT = 18;
+    const padB = 24;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const maxY = Math.max(10, Math.min(80, ekf.maxNis * 1.15));
+    const n = ekf.steps.length - 1;
+    const xOf = (k: number) => padL + (k / n) * plotW;
+    const yOf = (v: number) => padT + plotH - clamp(v / maxY, 0, 1) * plotH;
+    const chiY = yOf(ekf.chi2Threshold);
+    const curIdx = clamp(Math.round(sim.ekfStep), 0, n);
+
+    const bars = ekf.steps
+      .filter((s) => s.nis !== null)
+      .map((s) => {
+        const bx = xOf(s.step) - 2.2;
+        const by = yOf(s.nis!);
+        const bh = Math.max(1.5, padT + plotH - by);
+        const col = s.rejectedOutlier
+          ? PALETTE.red
+          : s.injectedOutlier
+          ? PALETTE.orange
+          : PALETTE.blue;
+        return React.createElement("rect", {
+          key: s.step,
+          x: bx,
+          y: by,
+          width: 4.4,
+          height: bh,
+          rx: 1,
+          fill: col
+        });
+      });
+
+    const curStep = ekf.steps[curIdx];
+    const psdOk = curStep.covMinEig > 0 && curStep.covAsym < 1e-12;
+
+    return React.createElement(
+      "div",
+      { className: "pe-inspector-body" },
+      React.createElement(
+        "svg",
+        { viewBox: `0 0 ${w} ${h}`, style: { width: "100%", height: "auto", display: "block" } },
+        React.createElement("rect", {
+          x: padL,
+          y: padT,
+          width: plotW,
+          height: plotH,
+          rx: 4,
+          fill: "#f8fafc",
+          stroke: PALETTE.line
+        }),
+        React.createElement("line", {
+          x1: padL,
+          y1: chiY,
+          x2: padL + plotW,
+          y2: chiY,
+          stroke: PALETTE.red,
+          strokeWidth: 1.4,
+          strokeDasharray: "4 3"
+        }),
+        ...bars,
+        React.createElement("line", {
+          x1: xOf(curIdx),
+          y1: padT,
+          x2: xOf(curIdx),
+          y2: padT + plotH,
+          stroke: PALETTE.ink,
+          strokeWidth: 1.1,
+          strokeDasharray: "2 2"
+        }),
+        React.createElement(
+          "text",
+          { x: padL - 4, y: padT + 7, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end" },
+          maxY.toFixed(0)
+        ),
+        React.createElement(
+          "text",
+          { x: padL - 4, y: chiY + 3, fontSize: 8, fill: PALETTE.red, textAnchor: "end", fontWeight: 600 },
+          "χ²"
+        ),
+        React.createElement(
+          "text",
+          { x: padL + 4, y: padT + 10, fontSize: 8, fill: PALETTE.ink, fontWeight: 600 },
+          "NIS νᵀ S⁻¹ ν vs χ²₀.₉₅ = 5.99"
+        )
+      ),
+      React.createElement(
+        "div",
+        {
+          style: {
+            marginTop: 8,
+            padding: "7px 10px",
+            borderRadius: 8,
+            background: psdOk ? "rgba(27,175,122,0.08)" : "rgba(227,73,72,0.08)",
+            border: `1px solid ${(psdOk ? PALETTE.green : PALETTE.red) + "44"}`,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            fontSize: 11
+          }
+        },
+        React.createElement(
+          "span",
+          { style: { fontWeight: 600, color: psdOk ? PALETTE.green : PALETTE.red } },
+          psdOk ? "JOSEPH P ≻ 0 VERIFIED" : "COV CHECK"
+        ),
+        React.createElement(
+          "span",
+          { style: { fontFamily: "ui-monospace, monospace", color: PALETTE.ink } },
+          `λₘᵢₙ=${curStep.covMinEig.toExponential(1)}`
+        )
+      )
+    );
+  }
+
+  // Factor Graph Mode Inspector: Live 16x16 Sparse Hessian Block Spy Plot
+  const graph = getGraph(sim, params);
+  const w = 280;
+  const h = 152;
+  const gridSize = 104;
+  const gx = 16;
+  const gy = 22;
+  const cell = gridSize / 16;
+  const cells: React.ReactElement[] = [];
+
+  let maxNorm = 1;
+  for (let i = 0; i < 16; i++) {
+    for (let j = 0; j < 16; j++) {
+      if (graph.hessianBlockNorms[i][j] > maxNorm) maxNorm = graph.hessianBlockNorms[i][j];
+    }
+  }
+
+  for (let i = 0; i < 16; i++) {
+    for (let j = 0; j < 16; j++) {
+      const val = graph.hessianBlockNorms[i][j];
+      if (val <= 1e-6) continue;
+      const isOffLoop = Math.abs(i - j) > 1;
+      const isFalseBlock = (i === 4 && j === 12) || (i === 12 && j === 4);
+      const alpha = clamp(0.25 + 0.75 * (Math.log10(1 + val) / Math.log10(1 + maxNorm)), 0.25, 1);
+      const fill = isFalseBlock
+        ? `rgba(227, 73, 72, ${alpha.toFixed(2)})`
+        : isOffLoop
+        ? `rgba(27, 175, 122, ${alpha.toFixed(2)})`
+        : `rgba(42, 120, 214, ${alpha.toFixed(2)})`;
+      cells.push(
+        React.createElement("rect", {
+          key: `${i}-${j}`,
+          x: gx + j * cell + 0.3,
+          y: gy + i * cell + 0.3,
+          width: cell - 0.6,
+          height: cell - 0.6,
+          fill
+        })
+      );
+    }
+  }
+
+  return React.createElement(
+    "div",
+    { className: "pe-inspector-body" },
+    React.createElement(
+      "svg",
+      { viewBox: `0 0 ${w} ${h}`, style: { width: "100%", height: "auto", display: "block" } },
+      React.createElement("rect", {
+        x: gx,
+        y: gy,
+        width: gridSize,
+        height: gridSize,
+        fill: "#f8fafc",
+        stroke: PALETTE.line
+      }),
+      ...cells,
+      React.createElement(
+        "text",
+        { x: gx, y: 14, fontSize: 9, fill: PALETTE.ink, fontWeight: 700 },
+        "48×48 Sparse Hessian H = JᵀWΩJ (16×16 blocks)"
+      ),
+      React.createElement(
+        "text",
+        { x: gx + gridSize + 12, y: gy + 16, fontSize: 9.5, fill: PALETTE.blue, fontWeight: 600 },
+        "■ Odometry tridiag"
+      ),
+      React.createElement(
+        "text",
+        { x: gx + gridSize + 12, y: gy + 34, fontSize: 9.5, fill: PALETTE.green, fontWeight: 600 },
+        "■ Loop (0, 15) corner"
+      ),
+      React.createElement(
+        "text",
+        { x: gx + gridSize + 12, y: gy + 52, fontSize: 9.5, fill: PALETTE.red, fontWeight: 600 },
+        "■ False alias (4, 12)"
+      ),
+      React.createElement(
+        "text",
+        { x: gx + gridSize + 12, y: gy + 74, fontSize: 9, fill: PALETTE.sub },
+        `ATE: ${graph.ateTrueM.toFixed(3)} m`
+      ),
+      React.createElement(
+        "text",
+        { x: gx + gridSize + 12, y: gy + 90, fontSize: 9, fill: PALETTE.sub },
+        `Gap: ${graph.loopGapM.toFixed(3)} m`
+      ),
+      React.createElement(
+        "text",
+        { x: gx + gridSize + 12, y: gy + 106, fontSize: 9, fill: PALETTE.sub },
+        `w_false: ${graph.falseEdgeWeight.toFixed(3)}`
+      )
+    )
+  );
+};
+
+export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
+  slug: "ekf-factor-graph-slam",
+  code: "4.5",
+  pillarId: "pillar4",
+  previewKind: "slam",
+  title: "EKF SLAM & Factor-Graph Bundle Adjustment",
+  shortTitle: "EKF & Factor-Graph SLAM",
+  subtitle: "Joseph-form SE(2) EKF with χ² NIS outlier gating vs 16-pose (48×48) sparse LDLᵀ Gauss-Newton with Huber IRLS.",
+  tags: ["Physics Theory", "Robotics", "Foundational"],
+  controlsSummary: "Switch between SE(2) EKF and 16-Pose Factor Graph; scrub step/iteration or outlier/drift handles and toggle NIS / Huber.",
+  landmarkPapers: ["dellaert2017fg", "forster2017imu", "barfoot2017"],
+  hasTransport: true,
+  defaultParams: {
+    mode: "graph",
+    enableNisGate: true,
+    outlierSpikeM: 2.6,
+    updateStride: 2,
+    enableLoopClosure: true,
+    enableFalseLoopEdge: false,
+    useHuber: true,
+    odomDriftRad: 0.045
+  },
+  controls: [
+    {
+      kind: "segment",
+      key: "mode",
+      label: "SLAM Backend",
+      options: [
+        { value: "ekf", label: "A: SE(2) EKF" },
+        { value: "graph", label: "B: 16-Pose Graph" }
+      ]
+    },
+    {
+      kind: "toggle",
+      key: "enableNisGate",
+      label: "EKF χ²₀.₉₅ NIS Outlier Gate",
+      onLabel: "Gate On",
+      offLabel: "Gate Off",
+      visibleWhen: (p) => String(p.mode ?? "graph") === "ekf"
+    },
+    {
+      kind: "slider",
+      key: "outlierSpikeM",
+      label: "EKF Outlier Range Spike",
+      min: 0.0,
+      max: 4.0,
+      step: 0.2,
+      unit: "m",
+      visibleWhen: (p) => String(p.mode ?? "graph") === "ekf"
+    },
+    {
+      kind: "toggle",
+      key: "enableLoopClosure",
+      label: "True Loop Closure (15 → 0)",
+      onLabel: "Closed",
+      offLabel: "Open Odom",
+      visibleWhen: (p) => String(p.mode ?? "graph") === "graph"
+    },
+    {
+      kind: "toggle",
+      key: "enableFalseLoopEdge",
+      label: "False Perceptual-Aliasing Edge (4 → 12)",
+      onLabel: "Injected",
+      offLabel: "Clean",
+      visibleWhen: (p) => String(p.mode ?? "graph") === "graph"
+    },
+    {
+      kind: "toggle",
+      key: "useHuber",
+      label: "Factor-Graph Robust Kernel",
+      onLabel: "Huber IRLS",
+      offLabel: "Naive L₂",
+      visibleWhen: (p) => String(p.mode ?? "graph") === "graph"
+    },
+    {
+      kind: "slider",
+      key: "odomDriftRad",
+      label: "Odometry Yaw Drift",
+      min: 0.0,
+      max: 0.08,
+      step: 0.005,
+      unit: "rad",
+      visibleWhen: (p) => String(p.mode ?? "graph") === "graph"
+    }
+  ],
+  presets: [
+    {
+      id: "graph-loop-closure",
+      label: "16-Pose Loop Closure",
+      description: "True loop edge 15→0 closes 2m+ odometry drift via 48×48 sparse Gauss-Newton.",
+      params: {
+        mode: "graph",
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.05
+      }
+    },
+    {
+      id: "graph-false-loop-huber",
+      label: "False Edge: Huber vs L₂",
+      description: "Perceptual aliasing edge 4→12 is down-weighted by Huber IRLS; toggle Huber off to watch L₂ collapse.",
+      params: {
+        mode: "graph",
+        enableLoopClosure: true,
+        enableFalseLoopEdge: true,
+        useHuber: true,
+        odomDriftRad: 0.045
+      }
+    },
+    {
+      id: "ekf-nis-rejection",
+      label: "EKF NIS χ² Outlier Gate",
+      description: "A +2.8m sensor glitch at step 20 spikes NIS > 5.99 and is cleanly rejected while Joseph P stays PSD.",
+      params: {
+        mode: "ekf",
+        enableNisGate: true,
+        outlierSpikeM: 2.8,
+        updateStride: 2
+      }
+    }
+  ],
+  introPages: [
+    {
+      id: "intro-hook",
+      kicker: "State Estimation & SLAM",
+      title: "How Robots Map Buildings Without Losing Track of Reality",
+      body: "When a mobile platform patrols a long corridor, tiny wheel-slip errors gradually bend its estimated trajectory out of shape. To build consistent spatial maps, localization pipelines either filter range-bearing measurements step by step or solve a global factor graph that snaps the entire path together upon revisiting a familiar corner.",
+      callout: "Watch iterative optimization bend a drifting orange wheel-odometry loop into alignment with the dashed true corridor.",
+      presetPatch: {
+        mode: "graph",
+        enableNisGate: true,
+        outlierSpikeM: 2.6,
+        updateStride: 2,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.05
+      },
+      focusHandles: [],
+      hudIndices: [2],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.38, ny: 0.48 }
+    },
+    {
+      id: "intro-visual-guide",
+      kicker: "Visual Guide",
+      title: "Trajectory Loops, Landmark Ellipses, and Sparse Maps",
+      body: "In Factor Graph mode, the orange dashed curve shows raw wheel drift, the green path shows the optimized 16-pose map, and the grid on the right reveals which poses share constraints. Switching to EKF mode shows the robot driving past blue diamond landmarks with green uncertainty ellipses that swell between sightings and shrink on valid pings.",
+      callout: "Bright red spikes or edges flag sensor glitches and false lookalike corners before they corrupt the map.",
+      presetPatch: {
+        mode: "ekf",
+        enableNisGate: true,
+        outlierSpikeM: 2.6,
+        updateStride: 2,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.045
+      },
+      focusHandles: [],
+      hudIndices: [1],
+      autoPlay: true,
+      camera: { scale: 1.10, nx: 0.50, ny: 0.46 }
+    }
+  ],
+  steps: [
+    {
+      id: "ekf-joseph-nis",
+      title: "SE(2) EKF & Joseph Covariance Breathing",
+      body: "We begin our estimation arc with sequential filtering via an SE(2) Extended Kalman Filter. Between blue diamond landmarks, wheel noise swells the green 2-sigma ellipses until a range-bearing ping snaps them tight again. Scrub k past 36 to verify the symmetric Joseph-form update keeps every covariance strictly positive-definite.",
+      tryPrompt: "Scrub the **k** handle along the bottom rail past `k ≥ 36` to watch covariance ellipses grow and shrink across the loop.",
+      presetPatch: {
+        mode: "ekf",
+        enableNisGate: true,
+        outlierSpikeM: 0.0,
+        updateStride: 2,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.045
+      },
+      visibleControls: ["outlierSpikeM", "enableNisGate"],
+      visibleLayers: ["ekf"],
+      canvasStage: "ekf-cov",
+      focusHandles: ["ekfStep"],
+      hudIndices: [0, 1, 4],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
+      goal: {
+        prompt: "Scrub EKF step `k` past `k ≥ 36` while keeping `min λ(P) > 0` across every landmark update.",
+        check: (sim, params) => {
+          const ekf = getEkf(sim, params);
+          const idx = clamp(Math.round(sim.ekfStep), 0, ekf.steps.length - 1);
+          return idx >= 36 && ekf.steps[idx].covMinEig > 0;
+        },
+        progressText: (sim, params) => {
+          const ekf = getEkf(sim, params);
+          const idx = clamp(Math.round(sim.ekfStep), 0, ekf.steps.length - 1);
+          return `Step k=${idx}/36 · min λ(P)=${ekf.steps[idx].covMinEig.toExponential(1)}`;
+        }
+      },
+      takeaway: "Joseph-form covariance updates shrink uncertainty at every landmark ping while guaranteeing symmetric positive-definite matrices.",
+      whyExplanation:
+        "Scrubbing across the trajectory showed how uncertainty swells during blind dead reckoning and snaps smaller whenever a landmark measurement arrives. Using the symmetric Joseph-form update guarantees the covariance matrix never loses positive-definiteness from rounding errors across thousands of fast updates.",
+      formalization: {
+        label: "Formalize: Joseph-Form SE(2) EKF Update",
+        formula: "P_{k|k-1} = F P F^\\top + Q, \\qquad P^+ = (I - K H) P (I - K H)^\\top + K R K^\\top \\succ 0",
+        note: "Adding the quadratic $K R K^\\top \\succeq 0$ term guarantees symmetry and positive-definiteness under finite precision [@barfoot2017].",
+        citations: ["barfoot2017"]
+      }
+    },
+    {
+      id: "ekf-nis-gate",
+      title: "χ² NIS Gate Rejects a +2.8 m Glitch",
+      body: "Sequential filters stay reliable only while measurements match expected sensor noise. At step 20, a +2.8 m range glitch hits the sensor and yanks the green path off course when left unchecked. Enable the chi-squared Normalized Innovation Squared gate, which scales residuals by predicted uncertainty to block impossible spikes.",
+      tryPrompt: "Toggle **EKF χ²₀.₉₅ NIS Outlier Gate** to **Gate On** to reject the step-20 spike and snap the path back.",
+      presetPatch: {
+        mode: "ekf",
+        enableNisGate: false,
+        outlierSpikeM: 2.8,
+        updateStride: 2,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.045
+      },
+      visibleControls: ["enableNisGate", "outlierSpikeM"],
+      visibleLayers: ["ekf"],
+      canvasStage: "ekf-nis",
+      focusHandles: ["ekfStep", "outlierSpike"],
+      hudIndices: [1, 2, 3],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
+      goal: {
+        prompt: "Enable the χ²₀.₉₅ NIS Outlier Gate so the `+2.8 m` glitch is rejected (`Gated ≥ 1`) and Pos RMSE drops below `0.20 m`.",
+        check: (sim, params) => {
+          const ekf = getEkf(sim, params);
+          return Boolean(params.enableNisGate) && ekf.rejectedCount >= 1 && ekf.rmsePosM < 0.2;
+        },
+        progressText: (sim, params) => {
+          const ekf = getEkf(sim, params);
+          return `Gate ${params.enableNisGate ? "ON" : "OFF"} · Gated=${ekf.rejectedCount} · RMSE=${ekf.rmsePosM.toFixed(3)} m`;
+        }
+      },
+      microCheck: {
+        question: "Why does scaling the innovation $\\boldsymbol{\\nu}$ by $S^{-1}$ detect the `+2.8 m` sensor glitch reliably?",
+        options: [
+          "Normalized Innovation Squared $\\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu}$ measures error in units of predicted uncertainty, flagging spikes above $\\chi^2_{2, 0.95} = 5.99$",
+          "Multiplying by $S^{-1}$ sets the Kalman gain $K$ to the identity matrix",
+          "It deletes all wheel odometry readings before step 20"
+        ],
+        correctIndex: 0,
+        hint: "Compare a 2.8 m innovation against the predicted landmark covariance $S = H P H^\\top + R$.",
+        explanation: "Under Gaussian inliers, $\\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\sim \\chi^2_2$, so rejecting measurements with $\\gamma > 5.99$ blocks outliers before state updates [@barfoot2017]."
+      },
+      takeaway: "Normalized Innovation Squared gates reject corrupt measurements exceeding the 95% chi-squared threshold before updating state.",
+      whyExplanation:
+        "Enabling the chi-squared outlier gate caught the sudden 2.8-meter range glitch because its error was far larger than the filter's predicted uncertainty. Rejecting impossible measurements before updating keeps a single faulty sensor ping from dragging the robot off course.",
+      formalization: {
+        label: "Formalize: χ² Mahalanobis NIS Test",
+        formula: "\\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\le \\chi^2_{2, 0.95} = 5.99, \\qquad S = H P H^\\top + R",
+        note: "Measurements failing the $95\\%$ confidence ellipsoid are skipped so only prediction advances the state [@barfoot2017].",
+        citations: ["barfoot2017"]
+      }
+    },
+    {
+      id: "factor-graph-gn",
+      title: "16-Pose Corridor Loop Closure & 48×48 Sparse H",
+      body: "Instead of marginalizing past poses into one EKF state, a factor graph optimizes all 16 corridor poses jointly as constraints. While the path stays open, wheel drift bends the trajectory and the 48×48 Hessian spy plot on the right remains purely tridiagonal. Close the true loop edge from pose 15 back to 0 to add green corner blocks and pull the whole loop into alignment.",
+      tryPrompt: "Toggle **True Loop Closure (15 → 0)** to **Closed** and watch the green `(0, 15)` corner blocks snap the loop shut.",
+      presetPatch: {
+        mode: "graph",
+        enableNisGate: true,
+        outlierSpikeM: 2.6,
+        updateStride: 2,
+        enableLoopClosure: false,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.05
+      },
+      visibleControls: ["enableLoopClosure", "odomDriftRad"],
+      visibleLayers: ["graph", "spy"],
+      canvasStage: "graph-loop",
+      focusHandles: ["gnIter", "odomDrift"],
+      hudIndices: [1, 2, 3],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      goal: {
+        prompt: "Close the true loop (`15 → 0`) so the corridor Loop Gap shrinks below `0.08 m`.",
+        check: (sim, params) => {
+          const g = getGraph(sim, params);
+          return Boolean(params.enableLoopClosure) && g.loopGapM < 0.08;
+        },
+        progressText: (sim, params) => {
+          const g = getGraph(sim, params);
+          return `Loop ${params.enableLoopClosure ? "Closed" : "Open"} · Gap=${g.loopGapM.toFixed(3)} m (target < 0.08 m)`;
+        }
+      },
+      takeaway: "Loop closure adds sparse (0, 15) corner blocks to the 48×48 Hessian and removes accumulated corridor drift.",
+      whyExplanation:
+        "Closing the loop added corner constraint blocks to the sparse Hessian matrix, allowing Gauss-Newton to distribute accumulated corridor drift evenly across all 16 poses at once. Because most poses only connect to nearby steps, sparse factorization solves the full global map in real time.",
+      formalization: {
+        label: "Formalize: 48×48 Sparse LDLᵀ Normal Equations",
+        formula: "(J^\\top W \\Omega J + \\lambda I)\\,\\delta\\mathbf{x} = -J^\\top W \\Omega \\mathbf{e}, \\qquad \\mathbf{x} \\leftarrow \\mathbf{x} \\oplus \\delta\\mathbf{x}",
+        note: "Odometry chains give $O(N)$ tridiagonal blocks while loop closures add off-diagonal fill-in solved via exact $LDL^\\top$ [@dellaert2017fg; @forster2017imu].",
+        citations: ["dellaert2017fg", "forster2017imu"]
+      }
+    },
+    {
+      id: "perceptual-aliasing",
+      title: "Perceptual Aliasing vs Huber IRLS Recovery",
+      body: "Global optimization enables loop closure, yet one misidentified corridor can wreck the map under standard L2 least squares. Notice how the red dashed false edge between lookalike corners 4 and 12 warps valid odometry as squared error grows unboundedly. Switch to the Huber IRLS kernel to down-weight that outlier edge and restore the map.",
+      tryPrompt: "Switch **Factor-Graph Robust Kernel** from **Naive L₂** to **Huber IRLS** and watch `False Weight` drop near zero.",
+      presetPatch: {
+        mode: "graph",
+        enableNisGate: true,
+        outlierSpikeM: 2.6,
+        updateStride: 2,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: true,
+        useHuber: false,
+        odomDriftRad: 0.045
+      },
+      visibleControls: ["useHuber", "enableFalseLoopEdge"],
+      visibleLayers: ["graph", "spy"],
+      canvasStage: "graph-huber",
+      focusHandles: ["gnIter"],
+      hudIndices: [1, 2, 4],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      goal: {
+        prompt: "Enable **Huber IRLS** so the false alias edge weight drops below `0.20` and ATE recovers under `0.25 m`.",
+        check: (sim, params) => {
+          const g = getGraph(sim, params);
+          return Boolean(params.enableFalseLoopEdge) && Boolean(params.useHuber) && g.falseEdgeWeight < 0.2 && g.ateTrueM < 0.25;
+        },
+        progressText: (sim, params) => {
+          const g = getGraph(sim, params);
+          return `${params.useHuber ? "Huber IRLS" : "Naive L₂"} · w_false=${g.falseEdgeWeight.toFixed(3)} · ATE=${g.ateTrueM.toFixed(3)} m`;
+        }
+      },
+      microCheck: {
+        question: "Why does naive $L_2$ Gauss-Newton fail catastrophically when a false loop-closure edge is added to a pose graph?",
+        options: [
+          "L₂ makes the Hessian matrix skew-symmetric",
+          "The quadratic residual gradient grows linearly without bound, warping valid odometry edges to satisfy the outlier",
+          "Joseph covariance update cannot handle 48×48 matrices",
+          "Huber loss increases the number of poses from 16 to 48"
+        ],
+        correctIndex: 1,
+        hint: "Compare the derivative of $\\frac{1}{2}r^2$ versus a bounded-slope Huber penalty when residual $r$ is huge.",
+        explanation: "Under $L_2$, an outlier residual $\\mathbf{e}$ exerts a force proportional to $\\Omega\\mathbf{e}$, dominating local odometry constraints. Robust M-estimators (Huber IRLS) attenuate the outlier weight $w(r)$ [@dellaert2017fg]."
+      },
+      takeaway: "Huber IRLS automatically down-weights discordant loop edges, rescuing the map from perceptual aliasing.",
+      whyExplanation:
+        "Switching from naive squared error to the Huber robust kernel prevented a single mismatched hallway corner from tearing the whole map apart. Robust estimators automatically down-weight conflicting loop closures, protecting autonomous robots from perceptual aliasing in repetitive buildings.",
+      formalization: {
+        label: "Formalize: Huber M-Estimator IRLS Weights",
+        formula: "w(r) = \\begin{cases} 1, & r \\le \\delta \\\\ \\frac{\\delta}{r}\\min\\!\\left(1, \\frac{2.5\\delta}{r}\\right), & r > \\delta \\end{cases}",
+        note: "Iteratively reweighted least squares drives $w(r) \\ll 1$ on false alias edges while preserving unit weight on valid odometry [@dellaert2017fg; @barfoot2017].",
+        citations: ["dellaert2017fg", "barfoot2017"]
+      }
+    }
+  ],
+  diveDeeper: [
+    {
+      id: "dd-joseph-nis",
+      title: "Joseph-Form Covariance & χ² Mahalanobis Gating",
+      category: "theory",
+      markdown: "Direct subtraction $P^+ = (I - KH)P$ can lose symmetry or positive-definiteness under finite precision. The Joseph form adds the symmetric $KRK^\\top \\succeq 0$ term and guarantees $P^+ \\succ 0$ [@barfoot2017]. Meanwhile, $\\gamma = \\boldsymbol{\\nu}^\\top (HPH^\\top + R)^{-1}\\boldsymbol{\\nu} \\sim \\chi^2_m$ under Gaussian inliers.",
+      formula: "P^+ = (I - KH)P(I - KH)^\\top + K R K^\\top, \\qquad \\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\le \\chi^2_{m, 0.95}",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-pose-graph-gn",
+      title: "SE(2) Factor-Graph Gauss-Newton & Sparse Hessian",
+      category: "architecture",
+      markdown: "Each relative pose constraint $(i \\to j)$ defines residual $\\mathbf{e}_{ij} = (T_i^{-1} T_j) \\ominus \\mathbf{z}_{ij}$ with $3\\times 3$ analytical Jacobians $A_{ij}, B_{ij}$ contributing $A_{ij}^\\top \\Omega_{ij} A_{ij}$, $A_{ij}^\\top \\Omega_{ij} B_{ij}$, and $B_{ij}^\\top \\Omega_{ij} B_{ij}$ blocks to the $48\\times 48$ Hessian [@dellaert2017fg; @forster2017imu].",
+      formula: "(J^\\top W \\Omega J + \\lambda I)\\,\\delta\\mathbf{x} = -J^\\top W \\Omega \\mathbf{e}, \\qquad \\mathbf{x} \\leftarrow \\mathbf{x} \\oplus \\delta\\mathbf{x}",
+      citations: ["dellaert2017fg", "forster2017imu"]
+    },
+    {
+      id: "dd-huber-irls",
+      title: "Iteratively Reweighted Least Squares (Huber M-Estimator)",
+      category: "systems",
+      markdown: "Replacing $\\tfrac{1}{2} r^2$ with a robust kernel $\\rho(r)$ turns each Gauss-Newton step into weighted least squares with diagonal factor weight $w_k = \\rho'(r_k)/r_k$ updated from the previous residual [@dellaert2017fg]. False loop closures automatically drop to $w \\ll 1$.",
+      formula: "w(r) = \\begin{cases} 1, & r \\le \\delta \\\\ \\frac{\\delta}{r}\\min\\!\\left(1, \\frac{2.5\\delta}{r}\\right), & r > \\delta \\end{cases}",
+      citations: ["dellaert2017fg", "barfoot2017"]
+    }
+  ],
+  initSim: (params): Lab45Sim => {
+    const spike = Number(params.outlierSpikeM ?? 2.6);
+    const drift = Number(params.odomDriftRad ?? 0.045);
+    const startEkfStep = String(params.mode ?? "graph") === "ekf" && spike === 0 ? 8 : 24;
+    return {
+      ekfStep: startEkfStep,
+      outlierSpikeM: spike,
+      lastParamOutlierSpikeM: spike,
+      gnIter: 8,
+      odomDriftRad: drift,
+      lastParamOdomDriftRad: drift,
+      cachedEkfKey: "",
+      cachedEkf: runSe2Ekf({ numSteps: 42, outlierSpikeM: spike }),
+      cachedGraphKey: "",
+      cachedGraph: solvePoseGraphGn({ odomDriftRad: drift, iterations: 8 })
+    };
+  },
+  resetSim: (sim, params) => {
+    const spike = Number(params.outlierSpikeM ?? 2.6);
+    sim.ekfStep = String(params.mode ?? "graph") === "ekf" && spike === 0 ? 8 : 24;
+    sim.gnIter = 8;
+    sim.outlierSpikeM = spike;
+    sim.lastParamOutlierSpikeM = sim.outlierSpikeM;
+    sim.odomDriftRad = Number(params.odomDriftRad ?? 0.045);
+    sim.lastParamOdomDriftRad = sim.odomDriftRad;
+  },
+  stepSim: (sim, dt, params) => {
+    syncSimFromParams(sim, params);
+    if (dt <= 0) return;
+    const mode = String(params.mode ?? "graph");
+    if (mode === "ekf") {
+      sim.ekfStep += dt * 7.5;
+      if (sim.ekfStep > 41) sim.ekfStep = 0;
+    } else {
+      sim.gnIter += dt * 2.2;
+      if (sim.gnIter > 10) sim.gnIter = 0;
+    }
+  },
+  getHud: (sim, params): HudMetric[] => {
+    const mode = String(params.mode ?? "graph");
+    if (mode === "ekf") {
+      const ekf = getEkf(sim, params);
+      const idx = clamp(Math.round(sim.ekfStep), 0, ekf.steps.length - 1);
+      const cur = ekf.steps[idx];
+      return [
+        { label: "Mode", value: "SE(2) EKF", tone: "blue" },
+        { label: "Pos RMSE", value: ekf.rmsePosM.toFixed(3), unit: "m", tone: ekf.rmsePosM < 0.2 ? "green" : "red" },
+        { label: "NIS γ", value: cur.nis !== null ? cur.nis.toFixed(2) : "N/A", tone: cur.rejectedOutlier ? "red" : "purple" },
+        { label: "Outliers Gated", value: String(ekf.rejectedCount), tone: ekf.rejectedCount > 0 ? "green" : "amber" },
+        { label: "min λ(P)", value: cur.covMinEig.toExponential(1), tone: "green" }
+      ];
+    }
+    const graph = getGraph(sim, params);
+    return [
+      { label: "Mode", value: "48×48 GN", tone: "purple" },
+      { label: "ATE vs True", value: graph.ateTrueM.toFixed(3), unit: "m", tone: graph.ateTrueM < 0.22 ? "green" : "red" },
+      { label: "Loop Gap", value: graph.loopGapM.toFixed(3), unit: "m", tone: graph.loopGapM < 0.15 ? "green" : "orange" },
+      { label: "GN Iter", value: `${Math.round(sim.gnIter)}/10`, tone: "blue" },
+      { label: "False Weight", value: graph.falseEdgeWeight.toFixed(3), tone: graph.falseEdgeWeight < 0.2 ? "green" : "red" }
+    ];
+  },
+  getHandles: (safe, state): DragHandle[] => {
+    const mode = String(state.params.mode ?? "graph");
+    const area = computeLayout(safe);
+    const barX = area.x + 24;
+    const barW = Math.max(64, (area.w - 64) * 0.5);
+    const bar2X = area.x + area.w - barW - 24;
+    const barY = area.y + area.h - 28;
+    const out: DragHandle[] = [];
+
+    if (mode === "ekf") {
+      if (isHandleFocused(state, "ekfStep")) {
+        const stepFrac = clamp(state.sim.ekfStep, 0, 41) / 41;
+        out.push({ id: "ekfStep", x: barX + stepFrac * barW, y: barY, radius: 8, label: `k=${Math.round(state.sim.ekfStep)}` });
+      }
+      if (isHandleFocused(state, "outlierSpike")) {
+        const spikeFrac = clamp(state.sim.outlierSpikeM, 0, 4.0) / 4.0;
+        out.push({ id: "outlierSpike", x: bar2X + spikeFrac * barW, y: barY, radius: 8, label: `Spike=${state.sim.outlierSpikeM.toFixed(1)}m` });
+      }
+      return out;
+    }
+
+    if (isHandleFocused(state, "gnIter")) {
+      const iterFrac = clamp(state.sim.gnIter, 0, 10) / 10;
+      out.push({ id: "gnIter", x: barX + iterFrac * barW, y: barY, radius: 8, label: `GN k=${Math.round(state.sim.gnIter)}` });
+    }
+    if (isHandleFocused(state, "odomDrift")) {
+      const driftFrac = clamp(state.sim.odomDriftRad, 0, 0.08) / 0.08;
+      out.push({ id: "odomDrift", x: bar2X + driftFrac * barW, y: barY, radius: 8, label: `Drift=${state.sim.odomDriftRad.toFixed(3)}` });
+    }
+    return out;
+  },
+  onDrag: (handleId, ctx, sim) => {
+    const area = computeLayout(ctx.safe);
+    const barX = area.x + 24;
+    const barW = Math.max(64, (area.w - 64) * 0.5);
+    const bar2X = area.x + area.w - barW - 24;
+
+    if (handleId === "ekfStep") {
+      sim.ekfStep = Math.round(clamp((ctx.x - barX) / barW, 0, 1) * 41);
+    } else if (handleId === "outlierSpike") {
+      sim.outlierSpikeM = Number((clamp((ctx.x - bar2X) / barW, 0, 1) * 4.0).toFixed(1));
+    } else if (handleId === "gnIter") {
+      sim.gnIter = Math.round(clamp((ctx.x - barX) / barW, 0, 1) * 10);
+    } else if (handleId === "odomDrift") {
+      sim.odomDriftRad = Number((clamp((ctx.x - bar2X) / barW, 0, 1) * 0.08).toFixed(3));
+    }
+  },
+  draw: (ctx, safe, state) => {
+    const mode = String(state.params.mode ?? "graph");
+    const area = computeLayout(safe);
+    const inner = drawPanelFrame(
+      ctx,
+      area.x,
+      area.y,
+      area.w,
+      area.h,
+      mode === "ekf"
+        ? "Mode A: SE(2) EKF · Joseph Covariance & NIS Gate"
+        : "Mode B: 16-Pose Corridor Factor Graph (48×48 Sparse LDLᵀ)",
+      mode === "ekf"
+        ? "P+ = (I−KH)P(I−KH)ᵀ + KRKᵀ · χ²₀.₉₅ = 5.99"
+        : "H δx = −b · Huber IRLS vs L₂",
+      mode === "ekf" ? PALETTE.blue : PALETTE.purple
+    );
+
+    const mapH = Math.max(120, inner.h - 46);
+
+    if (mode === "ekf") {
+      const ekf = getEkf(state.sim, state.params);
+      const curIdx = clamp(Math.round(state.sim.ekfStep), 0, ekf.steps.length - 1);
+      const cur = ekf.steps[curIdx];
+
+      // Compute bounds
+      let minX = -1,
+        maxX = 6,
+        minY = -2.2,
+        maxY = 3.6;
+      for (const s of ekf.steps) {
+        minX = Math.min(minX, s.truePose.x - 0.8, s.odomPose.x - 0.8, s.estPose.x - 0.8);
+        maxX = Math.max(maxX, s.truePose.x + 0.8, s.odomPose.x + 0.8, s.estPose.x + 0.8);
+        minY = Math.min(minY, s.truePose.y - 0.8, s.odomPose.y - 0.8, s.estPose.y - 0.8);
+        maxY = Math.max(maxY, s.truePose.y + 0.8, s.odomPose.y + 0.8, s.estPose.y + 0.8);
+      }
+      const scale = Math.min((inner.w - 24) / (maxX - minX), (mapH - 16) / (maxY - minY));
+      const ox = inner.cx - 0.5 * (minX + maxX) * scale;
+      const oy = inner.y + mapH * 0.5 + 0.5 * (minY + maxY) * scale;
+      const toPx = (wx: number, wy: number): [number, number] => [ox + wx * scale, oy - wy * scale];
+
+      drawRoundedBox(ctx, inner.x + 4, inner.y + 4, inner.w - 8, mapH - 8, 8, {
+        fill: "#fcfdff",
+        stroke: PALETTE.line
+      });
+
+      const drawPath = (pts: Pose2D[], color: string, lw: number, dash?: number[]) => {
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const [px, py] = toPx(p.x, p.y);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        if (dash) ctx.setLineDash(dash);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      drawPath(ekf.steps.slice(0, curIdx + 1).map((s) => s.truePose), PALETTE.mute, 1.8, [5, 4]);
+      drawPath(ekf.steps.slice(0, curIdx + 1).map((s) => s.odomPose), PALETTE.orange, 1.7, [3, 3]);
+      drawPath(ekf.steps.slice(0, curIdx + 1).map((s) => s.estPose), PALETTE.green, 2.5);
+
+      // Draw 2-sigma ellipses
+      for (let i = 0; i <= curIdx; i += 4) {
+        const s = ekf.steps[i];
+        const [ex, ey] = toPx(s.estPose.x, s.estPose.y);
+        const ell = cov2dEigenEllipse(s.P);
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, clamp(ell.rx * scale, 2, 48), clamp(ell.ry * scale, 2, 48), -ell.ang, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(27, 175, 122, 0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(27, 175, 122, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Landmarks
+      for (const lm of ekf.landmarks) {
+        const [lx, ly] = toPx(lm.x, lm.y);
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = lm.id === cur.landmarkId ? PALETTE.blue : "#ffffff";
+        ctx.strokeStyle = PALETTE.blue;
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.strokeRect(-5, -5, 10, 10);
+        ctx.restore();
+        drawPillLabel(ctx, lm.id, lx, ly - 14, { color: PALETTE.blue });
+      }
+
+      // Measurement ray
+      if (cur.landmarkId) {
+        const lm = ekf.landmarks.find((l) => l.id === cur.landmarkId);
+        if (lm) {
+          const [ex, ey] = toPx(cur.estPose.x, cur.estPose.y);
+          const [lx, ly] = toPx(lm.x, lm.y);
+          drawDashedLeader(ctx, ex, ey, lx, ly, cur.rejectedOutlier ? PALETTE.red : PALETTE.blue);
+        }
+      }
+
+      drawBadge(
+        ctx,
+        cur.rejectedOutlier
+          ? `STEP ${cur.step}: OUTLIER REJECTED (NIS=${cur.nis?.toFixed(1)})`
+          : cur.injectedOutlier
+          ? `STEP ${cur.step}: OUTLIER ABSORBED (NO GATE)`
+          : `RMSE=${ekf.rmsePosM.toFixed(3)}m · Gated=${ekf.rejectedCount}`,
+        inner.cx,
+        inner.y + 18,
+        cur.rejectedOutlier || cur.injectedOutlier ? PALETTE.red : PALETTE.green
+      );
+    } else {
+      // Mode B: 16-Pose Corridor + Inline Hessian Spy Panel
+      const graph = getGraph(state.sim, state.params);
+      const mapW = Math.floor((inner.w - 16) * 0.65);
+      const spyX = inner.x + mapW + 12;
+      const spyW = inner.w - mapW - 16;
+
+      drawRoundedBox(ctx, inner.x + 4, inner.y + 4, mapW, mapH - 8, 8, {
+        fill: "#fcfdff",
+        stroke: PALETTE.line
+      });
+
+      const scale = Math.min((mapW - 44) / 8.5, (mapH - 44) / 6.2);
+      const ox = inner.x + 4 + mapW * 0.5 - 3.0 * scale;
+      const oy = inner.y + 4 + (mapH - 8) * 0.5 + 2.0 * scale;
+      const toPx = (wx: number, wy: number): [number, number] => [ox + wx * scale, oy - wy * scale];
+
+      const drawChain = (poses: Pose2D[], color: string, lw: number, dash?: number[]) => {
+        ctx.save();
+        ctx.beginPath();
+        poses.forEach((p, idx) => {
+          const [px, py] = toPx(p.x, p.y);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        if (dash) ctx.setLineDash(dash);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      drawChain(graph.truePoses, PALETTE.mute, 1.6, [5, 4]);
+      drawChain(graph.odomPoses, PALETTE.orange, 1.8, [3, 3]);
+      drawChain(graph.estPoses, graph.ateTrueM < 0.25 ? PALETTE.green : PALETTE.red, 2.5);
+
+      // Draw edges (loop 15->0, false 4->12)
+      for (const edge of graph.edges) {
+        if (edge.kind === "odom") continue;
+        const [x1, y1] = toPx(graph.estPoses[edge.from].x, graph.estPoses[edge.from].y);
+        const [x2, y2] = toPx(graph.estPoses[edge.to].x, graph.estPoses[edge.to].y);
+        drawArrow(ctx, x1, y1, x2, y2, {
+          color: edge.kind === "loop" ? PALETTE.green : PALETTE.red,
+          lineWidth: edge.kind === "loop" ? 2.2 : 1.8,
+          dash: edge.kind === "false" ? [4, 3] : undefined
+        });
+      }
+
+      // Draw pose nodes
+      graph.estPoses.forEach((p, idx) => {
+        const [px, py] = toPx(p.x, p.y);
+        ctx.save();
+        ctx.fillStyle = idx === 0 || idx === 15 ? PALETTE.blue : PALETTE.white;
+        ctx.strokeStyle = idx === 4 || idx === 12 ? PALETTE.purple : PALETTE.ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      drawBadge(
+        ctx,
+        `ATE=${graph.ateTrueM.toFixed(3)}m · Gap=${graph.loopGapM.toFixed(3)}m`,
+        inner.x + 4 + mapW * 0.5,
+        inner.y + 18,
+        graph.ateTrueM < 0.25 ? PALETTE.green : PALETTE.red
+      );
+
+      // Inline Sparse Hessian Block Spy Plot on right
+      drawRoundedBox(ctx, spyX, inner.y + 4, spyW, mapH - 8, 8, {
+        fill: "#ffffff",
+        stroke: PALETTE.line
+      });
+      const spyBox = Math.min(spyW - 24, mapH - 54);
+      const bx0 = spyX + (spyW - spyBox) * 0.5;
+      const by0 = inner.y + 34;
+      const cell = spyBox / 16;
+
+      let maxNorm = 1;
+      for (let i = 0; i < 16; i++) {
+        for (let j = 0; j < 16; j++) {
+          if (graph.hessianBlockNorms[i][j] > maxNorm) maxNorm = graph.hessianBlockNorms[i][j];
+        }
+      }
+      for (let i = 0; i < 16; i++) {
+        for (let j = 0; j < 16; j++) {
+          const val = graph.hessianBlockNorms[i][j];
+          if (val <= 1e-6) continue;
+          const isOff = Math.abs(i - j) > 1;
+          const isFalse = (i === 4 && j === 12) || (i === 12 && j === 4);
+          const alpha = clamp(0.28 + 0.72 * (Math.log10(1 + val) / Math.log10(1 + maxNorm)), 0.28, 1);
+          ctx.fillStyle = isFalse
+            ? `rgba(227,73,72,${alpha})`
+            : isOff
+            ? `rgba(27,175,122,${alpha})`
+            : `rgba(42,120,214,${alpha})`;
+          ctx.fillRect(bx0 + j * cell + 0.4, by0 + i * cell + 0.4, cell - 0.8, cell - 0.8);
+        }
+      }
+      ctx.save();
+      ctx.strokeStyle = PALETTE.line;
+      ctx.strokeRect(bx0, by0, spyBox, spyBox);
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = "center";
+      ctx.fillText("48×48 H Spy Plot", spyX + spyW * 0.5, inner.y + 20);
+      ctx.restore();
+    }
+
+    // Bottom handle tracks (only for focused handles, non-overlapping on mobile)
+    const barW = Math.max(64, (area.w - 64) * 0.5);
+    const barX = area.x + 24;
+    const bar2X = area.x + area.w - barW - 24;
+    const barY = area.y + area.h - 28;
+    const leftHandleId = mode === "ekf" ? "ekfStep" : "gnIter";
+    const rightHandleId = mode === "ekf" ? "outlierSpike" : "odomDrift";
+    ctx.save();
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    if (isHandleFocused(state, leftHandleId)) {
+      ctx.moveTo(barX, barY);
+      ctx.lineTo(barX + barW, barY);
+    }
+    if (isHandleFocused(state, rightHandleId)) {
+      ctx.moveTo(bar2X, barY);
+      ctx.lineTo(bar2X + barW, barY);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const handles = lab45EkfFactorGraphSlam.getHandles!(safe, state);
+    for (const h of handles) {
+      drawDragHandle(ctx, h, {
+        hovered: state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        accent: h.id === "outlierSpike" || h.id === "odomDrift" ? PALETTE.orange : PALETTE.blue,
+        labelOffsetY: -16
+      });
+    }
+  },
+  Inspector: Lab45Inspector
+};

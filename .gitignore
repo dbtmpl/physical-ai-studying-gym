@@ -1,0 +1,25 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Test output
+test-results/
+playwright-report/
+coverage/
+
+# Local development notes and tooling
+.dev/
+.claude/
+CLAUDE.local.md
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+
+# Python conformance virtual environment
+conformance/.venv/

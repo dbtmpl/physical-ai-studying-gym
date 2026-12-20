@@ -1,0 +1,1303 @@
+import React from "react";
+import type {
+  DragHandle,
+  HudMetric,
+  LabDefinition,
+  LabInspectorProps,
+  LabParams,
+  PointerCtx,
+  SafeRect
+} from "../../types/lab";
+import {
+  PALETTE,
+  clamp,
+  drawArrow,
+  drawBadge,
+  drawDragHandle,
+  drawPanelFrame,
+  drawPillLabel,
+  drawRoundedBox,
+  hasLayer,
+  isHandleFocused
+} from "../../components/canvasPrimitives";
+import {
+  buildVlaAttentionMask,
+  evaluateActionQuantization,
+  evaluateVlaFail,
+  simulateRtcTracking,
+  type RtcChunkMode,
+  type VlaArchId
+} from "../../sim/embodiedVla";
+
+export interface VlaSimState {
+  selectedBlock: number; // 0=Image, 1=Text, 2=Proprio, 3=Action
+  waveFreq: number; // 0.8..3.0 Hz on Continuity Wave handle
+  waveAmp: number; // 0.4..1.2
+  targetPeakY: number; // [-0.8, 0.8]
+  intruderXNorm: number; // [0..1] across workspace lane
+  intruderYNorm: number; // [0..1] across workspace lane (0.5 = right on trajectory!)
+  matrixBoxes: { x: number; y: number; w: number; h: number; row: number }[];
+  pillBoxes: { x: number; y: number; w: number; h: number; idx: number }[];
+}
+
+function computeIntruderNormDist(sim: VlaSimState): number {
+  // Trajectory zone sits around (0.64, 0.52) in normalized workspace inset
+  return Math.hypot((sim.intruderXNorm - 0.64) * 1.15, (sim.intruderYNorm - 0.52) * 1.35);
+}
+
+const VlaInspector: React.FC<LabInspectorProps<VlaSimState>> = ({ sim, params }) => {
+  const delayMs = Number(params.delayMs ?? 160);
+  const chunkMode = String(params.chunkMode ?? "rtc") as RtcChunkMode;
+  const tau = Number(params.tau ?? 1);
+  const rtc = simulateRtcTracking({
+    delayMs,
+    chunkMode,
+    targetPeakY: sim.targetPeakY,
+    tau
+  });
+  const fail = evaluateVlaFail(computeIntruderNormDist(sim), chunkMode, delayMs);
+
+  const latencyRows = [
+    { name: "RT-2 Autoregressive", hz: 5, jerkNorm: 88, color: PALETTE.mute },
+    { name: "π0 Flow Expert", hz: 50, jerkNorm: 42, color: PALETTE.blue },
+    {
+      name: "RTC + AsyncVLA Split",
+      hz: 100,
+      jerkNorm: Math.round(clamp((rtc.boundaryJerk / Math.max(1, rtc.naiveBoundaryJerk)) * 85, 8, 95)),
+      color: PALETTE.green
+    }
+  ];
+
+  const llmdPct = clamp((fail.llmd / 5.5) * 100, 4, 100);
+  const accPct = clamp(fail.acc * 100, 4, 100);
+  const failColor = fail.stopAlert ? PALETTE.red : fail.llmd > 2.0 ? PALETTE.amber : PALETTE.green;
+
+  return React.createElement(
+    "div",
+    { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+    React.createElement(
+      "div",
+      { style: { fontSize: "11px", fontWeight: 600, color: PALETTE.sub } },
+      "Control Frequency (Hz) & Boundary Jerk"
+    ),
+    React.createElement(
+      "svg",
+      {
+        viewBox: "0 0 276 112",
+        style: {
+          width: "100%",
+          height: "auto",
+          background: "#f8fafc",
+          borderRadius: "10px",
+          border: `1px solid ${PALETTE.line}`
+        }
+      },
+      ...latencyRows.flatMap((row, idx) => {
+        const y = 16 + idx * 32;
+        const barW = (row.hz / 100) * 140;
+        return [
+          React.createElement(
+            "text",
+            { key: `lbl-${idx}`, x: 10, y: y + 8, fontSize: 9.5, fontWeight: 600, fill: PALETTE.ink },
+            row.name
+          ),
+          React.createElement("rect", {
+            key: `bg-${idx}`,
+            x: 10,
+            y: y + 13,
+            width: 140,
+            height: 8,
+            rx: 4,
+            fill: "#e2e8f0"
+          }),
+          React.createElement("rect", {
+            key: `fg-${idx}`,
+            x: 10,
+            y: y + 13,
+            width: Math.max(8, barW),
+            height: 8,
+            rx: 4,
+            fill: row.color
+          }),
+          React.createElement(
+            "text",
+            {
+              key: `hz-${idx}`,
+              x: 266,
+              y: y + 20,
+              textAnchor: "end",
+              fontSize: 9.5,
+              fontFamily: "monospace",
+              fontWeight: 700,
+              fill: row.color
+            },
+            `${row.hz} Hz · Jerk ${row.jerkNorm}%`
+          )
+        ];
+      })
+    ),
+    // VLA-FAIL LLMD & ACC Gauge
+    React.createElement(
+      "div",
+      { style: { display: "flex", flexDirection: "column", gap: "5px" } },
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "space-between", fontSize: "11px", fontWeight: 600 } },
+        React.createElement("span", { style: { color: PALETTE.sub } }, "VLA-FAIL Guardrail"),
+        React.createElement("span", { style: { color: failColor, fontFamily: "monospace" } }, fail.status)
+      ),
+      React.createElement(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: "8px", fontSize: "10.5px" } },
+        React.createElement("span", { style: { width: "68px", color: PALETTE.ink } }, "LLMD (OOD)"),
+        React.createElement(
+          "div",
+          { style: { flex: 1, height: "8px", background: PALETTE.soft, borderRadius: "4px", overflow: "hidden" } },
+          React.createElement("div", {
+            style: { width: `${llmdPct}%`, height: "100%", background: failColor, borderRadius: "4px" }
+          })
+        ),
+        React.createElement(
+          "span",
+          { style: { width: "56px", textAlign: "right", fontFamily: "monospace", fontWeight: 600 } },
+          `${fail.llmd.toFixed(2)} / 3.0`
+        )
+      ),
+      React.createElement(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: "8px", fontSize: "10.5px" } },
+        React.createElement("span", { style: { width: "68px", color: PALETTE.ink } }, "ACC Consist."),
+        React.createElement(
+          "div",
+          { style: { flex: 1, height: "8px", background: PALETTE.soft, borderRadius: "4px", overflow: "hidden" } },
+          React.createElement("div", {
+            style: { width: `${accPct}%`, height: "100%", background: PALETTE.blue, borderRadius: "4px" }
+          })
+        ),
+        React.createElement(
+          "span",
+          { style: { width: "56px", textAlign: "right", fontFamily: "monospace", fontWeight: 600 } },
+          `${(fail.acc * 100).toFixed(0)}%`
+        )
+      )
+    )
+  );
+};
+
+export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
+  slug: "vlm-to-flow-vla-rtc",
+  code: "5.2",
+  pillarId: "pillar5",
+  title: "VLMs, Flow VLAs (π0/SmolVLA) & RTC",
+  shortTitle: "VLM → Flow VLA",
+  subtitle:
+    "Blockwise attention masks, 256-bin vs FAST DCT tokenization, continuous flow matching, and Real-Time Action Chunking (RTC).",
+  tags: ["ML Architecture", "Robotics", "Foundational", "2026 Frontier"],
+  previewKind: "attention",
+  controlsSummary: "Switch Architecture / RTC View · Click Mask Blocks · Drag Peak & Intruder",
+  landmarkPapers: ["paligemma2024", "rt2_2023", "fast2025", "pi0_2024", "rtc2025", "vlafail2026", "recap2025"],
+  hasTransport: false,
+  defaultParams: {
+    view: "architecture",
+    arch: "pi0",
+    delayMs: 160,
+    chunkMode: "rtc",
+    tau: 1.0,
+    advantageGate: false
+  },
+  controls: [
+    {
+      kind: "segment",
+      key: "view",
+      label: "Canvas View",
+      options: [
+        { value: "architecture", label: "Block Mask & Tokens" },
+        { value: "rtc", label: "RTC & VLA-FAIL" }
+      ]
+    },
+    {
+      kind: "segment",
+      key: "arch",
+      label: "VLA Backbone",
+      options: [
+        { value: "vlm", label: "PaliGemma" },
+        { value: "llava", label: "LLaVA" },
+        { value: "rt2", label: "RT-2 / OpenVLA" },
+        { value: "pi0", label: "π0 / SmolVLA" }
+      ],
+      visibleWhen: (p) => p.view === "architecture"
+    },
+    {
+      kind: "segment",
+      key: "chunkMode",
+      label: "Chunk Stitcher",
+      options: [
+        { value: "naive", label: "Naive" },
+        { value: "ensemble", label: "Ensemble" },
+        { value: "rtc", label: "RTC Inpaint" }
+      ],
+      visibleWhen: (p) => p.view === "rtc"
+    },
+    {
+      kind: "slider",
+      key: "delayMs",
+      label: "Inference Delay d",
+      min: 20,
+      max: 260,
+      step: 10,
+      unit: "ms",
+      visibleWhen: (p) => p.view === "rtc"
+    },
+    {
+      kind: "slider",
+      key: "tau",
+      label: "Flow Denoise τ",
+      min: 0,
+      max: 1,
+      step: 0.02,
+      visibleWhen: (p) => p.view === "rtc" || p.arch === "pi0"
+    },
+    {
+      kind: "toggle",
+      key: "advantageGate",
+      label: "RECAP Advantage Gate",
+      onLabel: "Guided Recovery (I_t = 1)",
+      offLabel: "Baseline Flow (I_t = 0)",
+      visibleWhen: (p) => p.view === "rtc"
+    }
+  ],
+  presets: [
+    {
+      id: "pi0-mask",
+      label: "π0 Flow Action Expert",
+      description: "Inspect blockwise KV isolation + continuous ODE action flow vs 256-bin staircase.",
+      params: { view: "architecture", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false }
+    },
+    {
+      id: "rt2-discrete",
+      label: "RT-2 / OpenVLA Discrete",
+      description: "Autoregressive causal decoding with 256-bin uniform quantization error.",
+      params: { view: "architecture", arch: "rt2", chunkMode: "naive", delayMs: 200, tau: 1.0, advantageGate: false }
+    },
+    {
+      id: "rtc-inpaint",
+      label: "RTC 160 ms Prefix Inpaint",
+      description: "Freeze committed 0..160 ms prefix and flow-inpaint smooth C¹ tail.",
+      params: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false }
+    }
+  ],
+  introPages: [
+    {
+      id: "intro-1-hook",
+      kicker: "Why Physical AI Cares",
+      title: "Why Robot Brains Need Smooth Motion Between Thoughts",
+      body: "A large Vision-Language-Action model takes over a hundred milliseconds to read a camera frame and plan the next movement. Meanwhile, the robot arm is already moving at fifty steps per second. Without seamless stitching between old and new plans, actuators jerk violently or freeze when unexpected objects appear.",
+      callout: "Real-Time Action Chunking locks in commands already in flight while smoothly bending the upcoming motion tail.",
+      presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleLayers: ["rtc"],
+      focusHandles: [],
+      hudIndices: [2],
+      autoPlay: false,
+      camera: { scale: 1.10, nx: 0.52, ny: 0.45 }
+    },
+    {
+      id: "intro-2-mask-guide",
+      kicker: "Visual Guide",
+      title: "Reading Attention Blocks & Motion Continuity",
+      body: "Inside a modern VLA, the 4x4 grid shows which token groups can see each other. Masking vision and language tokens away from noisy action chunks lets the robot cache its scene understanding once while the flow expert refines smooth trajectories, avoiding the jagged staircases of older discrete action bins.",
+      callout: "Dark blue smooth waves track fine motor commands cleanly, whereas orange staircases introduce quantization jitter.",
+      presetPatch: { view: "architecture", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleLayers: ["mask", "continuity"],
+      focusHandles: [],
+      hudIndices: [0],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.48, ny: 0.52 }
+    },
+    {
+      id: "intro-3-guardrail",
+      kicker: "Safety & Recovery",
+      title: "Spotting Surprises & Steering Back to Safety",
+      body: "Even smooth motions fail if an unfamiliar obstacle wanders into view. The bottom workspace monitor checks whether the model's internal features look out-of-distribution, while advantage-guided recovery arrows show how corrective feedback bends a drifting trajectory back onto the safe path.",
+      callout: "Combining fast chunk stitching with runtime surprise detection keeps robots both fluid and safe.",
+      presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: true },
+      visibleLayers: ["rtc", "vlafail", "recap"],
+      focusHandles: [],
+      hudIndices: [4],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.52, ny: 0.58 }
+    }
+  ],
+  steps: [
+    {
+      id: "prefix-lm-vs-causal",
+      title: "PaliGemma Prefix-LM vs LLaVA Causal Mask",
+      body: "To trace how a Vision-Language-Action brain turns camera pixels into smooth motion, we start at its attention wiring. An attention mask decides which token groups can read each other across the model's layers. In the 4×4 matrix on the canvas, compare how PaliGemma fuses image and text bidirectionally while LLaVA keeps image cells masked from future prompt words.",
+      tryPrompt:
+        "Switch VLA Backbone between PaliGemma and LLaVA (and click rows in the 4×4 matrix) to compare bidirectional prefix masking against causal decoding.",
+      presetPatch: { view: "architecture", arch: "vlm", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleControls: ["arch"],
+      visibleLayers: ["mask"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
+      goal: {
+        prompt: "Switch VLA Backbone from PaliGemma to LLaVA to expose the causal attention mask",
+        check: (_sim, params) => String(params.arch) === "llava",
+        progressText: (_sim, params) =>
+          String(params.arch) === "llava"
+            ? "LLaVA Causal Mask active ✓ (Image masked from Text)"
+            : `Backbone: ${String(params.arch).toUpperCase()} (switch to LLaVA)`,
+        insight:
+          "Prefix-LM lets vision patches fuse with the prompt before decoding, whereas LLaVA keeps vision tokens causally isolated from future prompt tokens."
+      },
+      whyExplanation:
+        "Switching to LLaVA masked the image row away from text tokens, proving that purely causal models process vision before seeing the instruction. Prefix-LM backbones like PaliGemma allow full two-way attention between image patches and task words, giving VLAs richer visual grounding for manipulation.",
+      takeaway:
+        "PaliGemma attends bidirectionally across image and prompt tokens, whereas LLaVA enforces strict causal masking from image to text.",
+      formalization: {
+        label: "Prefix-LM vs Causal Attention Mask",
+        formula: "M_{ij}^{\\text{Prefix}} = 1 \\;(\\forall\\, i,j \\in \\text{Img} \\cup \\text{Txt}), \\qquad M_{ij}^{\\text{Causal}} = \\mathbf{1}\\{i \\ge j\\}",
+        note: "PaliGemma [@paligemma2024] fuses image and prompt bidirectionally before causal suffix generation, unlike LLaVA's [@llava2023] purely causal LLM mask.",
+        citations: ["paligemma2024", "llava2023"]
+      }
+    },
+    {
+      id: "quantization-vs-flow",
+      title: "Discrete 256-Bin Staircase vs FAST DCT vs π₀ Flow",
+      body: "Once vision and text tokens fuse, the policy must emit continuous motor commands without rounding jitter. Flow matching learns a velocity field that denoises Gaussian samples into an action chunk, while masking noisy actions out of the VLM key-value cache. Compare the smooth blue flow curve on the right card against the jagged orange 256-bin staircase.",
+      tryPrompt:
+        "Switch VLA Backbone from RT-2 / OpenVLA to π0 / SmolVLA to replace the 256-bin staircase with continuous flow, then answer the Concept Check.",
+      presetPatch: { view: "architecture", arch: "rt2", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleControls: ["arch", "tau"],
+      visibleLayers: ["mask", "continuity"],
+      focusHandles: ["wave"],
+      hudIndices: [0, 1],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
+      goal: {
+        prompt: "Switch VLA Backbone to π0 / SmolVLA for continuous flow action chunks",
+        check: (_sim, params) => String(params.arch) === "pi0",
+        progressText: (_sim, params) =>
+          String(params.arch) === "pi0"
+            ? "π0 / SmolVLA active ✓ (50 Hz Continuous ODE Flow)"
+            : `Backbone: ${String(params.arch).toUpperCase()} (switch to π0 / SmolVLA)`,
+        insight:
+          "Flow matching eliminates discrete quantization staircases while isolating noisy ODE states from the frozen VLM prefix."
+      },
+      whyExplanation:
+        "Selecting the flow-matching backbone replaced discrete bin rounding with a smooth continuous trajectory while locking noisy action states out of the VLM key-value cache. That blockwise split is what lets lightweight 2026 policies like SmolVLA and Pi-0 run fast 50 Hz control loops without recomputing the whole vision encoder.",
+      microCheck: {
+        question:
+          "In π₀ / SmolVLA's blockwise attention mask, why are Image and Language tokens strictly masked from attending to Action Chunk tokens A_t^τ?",
+        options: [
+          "So noisy ODE action samples never corrupt the VLM KV-cache, allowing the VLM prefix to be cached once per observation",
+          "Because ViT image patches have different positional embeddings than proprioception",
+          "To force the Action Expert to decode one joint angle per second autoregressively"
+        ],
+        correctIndex: 0,
+        hint: "Look at the top two rows (Image, Text) in the 4×4 matrix when π₀ is selected: their Action column stays MASKED so the prefix KV-cache stays clean.",
+        explanation:
+          "Masking VLM → Action means the expensive VLM keys/values depend only on observation tokens and are computed once while the Action Expert runs multiple ODE steps."
+      },
+      takeaway:
+        "Continuous flow matching eliminates 256-bin quantization jitter while blockwise masking keeps the VLM KV-cache reusable.",
+      formalization: {
+        label: "Conditional Flow Matching Action Expert",
+        formula: "\\mathcal{L}_{\\text{CFM}}(\\theta) = \\mathbb{E}_{\\tau, A_t^0, A_t^1}\\!\\left[\\left\\| v_\\theta(A_t^\\tau, o_t, \\tau) - (A_t^1 - A_t^0) \\right\\|^2\\right], \\qquad A_t^\\tau = \\tau A_t^1 + (1-\\tau) A_t^0",
+        note: "FAST [@fast2025] cuts discrete token count via DCT compression, while $\\pi_0$ [@pi0_2024] and SmolVLA [@smolvla2025] integrate a continuous velocity field $v_\\theta$ over a 50-step chunk.",
+        citations: ["rt2_2023", "fast2025", "pi0_2024", "smolvla2025"]
+      }
+    },
+    {
+      id: "rtc-prefix-inpainting",
+      title: "160 ms Inference Delay & RTC Prefix Inpainting",
+      body: "Even a fast 50 Hz flow expert still spends roughly 160 ms computing each fresh chunk while the robot keeps moving. Real-Time Action Chunking (RTC) freezes the commands already in flight and flow-inpaints the remaining tail so consecutive chunks join smoothly. On the plot, watch the blue tail blend seamlessly out of the black frozen prefix without a sharp orange kink.",
+      tryPrompt:
+        "Switch Chunk Stitcher from Naive to RTC Inpaint under the 160 ms delay to slash boundary jerk, or drag Target Peak to test fast turns.",
+      presetPatch: { view: "rtc", arch: "pi0", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleControls: ["chunkMode", "delayMs", "tau"],
+      visibleLayers: ["rtc"],
+      focusHandles: ["targetPeak"],
+      hudIndices: [1, 2],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
+      goal: {
+        prompt: "Switch Chunk Stitcher to RTC Inpaint to eliminate the boundary jerk spike",
+        check: (sim, params) => {
+          const mode = String(params.chunkMode ?? "naive") as RtcChunkMode;
+          const rtc = simulateRtcTracking({
+            delayMs: Number(params.delayMs ?? 160),
+            chunkMode: mode,
+            targetPeakY: sim.targetPeakY,
+            tau: Number(params.tau ?? 1)
+          });
+          return mode === "rtc" && rtc.boundaryJerk < rtc.naiveBoundaryJerk * 0.5;
+        },
+        progressText: (sim, params) => {
+          const mode = String(params.chunkMode ?? "naive") as RtcChunkMode;
+          const rtc = simulateRtcTracking({
+            delayMs: Number(params.delayMs ?? 160),
+            chunkMode: mode,
+            targetPeakY: sim.targetPeakY,
+            tau: Number(params.tau ?? 1)
+          });
+          return `Mode: ${mode.toUpperCase()} · Jerk = ${rtc.boundaryJerk.toFixed(0)} vs Naive ${rtc.naiveBoundaryJerk.toFixed(0)} u/s³`;
+        },
+        insight:
+          "Soft-masked prefix guidance freezes already-dispatched commands and smoothly bends the future flow tail."
+      },
+      whyExplanation:
+        "Enabling RTC inpainting pinned the upcoming trajectory to the actions already dispatched during the 160 ms inference delay and smoothly blended the future tail. Without prefix guidance, real-world robots suffer harsh motor snaps every time a slow cloud or onboard VLA swaps action chunks.",
+      takeaway:
+        "RTC freezes the in-flight delay prefix and flow-inpaints the remaining horizon for smooth C¹ transitions.",
+      formalization: {
+        label: "Soft-Masked Prefix-Guidance Flow (RTC)",
+        formula: "v_{\\text{RTC}}(A_t^\\tau, o_t, \\tau) = (1 - W)\\, v_\\theta(A_t^\\tau, o_t, \\tau) + W\\, \\frac{A_{\\text{committed}} - A_t^\\tau}{1 - \\tau}",
+        note: "Freezing actions dispatched during inference delay $d$ and decaying mask $W$ smoothly across the switch horizon removes chunk-boundary discontinuities [@rtc2025; @asyncvla2026].",
+        citations: ["rtc2025", "asyncvla2026"]
+      }
+    },
+    {
+      id: "vlafail-guardrail",
+      title: "VLA-FAIL: Catching Silent Hallucinations",
+      body: "Smooth stitching keeps motion fluid, yet a policy can still hallucinate confident actions when an unexpected obstacle enters the scene. Last-layer Mahalanobis distance measures how far the model's hidden features stray from its training distribution in one forward pass. Drag the red intruder into the green nominal ellipse below until the monitor flips from SAFE to STOP.",
+      tryPrompt:
+        "Drag the red OOD Intruder handle into the green nominal workspace zone until LLMD exceeds 3.0 and trips the VLA-FAIL STOP alert.",
+      presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleControls: ["delayMs", "chunkMode"],
+      visibleLayers: ["rtc", "vlafail"],
+      focusHandles: ["intruder"],
+      hudIndices: [2, 3, 4],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
+      goal: {
+        prompt: "Drag the OOD Intruder into the workspace zone until LLMD > 3.0 trips STOP",
+        check: (sim, params) => {
+          const fail = evaluateVlaFail(
+            computeIntruderNormDist(sim),
+            String(params.chunkMode ?? "rtc") as RtcChunkMode,
+            Number(params.delayMs ?? 160)
+          );
+          return fail.llmd > 3.0 && fail.stopAlert;
+        },
+        progressText: (sim, params) => {
+          const fail = evaluateVlaFail(
+            computeIntruderNormDist(sim),
+            String(params.chunkMode ?? "rtc") as RtcChunkMode,
+            Number(params.delayMs ?? 160)
+          );
+          return `LLMD = ${fail.llmd.toFixed(2)} / 3.0 · ACC = ${(fail.acc * 100).toFixed(0)}% · ${fail.stopAlert ? "STOP ✓" : "SAFE"}`;
+        },
+        insight:
+          "Measuring latent distance and consecutive-chunk consistency detects OOD failures in a single forward pass with zero extra sampling."
+      },
+      whyExplanation:
+        "Moving the unexpected object into the nominal workspace pushed the model's final hidden state far outside its training distribution and broke agreement between consecutive chunks. Lightweight monitors like VLA-FAIL catch these silent hallucinations in a single pass so robots can halt before colliding.",
+      takeaway:
+        "VLA-FAIL pairs Last-Layer Mahalanobis Distance with chunk consistency to halt OOD hallucinations before execution.",
+      formalization: {
+        label: "Zero-Sampling OOD Guardrail (VLA-FAIL)",
+        formula: "\\text{LLMD}(z) = \\sqrt{(z - \\mu)^\\top \\Sigma^{-1} (z - \\mu)}, \\qquad \\text{STOP if } \\text{LLMD} > 3.0 \\;\\lor\\; \\text{ACC} < 0.45",
+        note: "Evaluating Mahalanobis distance in the VLM's final hidden state alongside $L_2$ overlap consistency across consecutive chunks triggers deterministic safety halts [@vlafail2026].",
+        citations: ["vlafail2026"]
+      }
+    },
+    {
+      id: "recap-advantage-recovery",
+      title: "RECAP (π*₀.₆): Turning Corrections Into Recovery",
+      body: "Halting on an anomaly prevents crashes, but production robots also need to bend drifting motions back onto a safe path. RECAP labels helpful human corrections with a binary advantage gate and uses classifier-free guidance to steer the flow velocity field toward recovery. Flip the gate on to watch the green arrows pull the drifting red dashed tail up onto the green target curve.",
+      tryPrompt:
+        "Flip the RECAP Advantage Gate ON (I_t = 1) and scrub Flow Denoise τ to watch classifier-free guidance bend the drifting tail back onto recovery.",
+      presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
+      visibleControls: ["advantageGate", "tau"],
+      visibleLayers: ["rtc", "vlafail", "recap"],
+      focusHandles: ["targetPeak", "intruder"],
+      hudIndices: [2, 3, 4],
+      usesClock: false,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
+      goal: {
+        prompt: "Flip RECAP Advantage Gate ON (I_t = 1) to bend guided recovery flow away from failure",
+        check: (_sim, params) => Boolean(params.advantageGate),
+        progressText: (_sim, params) =>
+          Boolean(params.advantageGate)
+            ? "Advantage Gate I_t = 1 ON ✓ (Guided Recovery active)"
+            : "Advantage Gate I_t = 0 (Unconditioned failure drift)",
+        insight:
+          "Classifier-free advantage guidance steers the continuous velocity field toward high-value recovery corrections without unstable RL updates."
+      },
+      whyExplanation:
+        "Turning on the advantage gate applied classifier-free guidance to the flow velocity field, pulling the drifting trajectory smoothly back toward the green target path. This lets VLAs learn robust error recovery from human interventions offline without destabilizing the base imitation policy.",
+      takeaway:
+        "RECAP conditions flow-matching velocity fields on binary advantage indicators to steer failing trajectories smoothly into recovery.",
+      formalization: {
+        label: "RECAP Classifier-Free Advantage Guidance (π*₀.₆)",
+        formula: "\\tilde{v}_\\theta(A_t^\\tau, o_t, I_t=1) = v_\\theta(A_t^\\tau, o_t, \\varnothing) + w\\!\\left[v_\\theta(A_t^\\tau, o_t, I_t=1) - v_\\theta(A_t^\\tau, o_t, \\varnothing)\\right]",
+        note: "A learned value critic $V(o_t)$ labels autonomous rollouts and human interventions with $I_t = \\mathbf{1}\\{A^\\pi(o_t, a_t) > \\epsilon\\}$, guiding the ODE cleanly toward recovery [@recap2025; @pi05_2025].",
+        citations: ["recap2025", "pi05_2025"]
+      }
+    }
+  ],
+  diveDeeper: [
+    {
+      id: "dd-vlm-tokenized",
+      title: "PaliGemma Prefix-LM vs LLaVA Causal & Tokenized VLAs",
+      category: "architecture",
+      markdown:
+        "**PaliGemma** [@paligemma2024] adopts a Prefix-LM mask where ViT image patches and prompt text attend **bidirectionally**, whereas **LLaVA** [@llava2023] keeps image patches masked from future text tokens and decodes text causally. **RT-2** [@rt2_2023] and **OpenVLA** [@openvla2024] repurpose 256 vocabulary tokens as quantized action bins, while **FAST** [@fast2025] applies DCT + Byte-Pair Encoding to compress 50 Hz continuous chunks by $\\approx 8\\times$.",
+      formula:
+        "\\begin{aligned} a_{\\text{bin}} &= \\operatorname{round}\\!\\left(\\frac{\\operatorname{clip}(a, -1, 1) + 1}{2}\\cdot 255\\right), \\\\[6pt] c_k &= \\sum_{n=0}^{H-1} a_n \\cos\\!\\left(\\frac{\\pi k (n + 0.5)}{H}\\right) \\end{aligned}",
+      citations: ["paligemma2024", "llava2023", "rt2_2023", "openvla2024", "fast2025"]
+    },
+    {
+      id: "dd-flow-vlas",
+      title: "Diffusion Policy & Flow Matching VLAs",
+      category: "theory",
+      markdown:
+        "Building on **ACT** [@act2023] and **Diffusion Policy** [@chi2023diffusion], **π₀** [@pi0_2024], **π₀.₅** [@pi05_2025], **SmolVLA** [@smolvla2025], and **GR00T N1** [@groot2025] replace discrete tokens with Conditional Flow Matching from Gaussian noise $A_t^0 \\sim \\mathcal{N}(0, I)$ to action chunk $A_t^1$ along straight linear interpolants $A_t^\\tau = \\tau A_t^1 + (1-\\tau) A_t^0$.",
+      formula:
+        "\\mathcal{L}_{\\text{CFM}}(\\theta) = \\mathbb{E}_{\\tau, A_t^0, A_t^1}\\!\\left[\\left\\| v_\\theta(A_t^\\tau, o_t, \\tau) - (A_t^1 - A_t^0) \\right\\|^2\\right]",
+      citations: ["act2023", "chi2023diffusion", "pi0_2024", "pi05_2025", "smolvla2025", "groot2025"]
+    },
+    {
+      id: "dd-rtc-vlafail",
+      title: "RTC Prefix Guidance, RECAP (π*₀.₆) & VLA-FAIL",
+      category: "systems",
+      markdown:
+        "**Real-Time Action Chunking (RTC)** [@rtc2025] integrates a soft-masked flow-guidance ODE over the unexecuted tail $[d, H]$ given frozen committed actions $[0, d]$. **RECAP** ($\\pi^*_{0.6}$) [@pi05_2025] fine-tunes flow VLAs offline by conditioning velocity predictions on binary advantage indicators $I_t = \\mathbf{1}\\{A^\\pi(o_t, a_t) > \\epsilon\\}$. At runtime, **AsyncVLA** [@asyncvla2026] runs dual-rate inference while **VLA-FAIL** [@vlafail2026] flags OOD failures via $2\\times 2$ Mahalanobis $\\text{LLMD}(z)$ and chunk $L_2$ consistency.",
+      formula:
+        "\\text{LLMD}(z) = \\sqrt{(z - \\mu_c)^\\top \\Sigma^{-1} (z - \\mu_c)}, \\qquad \\text{STOP if } \\text{LLMD} > 3.0 \\;\\lor\\; \\text{ACC} < 0.45",
+      citations: ["rtc2025", "pi05_2025", "asyncvla2026", "vlafail2026"]
+    }
+  ],
+  initSim(): VlaSimState {
+    return {
+      selectedBlock: 3, // Highlight Action Expert row initially
+      waveFreq: 1.6,
+      waveAmp: 0.85,
+      targetPeakY: 0.65,
+      intruderXNorm: 0.15,
+      intruderYNorm: 0.32,
+      matrixBoxes: [],
+      pillBoxes: []
+    };
+  },
+  resetSim(sim: VlaSimState) {
+    sim.selectedBlock = 3;
+    sim.waveFreq = 1.6;
+    sim.waveAmp = 0.85;
+    sim.targetPeakY = 0.65;
+    sim.intruderXNorm = 0.15;
+    sim.intruderYNorm = 0.32;
+  },
+  getHud(sim: VlaSimState, params: LabParams): HudMetric[] {
+    const arch = String(params.arch ?? "pi0") as VlaArchId;
+    const delayMs = Number(params.delayMs ?? 160);
+    const chunkMode = String(params.chunkMode ?? "rtc") as RtcChunkMode;
+    const tau = Number(params.tau ?? 1);
+
+    const maskSpec = buildVlaAttentionMask(arch);
+    const rtc = simulateRtcTracking({ delayMs, chunkMode, targetPeakY: sim.targetPeakY, tau });
+    const fail = evaluateVlaFail(computeIntruderNormDist(sim), chunkMode, delayMs);
+
+    return [
+      { label: "Backbone", value: arch.toUpperCase(), tone: "purple" },
+      { label: "Control Rate", value: `${maskSpec.controlHz}`, unit: "Hz", tone: "blue" },
+      {
+        label: "Boundary Jerk",
+        value: rtc.boundaryJerk.toFixed(0),
+        unit: "u/s³",
+        tone: chunkMode === "rtc" ? "green" : "orange"
+      },
+      {
+        label: "LLMD (OOD)",
+        value: fail.llmd.toFixed(2),
+        tone: fail.stopAlert ? "red" : "green"
+      },
+      {
+        label: "Guardrail",
+        value: fail.stopAlert ? "STOP" : "SAFE",
+        tone: fail.stopAlert ? "red" : "green"
+      }
+    ];
+  },
+  getHandles(safe: SafeRect, state): DragHandle[] {
+    const pad = 16;
+    const innerX = safe.x + pad + 12;
+    const innerY = safe.y + pad + 36;
+    const innerW = Math.max(180, safe.w - pad * 2 - 24);
+    const innerH = Math.max(180, safe.h - pad * 2 - 48);
+
+    const view = String(state.params.view ?? "architecture");
+    if (view === "architecture") {
+      if (!hasLayer(state, "continuity")) return [];
+      const stacked = safe.w < 640 || safe.w < safe.h * 0.95;
+      const rightX = stacked ? innerX : innerX + innerW * 0.56 + 14;
+      const rightW = stacked ? innerW : innerW - innerW * 0.56 - 14;
+      const rightY = stacked ? innerY + Math.floor(innerH * 0.57) : innerY + 4;
+      const rightH = stacked ? innerH - Math.floor(innerH * 0.57) - 4 : innerH - 8;
+      const waveTop = rightY + 26;
+      const waveH = Math.max(40, rightH - 80);
+      const hx = rightX + clamp((state.sim.waveFreq - 0.8) / 2.2, 0.1, 0.9) * rightW;
+      const hy = waveTop + clamp(1 - (state.sim.waveAmp - 0.4) / 0.8, 0.15, 0.85) * waveH;
+      const handles: DragHandle[] = [
+        {
+          id: "wave",
+          x: hx,
+          y: hy,
+          radius: 8,
+          label: `Wave ${state.sim.waveFreq.toFixed(1)}Hz`
+        }
+      ];
+      return handles.filter((h) => isHandleFocused(state, h.id));
+    }
+
+    // RTC view: Target Peak handle + OOD Intruder handle
+    const showVlafail = hasLayer(state, "vlafail");
+    const showRecap = hasLayer(state, "recap");
+    const plotX = innerX + 36;
+    const plotW = innerW - 56;
+    const topPlotY = innerY + 28;
+    const topPlotH = showVlafail || showRecap ? innerH * 0.54 : innerH - 44;
+    const peakX = plotX + (0.68 / 1.2) * plotW;
+    const peakY = topPlotY + topPlotH * 0.5 - state.sim.targetPeakY * (topPlotH * 0.36);
+
+    const laneX = innerX + 12;
+    const laneY = innerY + innerH * 0.67;
+    const laneW = innerW - 24;
+    const laneH = innerH * 0.30;
+
+    const allHandles: DragHandle[] = [
+      {
+        id: "targetPeak",
+        x: clamp(peakX, plotX + 20, plotX + plotW - 20),
+        y: clamp(peakY, topPlotY + 14, topPlotY + topPlotH - 14),
+        radius: 8,
+        label: "Target Peak"
+      }
+    ];
+    if (showVlafail) {
+      allHandles.push({
+        id: "intruder",
+        x: laneX + clamp(state.sim.intruderXNorm, 0.08, 0.92) * laneW,
+        y: laneY + clamp(state.sim.intruderYNorm, 0.18, 0.82) * laneH,
+        radius: 9,
+        label: "OOD Intruder"
+      });
+    }
+    return allHandles.filter((h) => isHandleFocused(state, h.id));
+  },
+  onDrag(handleId: string, ctx: PointerCtx, sim: VlaSimState) {
+    const pad = 16;
+    const innerW = Math.max(180, ctx.safe.w - pad * 2 - 24);
+    const innerH = Math.max(180, ctx.safe.h - pad * 2 - 48);
+
+    if (handleId === "wave") {
+      const stacked = ctx.safe.w < 640 || ctx.safe.w < ctx.safe.h * 0.95;
+      const rightW = stacked ? innerW : Math.max(80, innerW * 0.44 - 14);
+      const rightH = stacked ? Math.max(60, innerH * 0.43 - 80) : Math.max(60, innerH - 88);
+      sim.waveFreq = clamp(sim.waveFreq + (ctx.dx / rightW) * 2.2, 0.8, 3.0);
+      sim.waveAmp = clamp(sim.waveAmp - (ctx.dy / rightH) * 0.8, 0.4, 1.2);
+    } else if (handleId === "targetPeak") {
+      const topPlotH = innerH * 0.54;
+      sim.targetPeakY = clamp(sim.targetPeakY - ctx.dy / (topPlotH * 0.36), -0.82, 0.82);
+    } else if (handleId === "intruder") {
+      const laneW = innerW - 24;
+      const laneH = innerH * 0.30;
+      sim.intruderXNorm = clamp(sim.intruderXNorm + ctx.dx / laneW, 0.08, 0.92);
+      sim.intruderYNorm = clamp(sim.intruderYNorm + ctx.dy / laneH, 0.18, 0.82);
+    }
+  },
+  onClick(ctx: PointerCtx, sim: VlaSimState) {
+    const view = String(ctx.params.view ?? "architecture");
+    if (view !== "architecture") return false;
+    for (const b of sim.matrixBoxes) {
+      if (ctx.x >= b.x && ctx.x <= b.x + b.w && ctx.y >= b.y && ctx.y <= b.y + b.h) {
+        sim.selectedBlock = b.row;
+        return true;
+      }
+    }
+    for (const p of sim.pillBoxes) {
+      if (ctx.x >= p.x && ctx.x <= p.x + p.w && ctx.y >= p.y && ctx.y <= p.y + p.h) {
+        sim.selectedBlock = p.idx;
+        return true;
+      }
+    }
+    return false;
+  },
+  draw(ctx: CanvasRenderingContext2D, safe: SafeRect, state) {
+    const pad = 16;
+    const view = String(state.params.view ?? "architecture");
+    const arch = String(state.params.arch ?? "pi0") as VlaArchId;
+    const delayMs = Number(state.params.delayMs ?? 160);
+    const chunkMode = String(state.params.chunkMode ?? "rtc") as RtcChunkMode;
+    const tau = Number(state.params.tau ?? 1);
+    const advantageGate = Boolean(state.params.advantageGate);
+
+    const showContinuity = hasLayer(state, "continuity");
+    const showVlafail = hasLayer(state, "vlafail");
+    const showRecap = hasLayer(state, "recap");
+
+    const inner = drawPanelFrame(
+      ctx,
+      safe.x + pad,
+      safe.y + pad,
+      safe.w - pad * 2,
+      safe.h - pad * 2,
+      view === "architecture"
+        ? showContinuity
+          ? "VLM → Tokenized VLA → Flow-Matching Blockwise Attention"
+          : "VLM Blockwise Attention Mask (Prefix-LM vs Causal)"
+        : showRecap
+          ? "Real-Time Chunking, VLA-FAIL & RECAP Advantage Recovery"
+          : showVlafail
+            ? "Real-Time Action Chunking (RTC) & VLA-FAIL OOD Guardrail"
+            : "Real-Time Action Chunking (RTC) Prefix Inpainting",
+      view === "architecture"
+        ? `${arch.toUpperCase()} · Click any token or matrix row`
+        : `d = ${delayMs} ms · Mode: ${chunkMode.toUpperCase()}`,
+      PALETTE.purple
+    );
+
+    if (view === "architecture") {
+      const maskSpec = buildVlaAttentionMask(arch);
+      const blocks = maskSpec.blocks;
+      const sel = clamp(state.sim.selectedBlock, 0, 3);
+
+      const stacked = showContinuity && (safe.w < 640 || safe.w < safe.h * 0.95);
+      const leftW = showContinuity && !stacked ? inner.w * 0.56 : inner.w;
+      const leftH = stacked ? Math.floor(inner.h * 0.54) : inner.h;
+      const rightX = stacked ? inner.x : inner.x + leftW + 14;
+      const rightY = stacked ? inner.y + Math.floor(inner.h * 0.57) : inner.y + 4;
+      const rightW = stacked ? inner.w : inner.w - leftW - 14;
+      const rightH = stacked ? Math.max(96, inner.h - Math.floor(inner.h * 0.57) - 4) : inner.h - 8;
+
+      // 1. Token Pipeline Flow Pills at Top-Left
+      const pillY = inner.y + 20;
+      const pillW = Math.min(showContinuity && !stacked ? 92 : 120, Math.max(46, (leftW - 24) / 4));
+      const gap = Math.max(4, (leftW - pillW * 4) / 3);
+      state.sim.pillBoxes = [];
+
+      blocks.forEach((b, i) => {
+        const px = inner.x + i * (pillW + gap);
+        const activeRow = sel === i;
+        const canAttendFromSel = maskSpec.matrix[sel][i] > 0;
+        drawRoundedBox(ctx, px, pillY - 14, pillW, 34, 8, {
+          fill: activeRow ? `${b.color}22` : canAttendFromSel ? "#f8fafc" : "#ffffff",
+          stroke: activeRow ? b.color : canAttendFromSel ? PALETTE.ink : PALETTE.line,
+          lineWidth: activeRow ? 2.2 : 1.2
+        });
+        ctx.font = '700 10.5px Inter, ui-sans-serif, sans-serif';
+        ctx.fillStyle = b.color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.shortLabel, px + pillW * 0.5, pillY - 3);
+        ctx.font = '500 9.5px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.fillText(`${b.tokens} tok`, px + pillW * 0.5, pillY + 10);
+        state.sim.pillBoxes.push({ x: px, y: pillY - 14, w: pillW, h: 34, idx: i });
+
+        if (i < 3) {
+          drawArrow(ctx, px + pillW + 2, pillY + 3, px + pillW + gap - 2, pillY + 3, {
+            color: PALETTE.mute,
+            lineWidth: 1.4,
+            headLen: 5
+          });
+        }
+      });
+
+      // Attention arrows from selected block -> allowed key blocks
+      blocks.forEach((b, col) => {
+        const weight = maskSpec.matrix[sel][col];
+        if (weight > 0 && col !== sel) {
+          const sx = inner.x + sel * (pillW + gap) + pillW * 0.5;
+          const tx = inner.x + col * (pillW + gap) + pillW * 0.5;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(sx, pillY + 22);
+          ctx.quadraticCurveTo((sx + tx) * 0.5, pillY + 46, tx, pillY + 22);
+          ctx.strokeStyle = blocks[sel].color;
+          ctx.lineWidth = weight === 1 ? 2 : 1.4;
+          if (weight < 1) ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      // 2. Interactive 4x4 Blockwise Attention Mask Matrix
+      const matSize = Math.max(64, Math.min(leftW - 84, leftH - 118));
+      const cell = matSize / 4;
+      const matX = inner.x + Math.max(62, (leftW - matSize) * 0.5 + 22);
+      const matY = inner.y + (stacked ? 72 : 88);
+      state.sim.matrixBoxes = [];
+
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "center";
+      ctx.fillText("KEYS / KV-CACHE →", matX + matSize * 0.5, matY - 22);
+
+      for (let r = 0; r < 4; r++) {
+        // Row header (clickable)
+        const ry = matY + r * cell;
+        const isSel = r === sel;
+        drawPillLabel(ctx, blocks[r].shortLabel, matX - 8, ry + cell * 0.5, {
+          align: "right",
+          color: isSel ? blocks[r].color : PALETTE.ink,
+          bg: isSel ? `${blocks[r].color}18` : PALETTE.white,
+          border: isSel ? blocks[r].color : PALETTE.line
+        });
+        state.sim.matrixBoxes.push({ x: matX - 66, y: ry, w: matSize + 66, h: cell, row: r });
+
+        // Column header
+        ctx.font = '600 10px ui-monospace, monospace';
+        ctx.fillStyle = blocks[r].color;
+        ctx.textAlign = "center";
+        ctx.fillText(blocks[r].shortLabel, matX + r * cell + cell * 0.5, matY - 8);
+
+        for (let c = 0; c < 4; c++) {
+          const cx = matX + c * cell;
+          const val = maskSpec.matrix[r][c];
+          const rowActive = r === sel;
+
+          drawRoundedBox(ctx, cx + 2, ry + 2, cell - 4, cell - 4, 6, {
+            fill:
+              val === 1
+                ? `${blocks[r].color}${rowActive ? "38" : "20"}`
+                : val > 0
+                ? `${blocks[r].color}15`
+                : "#f8fafc",
+            stroke: rowActive ? blocks[r].color : PALETTE.line,
+            lineWidth: rowActive ? 1.8 : 1
+          });
+
+          // Causal lower-triangle hatch visual when val === 0.7
+          if (val > 0 && val < 1) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx + 5, ry + 5);
+            ctx.lineTo(cx + cell - 5, ry + cell - 5);
+            ctx.lineTo(cx + 5, ry + cell - 5);
+            ctx.closePath();
+            ctx.fillStyle = `${blocks[r].color}30`;
+            ctx.fill();
+            ctx.restore();
+          }
+
+          ctx.font = '700 9.5px ui-monospace, monospace';
+          ctx.fillStyle = val === 0 ? PALETTE.mute : PALETTE.ink;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(
+            cell < 44
+              ? val === 1
+                ? "BI"
+                : val > 0
+                ? "CAUS"
+                : "×"
+              : val === 1
+              ? "BIDIR"
+              : val > 0
+              ? "CAUSAL"
+              : "MASKED",
+            cx + cell * 0.5,
+            ry + cell * 0.5
+          );
+        }
+      }
+
+      // Rule summary caption under matrix
+      const capY = matY + matSize + 18;
+      const shortTitle =
+        arch === "pi0"
+          ? "π0 / SmolVLA"
+          : arch === "rt2"
+          ? "RT-2 / OpenVLA"
+          : arch === "llava"
+          ? "LLaVA Causal VLM"
+          : "PaliGemma Prefix-LM";
+      drawPillLabel(
+        ctx,
+        `${shortTitle} · ${maskSpec.quantizationMode}`,
+        inner.x + leftW * 0.5,
+        capY,
+        {
+          color: PALETTE.ink,
+          border: PALETTE.line,
+          font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        }
+      );
+
+      // 3. Right/Bottom Panel: Continuity Wave Quantization Comparison (Flow vs 256-bin vs FAST DCT)
+      if (showContinuity) {
+        drawRoundedBox(ctx, rightX, rightY, rightW, rightH, 12, {
+          fill: "#f8fafc",
+          stroke: PALETTE.line,
+          lineWidth: 1.2
+        });
+
+        ctx.font = '700 11px Inter, ui-sans-serif, sans-serif';
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          rightW < 310 ? "Action Chunk Continuity" : "Action Chunk Continuity Comparison",
+          rightX + 12,
+          rightY + 18,
+          Math.max(80, rightW - 24)
+        );
+
+        const quant = evaluateActionQuantization(state.sim.waveAmp, state.sim.waveFreq, 48);
+        const qPadX = 14;
+        const qX = rightX + qPadX;
+        const qW = Math.max(40, rightW - qPadX * 2);
+        const qTop = rightY + 34;
+        const qH = Math.max(36, rightH - 88);
+        const qMidY = qTop + qH * 0.5;
+
+        // Zero baseline
+        ctx.beginPath();
+        ctx.moveTo(qX, qMidY);
+        ctx.lineTo(qX + qW, qMidY);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const scaleY = qH * 0.42;
+        const plotSeries = (arr: number[], color: string, lw: number, stepStair = false) => {
+          ctx.save();
+          ctx.beginPath();
+          for (let i = 0; i < arr.length; i++) {
+            const px = qX + (i / (arr.length - 1)) * qW;
+            const py = qMidY - arr[i] * scaleY;
+            if (i === 0) ctx.moveTo(px, py);
+            else if (stepStair) {
+              const prevPy = qMidY - arr[i - 1] * scaleY;
+              ctx.lineTo(px, prevPy);
+              ctx.lineTo(px, py);
+            } else {
+              ctx.lineTo(px, py);
+            }
+          }
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        // Draw 256-bin staircase (orange), FAST DCT (purple), Continuous Flow (blue)
+        plotSeries(quant.bin256, PALETTE.orange, 1.8, true);
+        plotSeries(quant.fastDct, PALETTE.purple, 1.6, false);
+        plotSeries(quant.continuous, PALETTE.blue, 2.3, false);
+
+        // Legend & RMSE metrics at bottom of card (bounded cleanly)
+        const legY = qTop + qH + 18;
+        drawBadge(
+          ctx,
+          rightW < 300 ? "Flow ODE" : "Flow ODE (Cont.)",
+          rightX + Math.min(62, rightW * 0.24),
+          legY,
+          PALETTE.blue,
+          { bounds: { x: rightX, w: rightW } }
+        );
+        drawBadge(
+          ctx,
+          rightW < 300 ? `256b ${quant.bin256Rmse.toFixed(3)}` : `256-Bin RMSE ${quant.bin256Rmse.toFixed(4)}`,
+          rightX + rightW - Math.min(72, rightW * 0.26),
+          legY,
+          PALETTE.orange,
+          { bounds: { x: rightX, w: rightW } }
+        );
+        drawBadge(
+          ctx,
+          `FAST DCT (${quant.fastCompressionRatio}× fewer tokens)`,
+          rightX + rightW * 0.5,
+          legY + 22,
+          PALETTE.purple,
+          { maxWidth: Math.max(100, rightW - 16), bounds: { x: rightX, w: rightW } }
+        );
+      }
+    } else {
+      // VIEW 2: Real-Time Action Chunking (RTC) + VLA-FAIL Intruder Lane + RECAP Recovery
+      const rtc = simulateRtcTracking({
+        delayMs,
+        chunkMode,
+        targetPeakY: state.sim.targetPeakY,
+        tau
+      });
+      const fail = evaluateVlaFail(computeIntruderNormDist(state.sim), chunkMode, delayMs);
+
+      const plotX = inner.x + 36;
+      const plotW = inner.w - 56;
+      const topPlotY = inner.y + 28;
+      const topPlotH = showVlafail || showRecap ? inner.h * 0.54 : inner.h - 44;
+      const midY = topPlotY + topPlotH * 0.5;
+      const yScale = topPlotH * 0.36;
+      const maxT = 1.2;
+      const toPxX = (t: number) => plotX + (t / maxT) * plotW;
+      const toPxY = (v: number) => midY - v * yScale;
+
+      // Highlight committed frozen prefix [0 .. commitEndSec]
+      const commitX = toPxX(rtc.commitEndSec);
+      const switchX = toPxX(rtc.switchTimeSec);
+      drawRoundedBox(ctx, plotX, topPlotY, commitX - plotX, topPlotH, 6, {
+        fill: "rgba(15, 23, 42, 0.04)",
+        stroke: "none"
+      });
+
+      // Delay window shading [switchTimeSec .. commitEndSec]
+      drawRoundedBox(ctx, switchX, topPlotY, Math.max(4, commitX - switchX), topPlotH, 4, {
+        fill: "rgba(235, 104, 52, 0.12)",
+        stroke: PALETTE.orange,
+        lineWidth: 1,
+        dash: [3, 3]
+      });
+
+      // Zero axis
+      ctx.beginPath();
+      ctx.moveTo(plotX, midY);
+      ctx.lineTo(plotX + plotW, midY);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Target trajectory (green dashed)
+      ctx.save();
+      ctx.beginPath();
+      rtc.timesSec.forEach((t, i) => {
+        const px = toPxX(t);
+        const py = toPxY(rtc.targetY[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = PALETTE.green;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.restore();
+
+      // Stale Chunk #1 continuation (muted gray dotted)
+      ctx.save();
+      ctx.beginPath();
+      rtc.timesSec.forEach((t, i) => {
+        const px = toPxX(t);
+        const py = toPxY(rtc.staleChunkY[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = PALETTE.mute;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.restore();
+
+      // Executed trajectory: dark ink for committed prefix, blue/orange for future tail
+      const commitIdx = Math.min(
+        rtc.timesSec.length - 1,
+        Math.round(rtc.commitEndSec / 0.02)
+      );
+
+      // Compute RECAP guided recovery trajectory when showRecap is active
+      const recapFailY = rtc.executedY.map((val, i) => {
+        if (i <= commitIdx) return val;
+        const u = (i - commitIdx) / Math.max(1, rtc.timesSec.length - 1 - commitIdx);
+        return val - 0.62 * Math.sin(Math.PI * 0.6 * u);
+      });
+      const recapExecutedY = rtc.executedY.map((val, i) => {
+        if (!showRecap || i <= commitIdx) return val;
+        if (!advantageGate) return recapFailY[i];
+        // Classifier-free advantage guidance bends flow smoothly from failure drift into target recovery
+        const u = (i - commitIdx) / Math.max(1, rtc.timesSec.length - 1 - commitIdx);
+        const guidance = clamp(tau, 0, 1) * Math.min(1, u * 1.45);
+        return recapFailY[i] + guidance * (val - recapFailY[i]);
+      });
+
+      if (showRecap) {
+        // Draw unconditioned I_t = 0 failure drift baseline
+        ctx.save();
+        ctx.beginPath();
+        for (let i = commitIdx; i < rtc.timesSec.length; i++) {
+          const px = toPxX(rtc.timesSec[i]);
+          const py = toPxY(recapFailY[i]);
+          if (i === commitIdx) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = advantageGate ? "rgba(227, 73, 72, 0.42)" : PALETTE.red;
+        ctx.lineWidth = advantageGate ? 1.6 : 2.6;
+        ctx.setLineDash([5, 3]);
+        ctx.stroke();
+        ctx.restore();
+
+        // Guidance bending arrows when advantageGate is ON
+        if (advantageGate && tau > 0.1) {
+          for (const frac of [0.35, 0.62, 0.85]) {
+            const idx = Math.min(
+              rtc.timesSec.length - 1,
+              commitIdx + Math.round(frac * (rtc.timesSec.length - 1 - commitIdx))
+            );
+            const ax = toPxX(rtc.timesSec[idx]);
+            const y0 = toPxY(recapFailY[idx]);
+            const y1 = toPxY(recapExecutedY[idx]);
+            if (Math.abs(y0 - y1) > 10) {
+              drawArrow(ctx, ax, y0, ax, y1, {
+                color: PALETTE.green,
+                lineWidth: 1.6,
+                headLen: 6,
+                alpha: 0.85
+              });
+            }
+          }
+        }
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= commitIdx; i++) {
+        const px = toPxX(rtc.timesSec[i]);
+        const py = toPxY(recapExecutedY[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let i = commitIdx; i < rtc.timesSec.length; i++) {
+        const px = toPxX(rtc.timesSec[i]);
+        const py = toPxY(recapExecutedY[i]);
+        if (i === commitIdx) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = showRecap
+        ? advantageGate
+          ? PALETTE.green
+          : PALETTE.red
+        : chunkMode === "rtc"
+          ? PALETTE.blue
+          : PALETTE.orange;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.restore();
+
+      // Delay vertical line & labels
+      drawPillLabel(ctx, `Frozen Prefix (0..${Math.round(rtc.commitEndSec * 1000)}ms)`, (plotX + commitX) * 0.5, topPlotY + 12, {
+        color: PALETTE.ink
+      });
+      drawPillLabel(
+        ctx,
+        showRecap
+          ? advantageGate
+            ? "RECAP Guided Recovery (I_t = 1)"
+            : "Unconditioned Drift (I_t = 0)"
+          : chunkMode === "rtc"
+            ? "Flow-Inpainted Tail (C¹)"
+            : `${chunkMode.toUpperCase()} Tail`,
+        (commitX + plotX + plotW) * 0.5,
+        topPlotY + 12,
+        {
+          color: showRecap
+            ? advantageGate
+              ? PALETTE.green
+              : PALETTE.red
+            : chunkMode === "rtc"
+              ? PALETTE.blue
+              : PALETTE.orange
+        }
+      );
+      drawBadge(
+        ctx,
+        showRecap
+          ? advantageGate
+            ? `RECAP CFG · τ=${tau.toFixed(2)} · RECOVERY`
+            : `I_t = 0 · DRIFTING TO FAILURE`
+          : `Delay d=${delayMs}ms · Jerk=${rtc.boundaryJerk.toFixed(0)}`,
+        commitX,
+        topPlotY + topPlotH - 12,
+        showRecap
+          ? advantageGate
+            ? PALETTE.green
+            : PALETTE.red
+          : chunkMode === "rtc"
+            ? PALETTE.blue
+            : PALETTE.red
+      );
+
+      // Bottom Zone: OOD Visual Latent Lane + VLA-FAIL Monitor (revealed in Step 4+)
+      if (showVlafail) {
+        const laneX = inner.x + 12;
+        const laneY = inner.y + inner.h * 0.67;
+        const laneW = inner.w - 24;
+        const laneH = inner.h * 0.30;
+        drawRoundedBox(ctx, laneX, laneY, laneW, laneH, 12, {
+          fill: fail.stopAlert ? "#fef2f2" : "#f8fafc",
+          stroke: fail.stopAlert ? PALETTE.red : PALETTE.line,
+          lineWidth: fail.stopAlert ? 2 : 1.2
+        });
+
+        // In-distribution nominal workspace zone
+        const zoneCx = laneX + laneW * 0.64;
+        const zoneCy = laneY + laneH * 0.52;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(zoneCx, zoneCy, laneW * 0.22, laneH * 0.36, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(27, 175, 122, 0.10)";
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.green;
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = '700 10.5px Inter, ui-sans-serif, sans-serif';
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          showRecap
+            ? "VLA-FAIL Monitor + RECAP Advantage Gate"
+            : "Workspace OOD Zone (VLA-FAIL Monitor)",
+          laneX + 12,
+          laneY + 18
+        );
+
+        drawPillLabel(
+          ctx,
+          showRecap
+            ? `${fail.status} · I_t=${advantageGate ? "1 (RECOVER)" : "0"}`
+            : fail.status,
+          laneX + laneW - 14,
+          laneY + 18,
+          {
+            align: "right",
+            color: fail.stopAlert ? PALETTE.red : PALETTE.green,
+            border: fail.stopAlert ? PALETTE.red : `${PALETTE.green}55`,
+            bg: fail.stopAlert ? "#fee2e2" : "#ffffff"
+          }
+        );
+      }
+    }
+
+    // Draw interactive handles
+    const handles = this.getHandles!(safe, state);
+    for (const h of handles) {
+      drawDragHandle(ctx, h, {
+        hovered: state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        accent:
+          h.id === "intruder"
+            ? PALETTE.red
+            : h.id === "targetPeak"
+            ? PALETTE.green
+            : PALETTE.purple
+      });
+    }
+  }
+};

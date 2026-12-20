@@ -1,0 +1,1245 @@
+import React from "react";
+import {
+  PALETTE,
+  drawArrow,
+  drawDragHandle,
+  drawPanelFrame,
+  drawPillLabel,
+  drawRoundedBox,
+  hasLayer,
+  isHandleFocused
+} from "../../components/canvasPrimitives";
+import {
+  BRACKET_CANDIDATES,
+  evaluateBracketGroup,
+  initGrpoSim,
+  stepGrpoPolicy,
+  type BracketEvalResult,
+  type GrpoSimState,
+  type Vec2
+} from "../../sim/cadInverse";
+import type {
+  DragHandle,
+  LabDefinition,
+  LabInspectorProps,
+  LabParams,
+  SafeRect
+} from "../../types/lab";
+
+const CARD_COLORS = [
+  PALETTE.red,
+  PALETTE.orange,
+  PALETTE.green,
+  PALETTE.blue,
+  PALETTE.purple
+];
+
+interface ArenaLayout {
+  heroPanel: SafeRect;
+  heroInner: SafeRect;
+  envBox: { x: number; y: number; w: number; h: number };
+  cardsRow: { x: number; y: number; w: number; h: number };
+  cardWidth: number;
+  cardHeight: number;
+  cardGap: number;
+  cols: number;
+  rows: number;
+}
+
+const lastShowGrpoMap = new WeakMap<GrpoSimState, boolean>();
+
+function computeLayout(safe: SafeRect, showGrpo = true): ArenaLayout {
+  const pad = 16;
+  const ix = safe.x + pad;
+  const iy = safe.y + pad;
+  const iw = Math.max(220, safe.w - pad * 2);
+  const ih = Math.max(220, safe.h - pad * 2);
+
+  const gap = 12;
+  const cols = iw < 680 ? 3 : 5;
+  const rows = Math.ceil(5 / cols);
+  const heroFrac = rows > 1 ? 0.33 : 0.40;
+  const heroH = Math.round(ih * heroFrac);
+  const cardsH = Math.max(120, ih - heroH - gap);
+
+  const heroPanel: SafeRect = {
+    x: ix,
+    y: iy,
+    w: iw,
+    h: heroH,
+    cx: ix + iw * 0.5,
+    cy: iy + heroH * 0.5,
+    fullW: safe.fullW,
+    fullH: safe.fullH
+  };
+
+  const heroInner: SafeRect = {
+    x: ix + 12,
+    y: iy + 36,
+    w: Math.max(60, iw - 24),
+    h: Math.max(50, heroH - 48),
+    cx: ix + iw * 0.5,
+    cy: iy + 36 + Math.max(50, heroH - 48) * 0.5,
+    fullW: safe.fullW,
+    fullH: safe.fullH
+  };
+
+  // Bracket envelope (105mm x 70mm) centered when GRPO summary hidden or hero too narrow
+  const showSideSummary = showGrpo && heroInner.w >= 340;
+  const envW = Math.min(heroInner.w * (showSideSummary ? 0.60 : 0.72), heroInner.h * 1.65);
+  const envH = envW * (70 / 105);
+  const envBox = {
+    x: showSideSummary ? heroInner.x + 14 : heroInner.cx - envW * 0.5,
+    y: heroInner.cy - envH * 0.5,
+    w: envW,
+    h: envH
+  };
+
+  const cardGap = 8;
+  const cardWidth = (iw - cardGap * (cols - 1)) / cols;
+  const cardHeight = (cardsH - cardGap * (rows - 1)) / rows;
+  const cardsRow = {
+    x: ix,
+    y: iy + heroH + gap,
+    w: iw,
+    h: cardsH
+  };
+
+  return { heroPanel, heroInner, envBox, cardsRow, cardWidth, cardHeight, cardGap, cols, rows };
+}
+
+function mmToEnv(mm: Vec2, env: { x: number; y: number; w: number; h: number }): Vec2 {
+  // Local bracket mm coords: x in [0, 105] left->right, y in [0, 70] bottom->top
+  return {
+    x: env.x + (mm.x / 105) * env.w,
+    y: env.y + (1 - mm.y / 70) * env.h
+  };
+}
+
+function envToMm(sx: number, sy: number, env: { x: number; y: number; w: number; h: number }): Vec2 {
+  return {
+    x: Math.max(8, Math.min(95, ((sx - env.x) / env.w) * 105)),
+    y: Math.max(6, Math.min(62, (1 - (sy - env.y) / env.h) * 70))
+  };
+}
+
+function getEffectiveInputs(
+  sim: GrpoSimState,
+  params: LabParams
+): {
+  loadMagN: number;
+  loadAngleDeg: number;
+  pinMm: Vec2;
+  yieldStrengthMpa: number;
+  rewardMode: "geometry" | "physics";
+} {
+  // loadTipNorm.x in [0..1] around tip anchor (0.82, 0.78)
+  const dx = sim.loadTipNorm.x - 0.80;
+  const dy = sim.loadTipNorm.y - 0.18; // screen downward vector
+  const rawAngle = (Math.atan2(Math.max(0.1, dy), dx) * 180) / Math.PI;
+  const loadAngleDeg = Math.max(15, Math.min(135, rawAngle));
+  const dragLen = Math.hypot(dx, dy);
+  const scale = Math.max(0.65, Math.min(1.45, dragLen / 0.60));
+  const baseLoad = Number(params.loadMagN ?? 1100);
+
+  return {
+    loadMagN: Math.round(baseLoad * scale),
+    loadAngleDeg,
+    pinMm: {
+      x: sim.pinNorm.x * 100,
+      y: sim.pinNorm.y * 70
+    },
+    yieldStrengthMpa: Number(params.yieldStrengthMpa ?? 250),
+    rewardMode: (String(params.rewardMode ?? "geometry") === "physics"
+      ? "physics"
+      : "geometry") as "geometry" | "physics"
+  };
+}
+
+function getEvals(sim: GrpoSimState, params: LabParams): BracketEvalResult[] {
+  const inp = getEffectiveInputs(sim, params);
+  return evaluateBracketGroup({
+    loadMagN: inp.loadMagN,
+    loadAngleDeg: inp.loadAngleDeg,
+    pinMm: inp.pinMm,
+    yieldStrengthMpa: inp.yieldStrengthMpa,
+    rewardMode: inp.rewardMode,
+    policyProbs: sim.policyProbs
+  });
+}
+
+const AgenticCadGrpoInspector: React.FC<LabInspectorProps<GrpoSimState>> = ({
+  sim,
+  params,
+  bump
+}) => {
+  const evals = getEvals(sim, params);
+  const W = 272;
+  const H = 112;
+  const barMinX = 78;
+  const barMaxX = 214;
+  const zeroX = 146;
+  const halfBar = zeroX - barMinX;
+
+  // Policy evolution SVG
+  const PW = 272;
+  const PH = 82;
+  const padL = 22;
+  const padR = 8;
+  const padT = 8;
+  const padB = 14;
+  const plotW = PW - padL - padR;
+  const plotH = PH - padT - padB;
+  const hist = sim.policyHistory;
+  const denom = Math.max(1, hist.length - 1);
+  const e = React.createElement;
+
+  return e(
+    "div",
+    { style: { display: "flex", flexDirection: "column", gap: 8 } },
+    e(
+      "div",
+      { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+      e("span", { style: { fontSize: 11, fontWeight: 600, color: PALETTE.sub } }, "GRPO Group Advantage Aᵢ (G = 5)"),
+      e(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            const cur = getEvals(sim, params);
+            stepGrpoPolicy(sim, cur, {
+              klBeta: Number(params.klBeta ?? 0.08),
+              clipEps: Number(params.clipEps ?? 0.2)
+            });
+            bump?.();
+          },
+          style: {
+            padding: "3px 8px",
+            borderRadius: 6,
+            border: `1px solid ${PALETTE.blue}`,
+            background: "#eff6ff",
+            color: PALETTE.blue,
+            fontSize: 10.5,
+            fontWeight: 700,
+            cursor: "pointer"
+          }
+        },
+        "+1 GRPO Epoch"
+      )
+    ),
+    e(
+      "svg",
+      {
+        viewBox: `0 0 ${W} ${H}`,
+        style: {
+          width: "100%",
+          height: "auto",
+          background: "#f8fafc",
+          borderRadius: 8,
+          border: "1px solid #e2e8f0"
+        }
+      },
+      e("line", { x1: zeroX, y1: 6, x2: zeroX, y2: H - 6, stroke: "#94a3b8", strokeDasharray: "3 2" }),
+      ...evals.map((ev, i) => {
+        const y = 10 + i * 20;
+        const clampedA = Math.max(-2, Math.min(2, ev.advantage));
+        const rawBw = Math.max(2, (Math.abs(clampedA) / 2) * halfBar);
+        const bx = clampedA >= 0 ? zeroX : Math.max(barMinX, zeroX - rawBw);
+        const bw = clampedA >= 0 ? Math.min(rawBw, barMaxX - zeroX) : zeroX - bx;
+        const col = clampedA >= 0 ? PALETTE.green : PALETTE.red;
+        return e(
+          "g",
+          { key: ev.spec.id },
+          e(
+            "text",
+            { x: 4, y: y + 11, fontSize: "9.5", fontFamily: "monospace", fontWeight: "700", fill: PALETTE.ink },
+            ev.spec.shortName
+          ),
+          e("rect", { x: bx, y: y + 2, width: Math.max(2, bw), height: 12, rx: 3, fill: col, opacity: 0.85 }),
+          e(
+            "text",
+            {
+              x: 264,
+              y: y + 11,
+              fontSize: "9",
+              fontFamily: "monospace",
+              fontWeight: "700",
+              textAnchor: "end",
+              fill: col
+            },
+            `${ev.advantage >= 0 ? "+" : ""}${ev.advantage.toFixed(2)}`
+          )
+        );
+      })
+    ),
+    e(
+      "div",
+      { style: { display: "flex", justifyContent: "space-between", fontSize: 10.5, color: PALETTE.sub } },
+      e("span", null, "Policy π", e("sub", null, "θ"), "(oᵢ) Evolution"),
+      e("span", { style: { fontFamily: "monospace" } }, `Epoch ${sim.epoch}`)
+    ),
+    e(
+      "svg",
+      {
+        viewBox: `0 0 ${PW} ${PH}`,
+        style: {
+          width: "100%",
+          height: "auto",
+          background: "#f8fafc",
+          borderRadius: 8,
+          border: "1px solid #e2e8f0"
+        }
+      },
+      e("line", { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: "#cbd5e1" }),
+      e("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, stroke: "#cbd5e1" }),
+      e("text", { x: 3, y: padT + 7, fontSize: "8", fill: "#64748b", fontFamily: "monospace" }, "1.0"),
+      e("text", { x: 3, y: padT + plotH, fontSize: "8", fill: "#64748b", fontFamily: "monospace" }, "0.0"),
+      ...BRACKET_CANDIDATES.map((cand, ci) => {
+        const d = hist
+          .map((probs, ei) => {
+            const x = padL + (ei / denom) * plotW;
+            const y = padT + (1 - (probs[ci] ?? 0.2)) * plotH;
+            return `${ei === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(" ");
+        return e("path", {
+          key: cand.id,
+          d,
+          fill: "none",
+          stroke: CARD_COLORS[ci],
+          strokeWidth: ci === 2 || ci === 0 ? 2.1 : 1.4,
+          opacity: 0.9
+        });
+      })
+    ),
+    e(
+      "div",
+      { style: { display: "flex", gap: 6, flexWrap: "wrap", fontSize: 9.5, fontFamily: "monospace" } },
+      ...evals.map((ev, i) => {
+        const ratio = sim.lastRatios[i] ?? 1;
+        const clipped = sim.lastClippedFlags[i] ?? false;
+        return e(
+          "span",
+          { key: ev.spec.id, style: { color: CARD_COLORS[i], fontWeight: 700 } },
+          `● ${ev.spec.shortName}: ${(ev.policyProb * 100).toFixed(0)}% (r=${ratio.toFixed(2)}${clipped ? " CLIP" : ""})`
+        );
+      })
+    )
+  );
+};
+
+export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
+  slug: "agentic-cad-grpo",
+  code: "2.3",
+  pillarId: "pillar2",
+  title: "Agentic B-Rep CAD & Physics-Verified GRPO",
+  shortTitle: "Agentic CAD GRPO",
+  subtitle:
+    "Group-relative reinforcement learning (G = 5) from visual-IoU traps to two-tier OCCT + FEA verified bracket design.",
+  tags: ["ML Architecture", "2026 Frontier"],
+  previewKind: "bracket",
+  controlsSummary: "Drag Load F & Keep-Out Pin · Reward Mode · Play / Step GRPO",
+  landmarkPapers: ["shao2024", "cadrille2026", "son2026cad", "giles2000"],
+  hasTransport: true,
+  defaultParams: {
+    rewardMode: "geometry",
+    loadMagN: 1100,
+    yieldStrengthMpa: 250,
+    klBeta: 0.08,
+    clipEps: 0.2
+  },
+  controls: [
+    {
+      kind: "segment",
+      key: "rewardMode",
+      label: "GRPO Verifier Reward",
+      options: [
+        { value: "geometry", label: "Geometry IoU Only" },
+        { value: "physics", label: "Two-Tier OCCT + FEA" }
+      ]
+    },
+    {
+      kind: "slider",
+      key: "loadMagN",
+      label: "External Load F",
+      min: 400,
+      max: 2400,
+      step: 50,
+      unit: "N"
+    },
+    {
+      kind: "slider",
+      key: "yieldStrengthMpa",
+      label: "Yield Strength σ_y",
+      min: 180,
+      max: 360,
+      step: 10,
+      unit: "MPa",
+      visibleWhen: (p) => String(p.rewardMode ?? "geometry") === "physics"
+    },
+    {
+      kind: "slider",
+      key: "klBeta",
+      label: "KL Penalty β",
+      min: 0.01,
+      max: 0.3,
+      step: 0.01,
+      visibleWhen: (p) => String(p.rewardMode ?? "geometry") === "physics"
+    },
+    {
+      kind: "slider",
+      key: "clipEps",
+      label: "PPO Clip ε",
+      min: 0.05,
+      max: 0.4,
+      step: 0.05,
+      visibleWhen: (p) => String(p.rewardMode ?? "geometry") === "physics"
+    }
+  ],
+  presets: [
+    {
+      id: "geom-trap",
+      label: "cadrille IoU Trap",
+      description:
+        "Geometry-only IoU reward pushes policy mass onto Thin-Neck despite structural yield failure.",
+      params: {
+        rewardMode: "geometry",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      }
+    },
+    {
+      id: "physics-grpo",
+      label: "Physics-Verified GRPO",
+      description:
+        "Two-tier OCCT + FEA rewards reject fractured and colliding CAD scripts, converging to Chamfered-Rib.",
+      params: {
+        rewardMode: "physics",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      }
+    },
+    {
+      id: "extreme-overload",
+      label: "Extreme Overload",
+      description:
+        "High load and lower yield strength force GRPO away from lightweight slots toward stiffened ribs.",
+      params: {
+        rewardMode: "physics",
+        loadMagN: 1500,
+        yieldStrengthMpa: 220,
+        klBeta: 0.06,
+        clipEps: 0.25
+      }
+    }
+  ],
+  introPages: [
+    {
+      id: "intro-1-hook",
+      kicker: "Why Physical AI Cares",
+      title: "Why AI CAD Agents Need Real Stress Tests",
+      body: "Modern LLM agents can write parametric CAD code to propose five different mounting brackets in seconds. If you grade those brackets only by how closely they match a target silhouette, the AI picks sleek, lightweight parts that snap under real weight.",
+      callout: "Looking right in 3D is not enough: parts must survive real forces without cracking or clashing.",
+      presetPatch: {
+        rewardMode: "geometry",
+        loadMagN: 1400,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: [],
+      focusHandles: [],
+      hudIndices: [1],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.42 }
+    },
+    {
+      id: "intro-2-candidates",
+      kicker: "Visual Guide",
+      title: "Reading Corner Stress Glows and Fracture Cracks",
+      body: "Each bottom card shows one candidate bracket design tested under the orange load arrow above. Red glowing inner corners and jagged crack lines warn that bending stress has exceeded the metal's yield limit, while green borders mark stiff, safe ribs.",
+      callout: "Red corner glows signal yielding failure even when a bracket achieves a high shape-match score.",
+      presetPatch: {
+        rewardMode: "geometry",
+        loadMagN: 1650,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["grpo"],
+      focusHandles: [],
+      hudIndices: [2],
+      autoPlay: false,
+      camera: { scale: 1.14, nx: 0.42, ny: 0.70 }
+    },
+    {
+      id: "intro-3-physics-rl",
+      kicker: "Visual Guide",
+      title: "Steering the AI Policy With Physics Rewards",
+      body: "Turning on the physics verifier adds a red keep-out pin check and structural safety scoring across all five candidates. Over successive training epochs, the colored probability bars shift away from fragile designs and concentrate onto safe, ribbed brackets.",
+      callout: "Watch the colored probability bars grow under candidates that pass both collision and stress checks.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["pin", "grpo", "policy"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    }
+  ],
+  steps: [
+    {
+      id: "geom-fracture",
+      title: "Visual IoU Trap: Thin-Neck Fractures",
+      body: "We begin our agentic CAD arc by seeing why visual-only rewards fail under mechanical loads. Volumetric IoU measures how closely a generated part overlaps a target shape [@cadrille2026], ignoring sharp stress-concentrating corners. On the canvas, `o₁` Thin-Neck tops the IoU score even as its inner corner glows red. Raise load $F$ to watch it crack.",
+      tryPrompt:
+        "Raise External Load F to ≥ 1400 N (or drag the orange Load Tip handle) and watch SF collapse across Thin-Neck and Min-Mass.",
+      presetPatch: {
+        rewardMode: "geometry",
+        loadMagN: 900,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleControls: ["loadMagN", "rewardMode"],
+      visibleLayers: ["arena", "cards"],
+      focusHandles: ["loadTip"],
+      hudIndices: [3, 1, 2],
+      usesClock: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      goal: {
+        prompt: "Raise External Load F to ≥ 1400 N to expose safety-factor collapse under Geometry IoU Only",
+        check: (sim, params) => getEffectiveInputs(sim, params).loadMagN >= 1400,
+        progressText: (sim, params) => {
+          const inp = getEffectiveInputs(sim, params);
+          const thin = evaluateBracketGroup({ ...inp, policyProbs: sim.policyProbs })[0];
+          return `Load F = ${inp.loadMagN} / 1400 N · Thin-Neck SF = ${thin.safetyFactor.toFixed(2)}`;
+        },
+        insight:
+          "Volumetric IoU ignores sharp fillet stress concentrations K_t, rewarding fragile thin-neck brackets that fracture under load."
+      },
+      whyExplanation:
+        "Raising the external load makes the sharp inner corner on Thin-Neck exceed the alloy's yield strength, yet its geometric overlap score never drops. A visual-only reward cannot distinguish a razor-sharp notch from a reinforced fillet because both fill nearly the same volume. Physics-grounded RL agents must pair shape rewards with real stress evaluators so they do not optimize into brittle failures.",
+      takeaway:
+        "Geometry-only IoU rewards visual similarity while remaining blind to fillet stress concentrations and structural yield.",
+      formalization: {
+        label: "Fillet Stress Concentration & IoU Blindness",
+        formula:
+          "\\sigma_{\\text{vm}} \\propto K_t\\,\\frac{M}{S}, \\qquad K_t = 1 + 1.35\\sqrt{\\frac{t}{r_{\\text{fillet}}}}",
+        note: "A tiny $1.4\\text{ mm}$ fillet barely alters bulk volumetric IoU yet triples local bending stress until $\\text{SF} = \\sigma_y / \\sigma_{\\text{vm}} < 1$ [@cadrille2026].",
+        citations: ["cadrille2026"]
+      }
+    },
+    {
+      id: "two-tier-physics",
+      title: "Two-Tier OCCT + FEA Physics Reward",
+      body: "To fix the fragile designs from step 1, we replace visual-only scoring with a two-tier physics verifier [@son2026cad]. Tier 1 checks CAD keep-out collisions, while Tier 2 scores structural safety factor $\\text{SF} = \\sigma_y / \\sigma_{\\text{vm}}$ across the group. Look at the red keep-out pin and green $A > 0$ pills on the canvas as `o₃` Chamfered-Rib takes the lead.",
+      tryPrompt:
+        "Watch Physics-Verified GRPO shift onto o₃, and drag the red Keep-Out Pin into the gusset zone (or adjust σ_y) to test collision gating.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleControls: ["rewardMode", "yieldStrengthMpa"],
+      visibleLayers: ["arena", "cards", "pin", "grpo"],
+      focusHandles: ["pin", "loadTip"],
+      hudIndices: [0, 1, 2],
+      usesClock: true,
+      autoPlay: true,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      goal: {
+        prompt: "Let Physics-Verified GRPO run until Chamfered-Rib (o₃) reaches ≥ 45% policy probability (or test pin clash)",
+        check: (sim, params) => {
+          const evals = getEvals(sim, params);
+          return (sim.policyProbs[2] ?? 0) >= 0.45 || evals.some((e) => e.spec.id === "o3" && e.pinCollision);
+        },
+        progressText: (sim) =>
+          `Epoch ${sim.epoch} · Ribbed-Opt π = ${((sim.policyProbs[2] ?? 0.2) * 100).toFixed(0)}% / 45%`,
+        insight:
+          "Tier 1 B-Rep collision checks plus Tier 2 FEA safety factors invert advantages away from fractured or clashing parts."
+      },
+      whyExplanation:
+        "Enabling two-tier physics verification gates out any bracket that clips the keep-out pin before scoring structural safety factors across the group. Fragile candidates immediately flip to negative advantage, driving probability mass toward the reinforced Chamfered-Rib design. Comparing candidates relative to their own group turns sparse pass-or-fail CAD and finite-element signals into smooth training updates.",
+      takeaway:
+        "Two-tier OCCT collision gating and FEA safety-factor scoring steer GRPO directly toward mechanically viable ribbed brackets.",
+      formalization: {
+        label: "Group-Relative Advantage Normalization",
+        formula:
+          "A_i = \\frac{R_i - \\operatorname{mean}(\\{R_j\\}_{j=1}^G)}{\\operatorname{std}(\\{R_j\\}_{j=1}^G) + \\epsilon_0}",
+        note: "GRPO [@shao2024] compares candidates within each sampled group of size $G=5$, turning sparse compiler and FEA checks [@son2026cad; @giles2000] into critic-free advantages.",
+        citations: ["shao2024", "son2026cad", "giles2000"]
+      }
+    },
+    {
+      id: "kl-clip-evolution",
+      title: "GRPO Clipped Ratio & KL Regularization",
+      body: "Once physics advantages rank the five brackets, the policy must update smoothly without collapsing onto one design. GRPO [@shao2024] scores candidates relative to their group, clips ratio jumps by $\\varepsilon$, and tethers drift with KL penalty $\\beta$. Watch the colored $\\pi$ bars at the bottom of each card shift as epochs run.",
+      tryPrompt:
+        "Adjust KL Penalty β and PPO Clip ε, step GRPO epochs, and answer the Concept Check.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.04,
+        clipEps: 0.25
+      },
+      visibleControls: ["klBeta", "clipEps"],
+      visibleLayers: ["arena", "cards", "pin", "grpo", "policy"],
+      focusHandles: ["loadTip", "pin"],
+      hudIndices: [0, 1, 2, 3],
+      usesClock: true,
+      autoPlay: false,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      microCheck: {
+        question:
+          "Why does GRPO combine PPO ratio clipping ε with a KL penalty β·D_KL(π_θ || π_ref)?",
+        options: [
+          "Clipping bounds single-step probability ratio jumps while KL prevents premature collapse onto one template before load cases vary.",
+          "KL penalty disables Tier 1 OCCT collision checks after epoch 1.",
+          "Clipping forces all 5 candidate scripts to stay at 20% probability forever."
+        ],
+        correctIndex: 0,
+        hint: "Think about what happens if one candidate dominates early: how do bounded ratio steps and pulling gently toward π_ref preserve exploration?",
+        explanation:
+          "Clipping r_i = π_θ / π_old within [1 − ε, 1 + ε] stabilizes updates, while β·D_KL keeps policy diversity alive."
+      },
+      whyExplanation:
+        "Probability ratio clipping prevents a single lucky bracket from hijacking the policy in one update, while the KL penalty gently tethers the model to its reference distribution. Together they keep alternative topologies alive long enough to adapt if loads or keep-out zones shift mid-training. Without both guardrails, critic-free policy search collapses prematurely onto one rigid template.",
+      takeaway:
+        "Ratio clipping and KL regularization stabilize critic-free GRPO updates without collapsing exploration prematurely.",
+      formalization: {
+        label: "DeepSeekMath Clipped GRPO Objective",
+        formula:
+          "\\mathcal{J}_{\\text{GRPO}} = \\frac{1}{G}\\sum_{i=1}^G \\min\\!\\big(r_i A_i,\\; \\operatorname{clip}(r_i, 1\\pm\\varepsilon) A_i\\big) - \\beta\\,D_{\\text{KL}}(\\pi_\\theta \\| \\pi_{\\text{ref}})",
+        note: "Clipping acts strictly on the probability ratio $r_i$, never the advantage $A_i$, preserving gradient direction inside trust bounds [@shao2024].",
+        citations: ["shao2024"]
+      }
+    },
+    {
+      id: "extreme-overload",
+      title: "Extreme Overload & Material Adaptation",
+      body: "We close the arc by stress-testing the stable GRPO policy we just built under extreme operating specs. Under a $2200\\text{ N}$ load and weak $180\\text{ MPa}$ alloy, even `o₃` Chamfered-Rib drops below yield safety and cracks. Watch the green advantage pill and $\\pi$ bar on the canvas pivot to `o₄` Heavy-Block, then raise $\\sigma_y$ to rescue `o₃`.",
+      tryPrompt:
+        "Raise Yield Strength σ_y ≥ 260 MPa (or lower External Load F ≤ 1300 N) to rescue o₃ Ribbed-Opt as the top-advantage bracket.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 2200,
+        yieldStrengthMpa: 180,
+        klBeta: 0.06,
+        clipEps: 0.25
+      },
+      visibleControls: ["loadMagN", "yieldStrengthMpa", "rewardMode"],
+      visibleLayers: ["arena", "cards", "pin", "grpo", "policy"],
+      focusHandles: ["loadTip", "pin"],
+      hudIndices: [0, 1, 2, 3],
+      usesClock: true,
+      autoPlay: true,
+      resetSimOnEnter: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
+      goal: {
+        prompt: "Raise σ_y ≥ 260 MPa or reduce Load F ≤ 1300 N so Chamfered-Rib (o₃) reclaims positive safety margin",
+        check: (sim, params) => {
+          const inp = getEffectiveInputs(sim, params);
+          const evs = evaluateBracketGroup({ ...inp, policyProbs: sim.policyProbs });
+          const o3 = evs.find((e) => e.spec.id === "o3");
+          return Boolean(o3 && o3.safetyFactor >= 1.15);
+        },
+        progressText: (sim, params) => {
+          const inp = getEffectiveInputs(sim, params);
+          const evs = evaluateBracketGroup({ ...inp, policyProbs: sim.policyProbs });
+          const o3 = evs.find((e) => e.spec.id === "o3")!;
+          return `o₃ SF = ${o3.safetyFactor.toFixed(2)} / 1.15 · Load=${inp.loadMagN}N · σ_y=${inp.yieldStrengthMpa}MPa`;
+        },
+        insight:
+          "Because the FEA verifier evaluates physical stress live, changing load or material specs immediately re-ranks the policy toward safe geometries."
+      },
+      whyExplanation:
+        "Raising the alloy yield strength or easing the overload restores the safety margin on the lighter ribbed bracket, immediately swinging its group advantage back into positive territory. Because the verifier queries live mechanical stress at every step rather than memorized labels, the policy adapts automatically to new materials and operating envelopes. This closed-loop coupling is what lets agentic CAD systems generalize beyond their training specs.",
+      takeaway:
+        "Physics-verified GRPO dynamically shifts probability mass toward stiffer topologies whenever loads exceed lightweight safety margins.",
+      formalization: {
+        label: "Live Stress Safety Envelope",
+        formula:
+          "\\text{SF}(o_i) = \\frac{\\sigma_y}{\\sigma_{\\text{vm}}(F, \\theta_{\\text{load}}, o_i)} \\ge 1.25",
+        note: "Coupling discrete B-Rep GRPO with live FEA stress feedback adapts designs across shifting load and material regimes [@son2026cad; @giles2000].",
+        citations: ["son2026cad", "giles2000"]
+      }
+    }
+  ],
+  diveDeeper: [
+    {
+      id: "grpo-objective",
+      title: "Exact DeepSeekMath GRPO Objective",
+      category: "theory",
+      formula: "A_i = \\frac{R_i - \\operatorname{mean}(\\{R_j\\}_{j=1}^G)}{\\operatorname{std}(\\{R_j\\}_{j=1}^G) + \\epsilon_0}, \\qquad \\mathcal{J}_{\\text{GRPO}} = \\frac{1}{G}\\sum_{i=1}^G \\min\\!\\big(r_i A_i,\\; \\operatorname{clip}(r_i, 1\\pm\\varepsilon) A_i\\big) - \\beta\\,D_{\\text{KL}}(\\pi_\\theta \\| \\pi_{\\text{ref}})",
+      markdown:
+        "Group Relative Policy Optimization [@shao2024] eliminates the memory-heavy learned critic of PPO by standardizing rewards across $G$ sampled completions for the same prompt. In programmatic CAD generation, this makes sparse compiler/FEA signals stable and critic-free.",
+      citations: ["shao2024"]
+    },
+    {
+      id: "cadrille-rl",
+      title: "cadrille: Multi-Modal CAD & Syntax/IoU RL",
+      category: "architecture",
+      markdown:
+        "[@cadrille2026] demonstrated that fine-tuning vision-language models with GRPO on `CadQuery` / `build123d` Python scripts dramatically boosts geometric reconstruction IoU from point clouds and images. However, purely geometric rewards still leave mechanical viability unverified, motivating physics-in-the-loop verifiers.",
+      citations: ["cadrille2026"]
+    },
+    {
+      id: "fea-agents",
+      title: "FEA-in-the-Loop Agents & Continuous B-Rep Tuning",
+      category: "systems",
+      markdown:
+        "Discrete topological RL chooses feature structure (ribs, fillets, holes), while continuous adjoint sensitivities [@giles2000] and tool-augmented structural agents [@son2026cad] refine dimensions under `warp.fem` / OpenCASCADE solvers. Combining discrete B-Rep GRPO with Tier 1 geometric + Tier 2 conformal FEA gating closes the sim-to-build loop.",
+      citations: ["son2026cad", "giles2000"]
+    }
+  ],
+  initSim(): GrpoSimState {
+    return initGrpoSim();
+  },
+  resetSim(sim) {
+    const fresh = initGrpoSim();
+    Object.assign(sim, fresh);
+  },
+  stepSim(sim, dt, params) {
+    sim.stepAccum += dt;
+    if (sim.stepAccum < 0.24) return;
+    sim.stepAccum = 0;
+
+    const evals = getEvals(sim, params);
+    stepGrpoPolicy(sim, evals, {
+      klBeta: Number(params.klBeta ?? 0.08),
+      clipEps: Number(params.clipEps ?? 0.2)
+    });
+  },
+  getHud(sim, params) {
+    const inp = getEffectiveInputs(sim, params);
+    const evals = getEvals(sim, params);
+    const topProbIdx = sim.policyProbs.reduce(
+      (best, p, i, arr) => (p > arr[best] ? i : best),
+      0
+    );
+    const leader = evals[topProbIdx];
+
+    return [
+      {
+        label: "GRPO Epoch",
+        value: String(sim.epoch),
+        tone: "blue"
+      },
+      {
+        label: "Policy Leader",
+        value: leader.spec.shortName,
+        unit: `${(leader.policyProb * 100).toFixed(0)}%`,
+        tone: leader.safetyFactor >= 1.25 && leader.occtValid ? "green" : "red"
+      },
+      {
+        label: "Leader SF",
+        value: leader.safetyFactor.toFixed(2),
+        unit: leader.occtValid ? "" : "CLASH",
+        tone: leader.safetyFactor >= 1.25 && leader.occtValid ? "green" : "red"
+      },
+      {
+        label: "Load F",
+        value: String(inp.loadMagN),
+        unit: `N @ ${Math.round(inp.loadAngleDeg)}°`,
+        tone: "orange"
+      }
+    ];
+  },
+  draw(ctx, safe, state) {
+    const { sim, params, hoveredHandle, activeHandle } = state;
+    const showPin = hasLayer(state, "pin");
+    const showGrpo = hasLayer(state, "grpo");
+    const showPolicy = hasLayer(state, "policy");
+    lastShowGrpoMap.set(sim, showGrpo);
+    const L = computeLayout(safe, showGrpo);
+    const inp = getEffectiveInputs(sim, params);
+    const evals = getEvals(sim, params);
+
+    // 1. Top Hero Strip: Load Envelope Arena
+    drawPanelFrame(
+      ctx,
+      L.heroPanel.x,
+      L.heroPanel.y,
+      L.heroPanel.w,
+      L.heroPanel.h,
+      showPin
+        ? "Load Envelope Arena (Drag Load Tip F & Keep-Out Pin)"
+        : "Load Envelope Arena (Drag Load Tip F)",
+      inp.rewardMode === "physics" ? "TWO-TIER OCCT + FEA" : "GEOMETRY IoU ONLY",
+      inp.rewardMode === "physics" ? PALETTE.green : PALETTE.orange
+    );
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(L.heroInner.x, L.heroInner.y, L.heroInner.w, L.heroInner.h);
+    ctx.clip();
+
+    const env = L.envBox;
+    // Left mounting wall hatching
+    const wallX = env.x;
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(wallX, env.y - 6);
+    ctx.lineTo(wallX, env.y + env.h + 6);
+    ctx.stroke();
+    for (let hy = env.y; hy <= env.y + env.h; hy += 8) {
+      ctx.beginPath();
+      ctx.moveTo(wallX - 8, hy + 6);
+      ctx.lineTo(wallX, hy);
+      ctx.stroke();
+    }
+
+    // Reference L-bracket envelope in arena (105x70 mm)
+    const p00 = mmToEnv({ x: 0, y: 0 }, env);
+    const p10 = mmToEnv({ x: 96, y: 0 }, env);
+    const p11 = mmToEnv({ x: 96, y: 20 }, env);
+    const p21 = mmToEnv({ x: 20, y: 20 }, env);
+    const p22 = mmToEnv({ x: 20, y: 66 }, env);
+    const p02 = mmToEnv({ x: 0, y: 66 }, env);
+
+    ctx.beginPath();
+    ctx.moveTo(p00.x, p00.y);
+    ctx.lineTo(p10.x, p10.y);
+    ctx.lineTo(p11.x, p11.y);
+    ctx.lineTo(p21.x, p21.y);
+    ctx.lineTo(p22.x, p22.y);
+    ctx.lineTo(p02.x, p02.y);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(42, 120, 214, 0.08)";
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.blue;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Gusset rib zone dashed hint
+    const gA = mmToEnv({ x: 20, y: 42 }, env);
+    const gB = mmToEnv({ x: 42, y: 20 }, env);
+    ctx.beginPath();
+    ctx.moveTo(p21.x, p21.y);
+    ctx.lineTo(gA.x, gA.y);
+    ctx.lineTo(gB.x, gB.y);
+    ctx.closePath();
+    ctx.strokeStyle = "rgba(27, 175, 122, 0.45)";
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Load vector arrow from arm tip (88, 12) to draggable load tip
+    const tipScr = mmToEnv({ x: 88, y: 12 }, env);
+    const loadHandleScr = {
+      x: env.x + sim.loadTipNorm.x * env.w,
+      y: env.y + sim.loadTipNorm.y * env.h
+    };
+    drawArrow(ctx, tipScr.x, tipScr.y, loadHandleScr.x, loadHandleScr.y, {
+      color: PALETTE.orange,
+      lineWidth: 2.6,
+      headLen: 9
+    });
+    if (isHandleFocused(state, "loadTip")) {
+      drawDragHandle(
+        ctx,
+        {
+          id: "loadTip",
+          x: loadHandleScr.x,
+          y: loadHandleScr.y,
+          radius: 8,
+          label: `F=${inp.loadMagN}N`
+        },
+        {
+          hovered: hoveredHandle === "loadTip",
+          active: activeHandle === "loadTip",
+          accent: PALETTE.orange,
+          labelOffsetY: 16
+        }
+      );
+    }
+
+    // Draggable Keep-Out Mounting Pin (revealed when pin layer is active)
+    if (showPin) {
+      const pinScr = mmToEnv(inp.pinMm, env);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pinScr.x, pinScr.y, 13, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(227, 73, 72, 0.14)";
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.red;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.restore();
+
+      if (isHandleFocused(state, "pin")) {
+        drawDragHandle(
+          ctx,
+          {
+            id: "pin",
+            x: pinScr.x,
+            y: pinScr.y,
+            radius: 7.5,
+            label: "Keep-Out Pin"
+          },
+          {
+            hovered: hoveredHandle === "pin",
+            active: activeHandle === "pin",
+            accent: PALETTE.red,
+            labelOffsetY: -18
+          }
+        );
+      }
+    }
+
+    // Right side summary panel inside HeroStrip
+    const sumX = env.x + env.w + 22;
+    const sumW = Math.max(0, L.heroInner.x + L.heroInner.w - sumX - 4);
+    if (showGrpo && L.heroInner.w >= 340 && sumW >= 120) {
+      drawRoundedBox(ctx, sumX, L.heroInner.y + 2, sumW, L.heroInner.h - 4, 10, {
+        fill: "#f8fafc",
+        stroke: PALETTE.line
+      });
+      const bestAdv = [...evals].sort((a, b) => b.advantage - a.advantage)[0];
+      const topPolicy = [...evals].sort((a, b) => b.policyProb - a.policyProb)[0];
+      ctx.font = '700 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("GRPO Group Summary", sumX + 10, L.heroInner.y + 18, sumW - 20);
+
+      ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText(
+        `Angle: ${Math.round(inp.loadAngleDeg)}° · σ_y=${inp.yieldStrengthMpa}MPa`,
+        sumX + 10,
+        L.heroInner.y + 36,
+        sumW - 20
+      );
+      ctx.fillStyle = bestAdv.safetyFactor >= 1.25 ? PALETTE.green : PALETTE.red;
+      ctx.fillText(
+        `Top R: ${bestAdv.spec.shortName} (A=+${bestAdv.advantage.toFixed(2)})`,
+        sumX + 10,
+        L.heroInner.y + 54,
+        sumW - 20
+      );
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillText(
+        `Policy: ${topPolicy.spec.shortName} (${(topPolicy.policyProb * 100).toFixed(0)}%)`,
+        sumX + 10,
+        L.heroInner.y + 72,
+        sumW - 20
+      );
+    }
+
+    ctx.restore();
+
+    // 2. Bottom G = 5 Candidate Blueprint Cards
+    evals.forEach((ev, idx) => {
+      const col = idx % L.cols;
+      const row = Math.floor(idx / L.cols);
+      const cx = L.cardsRow.x + col * (L.cardWidth + L.cardGap);
+      const cy = L.cardsRow.y + row * (L.cardHeight + L.cardGap);
+      const cw = L.cardWidth;
+      const ch = L.cardHeight;
+      const compactCard = ch < 145;
+
+      const fractured = ev.safetyFactor < 1.0;
+      const marginal = ev.safetyFactor >= 1.0 && ev.safetyFactor < 1.25;
+      const isWinner = ev.advantage > 0.5;
+      const cardBorder = !ev.occtValid || fractured
+        ? "#fca5a5"
+        : isWinner
+          ? PALETTE.green
+          : PALETTE.line;
+
+      drawRoundedBox(ctx, cx, cy, cw, ch, 12, {
+        fill: "rgba(255, 255, 255, 0.94)",
+        stroke: cardBorder,
+        lineWidth: isWinner ? 1.8 : 1.2,
+        shadow: true
+      });
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx + 4, cy + 4, cw - 8, ch - 8);
+      ctx.clip();
+
+      // Card Header
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${ev.spec.id}: ${ev.spec.shortName}`, cx + 10, cy + 16, cw - 20);
+
+      // Status dot
+      ctx.beginPath();
+      ctx.arc(cx + cw - 12, cy + 16, 4, 0, Math.PI * 2);
+      ctx.fillStyle = !ev.occtValid || fractured
+        ? PALETTE.red
+        : marginal
+          ? PALETTE.amber
+          : PALETTE.green;
+      ctx.fill();
+
+      // Vector L-bracket cross section inside middle box
+      const bx = cx + 10;
+      const by = cy + (compactCard ? 22 : 25);
+      const bw = Math.max(36, cw - 20);
+      const bh = Math.max(
+        22,
+        ch -
+          (compactCard
+            ? showPolicy
+              ? 78
+              : showGrpo
+                ? 62
+                : 48
+            : showPolicy
+              ? 118
+              : showGrpo
+                ? 98
+                : 80)
+      );
+      const bBox = { x: bx, y: by, w: bw, h: bh };
+
+      const t = ev.spec.thicknessMm;
+      const legTop = mmToEnv({ x: 0, y: 60 }, bBox);
+      const legInnerTop = mmToEnv({ x: t, y: 60 }, bBox);
+      const innerCorner = mmToEnv({ x: t, y: t }, bBox);
+      const armInnerEnd = mmToEnv({ x: 92, y: t }, bBox);
+      const armOuterEnd = mmToEnv({ x: 92, y: 0 }, bBox);
+      const outerCorner = mmToEnv({ x: 0, y: 0 }, bBox);
+
+      // Draw L-bracket body
+      ctx.beginPath();
+      ctx.moveTo(outerCorner.x, outerCorner.y);
+      ctx.lineTo(armOuterEnd.x, armOuterEnd.y);
+      ctx.lineTo(armInnerEnd.x, armInnerEnd.y);
+      ctx.lineTo(innerCorner.x, innerCorner.y);
+      ctx.lineTo(legInnerTop.x, legInnerTop.y);
+      ctx.lineTo(legTop.x, legTop.y);
+      ctx.closePath();
+
+      ctx.fillStyle = !ev.occtValid
+        ? "rgba(227, 73, 72, 0.14)"
+        : fractured
+          ? "rgba(227, 73, 72, 0.12)"
+          : "rgba(42, 120, 214, 0.12)";
+      ctx.fill();
+      ctx.strokeStyle = !ev.occtValid || fractured ? PALETTE.red : PALETTE.ink;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Gusset rib if present
+      if (ev.spec.hasRib) {
+        const rA = mmToEnv({ x: t, y: 40 }, bBox);
+        const rB = mmToEnv({ x: 40, y: t }, bBox);
+        ctx.beginPath();
+        ctx.moveTo(innerCorner.x, innerCorner.y);
+        ctx.lineTo(rA.x, rA.y);
+        ctx.lineTo(rB.x, rB.y);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(27, 175, 122, 0.25)";
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.green;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+
+      // Weight-saving slot cutout
+      if (ev.spec.hasCutout) {
+        const c1 = mmToEnv({ x: 34, y: t * 0.25 }, bBox);
+        const c2 = mmToEnv({ x: 56, y: t * 0.75 }, bBox);
+        drawRoundedBox(
+          ctx,
+          Math.min(c1.x, c2.x),
+          Math.min(c1.y, c2.y),
+          Math.abs(c2.x - c1.x),
+          Math.max(3, Math.abs(c2.y - c1.y)),
+          2,
+          { fill: "#ffffff", stroke: PALETTE.mute, lineWidth: 1 }
+        );
+      }
+
+      // Mounting hole
+      const hScr = mmToEnv(ev.spec.holeCenterMm, bBox);
+      ctx.beginPath();
+      ctx.arc(hScr.x, hScr.y, Math.max(2.5, (ev.spec.holeRadiusMm / 105) * bw), 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = ev.spec.id === "o5" ? PALETTE.red : PALETTE.sub;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Pin overlay dot inside card (only when pin layer active)
+      if (showPin) {
+        const pCard = mmToEnv(inp.pinMm, bBox);
+        ctx.beginPath();
+        ctx.arc(pCard.x, pCard.y, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = ev.pinCollision ? PALETTE.red : "rgba(227, 73, 72, 0.35)";
+        ctx.fill();
+      }
+
+      // Von Mises Stress Hotspot Glow at inner corner
+      const stressRatio = Math.min(1.5, ev.sigmaVmMpa / Math.max(1, inp.yieldStrengthMpa));
+      const hotCol =
+        stressRatio >= 1.0
+          ? "rgba(227, 73, 72, 0.65)"
+          : stressRatio >= 0.75
+            ? "rgba(237, 161, 0, 0.55)"
+            : "rgba(42, 120, 214, 0.45)";
+      const grad = ctx.createRadialGradient(
+        innerCorner.x,
+        innerCorner.y,
+        1,
+        innerCorner.x,
+        innerCorner.y,
+        16
+      );
+      grad.addColorStop(0, hotCol);
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(innerCorner.x, innerCorner.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fracture crack glyph if SF < 1.0
+      if (fractured) {
+        ctx.beginPath();
+        ctx.moveTo(innerCorner.x, innerCorner.y);
+        ctx.lineTo(innerCorner.x - 4, innerCorner.y + 4);
+        ctx.lineTo(innerCorner.x - 1, innerCorner.y + 8);
+        ctx.lineTo(innerCorner.x - 6, innerCorner.y + 12);
+        ctx.strokeStyle = PALETTE.red;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      // Metrics block below vector drawing
+      const mY =
+        cy +
+        ch -
+        (compactCard
+          ? showPolicy
+            ? 50
+            : showGrpo
+              ? 36
+              : 22
+          : showPolicy
+            ? 76
+            : showGrpo
+              ? 58
+              : 40);
+      ctx.font = compactCard
+        ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = "left";
+      ctx.fillStyle = fractured || !ev.occtValid ? PALETTE.red : PALETTE.ink;
+      const sfStr = !ev.occtValid
+        ? "PIN CLASH!"
+        : `SF=${ev.safetyFactor.toFixed(2)} (${Math.round(ev.sigmaVmMpa)}MPa)`;
+      ctx.fillText(sfStr, cx + 10, mY, cw - 20);
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText(
+        `IoU ${ev.spec.iou.toFixed(2)} · ${ev.spec.massKg.toFixed(2)}kg`,
+        cx + 10,
+        mY + (compactCard ? 12 : 15),
+        cw - 20
+      );
+
+      // Advantage Pill
+      if (showGrpo) {
+        const advSign = ev.advantage >= 0 ? "+" : "";
+        drawPillLabel(
+          ctx,
+          `A=${advSign}${ev.advantage.toFixed(2)}`,
+          cx + cw * 0.5,
+          mY + (compactCard ? 26 : 34),
+          {
+            color: ev.advantage >= 0 ? PALETTE.green : PALETTE.red,
+            bg: ev.advantage >= 0 ? "#f0fdf4" : "#fef2f2",
+            border: ev.advantage >= 0 ? "#bbf7d0" : "#fecaca",
+            font: compactCard ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace' : undefined,
+            bounds: { x: cx + 4, w: Math.max(40, cw - 8) }
+          }
+        );
+      }
+
+      // Policy Probability Bar pi_theta(o_i)
+      if (showPolicy) {
+        const barY = cy + ch - (compactCard ? 11 : 20);
+        const barW = cw - 20;
+        drawRoundedBox(ctx, cx + 10, barY, barW, 8, 4, { fill: "#f1f5f9" });
+        drawRoundedBox(
+          ctx,
+          cx + 10,
+          barY,
+          Math.max(4, barW * ev.policyProb),
+          8,
+          4,
+          { fill: CARD_COLORS[idx] }
+        );
+        ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText(`π=${(ev.policyProb * 100).toFixed(0)}%`, cx + cw - 10, barY - 6);
+      }
+
+      ctx.restore();
+    });
+  },
+  getHandles(safe, state) {
+    const showPin = hasLayer(state, "pin");
+    const showGrpo = hasLayer(state, "grpo");
+    const L = computeLayout(safe, showGrpo);
+    const { sim, params } = state;
+    const inp = getEffectiveInputs(sim, params);
+    const handles: DragHandle[] = [];
+    if (isHandleFocused(state, "loadTip")) {
+      const loadHandleScr = {
+        x: L.envBox.x + sim.loadTipNorm.x * L.envBox.w,
+        y: L.envBox.y + sim.loadTipNorm.y * L.envBox.h
+      };
+      handles.push({ id: "loadTip", x: loadHandleScr.x, y: loadHandleScr.y, radius: 8.5 });
+    }
+    if (showPin && isHandleFocused(state, "pin")) {
+      const pinScr = mmToEnv(inp.pinMm, L.envBox);
+      handles.push({ id: "pin", x: pinScr.x, y: pinScr.y, radius: 8.5 });
+    }
+    return handles;
+  },
+  onDrag(handleId, ctx, sim) {
+    const showGrpo = lastShowGrpoMap.get(sim) ?? true;
+    const L = computeLayout(ctx.safe, showGrpo);
+    if (handleId === "loadTip") {
+      sim.loadTipNorm = {
+        x: Math.max(0.55, Math.min(1.15, (ctx.x - L.envBox.x) / L.envBox.w)),
+        y: Math.max(0.35, Math.min(1.05, (ctx.y - L.envBox.y) / L.envBox.h))
+      };
+      return;
+    }
+    if (handleId === "pin") {
+      const mm = envToMm(ctx.x, ctx.y, L.envBox);
+      sim.pinNorm = {
+        x: mm.x / 100,
+        y: mm.y / 70
+      };
+    }
+  },
+  Inspector: AgenticCadGrpoInspector
+};

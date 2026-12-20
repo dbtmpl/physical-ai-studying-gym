@@ -1,0 +1,622 @@
+import fs from "node:fs";
+import path from "node:path";
+import katex from "katex";
+import { describe, expect, it } from "vitest";
+import { extractCiteKeys, extractMathBlocks } from "../../components/Rich";
+import { CITATIONS } from "../citations";
+import { CURRICULUM_BY_SLUG, CURRICULUM_LIST } from "../curriculum";
+import { SECTIONS } from "../pillars";
+import { ALL_LABS, getLabBySlug, getLabsByPillar } from "../../labs/registry";
+import type { PillarId, SafeRect } from "../../types/lab";
+
+const PILLAR_IDS: PillarId[] = [
+  "foundations",
+  "pillar1",
+  "pillar2",
+  "pillar3",
+  "pillar4",
+  "pillar5"
+];
+
+const EXPECTED_PILLAR_COUNTS: Record<PillarId, number> = {
+  foundations: 9,
+  pillar1: 9,
+  pillar2: 5,
+  pillar3: 6,
+  pillar4: 8,
+  pillar5: 7
+};
+
+const SAFE_RECT: SafeRect = {
+  x: 320,
+  y: 72,
+  w: 760,
+  h: 640,
+  cx: 700,
+  cy: 392,
+  fullW: 1440,
+  fullH: 900
+};
+
+function assertStrictKatex(tex: string, displayMode: boolean, context: string) {
+  expect(() =>
+    katex.renderToString(tex, {
+      displayMode,
+      throwOnError: true,
+      strict: "ignore"
+    })
+  ).not.toThrow();
+
+  // Double-check rendered HTML has no katex-error class
+  const html = katex.renderToString(tex, {
+    displayMode,
+    throwOnError: true,
+    strict: "ignore"
+  });
+  expect(html, `KaTeX error in ${context}: ${tex}`).not.toContain("katex-error");
+}
+
+function findNestedMathInEmphasis(text: string): string[] {
+  const hits: string[] = [];
+  if (!text) return hits;
+
+  // Strip display math $$...$$ first (just like Rich.tsx) and bullet list markers
+  const withoutDisplay = text
+    .replace(/\$\$[\s\S]+?\$\$/g, " ")
+    .replace(/^\s*[-*]\s+/gm, "");
+
+  const tokenRe =
+    /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\[(@[a-zA-Z0-9_-]+(?:\s*;\s*@[a-zA-Z0-9_-]+)*)\]|\*\*([^*]+?)\*\*|\*([^*\n]+?)\*|`([^`\n]+?)`/g;
+
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(withoutDisplay)) !== null) {
+    const inner = m[3] ?? m[4];
+    if (inner !== undefined && /(?<!\\)\$/.test(inner)) {
+      hits.push(m[0]);
+    }
+  }
+  return hits;
+}
+
+function stableStringify(val: unknown): string {
+  if (val === null || typeof val !== "object") {
+    return JSON.stringify(val);
+  }
+  if (Array.isArray(val)) {
+    return `[${val.map(stableStringify).join(",")}]`;
+  }
+  const obj = val as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(",")}}`;
+}
+
+function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text: string }[] {
+  const texts: { label: string; text: string }[] = [
+    { label: `${lab.code} title`, text: lab.title },
+    { label: `${lab.code} subtitle`, text: lab.subtitle }
+  ];
+
+  (lab.introPages ?? []).forEach((intro, iIdx) => {
+    const prefix = `${lab.code} intro[${iIdx}] (${intro.id})`;
+    texts.push({ label: `${prefix}.title`, text: intro.title });
+    texts.push({ label: `${prefix}.body`, text: intro.body });
+    texts.push({ label: `${prefix}.callout`, text: intro.callout });
+  });
+
+  lab.steps.forEach((step, sIdx) => {
+    const prefix = `${lab.code} step[${sIdx}] (${step.id})`;
+    texts.push({ label: `${prefix}.body`, text: step.body });
+    texts.push({ label: `${prefix}.tryPrompt`, text: step.tryPrompt });
+    if (step.takeaway) {
+      texts.push({ label: `${prefix}.takeaway`, text: step.takeaway });
+    }
+    if (step.whyExplanation) {
+      texts.push({ label: `${prefix}.whyExplanation`, text: step.whyExplanation });
+    }
+    if (step.goal) {
+      texts.push({ label: `${prefix}.goal.prompt`, text: step.goal.prompt });
+      if (step.goal.insight) {
+        texts.push({ label: `${prefix}.goal.insight`, text: step.goal.insight });
+      }
+    }
+    if (step.formalization?.note) {
+      texts.push({ label: `${prefix}.formalization.note`, text: step.formalization.note });
+    }
+    if (step.microCheck) {
+      texts.push({
+        label: `${prefix}.microCheck.question`,
+        text: step.microCheck.question
+      });
+      step.microCheck.options.forEach((opt, oIdx) => {
+        texts.push({
+          label: `${prefix}.microCheck.options[${oIdx}]`,
+          text: opt
+        });
+      });
+      if (step.microCheck.hint) {
+        texts.push({
+          label: `${prefix}.microCheck.hint`,
+          text: step.microCheck.hint
+        });
+      }
+      texts.push({
+        label: `${prefix}.microCheck.explanation`,
+        text: step.microCheck.explanation
+      });
+    }
+    if (step.simChallenge) {
+      texts.push({
+        label: `${prefix}.simChallenge.prompt`,
+        text: step.simChallenge.prompt
+      });
+      texts.push({
+        label: `${prefix}.simChallenge.hint`,
+        text: step.simChallenge.hint
+      });
+      texts.push({
+        label: `${prefix}.simChallenge.explanation`,
+        text: step.simChallenge.explanation
+      });
+    }
+  });
+
+  lab.diveDeeper.forEach((dd, dIdx) => {
+    texts.push({ label: `${lab.code} diveDeeper[${dIdx}].markdown`, text: dd.markdown });
+  });
+
+  return texts;
+}
+
+describe("Physical AI Studying Gym content integrity", () => {
+  it("registers all 44 labs in order 0.1..5.7 with unique slugs and codes and exact per-pillar counts", () => {
+    expect(ALL_LABS).toHaveLength(44);
+    expect(SECTIONS).toHaveLength(6);
+
+    const slugs = ALL_LABS.map((l) => l.slug);
+    const codes = ALL_LABS.map((l) => l.code);
+    expect(new Set(slugs).size).toBe(44);
+    expect(new Set(codes).size).toBe(44);
+
+    expect(codes).toEqual([
+      "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9",
+      "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9",
+      "2.1", "2.2", "2.3", "2.4", "2.5",
+      "3.1", "3.2", "3.3", "3.4", "3.5", "3.6",
+      "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8",
+      "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7"
+    ]);
+
+    for (const pid of PILLAR_IDS) {
+      const pillarLabs = getLabsByPillar(pid);
+      expect(pillarLabs, `Expected ${EXPECTED_PILLAR_COUNTS[pid]} labs in ${pid}`).toHaveLength(
+        EXPECTED_PILLAR_COUNTS[pid]
+      );
+    }
+
+    for (const lab of ALL_LABS) {
+      expect(getLabBySlug(lab.slug)).toBe(lab);
+    }
+
+    const totalSteps = ALL_LABS.reduce((sum, lab) => sum + lab.steps.length, 0);
+    expect(totalSteps).toBeGreaterThanOrEqual(177);
+
+    const vlaLab = getLabBySlug("vlm-to-flow-vla-rtc");
+    expect(vlaLab).toBeDefined();
+    expect(vlaLab!.steps).toHaveLength(5);
+  });
+
+  it("provides complete 3-track curriculum metadata for all 44 labs across all 6 pillars", () => {
+    expect(CURRICULUM_LIST).toHaveLength(44);
+
+    const ordersByPillar = new Map<PillarId, Set<number>>();
+    const startHereCounts = new Map<PillarId, number>();
+    for (const pid of PILLAR_IDS) {
+      ordersByPillar.set(pid, new Set());
+      startHereCounts.set(pid, 0);
+    }
+
+    for (const lab of ALL_LABS) {
+      const meta = CURRICULUM_BY_SLUG[lab.slug];
+      expect(meta, `Missing CURRICULUM_BY_SLUG entry for ${lab.code} (${lab.slug})`).toBeDefined();
+      expect(meta.pillarId, `${lab.code} curriculum pillarId`).toBe(lab.pillarId);
+      expect(meta.coreInsight.trim().length, `${lab.code} coreInsight length`).toBeGreaterThanOrEqual(25);
+      expect([1, 2, 3], `${lab.code} trackIndex`).toContain(meta.trackIndex);
+      expect(meta.trackTitle.trim().length, `${lab.code} trackTitle`).toBeGreaterThan(0);
+      expect(Number.isInteger(meta.orderInPillar), `${lab.code} orderInPillar integer`).toBe(true);
+
+      const orders = ordersByPillar.get(lab.pillarId)!;
+      expect(
+        orders.has(meta.orderInPillar),
+        `Duplicate orderInPillar ${meta.orderInPillar} in ${lab.pillarId} (${lab.code})`
+      ).toBe(false);
+      orders.add(meta.orderInPillar);
+
+      if (meta.isStartHere) {
+        startHereCounts.set(lab.pillarId, (startHereCounts.get(lab.pillarId) ?? 0) + 1);
+      }
+    }
+
+    for (const pid of PILLAR_IDS) {
+      expect(startHereCounts.get(pid), `Expected exactly 1 isStartHere in ${pid}`).toBe(1);
+    }
+  });
+
+  it("compiles every math expression across all 44 labs with strict KaTeX and forbids $...$ inside **...**/*...*", () => {
+    let totalBlocks = 0;
+    for (const lab of ALL_LABS) {
+      for (const { label, text } of collectLabTexts(lab)) {
+        const nested = findNestedMathInEmphasis(text);
+        expect(
+          nested,
+          `Nested $...$ math inside **...** or *...* in ${label}: ${nested.join(" | ")}`
+        ).toEqual([]);
+
+        const blocks = extractMathBlocks(text);
+        for (const block of blocks) {
+          totalBlocks += 1;
+          assertStrictKatex(block.tex, block.display, label);
+        }
+      }
+
+      lab.steps.forEach((step, sIdx) => {
+        if (step.formalization?.formula) {
+          totalBlocks += 1;
+          assertStrictKatex(
+            step.formalization.formula,
+            true,
+            `${lab.code} step[${sIdx}] (${step.id}).formalization.formula`
+          );
+        }
+      });
+
+      lab.diveDeeper.forEach((dd, dIdx) => {
+        if (dd.formula) {
+          totalBlocks += 1;
+          assertStrictKatex(
+            dd.formula,
+            true,
+            `${lab.code} diveDeeper[${dIdx}].formula`
+          );
+        }
+      });
+    }
+    expect(totalBlocks).toBeGreaterThan(150);
+  });
+
+  it("resolves every [@citeKey], formalization.citations, diveDeeper.citations, and landmarkPapers entry in CITATIONS", () => {
+    for (const lab of ALL_LABS) {
+      for (const key of lab.landmarkPapers) {
+        expect(
+          CITATIONS[key],
+          `Missing landmarkPaper citation "${key}" in ${lab.code}`
+        ).toBeDefined();
+      }
+
+      for (const { label, text } of collectLabTexts(lab)) {
+        for (const key of extractCiteKeys(text)) {
+          expect(
+            CITATIONS[key],
+            `Missing inline citation [@${key}] in ${label}`
+          ).toBeDefined();
+        }
+      }
+
+      lab.steps.forEach((step, sIdx) => {
+        for (const key of step.formalization?.citations ?? []) {
+          expect(
+            CITATIONS[key],
+            `Missing formalization citation "${key}" in ${lab.code} step[${sIdx}] (${step.id})`
+          ).toBeDefined();
+        }
+      });
+
+      lab.diveDeeper.forEach((dd, dIdx) => {
+        for (const key of dd.citations ?? []) {
+          expect(
+            CITATIONS[key],
+            `Missing diveDeeper citation "${key}" in ${lab.code} diveDeeper[${dIdx}]`
+          ).toBeDefined();
+        }
+      });
+    }
+  });
+
+  it("enforces required pedagogical structure, controls, Inspector, and drag handles on every lab", () => {
+    for (const lab of ALL_LABS) {
+      expect(lab.presets.length, `${lab.code} presets`).toBeGreaterThanOrEqual(3);
+      expect(lab.controls.length, `${lab.code} controls`).toBeGreaterThanOrEqual(1);
+      for (const ctrl of lab.controls) {
+        expect(ctrl.key.trim().length, `${lab.code} control key`).toBeGreaterThan(0);
+        expect(ctrl.label.trim().length, `${lab.code} control label`).toBeGreaterThan(0);
+      }
+
+      expect(lab.steps.length, `${lab.code} steps`).toBeGreaterThanOrEqual(3);
+      expect(lab.diveDeeper.length, `${lab.code} diveDeeper`).toBeGreaterThanOrEqual(2);
+
+      const microCheckCount = lab.steps.filter((s) => Boolean(s.microCheck)).length;
+      expect(microCheckCount, `${lab.code} microCheck count`).toBeGreaterThanOrEqual(1);
+
+      if (lab.Inspector !== undefined) {
+        expect(typeof lab.Inspector, `${lab.code} Inspector`).toBe("function");
+      }
+      expect(typeof lab.getHandles, `${lab.code} getHandles`).toBe("function");
+      expect(typeof lab.onDrag, `${lab.code} onDrag`).toBe("function");
+
+      const params = { ...lab.defaultParams };
+      const sim = lab.initSim(params);
+      const handles = lab.getHandles!(SAFE_RECT, {
+        sim,
+        params,
+        stepIndex: 0,
+        time: 0,
+        dt: 0.016,
+        playing: false,
+        hoveredHandle: null,
+        activeHandle: null
+      });
+      expect(Array.isArray(handles), `${lab.code} dragHandles array`).toBe(true);
+      expect(handles.length, `${lab.code} dragHandles count`).toBeGreaterThanOrEqual(1);
+      for (const h of handles) {
+        expect(h.id.trim().length, `${lab.code} handle id`).toBeGreaterThan(0);
+        expect(Number.isFinite(h.x), `${lab.code} handle ${h.id} x`).toBe(true);
+        expect(Number.isFinite(h.y), `${lab.code} handle ${h.id} y`).toBe(true);
+      }
+    }
+  });
+
+  it("returns 3–6 non-empty HUD metrics for every lab's default state", () => {
+    for (const lab of ALL_LABS) {
+      const params = { ...lab.defaultParams };
+      const sim = lab.initSim(params);
+      const hud = lab.getHud(sim, params, 0, 0);
+
+      expect(hud.length, `${lab.code} HUD metric count`).toBeGreaterThanOrEqual(3);
+      expect(hud.length, `${lab.code} HUD metric count`).toBeLessThanOrEqual(6);
+
+      for (const metric of hud) {
+        expect(metric.label.trim().length, `${lab.code} metric label`).toBeGreaterThan(0);
+        expect(metric.value.trim().length, `${lab.code} metric value`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("enforces Brilliant.org guided-learning pedagogical lints on 100% of steps across all 44 labs", () => {
+    const goalAlreadyMetFailures: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      const controlKeys = new Set(lab.controls.map((c) => c.key));
+
+      lab.steps.forEach((step, sIdx) => {
+        const label = `${lab.code} step[${sIdx}] (${step.id})`;
+
+        // 1. visibleControls defined with 1..4 keys, every key existing in lab.controls
+        expect(Array.isArray(step.visibleControls), `${label}: visibleControls must be defined`).toBe(true);
+        expect(
+          step.visibleControls!.length,
+          `${label}: visibleControls count must be 1..4`
+        ).toBeGreaterThanOrEqual(1);
+        expect(
+          step.visibleControls!.length,
+          `${label}: visibleControls count must be 1..4`
+        ).toBeLessThanOrEqual(4);
+        for (const k of step.visibleControls!) {
+          expect(
+            controlKeys.has(k),
+            `${label}: visibleControls key "${k}" missing from lab.controls`
+          ).toBe(true);
+        }
+
+        // 2. takeaway defined with length >= 20
+        expect(typeof step.takeaway, `${label}: takeaway must be defined`).toBe("string");
+        expect(
+          step.takeaway!.trim().length,
+          `${label}: takeaway length >= 20`
+        ).toBeGreaterThanOrEqual(20);
+
+        // 3. At least one active check/goal
+        expect(
+          Boolean(step.goal || step.microCheck || step.simChallenge),
+          `${label}: must have at least one of goal, microCheck, or simChallenge`
+        ).toBe(true);
+
+        // 4. Consecutive steps must differ in presetPatch or visual staging/controls
+        if (sIdx > 0) {
+          const prev = lab.steps[sIdx - 1];
+          const samePatch =
+            stableStringify(prev.presetPatch ?? {}) ===
+            stableStringify(step.presetPatch ?? {});
+          if (samePatch) {
+            const diffLayers =
+              stableStringify(prev.visibleLayers ?? null) !==
+              stableStringify(step.visibleLayers ?? null);
+            const diffStage = (prev.canvasStage ?? null) !== (step.canvasStage ?? null);
+            const diffControls =
+              stableStringify(prev.visibleControls ?? []) !==
+              stableStringify(step.visibleControls ?? []);
+            expect(
+              diffLayers || diffStage || diffControls,
+              `${label}: shares identical presetPatch with prev step (${prev.id}) without differing visibleLayers, canvasStage, or visibleControls`
+            ).toBe(true);
+          }
+        }
+
+        // 5. Verify step.goal.check(initSim(p0), p0) starts false
+        if (step.goal) {
+          const p0 = { ...lab.defaultParams, ...(step.presetPatch ?? {}) };
+          const sim0 = lab.initSim(p0);
+          if (step.goal.check(sim0, p0)) {
+            goalAlreadyMetFailures.push(label);
+          }
+        }
+      });
+    }
+
+    expect(
+      goalAlreadyMetFailures,
+      `Steps where goal.check(initSim(p0), p0) starts true: ${goalAlreadyMetFailures.join(", ")}`
+    ).toEqual([]);
+  });
+
+  it("enforces 2-3 visual intro framing pages and whyExplanation on all 44 labs", () => {
+    for (const lab of ALL_LABS) {
+      const intros = lab.introPages ?? [];
+      expect(
+        intros.length,
+        `${lab.code}: expected 2..3 introPages, got ${intros.length}`
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        intros.length,
+        `${lab.code}: expected 2..3 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(3);
+
+      const seenIds = new Set<string>();
+      for (const s of lab.steps) seenIds.add(s.id);
+
+      intros.forEach((intro, idx) => {
+        const label = `${lab.code} intro[${idx}] (${intro.id})`;
+        expect(intro.id.trim().length, `${label}: id non-empty`).toBeGreaterThan(0);
+        expect(seenIds.has(intro.id), `${label}: duplicate id`).toBe(false);
+        seenIds.add(intro.id);
+
+        expect(intro.title.trim().length, `${label}: title non-empty`).toBeGreaterThan(0);
+        expect(intro.body.trim().length, `${label}: body length >= 40`).toBeGreaterThanOrEqual(40);
+        expect(intro.callout.trim().length, `${label}: callout length >= 15`).toBeGreaterThanOrEqual(15);
+
+        if (idx > 0) {
+          const prev = intros[idx - 1];
+          const diffPatch =
+            stableStringify(prev.presetPatch ?? {}) !==
+            stableStringify(intro.presetPatch ?? {});
+          const diffLayers =
+            stableStringify(prev.visibleLayers ?? null) !==
+            stableStringify(intro.visibleLayers ?? null);
+          const diffStage = (prev.canvasStage ?? null) !== (intro.canvasStage ?? null);
+          const diffCam =
+            stableStringify(prev.camera ?? null) !==
+            stableStringify(intro.camera ?? null);
+          expect(
+            diffPatch || diffLayers || diffStage || diffCam,
+            `${label}: must differ visually from previous intro page (${prev.id})`
+          ).toBe(true);
+        }
+      });
+
+      lab.steps.forEach((step, sIdx) => {
+        const label = `${lab.code} step[${sIdx}] (${step.id})`;
+        expect(
+          step.body.trim().length,
+          `${label}: step.body length >= 160`
+        ).toBeGreaterThanOrEqual(160);
+        expect(
+          typeof step.whyExplanation,
+          `${label}: whyExplanation must be defined`
+        ).toBe("string");
+        expect(
+          step.whyExplanation!.trim().length,
+          `${label}: whyExplanation length >= 40`
+        ).toBeGreaterThanOrEqual(40);
+      });
+    }
+
+    const PURE_PHYSICS_CODES = [
+      "0.1", "0.4", "0.5", "0.7",
+      "1.1", "1.4", "1.5", "1.6", "1.7",
+      "2.1", "2.4",
+      "3.1", "3.4", "3.5", "3.6",
+      "4.1", "4.4", "4.5",
+      "5.4"
+    ];
+    for (const code of PURE_PHYSICS_CODES) {
+      const lab = ALL_LABS.find((l) => l.code === code);
+      expect(lab, `Missing pure physics lab ${code}`).toBeDefined();
+      const firstIntro = lab!.introPages?.[0];
+      expect(firstIntro, `${code} missing introPages[0]`).toBeDefined();
+      expect(
+        firstIntro!.kicker,
+        `${code}: pure physics lab must not use 'Why Physical AI Cares' kicker`
+      ).not.toBe("Why Physical AI Cares");
+      expect(
+        firstIntro!.title.startsWith("Why AI"),
+        `${code}: pure physics lab intro title must not start with 'Why AI'`
+      ).toBe(false);
+    }
+  });
+
+  it("forbids em-dashes (U+2014) across all website explanatory text, UI components, and curriculum metadata", () => {
+    const repoRoot = path.resolve(process.cwd());
+    const walkFiles = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === "__tests__") continue;
+          out.push(...walkFiles(full));
+        } else if (/\.(ts|tsx|css|html|json)$/.test(entry.name)) {
+          out.push(full);
+        }
+      }
+      return out;
+    };
+
+    const targets = [
+      path.join(repoRoot, "index.html"),
+      ...(fs.existsSync(path.join(repoRoot, "README.md"))
+        ? [path.join(repoRoot, "README.md")]
+        : []),
+      ...walkFiles(path.join(repoRoot, "src/components")),
+      ...walkFiles(path.join(repoRoot, "src/data")),
+      ...walkFiles(path.join(repoRoot, "src/labs"))
+    ];
+
+    const emDashHits: string[] = [];
+    for (const file of targets) {
+      const rel = path.relative(repoRoot, file);
+      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (
+          line.includes("\u2014") ||
+          /&mdash;/i.test(line) ||
+          /\\u2014/i.test(line)
+        ) {
+          emDashHits.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+    expect(emDashHits, `Found forbidden em-dash in: ${emDashHits.join(", ")}`).toEqual([]);
+
+    const disguisedDashHits: string[] = [];
+    for (const lab of ALL_LABS) {
+      for (const { label, text } of collectLabTexts(lab)) {
+        if (text.includes(" -- ") || text.includes(" \u2013 ")) {
+          disguisedDashHits.push(label);
+        }
+      }
+    }
+    for (const item of CURRICULUM_LIST) {
+      const fields = [
+        item.trackTitle,
+        item.coreInsight,
+        item.motivatedBy?.bridge ?? ""
+      ];
+      if (fields.some((f) => f.includes(" -- ") || f.includes(" \u2013 "))) {
+        disguisedDashHits.push(`curriculum:${item.slug}`);
+      }
+    }
+    for (const sec of SECTIONS) {
+      const fields = [
+        sec.title,
+        sec.shortTitle,
+        sec.tagline,
+        ...sec.solved2026,
+        ...sec.openFrontier2027
+      ];
+      if (fields.some((f) => f.includes(" -- ") || f.includes(" \u2013 "))) {
+        disguisedDashHits.push(`section:${sec.id}`);
+      }
+    }
+    expect(
+      disguisedDashHits,
+      `Found disguised spaced dash in: ${disguisedDashHits.join(", ")}`
+    ).toEqual([]);
+  });
+});
