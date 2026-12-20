@@ -426,41 +426,54 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-advection",
       kicker: "Shock-Capturing Numerics",
-      title: "Keeping Shock Waves Sharp Without Blowing Up",
-      body: "Simulating shock waves or steep fronts creates a classic numerical dilemma: naive symmetric grids erupt in wild ripples, while safe first-order averaging smears crisp edges into blurry hills. Modern CFD solvers balance both using nonlinear flux limiters that keep shocks razor-sharp without ringing.",
-      callout: "The solid blue curve tracks the dashed exact wave profile without spurious wiggles.",
+      title: "The Sharp-Front Dilemma: Ripples vs Smearing",
+      body: "Imagine a sharp step wave (like a burst of smoke or a shock front) gliding steadily right at speed a. Solving u_t + a u_x = 0 on 120 discrete cells faces a stubborn tradeoff: symmetric Central differencing explodes into wild red wiggles (Gibbs dispersion), while safe 1st-order Upwind smears crisp square edges into blurry ramps. Nonlinear MUSCL-TVD schemes combine the best of both, keeping the solid blue curve locked sharply onto the dashed exact wave.",
+      callout: "Compare solid numerical waves against the dashed exact shape: crisp corners with zero overshoots.",
       presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
-      visibleLayers: [],
+      visibleLayers: ["wave"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 2],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Reading the Sweby Zone & Total Variation",
-      body: "The bottom-left green polygon marks Sweby's safe zone for flux limiters: any curve inside preserves sharpness on smooth hills while flattening corners to prevent overshoot. On the bottom right, the Total Variation line stays flat and green whenever numerical oscillations are suppressed.",
-      callout: "A rising red Total Variation line warns that numerical ringing or instability has begun.",
-      presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
-      visibleLayers: ["sweby"],
+      id: "intro-2-cfl",
+      kicker: "Step-Size Limit",
+      title: "Upwinding and the Courant (CFL) Speed Limit",
+      body: "Why does Central fail while Upwind works? Because waves travel from left to right (a > 0), a cell must listen to its upstream (upwind) neighbor rather than cells downstream that have not felt the wave yet. Furthermore, in one explicit time step Δt, the wave travels distance a Δt. The dimensionless Courant number CFL = a Δt / Δx measures how many cells it crosses per step. Keeping CFL ≤ 1 guarantees the true wave stays inside the numerical stencil.",
+      callout: "Pushing CFL > 1 makes the wave leapfrog over adjacent grid cells, triggering immediate blowup.",
+      presetPatch: { pde: "linear", scheme: "central", limiter: "vanleer", cfl: 0.65 },
+      visibleLayers: ["wave"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 2],
+      autoPlay: true,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-3-sweby",
+      kicker: "TVD Theory",
+      title: "Total Variation and Sweby's Flux-Limiter Zone",
+      body: "How do solvers prove they never invent fake wiggles? Total Variation TV(u) = Σ |u_{i+1} − u_i| adds up all vertical jumps across the wave. A Total Variation Diminishing (TVD) scheme guarantees TV(u^{n+1}) ≤ TV(u^n) so no new peaks or dips ever appear. Using the ratio r of consecutive cell slopes, flux limiters φ(r) (minmod, van Leer, Superbee) stay inside Sweby's green safe zone: sharp 2nd-order slopes on smooth hills, flat 1st-order slopes at corners.",
+      callout: "Flat green TV(u) means zero ringing; a climbing red TV line warns that oscillations have started.",
+      presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
+      visibleLayers: ["wave", "sweby"],
+      focusHandles: [],
+      hudIndices: [0, 1],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Upwinding, Shock Speed & Riemann Fans",
-      body: "Next you will tame central-difference blowup with upwinding, compare conservative versus non-conservative Burgers shock speed, tune TVD limiters inside Sweby's region, and explore a full three-wave Euler Sod shock tube.",
-      callout: "Dashed lines mark exact Riemann waves: rarefaction fan, contact jump, and shock front.",
+      id: "intro-4-sod",
+      kicker: "Riemann Problem",
+      title: "Burgers Shocks and the 3-Wave Sod Shock Tube",
+      body: "Real gas dynamics is nonlinear: fast high-pressure regions overtake slow air ahead and steepen into true shocks. The 1D Euler Sod shock tube bursts a diaphragm separating high-pressure gas on the left from low-pressure gas on the right, launching three coupled waves simultaneously: a smooth left rarefaction fan, a middle contact discontinuity (blue density jumps while orange pressure stays flat!), and a sharp right-moving shock front. Only conservative flux telescoping captures exact wave speeds.",
+      callout: "Solid curves (density ρ blue, pressure p orange, speed u purple) match the dashed exact Riemann solution.",
       presetPatch: { pde: "sod", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.6 },
-      visibleLayers: ["sweby"],
+      visibleLayers: ["wave", "sweby"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 2, 3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -551,7 +564,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       id: "upwinding-cfl",
       title: "Why Central Differencing Fails & Upwinding",
       body:
-        "Starting with linear wave advection, let's see why symmetric stencils explode on sharp fronts. Because waves move strictly downstream, central differences listen ahead of the wave and fill the curve with wild red ripples around the dashed exact shape. Switch to 1st Upwind, which samples upstream cells, to stabilize the wave whenever CFL ≤ 1.",
+        "Starting with 1D linear advection u_t + a u_x = 0 (wave moves left to right at speed a > 0), symmetric Central differencing listens to downstream cells the wave has not even reached yet, launching wild red Gibbs ripples. Switching to 1st Upwind samples only upstream cells (F_{i+1/2} = a u_i), keeping Total Variation TV(u) flat whenever Courant number CFL = a Δt / Δx ≤ 1. Switch to 1st Upwind now and verify stability.",
       tryPrompt:
         "Switch **Discretization Scheme** from `Central` to **1st Upwind** to stop dispersion blowup, then test `CFL > 1.0`.",
       presetPatch: { pde: "linear", scheme: "central", limiter: "vanleer", cfl: 0.65 },
@@ -575,7 +588,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         }
       },
       whyExplanation:
-        "Advection waves carry information strictly downstream, so symmetric central differencing listens to downstream cells that have not felt the wave yet and explodes. Upwinding looks into the oncoming flow, stopping instability whenever the Courant number stays at or below one. Respecting this directional domain of dependence is the foundation of stable explicit CFD time-stepping.",
+        "Advection carries information strictly downstream, so symmetric central differences listen ahead of the wave and destabilize unconditionally. Upwinding looks into the oncoming stream, keeping explicit updates stable for CFL ≤ 1 at the cost of gentle numerical smearing.",
       takeaway:
         "Explicit central advection destabilizes unconditionally, whereas 1st-order upwinding respects characteristic direction for CFL ≤ 1.",
       formalization: {
@@ -591,7 +604,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       id: "burgers-rankine-hugoniot",
       title: "Conservative Fluxes & Rankine-Hugoniot Speed",
       body:
-        "Next, test nonlinear Burgers flow, where fast crests overtake slow air to steepen into a shock. Across that jump, non-conservative differencing loses face-flux cancellation so its red shock lags behind truth. Watch the blue conservative curve lock onto the dashed Rankine-Hugoniot shock line and answer the check.",
+        "Step 1 used constant wave speed a. Nonlinear Burgers flow sets wave speed equal to height u itself, so fast high crests overtake slow low gas ahead and steepen into a shock. Across that jump, non-conservative differencing (u·u_x, red curve) breaks face-flux cancellation and lags behind the true Rankine-Hugoniot shock speed s = (u_L + u_R)/2 = 0.70 (dashed line). Watch the blue conservative FVM curve stay locked on truth, then answer the check.",
       tryPrompt:
         "Watch the blue **Conservative** shock track the dashed **Exact RH** line while red **Non-Cons** lags behind, then answer the check.",
       presetPatch: { pde: "burgers", scheme: "upwind", limiter: "vanleer", cfl: 0.65 },
@@ -608,7 +621,8 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         options: [
           "Across a discontinuity, non-conservative differences fail to telescope cell fluxes to $s = \\frac{1}{2}(u_L + u_R)$",
           "Non-conservative schemes violate the ideal gas equation of state",
-          "Conservative FVM sets the shock speed to zero"
+          "Conservative FVM sets the shock speed to zero",
+          "Non-conservative schemes automatically set CFL equal to 2.0"
         ],
         correctIndex: 0,
         hint: "Compare the dashed Exact RH line against the blue conservative and red non-conservative curves on the canvas.",
@@ -616,7 +630,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
           "By the Lax-Wendroff theorem, only consistent conservative schemes telescope interior fluxes across jumps to converge to the Rankine-Hugoniot shock speed $s = \\frac{1}{2}(u_L + u_R)$."
       },
       whyExplanation:
-        "Across a steep Burgers shock, smooth derivative rules fail so non-conservative finite differences lose flux cancellation and travel too slowly. Conservative finite-volume cells balance incoming and outgoing face fluxes identically, locking onto the exact Rankine-Hugoniot shock speed. That is why compressible CFD solvers always discretize momentum and energy in conservative flux-divergence form.",
+        "Smooth derivative rules break across a discontinuity, so non-conservative u·u_x loses face-flux telescoping and moves shocks at the wrong speed. Conservative FVM balances f(u) = ½u² across shared faces to hit the exact Rankine-Hugoniot speed s = (u_L + u_R)/2.",
       takeaway:
         "Only conservative finite-volume flux telescoping locks onto the exact Rankine-Hugoniot shock speed across discontinuities.",
       formalization: {
@@ -631,8 +645,23 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
     {
       id: "godunov-limiters",
       title: "Godunov's Theorem & Sweby TVD Limiters",
+      bridgePages: [
+        {
+          id: "bridge-upwind-to-tvd",
+          kicker: "Concept Bridge",
+          title: "Dodging Godunov's Barrier With Nonlinear Flux Limiters",
+          body: "Step 1 showed 1st Upwind smears square edges into wide ramps, yet Lax-Wendroff adds wiggles near jumps. Godunov's theorem proves NO linear scheme above 1st order can remain wiggle-free (monotone). MUSCL-TVD dodges that rule nonlinearly by checking consecutive cell slope ratio r = (u_i − u_{i−1}) / (u_{i+1} − u_i). A flux limiter φ(r) stays inside Sweby's green polygon (0 ≤ φ(r) ≤ min(2r, 2)): dropping to φ = 0 (safe 1st Upwind) at sharp corners, while keeping sharp 2nd-order slopes on smooth waves.",
+          callout: "Minmod hugs the cautious bottom edge; van Leer sits smoothly in the middle; Superbee hugs the crisp top edge.",
+          presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
+          visibleLayers: ["wave", "sweby"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Upwinding prevents blowup yet smears steps, and Godunov's theorem proves no linear high-order scheme avoids ringing at jumps. Nonlinear MUSCL-TVD limiters dodge that limit by blending high-order slopes on smooth waves with flat slopes at corners inside Sweby's green zone. Pick van Leer or Superbee and drag Slope r to keep Total Variation flat.",
+        "Switch TVD Flux Limiter from cautious Minmod to sharper van Leer or Superbee and watch the square step crisp up without raising Total Variation TV(u) above its initial value. Drag the Slope r cursor across Sweby's green zone on the bottom left to see φ(r) adapt nonlinearly.",
       tryPrompt:
         "Switch **TVD Flux Limiter** from `Minmod` to **van Leer** or **Superbee**, and drag the **Slope r** cursor across Sweby's green zone.",
       presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "minmod", cfl: 0.7 },
@@ -656,7 +685,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         }
       },
       whyExplanation:
-        "Godunov's theorem proves no linear scheme can achieve second-order accuracy without creating spurious ripples at sharp jumps. Nonlinear MUSCL-TVD limiters bypass this barrier by dropping smoothly to upwind slopes at sharp corners while keeping second-order slopes across smooth hills. This adaptive slope limiting keeps Total Variation bounded while preserving crisp wave fronts.",
+        "Godunov's theorem forbids linear second-order schemes from eliminating Gibbs ringing at discontinuities. Nonlinear limiters like van Leer and Superbee drop cleanly to first-order upwind at extrema while staying second-order across smooth slopes, preserving flat Total Variation.",
       takeaway:
         "Nonlinear TVD flux limiters drop to 1st-order upwind at extrema while keeping 2nd-order sharpness inside Sweby's admissible zone.",
       formalization: {
@@ -672,7 +701,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       id: "sod-euler-waves",
       title: "1D Euler Sod Shock Tube (3-Wave Riemann Fan)",
       body:
-        "Finally, let's apply our MUSCL-TVD solver to the full Euler gas equations in a Sod shock tube. Bursting a pressure diaphragm spawns three waves: a smooth left rarefaction fan, a contact jump in blue density at flat orange pressure, and a sharp right shock. Drag the Wave Probe past x ≥ 0.68 to sample all three waves against the dashed exact Riemann solution.",
+        "Step 3 armed our 120-cell FVM solver with MUSCL-TVD limiters. Now apply it to full 1D compressible Euler gas dynamics (density ρ blue, pressure p orange, speed u purple; heat-capacity ratio γ = 1.4). Bursting a pressure diaphragm launches a 3-wave Riemann fan: a smooth left rarefaction, a middle contact discontinuity (density drops sharply at constant pressure!), and a sharp right shock. Drag the Wave Probe past x ≥ 0.68 to sample the shock against exact dashed theory.",
       tryPrompt:
         "Drag the **Wave Probe** into the right-moving shock region (`x ≥ 0.68`) or sweep `CFL` to inspect exact Riemann density, pressure, and velocity parity.",
       presetPatch: { pde: "sod", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.6 },
@@ -692,7 +721,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
           `Probe x = ${sim.probeX.toFixed(2)} (target ≥ 0.68) · CFL = ${Number(params.cfl ?? 0.6).toFixed(2)}`
       },
       whyExplanation:
-        "Popping a high-pressure diaphragm inside a compressible gas tube launches three distinct waves at once: a smooth left-moving expansion fan, a middle contact discontinuity where density jumps at constant pressure, and a sharp right-moving shock. Solving conservative Euler equations with TVD reconstruction resolves all three waves cleanly while conserving total mass and energy to machine precision.",
+        "Popping a diaphragm inside a gas tube spawns a rarefaction fan, a constant-pressure contact discontinuity in density, and a sharp shock front. Conservative MUSCL-TVD with Rusanov Riemann fluxes resolves all three cleanly while holding mass and energy drift near machine zero.",
       takeaway:
         "Conservative MUSCL-TVD Euler solvers resolve rarefaction fans, contact discontinuities, and shocks while conserving total mass and energy.",
       formalization: {
@@ -703,6 +732,103 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
           "MUSCL-Hancock reconstruction on primitive $(\\rho, u, p)$ with Rusanov Riemann fluxes captures the 3-wave Sod fan cleanly [@anderson2010; @leveque2002].",
         citations: ["anderson2010", "leveque2002"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab17-q1-cfl-meaning",
+      title: "Physical Meaning of CFL ≤ 1",
+      question:
+        "In explicit 1D advection with cell width Δx and wave speed a, what happens physically when you push Courant number CFL = a Δt / Δx above 1.0?",
+      options: [
+        "The wave automatically slows down to match grid spacing Δx",
+        "In one time step, the true wave jumps farther than one cell width, leaving the neighbor stencil behind and causing instability",
+        "Total Variation TV(u) shrinks smoothly to zero in one step",
+        "Numerical diffusion disappears while accuracy improves to 4th order"
+      ],
+      correctIndex: 1,
+      hint: "Compare physical distance traveled (a Δt) against grid spacing Δx.",
+      explanation:
+        "Explicit stencils look only one cell away per time step. If CFL = a Δt / Δx > 1, the real physical wave travels outside that neighbor stencil in a single update (violating the domain of dependence), triggering rapid blowup.",
+      presetPatch: { pde: "linear", scheme: "upwind", limiter: "minmod", cfl: 1.15 },
+      visibleLayers: ["wave"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab17-q2-godunov-theorem",
+      title: "What Godunov's Theorem Forbids",
+      question:
+        "Why do modern shock-capturing solvers use nonlinear flux limiters (like van Leer or Superbee) instead of a fixed linear 2nd-order formula?",
+      options: [
+        "Fixed linear formulas cannot run on floating-point CPUs",
+        "Nonlinear limiters lower spatial resolution down to zero everywhere",
+        "Godunov's theorem proves NO linear scheme above 1st order is monotone (oscillation-free) at sharp jumps",
+        "Only nonlinear limiters can solve constant flat fields u(x) = 1"
+      ],
+      correctIndex: 2,
+      hint: "Remember the tradeoff between central/Lax-Wendroff ringing versus 1st-order upwind smearing.",
+      explanation:
+        "Godunov proved any linear monotone (no new extrema) advection scheme is at most first-order accurate. Nonlinear TVD limiters depend on local slope ratio r, dropping to 1st-order at discontinuities while delivering 2nd-order sharpness on smooth regions.",
+      presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
+      visibleLayers: ["wave", "sweby"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab17-q3-burgers-rh",
+      title: "Rankine-Hugoniot Burgers Shock Speed",
+      question:
+        "A Burgers shock separates left height u_L = 1.2 from right height u_R = 0.2. What exact shock speed s does conservative FVM converge to?",
+      options: [
+        "s = 0.20 (right speed)",
+        "s = 1.20 (left speed)",
+        "s = 1.00 (difference u_L − u_R)",
+        "s = 0.70 (average ½(u_L + u_R))"
+      ],
+      correctIndex: 3,
+      hint: "Apply s = [f(u_R) − f(u_L)] / (u_R − u_L) with f(u) = ½ u².",
+      explanation:
+        "Factoring f(u_R) − f(u_L) = ½(u_R − u_L)(u_R + u_L) cancels (u_R − u_L), yielding s = (u_L + u_R) / 2 = (1.2 + 0.2) / 2 = 0.70. Non-conservative differencing fails to preserve this telescoping ratio.",
+      presetPatch: { pde: "burgers", scheme: "muscl_tvd", limiter: "superbee", cfl: 0.65 },
+      visibleLayers: ["wave"],
+      hudIndices: [0, 1, 3]
+    },
+    {
+      id: "lab17-q4-sod-contact",
+      title: "Distinguishing a Contact Discontinuity From a Shock",
+      question:
+        "In the 1D Euler Sod shock tube, how can you tell the middle contact discontinuity apart from the right-moving shock front?",
+      options: [
+        "Across a contact discontinuity, density ρ jumps sharply while pressure p and velocity u stay continuous (flat); across a shock, all three jump",
+        "Across a contact discontinuity, pressure jumps tenfold while density stays flat",
+        "A contact discontinuity travels backward toward the left wall faster than sound",
+        "A shock front smooths out gradually while a contact stays stationary at x = 0"
+      ],
+      correctIndex: 0,
+      hint: "Watch the blue density curve versus the orange pressure curve right in the middle of the Sod tube.",
+      explanation:
+        "A contact discontinuity separates two gas parcels moving together at the same speed u and same pressure p, differing only in density ρ (and temperature). Across a shock front, ρ, u, and p all jump abruptly together.",
+      presetPatch: { pde: "sod", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.6 },
+      visibleLayers: ["wave"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab17-q5-sweby-limiters",
+      title: "Minmod vs Superbee Tradeoff",
+      question:
+        "Inside Sweby's admissible TVD polygon, how do cautious Minmod and compressive Superbee differ on a moving square step?",
+      options: [
+        "Minmod produces wild Gibbs overshoot while Superbee smears the step flat",
+        "Minmod is more diffusive (lower TVD boundary) while Superbee stays sharpest on steps (upper TVD boundary) without violating TV(u^{n+1}) ≤ TV(u^n)",
+        "Superbee ignores the CFL ≤ 1 limit completely",
+        "Both produce the exact same curve for every slope ratio r"
+      ],
+      correctIndex: 1,
+      hint: "Compare the height φ(r) of Minmod (lower edge of green polygon) vs Superbee (upper edge).",
+      explanation:
+        "Minmod picks the smallest-magnitude slope to maximize robustness (more smearing). Superbee picks the largest slope still inside Sweby's TVD zone, keeping contact jumps and square steps razor sharp without introducing new overshoots.",
+      presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "superbee", cfl: 0.7 },
+      visibleLayers: ["wave", "sweby"],
+      hudIndices: [0, 1]
     }
   ],
   diveDeeper: [

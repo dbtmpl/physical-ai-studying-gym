@@ -274,10 +274,10 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
   introPages: [
     {
       id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
+      kicker: "Crash Foundation Models",
       title: "Can Neural Networks Replace Hours of Car Crash Simulation?",
-      body: "Automotive safety engineers run thousands of finite-element crash simulations that each take hours on supercomputers. Next-generation crash foundation models like DeFormer and Crashtral predict vehicle crumpling in milliseconds, but only if they respect physical collisions and energy balance.",
-      callout: "Watch the rigid pole crush a double-walled steel bumper compared against dashed ground-truth lines.",
+      body: "Automotive safety teams run thousands of nonlinear finite-element crash simulations per car body, each taking hours on a supercomputer because steel bends plastically and walls smash together in milliseconds. Modern crash foundation models such as DeFormer and Crashtral predict double-wall bumper crumpling orders of magnitude faster, provided they respect physical contact and energy balance.",
+      callout: "Watch the rigid pole crush a double-wall steel bumper compared directly against dashed ground-truth lines.",
       presetPatch: {
         model: "deformer",
         v0Kmh: 62,
@@ -285,18 +285,37 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         weldThreshold: 0.62,
         timeMs: 8
       },
-      visibleLayers: [],
+      visibleLayers: ["beam"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 1],
       autoPlay: true,
-      camera: { scale: 1.15, nx: 0.5, ny: 0.52 }
+      camera: { scale: 1.14, nx: 0.5, ny: 0.52 }
     },
     {
-      id: "intro-2-crash-guide",
+      id: "intro-2-walls-welds",
+      kicker: "Physical Setup",
+      title: "Double-Wall Bumpers, Spot Welds, and Yield Strength",
+      body: "A real bumper beam is a hollow box made of an outer steel wall (black curve) and an inner wall (gray curve) joined by discrete diamond spot welds. During impact, the beam slows down by turning initial kinetic energy E_0 = 0.5 * M * v_0^2 into internal plastic bending E_int and sliding friction W_fric. When shear pull between walls exceeds the weld limit, diamond connectors snap red (RUPTURED), changing how load flows to the cabin.",
+      callout: "Diamond spot welds link outer and inner walls; snapping them decouples the two layers and shifts crumpling paths.",
+      presetPatch: {
+        model: "deformer",
+        v0Kmh: 68,
+        sigmaY: 340,
+        weldThreshold: 0.58,
+        timeMs: 28
+      },
+      visibleLayers: ["beam", "welds"],
+      focusHandles: [],
+      hudIndices: [1, 4],
+      autoPlay: false,
+      camera: { scale: 1.16, nx: 0.48, ny: 0.52 }
+    },
+    {
+      id: "intro-3-gnn-failure",
       kicker: "Visual Guide",
-      title: "Spot Welds, Shell Crossings, and the Work-Energy Budget",
-      body: "The black and gray lines represent outer and inner steel walls joined by diamond spot welds that snap red when overloaded. On the right, internal, friction, and kinetic energy bands must stack up to the dashed initial energy line; any drift or red overlap exposes a broken neural rollout.",
-      callout: "Red hatched zones show unlinked graph networks letting separate steel walls pass illegally through each other.",
+      title: "Illegal Shell Crossings and the Work-Energy Chart",
+      body: "Standard MeshGraphNets (GNN) pass messages only along fixed mesh edges wired at t = 0. When separate outer and inner bumper walls fly toward each other, nodes lack edges warning of impending contact, so the outer wall slices right through the inner wall (red hatched crossing zones). On the right, the stacked energy chart checks whether E_kin + E_int + W_fric stays locked to the dashed initial energy E_0 line.",
+      callout: "Red hatched overlaps reveal unphysical interpenetration; any drift off the dashed E_0 line exposes energy leakage.",
       presetPatch: {
         model: "gnn",
         v0Kmh: 68,
@@ -304,11 +323,30 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         weldThreshold: 0.62,
         timeMs: 32
       },
-      visibleLayers: ["welds", "energyChart"],
+      visibleLayers: ["beam", "welds", "energyChart"],
       focusHandles: [],
       hudIndices: [2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-4-deformer-crashtral",
+      kicker: "2026 Architectures",
+      title: "Dynamic Contact Edges vs Direct Geodesic Snapshots",
+      body: "Two leading designs tackle these crash failures differently. DeFormer recomputes dynamic proximity contact edges between approaching walls at each rollout step and constrains predictions to keep work-energy drift below 1%. Crashtral compresses huge million-element shells into geodesic patch and weld tokens to predict one direct snapshot in milliseconds, trading speed for larger drift on unseen oblique pole offsets.",
+      callout: "Compare DeFormer (< 1% drift, active green contact edges) against Crashtral (fast snapshot, sensitive to off-center hits).",
+      presetPatch: {
+        model: "crashtral",
+        v0Kmh: 62,
+        sigmaY: 340,
+        weldThreshold: 0.56,
+        timeMs: 32
+      },
+      visibleLayers: ["beam", "welds", "energyChart"],
+      focusHandles: [],
+      hudIndices: [0, 3],
+      autoPlay: false,
+      camera: { scale: 1.04, nx: 0.52, ny: 0.5 }
     }
   ],
   defaultParams: {
@@ -929,7 +967,22 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "deformer-corrector",
       title: "DeFormer Contact Edges & Energy Balance",
-      body: "Knowing that fixed graphs cross shells and welds can snap, we now inspect how DeFormer stays physically consistent. DeFormer adds dynamic proximity contact edges between approaching walls and constrains rollouts to conserve total work and energy. Scrub Crash Time past 30 ms to see green contact springs block overlap while the stacked energy chart holds flat at E_0.",
+      bridgePages: [
+        {
+          id: "bridge-defects-to-deformer",
+          kicker: "Concept Bridge",
+          title: "Fixing Shell Crossings With Dynamic Proximity Edges",
+          body: "Steps 1 and 2 surfaced two core failure modes in double-wall crashes: unlinked graph networks let steel sheets slice right through each other, and snapping spot welds decouple structural walls mid-impact. DeFormer solves this by rebuilding dynamic contact edges whenever non-adjacent shell patches approach closely, injecting green repulsion forces before crossing occurs. At the same time, its rollout enforces work-energy accounting so kinetic, plastic internal, and friction energies always sum to E_0 within 1%.",
+          callout: "Dynamic proximity edges catch newly forming shell contacts on the fly; work-energy balance stops long-horizon drift.",
+          presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 22 },
+          visibleLayers: ["beam", "welds", "energyChart"],
+          focusHandles: [],
+          hudIndices: [2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Knowing that fixed graphs cross shells and welds can snap, we now inspect how DeFormer stays physically consistent. DeFormer adds dynamic proximity contact edges between approaching walls and constrains rollouts to conserve total work and energy (`E_kin + E_int + W_fric = E_0`). Scrub Crash Time past `30 ms` to see green contact springs block overlap while the stacked energy chart holds flat at `E_0`.",
       tryPrompt:
         "Scrub **Crash Time t** past 30 ms (or toggle **GNN** vs **DeFormer**) and inspect the Work-Energy Balance chart on the right.",
       presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 10 },
@@ -970,7 +1023,22 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "crashtral-tokens",
       title: "Crashtral Geodesic Snapshots & Oblique Drift",
-      body: "DeFormer steps forward accurately in time, so we finish by testing a faster snapshot model built for million-element car bodies. Crashtral compresses shells into colored geodesic patch tokens and predicts one direct crash snapshot trained on centered 56 km/h hits. Drag the impact pole sideways or raise speed to see its energy trace drift off the dashed E_0 line.",
+      bridgePages: [
+        {
+          id: "bridge-deformer-to-crashtral",
+          kicker: "Concept Bridge",
+          title: "Trading Time-Stepped Rollouts for Million-Element Snapshots",
+          body: "DeFormer steps forward carefully in time, which keeps energy error tiny. Full passenger vehicles, however, contain millions of shell elements, making step-by-step prediction costly. Crashtral takes a different shortcut: it partitions the steel body into geodesic surface patches (grouped by distance along the sheet, not straight-line Euclidean distance) plus discrete weld tokens, and predicts a single deformed snapshot directly. Trained on centered ~56 km/h frontal hits, it runs fast, yet off-center oblique pole impacts push it out of distribution.",
+          callout: "Geodesic patches avoid mixing inner and outer walls across thin air gaps, while single-shot prediction loses step-by-step conservation.",
+          presetPatch: { model: "crashtral", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 },
+          visibleLayers: ["beam", "welds", "energyChart"],
+          focusHandles: [],
+          hudIndices: [3, 0],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "DeFormer steps forward accurately in time, so we finish by testing Crashtral's direct snapshot approach. Crashtral encodes shells into colored geodesic patch tokens plus spot-weld tokens and predicts one crash frame trained on centered `56 km/h` hits. Drag the impact pole sideways or raise speed to see its energy trace drift off the dashed `E_0` line.",
       tryPrompt:
         "Drag the **Pole** sideways (|x| >= 0.22 m) or raise **Impact Speed v_0**, then answer the Concept Check.",
       presetPatch: { model: "crashtral", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 },
@@ -1021,6 +1089,108 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         note: "Balancing `Crashtral` patch compression [@crashtral2026] with `DeFormer`/`CarCrashNet` energy-conserving rollouts [@deformer2026; @carcrashnet2026] defines the 2026 crashworthiness frontier.",
         citations: ["crashtral2026", "deformer2026", "carcrashnet2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab33-q1",
+      kicker: "Concept Check",
+      title: "Why Fixed-Topology GNNs Cross Shells",
+      question:
+        "Why does a standard MeshGraphNet (GNN) let the outer bumper wall pass illegally through the inner wall during a pole crash?",
+      options: [
+        "Standard GNNs delete gravity and mass from outer shell vertices.",
+        "Graph edges always act as attractive springs pulling walls together.",
+        "Steel yield strength σ_y is undefined on triangle meshes.",
+        "Message passing uses only fixed rest-mesh edges, so approaching separate walls lack edges to exchange contact repulsion."
+      ],
+      correctIndex: 3,
+      hint: "Ask which neighbors share edges with an outer-wall node at t = 0 before the gap closes.",
+      explanation:
+        "Fixed mesh adjacency connects neighbors along the same sheet, missing dynamically formed shell-to-shell collisions across air gaps until dynamic proximity edges are added.",
+      presetPatch: { model: "gnn", v0Kmh: 68, sigmaY: 300, weldThreshold: 0.62, timeMs: 32 },
+      visibleLayers: ["beam", "welds"],
+      camera: { scale: 1.12, nx: 0.5, ny: 0.52 }
+    },
+    {
+      id: "lab33-q2",
+      kicker: "Concept Check",
+      title: "Effect of Spot-Weld Rupture",
+      question:
+        "In a double-wall steel bumper beam, what happens physically right after an overloaded diamond spot weld ruptures?",
+      options: [
+        "Both steel walls fuse into one rigid solid slab.",
+        "Load coupling between outer and inner walls disconnects locally, shifting buckling paths and intrusion.",
+        "All kinetic energy instantly vanishes into zero heat and zero strain.",
+        "The pole reverses direction without losing speed."
+      ],
+      correctIndex: 1,
+      hint: "Think about the job of a spot weld tying two separate sheets of steel together.",
+      explanation:
+        "Severing a spot weld sets its connector stiffness to zero, releasing shear coupling between channels and redirecting plastic collapse locally.",
+      presetPatch: { model: "deformer", v0Kmh: 68, sigmaY: 340, weldThreshold: 0.45, timeMs: 30 },
+      visibleLayers: ["beam", "welds"],
+      camera: { scale: 1.14, nx: 0.5, ny: 0.52 }
+    },
+    {
+      id: "lab33-q3",
+      kicker: "Concept Check",
+      title: "Work-Energy Audit in Crash Rollouts",
+      question:
+        "During an unpowered pole crash with initial kinetic energy E_0 = 0.5 * M * v_0^2, what must the stacked sum E_kin + E_int + W_fric equal at every instant?",
+      options: [
+        "It must stay equal to initial kinetic energy E_0 (conservation of total work and energy).",
+        "It must double every 10 milliseconds as plastic folds multiply.",
+        "It must drop to zero once the outer wall contacts the pole.",
+        "It must stay strictly below internal plastic energy E_int."
+      ],
+      correctIndex: 0,
+      hint: "Check the horizontal dashed reference line across the stacked energy chart on the right.",
+      explanation:
+        "Kinetic energy converts into internal plastic deformation E_int and frictional dissipation W_fric, so their total must track E_0 closely (drift < 1% in DeFormer).",
+      presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 30 },
+      visibleLayers: ["beam", "welds", "energyChart"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab33-q4",
+      kicker: "Concept Check",
+      title: "DeFormer Contact Corrector Mechanism",
+      question:
+        "How does DeFormer prevent the interpenetration and long-horizon drift seen in baseline MeshGraphNets?",
+      options: [
+        "It freezes all nodes after t = 10 ms so shells cannot collide.",
+        "It replaces the bumper with a single solid beam with zero air gap.",
+        "It inserts dynamic proximity contact edges between approaching walls and applies a physics-constrained energy-preserving rollout.",
+        "It doubles initial impact speed so collisions finish in one step."
+      ],
+      correctIndex: 2,
+      hint: "Watch the green springs bridging outer and inner walls as the bumper folds.",
+      explanation:
+        "Dynamic contact edges sense spatial proximity across separate shells, stopping crossings, while physics-constrained rollout keeps energy drift below 1%.",
+      presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 32 },
+      visibleLayers: ["beam", "welds", "energyChart"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab33-q5",
+      kicker: "Concept Check",
+      title: "Why Geodesic Patch Tokens Matter",
+      question:
+        "In Crashtral, why are thin-walled car body meshes grouped by geodesic surface distance instead of straight-line Euclidean proximity?",
+      options: [
+        "Euclidean distance ignores steel density ρ in frontal hits.",
+        "Geodesic patches guarantee zero energy drift under all unseen impact angles.",
+        "Straight-line distance cannot be computed on 3D coordinates.",
+        "Geodesic distance follows the sheet surface, preventing inner and outer walls separated by a thin air gap from merging into one token."
+      ],
+      correctIndex: 3,
+      hint: "Imagine two parallel sheets of paper 5 mm apart: their Euclidean gap is tiny, while walking along the sheet around the seam is long.",
+      explanation:
+        "Thin double-wall shells lie close in 3D Euclidean space while being structurally distinct sheets; geodesic patching keeps separate walls and weld attachments cleanly separated.",
+      presetPatch: { model: "crashtral", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 },
+      visibleLayers: ["beam", "welds", "energyChart"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

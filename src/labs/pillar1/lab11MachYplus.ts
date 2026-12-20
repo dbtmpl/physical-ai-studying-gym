@@ -549,43 +549,56 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-mach-sound",
       kicker: "Compressible Flow",
-      title: "Shock Waves & Paper-Thin Wall Layers",
-      body: "Air rushing through a jet turbine accelerates past the speed of sound, snapping into sharp shock waves while hugging blade walls in a razor-thin viscous layer. Aerodynamicists and CFD engineers must capture both crisp shocks and microscopic wall shear accurately without exhausting compute memory.",
-      callout: "Orange lines mark abrupt supersonic shocks; blue curves show smooth subsonic streamlines.",
-      presetPatch: { mode: "mach", mach: 0.72, camber: 0.32, yLog: 0.0, reynoldsExp: 6.3 },
-      visibleLayers: ["acoustic", "shock"],
+      title: "How Sound Waves Warn Moving Air (Mach Number)",
+      body: "Pressure changes travel through air as sound waves at speed a (roughly 340 m/s at sea level). The dimensionless Mach number Ma = U / a compares air speed U to sound speed a. When flow moves slower than sound (subsonic, Ma < 1), blue spherical acoustic ripples outrun the moving air and warn upstream fluid ahead of time. Once flow exceeds Mach 1 (supersonic), every ripple gets swept downstream behind a trailing orange Mach cone of half-angle sin μ = 1 / Ma.",
+      callout: "Blue circles warn upstream below Mach 1; past Mach 1, sound piles into a trailing orange Mach cone.",
+      presetPatch: { mode: "mach", mach: 0.55, camber: 0.18, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["acoustic"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 2],
       autoPlay: true,
       camera: { scale: 1.15, nx: 0.54, ny: 0.50 }
     },
     {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Acoustic Rings vs. the Wall-Unit Grid Tax",
-      body: "In the turbine passage, sound ripples race upstream only when flow is slower than Mach 1. In the boundary-layer view, you see why uniform grids fail: the bottom-most fluid cell near a solid wing must be hundreds of times thinner than wide to capture friction accurately.",
-      callout: "Green wall cells resolve near-wall shear (y+ at or below 1); red coarse cells skip the sublayer.",
+      id: "intro-2-throat-shock",
+      kicker: "Turbine Passages",
+      title: "Choked Passages and Standing Normal Shocks",
+      body: "Air rushing between curved turbine blades (the VKI-LS59 geometry) accelerates through the narrowest pinch point called the throat. When the throat reaches Mach 1, it is choked: mass flow hits an acoustic limit and supersonic expansion continues into the widening exit. To match higher exit pressure downstream, supersonic air snaps abruptly back to subsonic speed through a paper-thin normal shock (orange line), jumping static pressure p₂/p₁ irreversibly while losing stagnation pressure p₀.",
+      callout: "Orange vertical fronts mark abrupt Rankine-Hugoniot normal shocks across which pressure spikes instantaneously.",
+      presetPatch: { mode: "mach", mach: 0.72, camber: 0.32, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["acoustic", "shock"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.14, nx: 0.54, ny: 0.50 }
+    },
+    {
+      id: "intro-3-yplus-wall",
+      kicker: "Near-Wall Viscosity",
+      title: "The No-Slip Boundary Layer and y+ Grid Tax",
+      body: "Away from walls, air slides freely; right on a solid blade surface, friction pins air velocity to zero (the no-slip condition). Speed climbs steeply inside a microscopic viscous boundary layer. Engineers measure distance from the wall in dimensionless wall units y⁺ = y u_τ / ν (using friction velocity u_τ and viscosity ν). Resolving the linear viscous sublayer (y⁺ ≤ 5) requires a micron-thin first cell Δy₁ at y⁺ ≤ 1, forcing 25× to 800× flat cell stretching. Coarse uniform voxels (y⁺ > 300, marked XLB Fail) skip right over wall friction.",
+      callout: "Green stretched wall cells capture y⁺ ≤ 1 accurately; tall red cells skip the viscous sublayer completely.",
+      presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["bl_grid"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: false,
+      camera: { scale: 1.10, nx: 0.50, ny: 0.54 }
+    },
+    {
+      id: "intro-4-wake-nut",
+      kicker: "Turbulent Wakes",
+      title: "Vortex Shedding and Heavy-Tailed Eddy Viscosity νₜ",
+      body: "Behind a blunt obstacle, boundary layers detach and roll up into alternating blue and orange eddies called a Von Kármán vortex street, shedding at dimensionless Strouhal frequency St = f D / U_∞ ≈ 0.20. In RANS (Reynolds-Averaged Navier-Stokes) models like Spalart-Allmaras (SA), turbulent swirling mixing is summarized by eddy viscosity νₜ. Notice the log-binned histogram: total energy ρE (blue) stays smooth and bounded, whereas νₜ (orange) stays near 10⁻⁶ m²/s in quiet air yet spikes 100× to 1,000× inside the wake.",
+      callout: "Compare smooth bounded blue ρE bars with heavy-tailed orange νₜ bars spiking across several decades.",
       presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
       visibleLayers: ["wake", "nut_hist"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [2, 3],
       autoPlay: true,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
-    },
-    {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Probing Mach Cones, Choked Throats & Wakes",
-      body: "Next you will push inflow past Mach 1 to collapse sound rings into a Mach cone, pinch the blade throat to trigger a standing shock, coarsen wall cells to expose uniform-grid failure, and sweep a probe through shedding wake vortices.",
-      callout: "Blue and orange eddies in the wake drive heavy-tailed spikes in turbulent viscosity.",
-      presetPatch: { mode: "mach", mach: 1.45, camber: 0.22, yLog: 0.0, reynoldsExp: 6.3 },
-      visibleLayers: ["acoustic"],
-      focusHandles: [],
-      hudIndices: [2],
-      autoPlay: true,
-      camera: { scale: 1.22, nx: 0.58, ny: 0.50 }
+      camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -686,7 +699,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "conservative-state",
       title: "Can Sound Escape Upstream?",
       body:
-        "Starting in the curved turbine passage, let's see how flow speed controls the way pressure warnings travel. The Mach probe emits blue acoustic ripples that race ahead of slow subsonic air. Push inflow past Mach 1 so the wind sweeps those ripples into an orange Mach cone, the trailing shock-wave envelope behind supersonic flight.",
+        "In our intro, we defined Mach number Ma = U / a comparing air speed U to sound speed a (~340 m/s). Pressure changes travel as sound ripples: below Mach 1 (subsonic), blue acoustic circles race faster than incoming air and warn upstream fluid ahead of time. Once you push inflow past Mach 1 (supersonic), every ripple gets swept downstream behind a trailing orange Mach cone of half-angle sin μ = 1 / Ma. Raise Inflow Mach ≥ 1.35 to see the PDE flip from all-around elliptic to one-way hyperbolic.",
       tryPrompt:
         "Push **Inflow Mach** to `1.35` or higher and watch the blue rings collapse into an orange **Mach cone**.",
       presetPatch: { mode: "mach", mach: 0.55, camber: 0.18, yLog: 0.0, reynoldsExp: 6.3 },
@@ -707,7 +720,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Below Mach 1, sound ripples travel faster than the moving air and warn upstream fluid ahead of time. Once flow crosses Mach 1, all acoustic disturbances get swept downstream inside the orange Mach cone, flipping the PDE from all-around elliptic coupling to strictly one-way hyperbolic propagation. Compressible CFD solvers must honor this one-way cone of influence so downstream shocks never leak unphysical waves upstream.",
+        "Below Mach 1, sound ripples travel faster than moving air and warn upstream fluid ahead of time. Once flow crosses Mach 1, all acoustic disturbances get swept downstream inside the orange Mach cone, flipping the PDE from all-around elliptic coupling to strictly one-way hyperbolic propagation. Compressible CFD solvers must honor this cone of influence so downstream shocks never leak unphysical waves upstream.",
       takeaway:
         "Crossing Ma = 1 flips information flow from all-around (elliptic) to strictly downstream inside a Mach cone (hyperbolic).",
       formalization: {
@@ -723,7 +736,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "mach-shocks",
       title: "When Squeezing Slows Flow Down",
       body:
-        "Once flow hits Mach 1, geometry flips backward: squeezing a narrow duct speeds subsonic air up yet slows supersonic air down. Drag the Throat Camber handle down to pinch the turbine passage until the throat chokes, hitting its sonic flow limit at Mach 1. Watch a glowing orange normal shock snap across the widening exit, jumping pressure abruptly across a razor-thin front.",
+        "Step 1 revealed how crossing Mach 1 locks acoustic waves downstream. Remarkably, the Area-Mach law (M² − 1) dA/A reverses sign at Mach 1: squeezing a passage speeds subsonic air up yet slows supersonic air down. Drag the Throat Camber handle down to pinch the curved VKI-LS59 passage until the narrowest throat hits Mach 1 (choked). Expanding supersonic flow downstream then snaps abruptly back to subsonic speed across a standing orange normal shock, jumping pressure p₂/p₁ > 2.0×.",
       tryPrompt:
         "Drag the **Throat Camber** handle down (or slider up) until the normal shock pressure jump exceeds `2.00×`.",
       presetPatch: { mode: "mach", mach: 0.72, camber: 0.24, yLog: 0.0, reynoldsExp: 6.3 },
@@ -752,14 +765,15 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Squeezing the curved passage accelerates subsonic air until the narrowest throat chokes at Mach 1, after which supersonic expansion in the diverging exit snaps back to subsonic through a sharp normal shock. Across that razor-thin jump, static pressure spikes irreversibly while stagnation pressure drops. Because normal shocks are true physical discontinuities, aerodynamic CFD solvers track conservative mass, momentum, and energy fluxes so they never smear the jump.",
+        "Squeezing the curved passage accelerates subsonic air until the narrowest throat chokes at Mach 1, after which supersonic expansion in the diverging exit snaps back to subsonic through a sharp normal shock. Across that razor-thin jump, static pressure spikes irreversibly while stagnation pressure drops. Because normal shocks are true discontinuities, compressible CFD solvers conserve mass, momentum, and energy fluxes rather than naive pointwise derivatives.",
       microCheck: {
         question:
           "Supersonic air ($\\mathrm{Ma} = 2.0$) enters a converging nozzle throat. What happens to its speed before reaching the minimum area?",
         options: [
           "It decelerates toward $\\mathrm{Ma} = 1$ as the passage narrows",
           "It accelerates even faster, just like subsonic flow",
-          "It remains strictly constant regardless of area"
+          "It remains strictly constant regardless of area",
+          "It instantly stops at zero velocity at the inlet lip"
         ],
         correctIndex: 0,
         hint: "In quasi-1D Area-Mach conservation, $(M^2 - 1)\\,dA/A$ reverses sign across $\\mathrm{Ma}=1$: subsonic flow speeds up when squeezed, supersonic flow slows down.",
@@ -780,8 +794,23 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     {
       id: "yplus-boundary",
       title: "Zoom Into the Wall: The 800× Grid Tax",
+      bridgePages: [
+        {
+          id: "bridge-mach-to-wall",
+          kicker: "Concept Bridge",
+          title: "Zooming From Mid-Passage Shocks Down to Micron Wall Friction",
+          body: "Steps 1 and 2 tracked fast compressible flow in the open passage where fluid viscosity barely matters. Now zoom right down onto the solid metal blade surface. Because air molecules stick to the wall (no-slip condition, u = 0), velocity climbs from zero to hundreds of meters per second inside a razor-thin viscous boundary layer. Distance from the wall is scaled in dimensionless wall units y⁺ = y u_τ / ν, where u_τ = √(τ_w / ρ) is friction velocity and ν is kinematic viscosity. The linear viscous sublayer lives inside y⁺ ≤ 5, and the log-law region starts past y⁺ ≥ 30. Capturing true drag directly requires the first cell height Δy₁ to satisfy y⁺ ≤ 1 (microns thin!).",
+          callout: "Watch the first highlighted cell above the hatched wall: stretching cells 25× to 800× horizontally saves huge cell counts.",
+          presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
+          visibleLayers: ["bl_grid"],
+          focusHandles: [],
+          hudIndices: [0, 1, 3],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.54 }
+        }
+      ],
       body:
-        "Moving from mid-channel shocks down to the solid blade surface reveals an extreme scale mismatch. Friction pins air to zero speed at the hatched no-slip wall, squeezing steep shear into a paper-thin boundary layer measured in dimensionless wall units y⁺. Drag the Δy₁ Height handle upward to see coarse uniform cells skip that layer and trigger a red failure warning.",
+        "Start at Δy₁ = 1 µm where the green stretched mesh cleanly resolves y⁺ ≤ 1 along the blue law-of-the-wall velocity curve u⁺(y⁺). Now drag the Δy₁ Height handle upward past 1,000 µm (or raise Reynolds Number Re to thin the viscous layer even further) until y⁺ exceeds 300 and the red XLB Fail warning fires, showing why coarse uniform Cartesian voxels miss wall friction.",
       tryPrompt:
         "Drag the **Δy₁ Height** handle upward past `1000 µm` until the red `Uniform Grid Failure` warning triggers.",
       presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
@@ -811,9 +840,9 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Friction pins air to zero velocity right at the solid wall, forcing speed to climb steeply across a paper-thin sublayer measured in wall units y+. When the first cell grows too tall, it skips this viscous sublayer completely and mispredicts both skin-friction drag and separation. This 800-to-1 wall-cell stretching is why uniform Cartesian voxel grids fail on real wings unless paired with stretched meshes or wall models.",
+        "Friction pins air to zero speed right at the solid wall, forcing speed to climb steeply across a paper-thin sublayer measured in wall units y+. When the first cell grows too tall (y+ > 300), it skips both the linear sublayer and the log-law profile completely, mispredicting skin-friction drag and stall. This 25× to 800× near-wall stretching tax is why uniform voxel grids fail on high-Re wings unless paired with stretched meshes or wall functions.",
       takeaway:
-        "Resolving y+ ≤ 1 at flight Reynolds numbers demands 25×–800× stretched wall cells that isotropic Cartesian voxels skip completely.",
+        "Resolving y+ ≤ 1 at flight Reynolds numbers demands 25× to 800× stretched wall cells that isotropic Cartesian voxels skip completely.",
       formalization: {
         label: "Wall Units y+ & Law of the Wall",
         formula:
@@ -827,7 +856,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "karman-nut",
       title: "Wake & Heavy-Tailed νₜ",
       body:
-        "Stepping behind a bluff obstacle shows what happens once boundary layers peel off the wall. Alternating blue and orange swirls shed in a Von Kármán wake, spiking turbulent eddy viscosity νₜ (effective swirl mixing) far above quiet air. Sweep the Wake Probe across the eddies and compare the heavy-tailed orange νₜ bars against smooth blue energy.",
+        "Step 3 zoomed into attached wall friction; next step behind a bluff obstacle where boundary layers peel off and roll into alternating blue and orange eddies (a Von Kármán vortex street). Shedding frequency locks onto dimensionless Strouhal number St = f D / U_∞ ≈ 0.20. On the right histogram, compare smooth bounded total energy ρE (blue) against Spalart-Allmaras turbulent eddy viscosity νₜ (orange), plotted on a log axis from 10⁻⁶ to 10⁻² m²/s. Sweep the Wake Probe through the shedding cores and shift Re.",
       tryPrompt:
         "Drag the **Wake Probe** through the shedding vortices and compare the orange `νₜ` and blue `ρE` histograms beside the wake.",
       presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
@@ -854,14 +883,15 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Obstacles shed alternating blue and orange vortices in a periodic Von Karman street, where turbulent eddy viscosity jumps from near zero in quiet air to hundreds of times molecular viscosity inside the wake core. Meanwhile total energy stays smooth and bounded everywhere in the domain. That extreme multi-decade skew explains why CFD engineers inspect eddy viscosity in log space and calibrate turbulence models carefully across both quiet sublayers and wakes.",
+        "Obstacles shed alternating blue and orange vortices in a periodic Von Karman street, where turbulent eddy viscosity jumps from near zero in quiet air to hundreds or thousands of times molecular viscosity inside wake cores. Total energy ρE stays smooth and bounded everywhere. That multi-decade heavy-tailed skew explains why engineers inspect νₜ in log space and calibrate uncertainty bounds carefully across quiet and turbulent zones.",
       microCheck: {
         question:
           "Why does Spalart-Allmaras eddy viscosity $\\nu_t/\\nu$ challenge neural CFD surrogates far more than total energy $\\rho E$?",
         options: [
           "$\\nu_t/\\nu$ is near-zero in most of the domain yet spikes $10^2\\text{–}10^3\\times$ in thin wakes (heavy-tailed skew)",
           "$\\nu_t/\\nu$ is strictly constant everywhere in a turbulent flow",
-          "$\\rho E$ is discontinuous at $y^+ = 1$ while $\\nu_t$ vanishes"
+          "$\\rho E$ is discontinuous at $y^+ = 1$ while $\\nu_t$ vanishes",
+          "$\\nu_t$ only takes negative integer values along solid no-slip walls"
         ],
         correctIndex: 0,
         hint: "Look at the orange log-binned histogram beside the wake: most cells sit near $10^{-6}$, with a long right tail up to $10^{-2}\\text{ m}^2/\\text{s}$.",
@@ -878,6 +908,103 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
           "Cylinder wakes lock onto $St \\approx 0.20$ at high $Re$ [@pope2000], while heavy-tailed Spalart-Allmaras $\\nu_t$ skew motivates conformal prediction intervals [@jia2026conformal].",
         citations: ["pope2000", "jia2026conformal"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab11-q1-mach-cone-angle",
+      title: "Computing Supersonic Mach Cone Angle",
+      question:
+        "Air flows past a probe at Mach 2.0. Using sin μ = 1 / Ma, what is the half-angle μ of the trailing Mach cone?",
+      options: [
+        "μ = 60° because cos μ = 1/2",
+        "μ = 30° because sin 30° = 1/2",
+        "μ = 90° because sound waves travel straight sideways",
+        "μ = 15° because the angle divides by Ma squared"
+      ],
+      correctIndex: 1,
+      hint: "Solve sin μ = 1 / 2.0 for the acute angle μ in degrees.",
+      explanation:
+        "In one unit of time, a sound wave spreads radius a while the moving flow sweeps it downstream distance U. The tangent triangle gives sin μ = a / U = 1 / Ma. At Ma = 2.0, sin μ = 0.5 gives μ = 30°; faster Mach numbers fold the cone sharper.",
+      presetPatch: { mode: "mach", mach: 2.0, camber: 0.2, yLog: 0.0, reynoldsExp: 6.5 },
+      visibleLayers: ["acoustic"],
+      hudIndices: [0, 2]
+    },
+    {
+      id: "lab11-q2-normal-shock-jump",
+      title: "Physical Jumps Across a Standing Normal Shock",
+      question:
+        "When supersonic flow passes through a stationary normal shock inside a turbine exit, what happens to static pressure p, Mach number Ma, and stagnation pressure p₀?",
+      options: [
+        "Static pressure drops, Mach speeds up, and stagnation pressure rises",
+        "All three remain completely unchanged because energy is conserved",
+        "Static pressure jumps up abruptly, Mach drops subsonic (Ma₂ < 1), and stagnation pressure p₀ drops irreversibly",
+        "Static pressure jumps up while flow stays supersonic (Ma₂ > Ma₁)"
+      ],
+      correctIndex: 2,
+      hint: "Remember Rankine-Hugoniot normal shocks compress air abruptly and pay a second-law entropy loss.",
+      explanation:
+        "A normal shock decelerates supersonic air suddenly to subsonic speed (Ma₂ < 1), converting kinetic energy into higher static pressure (p₂ > p₁) and temperature. Because compression across a shock is irreversible, entropy increases and usable stagnation pressure drops (p₀₂ < p₀₁).",
+      presetPatch: { mode: "mach", mach: 0.72, camber: 0.32, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["acoustic", "shock"],
+      hudIndices: [0, 1, 3]
+    },
+    {
+      id: "lab11-q3-yplus-formula",
+      title: "Meaning of Dimensionless Wall Unit y+",
+      question:
+        "If Reynolds number Re increases sharply on an aircraft wing (faster air, thinner boundary layer), how must first cell height Δy₁ change to keep y⁺ = 1?",
+      options: [
+        "Δy₁ can stay fixed at 2,000 µm on a uniform cubic voxel grid",
+        "Δy₁ must grow thicker proportionally to air speed U",
+        "Δy₁ only affects cells far outside the wake core",
+        "Δy₁ must shrink much thinner because higher wall shear raises friction velocity u_τ"
+      ],
+      correctIndex: 3,
+      hint: "Look at y⁺ = y u_τ / ν: if u_τ grows while y⁺ stays fixed at 1, what must happen to physical height y?",
+      explanation:
+        "Faster flow increases wall shear stress τ_w and friction velocity u_τ = √(τ_w/ρ). Holding y⁺ = y u_τ / ν ≤ 1 therefore demands shrinking physical height y = Δy₁ down to single microns, driving extreme anisotropic cell stretching near high-Re wings.",
+      presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.8 },
+      visibleLayers: ["bl_grid"],
+      hudIndices: [0, 1, 3]
+    },
+    {
+      id: "lab11-q4-wall-law",
+      title: "Sublayer vs Log-Law Regions",
+      question:
+        "Which velocity law applies right next to the no-slip solid wall inside the viscous sublayer (y⁺ ≤ 5)?",
+      options: [
+        "Linear molecular-shear profile: u⁺ ≈ y⁺",
+        "Logarithmic turbulent profile: u⁺ ≈ (1/0.41) ln y⁺ + 5.2",
+        "Constant freestream velocity: u = U_∞ all the way to y = 0",
+        "Reversed negative velocity u⁺ < 0 everywhere on a flat plate"
+      ],
+      correctIndex: 0,
+      hint: "Right at the wall (y = 0), turbulent eddies are damped out so molecular viscosity creates a straight linear slope.",
+      explanation:
+        "Within y⁺ ≤ 5, velocity fluctuations vanish at the solid boundary, so molecular viscosity dominates and velocity climbs linearly with wall distance (u⁺ = y⁺). Beyond y⁺ ≥ 30, turbulent eddies dominate and yield the logarithmic law of the wall.",
+      presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["bl_grid"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab11-q5-strouhal-wake",
+      title: "Strouhal Frequency in Bluff-Body Wakes",
+      question:
+        "Behind a cylinder of diameter D = 0.1 m in air moving at U_∞ = 20 m/s, Von Kármán vortices lock near St ≈ 0.20. Roughly what shedding frequency f = St · U_∞ / D results?",
+      options: [
+        "f ≈ 4 Hz",
+        "f ≈ 200 Hz",
+        "f ≈ 40 Hz",
+        "f ≈ 0.001 Hz"
+      ],
+      correctIndex: 2,
+      hint: "Multiply 0.20 × 20 first, then divide by diameter 0.1 m.",
+      explanation:
+        "From St = f D / U_∞, solving for shedding frequency gives f = (0.20 × 20) / 0.1 = 4 / 0.1 = 40 Hz. Doubling flow speed or halving obstacle diameter doubles the vortex shedding pitch (the same physics behind humming power lines in wind).",
+      presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["wake", "nut_hist"],
+      hudIndices: [2, 3]
     }
   ],
   diveDeeper: [

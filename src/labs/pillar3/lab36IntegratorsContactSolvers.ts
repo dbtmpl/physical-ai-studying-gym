@@ -373,9 +373,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Numerical Mechanics",
-      title: "How Timestepping Choices Decide If Simulations Explode or Drift",
-      body: "Every computational mechanics engine advances motion in discrete slices of time, yet choosing the wrong integrator or contact solver can blow up an elastic bar, drain away real vibration energy, or let heavy parts sink through the floor. This benchmark puts classic and modern solvers head-to-head.",
-      callout: "Watch three time steppers carry the same elastic pulse. Only one stays stable without draining energy.",
+      title: "How Timestepping Choices Decide If Vibrations Hold or Explode",
+      body: "Every computational mechanics engine advances motion in discrete time slices Δt. Imagine plucking a guitar string or sending a pulse down a 10-mass elastic spring chain: if Δt exceeds the fastest spring oscillation bound (2 / ω_max), explicit updates blow up exponentially. Meanwhile, safe implicit schemes differ sharply in whether they damp away real motion or conserve mechanical energy.",
+      callout: "Compare three time integrators carrying the exact same elastic pulse: stability alone does not guarantee energy accuracy.",
       presetPatch: {
         mode: "wave",
         cflFactor: 0.75,
@@ -384,18 +384,38 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         solverIters: 6,
         topMassRatio: 6
       },
-      visibleLayers: [],
+      visibleLayers: ["waveChain"],
       focusHandles: [],
-      hudIndices: [3],
+      hudIndices: [0, 3],
       autoPlay: true,
       camera: { scale: 1.1, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-2-linkage-guide",
-      kicker: "Visual Guide",
-      title: "Keeping Closed Robot Linkages From Tearing Apart",
-      body: "A four-bar linkage locks its joints along circular arcs. The dashed red chain enforces only velocity rules, so large timesteps pull its pins apart; purple feedback pulls them partially back, while green P-ADMM projects positions directly onto the exact joint circle.",
-      callout: "Green stays tightly locked on the curved joint path even when large timesteps tear the red chain apart.",
+      id: "intro-2-damping-guide",
+      kicker: "Energy Conservation",
+      title: "Backward Euler Dissipation vs Newmark-beta Conservation",
+      body: "Open the Total Mechanical Energy plot underneath the spring chains. Implicit Backward Euler never blows up, yet its one-sided backward slope acts like numerical molasses, steadily draining genuine elastic energy E/E_0. Newmark-beta (with β = 1/4, γ = 1/2, equivalent to the symmetric trapezoidal rule) keeps amplification magnitude |ζ| = 1 identically, conserving energy flat at 100%.",
+      callout: "Flat green Newmark-beta preserves real vibrations; decaying blue Backward Euler adds artificial damping.",
+      presetPatch: {
+        mode: "wave",
+        cflFactor: 0.75,
+        stepCursor: 60,
+        linkageDtMs: 16,
+        solverIters: 6,
+        topMassRatio: 6
+      },
+      visibleLayers: ["waveChain", "energyPlot"],
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-3-linkage-guide",
+      kicker: "Closed Mechanisms",
+      title: "Keeping 4-Bar Linkages From Tearing Off Curved Manifolds",
+      body: "In a rigid 4-bar linkage, every pin must stay on a circle defined by nonlinear constraint g(q) = 0. Velocity-only projections keep joint motion tangent to the circle (J v = 0), so large timesteps drift straight off the arc and pull pins apart (red dashed chain). Baumgarte adds PD feedback spring corrections (purple), while Proximal ADMM (P-ADMM, green) iterates primal positions and dual forces together directly onto g(q) = 0.",
+      callout: "Green P-ADMM locks tightly onto the exact circular joint path even under large 24 ms timesteps.",
       presetPatch: {
         mode: "linkage",
         cflFactor: 0.75,
@@ -404,18 +424,18 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         solverIters: 6,
         topMassRatio: 6
       },
-      visibleLayers: ["driftPlot"],
+      visibleLayers: ["linkage", "driftPlot"],
       focusHandles: [],
       hudIndices: [0, 2],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-3-contact-guide",
-      kicker: "Visual Guide",
-      title: "Five Contact Solvers Under an Eight-to-One Mass Stack",
-      body: "Stacking an eight-kilogram block atop light one-kilogram blocks stress-tests five industry contact solvers. Red penalty springs sag below zero, iterative PGS struggles with the mass jump, XPBD and MuJoCo soften the interface, while green IPC keeps a strict barrier gap above zero.",
-      callout: "On the gap chart, bars left of the dashed line mean overlap; green bars stay safely separated.",
+      id: "intro-4-contact-guide",
+      kicker: "Multi-Body Contact",
+      title: "Five Contact Solvers Under an 8:1 Mass Stack",
+      body: "Stacking an 8 kg block on top of light 1 kg blocks exposes how five major contact solvers handle stiff mass ratios. Penalty springs sag below zero gap, Projected Gauss-Seidel (PGS) converges slowly across mass jumps, XPBD softens constraints via compliance α, and MuJoCo trades tiny slip for smooth convex optimization. Incremental Potential Contact (IPC) wraps surfaces in a C^2 log-barrier paired with continuous collision detection (CCD) so gap d_min stays strictly > 0.",
+      callout: "On the gap chart, bars left of zero mean overlap; green IPC guarantees strict non-penetration.",
       presetPatch: {
         mode: "contact",
         cflFactor: 0.75,
@@ -424,7 +444,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         solverIters: 4,
         topMassRatio: 8
       },
-      visibleLayers: ["gapChart"],
+      visibleLayers: ["tower", "gapChart"],
       focusHandles: [],
       hudIndices: [0, 4],
       autoPlay: false,
@@ -1458,7 +1478,22 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "four-bar-padmm",
       title: "4-Bar Kinematic Constraints: Baumgarte vs P-ADMM",
-      body: "Moving from linear springs to multibody mechanisms, we next examine how solvers keep rigid joint loops from pulling apart. Velocity-only constraints enforce pin speeds along straight tangents, so finite steps drift off curved circular paths; P-ADMM iterates positions directly onto the exact joint circle. Raise dt past 22 ms to watch the red chain tear away from green P-ADMM.",
+      bridgePages: [
+        {
+          id: "bridge-wave-to-linkage",
+          kicker: "Concept Bridge",
+          title: "From Linear Elastic Waves to Closed Rigid-Body Loops",
+          body: "Steps 1 and 2 tracked unconstrained springs moving back and forth. Real machines and robot arms also contain closed kinematic loops like a 4-bar linkage, where pins must stay locked along circular arcs satisfying g(q) = 0. Enforcing only the linearized velocity rule J v = 0 pushes joints along straight tangents, so finite steps wander outward and pull pins apart. Primal-dual Proximal ADMM (P-ADMM) updates positions and constraint impulses together until g(q) = 0 holds tightly.",
+          callout: "Straight-line velocity constraints drift off curved circles; nonlinear manifold projection (P-ADMM) pins joints back accurately.",
+          presetPatch: { mode: "linkage", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 18, solverIters: 6, topMassRatio: 6 },
+          visibleLayers: ["linkage", "driftPlot"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Moving from linear springs to multibody mechanisms, we now test how solvers keep rigid joint loops from pulling apart. Velocity-only constraints enforce pin speeds along straight tangents, so finite steps drift off circular paths; `P-ADMM` iterates positions directly onto the exact joint circle `g(q) = 0`. Raise `dt` past `22 ms` to watch the red chain tear away from green `P-ADMM`.",
       tryPrompt:
         "Push **Linkage Step dt** to >= 22 ms (slider or bottom handle) to expose joint tearing vs green **P-ADMM**.",
       presetPatch: {
@@ -1503,7 +1538,22 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "contact-tower-ipc",
       title: "Contact Solvers & IPC Strict Non-Penetration",
-      body: "Having kept pinned joints locked together, we finish by testing five solvers that keep stacked bodies from sinking into one another. Incremental Potential Contact (IPC) wraps surfaces in a smooth log-barrier that rises toward infinity at zero distance, forbidding overlap altogether. Drag the top mass handle past 7x and compare negative red/orange bars against green IPC.",
+      bridgePages: [
+        {
+          id: "bridge-linkage-to-tower",
+          kicker: "Concept Bridge",
+          title: "From Two-Sided Pin Joints to One-Sided Contact Stacks",
+          body: "Pinned joints act in both directions (push and pull). Stacked boxes on a floor are unilateral: surfaces can push apart when distance d approaches zero, never pull together, and high mass ratios (like an 8 kg block atop 1 kg blocks) make iterative solvers converge painfully slowly. Penalty springs sag into negative overlap, PGS and XPBD soften or drift under few iterations, and MuJoCo trades slight softness for smooth convex convergence. Incremental Potential Contact (IPC) adds a smooth log-barrier diverging to infinity as d -> 0 plus continuous collision detection (CCD) so boxes never interpenetrate.",
+          callout: "Watch the gap chart: any bar below zero means overlapping solids; IPC's barrier enforces strictly positive gap d_min > 0.",
+          presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 4, topMassRatio: 6 },
+          visibleLayers: ["tower", "gapChart"],
+          focusHandles: [],
+          hudIndices: [0, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Having kept pinned joints locked together, we finish by stress-testing five solvers that keep stacked bodies from sinking into one another. Incremental Potential Contact (`IPC`) wraps surfaces in a smooth log-barrier `b(d)` rising toward infinity at zero distance, forbidding overlap altogether. Drag the top mass handle past `7x` and compare negative red/orange bars against green `IPC`.",
       tryPrompt:
         "Raise **Top Block Mass Ratio** to >= 7x (or drag **m_top** upward) and compare negative penetrations against green **IPC**.",
       presetPatch: {
@@ -1543,6 +1593,108 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         note: "XPBD regularizes constraints via compliance [@macklin2016xpbd], while IPC enforces $d > 0$ via $C^2$ log-barriers and CCD, which is vital for differentiable contact [@li2020ipc; @deformer2026].",
         citations: ["macklin2016xpbd", "li2020ipc", "deformer2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab36-q1",
+      kicker: "Concept Check",
+      title: "Explicit Central Difference Stability Limit",
+      question:
+        "On a 10-mass elastic spring chain whose highest modal frequency is ω_max, what happens when Explicit Central Difference uses timestep Δt > 2 / ω_max?",
+      options: [
+        "It adds harmless numerical damping that settles vibrations smoothly.",
+        "It conserves total energy at exactly 1.000 indefinitely.",
+        "Its amplification factor leaves the unit circle, making the highest frequency mode blow up exponentially.",
+        "It automatically switches to Newmark-beta integration."
+      ],
+      correctIndex: 2,
+      hint: "Check the red-zone CFL ratio threshold on the wave benchmark.",
+      explanation:
+        "Explicit Central Difference requires |ζ(ωΔt)| <= 1, which fails strictly when ω_max * Δt > 2, causing exponential checkerboard blowup.",
+      presetPatch: { mode: "wave", cflFactor: 1.15, stepCursor: 56, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
+      visibleLayers: ["waveChain"],
+      camera: { scale: 1.08, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab36-q2",
+      kicker: "Concept Check",
+      title: "Hidden Drawback of Implicit Backward Euler",
+      question:
+        "Implicit Backward Euler stays stable even for very large timesteps Δt. What unwanted artifact does it introduce on an undamped elastic spring chain?",
+      options: [
+        "Artificial numerical damping (|ζ| < 1) that steadily drains real mechanical vibration energy.",
+        "Exponential energy gain that doubles amplitude every step.",
+        "Strict interpenetration of adjacent masses.",
+        "Zero stability above Δt = 2 / ω_max."
+      ],
+      correctIndex: 0,
+      hint: "Watch the blue energy curve drop below E/E_0 = 1.0 as step cursor moves rightward.",
+      explanation:
+        "Backward Euler has spectral radius |ζ| = 1 / sqrt(1 + ω^2 Δt^2) < 1, which stabilizes stiff systems by artificially dissipating genuine oscillatory energy.",
+      presetPatch: { mode: "wave", cflFactor: 0.75, stepCursor: 65, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
+      visibleLayers: ["waveChain", "energyPlot"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab36-q3",
+      kicker: "Concept Check",
+      title: "Why Velocity-Only 4-Bar Constraints Tear Apart",
+      question:
+        "Why does enforcing only the tangent velocity constraint J v = 0 let a 4-bar linkage pull its pins apart at large timesteps?",
+      options: [
+        "Because velocity constraints force all joint angles to zero degrees.",
+        "Because Newmark-beta breaks circular geometry.",
+        "Because pins lose mass whenever angular velocity increases.",
+        "Because stepping along straight velocity tangents drifts linearly off the curved circular constraint manifold g(q) = 0."
+      ],
+      correctIndex: 3,
+      hint: "Imagine walking one big step straight along the tangent line of a circle: where do you end up relative to the circle?",
+      explanation:
+        "A straight tangent move always lands outside a circle of finite curvature; without nonlinear position projection (such as P-ADMM), errors accumulate every step.",
+      presetPatch: { mode: "linkage", cflFactor: 0.75, stepCursor: 60, linkageDtMs: 24, solverIters: 6, topMassRatio: 6 },
+      visibleLayers: ["linkage", "driftPlot"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab36-q4",
+      kicker: "Concept Check",
+      title: "Role of Compliance in XPBD",
+      question:
+        "In Extended Position-Based Dynamics (XPBD), how does inverse stiffness compliance α_tilde = 1 / (k * Δt^2) improve over classic PBD?",
+      options: [
+        "It decouples effective physical stiffness from iteration count and timestep Δt.",
+        "It guarantees zero gap penetration without collision detection.",
+        "It eliminates gravity on top blocks of a heavy stack.",
+        "It turns unilateral contact into bilateral pin joints."
+      ],
+      correctIndex: 0,
+      hint: "Think about what changes if you halve Δt or double solver iterations in unregularized position constraints.",
+      explanation:
+        "Scaling compliance by 1 / (k * Δt^2) links constraint softness directly to physical spring stiffness k instead of making parts artificially stiffer at small timesteps.",
+      presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
+      visibleLayers: ["tower", "gapChart"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab36-q5",
+      kicker: "Concept Check",
+      title: "How IPC Guarantees Strict Non-Penetration",
+      question:
+        "What two mechanisms allow Incremental Potential Contact (IPC) to guarantee strictly positive gap d > 0 even under an 8:1 heavy-on-light block stack?",
+      options: [
+        "Increasing explicit CFL step size and turning off friction.",
+        "A smooth C^2 log-barrier potential diverging as d -> 0 combined with continuous collision detection (CCD) line search.",
+        "Replacing lower blocks with infinitely heavy walls.",
+        "Applying Backward Euler damping until the top block stops moving."
+      ],
+      correctIndex: 1,
+      hint: "Look at the ln(d / d_hat) barrier formula and ask how line search avoids stepping across d = 0.",
+      explanation:
+        "IPC makes overlap infinitely costly via a C^2 log-barrier activated inside d_hat, while CCD caps each Newton line search step so surfaces can never tunnel past d = 0.",
+      presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 4, topMassRatio: 8 },
+      visibleLayers: ["tower", "gapChart"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

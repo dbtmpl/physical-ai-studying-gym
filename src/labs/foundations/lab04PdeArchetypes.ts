@@ -392,11 +392,11 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-setup",
       kicker: "PDE Fundamentals",
-      title: "Three Equations That Govern How Physics Moves",
-      body: "Partial differential equations govern everything from bridge stresses and electric fields to heat flow and acoustics, yet they fall into just three families. Steady equilibrium couples an entire domain at once, heat diffusion smooths sharp spikes, and waves carry signals at finite speed, dictating how each numerical solver must work.",
-      callout: "This Poisson curve responds everywhere at once to a single push, like a taut string held at both ends.",
+      title: "Setting the Stage: A 1-Meter String Pinned at Both Ends",
+      body: "Look at the graph below. The horizontal axis `x` runs from `0.00` to `1.00` meters: imagine a taut guitar string pinned to rigid pegs at `x = 0` and `x = 1`, or a metal rod whose two ends are held steady at `0 °C`. The vertical axis `u(x)` records the physical state at each spot (height of the string, or temperature of the rod). A **partial differential equation (PDE)** links how sharply `u(x)` bends in space to external pushes or change over time, dividing classical physics into three families: steady balance, spreading heat, and traveling waves.",
+      callout: "Every curve in this lab lives on the same 1-meter domain `x ∈ [0, 1]` with both ends pinned at `u = 0`.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
@@ -408,39 +408,64 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         show2DSlice: false
       },
       visibleLayers: [],
+      canvasStage: "intro-setup",
       focusHandles: [],
       hudIndices: [],
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.50, ny: 0.45 }
     },
     {
-      id: "intro-2-multigrid",
-      kicker: "Visual Guide",
-      title: "Reading Profiles, Frequency Bars, and Residuals",
-      body: "The top chart compares the exact solution against orange Jacobi and green 2-Grid Multigrid solvers alongside a 2D heat map. Below, the left bars split remaining error from broad low-frequency bumps on the left to fine ripples on the right, while the right chart tracks convergence speed.",
-      callout: "Jacobi stalls on broad k=1..2 bumps, whereas Multigrid crushes every frequency scale together.",
+      id: "intro-2-elliptic-greens",
+      kicker: "Family 1: Elliptic Equilibrium",
+      title: "Steady Balance, Poisson's Equation, and the Green's Tent",
+      body: "Suppose you press upward with one fingertip at `x₀ = 0.42` (the shaded orange spike beneath the curve) and hold the string completely still. Tension pulls every tiny piece of string against its neighbors until upward and downward forces balance everywhere from `x = 0` to `x = 1`. That steady-balance law is **Poisson's equation** (`-u''(x) = f(x)`), an **elliptic PDE**. Because the whole string must stay in force balance simultaneously, pushing at one point tilts the entire curve all the way to both pegs at once. Mathematicians call the exact triangular shape produced by a single unit point push a **Green's function** `G(x, x₀)` (here, literally a **Green's Tent** peaking at `x₀`).",
+      callout: "One point push shapes the whole string at once. Green's function `G(x, x₀)` is that exact tent response.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
         timeStepCount: 48,
-        uLeft: -0.2,
+        uLeft: 0.0,
         nu: 0.012,
         cSpeed: 0.9,
         dt: 0.012,
-        show2DSlice: true
+        show2DSlice: false
       },
-      visibleLayers: ["fft", "residual"],
+      visibleLayers: ["pde"],
+      canvasStage: "intro-elliptic",
       focusHandles: [],
-      hudIndices: [1, 2],
+      hudIndices: [0],
       autoPlay: false,
-      camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
+      camera: { scale: 1.18, nx: 0.46, ny: 0.44 }
     },
     {
-      id: "intro-3-waves",
-      kicker: "Time-Evolving PDEs",
-      title: "Watching Waves Travel Without Losing Energy",
-      body: "In Hyperbolic Wave mode, the purple curve glides across the domain while blue arrows show local vertical velocity. The bottom panels switch to show which spatial frequencies carry the pulse and whether total wave energy holds steady over time.",
-      callout: "Unlike heat diffusion, an ideal wave preserves its energy as peaks travel and reflect.",
+      id: "intro-3-parabolic-heat",
+      kicker: "Family 2: Parabolic Diffusion",
+      title: "Heat Flow: Why Sharp Temperature Spikes Melt First",
+      body: "Now switch the same 1-meter domain from a guitar string to a cold metal rod whose ends are dipped in ice water (`0 °C`). Imagine touching it briefly with several narrow hot tips, leaving the jagged dashed gray temperature profile `u₀` you see behind the blue curve. The **heat equation** (`∂u/∂t = ν ∂²u/∂x²`) is a **parabolic PDE**: where temperature peaks sharply, curvature is huge, so heat pours rapidly into cooler neighbors. **Thermal diffusivity `ν`** controls how fast heat spreads; over time, sharp spikes always flatten out first into a smooth blue arch `u(t)`.",
+      callout: "Sharp temperature spikes have steep curvature, so heat diffusion smooths fine bumps long before broad hills.",
+      presetPatch: {
+        archetype: "parabolic",
+        mgIter: 8,
+        timeStepCount: 18,
+        uLeft: 0.0,
+        nu: 0.014,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleLayers: ["pde"],
+      canvasStage: "intro-parabolic",
+      focusHandles: [],
+      hudIndices: [0, 3],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.44 }
+    },
+    {
+      id: "intro-4-hyperbolic-waves",
+      kicker: "Family 3: Hyperbolic Waves",
+      title: "Wave Motion: Carrying Pulses at Finite Speed c",
+      body: "Finally, pluck that pinned guitar string and let go (or clap inside a narrow air pipe). In the **wave equation** (`∂²u/∂t² = c² ∂²u/∂x²`), a **hyperbolic PDE**, curvature causes *acceleration* instead of pure smoothing. Inertia carries the string right past flat, so a single bump splits into pulses gliding left and right at finite **wave speed `c`** (blue vertical arrows show local upward or downward string velocity). When a pulse hits a pinned end at `x = 0` or `x = 1`, it reflects cleanly instead of smearing away, conserving total wave energy.",
+      callout: "Unlike spreading heat, an ideal wave transports energy at finite speed `c` and reflects cleanly off walls.",
       presetPatch: {
         archetype: "hyperbolic",
         mgIter: 8,
@@ -451,11 +476,35 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         dt: 0.012,
         show2DSlice: false
       },
-      visibleLayers: ["fft", "residual"],
+      visibleLayers: ["pde"],
+      canvasStage: "intro-hyperbolic",
       focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: true,
       camera: { scale: 1.08, nx: 0.50, ny: 0.42 }
+    },
+    {
+      id: "intro-5-reading-solvers",
+      kicker: "How to Read the Diagnostics",
+      title: "Frequency Bars (Wavenumber k) and Solver Residual ||r||",
+      body: "When a computer solves any PDE on a grid of 64 points, we need two diagnostic charts to see what goes right or wrong. On the top right, the **2D Poisson Slice** extends our 1-meter force balance to a square metal plate (or membrane) pushed at its center. Below, the bottom-left bar chart sorts curves and errors by **spatial wavenumber `k`**: `k = 1` is one broad arch spanning the whole meter, `k = 2` is an S-curve, and `k = 16` is a tight 16-tooth ripple. The bottom-right chart tracks **residual `||r||`** (how badly force balance is still violated) or total energy over time.",
+      callout: "Left bars (`k = 1..16`) separate broad smooth shapes from fine ripples; the right chart tracks remaining error or energy.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 8,
+        timeStepCount: 48,
+        uLeft: -0.2,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: true
+      },
+      visibleLayers: ["pde", "fft", "residual"],
+      canvasStage: "intro-diagnostics",
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.02, nx: 0.50, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -576,7 +625,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "elliptic-greens",
       title: "Elliptic Poisson & Global Green's Tent",
-      body: "Let's begin with the first PDE family from our visual guide: an elliptic steady-state equation like Poisson's law for electrostatics or a taut membrane. Its Green's function gives the exact shape produced by one point push (a Dirac impulse). Drag the orange x₀ handle on the 1D curve to watch the whole tent bend to both fixed boundaries at once.",
+      body: "Start with the first PDE family: steady balance on our 1-meter pinned string (`-u''(x) = f(x)`). The orange circle `x₀` marks the single fingertip push driving the system; the green curve is its exact **Green's tent** `G(x, x₀)`, which satisfies force balance at every grid point while staying pinned at `0` at both ends. Slide `x₀` across the meter and watch both straight segments pivot together instantaneously, because steady tension couples the whole string from `x = 0` to `x = 1`.",
       tryPrompt: "Drag x₀ left or right by at least 0.16 to shift the Green's tent apex.",
       presetPatch: {
         archetype: "elliptic",
@@ -606,7 +655,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Elliptic PDEs couple every point globally through a non-local Green's kernel.",
       whyExplanation:
-        "Moving the single impulse shifted the entire curve all the way to both boundaries at once. Because steady elliptic equations propagate influence instantaneously across the whole domain, purely local stencil updates cannot settle global shapes quickly on their own.",
+        "Moving the single point push shifted both straight segments all the way to the two rigid pegs at once. In real physics, static tension (or electric potential in electrostatics) transmits influence across the entire domain simultaneously, which is why purely local guessing rules struggle to compute global equilibrium quickly.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
       formalization: {
         label: "Formalize the 1D Green's Kernel",
@@ -619,7 +668,32 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "jacobi-vs-multigrid",
       title: "Why Local Smoothers Stall & Multigrid Wins",
-      body: "Step 1 showed that a single point force shapes an elliptic solution across the entire domain. Local Jacobi sweeps only average immediate neighbors, erasing jagged ripples fast while broad bumps stall; a 2-grid V-cycle ships smooth error to a coarse grid where it looks jagged. Watch orange Jacobi bars linger on k=1..2 below as green Multigrid drops.",
+      bridgePages: [
+        {
+          id: "bridge-jacobi-multigrid",
+          kicker: "Concept Bridge",
+          title: "Local Neighbor Averaging vs. Coarse-Grid Multigrid",
+          body: "In Step 1, we saw the exact Green's tent solved by math. In 3D engineering (airflow pressure around a wing or electric fields in a microchip), computers cannot write down an exact formula, so they guess on a grid and refine iteratively. **Weighted Jacobi** is the simplest guess-refiner: each grid point replaces itself with a weighted average of its immediate left and right neighbors. That wipes out sharp zig-zags (`k = 16`) quickly because adjacent points disagree loudly, yet broad arches (`k = 1, 2`) look almost flat to a single neighbor step and stall! A **2-Grid Multigrid V-cycle** solves this tradeoff by sending the leftover smooth error onto a half-resolution grid, where a broad arch looks twice as bent and is removed in one cheap coarse solve.",
+          callout: "Orange = local Jacobi averaging (simple, stalls on smooth arches). Green = 2-Grid Multigrid V-cycle (adds a coarse grid to kill smooth error fast).",
+          presetPatch: {
+            archetype: "elliptic",
+            mgIter: 4,
+            timeStepCount: 48,
+            uLeft: 0.0,
+            nu: 0.012,
+            cSpeed: 0.9,
+            dt: 0.012,
+            show2DSlice: false
+          },
+          visibleLayers: ["pde", "fft", "residual"],
+          canvasStage: "multigrid",
+          focusHandles: [],
+          hudIndices: [1, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Now compare those two solvers head-to-head on our 64-interval Poisson grid. The top chart overlays the exact dashed tent against orange **Jacobi** and green **2-Grid Multigrid** guesses. As you step **Solver Iterations k** upward, watch the bottom-left wavenumber bars (`k = 1..16`): orange fine ripples on the right drop immediately, yet tall orange bars on `k = 1, 2` linger stubbornly while green Multigrid crushes every bar together.",
       tryPrompt: "Raise Solver Iterations k ≥ 10 (or drag the scrub handle) and answer the concept check.",
       presetPatch: {
         archetype: "elliptic",
@@ -657,7 +731,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         options: [
           "Coarse-grid restriction doubles the effective wavenumber relative to grid spacing, letting an exact coarse solve remove smooth modes",
           "Jacobi diverges on high wavenumbers unless ω > 2",
-          "Linear prolongation [1/2, 1, 1/2] sets all Dirichlet boundary values to zero"
+          "Linear prolongation [1/2, 1, 1/2] sets all Dirichlet boundary values to zero",
+          "It replaces the Poisson equation with the wave equation on the coarse grid"
         ],
         correctIndex: 0,
         hint: "A smooth wave spanning 64 fine cells spans only 32 coarse cells, so relative to the coarse grid spacing 2h, it looks twice as oscillatory.",
@@ -680,7 +755,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "parabolic-diffusion",
       title: "Parabolic Heat Diffusion & Spectral Damping",
-      body: "Moving from steady equilibrium in Steps 1–2 to time-evolving physics, consider a parabolic equation like heat conduction in a metal bar. Diffusion damps sharp high-wavenumber spikes proportional to k², while implicit Crank-Nicolson stepping stays stable past the explicit r = 0.5 limit. Raise diffusivity ν to see tall right-hand bars collapse cleanly.",
+      body: "Moving from steady equilibrium in Steps 1 and 2 to time-evolving physics, consider a **parabolic PDE**: heat conduction along our 1-meter rod starting from the jagged dashed gray profile `u₀`. Notice how fast the tall right-hand bars (`k = 8..16`) collapse compared to `k = 1`: diffusion damps each sine mode as `exp(-ν k² π² t)`, killing sharp spikes quadratically faster! **Explicit FTCS** (updating strictly from old temperatures) explodes when the dimensionless **diffusion number `r = ν Δt / Δx²`** exceeds `0.5`, whereas **Crank-Nicolson** averages old and new curvatures implicitly so it stays smooth at any `r`.",
       tryPrompt: "Raise Diffusivity ν ≥ 0.016 to push Diffusion r > 0.75 while Crank-Nicolson stays smooth.",
       presetPatch: {
         archetype: "parabolic",
@@ -712,7 +787,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Parabolic diffusion exponentially damps high-k modes first, and implicit Crank-Nicolson stays stable past r = 0.5.",
       whyExplanation:
-        "Pushing diffusivity past the explicit stability limit left Crank-Nicolson completely smooth while high-frequency bars disappeared first. In physics and engineering, diffusion acts as a natural low-pass filter, which is also why running heat flow backward in time amplifies noise.",
+        "Pushing diffusivity past the explicit stability limit `r = 0.5` left Crank-Nicolson completely smooth while the high-frequency bars disappeared first. In physics, diffusion acts as a natural low-pass filter, which is also why running heat flow backward in time blows up tiny measurement noise.",
       camera: { scale: 1.06, nx: 0.50, ny: 0.44 },
       formalization: {
         label: "Formalize Modal Heat Decay",
@@ -725,7 +800,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "hyperbolic-cfl",
       title: "Hyperbolic Waves & the CFL Cone",
-      body: "Unlike Step 3's heat diffusion that smears spikes away, a hyperbolic wave carries pulses across space at speed c without damping. The CFL number (cΔt/Δx) counts how many grid cells a wave crosses per time step; exceeding 1.0 means the physical signal outruns the 3-point stencil. Push wave speed c past 1.30 and watch checkerboard instability erupt.",
+      body: "Unlike Step 3's heat diffusion that erases spikes forever, our third family, the **hyperbolic wave equation** (`u_tt = c² u_xx`), preserves energy and carries pulses at finite **wave speed `c`**. The **CFL (Courant-Friedrichs-Lewy) number `c Δt / Δx`** measures how many grid cells of width `Δx` the real wave crosses during one clock tick `Δt`. Each explicit **Verlet** update only checks immediate neighbors one cell away, so if `CFL > 1.0`, the physical signal arrives before the grid formula can see it, triggering wild checkerboard blowup.",
       tryPrompt: "Push Wave Speed c past 1.30 until CFL > 1.0 and watch high-k instability erupt.",
       presetPatch: {
         archetype: "hyperbolic",
@@ -757,7 +832,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Explicit hyperbolic solvers require CFL = cΔt/Δx ≤ 1 so the numerical stencil encloses the physical cone of dependence.",
       whyExplanation:
-        "Once wave speed pushed CFL past 1.0, energy exploded and jagged checkerboard oscillations overtook the domain because information outran the grid stencil. Every explicit time-marching simulator must keep its numerical stencil wide enough to enclose the physical cone of dependence.",
+        "Once wave speed pushed CFL past 1.0, energy exploded and jagged checkerboard oscillations overtook the domain because information traveled farther in one step than the 3-point grid stencil could inspect. Every explicit wave or airflow simulator must shrink `Δt` whenever grid spacing `Δx` shrinks or speed `c` rises.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize the CFL Stability Condition",
@@ -766,6 +841,153 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         note: "Respecting the physical domain of dependence [@leveque2002] mirrors why Fourier Neural Operators [@li2021fno] and Fourier features [@tancik2020fourier] model multi-scale waves.",
         citations: ["leveque2002", "li2021fno", "tancik2020fourier"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "quiz-04-greens-meaning",
+      title: "Interpreting Green's Function",
+      question:
+        "On a taut 1-meter string pinned at `x = 0` and `x = 1`, what does the **Green's tent `G(x, x₀)`** physically represent?",
+      options: [
+        "The decaying temperature spike left after a soldering iron cools down",
+        "The exact steady displacement of the whole string under a single unit point push at `x₀`",
+        "The speed at which a pluck travels toward the nearest fixed peg",
+        "The numerical round-off error left behind by weighted Jacobi smoothing"
+      ],
+      correctIndex: 1,
+      hint: "Look at the shaded orange force spike underneath the peak `x₀` and the two straight segments reaching both pinned pegs.",
+      explanation:
+        "Green's function `G(x, x₀)` is the exact steady-state impulse response of a linear elliptic PDE to a single localized push `δ(x - x₀)`. Any distributed load across the string is simply a weighted sum of these tents.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 8,
+        timeStepCount: 48,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleLayers: ["pde"],
+      hudIndices: [0],
+      autoPlay: false
+    },
+    {
+      id: "quiz-04-elliptic-global",
+      title: "Why Elliptic PDEs Couple Globally",
+      question:
+        "Why does dragging the single push `x₀` on the Poisson string immediately move the height everywhere from `x = 0` to `x = 1`?",
+      options: [
+        "Because numerical heat diffusivity `ν` is set above 0.5",
+        "Because waves reflect back from `x = 1` before the frame finishes drawing",
+        "Because steady equilibrium requires forces to balance everywhere at once (infinite signal speed)",
+        "Because Crank-Nicolson averages past and future time steps"
+      ],
+      correctIndex: 2,
+      hint: "Does steady equilibrium have a time variable `t` or a finite propagation speed `c`?",
+      explanation:
+        "Elliptic PDEs like Poisson's equation contain no time derivative: the final equilibrium balances tension across every point in the domain simultaneously, giving them infinite effective propagation speed.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 12,
+        timeStepCount: 48,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: true
+      },
+      visibleLayers: ["pde", "fft", "residual"],
+      hudIndices: [0, 1],
+      autoPlay: false
+    },
+    {
+      id: "quiz-04-heat-damping",
+      title: "Modal Decay in Heat Diffusion",
+      question:
+        "In the 1D heat equation (`∂u/∂t = ν ∂²u/∂x²`), suppose a jagged rod contains both a broad arch (`k = 1`) and a tight ripple (`k = 8`). How much faster does the `k = 8` ripple decay?",
+      options: [
+        "It decays at the exact same rate as `k = 1`, just with opposite sign",
+        "8 times faster, because decay rate scales linearly with `k`",
+        "It never decays because heat diffusion conserves Hamiltonian wave energy",
+        "64 times faster, because the modal decay exponent scales with `k²`"
+      ],
+      correctIndex: 3,
+      hint: "Check the exponent in `exp(-ν k² π² t)`: plugging in `k = 8` squares the wavenumber.",
+      explanation:
+        "Because spatial curvature is a second derivative (`∂²/∂x²`), each Fourier mode decays as `exp(-ν (kπ)² t)`. Thus `k = 8` has `8² = 64` times the decay rate of `k = 1`, explaining why sharp spikes smooth out almost instantly.",
+      presetPatch: {
+        archetype: "parabolic",
+        mgIter: 8,
+        timeStepCount: 28,
+        uLeft: 0.0,
+        nu: 0.016,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleLayers: ["pde", "fft", "residual"],
+      hudIndices: [0, 3],
+      autoPlay: false
+    },
+    {
+      id: "quiz-04-cfl-meaning",
+      title: "Physical Meaning of CFL > 1",
+      question:
+        "What breaks physically inside an explicit 3-point wave solver when wave speed `c` pushes `CFL = c Δt / Δx` above `1.0`?",
+      options: [
+        "The physical wave travels farther than one grid cell in a single step, outrunning the stencil's domain of dependence",
+        "The wave loses all kinetic energy and freezes into a steady Poisson tent",
+        "Thermal diffusivity `ν` turns negative and melts the boundary pegs",
+        "The 2-grid restriction matrix doubles the mesh spacing inside the wave"
+      ],
+      correctIndex: 0,
+      hint: "Compare the physical distance a wave moves in one step (`c Δt`) with the grid spacing (`Δx`).",
+      explanation:
+        "The Courant-Friedrichs-Lewy (CFL) condition requires `c Δt ≤ Δx` so that information traveling at speed `c` arrives from within the immediate neighbor cells read by the update formula. Exceeding `1.0` triggers exponential high-frequency instability.",
+      presetPatch: {
+        archetype: "hyperbolic",
+        mgIter: 8,
+        timeStepCount: 54,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 1.38,
+        dt: 0.012,
+        show2DSlice: false
+      },
+      visibleLayers: ["pde", "fft", "residual"],
+      hudIndices: [0, 1, 2],
+      autoPlay: false
+    },
+    {
+      id: "quiz-04-pde-matching",
+      title: "Choosing the Right PDE & Solver",
+      question:
+        "Which pairing correctly matches a real physical system, its PDE family, and the numerical property that governs it?",
+      options: [
+        "Acoustic pulse in air -> Elliptic PDE -> solve with 2-Grid Multigrid V-cycle",
+        "Incompressible pressure field -> Hyperbolic PDE -> keep `r = ν Δt / Δx² ≤ 0.5`",
+        "Electrostatic potential with fixed walls -> Elliptic PDE -> smooth locally plus coarse grid to kill low-`k` modes",
+        "Heat spreading in a steel bar -> Hyperbolic PDE -> wave energy stays strictly constant forever"
+      ],
+      correctIndex: 2,
+      hint: "Match steady force/potential balance to elliptic, spreading temperature to parabolic, and traveling finite-speed pulses to hyperbolic.",
+      explanation:
+        "Fixed-wall electrostatics (and incompressible pressure projection) are steady elliptic problems where multigrid eliminates all frequency scales in `O(N)` work. Heat conduction is parabolic (damping energy), and acoustics are hyperbolic (finite wave speed `c`).",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 12,
+        timeStepCount: 48,
+        uLeft: -0.2,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: true
+      },
+      visibleLayers: ["pde", "fft", "residual"],
+      hudIndices: [0, 1, 2],
+      autoPlay: false
     }
   ],
   diveDeeper: [
@@ -958,10 +1180,13 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     state.sim.activeSinglePde = singlePde;
     const layout = computeLayout(safe, show2D, singlePde);
 
+    const isIntroSetup = state.canvasStage === "intro-setup";
     const titleMap: Record<PdeArchetype, string> = {
-      elliptic: singlePde
-        ? "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's Tent Kernel"
-        : "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's vs Jacobi vs 2-Grid V-Cycle",
+      elliptic: isIntroSetup
+        ? "1D Physical Domain x ∈ [0, 1]: Taut String Pinned at Both Ends"
+        : singlePde
+          ? "Elliptic Poisson (−∇²u = f): Green's Tent G(x, x₀) Under Point Push"
+          : "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's vs Jacobi vs 2-Grid V-Cycle",
       parabolic: "64-Interval Parabolic Heat (u_t = ν u_xx): Implicit Crank-Nicolson Diffusion",
       hyperbolic: "64-Interval Hyperbolic Wave (u_tt = c² u_xx): Velocity-Verlet & CFL Cone"
     };
@@ -1089,7 +1314,12 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     const legendX = plot1D.x + plot1D.w - 8;
     if (arch === "elliptic") {
       if (singlePde) {
-        drawPillLabel(ctx, "── Exact Green's Tent G(x, x₀)", legendX, plot1D.y + 13, {
+        drawPillLabel(
+          ctx,
+          isIntroSetup ? "── Steady String Height u(x)" : "── Exact Green's Tent G(x, x₀)",
+          legendX,
+          plot1D.y + 13,
+          {
           color: PALETTE.green,
           border: PALETTE.green + "66",
           align: "right",

@@ -334,33 +334,11 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
-      title: "How AI Reads Million-Cell Airfoil Meshes",
-      body: "Predicting airflow over a wing in milliseconds requires neural operators that handle wildly stretched meshes, with cells packed 20 times tighter near the metal wall than in open air. Picking the wrong spatial architecture either blurs out the boundary layer or introduces hidden directional bugs.",
-      callout: "Nodes packed tightly around the wing profile form the high-resolution boundary-layer mesh.",
-      presetPatch: {
-        arch: "transolver",
-        hops: 3,
-        radius: 0.24,
-        kNeighbors: 10,
-        fixSymmetric: false,
-        slices: 5,
-        thetaBH: 0.55,
-        corruptCad: false
-      },
-      visibleLayers: ["mesh", "slices"],
-      focusHandles: [],
-      hudIndices: [0],
-      autoPlay: false,
-      camera: { scale: 1.15, nx: 0.46, ny: 0.50 }
-    },
-    {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Reading Uniform Grids, Slices & Multipoles",
-      body: "On this airfoil mesh, uniform blue grid boxes turn red wherever coarse square cells blur across the thin wall layer. In other views, curved colored arcs route mesh points into shared physics tokens, while dashed boxes group distant surface panels into fast multipole clusters.",
-      callout: "Red wall boxes signal grid aliasing; colored arcs show global physics-token grouping.",
+      id: "intro-1-fno-aliasing",
+      kicker: "Operator Learning",
+      title: "Why Uniform FFT Grids Blur Curved Boundary Layers",
+      body: "Predicting airflow over a wing in milliseconds requires neural operators that map geometry and boundary conditions directly to full flow fields on heavily stretched meshes (here nodes pack 20× tighter near the blade wall than in open air). Fourier Neural Operators (FNO) mix signals globally in O(N log N) using Fast Fourier Transforms (FFTs) on uniform Cartesian grids. Notice the red grid boxes over the wing wall: coarse square cells lump thin wall layers together and alias steep boundary-layer gradients.",
+      callout: "Uniform blue FFT squares turn red wherever they average across the 20× stretched near-wall mesh.",
       presetPatch: {
         arch: "fno",
         hops: 3,
@@ -373,16 +351,16 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       },
       visibleLayers: ["mesh", "grid"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 2],
       autoPlay: false,
       camera: { scale: 1.24, nx: 0.42, ny: 0.50 }
     },
     {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Diagnosing Stencil Bias & Dirty CAD",
-      body: "Next you will compare local k-hop graph growth against uniform FFT grids, expose and fix a directional bug in fast GPU ball queries, tune physics-token compression, and stress-test Barnes-Hut surface kernels when CAD faces are dropped.",
-      callout: "A red bias arrow appears whenever a fast neighbor query pulls lopsidedly toward one corner.",
+      id: "intro-2-mgn-bqwarp",
+      kicker: "Local Stencils",
+      title: "Graph Hops and the BQWarp Negative-Octant Bug",
+      body: "MeshGraphNets (MGN) avoid uniform-grid blurring by passing messages directly along real mesh edges, yet k layers reach only k hops outward (O(k |E|)). To gather broader neighborhoods fast on GPUs, BQWarp uses a 5×5 spatial hash grid of cell width r/2 around query point q. If a kernel scans cells in fixed lexicographic order (starting at (−2, −2)) and stops early at K neighbors, dense wall nodes fill K entirely from negative offsets, producing a lopsided red bias arrow!",
+      callout: "A red arrow reveals directional centroid bias whenever early-exit scanning misses positive-offset neighbors.",
       presetPatch: {
         arch: "bqwarp",
         hops: 3,
@@ -395,9 +373,53 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       },
       visibleLayers: ["mesh", "stencil"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
-      camera: { scale: 1.26, nx: 0.39, ny: 0.46 }
+      camera: { scale: 1.24, nx: 0.40, ny: 0.48 }
+    },
+    {
+      id: "intro-3-transolver",
+      kicker: "Global Attention",
+      title: "Compressing Million-Cell Meshes Into Physics Slices",
+      body: "Full self-attention between all N mesh nodes costs O(N²), impossible on industrial CFD meshes. Transolver and FLARE++ sidestep quadratic cost by softly assigning all N mesh points into M compact physics-state slice tokens (like stagnation nose, suction peak, upper wall, and wake). Running attention only among M tokens lets distant flow zones communicate globally in a single layer at linear O(N M) cost.",
+      callout: "Colored routing arcs show mesh nodes sharing soft weights onto the same global physics token.",
+      presetPatch: {
+        arch: "transolver",
+        hops: 3,
+        radius: 0.24,
+        kNeighbors: 10,
+        fixSymmetric: false,
+        slices: 5,
+        thetaBH: 0.55,
+        corruptCad: false
+      },
+      visibleLayers: ["mesh", "slices"],
+      focusHandles: [],
+      hudIndices: [1, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.14, nx: 0.48, ny: 0.50 }
+    },
+    {
+      id: "intro-4-globe",
+      kicker: "Mesh-Free Surface Kernels",
+      title: "GLOBE Barnes-Hut Multipoles on Dirty CAD",
+      body: "Industrial CAD geometries often arrive with missing panels or leaks that crash volume meshers. GLOBE skips volume meshing altogether: it computes exact Green's boundary monopole/dipole potentials on nearby surface panels (orange rays), while collapsing distant panel clusters (whose size-to-distance ratio satisfies s/d < θ_BH) into fast Barnes-Hut multipole boxes (dashed blue) in O(N log M) time. Even if 15% of CAD faces drop out, distant multipoles stay smooth.",
+      callout: "Orange rays hit exact nearby panels; dashed blue boxes summarize distant clusters via Barnes-Hut multipoles.",
+      presetPatch: {
+        arch: "globe",
+        hops: 3,
+        radius: 0.24,
+        kNeighbors: 10,
+        fixSymmetric: false,
+        slices: 5,
+        thetaBH: 0.55,
+        corruptCad: true
+      },
+      visibleLayers: ["mesh", "multipole"],
+      focusHandles: [],
+      hudIndices: [1, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.10, nx: 0.48, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -534,7 +556,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "fno-mgn-walls",
       title: "Why FNO & GNNs Hit Mesh Walls",
       body:
-        "Building on the stretched airfoil mesh, let's see why classic operators struggle near walls. Fourier Neural Operators (FNO) mix globally on uniform grids, turning boxes red where coarse squares blur the 20× packed boundary layer. Switch to MeshGraphNets (MGN), graph networks passing edge messages, and raise hops k to push reachability across the wake.",
+        "On this 20× stretched airfoil mesh, Fourier Neural Operators (FNO) apply global FFT convolutions on uniform square boxes (O(N log N)), turning red wherever coarse cells blur across the thin boundary layer. Switch to MeshGraphNets (MGN), which pass messages along real mesh edges at O(k |E|) cost, and sweep Message Hops k ≥ 6 to watch reachability expand gradually across the wake.",
       tryPrompt:
         "Inspect the red aliased FFT cells over the wall, then switch to **MGN** and sweep `MGN Message Hops (k)` to ≥ 6.",
       presetPatch: {
@@ -566,7 +588,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Uniform Fourier grids mix signals globally in one step, yet their coarse square boxes lump thin wall rings together and erase boundary-layer gradients. Switching to a graph network follows the exact stretched airfoil mesh, though each layer only passes messages one edge farther outward. Balancing global reach with wall conformity is the central design tension in 2026 CFD neural operators.",
+        "Uniform Fourier grids mix globally in one pass yet alias thin wall layers into coarse boxes. Graph networks follow the exact stretched airfoil mesh, yet each layer only reaches one edge farther outward, forcing deep hop counts to bridge nose and wake.",
       takeaway:
         "Uniform FFT grids alias stretched boundary layers, while k-hop GNNs conform to walls at the cost of slow local propagation.",
       formalization: {
@@ -581,8 +603,32 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
     {
       id: "bqwarp-bug",
       title: "BQWarp 5×5×5 Negative-Octant Bug",
+      bridgePages: [
+        {
+          id: "bridge-mgn-to-bqwarp",
+          kicker: "Concept Bridge",
+          title: "How Hash-Grid Early Exit Skews Wall Stencils",
+          body: "Step 1 showed MGN passes messages slowly across dense boundary-layer edges. GPU ball-query kernels like BQWarp jump straight to K nearby points using a 5×5 spatial hash grid of cell width Δx_cell = r/2. If the loop scans offsets from (−2, −2) toward (+2, +2) (lexicographic order) and stops the instant it finds K points, dense wall layers fill K exclusively from negative offsets! That pulls the neighborhood centroid backward, creating the red bias arrow ||Δx̄||.",
+          callout: "Toggle Symmetric Fix to scan all 25 cells first and sort candidates by exact Euclidean distance.",
+          presetPatch: {
+            arch: "bqwarp",
+            hops: 3,
+            radius: 0.24,
+            kNeighbors: 10,
+            fixSymmetric: false,
+            slices: 5,
+            thetaBH: 0.55,
+            corruptCad: false
+          },
+          visibleLayers: ["mesh", "stencil"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2],
+          autoPlay: false,
+          camera: { scale: 1.20, nx: 0.40, ny: 0.48 }
+        }
+      ],
       body:
-        "To speed up slow graph hops, GPU ball queries like BQWarp gather K neighbors inside a 5×5 spatial hash grid. Scanning cells in fixed order and breaking early at K grabs points only from negative offsets inside dense wall layers. Spot the red bias arrow inside the dashed search circle, then enable Symmetric Fix to inspect all 25 cells evenly.",
+        "Inspect the red directional bias arrow inside the dashed search circle around query q (lexicographic 5×5 scan breaks early before visiting all 25 cells). Toggle Stencil Order to Symmetric Fix so every cell is scanned and candidates sort radially, collapsing bias toward zero.",
       tryPrompt:
         "Notice the red bias arrow pulling toward negative offsets, then toggle **Stencil Order → Symmetric Fix**.",
       presetPatch: {
@@ -613,7 +659,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Scanning a 5x5 hash grid in fixed lexicographic order and breaking at K neighbors grabs every point from the very first negative-offset cells inside a packed boundary layer. That subtle systems bug skews the neighborhood centroid and distorts predicted wall pressure and shear. Inspecting all 25 cells and sorting candidates by true radial distance restores unbiased geometric stencils.",
+        "Lexicographic scanning with early exit grabs K neighbors solely from the first negative-offset cells inside dense boundary layers, skewing the neighborhood centroid and distorting predicted wall pressure and shear. Scanning all 25 cells and sorting by true radial distance restores symmetric unbiased stencils.",
       takeaway:
         "Early-exit lexicographic hash-grid queries bias boundary-layer stencils toward negative offsets until sorted radially across all 25 cells.",
       formalization: {
@@ -629,7 +675,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "transolver-flare",
       title: "Transolver & FLARE++ Physics Tokens",
       body:
-        "Fixing local stencils still leaves distant airfoil zones unable to talk in a single layer. Transolver and FLARE++ solve this by softly grouping all N mesh nodes into M shared physics tokens, representing clusters like nose stagnation, suction peak, and wake. Raise Slices M and drag Query q to watch the colored routing arcs split aerodynamic zones in linear O(NM) time.",
+        "Fixing local stencils still leaves nose and wake unable to communicate in one layer. Transolver and FLARE++ solve that globally in linear O(N M) time by softly assigning all N mesh nodes (via softmax weights) onto M compact shared physics-slice tokens (like stagnation nose, suction peak, pressure face, and wake). Raise Slices M ≥ 7 and drag Query q to watch zones refine cleanly.",
       tryPrompt:
         "Raise `Transolver Physics Slices (M)` to ≥ 7 and drag **Query q** to watch aerodynamic zones split cleanly.",
       presetPatch: {
@@ -658,7 +704,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Instead of passing slow local edge messages or building spatial hash tables, physics-slice operators softly project mesh points onto a compact set of shared regime tokens such as stagnation nose, suction peak, and wake. Running self-attention across just M tokens cuts cost from quadratic to linear time while letting distant flow zones communicate immediately in one layer.",
+        "Compressing N mesh nodes into M learned physics-state tokens lets global self-attention mix information across nose, suction peak, and wake in one layer at O(N M) cost instead of quadratic O(N²). Adding more slices separates finer aerodynamic regimes cleanly.",
       takeaway:
         "Softly projecting N mesh nodes onto M physical-state slices achieves global aerodynamic mixing in O(NM) complexity.",
       formalization: {
@@ -673,8 +719,32 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
     {
       id: "globe-barnes-hut",
       title: "GLOBE Barnes-Hut & Dirty-CAD Resilience",
+      bridgePages: [
+        {
+          id: "bridge-slices-to-globe",
+          kicker: "Concept Bridge",
+          title: "Skipping the Volume Mesh on Dirty Industrial CAD",
+          body: "Steps 1 to 3 assumed a clean volume mesh around the wing already exists. In real engineering pipelines, CAD files often arrive non-watertight or missing panels, crashing volume meshers. GLOBE operates directly on raw surface panels: nearby faces use exact Green's monopole/dipole boundary potentials (orange rays), while distant panel clusters whose size/distance ratio obeys s/d < θ_BH collapse into dashed blue Barnes-Hut multipole boxes in O(N log M) time.",
+          callout: "Even when 15% of CAD faces drop out as red dashes, far-field multipoles stay smooth and bounded.",
+          presetPatch: {
+            arch: "globe",
+            hops: 3,
+            radius: 0.24,
+            kNeighbors: 10,
+            fixSymmetric: false,
+            slices: 5,
+            thetaBH: 0.55,
+            corruptCad: false
+          },
+          visibleLayers: ["mesh", "multipole"],
+          focusHandles: [],
+          hudIndices: [0, 1, 3],
+          autoPlay: false,
+          camera: { scale: 1.10, nx: 0.48, ny: 0.50 }
+        }
+      ],
       body:
-        "Even slice operators need a volume mesh, which fails when CAD arrives with missing panels. GLOBE skips the volume mesh, evaluating exact Green's kernels on nearby faces (orange rays) and grouping distant panels into Barnes-Hut multipoles (dashed blue boxes). Toggle Dirty CAD to drop 15% of panels into red dashes and drag Query q to test stability.",
+        "Toggle Dirty CAD (-15% faces) ON to drop random surface panels (red dashes). Drag Query q away from the blade wall to watch orange exact near-field rays collapse into dashed blue Barnes-Hut multipole clusters while relative error stays small.",
       tryPrompt:
         "Toggle **Dirty CAD (-15% faces)**, drag **Query q** away from the wall to flip near rays into far multipoles, and answer the check.",
       presetPatch: {
@@ -706,14 +776,15 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Real industrial CAD geometries often arrive with gaps or missing triangles that crash volume mesh generators. Evaluating exact Green's boundary kernels on nearby panels while collapsing distant surface clusters into Barnes-Hut multipoles lets a surrogate predict smooth fields directly from raw CAD faces, staying remarkably stable even when 15% of panels drop out.",
+        "Evaluating exact Green's boundary kernels on nearby CAD panels while collapsing distant clusters into Barnes-Hut multipoles lets GLOBE bypass fragile volume meshing entirely. Even with 15% of surface panels deleted, summed far-field multipoles keep predictions remarkably smooth.",
       microCheck: {
         question:
           "How does GLOBE evaluate boundary interactions in $O(N\\log M)$ without requiring a watertight volume mesh?",
         options: [
           "Exact Green's monopole/dipole kernels on nearby CAD faces and Barnes-Hut multipoles when $s/d < \\theta_{\\text{BH}}$",
           "Uniform 3D FFT grid interpolation across the periodic domain",
-          "Dropping all boundary faces within distance $r$"
+          "Dropping all boundary faces within distance $r$",
+          "Solving a full $N \\times N$ dense matrix inverse at every query point"
         ],
         correctIndex: 0,
         hint: "Watch the dashed blue boxes and rays appear when cluster size over distance falls below the Barnes-Hut threshold.",
@@ -730,6 +801,103 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
           "**GLOBE** [@globe2025] and **Erwin** [@erwin2025] achieve $O(N\\log M)$ scaling directly from surface geometry even when 15% of CAD faces are dropped.",
         citations: ["globe2025", "erwin2025"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab12-q1-fno-alias",
+      title: "Why FNO Struggles on Stretched Airfoils",
+      question:
+        "Why do standard Fourier Neural Operators (FNO) struggle directly on a 20× stretched airfoil boundary-layer mesh?",
+      options: [
+        "Because Fast Fourier Transforms only handle linear 1D polynomials",
+        "Because FFTs require uniform Cartesian grids whose coarse square cells blur thin anisotropic wall layers together",
+        "Because FNO cannot pass signals more than 1 neighbor hop outward",
+        "Because FNO always requires Barnes-Hut multipole threshold θ_BH"
+      ],
+      correctIndex: 1,
+      hint: "Look at the red uniform grid squares sitting over the tightly packed blade boundary layer.",
+      explanation:
+        "Standard FFT-based FNO operates on uniform regular grids. Resolving micron-thin airfoil wall layers on a uniform grid would explode cell count, while keeping coarse squares aliases and erases near-wall gradients.",
+      presetPatch: { arch: "fno", hops: 3, radius: 0.24, kNeighbors: 10, fixSymmetric: false, slices: 5, thetaBH: 0.55, corruptCad: false },
+      visibleLayers: ["mesh", "grid"],
+      hudIndices: [0, 2]
+    },
+    {
+      id: "lab12-q2-mgn-hops",
+      title: "Receptive Field Tradeoff in MeshGraphNets",
+      question:
+        "What is the main computational limitation of local edge message passing (MeshGraphNets) on a million-cell CFD mesh?",
+      options: [
+        "It cannot conform to curved or unstructured CAD boundaries",
+        "It automatically destroys global mass conservation inside wakes",
+        "Each layer propagates information only 1 edge hop, requiring many sequential layers (O(k |E|)) to link distant nose and wake zones",
+        "It requires all cells to share identical side length Δx"
+      ],
+      correctIndex: 2,
+      hint: "Compare how far k = 3 hops vs k = 6 hops reaches outward from query point q.",
+      explanation:
+        "MeshGraphNets conform beautifully to arbitrary stretched meshes, yet because communication is strictly local along mesh edges, elliptic pressure coupling across distant regions requires large hop depth k and high memory/compute cost.",
+      presetPatch: { arch: "mgn", hops: 3, radius: 0.24, kNeighbors: 10, fixSymmetric: false, slices: 5, thetaBH: 0.55, corruptCad: false },
+      visibleLayers: ["mesh"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab12-q3-bqwarp-bug",
+      title: "Root Cause of BQWarp Directional Bias",
+      question:
+        "What causes the red centroid-bias arrow in an unpatched BQWarp 5×5 hash-grid ball query inside a dense boundary layer?",
+      options: [
+        "Using too large a global Transolver slice count M",
+        "Setting Barnes-Hut threshold θ_BH greater than 1.0",
+        "Sorting all 25 cells strictly by true radial distance before truncating at K",
+        "Scanning hash offsets in fixed lexicographic order and stopping early once K neighbors are found in negative-offset cells"
+      ],
+      correctIndex: 3,
+      hint: "Check how many of the 25 cells get visited before early termination fires inside packed wall rings.",
+      explanation:
+        "Inside tightly packed wall layers, a single early hash cell near (−2, −2) can already hold K points. Breaking out of the loop early omits closer neighbors in positive offsets, systematically skewing the gathered stencil centroid.",
+      presetPatch: { arch: "bqwarp", hops: 3, radius: 0.24, kNeighbors: 10, fixSymmetric: false, slices: 5, thetaBH: 0.55, corruptCad: false },
+      visibleLayers: ["mesh", "stencil"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab12-q4-transolver-complexity",
+      title: "How Transolver Reaches O(N M) Global Mixing",
+      question:
+        "How do Transolver and FLARE++ achieve global communication across N mesh nodes without paying O(N²) all-to-all attention?",
+      options: [
+        "By softly projecting all N mesh nodes into M ≪ N shared physics-state slice tokens and running global attention across those M tokens",
+        "By deleting 99% of mesh nodes randomly before running attention",
+        "By restricting every node to talk only to its 4 nearest Cartesian neighbors",
+        "By forcing every airfoil node to share one single constant pressure"
+      ],
+      correctIndex: 0,
+      hint: "Read the colored routing arcs connecting distant wing regions to shared slice tokens.",
+      explanation:
+        "Softly assigning nodes via softmax weights onto M learned physics tokens (M ≪ N) mixes nose, suction peak, and wake states globally inside a compact M × M attention step, cutting total cost from O(N²) to O(N M).",
+      presetPatch: { arch: "transolver", hops: 3, radius: 0.24, kNeighbors: 10, fixSymmetric: false, slices: 6, thetaBH: 0.55, corruptCad: false },
+      visibleLayers: ["mesh", "slices"],
+      hudIndices: [1, 2, 3]
+    },
+    {
+      id: "lab12-q5-barnes-hut-theta",
+      title: "Tuning Barnes-Hut Opening Angle θ_BH",
+      question:
+        "In GLOBE's Barnes-Hut criterion s/d < θ_BH (cluster size s divided by distance d), what happens when you INCREASE θ_BH?",
+      options: [
+        "Every single face panel switches to exact dense pairwise rays",
+        "More distant panel clusters satisfy s/d < θ_BH and collapse into faster multipole approximations, trading a bit of accuracy for speed",
+        "Dirty CAD panels immediately disappear and force volume meshing",
+        "Attention complexity jumps from O(N log M) up to O(N³)"
+      ],
+      correctIndex: 1,
+      hint: "If threshold θ_BH gets larger, does the test s/d < θ_BH pass MORE easily or LESS easily?",
+      explanation:
+        "Raising θ_BH makes the opening criterion more permissive, grouping larger or closer surface clusters into single multipole summaries. That lowers exact ray evaluations for faster speed at a slight trade in far-field approximation error.",
+      presetPatch: { arch: "globe", hops: 3, radius: 0.24, kNeighbors: 10, fixSymmetric: false, slices: 5, thetaBH: 0.85, corruptCad: false },
+      visibleLayers: ["mesh", "multipole"],
+      hudIndices: [1, 3]
     }
   ],
   diveDeeper: [

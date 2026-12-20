@@ -460,56 +460,74 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-r2-trap",
       kicker: "Why Physical AI Cares",
-      title: "Why High-Scoring AI Surrogates Spawn Jagged Wings",
-      body: "Engineers replace slow wind-tunnel simulations with fast neural surrogates to optimize wing and duct shapes in seconds. Even when a surrogate scores 99% accuracy on random test shapes, an optimizer can exploit invisible ripples to sculpt corrugated, unflyable geometry.",
-      callout: "Accurate predictions on average never guarantee smooth gradients when an optimizer starts hunting for peaks.",
+      title: "Why High-Accuracy Surrogates (R² = 0.99) Spawn Jagged Wings",
+      body: "Engineers speed up wing optimization by replacing expensive wind-tunnel simulations with fast neural surrogates Ĵ(θ) parameterized by shape knobs θ. Forward R² measures only how accurately Ĵ predicts values on average. Adding a tiny sinusoidal ripple ε sin(ωπθ) barely dents R², yet differentiating multiplies its slope error by frequency ω: ‖∇Ĵ − ∇J‖ ~ εωπ. Optimizers chasing Ĵ sculpt corrugated, unflyable adversarial wings!",
+      callout: "Blue background shows smooth true objective J(θ); jagged orange contours expose tiny high-frequency surrogate ripples.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
         rippleFreq: 8,
         trRadius: 0.22
       },
-      visibleLayers: ["airfoil"],
+      visibleLayers: ["landscape"],
       focusHandles: [],
-      hudIndices: [0],
-      autoPlay: true,
-      camera: { scale: 1.12, nx: 0.25, ny: 0.44 }
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-arrows",
-      kicker: "Visual Guide",
-      title: "True Physics Slopes vs Surrogate Ripples",
-      body: "The blue shaded basin shows the true physics objective centered on the green target star, while the jagged orange contour lines belong to the AI surrogate. Watch the green arrow (true physics direction) pull steadily toward the target while the orange surrogate arrow spins off course.",
-      callout: "When the orange arrow diverges from the green arrow, gradient descent chases fake surrogate valleys.",
+      id: "intro-2-arrows-airfoil",
+      kicker: "Gradient Alignment",
+      title: "Linking Misaligned Slopes to Hicks-Henne Wing Ripples",
+      body: "Compare the green arrow (−∇J, true physics descent toward optimal star θ*) with the orange arrow (−∇Ĵ, surrogate descent). Their alignment is measured by cosine similarity cos(∇J, ∇Ĵ): +1 means identical direction, 0 means perpendicular, negative means uphill! On the left, Hicks-Henne bump parameters θ₁, θ₂ deform the wing profile smoothly while keeping ends pinned; misaligned surrogate arrows turn the wing red and corrugated.",
+      callout: "When cos(∇J, ∇Ĵ) plunges below 0.5, the orange surrogate arrow points off-course and wrinkles the wing.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
         rippleFreq: 9,
         trRadius: 0.22
       },
-      visibleLayers: [],
+      visibleLayers: ["landscape", "airfoil"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
-      camera: { scale: 1.14, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-trmm",
-      kicker: "Visual Guide",
-      title: "Safe Steps Inside a Verification Trust Circle",
-      body: "Turning on trust-region management draws a dashed purple circle around the current design to limit how far any surrogate step can jump. Whenever a step fails real physics verification, a red X marks the spot and locally bends the surrogate back toward reality.",
-      callout: "Derivative supervision aligns the arrows while trust regions catch and correct lingering surrogate errors.",
+      id: "intro-3-sobolev",
+      kicker: "Derivative Supervision",
+      title: "Fixing Ripples With Sobolev H¹, Shape-DINO, and GANO",
+      body: "The first fix supervises slopes directly during training, not just values. Sobolev H¹ loss adds λ_Sob ‖∇_θ Ĵ − ∇_θ J‖₂² (requiring true adjoint sensitivities when available), while 2026 operator methods like Shape-DINO and GANO align infinite-dimensional Fréchet shape derivatives. Flattening those ripples snaps the orange arrow right back onto the green true-physics direction.",
+      callout: "Supervising derivatives kills high-frequency surrogate ripples and keeps inverse-designed wings smooth.",
+      presetPatch: {
+        mode: "sobolev",
+        sobolevWeight: 0.9,
+        rippleFreq: 8,
+        trRadius: 0.22
+      },
+      visibleLayers: ["landscape", "airfoil"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-4-trmm",
+      kicker: "Runtime Guardrails",
+      title: "Trust-Region Model Management (TRMM) and Conformal Shift",
+      body: "When exact derivative labels are scarce, runtime verification guarantees safe progress. TRMM restricts every surrogate step inside a dashed purple trust circle of radius Δ_k and checks the actual-to-predicted improvement ratio ρ_k = ΔJ_true / ΔĴ_pred. Whenever ρ_k < 0.2, the step is rejected (red X), Δ_k shrinks, and a local Gaussian RBF residual bends the surrogate back toward reality, paired with conformal error bounds ±q_CPC.",
+      callout: "Green path accepts verified improvements; red X marks rejected steps that trigger local RBF surrogate repair.",
       presetPatch: {
         mode: "trmm",
-        sobolevWeight: 0.55,
+        sobolevWeight: 0.45,
         rippleFreq: 8,
         trRadius: 0.24
       },
-      visibleLayers: ["airfoil"],
+      visibleLayers: ["landscape", "airfoil", "trmm"],
       focusHandles: [],
-      hudIndices: [1, 2],
+      hudIndices: [1, 2, 3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -518,7 +536,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "r2-lies",
       title: "Why R² = 0.99 Lies to Optimizers",
-      body: "We begin by exposing why high test accuracy still misleads gradient-based shape optimizers. Forward $R^2$ checks only objective values, missing tiny ripples whose slopes amplify by frequency $\\omega$. On the right plot, compare the green true arrow $-\\nabla J$ with the orange surrogate arrow $-\\nabla\\hat{J}$. Raise ripple frequency to watch them split.",
+      body: "Start by testing why a high-R² surrogate still breaks gradient-based design. Forward R² checks only average value accuracy, missing tiny ripples ε sin(ωπθ) whose derivative scales up by ω: ‖∇Ĵ − ∇J‖ ~ εωπ. Compare the green true-physics descent arrow (−∇J) against the orange surrogate arrow (−∇Ĵ). Raise Surrogate Ripple Freq ω ≥ 8 to watch cos(∇J, ∇Ĵ) collapse while R² stays > 0.99.",
       tryPrompt:
         "Raise Surrogate Ripple Freq to ≥ 8 and watch cos(∇J, ∇Ĵ) collapse while Forward R² stays above 0.99.",
       presetPatch: {
@@ -548,7 +566,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Differentiating tiny oscillatory errors amplifies their amplitude by frequency ω, rotating descent directions without hurting R²."
       },
       whyExplanation:
-        "Cranking up the ripple frequency barely touches the forward R² score, yet the orange surrogate arrow whips violently away from the green true-physics arrow. Taking a derivative multiplies tiny high-frequency value errors by their frequency, turning harmless-looking bumps into huge false slopes. In Physical AI inverse design, this explains why high test-set accuracy alone never guarantees a surrogate is safe to optimize against.",
+        "Cranking up ripple frequency ω barely dents forward R², yet the orange surrogate arrow spins violently away from the green true-physics slope because differentiation multiplies tiny error amplitude ε by ω.",
       takeaway:
         "High-frequency surrogate ripples preserve R² > 0.99 while rotating input gradients by more than 80°.",
       formalization: {
@@ -562,7 +580,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "adversarial-geom",
       title: "Hicks-Henne Deformation & Adversarial Ripples",
-      body: "Next, we connect that gradient rotation from the previous step to physical wing geometry. Hicks-Henne bumps are smooth basis functions parameterized by $(\\theta_1, \\theta_2)$ that deform an airfoil without moving its ends. In the newly revealed left panel, misaligned surrogate arrows excite mid-chord waves, turning the blue wing red and corrugated.",
+      body: "Step 1 rotated the gradient arrow on the landscape. Now link θ = (θ₁, θ₂) to a real airfoil via Hicks-Henne bumps, smooth basis curves pinned at nose and tail. Drag θ_k across the contour landscape: wherever misaligned orange arrows diverge from green true slopes, the left airfoil profile turns red and corrugated, then answer the Concept Check.",
       tryPrompt:
         "Drag θ_k across the contour landscape to see the airfoil ripple where cos(∇J, ∇Ĵ) breaks down, then answer the Concept Check.",
       presetPatch: {
@@ -584,7 +602,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         options: [
           "R² only measures value accuracy, whereas high-frequency ripples of amplitude ε create gradient errors of order ε·ω that misdirect the optimizer.",
           "Adam cannot optimize smooth two-dimensional quadratic functions.",
-          "R² = 0.995 means 99.5% of the training shapes were duplicates."
+          "R² = 0.995 means 99.5% of the training shapes were duplicates.",
+          "Hicks-Henne bumps always create sharp discontinuities at the trailing edge."
         ],
         correctIndex: 0,
         hint: "Think about what differentiation does to a small sin(ωθ) ripple: how does the derivative scale with frequency ω?",
@@ -592,7 +611,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Value norms (L²) ignore oscillatory derivatives. Differentiating a tiny ripple multiplies its amplitude by frequency ω, dominating the true gradient."
       },
       whyExplanation:
-        "Dragging the design point across high-ripple zones shows the left airfoil panel wrinkling whenever the orange and green arrows point in different directions. Unconstrained gradient descent exploits those false surrogate valleys, exciting oscillatory shape modes that look good only to the flawed model. Real aerodynamic and structural workflows must guard against these adversarial shapes before sending designs to manufacturing.",
+        "Misaligned surrogate gradients drive optimizers into fake local valleys that exploit surrogate blind spots, sculpting corrugated unflyable wing ripples instead of approaching the dashed green optimal shape θ*.",
       takeaway:
         "Unconstrained gradient descent exploits surrogate blind spots, turning smooth airfoils into jagged adversarial shapes.",
       formalization: {
@@ -606,7 +625,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "sobolev-dino-gano",
       title: "Sobolev, Shape-DINO & GANO Gradient Alignment",
-      body: "To eliminate the corrugated wings we just observed, our first remedy trains the surrogate to match slopes as well as values. Sobolev $H^1$ training [@czarnecki2017] and Fréchet operator losses [@shapedino2026; @gano2026] directly penalize input-gradient mismatch. Raise the Sobolev weight to watch the orange arrow lock onto green and smooth the left airfoil.",
+      body: "To eliminate the corrugated airfoils from Step 2, Sobolev H¹ training [@czarnecki2017] and Fréchet operator losses (Shape-DINO [@shapedino2026], GANO [@gano2026]) supervise derivatives directly alongside values. Raise Sobolev / Fréchet Loss λ from 0.00 to ≥ 0.60 and watch the orange −∇Ĵ arrow snap onto green −∇J while the left wing smooths out.",
       tryPrompt:
         "Raise Sobolev / Fréchet Loss from 0.00 to ≥ 0.60 and watch the orange -∇Ĵ arrow snap onto the green -∇J arrow.",
       presetPatch: {
@@ -639,7 +658,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Penalizing Jacobian errors during training suppresses high-frequency ripples and aligns surrogate descent with true adjoints."
       },
       whyExplanation:
-        "Raising the Sobolev derivative weight forces the neural surrogate to match the true physics slopes during training, not just the final objective values. As the orange arrow snaps onto the green arrow, the jagged contour ripples flatten out and the airfoil recovers a smooth aerodynamic silhouette. Modern 2026 operator architectures like Shape-DINO and GANO use this exact derivative supervision to keep inverse design stable.",
+        "Penalizing Jacobian mismatch flattens high-frequency surrogate ripples directly, driving cos(∇J, ∇Ĵ) toward 1 and aligning optimization steps cleanly with the true physics adjoint.",
       takeaway:
         "Sobolev and Fréchet derivative supervision kills gradient ripples and aligns surrogate steps with the true PDE adjoint.",
       formalization: {
@@ -653,7 +672,27 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "trmm-conformal",
       title: "TRMM RBF Correction & Conformal Radius",
-      body: "When full derivative labels from the previous step are scarce, runtime verification keeps optimization safe. Trust-Region Model Management [@alexandrov1998] bounds moves inside the purple circle $\\Delta_k$ and checks real improvement $\\rho_k$. Rejected steps drop red X anchors [@prinster2026cpc] on the canvas to bend orange surrogate contours back toward reality.",
+      bridgePages: [
+        {
+          id: "bridge-sobolev-to-trmm",
+          kicker: "Concept Bridge",
+          title: "Staying Safe When Exact Adjoint Labels Are Scarce",
+          body: "Step 3 fixed ripples at training time using derivative labels. What if exact adjoint gradients are unavailable or the optimizer drifts out-of-distribution? Trust-Region Model Management (TRMM) [@alexandrov1998] caps every move inside a dashed purple circle Δ_k and verifies actual improvement against predicted improvement: ρ_k = ΔJ_true / ΔĴ_pred. Whenever ρ_k < 0.2, the move is rejected (red X), Δ_k shrinks, and a local Gaussian RBF residual bends the surrogate back toward reality alongside conformal error band ±q_CPC.",
+          callout: "Green path accepts verified physics wins; red X marks rejected steps feeding the local RBF correction buffer.",
+          presetPatch: {
+            mode: "trmm",
+            sobolevWeight: 0.25,
+            rippleFreq: 8,
+            trRadius: 0.28
+          },
+          visibleLayers: ["landscape", "airfoil", "trmm"],
+          focusHandles: [],
+          hudIndices: [1, 2, 3],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Tune Initial Trust Radius Δ₀ (at least ±0.02 from 0.28) and watch TRMM execute ≥ 3 verified steps. Inspect ρ_k acceptance/rejection, the shrinking/growing purple circle Δ_k, the RBF residual count, and conformal band ±q_CPC.",
       tryPrompt:
         "Watch TRMM run (or tune Initial Trust Radius Δ₀ and press Play/Step) until ≥ 3 steps verify ρ_k and populate the RBF buffer.",
       presetPatch: {
@@ -680,7 +719,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Rejecting inaccurate surrogate steps shrinks Δ_k and fits a local RBF residual so the next step tracks true J(θ)."
       },
       whyExplanation:
-        "Trust-region management checks every proposed surrogate step against the true physics solver and rejects any move where real improvement falls short. Each rejected trial shrinks the purple trust circle and adds a local correction point that bends the surrogate back toward reality. Combining these safety checks with conformal drift bounds lets engineers optimize reliably even when exact adjoint gradients are too expensive to compute everywhere.",
+        "Checking every candidate move against the true solver (ρ_k) ensures no misleading surrogate step ever gets accepted. Rejected moves shrink the trust radius and add local RBF corrections, guaranteeing steady convergence even with an imperfect surrogate.",
       takeaway:
         "Trust-region verification plus local RBF residual corrections guarantee convergence even under imperfect surrogates.",
       formalization: {
@@ -690,6 +729,103 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         note: "Rejected evaluations feed a local Gaussian RBF surrogate correction while weighted conformal bounds widen under out-of-distribution drift [@alexandrov1998; @prinster2026cpc; @tibshirani2019].",
         citations: ["alexandrov1998", "prinster2026cpc", "tibshirani2019"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab22-q1-omega-amplification",
+      title: "Why High-Frequency Ripples Break Gradients",
+      question:
+        "Suppose a surrogate adds tiny noise ε sin(ωπθ) with ε = 0.02 (barely changing R²). If ripple frequency ω doubles from 4 to 8, what happens to the derivative error magnitude ‖∇Ĵ − ∇J‖?",
+      options: [
+        "It shrinks in half because sine waves average out faster",
+        "It doubles as well, because differentiating multiplies amplitude ε by frequency ω",
+        "It stays fixed at exactly 0.02 regardless of ω",
+        "It drops straight to zero at θ* = (0, 0)"
+      ],
+      correctIndex: 1,
+      hint: "Differentiate ε sin(ωπθ) with respect to θ using the chain rule.",
+      explanation:
+        "The chain rule gives d/dθ [ε sin(ωπθ)] = εωπ cos(ωπθ). Thus gradient error scales linearly with frequency ω, allowing invisible value bumps to overwhelm true physics slopes.",
+      presetPatch: { mode: "naive", sobolevWeight: 0.0, rippleFreq: 8, trRadius: 0.22 },
+      visibleLayers: ["landscape", "airfoil"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab22-q2-cosine-sign",
+      title: "Reading Gradient Cosine Similarity",
+      question:
+        "If cos(∇J, ∇Ĵ) reads −0.40 during optimization, what is the orange surrogate arrow −∇Ĵ physically doing relative to true physics descent −∇J?",
+      options: [
+        "Pointing in the exact same optimal direction toward target θ*",
+        "Moving perpendicular along a constant-objective contour",
+        "Pointing partially uphill against true physics, actively worsening the real design",
+        "Switching automatically to Sobolev H¹ training"
+      ],
+      correctIndex: 2,
+      hint: "Recall cosine similarity: +1 = same direction, 0 = orthogonal, negative = obtuse angle (> 90°).",
+      explanation:
+        "A negative cosine similarity means the angle between surrogate and true gradients exceeds 90°. Stepping along −∇Ĵ increases the true objective J(θ) while falsely thinking performance improved.",
+      presetPatch: { mode: "naive", sobolevWeight: 0.0, rippleFreq: 10, trRadius: 0.22 },
+      visibleLayers: ["landscape", "airfoil"],
+      hudIndices: [1, 2, 3]
+    },
+    {
+      id: "lab22-q3-sobolev-loss",
+      title: "What Sobolev H¹ Training Supervises",
+      question:
+        "What extra signal does Sobolev H¹ loss add beyond ordinary pointwise MSE value loss?",
+      options: [
+        "Only the constant average drag across the entire dataset",
+        "Random Gaussian pixel blur on airfoil images",
+        "A hard ceiling stopping Adam after 5 epochs",
+        "Error in input/shape derivatives (Jacobians or Fréchet derivatives), forcing surrogate slopes ∇Ĵ to match true adjoint slopes ∇J"
+      ],
+      correctIndex: 3,
+      hint: "Inspect the second term λ_Sob ‖∇_θ Ĵ − ∇_θ J‖₂² in the Sobolev objective.",
+      explanation:
+        "Penalizing derivative discrepancies suppresses oscillatory ripple modes directly during training, pushing cos(∇J, ∇Ĵ) toward 1 and keeping inverse-designed geometries smooth.",
+      presetPatch: { mode: "sobolev", sobolevWeight: 0.9, rippleFreq: 8, trRadius: 0.22 },
+      visibleLayers: ["landscape", "airfoil"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab22-q4-trmm-rho",
+      title: "TRMM Acceptance Ratio ρ_k",
+      question:
+        "In Trust-Region Model Management, the actual-to-predicted improvement ratio is ρ_k = (J(θ_k) − J(θ_k + s_k)) / (Ĵ(θ_k) − Ĵ(θ_k + s_k)). What happens if ρ_k < 0.2?",
+      options: [
+        "The step is rejected, trust radius Δ_k shrinks, and the true evaluation feeds a local RBF residual correction to repair the surrogate",
+        "The trust radius Δ_k doubles immediately to leap farther",
+        "The true physics check is disabled permanently",
+        "The surrogate overwrites the true solver's value with Ĵ"
+      ],
+      correctIndex: 0,
+      hint: "A tiny or negative ρ_k means the surrogate over-promised improvement that real physics failed to deliver.",
+      explanation:
+        "When actual physics delivers under 20% of predicted improvement (or goes uphill), TRMM rejects the bad step, shrinks Δ_k to stay closer to trusted ground, and fits a local RBF correction at the newly evaluated point.",
+      presetPatch: { mode: "trmm", sobolevWeight: 0.35, rippleFreq: 8, trRadius: 0.24 },
+      visibleLayers: ["landscape", "airfoil", "trmm"],
+      hudIndices: [1, 2]
+    },
+    {
+      id: "lab22-q5-conformal-ood",
+      title: "Role of Conformal Band ±q_CPC Under Design Shift",
+      question:
+        "Why does TRMM pair its trust region with weighted conformal prediction (±q_CPC) during inverse design?",
+      options: [
+        "To eliminate all wind-tunnel verification runs permanently",
+        "Because optimization pushes θ into unfamiliar out-of-distribution shapes, so ±q_CPC widens honest uncertainty bands dynamically as covariate shift grows",
+        "To guarantee Forward R² equals 1.000 everywhere",
+        "To convert Hicks-Henne bumps into straight flat plates"
+      ],
+      correctIndex: 1,
+      hint: "Think about how far θ_k travels away from the original training distribution during optimization.",
+      explanation:
+        "Optimization deliberately seeks extreme novel shapes far from the training set. Weighted conformal calibration detects distribution shift and widens ±q_CPC automatically to warn when surrogate predictions lose reliability.",
+      presetPatch: { mode: "trmm", sobolevWeight: 0.45, rippleFreq: 8, trRadius: 0.24 },
+      visibleLayers: ["landscape", "airfoil", "trmm"],
+      hudIndices: [2, 3]
     }
   ],
   diveDeeper: [

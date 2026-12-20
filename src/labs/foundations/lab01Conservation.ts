@@ -383,8 +383,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "intro-1-hook",
       kicker: "Fluid Fundamentals",
       title: "Why Water Cannot Pile Up or Vanish",
-      body: "Try squeezing a sealed plastic bottle full of water: unlike air, water practically refuses to compress. That means any parcel of water flowing into a small region must push an equal parcel out somewhere else. Each arrow on this sheet shows how fast fluid moves at that spot. Healthy incompressible flow glides and swirls in continuous paths without piling up.",
-      callout: "In incompressible fluids like water or slow air, fluid volume is strictly conserved everywhere.",
+      body: "Try squeezing a sealed plastic bottle full of water: unlike air, water practically refuses to compress. That means any parcel of water flowing into a small region must push an equal parcel out somewhere else. Each arrow on this 2D slice shows how fast and in which direction fluid moves at that spot (velocity `u`). Healthy incompressible flow glides and swirls in continuous loops without piling up anywhere.",
+      callout: "In incompressible fluids like water or slow air, fluid volume is strictly conserved at every spot.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 1.0,
@@ -404,8 +404,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "intro-2-source",
       kicker: "Physical Motivation",
       title: "Why Physicists Measure Divergence (Sources & Sinks)",
-      body: "When we calculate how gravity, wind, or stirring pushes a fluid forward in time, raw forces briefly squeeze some spots inward and fling others outward, creating what physicists call a mass or volume leak. Here the orange Fluid Source shows a spot where arrows fan outward as if a hidden faucet were pumping new water into the plane (positive divergence). In real fluids, internal pressure rises instantly to push back and cancel these leaks.",
-      callout: "Arrows fanning outward from a spot mark a volume leak (positive divergence); pressure exists to cancel it.",
+      body: "When we calculate how gravity, wind, or stirring pushes a fluid forward in time, raw forces briefly squeeze some spots inward and fling others outward, creating what physicists call a **mass or volume leak**. Here the orange **Fluid Source** shows a spot where arrows fan outward as if a hidden faucet were pumping new water into the plane (**positive divergence**, written `∇·u > 0`). In real water, internal **pressure `p`** rises instantly at that spot to push back and erase the leak.",
+      callout: "Arrows fanning outward mark positive divergence (a volume leak); real pressure pushes back to cancel it.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -425,7 +425,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "intro-3-loop",
       kicker: "Measuring Conservation",
       title: "How a Closed Loop Detects Fluid Gain or Loss",
-      body: "To locate a volume leak without guessing, a physicist draws an imaginary closed hoop (this blue dashed Measuring Loop) and tallies every drop crossing its rim. Blue arrows pointing inward subtract from orange arrows pointing outward to give Net Outward Flow (Out − In). If fluid merely passes straight through the hoop, inward and outward arrows cancel to zero.",
+      body: "To locate a volume leak without guessing, physicists draw an imaginary closed hoop (this blue dashed **Measuring Loop**) and tally every drop crossing its rim. Blue arrows pointing inward subtract from orange arrows pointing outward to give **Net Outward Flow (`Out − In`)**, called **flux**. If fluid merely passes straight through the hoop from left to right, inward and outward arrows cancel to zero.",
       callout: "Out − In measures whether fluid volume is secretly created (positive), lost (negative), or conserved (zero) inside the hoop.",
       presetPatch: {
         geomMode: "mac",
@@ -441,6 +441,27 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       hudIndices: [2],
       autoPlay: true,
       camera: { scale: 1.18, nx: 0.40, ny: 0.52, allowBleed: true }
+    },
+    {
+      id: "intro-4-vortex",
+      kicker: "Swirl vs. Expansion",
+      title: "A Spinning Whirlpool Is NOT a Volume Leak",
+      body: "Compare that orange Fluid Source with the purple **Swirling Vortex** on the right. Imagine a river whirlpool: fluid races fast in tight circles around the center, yet it travels *tangent* to the circle instead of bursting outward across the rim. Physicists measure that spinning strength with **circulation `Γ`**, keeping it separate from divergence so enforcing incompressibility never kills real eddies or smoke rings.",
+      callout: "A pure vortex has high tangential circulation `Γ` (spinning) but zero outward flux `Out − In` (no volume leak).",
+      presetPatch: {
+        geomMode: "mac",
+        projFrac: 0.0,
+        srcStrength: 1.5,
+        vorStrength: 1.4,
+        crossflow: 0.05,
+        probeR: 0.14
+      },
+      visibleLayers: ["source", "vortex", "vectors", "vorticity", "probe"],
+      canvasStage: "intro-vortex",
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: true,
+      camera: { scale: 1.16, nx: 0.62, ny: 0.48, allowBleed: true }
     }
   ],
   defaultParams: {
@@ -638,7 +659,30 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "leray-projection",
       title: "Step 3 · Computing Pressure on a Grid: Collocated vs. Staggered MAC",
-      body: "Now we know our goal from Steps 1–2: compute an internal pressure field that cancels volume-creating sources while leaving vortices intact. To solve that pressure on a computer, physicists split the fluid into a grid of square cells, yet storing pressure and velocity at the exact same cell centers (a collocated grid) has a hidden flaw. Central differences measure slope between cells i−1 and i+1, skipping the middle cell completely, so fake alternating red-blue checkerboard pressure stripes can hide invisibly inside the grid without driving any flow.",
+      bridgePages: [
+        {
+          id: "bridge-collocated-vs-mac",
+          kicker: "Concept Bridge",
+          title: "How Computers Store Pressure & Velocity: Two Grid Layouts",
+          body: "In Steps 1 and 2, we worked on a smooth sheet and proved that an orange Fluid Source creates a volume leak (`Out − In > 0`) while a purple Vortex does not (`Out − In = 0`). To solve for the pressure `p` that erases leaks on a computer, we slice the fluid into square cells. In a **collocated grid**, pressure `p` and velocity `(u, v)` live together at every **cell center**: simple to program and great for curved unstructured car/wing meshes, yet naive slope math `(p[i+1] − p[i−1]) / (2h)` skips cell `i` completely and lets alternating `+p / −p` red-blue checkerboard stripes hide unseen! A **Marker-and-Cell (MAC) staggered grid** (Harlow & Welch, 1965) keeps pressure `p` at cell centers but shifts horizontal velocity `u` onto **vertical cell walls** and vertical velocity `v` onto **horizontal cell walls** so neighboring cells touch directly with zero checkerboard blind spots, at the cost of tracking separate face arrays.",
+          callout: "Collocated = simpler storage & curved meshes (needs extra stabilization). Staggered MAC = checkerboard-free face coupling (more bookkeeping on curved grids).",
+          presetPatch: {
+            geomMode: "collocated",
+            projFrac: 1.0,
+            srcStrength: 1.5,
+            vorStrength: 1.4,
+            crossflow: 0.15,
+            probeR: 0.14
+          },
+          visibleLayers: ["grid", "checkerboard", "vectors"],
+          canvasStage: "discretization",
+          focusHandles: [],
+          hudIndices: [0, 4],
+          autoPlay: false,
+          camera: { scale: 1.10, nx: 0.5, ny: 0.5, allowBleed: true }
+        }
+      ],
+      body: "Connecting Steps 1 and 2 to a real computer grid: here you are looking directly at a **collocated** pressure field where the alternating red-blue checkerboard defect (`±p`) sits invisibly inside the central-difference gradient `∇₂ₕp`. Switch **Discretization** to **MAC Staggered** so wall-centered face differences `(p[i+1] − p[i]) / h` couple immediate neighbors directly, wiping out the checkerboard while accepting staggered array indexing.",
       tryPrompt: "Switch Discretization from Collocated ±p to MAC Staggered to see staggered edge velocities eliminate the checkerboard defect.",
       presetPatch: {
         geomMode: "collocated",
@@ -665,19 +709,20 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "Staggered face differences couple adjacent cells so checkerboards cannot hide in the discrete gradient nullspace."
       },
       whyExplanation:
-        "On a collocated grid, the pressure slope subtracts cell i−1 from cell i+1, so alternating +1/−1/+1 pressure stripes always give zero difference and decouple into a red-blue checkerboard. Shifting velocities onto the shared edges between cells (the Marker-And-Cell, or MAC, staggered grid) forces immediate neighbors i and i+1 to talk directly, wiping out checkerboards so pressure-based projection works cleanly.",
+        "On a collocated grid, the central-difference pressure slope subtracts cell `i − 1` from cell `i + 1`, skipping cell `i` completely. Alternating `+1 / −1 / +1` stripes therefore cancel to zero slope and decouple into a red-blue checkerboard (which industrial collocated codes fix with Rhie-Chow stabilization). Shifting velocities onto shared edges (the **Marker-and-Cell, or MAC, staggered grid**) forces touching neighbors `i` and `i + 1` to couple directly via `(p[i+1] − p[i]) / h`, eliminating checkerboards and guaranteeing discrete `curl(grad p) = 0` at the cost of extra face-array bookkeeping.",
       microCheck: {
         question:
           "Why does a collocated central-difference pressure Poisson solver permit spurious checkerboard pressure oscillations?",
         options: [
-          "Because (p[i+1] - p[i-1]) / (2h) vanishes identically on alternating (-1)^(i+j) modes",
+          "Because `(p[i+1] - p[i-1]) / (2h)` vanishes identically on alternating `(-1)^(i+j)` modes",
           "Because staggered MAC grids store vorticity at cell centers instead of corners",
-          "Because Red-Black SOR diverges whenever crossflow U∞ > 0"
+          "Because Red-Black SOR diverges whenever crossflow `U∞ > 0`",
+          "Because incompressible water cannot sustain a pressure gradient across flat walls"
         ],
         correctIndex: 0,
-        hint: "Look at which neighbors (p[i+1] - p[i-1]) / (2h) samples: on an alternating +1, -1, +1 pattern, cell i+1 and cell i-1 always share the same sign.",
+        hint: "Look at which neighbors `(p[i+1] - p[i-1]) / (2h)` samples: on an alternating `+1, -1, +1` pattern, cell `i+1` and cell `i-1` always share the same sign.",
         explanation:
-          "Central differences skip adjacent cells, placing (-1)^(i+j) checkerboard modes in the discrete nullspace of both gradient and wide Laplacian operators."
+          "Central differences skip adjacent cells, placing `(-1)^(i+j)` checkerboard modes in the discrete nullspace of both gradient and wide Laplacian operators."
       },
       takeaway:
         "Staggered MAC face differences eliminate pressure checkerboards and keep discrete curl(grad p) equal to zero.",
@@ -692,7 +737,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "helmholtz-hodge",
       title: "Step 4 · Leray Projection: Subtracting Pressure Push to Recover Pure Flow",
-      body: "With Step 3's clean staggered MAC grid in place, we can finally run Jean Leray's projection, the mathematical mechanism real fluids use to stay incompressible. First, the solver computes the pressure field pushing outward wherever fluid tried to expand or pile up; then α controls what fraction of that pressure push we subtract from the raw velocity field. Slide α toward 100% and watch the orange volume leak vanish while the purple vortex keeps spinning cleanly.",
+      body: "Now put Steps 1, 2, and 3 together. Using Step 3's checkerboard-free **MAC grid**, the solver finds the pressure field `p` pushing outward wherever Step 1's source tried to invent volume, then runs **Jean Leray's projection** (`u = u* − α ∇p`). The slider **Leray Projection α** controls what fraction of that pressure push gets subtracted from the raw velocity `u*`. Slide `α` toward `100%` to isolate the **solenoidal** (divergence-free) swirling part while checking the exact Pythagorean energy split at the top.",
       tryPrompt: "Raise Leray Projection α to 95% or higher so domain divergence drops by at least 95%.",
       presetPatch: {
         geomMode: "mac",
@@ -730,7 +775,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "At α = 100%, the projected field is strictly solenoidal and obeys the exact Pythagorean energy split."
       },
       whyExplanation:
-        "Leray projection decomposes any raw velocity field into two perpendicular (orthogonal) parts: a pure swirling flow that conserves volume and a curl-free pressure push created by sources. Subtracting that pressure push removes the orange mass leak while leaving the purple vortex completely intact, obeying a Pythagorean energy split. This Helmholtz-Hodge decomposition underpins every incompressible Navier-Stokes simulation from ocean currents to aircraft aerodynamics.",
+        "Leray projection uses the **Helmholtz-Hodge theorem** to split any raw velocity `u*` into two perpendicular (orthogonal) parts: a **solenoidal** (divergence-free) flow that conserves volume and keeps Step 2's vortex spinning, plus an **irrotational** (curl-free) pressure push `∇p` generated by Step 1's source. Because those two pieces are orthogonal, kinetic energy splits exactly like a right triangle: `||u*||² = ||u_sol||² + ||∇p||²`.",
       takeaway:
         "Leray projection subtracts the pressure gradient to isolate the orthogonal divergence-free velocity field.",
       formalization: {
@@ -740,6 +785,143 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
         note: "Chorin's projection [@chorin1968] solves $\\nabla^2 p = \\nabla\\cdot\\mathbf{u}^*$ while generalized winding numbers $W(\\mathbf{x})$ [@jacobson2013; @barill2018] classify unstructured solids in Dual + Winding mode.",
         citations: ["chorin1968", "jacobson2013", "barill2018"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "quiz-01-divergence-loop",
+      title: "Interpreting Net Boundary Flux",
+      question:
+        "If you draw the blue Measuring Loop around an empty patch of fast, straight left-to-right wind with no sources or sinks inside, what is `Out − In`?",
+      options: [
+        "Positive and proportional to the wind speed `U∞`",
+        "Zero, because every drop crossing in on the left exits on the right",
+        "Negative, because fast air lowers pressure inside the loop",
+        "Equal to the tangential circulation `Γ` around the rim"
+      ],
+      correctIndex: 1,
+      hint: "Trace an arrow entering the left side (blue, inward) and the matching arrow exiting the right side (orange, outward).",
+      explanation:
+        "By Gauss's Divergence Theorem, `Out − In` equals the total fluid volume created or destroyed *inside* the loop. Uniform crossflow simply passes through, so inflow and outflow cancel to zero.",
+      presetPatch: {
+        geomMode: "mac",
+        projFrac: 0.0,
+        srcStrength: 0.0,
+        vorStrength: 0.0,
+        crossflow: 0.8,
+        probeR: 0.14
+      },
+      visibleLayers: ["vectors", "probe"],
+      hudIndices: [2],
+      autoPlay: true
+    },
+    {
+      id: "quiz-01-vortex-vs-source",
+      title: "Vortex vs. Volume Leak",
+      question:
+        "Why does placing the Measuring Loop over a pure Swirling Vortex produce high circulation `|Γ|` while keeping `Out − In` near zero?",
+      options: [
+        "A vortex cancels out pressure on a collocated grid",
+        "Fluid velocity stops completely inside the measuring loop",
+        "Velocity arrows spin tangent to the circular rim instead of bursting outward across it",
+        "Water molecules compress tightly inside the vortex core"
+      ],
+      correctIndex: 2,
+      hint: "Focus on the angle between the spinning fluid arrows and the outward normal of the dashed blue circle.",
+      explanation:
+        "Flux (`Out − In`) adds up only the *normal* velocity crossing the rim, while circulation `Γ` adds up only the *tangential* velocity along the rim. A pure whirlpool has zero divergence, so projection must preserve it.",
+      presetPatch: {
+        geomMode: "mac",
+        projFrac: 0.0,
+        srcStrength: 0.0,
+        vorStrength: 1.8,
+        crossflow: 0.0,
+        probeR: 0.14
+      },
+      visibleLayers: ["vortex", "vectors", "vorticity", "probe"],
+      hudIndices: [2, 3],
+      autoPlay: true
+    },
+    {
+      id: "quiz-01-mac-tradeoff",
+      title: "Engineering Tradeoff: Collocated vs. MAC",
+      question:
+        "When choosing between a **Collocated** grid and a **Staggered MAC** grid, which statement accurately captures the tradeoff?",
+      options: [
+        "Collocated grids never suffer checkerboards, whereas MAC grids require Rhie-Chow stabilization",
+        "MAC grids store all velocities and pressures at one point, making curved unstructured car meshes trivial",
+        "Collocated grids cannot represent nonzero crossflow `U∞`",
+        "MAC grids couple adjacent cells to prevent checkerboards automatically, while collocated grids simplify data structures on unstructured meshes"
+      ],
+      correctIndex: 3,
+      hint: "Compare where `u`, `v`, and `p` live in memory and which two pressure cells appear in `(p[i+1] - p[i]) / h` versus `(p[i+1] - p[i-1]) / (2h)`.",
+      explanation:
+        "Staggered MAC grids store velocities on cell faces for exact checkerboard-free coupling and `curl(grad p) = 0`, while collocated grids keep all variables at cell centers (simpler on curved unstructured meshes, provided extra stabilization is added).",
+      presetPatch: {
+        geomMode: "collocated",
+        projFrac: 1.0,
+        srcStrength: 1.5,
+        vorStrength: 1.4,
+        crossflow: 0.15,
+        probeR: 0.14
+      },
+      visibleLayers: ["grid", "checkerboard", "vectors"],
+      hudIndices: [0, 4],
+      autoPlay: false
+    },
+    {
+      id: "quiz-01-pythagorean-energy",
+      title: "Helmholtz-Hodge Energy Split",
+      question:
+        "After a full (`α = 100%`) Leray projection splits raw velocity `u* = u_sol + ∇p`, how does the kinetic energy of `u*` relate to `u_sol` and `∇p`?",
+      options: [
+        "`||u*||² = ||u_sol||² + ||∇p||²` because the divergence-free and curl-free parts are orthogonal",
+        "`||u_sol||²` always increases above `||u*||²` because pressure adds work",
+        "`||u*||² = ||u_sol||² - ||∇p||²` because vortices cancel sources",
+        "`||∇p||²` must always equal zero before projection can start"
+      ],
+      correctIndex: 0,
+      hint: "Think about the right-triangle identity shown in the green banner at the top of Step 4.",
+      explanation:
+        "By integration by parts (with matching boundary conditions), a divergence-free field and a pure gradient field are orthogonal (`⟨u_sol, ∇p⟩ = 0`), so projection obeys the Pythagorean theorem `||u*||² = ||u_sol||² + ||∇p||²` and never invents energy.",
+      presetPatch: {
+        geomMode: "mac",
+        projFrac: 1.0,
+        srcStrength: 1.5,
+        vorStrength: 1.4,
+        crossflow: 0.15,
+        probeR: 0.14
+      },
+      visibleLayers: ["source", "vortex", "vectors", "pythagorean"],
+      hudIndices: [0, 1],
+      autoPlay: true
+    },
+    {
+      id: "quiz-01-winding-number",
+      title: "Inside/Outside Masks on Unstructured Shapes",
+      question:
+        "In **Dual + Winding** mode, how does the generalized winding number `W(probe)` tell whether a grid point sits inside or outside a closed 2D obstacle polygon?",
+      options: [
+        "It checks whether `W` exceeds the maximum speed `|u|` on the grid",
+        "It sums the signed angle swept by every boundary edge around the probe: `|W| ≈ 1` inside, `W ≈ 0` outside",
+        "It counts how many horizontal checkerboard stripes cross the polygon",
+        "It runs 50 steps of backward heat diffusion from the polygon boundary"
+      ],
+      correctIndex: 1,
+      hint: "Stand inside a closed room and trace your finger 360° around the walls (`2π / 2π = 1`); stand outside and back-and-forth angles cancel to `0`.",
+      explanation:
+        "The winding number sums signed angles subtended by polygon segments divided by `2π`. Points inside wrap a full turn (`|W| = 1`), while points outside cancel (`W = 0`), robustly separating fluid from solid even on messy geometry.",
+      presetPatch: {
+        geomMode: "unstructured",
+        projFrac: 1.0,
+        srcStrength: 1.5,
+        vorStrength: 1.4,
+        crossflow: 0.15,
+        probeR: 0.14
+      },
+      visibleLayers: ["unstructured", "vectors", "probe"],
+      hudIndices: [0, 2],
+      autoPlay: false
     }
   ],
   diveDeeper: [

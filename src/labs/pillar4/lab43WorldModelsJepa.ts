@@ -353,10 +353,10 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
   introPages: [
     {
       id: "intro-hook",
-      kicker: "Why Physical AI Cares",
+      kicker: "Latent World Models",
       title: "How Robots Plan Ahead Without Rebuilding Every Pixel",
-      body: "When a robot navigates through blowing leaves or shimmering water, trying to predict every future video pixel wastes huge computing power on random background clutter. Modern latent world models like V-JEPA 2.1 skip pixel reconstruction and imagine actions directly inside compact physical representations.",
-      callout: "Watch signals flow straight from observations to latent states, with the pixel decoder crossed out.",
+      body: "Imagine trying to catch a ball in front of wind-blown leaves or shimmering water. Predicting where the ball goes is easy; predicting every single trembling leaf pixel is impossible. Modern latent world models like V-JEPA 2.1 skip pixel decoders entirely and imagine future actions inside compact abstract representations.",
+      callout: "Watch signals flow straight from camera frames to latent states, with the pixel decoder crossed out.",
       presetPatch: {
         family: "jepa",
         planner: "cem",
@@ -371,30 +371,68 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-visual-guide",
+      id: "intro-rssm-waste",
       kicker: "Visual Guide",
-      title: "Reading the Architecture Flow and Planning Arena",
-      body: "The top diagram traces how camera frames enter the encoder and action-conditioned predictor, while the bottom map shows the robot sampling 36 candidate paths around a circular obstacle. Gray lines are exploratory rollouts, blue curves are top elites, and the bold line is the chosen detour.",
-      callout: "Comparing RSSM pixel decoders against decoder-free JEPA reveals where wasted capacity hides.",
+      title: "DreamerV3 RSSM and Aleatoric Pixel Capacity Waste",
+      body: "Classic world models such as DreamerV3's Recurrent State-Space Model (RSSM) compress images into states (h_t, z_t), then attach a pixel decoder to reconstruct every future RGB frame. When aleatoric noise σ_leaf (unpredictable background flutter) climbs, pixel-reconstruction loss allocates scarce latent memory to leaves instead of controllable robot positions, driving the orange Pixel Waste bar upward.",
+      callout: "Comparing RSSM pixel decoders against decoder-free JEPA shows where scarce model capacity leaks away.",
       presetPatch: {
         family: "rssm",
         planner: "cem",
-        noiseLevel: 0.70,
+        noiseLevel: 0.72,
         horizon: 10,
         disableEma: false
       },
       visibleLayers: ["arch", "arena"],
       focusHandles: [],
-      hudIndices: [5],
+      hudIndices: [0, 5],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.36 }
+    },
+    {
+      id: "intro-ema-collapse",
+      kicker: "Representation Stability",
+      title: "Why Decoder-Free Predictors Need EMA and Stop-Gradient",
+      body: "Removing the pixel decoder eliminates background waste, but creates a sneaky loophole called representation collapse: if encoder E_θ grades its own predictions, it can output one constant vector for every frame and get zero error immediately! Joint-Embedding Predictive Architectures (JEPA) close that loophole with an asymmetric Exponential Moving Average (EMA) target encoder E_bar plus stop-gradient, forcing embeddings to keep healthy variance.",
+      callout: "Without the purple EMA stop-gradient target branch, latent variance var(s) collapses to zero and planning goes blind.",
+      presetPatch: {
+        family: "jepa",
+        planner: "cem",
+        noiseLevel: 0.45,
+        horizon: 10,
+        disableEma: true
+      },
+      visibleLayers: ["arch", "arena"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-mpc-arena",
+      kicker: "Visual Guide",
+      title: "Planning Around Obstacles With Latent iCEM and MPPI",
+      body: "In the bottom arena, the robot samples 36 candidate action sequences directly inside the fast latent predictor over lookahead horizon H. Gray curves show exploratory rollouts, blue curves highlight top elite paths clearing the circular obstacle, and the bold path is executed. iCEM sharpens around top-k elites, whereas MPPI computes a soft exponential weighted average over all sampled candidates.",
+      callout: "Fast decoder-free rollouts let robots replan obstacle detours in milliseconds rather than waiting on video frames.",
+      presetPatch: {
+        family: "jepa",
+        planner: "cem",
+        noiseLevel: 0.45,
+        horizon: 12,
+        disableEma: false
+      },
+      visibleLayers: ["arch", "arena", "rollouts"],
+      focusHandles: [],
+      hudIndices: [3, 4],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.62 }
     }
   ],
   steps: [
     {
       id: "rssm-pixel-waste",
       title: "DreamerV3 RSSM & Aleatoric Pixel Waste",
-      body: "We open our world-model arc by examining why classic pixel-predicting models struggle in cluttered scenes. A Recurrent State-Space Model (RSSM) rolls dynamics forward in a compact state, then uses a decoder to reconstruct every raw RGB pixel. Raise the leaf-flutter noise and watch the orange Pixel Waste bar swallow latent capacity while physical state error climbs.",
+      body: "We open our world-model arc by examining why pixel-predicting models struggle in cluttered scenes. A Recurrent State-Space Model (`RSSM`) rolls dynamics forward in a compact state, then uses a decoder to reconstruct every raw RGB pixel. Raise aleatoric leaf-flutter noise `σ_leaf >= 0.70` and watch the orange **Pixel Waste** bar swallow latent capacity while physical state error climbs.",
       tryPrompt:
         "Raise **Aleatoric Noise (σ_leaf)** from `0.25` to `≥ 0.70` and watch **Pixel Waste** surge past `60%`.",
       presetPatch: {
@@ -443,7 +481,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
     {
       id: "vjepa-invariance",
       title: "V-JEPA 2.1: Latent Prediction Without Pixels",
-      body: "To stop wasting capacity on fluttering leaves, V-JEPA 2.1 removes the pixel decoder completely and predicts abstract embeddings directly in latent space. By ignoring unpredictable background texture, the encoder preserves clean physical coordinates for the planning arena below. Compare the green latent path curving around the gray obstacle against pixel-decoding models.",
+      body: "To stop wasting capacity on fluttering leaves, `V-JEPA 2.1` removes the pixel decoder completely and predicts abstract embeddings directly in latent space. By ignoring unpredictable background texture, the encoder preserves clean physical coordinates for the planning arena below. Compare the green latent path curving around the gray obstacle against pixel-decoding models.",
       tryPrompt:
         "Keep **Aleatoric Noise** high (`0.75`) or toggle **World Model Family** to compare error, then answer the Concept Check.",
       presetPatch: {
@@ -465,9 +503,10 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         question:
           "Why does V-JEPA 2.1 keep state error low under heavy wind-blown leaf noise?",
         options: [
-          "It uses a deeper RGB diffusion decoder to denoise every leaf",
-          "It drops pixel reconstruction and predicts only predictable latent features",
-          "It disables action conditioning during MPC rollouts"
+          "It uses a deeper RGB diffusion decoder to denoise every individual leaf.",
+          "It drops pixel reconstruction and predicts only predictable latent features.",
+          "It disables action conditioning during MPC trajectory rollouts.",
+          "It averages consecutive video frames until moving objects vanish."
         ],
         correctIndex: 1,
         hint: "Check the crossed-out NO DECODER box in the top diagram and compare Pixel Waste between RSSM and V-JEPA 2.1.",
@@ -489,7 +528,22 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
     {
       id: "ema-collapse",
       title: "Why EMA & Stop-Gradient Prevent Collapse",
-      body: "Dropping the pixel decoder solves background clutter, yet creates a subtle failure mode called representation collapse. Without pixels to anchor it, a naive predictor can cheat by mapping every observation to one constant vector with zero variance. Disable the purple EMA stop-gradient target block and watch the planner turn red and go blind in the arena below.",
+      bridgePages: [
+        {
+          id: "bridge-jepa-to-ema",
+          kicker: "Concept Bridge",
+          title: "Closing the Constant-Vector Shortcut With EMA Targets",
+          body: "Wait: if you throw away the pixel decoder, what stops the encoder E_θ from cheating by mapping every camera image to the exact same zero vector? Prediction error ||0 - 0|| would be zero! JEPA prevents this trivial collapse by feeding target frames through a slow-moving Exponential Moving Average (EMA) copy E_bar updated with θ_bar <- τ θ_bar + (1-τ) θ and blocking gradients through the target branch (stop-gradient).",
+          callout: "Toggle EMA off next to watch latent variance var(s) crash toward zero and blind the obstacle planner.",
+          presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.45, horizon: 10, disableEma: false },
+          visibleLayers: ["arch", "arena"],
+          focusHandles: [],
+          hudIndices: [1, 2],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Dropping the pixel decoder solves background clutter, yet creates a subtle failure mode called representation collapse. Without pixels to anchor it, a naive predictor cheats by mapping every frame to one constant vector (`var(s) -> 0`). Disable the purple `EMA` stop-gradient target block and watch the planner turn red and go blind in the arena below.",
       tryPrompt:
         "Toggle **Disable EMA / Stop-Grad** ON to trigger representation collapse and watch `var(s) → 0`.",
       presetPatch: {
@@ -538,7 +592,22 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
     {
       id: "icem-vs-mppi",
       title: "Zero-Mean Latent iCEM vs MPPI MPC",
-      body: "Once EMA keeps the latent space expressive, we can finally run real-time Model Predictive Control directly inside those imagined embeddings. Starting from zero-mean random actions, the planner samples 36 gray candidate paths around the gray obstacle and refines top blue elites. Switch between soft-averaged MPPI and elite-focused iCEM to see how each shapes the detour.",
+      bridgePages: [
+        {
+          id: "bridge-ema-to-mpc",
+          kicker: "Concept Bridge",
+          title: "Turning a Fast Latent Predictor Into a Robot Action Planner",
+          body: "Once EMA keeps latent space rich and uncollapsed, how does a robot pick actions inside it? Because V-JEPA skips slow pixel decoding, Model Predictive Control (MPC) can simulate 36 candidate action sequences over lookahead horizon H in milliseconds. Model Predictive Path Integral (MPPI) computes a soft exponential weighted average over all K rollouts, whereas iterative Cross-Entropy Method (iCEM) keeps refitting its sampling distribution around only the top-k elite paths.",
+          callout: "Switch between MPPI's smooth softmax average and iCEM's sharper elite-focused detour around the obstacle.",
+          presetPatch: { family: "jepa", planner: "mppi", noiseLevel: 0.45, horizon: 12, disableEma: false },
+          visibleLayers: ["arch", "arena", "rollouts"],
+          focusHandles: [],
+          hudIndices: [3, 4],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.50, ny: 0.64 }
+        }
+      ],
+      body: "Once `EMA` keeps the latent space expressive, we run real-time Model Predictive Control (`MPC`) directly inside those imagined embeddings. Starting from zero-mean random actions, the planner samples 36 gray candidate paths around the obstacle and refines top blue elites. Switch between soft-averaged `MPPI` and elite-focused `iCEM` to compare detour sharpness.",
       tryPrompt:
         "Switch **Latent MPC Planner** from **MPPI** to **iCEM (Elites)** (or raise **MPC Horizon** to `≥ 14`) to compare detour sharpness.",
       presetPatch: {
@@ -590,6 +659,108 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         note: "Colored Gaussian action sampling explores smooth detours from zero-mean initialization over horizon $H$ [@vjepa21_2026].",
         citations: ["vjepa21_2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab43-q1",
+      kicker: "Concept Check",
+      title: "Why Pixel Decoders Waste Capacity",
+      question:
+        "Why does DreamerV3 RSSM experience higher physical state error when wind-blown leaf flutter noise rises sharply?",
+      options: [
+        "Its pixel decoder spends scarce latent bits reconstructing unpredictable background texture instead of controllable physical state.",
+        "Recurrent states cannot accept action inputs when noise is above 0.5.",
+        "Background leaves disable the stop-gradient operator inside RSSM.",
+        "Pixel reconstruction always runs faster than latent prediction."
+      ],
+      correctIndex: 0,
+      hint: "Compare what pixel MSE rewards inside a cluttered windy scene versus latent prediction.",
+      explanation:
+        "Because pixel variance is dominated by random distractor texture, reconstructing RGB forces finite latent capacity onto unpredictable details rather than robot dynamics.",
+      presetPatch: { family: "rssm", planner: "cem", noiseLevel: 0.75, horizon: 10, disableEma: false },
+      visibleLayers: ["arch", "arena"],
+      camera: { scale: 1.1, nx: 0.5, ny: 0.44 }
+    },
+    {
+      id: "lab43-q2",
+      kicker: "Concept Check",
+      title: "What Makes V-JEPA 2.1 Fast for Real-Time Planning",
+      question:
+        "Compared to pixel-diffusion video world models, what is the main speed advantage of V-JEPA 2.1 during MPC rollouts?",
+      options: [
+        "It uses a larger RGB decoder trained on twice as many video pixels.",
+        "It rolls dynamics forward purely in compact latent embedding space, avoiding expensive iterative pixel decoding.",
+        "It replaces MPC planning with fixed constant actions.",
+        "It runs only once per episode instead of replanning at each step."
+      ],
+      correctIndex: 1,
+      hint: "Look at the crossed-out NO DECODER box in the top architecture diagram.",
+      explanation:
+        "Skipping raw pixel reconstruction lets V-JEPA evaluate dozens of latent rollouts in under ~15 ms for closed-loop robotic planning.",
+      presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.55, horizon: 12, disableEma: false },
+      visibleLayers: ["arch", "arena", "rollouts"],
+      camera: { scale: 1.08, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab43-q3",
+      kicker: "Concept Check",
+      title: "Symptom of Latent Representation Collapse",
+      question:
+        "If you remove the EMA target encoder and stop-gradient from a JEPA world model, what happens to latent prediction loss and state variance var(s)?",
+      options: [
+        "Prediction loss explodes toward infinity while var(s) doubles.",
+        "var(s) rises smoothly because encoders become more expressive.",
+        "Loss drops trivially to zero because the encoder outputs a constant vector, collapsing var(s) to zero and blinding the planner.",
+        "The robot magically learns exact pixel reconstruction."
+      ],
+      correctIndex: 2,
+      hint: "Ask how an encoder can achieve ||P(E(x_t), a_t) - E(x_{t+1})|| = 0 without learning physics.",
+      explanation:
+        "Without asymmetric stop-gradient targets, mapping every frame to the same constant vector satisfies zero prediction loss while destroying all task information.",
+      presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.45, horizon: 10, disableEma: true },
+      visibleLayers: ["arch", "arena"],
+      camera: { scale: 1.08, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab43-q4",
+      kicker: "Concept Check",
+      title: "Comparing iCEM and MPPI Action Selection",
+      question:
+        "How does iCEM differ from MPPI when updating candidate actions across the 36 latent rollouts?",
+      options: [
+        "MPPI ignores trajectory costs and selects actions uniformly at random.",
+        "iCEM trains a separate pixel decoder on the worst trajectories.",
+        "MPPI runs exclusively offline while iCEM requires no world model.",
+        "MPPI computes a softmax-weighted average over all K rollouts, whereas iCEM iteratively refits its distribution around the top-k elite paths."
+      ],
+      correctIndex: 3,
+      hint: "Look at the blue elite lines versus the bold executed detour in the bottom arena.",
+      explanation:
+        "MPPI weights every candidate by exp(-S_k / λ), creating smooth averages, while iCEM focuses sharply onto top-k elites with colored temporal noise.",
+      presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.45, horizon: 12, disableEma: false },
+      visibleLayers: ["arch", "arena", "rollouts"],
+      camera: { scale: 1.12, nx: 0.5, ny: 0.62 }
+    },
+    {
+      id: "lab43-q5",
+      kicker: "Concept Check",
+      title: "Role of Momentum Coefficient τ in EMA Updates",
+      question:
+        "In the JEPA target update θ_bar <- τ * θ_bar + (1 - τ) * θ with τ close to 1 (e.g., 0.996), why is target encoder E_bar updated slowly?",
+      options: [
+        "A slow-moving target with stop-gradient provides a stable, asymmetric anchor that prevents fast mutual collapse.",
+        "Slow updates force the target encoder to forget all historical frames immediately.",
+        "Setting τ = 0.996 disables action conditioning in the predictor.",
+        "It guarantees the latent predictor reconstructs exact RGB colors."
+      ],
+      correctIndex: 0,
+      hint: "Think about what happens if τ = 0 so the target equals the live online encoder instantly.",
+      explanation:
+        "High momentum τ keeps the target encoder changing slowly relative to the predictor and online encoder, stabilizing training away from trivial constant solutions.",
+      presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.45, horizon: 10, disableEma: false },
+      visibleLayers: ["arch", "arena"],
+      camera: { scale: 1.08, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

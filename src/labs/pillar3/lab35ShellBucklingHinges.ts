@@ -246,8 +246,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-1-hook",
       kicker: "Structural Mechanics",
       title: "Why Thin Metal Folds Like an Accordion to Absorb Impact",
-      body: "Front automotive crash rails are hollow steel tubes engineered to crumple in tidy accordion folds rather than snapping sideways like a soda straw. Structural engineers design these thin-walled shells around millimeter-sharp plastic creases, because fold spacing sets peak deceleration and total impact energy absorbed.",
-      callout: "Watch the steel tube collapse into stacked plastic hinges under the descending impactor plate.",
+      body: "Front automotive crash rails are hollow steel tubes designed to crumple in tidy accordion folds rather than snapping sideways like a soda straw. When a rigid wall pushes down on the square cross-section, each wall creases inward into repeated lobes that convert impact kinetic energy steadily into plastic bending work, protecting occupants from sudden deceleration spikes.",
+      callout: "Watch the steel tube collapse into stacked plastic hinge lobes under the descending rigid plate.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -257,18 +257,18 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         loadFrac: 0.6,
         strokeFrac: 0.2
       },
-      visibleLayers: ["forceCurve"],
+      visibleLayers: ["crushTube", "forceCurve"],
       focusHandles: [],
       hudIndices: [0],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.28, ny: 0.5 }
     },
     {
-      id: "intro-2-hinge-guide",
-      kicker: "Visual Guide",
-      title: "Plastic Hinges and Why Thickness Controls Folding",
-      body: "Each orange dot marks a plastic hinge line where the sheet steel yields and bends sharply as the tube folds inward. The card on the right compares stretching stiffness against bending stiffness: halving wall thickness cuts stretching in half, yet drops bending resistance by eight times.",
-      callout: "Because bending weakens far faster than stretching, thin shells fold into tight creases instead of squashing flat.",
+      id: "intro-2-scaling-guide",
+      kicker: "Thin-Shell Physics",
+      title: "Why Membrane Stiffness Scales as t and Bending as t^3",
+      body: "Think of a flat sheet of paper: it tears hard when pulled straight across (membrane stretching), yet bends easily with two fingers. In Kirchhoff-Love shell theory, stretching rigidity C scales linearly with thickness t, whereas bending rigidity D scales as t cubed (C ~ t, D ~ t^3). Halving wall thickness drops stretching resistance by 2x, yet collapses bending resistance by 8x, making thin panels fold rather than squash uniformly.",
+      callout: "Because D / C = t^2 / 12 shrinks quadratically, thin metal panels always prefer folding over pure compression.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.0,
@@ -276,9 +276,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         sigmaYMpa: 300,
         imperfectionMm: 1.2,
         loadFrac: 0.6,
-        strokeFrac: 0.62
+        strokeFrac: 0.55
       },
-      visibleLayers: ["scalingCard"],
+      visibleLayers: ["crushTube", "scalingCard"],
       focusHandles: [],
       hudIndices: [2, 3],
       autoPlay: false,
@@ -286,10 +286,10 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     },
     {
       id: "intro-3-buckling-guide",
-      kicker: "Visual Guide",
-      title: "How Tiny Imperfections Trigger Sudden Column Buckling",
-      body: "Real columns are never razor straight. The dashed curve shows a slight initial bow of one to two millimeters; as downward compression approaches the critical Euler load, the orange column bows dramatically sideways along the blue amplification curve on the right.",
-      callout: "Even tiny geometric imperfections turn sharp buckling thresholds into steep, early sideways collapse.",
+      kicker: "Column Stability",
+      title: "How Tiny Imperfections Trigger Early Sideways Buckling",
+      body: "A textbook-perfect ruler snaps sideways only at the sharp Euler critical load P_cr = pi^2 E I / L^2. Real columns always carry a small crookedness e_0 of 1 to 2 millimeters (dashed curve). As compressive load P climbs toward P_cr, Southwell's hyperbola w(P) = e_0 / (P_cr / P - 1) amplifies that tiny bow steeply sideways, causing collapse well before ideal Euler bifurcation.",
+      callout: "Even tiny initial bows e_0 bend the sharp buckling threshold into smooth, early runaway deflection.",
       presetPatch: {
         mode: "buckling",
         thicknessMm: 1.5,
@@ -299,11 +299,32 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         loadFrac: 0.82,
         strokeFrac: 0.58
       },
-      visibleLayers: ["southwellCurve"],
+      visibleLayers: ["bucklingCol", "southwellCurve"],
       focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-4-folding-energy",
+      kicker: "Energy Absorption",
+      title: "Plastic Hinges, Mean Force P_m, and SEA",
+      body: "Each orange dot marks a plastic hinge line where steel yields in bending. Wierzbicki-Abramowicz super-folding balances bending moment M_p = 0.25 * σ_0 * t^2 against corner stretching to fix fold half-wavelength H = 0.99 * b^(2/3) * t^(1/3). On the right, the orange sawtooth force curve oscillates around Mean Crush Force P_m, and dividing absorbed energy by tube mass gives Specific Energy Absorption (SEA, in kJ/kg).",
+      callout: "Higher flow stress σ_0 and thicker walls raise SEA per kilogram, anchoring analytical checks on crash simulations.",
+      presetPatch: {
+        mode: "crush",
+        thicknessMm: 1.5,
+        widthMm: 60,
+        sigmaYMpa: 300,
+        imperfectionMm: 1.2,
+        loadFrac: 0.6,
+        strokeFrac: 0.68
+      },
+      visibleLayers: ["crushTube", "forceCurve"],
+      focusHandles: [],
+      hudIndices: [2, 3, 4],
+      autoPlay: false,
+      camera: { scale: 1.02, nx: 0.5, ny: 0.5 }
     }
   ],
   defaultParams: {
@@ -1181,7 +1202,22 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "euler-southwell",
       title: "Euler-Southwell Imperfect Column Bifurcation",
-      body: "Because thin walls bend far more easily than they squash, slender columns under compression risk sudden sideways collapse. Euler-Southwell buckling shows how a tiny initial bow amplifies rapidly as load nears the critical Euler limit P_cr. Drag the load handle toward P_cr on the right curve and watch the orange column bow out from its dashed outline.",
+      bridgePages: [
+        {
+          id: "bridge-scaling-to-buckling",
+          kicker: "Concept Bridge",
+          title: "How Weak Bending Turns Compression Into Sideways Snap",
+          body: "Step 1 showed that thin walls resist bending far more weakly than stretching (D ~ t^3 vs C ~ t). When you push down on the ends of a slender column, an ideal straight strut stays vertical until load P hits Euler's critical limit P_cr = pi^2 E I / L^2. Real columns always start with a tiny initial crookedness e_0 (dashed curve), turning that sharp fork into Southwell's smooth hyperbola w(P) = e_0 / (P_cr / P - 1), which diverges rapidly as P approaches P_cr.",
+          callout: "Small manufacturing bows e_0 remove ideal bifurcation and trigger large sideways deflection before P ever reaches P_cr.",
+          presetPatch: { mode: "buckling", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.65, strokeFrac: 0.58 },
+          visibleLayers: ["bucklingCol", "southwellCurve"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Because thin walls bend far more easily than they squash, slender columns under compression risk sudden sideways collapse. Euler-Southwell buckling shows how a tiny initial bow `e_0` amplifies hyperbolically as load `P` nears `P_cr`. Drag the load handle past `85%` on the right curve and watch the orange column bow sharply away from its dashed outline.",
       tryPrompt:
         "Drag **P / P_cr** to >= 85% (or raise **Initial Imperfection e_0**) to observe hyperbolic Southwell lateral growth.",
       presetPatch: {
@@ -1227,7 +1263,22 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "wierzbicki-folding",
       title: "Wierzbicki-Abramowicz Plastic Hinge Folding",
-      body: "Instead of letting a rail snap sideways like a column, crash engineers trigger controlled accordion folding. A plastic hinge is a crease line where sheet steel yields in bending so lobes fold at a fixed wavelength. Drag the top platen down past 65% stroke to stack orange hinge dots on the tube and trace the orange sawtooth force peaks on the right.",
+      bridgePages: [
+        {
+          id: "bridge-buckling-to-folding",
+          kicker: "Concept Bridge",
+          title: "Turning Elastic Buckling Into Controlled Accordion Collapse",
+          body: "Sideways Euler buckling absorbs very little energy because a column folds once and gives up. In a hollow square crash can, corner edges constrain each wall to fold inward and outward in repeating lobes instead. Balancing plastic hinge bending work (moment M_p = 0.25 * σ_0 * t^2) against extensional corner stretching uniquely sets the fold half-wavelength H = 0.99 * b^(2/3) * t^(1/3), producing a steady sawtooth resistance curve.",
+          callout: "Controlled progressive folding forces steel to yield repeatedly over the full crush stroke instead of snapping once.",
+          presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.4 },
+          visibleLayers: ["crushTube", "forceCurve"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Instead of letting a rail snap sideways like a column, crash engineers trigger controlled accordion folding. Each orange dot is a plastic hinge line where steel yields in bending so lobes repeat at half-wavelength `H`. Drag the top platen down past `65%` stroke to stack hinge lobes on the tube and trace the orange sawtooth force peaks on the right.",
       tryPrompt:
         "Drag the **Stroke** platen downward past 65% (or press **Play**) to form multiple plastic hinge lobes.",
       presetPatch: {
@@ -1272,7 +1323,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "neural-crash-surrogates",
       title: "Mean Crush Force P_m & Specific Energy Absorption",
-      body: "Those sawtooth force peaks oscillate around a steady mean force whose area underneath measures total energy absorbed. Specific Energy Absorption (SEA) divides that absorbed crash work by tube mass, telling engineers how efficiently a rail protects passengers per kilogram. Raise flow stress and wall thickness to push SEA past 18 kJ/kg as the green shaded area grows.",
+      body: "Those sawtooth force peaks oscillate around a steady mean force `P_m = 13.06 * σ_0 * t^(5/3) * b^(1/3)`, whose area underneath measures total energy absorbed. Specific Energy Absorption (`SEA`) divides that absorbed crash work by tube mass, telling engineers how efficiently a rail protects passengers per kilogram. Raise flow stress `σ_0` and wall thickness `t` to push `SEA` past `18 kJ/kg`.",
       tryPrompt:
         "Raise **Flow Stress sigma_0** and **Wall Thickness t** until SEA >= 18.0 kJ/kg, then answer the Concept Check.",
       presetPatch: {
@@ -1327,6 +1378,108 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         note: "Full-car neural surrogates such as `CarCrashNet` and `Crashtral` must preserve millimeter hinge creases so predicted energy matches analytical `SEA` bounds [@wierzbicki1983; @carcrashnet2026; @crashtral2026].",
         citations: ["wierzbicki1983", "carcrashnet2026", "crashtral2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab35-q1",
+      kicker: "Concept Check",
+      title: "Membrane vs Bending Thickness Scaling",
+      question:
+        "If an engineer halves a flat sheet metal panel's wall thickness t, how do its membrane stretching rigidity C and bending rigidity D change?",
+      options: [
+        "Both C and D drop by a factor of 2.",
+        "C drops by 2x, while bending rigidity D collapses by 8x (t^3).",
+        "C drops by 4x, while D stays constant.",
+        "C stays unchanged, while D drops by 2x."
+      ],
+      correctIndex: 1,
+      hint: "Compare the exponents of t inside C = E*t / (1-ν^2) and D = E*t^3 / (12*(1-ν^2)).",
+      explanation:
+        "Membrane rigidity scales linearly with t while bending rigidity scales as t^3, so (0.5)^3 = 1/8 explains why thin panels prefer folding over compression.",
+      presetPatch: { mode: "crush", thicknessMm: 1.0, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.45 },
+      visibleLayers: ["crushTube", "scalingCard"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab35-q2",
+      kicker: "Concept Check",
+      title: "Effect of Imperfection e_0 in Southwell Buckling",
+      question:
+        "In a slender column carrying a small initial crookedness e_0, what happens to lateral deflection w(P) = e_0 / (P_cr / P - 1) as downward load P increases from 0.5 * P_cr to 0.9 * P_cr?",
+      options: [
+        "It stays exactly zero until P reaches 1.0 * P_cr.",
+        "It drops linearly toward zero because compression straightens the column.",
+        "It multiplies ninefold (from 1.0 * e_0 to 9.0 * e_0) due to hyperbolic amplification.",
+        "It doubles linearly from 0.5 * e_0 to 1.0 * e_0."
+      ],
+      correctIndex: 2,
+      hint: "Plug P_cr / P = 2.0 and P_cr / P = 10/9 into 1 / (P_cr / P - 1).",
+      explanation:
+        "At P = 0.5 * P_cr, w = e_0 / (2 - 1) = e_0. At P = 0.9 * P_cr, w = e_0 / (1.111 - 1) = 9 * e_0, illustrating rapid premature collapse.",
+      presetPatch: { mode: "buckling", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.88, strokeFrac: 0.58 },
+      visibleLayers: ["bucklingCol", "southwellCurve"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab35-q3",
+      kicker: "Concept Check",
+      title: "Physical Meaning of Plastic Fold Half-Wavelength H",
+      question:
+        "What physical competition fixes the periodic accordion fold spacing H = 0.99 * b^(2/3) * t^(1/3) in a crushed square tube?",
+      options: [
+        "Gravity balanced against aerodynamic drag inside the tube.",
+        "Acoustic sound speed balanced against column length L.",
+        "Poisson's ratio balanced against elastic shear locking.",
+        "Plastic hinge bending work (favoring long folds) balanced against corner extensional stretching (favoring short folds)."
+      ],
+      correctIndex: 3,
+      hint: "Think about what happens to bending energy versus corner membrane stretching if you try to make folds infinitely short or infinitely long.",
+      explanation:
+        "Wierzbicki-Abramowicz minimizes total dissipated plastic work per cycle by trading bending rotation at hinge lines against toroidal stretching at corners.",
+      presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.65 },
+      visibleLayers: ["crushTube", "forceCurve"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab35-q4",
+      kicker: "Concept Check",
+      title: "Why Crash Rails Target Progressive Folding",
+      question:
+        "Why do automotive safety engineers design front crash cans to crush progressively into accordion lobes instead of buckling sideways globally?",
+      options: [
+        "Progressive folding engages plastic hinges along the entire crush stroke, absorbing far more energy per unit mass under a controlled force plateau.",
+        "Global Euler buckling absorbs infinite energy without decelerating the cabin.",
+        "Accordion lobes eliminate all plastic deformation so rails stay reusable.",
+        "Progressive folding lowers Specific Energy Absorption (SEA) to near zero."
+      ],
+      correctIndex: 0,
+      hint: "Compare the area under the sawtooth force-stroke curve with a column that gives out after one bend.",
+      explanation:
+        "Repeatedly forming plastic hinges sustains mean crush force P_m across most of the tube length, maximizing Specific Energy Absorption (SEA) safely.",
+      presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.68 },
+      visibleLayers: ["crushTube", "forceCurve"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab35-q5",
+      kicker: "Concept Check",
+      title: "Improving Specific Energy Absorption (SEA)",
+      question:
+        "Based on SEA ≈ P_m / (4 * ρ * b * t) with P_m ~ σ_0 * t^(5/3) * b^(1/3), which combination increases SEA (kJ/kg) most directly?",
+      options: [
+        "Lowering alloy flow stress σ_0 while doubling density ρ.",
+        "Raising alloy flow stress σ_0 and increasing wall thickness-to-width ratio (t / b)^(2/3).",
+        "Making the tube walls thinner while doubling tube width b.",
+        "Reducing stroke distance so no folds form."
+      ],
+      correctIndex: 1,
+      hint: "Simplify (t^(5/3) * b^(1/3)) / (b * t) to find how SEA scales with t / b.",
+      explanation:
+        "Dividing P_m by linear mass 4*ρ*b*t cancels down to SEA ~ (σ_0 / ρ) * (t / b)^(2/3), favoring stronger lightweight alloys and stockier walls.",
+      presetPatch: { mode: "crush", thicknessMm: 2.2, widthMm: 50, sigmaYMpa: 420, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.65 },
+      visibleLayers: ["crushTube", "forceCurve"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

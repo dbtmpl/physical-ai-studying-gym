@@ -443,11 +443,11 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-lift",
       kicker: "Aerodynamics",
-      title: "How Thin Wall Friction Triggers Wing Stall",
-      body: "A wing creates lift by speeding air smoothly over its curved upper back. Yet when a paper-thin layer of air along that surface runs out of momentum and peels away, lift collapses and drag skyrockets. Aircraft designers and aerodynamicists must pinpoint this stall threshold without blurring near-wall shear.",
-      callout: "Green shading marks a healthy attached boundary layer; red shading marks separated stall.",
+      title: "How Tilting and Camber Generate Wing Lift",
+      body: "Picture steady air flowing over a curved wing cross-section (NACA airfoil) of chord length c, where x/c runs from nose (0) to trailing edge (1). Tilting the nose up sets angle of attack α, while centerline curve sets camber m/c and thickness sets t/c. Air must leave the sharp trailing edge smoothly (the Kutta condition), creating net circulation Γ that speeds top air faster than bottom air. Lift coefficient Cl measures upward force, drag coefficient Cd (in drag counts, 1 ct = 0.0001) measures resistance, and L/D measures glide efficiency.",
+      callout: "Green shading hugs the wing when viscous air flows cleanly from nose to tail without peeling off.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 3.5,
@@ -457,18 +457,39 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         blRegime: "turbulent",
         probeXc: 0.42
       },
-      visibleLayers: [],
+      visibleLayers: ["airfoil"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 2],
       autoPlay: true,
-      camera: { scale: 1.18, nx: 0.48, ny: 0.34 }
+      camera: { scale: 1.16, nx: 0.48, ny: 0.36 }
     },
     {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Suction Peaks, Wall Friction & Backflow Curves",
-      body: "The bottom-left blue curve tracks upper-surface suction pressure: higher peaks mean stronger lift, followed by an uphill climb back toward ambient pressure. When the bottom-right Pohlhausen wall curve bends into an S-shape and crosses left of zero, near-wall fluid reverses backward and stalls.",
-      callout: "A purple inflection dot warns that near-wall flow is slowing down toward separation.",
+      id: "intro-2-cp-cf",
+      kicker: "Surface Pressure",
+      title: "Reading Inverted Suction (-Cp) and Skin Friction (Cf)",
+      body: "By Bernoulli's law, fast air above the wing drops static pressure p below ambient. Dimensionless pressure coefficient Cp = 1 − (U_e / U_∞)² turns negative over the top suction zone. Aerodynamicists plot −Cp upward so the tall blue suction peak points up, matching where lift pulls hardest. Behind that peak, air must climb back uphill against rising pressure (an adverse pressure gradient, dp/dx > 0). The green curve tracks dimensionless wall friction Cf (scaled ×10³, denoted ‰); stall begins when Cf drops to zero.",
+      callout: "Higher blue −Cp peaks generate stronger lift, yet force air into a steeper uphill climb toward the tail.",
+      presetPatch: {
+        mode: "airfoil",
+        aoaDeg: 5.0,
+        camberPct: 2.0,
+        thicknessPct: 12,
+        reynoldsExp: 5.6,
+        blRegime: "laminar",
+        probeXc: 0.42
+      },
+      visibleLayers: ["airfoil", "cp"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-3-pohlhausen",
+      kicker: "Wall Profile",
+      title: "Inflection Dots, Backflow, and Wing Stall",
+      body: "The bottom-right panel zooms straight into the boundary layer at the Chord Probe x/c, plotting velocity ratio u/U_e horizontally against normalized wall height η = y/δ (0 = wall, 1 = layer edge). Under rising downstream pressure (dp/dx > 0), sluggish wall fluid slows first, curving the Pohlhausen velocity profile into an S-shape with a purple inflection dot. If it pushes past zero into the shaded red zone (u < 0), air reverses backward, lifting the boundary layer off the wing into a high-drag stall wake.",
+      callout: "Crossing left of the dashed u = 0 axis marks backflow reversal and local boundary-layer separation.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 8.5,
@@ -478,18 +499,18 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         blRegime: "laminar",
         probeXc: 0.45
       },
-      visibleLayers: ["pohlhausen"],
+      visibleLayers: ["airfoil", "cp", "pohlhausen"],
       focusHandles: [],
       hudIndices: [3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Pitching Wings & Testing Separation Laws",
-      body: "Next you will tilt the wing to build suction, push pitch until laminar flow detaches early, verify the exact Howarth deceleration benchmark, and switch on turbulent mixing to see how chaotic eddies prevent stall and slash total drag.",
-      callout: "Sweeping the chord probe links each spot on the wing to its local wall velocity profile.",
+      id: "intro-4-howarth",
+      kicker: "Analytical Benchmark",
+      title: "Exact Separation Yardstick: Howarth's Linear Ramp",
+      body: "Before trusting any boundary-layer solver on curved wings, aerodynamicists test it on Howarth's classic ramp where outer flow slows linearly: U_e(x) = U₀(1 − x/L). Thwaites' momentum integral summarizes the entire uphill pressure history into one dimensionless number λθ = (θ²/ν)(dU_e/ds), where θ is momentum thickness. Exact integration hits the red dashed separation line λθ = −0.09 at x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123, right where green skin friction Cf hits zero.",
+      callout: "Thwaites predicts laminar separation wherever blue λθ crosses the red horizontal −0.09 threshold.",
       presetPatch: {
         mode: "howarth",
         aoaDeg: 5.0,
@@ -499,9 +520,9 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         blRegime: "laminar",
         probeXc: 0.41
       },
-      visibleLayers: [],
+      visibleLayers: ["howarth"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -616,7 +637,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "panel-kutta",
       title: "Why Tilting Makes Lift, Until It Doesn't",
       body:
-        "Starting with a gently pitched wing, let's watch how lift builds before stall strikes. Tilting the airfoil enforces the Kutta condition (smooth exit at the trailing edge), speeding top air into a tall blue -Cp suction peak below. Drag the AoA Pitch handle upward or add camber while watching the green attached layer stay thin as suction grows.",
+        "Starting with a gently pitched wing, let's see how lift builds before stall strikes. A 44-panel vortex solver enforces the Kutta condition (smooth exit off the sharp trailing edge), fixing circulation Γ and speeding air over the top nose into a low-pressure suction peak. Because aerodynamic plots draw −Cp upward, stronger suction climbs higher on the blue curve. Drag the AoA Pitch handle upward to ≥ 7.0° or add camber until peak −Cp exceeds 2.0.",
       tryPrompt:
         "Drag the **AoA Pitch** handle (or slider) to `≥ 7.0°`, or increase **Max Camber** until upper suction `-Cp` exceeds `2.0`.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 2.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
@@ -643,7 +664,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       },
       whyExplanation:
-        "Tilting the wing or adding camber forces flow off the sharp trailing edge smoothly, shifting bound circulation upward and accelerating air over the top nose. Faster surface air drops local pressure into a sharp suction peak that pulls upward as lift. Aerodynamicists track this upper-surface suction peak closely because integrating surface pressure yields the wing's lift and sets how hard downstream air must climb.",
+        "Tilting the wing or adding camber forces flow off the sharp trailing edge smoothly, shifting bound circulation Γ upward and accelerating air over the top nose. Faster surface air drops static pressure into a sharp suction peak (−Cp > 2) that pulls upward as lift, while forcing downstream air to climb back uphill toward ambient pressure.",
       takeaway:
         "Tilting or cambering a foil shifts circulation to keep trailing-edge exit smooth, sharpening the upper-surface suction peak that generates lift.",
       formalization: {
@@ -658,8 +679,23 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     {
       id: "pohlhausen-curvature",
       title: "Make the Flow Quit Early (Stall!)",
+      bridgePages: [
+        {
+          id: "bridge-inviscid-to-bl",
+          kicker: "Concept Bridge",
+          title: "From Suction Peak Lift to Adverse-Pressure Stall",
+          body: "Step 1 showed how a tall blue −Cp suction peak creates strong lift. Behind that peak, pressure must climb back up to ambient near the trailing edge: this uphill climb is called an adverse pressure gradient (dp/dx > 0). Inside the viscous boundary layer right next to the wall, air already lost speed to friction, so positive dp/dx slows it fastest. Momentum balance gives wall curvature μ ∂²u/∂y²|_{y=0} = dp/dx > 0, bending the Pohlhausen velocity curve u(η)/U_e into an S-shape with a purple inflection dot. Once slope at the wall hits zero (Cf = 0), flow reverses backward (u < 0) and stalls.",
+          callout: "Watch green skin friction Cf (scaled ×10³, labeled ‰) drop toward zero while the Pohlhausen curve pushes left into red backflow.",
+          presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 7.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.5, probeXc: 0.45 },
+          visibleLayers: ["airfoil", "cp", "pohlhausen"],
+          focusHandles: [],
+          hudIndices: [1, 3],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "That suction peak forces air to climb uphill against rising downstream pressure behind the crest. On the bottom-right Pohlhausen curve, that adverse pressure bends wall velocity through a purple inflection dot until flow reverses left of zero. Pitch the wing higher to trigger red separation shading and sweep the Chord Probe across the stall line.",
+        "Pitch the wing upward (Angle of Attack α) to steepen the uphill climb behind the nose suction peak. Watch the red laminar separation line march forward ahead of x/c ≤ 0.40 as the green Cf curve touches zero, and sweep the Chord Probe past the red line to see the Pohlhausen profile bend into a purple inflection dot and cross into red backflow.",
       tryPrompt:
         "Pull **Angle of Attack** upward until laminar separation moves ahead of `x/c ≤ 0.40`, and sweep the **Chord Probe** past the red stall marker.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 2.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.42 },
@@ -684,7 +720,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       },
       whyExplanation:
-        "After passing the nose suction peak, air must climb back uphill against rising downstream pressure, turning wall velocity curvature positive and bending the Pohlhausen profile into an S-shape. Once wall shear hits zero, surface fluid reverses backward and detaches into a thick red stall wake. Predicting this sudden detachment is critical in aircraft design because even small errors in near-wall curvature shift stall angle and lift limits dramatically.",
+        "Behind the nose suction peak, air climbs uphill against rising pressure (dp/dx > 0), turning wall velocity curvature positive and bending the Pohlhausen curve through an interior inflection point. Once wall shear hits zero, surface fluid reverses backward into a thick red stall wake. Pinpointing this detachment location is vital because small errors near the wall shift stall angles and drag dramatically.",
       takeaway:
         "An adverse pressure gradient bends the wall velocity profile into an S-curve inflection point and then reverses it into separation backflow.",
       formalization: {
@@ -699,8 +735,23 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     {
       id: "thwaites-howarth",
       title: "Predict the Exact Separation Point",
+      bridgePages: [
+        {
+          id: "bridge-wing-to-howarth",
+          kicker: "Concept Bridge",
+          title: "Testing the Separation Law on an Exact Benchmark",
+          body: "Step 2 showed adverse pressure detaching a curved wing. How do engineers verify their boundary-layer code computes separation accurately? They test it on Howarth's textbook ramp, where outer flow slows in a straight line: U_e(x) = U₀(1 − x/L). Thwaites' method compresses the entire upstream velocity history into momentum thickness θ and parameter λθ = (θ²/ν)(dU_e/ds). Solving it exactly hits the red dashed separation limit λθ = −0.09 at x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123.",
+          callout: "Top panel plots blue λθ crossing −0.09; bottom panel shows linear velocity ramp U_e/U₀ and green skin friction Cf dropping to zero.",
+          presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.41 },
+          visibleLayers: ["howarth"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "To verify our separation law cleanly, let's test it on the textbook Howarth ramp where edge speed slows linearly. Thwaites' method tracks momentum loss via parameter λθ, predicting laminar stall where the blue curve hits the dashed red -0.09 limit. Drag the purple Howarth Probe onto the orange separation dot at x/L = 0.123 to watch green skin friction hit zero.",
+        "Drag the purple Howarth Probe along the blue λθ curve until it lands on the orange separation dot near x/L = 0.123 (within ±0.012). Watch the bottom panel link that exact spot to green skin friction Cf hitting zero under the straight blue velocity ramp U_e/U₀.",
       tryPrompt:
         "Drag the **Howarth Probe** onto the orange separation dot near `x/L = 0.123`.",
       presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.50 },
@@ -724,14 +775,15 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       },
       whyExplanation:
-        "Howarth's linear deceleration gives an exact analytical yardstick where laminar boundary-layer momentum crosses the separation threshold at 12.3% of the ramp length. Landing on that zero-skin-friction point verifies that the boundary-layer solver tracks adverse pressure gradients accurately before we trust it on curved wings. Analytical benchmarks like Howarth's ramp give aerodynamicists an exact verification gate before trusting boundary-layer solvers on complex wings.",
+        "Howarth's linear deceleration gives an exact analytical benchmark where Thwaites' parameter λθ crosses −0.09 at x/L ≈ 0.123. Landing on that zero-skin-friction point confirms the solver integrates adverse pressure gradients correctly before trusting it on complex wings.",
       microCheck: {
         question:
           "For Howarth's linear deceleration $U_e(x) = U_0(1 - x/L)$, what is the exact Thwaites laminar separation location $x_{\\text{sep}}/L$ where $\\lambda_\\theta = -0.09$?",
         options: [
           "$x_{\\text{sep}}/L = 1 - 2.2^{-1/6} \\approx 0.123$",
           "$x_{\\text{sep}}/L = 0.500$",
-          "$x_{\\text{sep}}/L = 0.875$"
+          "$x_{\\text{sep}}/L = 0.875$",
+          "$x_{\\text{sep}}/L = 1.000$ (flow never separates)"
         ],
         correctIndex: 0,
         hint: "Solve $-0.075[(1 - x/L)^{-6} - 1] = -0.09$ for $x/L$.",
@@ -752,8 +804,23 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     {
       id: "turbulent-stall-drag",
       title: "Can 'Messier' Flow Stay Attached Longer?",
+      bridgePages: [
+        {
+          id: "bridge-laminar-to-turbulent",
+          kicker: "Concept Bridge",
+          title: "Why Chaotic Eddies Delay Stall (Golf-Ball Physics)",
+          body: "Steps 2 and 3 proved smooth laminar layers detach easily when climbing uphill pressure hills. That is why golf balls have dimples! Chaotic turbulent eddies constantly pull fast outer-stream air down to the wall (a process called turbulent entrainment), energizing sluggish near-wall fluid. Next, you return to the NACA wing stuck in laminar stall at α = 8.5° and flip Boundary Layer Closure from Thwaites Laminar to Head Turbulent to compare total drag Cd = Cd,f (friction) + Cd,p (separated wake pressure drag).",
+          callout: "Turbulent mixing raises skin friction slightly yet shrinks the wide stall wake so drastically that total drag plummets.",
+          presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
+          visibleLayers: ["airfoil", "cp"],
+          focusHandles: [],
+          hudIndices: [1, 3],
+          autoPlay: true,
+          camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
+        }
+      ],
       body:
-        "We just saw smooth laminar layers quit early when climbing steep pressure hills at 8.5° pitch. Switching to Head's turbulent closure models chaotic eddies that mix fast outer air down toward the wall, a process called turbulent entrainment. Flip the closure toggle to Turbulent and watch the thick red stall wake snap green and collapse pressure drag.",
+        "Keep angle of attack fixed at α = 8.5° where laminar flow detaches early in red shading. Flip Boundary Layer Closure from Thwaites Laminar to Head Turbulent and watch the red stall zone retreat dramatically while drag counts (Cd × 10⁴) drop sharply.",
       tryPrompt:
         "Keep `α = 8.5°` and switch **Boundary Layer Closure** from `Thwaites Laminar` to `Head Turbulent`.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
@@ -774,14 +841,15 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       },
       whyExplanation:
-        "Switching from smooth laminar flow to turbulent entrainment mixes fast outer-stream air down toward the wing surface, energizing sluggish near-wall fluid against rising pressure. Although skin friction rises modestly, keeping flow attached collapses the wide low-pressure stall wake and slashes total drag dramatically. That is why turbulence closure accuracy dominates real-world aircraft drag prediction.",
+        "Switching from smooth laminar flow to Head's turbulent closure mixes fast outer-stream air down toward the wing surface, energizing sluggish near-wall fluid against rising pressure. Skin friction rises modestly, yet keeping flow attached collapses the wide low-pressure stall wake and slashes total drag dramatically.",
       microCheck: {
         question:
           "Why does a turbulent boundary layer stay attached much farther aft than a laminar layer at $\\alpha = 8.5^\\circ$?",
         options: [
           "Turbulent eddies mix fast outer-stream momentum down toward the wall",
           "Turbulent air has zero viscosity near the surface",
-          "Turbulence reverses the adverse pressure gradient into a favorable one"
+          "Turbulence reverses the adverse pressure gradient into a favorable one",
+          "Turbulence deletes the wing's upper-surface suction peak completely"
         ],
         correctIndex: 0,
         hint: "Compare how Head's turbulent entrainment feeds high-speed fluid into the near-wall layer versus a sluggish laminar profile.",
@@ -798,6 +866,103 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           "Transitioning from laminar Thwaites to **Head turbulent entrainment** trades a modest rise in skin friction $C_{d,f}$ for a massive drop in separated wake pressure drag $C_{d,p}$ [@dixon2014turbo; @ferziger2020].",
         citations: ["dixon2014turbo", "ferziger2020"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab14-q1-inverted-cp",
+      title: "Why Aerodynamic Plots Invert -Cp",
+      question:
+        "On the airfoil surface pressure plot, a tall upward peak in the blue −Cp curve corresponds to what physical condition on the upper wing?",
+      options: [
+        "Stagnation air moving at zero speed with maximum positive pressure",
+        "Fast-moving air creating strong low-pressure suction pulling upward for lift",
+        "Reversed backflow inside a completely stalled wake",
+        "Infinite skin friction drag along the leading edge"
+      ],
+      correctIndex: 1,
+      hint: "Recall Cp = 1 − (U_e / U_∞)²: when U_e > U_∞, Cp turns negative so −Cp turns large and positive.",
+      explanation:
+        "By Bernoulli's relation, higher local velocity U_e lowers static pressure p below ambient, making Cp negative. Plotting −Cp upward places the strongest suction (lift-generating low pressure) as a tall peak at the top of the chart.",
+      presetPatch: { mode: "airfoil", aoaDeg: 6.0, camberPct: 3.0, thicknessPct: 12, reynoldsExp: 6.0, blRegime: "turbulent", probeXc: 0.25 },
+      visibleLayers: ["airfoil", "cp"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab14-q2-adverse-curvature",
+      title: "Wall Curvature Under Adverse Pressure Gradient",
+      question:
+        "Using μ (∂²u/∂y²)|_{y=0} = dp/dx, what happens to the boundary-layer velocity profile u(η) right downstream of the suction peak where pressure rises (dp/dx > 0)?",
+      options: [
+        "Velocity stays strictly concave everywhere with zero inflection point",
+        "Wall shear stress jumps to infinity automatically",
+        "Wall curvature turns positive, creating an S-shaped inflection point that leads toward Cf → 0 and backflow reversal",
+        "Air stops feeling viscosity and accelerates faster than potential flow"
+      ],
+      correctIndex: 2,
+      hint: "A positive second derivative at the wall followed by negative curvature at the outer edge forces an inflection point in between.",
+      explanation:
+        "Near the outer edge of the boundary layer, ∂²u/∂y² < 0 as u levels off to U_e. When dp/dx > 0 makes wall curvature ∂²u/∂y²|_{y=0} > 0, the curve must switch concavity at an interior inflection dot before reversing into separated backflow (u < 0).",
+      presetPatch: { mode: "airfoil", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.4, blRegime: "laminar", probeXc: 0.45 },
+      visibleLayers: ["airfoil", "cp", "pohlhausen"],
+      hudIndices: [3]
+    },
+    {
+      id: "lab14-q3-kutta-condition",
+      title: "Role of the Kutta Trailing-Edge Condition",
+      question:
+        "In potential-flow vortex panel modeling, what physical behavior does the Kutta condition enforce at an airfoil's sharp trailing edge?",
+      options: [
+        "Zero velocity everywhere along the upper curved surface",
+        "A standing normal shock wave perpendicular to the trailing edge",
+        "Symmetrical zero-lift circulation regardless of angle of attack α",
+        "Smooth finite-velocity exit off the sharp trailing edge, fixing bound circulation Γ and lift Cl"
+      ],
+      correctIndex: 3,
+      hint: "Without the Kutta condition, inviscid air would whip around the knife-sharp trailing edge at infinite speed.",
+      explanation:
+        "Real air cannot negotiate infinite curvature around a sharp trailing edge at infinite speed. Enforcing smooth tangential exit (Kutta condition) uniquely determines bound circulation Γ = (1/2) U_∞ c Cl as a function of angle of attack and camber.",
+      presetPatch: { mode: "airfoil", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 6.0, blRegime: "turbulent", probeXc: 0.90 },
+      visibleLayers: ["airfoil", "cp"],
+      hudIndices: [0, 2]
+    },
+    {
+      id: "lab14-q4-cf-zero",
+      title: "Zero Skin Friction as the Stall Signal",
+      question:
+        "Right at the separation point where flow begins peeling off the upper wing surface, what value does dimensionless skin friction Cf reach?",
+      options: [
+        "Cf = 0, because velocity slope (∂u/∂y)|_{y=0} drops to zero before turning negative in backflow",
+        "Cf reaches its maximum positive peak along the whole wing",
+        "Cf equals exactly Cp multiplied by chord length c",
+        "Cf jumps discontinuously to +100 drag counts"
+      ],
+      correctIndex: 0,
+      hint: "Skin friction is proportional to wall shear stress τ_w = μ (∂u/∂y)|_{y=0}.",
+      explanation:
+        "At the exact boundary between forward attached flow (u > 0 just above wall) and reversed backflow (u < 0 just above wall), the wall velocity slope ∂u/∂y vanishes, driving τ_w = 0 and Cf = 0.",
+      presetPatch: { mode: "howarth", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, blRegime: "laminar", probeXc: 0.41 },
+      visibleLayers: ["howarth"],
+      hudIndices: [2, 3]
+    },
+    {
+      id: "lab14-q5-drag-tradeoff",
+      title: "Skin Friction vs Pressure Drag Tradeoff",
+      question:
+        "Why does switching a stalled wing at α = 8.5° from laminar to turbulent boundary layer slash TOTAL drag Cd even though turbulent skin friction is higher?",
+      options: [
+        "Turbulent flow makes airfoil thickness t/c shrink physically",
+        "Turbulent drag counts are divided by Reynolds number Re",
+        "Delaying separation collapses the huge low-pressure stall wake, cutting pressure drag Cd,p far more than skin friction Cd,f rises",
+        "Turbulent flow cancels gravity acting on the wing"
+      ],
+      correctIndex: 2,
+      hint: "Recall Cd = Cd,f + Cd,p and compare the size of the separated wake behind the wing.",
+      explanation:
+        "Once a wing separates early, the broad dead-air wake behind it fails to recover pressure, making form pressure drag Cd,p dominate total drag by an order of magnitude. Turbulent entrainment keeps flow attached, slashing Cd,p drastically at a tiny cost in extra Cd,f.",
+      presetPatch: { mode: "airfoil", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, blRegime: "turbulent", probeXc: 0.48 },
+      visibleLayers: ["airfoil", "cp", "pohlhausen"],
+      hudIndices: [1, 2, 3]
     }
   ],
   diveDeeper: [

@@ -85,6 +85,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   onProgressChangeRef.current = onProgressChange;
 
   const lessonPages = useMemo(() => buildLessonPages(lab), [lab]);
+  const quizPages = useMemo(
+    () => lessonPages.filter((p) => p.kind === "quiz"),
+    [lessonPages]
+  );
   const hasAnimatedSim = lab.hasTransport !== false && Boolean(lab.stepSim);
 
   const initPageIdx = clampIdx(initialProgress?.currentStepIndex, lessonPages.length);
@@ -1000,7 +1004,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       type="button"
                       className={`pe-top-dot ${isActive ? "on" : ""} ${
                         isDone ? "done" : ""
-                      } ${p.kind === "intro" ? "intro" : ""}`}
+                      } ${p.kind === "intro" ? "intro" : ""} ${
+                        p.kind === "quiz" ? "quiz" : ""
+                      }`}
                       aria-label={`Go to page ${idx + 1}: ${
                         p.kind === "intro" ? p.intro.title : p.step.title
                       }`}
@@ -1174,7 +1180,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               </>
             )}
 
-            {isQuizPage && activeMc && (
+            {isQuizPage && activeMc && (() => {
+              const activeQuizNumber =
+                quizPages.findIndex((p) => p.id === activePage.id) + 1;
+              return (
               <>
                 <div className="pe-prompt-meta">
                   <span
@@ -1182,7 +1191,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       isQuizSolved ? "solved" : "quiz"
                     }`}
                   >
-                    {isQuizSolved ? "✓ Concept Check" : "Concept Check"}
+                    {isQuizSolved
+                      ? `✓ Concept Check ${activeQuizNumber}/${quizPages.length}`
+                      : `Concept Check ${activeQuizNumber} of ${quizPages.length}`}
                   </span>
                   <div className="pe-prompt-meta-right">
                     <span className="pe-prompt-badge subtle">{activePage.step.title}</span>
@@ -1206,7 +1217,8 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   <Rich text={activeMc.question} className="pe-prompt-action" />
                 )}
               </>
-            )}
+              );
+            })()}
           </section>
 
           {displayedHud.length > 0 && (

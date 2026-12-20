@@ -385,11 +385,11 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-les-split",
       kicker: "Turbulence Physics",
-      title: "Taming 8 Decades of Turbulent Eddy Viscosity",
-      body: "Aircraft wakes span scales from wingtip size down to millimeters, far too fine for direct simulation on any supercomputer. Aerodynamicists rely on turbulence closures like Spalart-Allmaras eddy viscosity, yet its values stay near zero across most of the domain and spike orders of magnitude higher inside wakes.",
-      callout: "Blue waves resolve large swirls below cutoff kc; orange subgrid stress models the tiny missing tail.",
+      title: "Splitting Big Eddies From Tiny Swirls (LES Filtering)",
+      body: "Turbulent air behind a wing swirls at scales spanning huge wingtip vortices down to millimeter eddies. Large-Eddy Simulation (LES) passes a spatial filter at cutoff wavenumber k_c across velocity u(x): smooth large waves (k ≤ k_c, blue curve) are computed directly on the grid, while tiny fast wiggles (k > k_c, orange tail u'_sgs) are replaced by an eddy-viscosity model (Smagorinsky ν_sgs). By Parseval's identity, total turbulent kinetic energy (TKE) splits cleanly between resolved and subgrid parts.",
+      callout: "Moving cutoff k_c right shifts more turbulent energy from the orange modeled tail into the blue resolved field.",
       presetPatch: {
         mode: "les",
         cutoffKc: 18,
@@ -400,16 +400,16 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       },
       visibleLayers: ["field", "spectrum"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "From Trillion-Cell DNS to Industrial RANS Closures",
-      body: "On the grid-scaling chart, the steep red DNS line shows why simulating every tiny eddy explodes past a quadrillion cells at flight speeds. In contrast, RANS closures keep cell counts nearly flat with Reynolds number, making them the practical backbone for industrial wing and engine simulations.",
-      callout: "Red DNS cell count climbs exponentially faster than green RANS as Reynolds number grows.",
+      id: "intro-2-scaling",
+      kicker: "Compute Hierarchy",
+      title: "Why Full-Wing DNS Is Impossible (The Re^(9/4) Wall)",
+      body: "Why not resolve all eddies directly (Direct Numerical Simulation, DNS)? As Reynolds number Re grows, the smallest viscous eddy (Kolmogorov scale η) shrinks as Re^(−3/4), so 3D cell count climbs as (L/η)³ ~ Re^(9/4): over 10¹⁵ cells at flight Re = 10⁷! Wall-Resolved LES (WRLES, Re^(13/7)) and Wall-Modeled LES (WMLES, Re) reduce cost, while industrial RANS (Reynolds-Averaged Navier-Stokes, ~ln Re) keeps wing meshes practical by modeling all turbulent fluctuations with closures like Spalart-Allmaras νₜ.",
+      callout: "Compare steep red DNS climbing past 10¹⁵ cells against flat green RANS along flight Reynolds numbers.",
       presetPatch: {
         mode: "les",
         cutoffKc: 32,
@@ -425,11 +425,31 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
     },
     {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Filtering Eddies & Rescuing Heavy-Tail SGD",
-      body: "Next you will slide the LES spectral cutoff to split resolved versus subgrid energy, hit the DNS complexity wall at flight Reynolds numbers, and then test why naive L2 surrogate training collapses on heavy-tailed eddy viscosity before rescuing it with SignedLog1p and wall clamping.",
-      callout: "SignedLog1p balances training gradients evenly across eight orders of magnitude in eddy viscosity.",
+      id: "intro-3-nut-skew",
+      kicker: "Closure Modeling",
+      title: "Heavy-Tailed Eddy Viscosity νₜ and L2 Collapse",
+      body: "Industrial RANS models predict eddy viscosity νₜ, yet its distribution is brutally skewed: roughly 92% of mesh nodes sit in quiet air near 10⁻⁶ m²/s while narrow turbulent wakes (8% of nodes) spike 100× to 1,000× higher. When a neural surrogate minimizes plain Linear MSE (L2 loss), giant wake spikes dominate gradients and near-zero values get ignored, trapping error near the trivial mean null baseline (just predicting the average everywhere!).",
+      callout: "Red Linear MSE stalls close to the gray trivial mean null, and even outputs unphysical negative νₜ values.",
+      presetPatch: {
+        mode: "nut_sgd",
+        cutoffKc: 18,
+        reynoldsExp: 6.0,
+        sgdEpochs: 180,
+        wallClamp: false,
+        useGlobalCamber: false
+      },
+      visibleLayers: ["nut"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-4-signedlog",
+      kicker: "Loss & Geometry Fix",
+      title: "Rescuing νₜ With SignedLog1p, Camber, and Clamping",
+      body: "Three targeted fixes break the collapse: SignedLog1p compresses targets via sign(νₜ)·ln(1 + |νₜ|/s) so tiny 10⁻⁶ wall floors and massive 10² wake peaks contribute balanced gradients; Global Upstream Camber links blade turning upstream to where the downstream wake deflects; and the Realizability Wall Clamp enforces νₜ ≥ 0 physically (since negative eddy viscosity destroys stability like anti-friction). Relative L₂ error measures ‖ŷ − y‖₂ / ‖y‖₂.",
+      callout: "With SignedLog1p, global camber, and νₜ ≥ 0 enabled, the green curve locks onto both wall floor and wake peak.",
       presetPatch: {
         mode: "nut_sgd",
         cutoffKc: 18,
@@ -438,9 +458,9 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         wallClamp: true,
         useGlobalCamber: true
       },
-      visibleLayers: [],
+      visibleLayers: ["nut"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [1, 2],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -541,7 +561,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "les-128-filtering",
       title: "Resolved Eddies vs. Unresolved Stress",
       body:
-        "Starting in Large-Eddy Simulation (LES), let's see how spatial filtering splits large eddies from tiny swirls. Waves below cutoff kc stay resolved in the blue curve above, while smaller eddies enter the orange subgrid tail modeled as stress τ_sgs. Drag the Cutoff kc handle past k ≥ 48 to transfer over 90% of energy into the blue resolved zone.",
+        "Start in Large-Eddy Simulation (LES) where a sharp filter at cutoff wavenumber k_c splits velocity u(x) = ū_LES(x) + u'_sgs(x) across 128 Fourier modes. Blue modes below k_c are solved explicitly; orange modes above k_c are unresolved subgrid stress τ_sgs modeled via Smagorinsky ν_sgs. By Parseval's identity, total turbulent kinetic energy (TKE) splits cleanly across k_c. Raise k_c ≥ 48 so resolved TKE exceeds 90%.",
       tryPrompt:
         "Drag the **Cutoff kc** handle in the spectrum (or slider) to `k ≥ 48` to capture `≥ 90%` of the turbulent kinetic energy.",
       presetPatch: { mode: "les", cutoffKc: 6, reynoldsExp: 6.0, sgdEpochs: 180, useGlobalCamber: true, wallClamp: true },
@@ -565,7 +585,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       },
       whyExplanation:
-        "Raising the spectral cutoff wavenumber transfers kinetic energy out of the orange unresolved subgrid tail into the blue resolved velocity wave. Because Parseval's theorem equates spatial variance and spectral energy, the resolved fraction climbs cleanly while modeled subgrid stress drops. This exact spectral split underpins Smagorinsky and dynamic LES models across high-Reynolds aerodynamics.",
+        "Raising spectral cutoff wavenumber k_c transfers kinetic energy out of the orange unresolved subgrid tail into the blue resolved velocity curve. By Parseval's theorem, energy splits exactly across k_c, showing why finer LES grids leave less stress for the Smagorinsky closure to model.",
       takeaway:
         "Parseval's theorem splits turbulent kinetic energy cleanly at cutoff kc between resolved large eddies and modeled subgrid stresses.",
       formalization: {
@@ -581,7 +601,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "dns-to-rans-scaling",
       title: "Why DNS Is Impossible on a Full Wing",
       body:
-        "If higher cutoffs recover more turbulence, why not resolve every tiny eddy all the way down? As Reynolds number Re climbs toward flight conditions, viscous eddies shrink rapidly, driving red DNS cell counts past a quadrillion while green RANS closures stay manageable. Drag the Re Handle past 10^7.0 to compare all four turbulence fidelity tiers directly.",
+        "Step 1 showed finer cutoffs capture more turbulence, so why not resolve every eddy down to zero modeled stress? That is DNS (Direct Numerical Simulation), where Kolmogorov's smallest viscous eddy shrinks as η ~ Re^(−3/4), blowing 3D cell count up as (L/η)³ ~ Re^(9/4). Compare four fidelity tiers on this log-log plot: DNS (red), Wall-Resolved LES (orange), Wall-Modeled LES (blue), and RANS (green). Sweep Re ≥ 10^7.0 to hit the DNS wall.",
       tryPrompt:
         "Drag the **Re Handle** on the promoted scaling chart to `10^7.0` or higher and compare `DNS` against `RANS`.",
       presetPatch: { mode: "les", cutoffKc: 32, reynoldsExp: 5.0, sgdEpochs: 180, useGlobalCamber: true, wallClamp: true },
@@ -602,14 +622,15 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       },
       whyExplanation:
-        "As Reynolds number approaches real flight conditions, the smallest viscous eddies shrink rapidly, forcing 3D Direct Numerical Simulation cell counts to climb past a quadrillion cells. That impossible compute wall explains why aircraft design relies on RANS turbulence closures such as Spalart-Allmaras, making accurate RANS eddy-viscosity modeling indispensable for everyday engineering.",
+        "At flight Reynolds numbers (Re ≥ 10⁷), resolving every Kolmogorov eddy drives 3D DNS past 10¹⁵ cells, far beyond practical supercomputers. That compute wall is why industrial aerodynamics uses RANS closures such as Spalart-Allmaras eddy viscosity νₜ.",
       microCheck: {
         question:
           "How does 3D DNS grid cell count $N_{\\text{DNS}}$ scale with Reynolds number $Re$, and why does industrial aerodynamics fall back to RANS?",
         options: [
           "$N_{\\text{DNS}} \\sim Re^{9/4}$ (over $10^{15}$ cells at $Re=10^7$), whereas RANS scales as $\\ln Re$",
           "$N_{\\text{DNS}} \\sim Re^{1/2}$, cheaper than RANS at high $Re$",
-          "$N_{\\text{DNS}}$ is independent of $Re$"
+          "$N_{\\text{DNS}}$ is independent of $Re$",
+          "$N_{\\text{DNS}}$ shrinks exponentially as flight speed rises"
         ],
         correctIndex: 0,
         hint: "Look at the slopes on the promoted log-log chart: the red DNS line climbs more than twice as fast as WMLES and vastly faster than green RANS.",
@@ -630,8 +651,23 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     {
       id: "nut-linear-collapse",
       title: "Why Naive L2 Loss Predicts Zero Turbulence",
+      bridgePages: [
+        {
+          id: "bridge-scaling-to-nut",
+          kicker: "Concept Bridge",
+          title: "From Grid Scaling to Training on Heavy-Tailed Eddy Viscosity",
+          body: "Step 2 proved aircraft design must rely on RANS turbulence closures like Spalart-Allmaras eddy viscosity νₜ. Next we train a real surrogate with analytical SGD to predict νₜ across a blade wake profile. The catch: 92% of points sit near 10⁻⁶ m²/s while 8% in the wake spike 100× to 1,000× higher! We judge accuracy with relative L₂ error (‖ŷ − y‖₂ / ‖y‖₂) compared against the trivial mean null baseline (predicting one constant average everywhere).",
+          callout: "Notice how plain Linear MSE ignores tiny near-zero regions and stalls right near the ~0.9 trivial null baseline.",
+          presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 60, useGlobalCamber: false, wallClamp: false },
+          visibleLayers: ["nut"],
+          focusHandles: [],
+          hudIndices: [0, 1, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Because flight aerodynamics relies on RANS eddy viscosity νₜ, ML surrogates try to predict it, yet hit a steep data trap. Across 92% of the mesh νₜ sits near zero while narrow wakes spike 100× higher, stalling dashed red Linear MSE near the dashed gray mean null. Raise SGD Epochs to 180 to verify the red loss curve cannot beat that trivial baseline.",
+        "Train Analytical SGD up to ≥ 180 epochs with plain Linear MSE, local stencils only, and no realizability clamp. Confirm the red curve cannot escape the trivial mean null (~0.90 Rel L₂) and notice how negative eddy-viscosity predictions (unphysical anti-friction!) creep in.",
       tryPrompt:
         "Drag **SGD Epochs** up to `≥ 180` and verify that red `Linear MSE` remains trapped near the `~0.9` trivial mean null.",
       presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 60, useGlobalCamber: false, wallClamp: false },
@@ -651,7 +687,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       },
       whyExplanation:
-        "When 92% of mesh nodes carry near-zero eddy viscosity while narrow wakes spike orders of magnitude higher, raw linear MSE lets rare peak errors dominate gradients and leaves the model blind to near-wall cells. Without global geometry cues or log-space scaling, training stalls right on the trivial mean null baseline. Comparing against that null baseline immediately exposes broken surrogate losses.",
+        "With 92% of nodes near zero and 8% carrying massive wake peaks, linear MSE lets rare peak errors drown out gradients elsewhere, trapping predictions near the trivial mean null. Always calibrating metrics against that null baseline exposes broken loss functions immediately.",
       takeaway:
         "Raw linear L2 loss lets rare wake spikes dominate gradients while ignoring 92% of near-zero cells, collapsing to the trivial mean null.",
       formalization: {
@@ -667,7 +703,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "signedlog1p-global-clamp",
       title: "Fix the Loss: SignedLog1p + Global Camber",
       body:
-        "To rescue training from heavy-tailed collapse, we need balanced gradients, global geometry, and physical bounds. SignedLog1p compresses all eight decades of νₜ into smooth log space, Global Upstream Camber links blade turning to wake deflection, and Realizability Clamp enforces νₜ ≥ 0. Toggle both switches ON to watch the green curve lock onto the true wake peak.",
+        "Step 3 exposed linear L₂ collapse and negative predictions. Three fixes rescue νₜ training: SignedLog1p (z = sign(νₜ)·ln(1 + |νₜ|/s)) balances gradients across all 8 orders of magnitude; Global Upstream Camber gives wake nodes upstream blade-turning context so they know where the shear layer deflects; and Realizability Wall Clamp enforces νₜ ≥ 0 physically. Toggle BOTH switches ON to watch green SignedLog1p snap onto the wake peak (Rel L₂ < 0.35).",
       tryPrompt:
         "Turn **ON** both `Global Upstream Camber` and `Realizability Wall Clamp` to watch green `SignedLog1p` snap onto the wake peak.",
       presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, useGlobalCamber: false, wallClamp: false },
@@ -690,7 +726,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       },
       whyExplanation:
-        "Compressing eddy viscosity with SignedLog1p gives tiny near-wall values and massive wake spikes balanced gradient weight across all eight decades. Adding global upstream blade camber tells local wake nodes where the shear layer deflects, while clamping outputs non-negative enforces physical realizability. Together, these three engineering choices turn a collapsing surrogate into a sharp, reliable RANS predictor.",
+        "Compressing eddy viscosity with SignedLog1p gives both 10⁻⁶ wall floors and 10² wake peaks balanced gradient signal. Adding global upstream blade camber breaks local ambiguity in wake position, and clamping νₜ ≥ 0 enforces physical realizability so surrogates never act like destabilizing negative viscosity.",
       takeaway:
         "Combining SignedLog1p target compression, global geometry conditioning, and νₜ ≥ 0 realizability recovers both the 10⁻⁶ wall floor and 10² wake spike.",
       formalization: {
@@ -701,6 +737,103 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
           "Log-space compression balances gradients across all 8 decades, while global conditioning tokens (`GeoTransolver`, `FLARE`) link upstream camber to wake deflection [@geotransolver2025; @flare2025].",
         citations: ["geotransolver2025", "flare2025"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab18-q1-les-parseval",
+      title: "What Raising LES Cutoff k_c Changes",
+      question:
+        "In spectral LES filtering u(x) = ū_LES(x) + u'_sgs(x), what happens when you increase cutoff wavenumber k_c from 10 to 56?",
+      options: [
+        "More energy shifts into the modeled subgrid tail τ_sgs while fewer eddies stay resolved",
+        "More turbulent kinetic energy moves into the explicitly resolved blue eddies, reducing reliance on the subgrid model",
+        "Total physical kinetic energy doubles because Parseval's identity breaks",
+        "DNS cell cost drops automatically down to RANS cost"
+      ],
+      correctIndex: 1,
+      hint: "Watch the fraction of spectrum bars left of k_c (resolved) versus right of k_c (subgrid).",
+      explanation:
+        "By Parseval's identity, total TKE equals resolved plus subgrid energy. Raising cutoff k_c means finer grid resolution that directly resolves smaller inertial eddies, leaving less energy in the unresolved Smagorinsky subgrid stress τ_sgs.",
+      presetPatch: { mode: "les", cutoffKc: 56, reynoldsExp: 6.0, sgdEpochs: 180, wallClamp: true, useGlobalCamber: true },
+      visibleLayers: ["field", "spectrum"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab18-q2-dns-exponent",
+      title: "Scaling of WRLES vs DNS vs RANS",
+      question:
+        "Why does DNS require over 10¹⁵ cells on a wing at Re = 10⁷, while WRLES (Re^(13/7)), WMLES (Re), and RANS (ln Re) need far fewer?",
+      options: [
+        "Because RANS deletes all fluid pressure gradients from Navier-Stokes",
+        "Because DNS ignores the boundary layer and only refines far-field air",
+        "Because DNS resolves down to tiny Kolmogorov eddies η ~ Re^(−3/4) everywhere in 3D, whereas LES/RANS replace small or near-wall eddies with models",
+        "Because Re^(9/4) is actually smaller than ln Re at Re = 10⁷"
+      ],
+      correctIndex: 2,
+      hint: "Compare which turbulent eddy scales each method actually puts on the grid versus models mathematically.",
+      explanation:
+        "DNS computes every eddy down to viscous dissipation scale η ~ Re^(−3/4), requiring (L/η)³ ~ Re^(9/4) cells. WRLES models isotropic tiny eddies, WMLES models the near-wall layer too, and RANS averages out all turbulent fluctuations into closure fields like νₜ.",
+      presetPatch: { mode: "les", cutoffKc: 32, reynoldsExp: 7.0, sgdEpochs: 180, wallClamp: true, useGlobalCamber: true },
+      visibleLayers: ["scaling"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab18-q3-null-baseline",
+      title: "Checking Against the Trivial Mean Null",
+      question:
+        "Why is comparing a neural νₜ surrogate's Relative L₂ error against the trivial mean null baseline essential?",
+      options: [
+        "Because Relative L₂ error is always exactly 0.0 for the mean null",
+        "Because neural networks always output values larger than 100",
+        "Because the null baseline increases training GPU speed by 10×",
+        "Because on heavy-tailed data, a model scoring 0.88 Rel L₂ can look decent superficially yet perform no better than predicting a single constant average"
+      ],
+      correctIndex: 3,
+      hint: "Compare Linear MSE Rel L₂ (~0.88) with Null Rel L₂ (~0.90) in Step 3.",
+      explanation:
+        "On heavily skewed fields (92% near zero, 8% spike), raw MSE stalls right around the trivial constant-mean score. Benchmarking against the null baseline exposes when a model has collapsed instead of learning real wake physics.",
+      presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, wallClamp: false, useGlobalCamber: false },
+      visibleLayers: ["nut"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab18-q4-signedlog1p",
+      title: "Why SignedLog1p Fixes Heavy-Tail Training",
+      question:
+        "What does transforming eddy viscosity via z = sign(νₜ) ln(1 + |νₜ|/s) accomplish during gradient descent?",
+      options: [
+        "It compresses 8 orders of magnitude smoothly so tiny 10⁻⁶ wall values and large 10² wake spikes receive balanced gradient updates",
+        "It clamps all wake spikes strictly down to 1.0 m²/s",
+        "It eliminates the need for upstream geometry features completely",
+        "It turns RANS equations into inviscid incompressible potential flow"
+      ],
+      correctIndex: 0,
+      hint: "Compare how a factor-of-2 error at 10⁻⁶ vs 10² looks in linear units versus log units.",
+      explanation:
+        "In linear MSE, a 10% error at a 10² wake peak creates 10¹⁴ times more squared error than a 10% error at 10⁻⁵ near the wall. SignedLog1p puts relative errors on an even footing across all decades while handling zero cleanly.",
+      presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, wallClamp: true, useGlobalCamber: true },
+      visibleLayers: ["nut"],
+      hudIndices: [1, 2]
+    },
+    {
+      id: "lab18-q5-realizability-clamp",
+      title: "Physical Meaning of the νₜ ≥ 0 Clamp",
+      question:
+        "Why must neural surrogates predicting Spalart-Allmaras eddy viscosity enforce the realizability clamp νₜ ≥ 0?",
+      options: [
+        "Because negative νₜ simply makes the mesh twice as fine automatically",
+        "Because negative eddy viscosity acts like anti-friction inside a coupled CFD solver, injecting fake energy and blowing up stability",
+        "Because logarithmic functions only exist for numbers above 100",
+        "Because wake vortices only spin clockwise when νₜ ≥ 0"
+      ],
+      correctIndex: 1,
+      hint: "Remember what viscosity does to velocity fluctuations: positive dissipates energy, negative amplifies it.",
+      explanation:
+        "Eddy viscosity models turbulent energy dissipation from resolved flow into smaller scales. If an unclamped neural surrogate feeds negative νₜ back into a RANS momentum solve, the diffusion term reverses sign and triggers explosive anti-diffusive blowup.",
+      presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, wallClamp: false, useGlobalCamber: true },
+      visibleLayers: ["nut"],
+      hudIndices: [2, 3]
     }
   ],
   diveDeeper: [

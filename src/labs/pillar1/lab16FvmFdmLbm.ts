@@ -464,11 +464,11 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-fvm-fdm",
       kicker: "Numerical Fluid Dynamics",
-      title: "How Grids & Particle Lattices Keep Mass Exact",
-      body: "When CFD solvers run on bent body-fitted meshes or uniform GPU voxel grids, tiny discretization mismatches can slowly invent or destroy fluid over thousands of time steps. Finite Volume meshes and Lattice Boltzmann collisions preserve exact local conservation, yet uniform 3D grids hit a massive GPU memory wall near wings.",
-      callout: "Opposing green and orange arrows on shared faces cancel out identically so zero mass leaks.",
+      title: "Why Skewed Meshes Leak Mass in FDM but Not FVM",
+      body: "To solve fluid flow on a computer, we chop space into small cells. Finite Difference Methods (FDM) approximate derivatives at isolated points using chain rules, which can subtly invent or erase mass when cells bend around curved wings. Finite Volume Methods (FVM) instead track cell averages and pass a single shared flux F_f across every interior wall between neighbors: green exits left cell, orange enters right cell, canceling out identically (F_{L→R} + F_{R→L} = 0) regardless of cell skewness.",
+      callout: "Equal and opposite face fluxes telescope cleanly to machine zero (< 10⁻¹³) even when cells warp sharply.",
       presetPatch: {
         mode: "fvm_fdm",
         tau: 0.62,
@@ -477,18 +477,18 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         voxelMm: 1.8,
         reynoldsExp: 6.5
       },
-      visibleLayers: ["fvm_audit"],
+      visibleLayers: ["fvm_mesh", "fvm_audit"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Live Particle Streams & Vortex Wakes",
-      body: "In the live Lattice Boltzmann channel, fluid emerges from particle populations hopping across nine grid directions at every cell. Blue and orange eddies peel off behind the obstacle while the bottom velocity star shows how strongly particles stream along each lattice link.",
-      callout: "Blue and orange eddies mark alternating vorticity shed behind the solid cylinder.",
+      id: "intro-2-d2q9",
+      kicker: "Lattice Boltzmann",
+      title: "Fluid Flow From 9 Hopping Particle Populations (D2Q9)",
+      body: "The Lattice Boltzmann Method (LBM) takes a completely different route: instead of solving pressure-velocity PDEs directly, each square lattice cell holds 9 particle populations f₀..f₈ pointing to rest (w₀ = 4/9), 4 axial neighbors (w₁..₄ = 1/9), and 4 diagonals (w₅..₈ = 1/36). Every tick repeats two local steps: collide (BGK relaxation toward equilibrium at rate τ, setting viscosity ν = (τ − 0.5)/3 in lattice units lu) and stream to neighbors, reproducing swirling Von Kármán wakes.",
+      callout: "Speed u₀ is shown in lattice units (lu), where sound speed squared is c_s² = 1/3 so u₀ ≪ c_s stays nearly incompressible.",
       presetPatch: {
         mode: "lbm",
         tau: 0.58,
@@ -497,18 +497,38 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         voxelMm: 1.8,
         reynoldsExp: 6.5
       },
-      visibleLayers: [],
+      visibleLayers: ["lbm_field", "lbm_stencil"],
       focusHandles: [],
-      hudIndices: [3],
+      hudIndices: [2, 3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Skewed Cells, Wall Bounce & the 24 GB Trap",
-      body: "Next you will warp a quad mesh until Finite Difference drifts while Finite Volume stays exact, probe nine-direction particle shear in a wake, verify Poiseuille wall parity, and shrink 3D voxels until a 24 GB GPU runs out of memory.",
-      callout: "Uniform 3D cubes multiply GPU memory by eight every time you halve cell height near a wall.",
+      id: "intro-3-poiseuille",
+      kicker: "Wall Verification",
+      title: "Halfway Bounce-Back and the Exact Poiseuille Parabola",
+      body: "How does a stair-step square lattice enforce zero velocity (no-slip) on solid channel walls? With halfway bounce-back, any particle population streaming into a solid cell simply bounces straight back where it came from, placing the effective zero-speed wall midway between fluid and solid nodes. Driven by uniform force in a straight channel, exact Navier-Stokes predicts a smooth parabolic velocity profile (Poiseuille flow) that the orange LBM dots match tightly.",
+      callout: "Checking orange LBM velocity dots against the white analytical parabola catches hidden wall-slip bugs immediately.",
+      presetPatch: {
+        mode: "lbm",
+        tau: 0.85,
+        uInlet: 0.08,
+        lbmChannel: "poiseuille",
+        voxelMm: 1.8,
+        reynoldsExp: 6.5
+      },
+      visibleLayers: ["lbm_field", "lbm_stencil"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-4-vram-trap",
+      kicker: "3D Memory Scaling",
+      title: "The 3D Uniform-Voxel VRAM and y+ Wall-Unit Trap",
+      body: "LBM shines on massively parallel GPUs, yet faces a brutal geometric limit in 3D external aerodynamics. Standard D3Q19 LBM stores 19 populations per uniform cubic voxel of side Δx. Because cubes cannot flatten thin only near a wing surface, halving Δx multiplies cell count and GPU VRAM by 2³ = 8×. Inside a 24 GB GPU budget, uniform 3D voxels hit the memory wall far too coarse (y⁺ ≈ 300 to 560), whereas stretched FVM resolves y⁺ ≤ 1 in ~1.1 GB.",
+      callout: "Red bar: uniform 3D LBM memory explodes cubically as Δx shrinks; green bar: stretched body-fitted FVM stays compact.",
       presetPatch: {
         mode: "vram_trap",
         tau: 0.62,
@@ -517,9 +537,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         voxelMm: 2.2,
         reynoldsExp: 6.7
       },
-      visibleLayers: [],
+      visibleLayers: ["vram_grid", "vram_meter"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 1, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -653,7 +673,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "fvm-telescoping",
       title: "Gauss Divergence & Exact Flux Telescoping",
       body:
-        "Starting on a 4-cell mesh, let's compare how Finite Volume (FVM) and Finite Difference (FDM) grids conserve mass. Because every shared interior face pairs equal green and orange arrows pointing opposite ways, internal errors telescope and cancel out completely. Drag the Skew Vertex handle off-center to warp the cells while FVM error stays near machine zero.",
+        "Start on a 4-cell mesh comparing Finite Volume (FVM) against Finite Difference (FDM). By Gauss's divergence theorem, the net flow leaving each cell equals the sum of fluxes crossing its faces. Because FVM evaluates one shared flux F_f on each interior wall (green exiting the left cell, orange entering the right cell), internal pairs cancel to zero (F_{L→R} + F_{R→L} = 0) no matter how badly you warp the grid. Drag the Skew Vertex off-center until Mean Skew ≥ 45% and watch FVM stay below 10⁻¹³ while chain-rule FDM drifts.",
       tryPrompt:
         "Drag the **Skew Vertex** far off-center until Mean Skew ≥ 45% and watch FVM error stay `< 1e-13` while chain-rule FDM drifts.",
       presetPatch: {
@@ -684,7 +704,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       },
       whyExplanation:
-        "Even when the center vertex warps the four cells into skewed quadrilaterals, every shared interior face computes one flux value, adding it to one cell and subtracting it from its neighbor. Those internal face fluxes cancel to machine precision, whereas chain-rule finite differences lose telescoping symmetry and drift. This geometric flux-telescoping property is why nearly all industrial aerodynamics solvers use FVM on complex curved aircraft meshes.",
+        "Even when the center vertex warps the four cells into skewed quadrilaterals, every shared interior face computes one single flux, adding it to one cell and subtracting it from its neighbor. Internal fluxes cancel identically to machine precision, whereas chain-rule finite differences lose telescoping symmetry and drift.",
       takeaway:
         "Shared interior face fluxes cancel to machine precision in FVM regardless of cell skewness, whereas non-conservative FDM drifts.",
       formalization: {
@@ -699,8 +719,30 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     {
       id: "d2q9-bgk-weights",
       title: "D2Q9 Lattice Boltzmann & Exact Weights",
+      bridgePages: [
+        {
+          id: "bridge-fvm-to-lbm",
+          kicker: "Concept Bridge",
+          title: "From Skewed Cell Fluxes to Particle Populations (D2Q9 LBM)",
+          body: "Step 1 conserved mass on warped quadrilaterals using shared-face fluxes. Lattice Boltzmann (LBM) avoids warped meshes completely by running on a regular square grid where each cell stores 9 particle populations f₀..f₈: rest (w₀ = 4/9), 4 compass neighbors (w₁..₄ = 1/9), and 4 diagonals (w₅..₈ = 1/36). Each update performs BGK collision (relaxing f_q toward local equilibrium f_q^eq over relaxation time τ) followed by exact streaming to neighboring cells. Units are dimensionless lattice units (lu), with speed of sound squared c_s² = 1/3 and viscosity ν = (τ − 0.5)/3.",
+          callout: "The gap ‖f − f^eq‖₂ measures non-equilibrium particle imbalance, which encodes physical viscous shear stress directly.",
+          presetPatch: {
+            mode: "lbm",
+            lbmChannel: "cylinder",
+            tau: 0.58,
+            uInlet: 0.105,
+            voxelMm: 1.8,
+            reynoldsExp: 6.5
+          },
+          visibleLayers: ["lbm_field", "lbm_stencil"],
+          focusHandles: [],
+          hudIndices: [2, 3],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Instead of solving PDEs on skewed cells, Lattice Boltzmann (D2Q9) collides nine directional particle populations toward equilibrium at rate τ and streams them to neighbors. Above, eddies shed behind the cylinder; below, the 9-arrow star shows particle weights. Drag the f₀..f₈ Probe into the wake to inspect viscous shear via non-equilibrium imbalance.",
+        "Above, watch alternating blue and orange Von Kármán vortices shed behind the cylinder; below, read the live 9-arrow D2Q9 stencil. Drag the f₀..f₈ Probe at least 4 cells into the wake (or adjust relaxation τ / inflow speed u₀ in lattice units) to inspect non-equilibrium shear stress ‖f − f^eq‖₂ spiking inside spinning eddies.",
       tryPrompt:
         "Drag the **f₀..f₈ Probe** into the cylinder wake (or adjust **τ** / **u₀**) to inspect non-equilibrium viscous shear `‖f − f^eq‖₂`.",
       presetPatch: {
@@ -732,7 +774,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       },
       whyExplanation:
-        "In Lattice Boltzmann, macroscopic fluid flow emerges from colliding nine discrete particle populations toward local equilibrium and streaming them to adjacent cells. Inside the cylinder wake, the non-equilibrium gap between streamed populations and equilibrium directly measures viscous shear stress. Because every update is local and explicit, LBM maps cleanly onto massively parallel GPUs.",
+        "In Lattice Boltzmann, macroscopic Navier-Stokes wakes emerge from local BGK collisions and neighbor streaming of nine particle populations. Inside the vortex street, the non-equilibrium gap ‖f − f^eq‖₂ directly encodes viscous shear stress without needing extra derivative stencils.",
       takeaway:
         "D2Q9 BGK relaxation and neighbor streaming recover viscous Navier-Stokes wakes using exact fourth-order quadrature weights.",
       formalization: {
@@ -748,7 +790,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "poiseuille-validation",
       title: "Halfway Bounce-Back & Analytical Parity",
       body:
-        "Next, let's verify how a square lattice enforces zero slip along solid walls without curved meshes. Reversing particles back along solid links (halfway bounce-back) places the effective wall midway between nodes. Watch the orange LBM dots settle onto the white analytical Poiseuille parabola, then adjust τ and answer the check.",
+        "Step 2 demonstrated open wakes; next verify solid walls in a straight Poiseuille channel. Reversing particles back along links hitting solid cells (halfway bounce-back) puts the effective zero-velocity wall midway between fluid and solid nodes (y = 0.5 and Ny − 1.5). Watch the orange LBM dots converge onto the white analytical parabola u(y) = (F_x / 2ν)(y − y_bot)(y_top − y), adjust τ, and answer the check.",
       tryPrompt:
         "Watch the orange LBM dots converge onto the white analytical parabola, adjust `τ`, and answer the concept check.",
       presetPatch: {
@@ -772,7 +814,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         options: [
           "$w_{5..8} = 1/36$ and $\\nu = \\frac{1}{3}(\\tau - 0.5)$",
           "$w_{5..8} = 1/18$ and $\\nu = \\frac{1}{2}(\\tau - 0.5)$",
-          "$w_{5..8} = 1/9$ and $\\nu = \\tau / 3$"
+          "$w_{5..8} = 1/9$ and $\\nu = \\tau / 3$",
+          "$w_{5..8} = 1/4$ and $\\nu = 0.5 - \\tau$"
         ],
         correctIndex: 0,
         hint: "Check the weight readout in the bottom stencil panel: w₀ = 4/9, axial w₁₋₄ = 1/9, and all 9 weights must sum to 1.",
@@ -780,7 +823,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           "D2Q9 weights sum to $4/9 + 4(1/9) + 4(1/36) = 1$, giving $c_s^2 = 1/3$ and Chapman-Enskog viscosity $\\nu = c_s^2(\\tau - 0.5) = \\frac{1}{3}(\\tau - 0.5)$."
       },
       whyExplanation:
-        "Reversing incoming particle populations along solid links places the effective zero-velocity wall exactly halfway between solid and fluid lattice nodes. As the channel equilibrates, the orange LBM speed markers land squarely on the white analytical parabola. Validating discrete wall rules against exact Poiseuille flow guarantees no hidden slip corrupts shear predictions.",
+        "Reversing incoming particle populations along solid links puts the effective zero-speed wall exactly halfway between solid and fluid nodes, achieving second-order accuracy on straight channels. Landing squarely on the analytical Poiseuille parabola confirms the lattice collision and wall rules contain zero hidden slip.",
       takeaway:
         "Halfway bounce-back places the no-slip wall midway between lattice nodes, reproducing the exact analytical Poiseuille parabola.",
       formalization: {
@@ -795,8 +838,30 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     {
       id: "xlb-vram-yplus",
       title: "The 3D Uniform-Grid VRAM & y+ Trap",
+      bridgePages: [
+        {
+          id: "bridge-lbm-to-vram",
+          kicker: "Concept Bridge",
+          title: "Why Uniform 3D Cubes Hit a 24 GB GPU Wall Near Wings",
+          body: "Steps 2 and 3 showed how fast and exact uniform LBM is on simple 2D channels. Now ask what happens in 3D external flight aerodynamics around a full wing. A 3D D3Q19 lattice stores 19 populations (~184 bytes) per cube of width Δx. Because cubes cannot flatten thin only normal to the wall, halving Δx multiplies cell count and VRAM by 2³ = 8×. Shrink Voxel Δx toward the thin near-wall layer (y⁺ = (Δx/2)u_τ/ν) to compare the overflowing red bar against green stretched FVM (4.5M cells, y⁺ ≤ 1 in ~1.1 GB).",
+          callout: "The dashed red line marks a 24 GB GPU ceiling: uniform 3D LBM runs out of memory long before reaching y⁺ = 1.",
+          presetPatch: {
+            mode: "vram_trap",
+            lbmChannel: "cylinder",
+            tau: 0.62,
+            uInlet: 0.095,
+            voxelMm: 4.5,
+            reynoldsExp: 6.7
+          },
+          visibleLayers: ["vram_grid", "vram_meter"],
+          focusHandles: [],
+          hudIndices: [0, 1, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Uniform LBM excels on GPUs, so why does it struggle on full 3D aircraft wings? Because square voxels cannot stretch thin only near walls, halving voxel size Δx multiplies 3D memory by eight, slamming past 24 GB VRAM long before resolving y⁺ ≤ 1. Shrink Voxel Δx toward the wall to compare the overflowing red bar against compact green stretched FVM.",
+        "Drag Voxel Δx downward toward the solid wall (≤ 2.5 mm) to try capturing the boundary layer with uniform 3D cubes. Watch the red D3Q19 VRAM bar smash straight past the 24 GB dashed limit while y⁺ still sits far above the viscous sublayer.",
       tryPrompt:
         "Drag **Voxel Δx** down toward the wall (≤ 2.5 mm) to try resolving the boundary layer and watch VRAM explode past 24 GB!",
       presetPatch: {
@@ -825,7 +890,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       },
       whyExplanation:
-        "Uniform 3D Cartesian voxels cannot stretch thin normal to a wing wall while staying wide along the surface, so halving voxel size multiplies 3D cell count and GPU memory by eight. Trying to resolve thin aircraft boundary layers inside a 24 GB GPU immediately blows past memory limits, trapping uniform grids at coarse y+ values. That cubic memory wall explains why production aerodynamics solvers pair stretched body-fitted grids or adaptive octrees with wall models.",
+        "Uniform 3D Cartesian voxels cannot stretch thin normal to a wing while staying wide along the surface, so halving Δx multiplies cell count and GPU VRAM by eight. On a 24 GB GPU, uniform D3Q19 LBM hits OOM while y⁺ still sits in the hundreds, motivating stretched body-fitted FVM or octree refinement + wall models.",
       takeaway:
         "Cubic uniform-grid scaling traps 24 GB 3D LBM at y⁺ > 300, whereas stretched body-fitted FVM resolves y⁺ ≤ 1 in ~1.1 GB.",
       formalization: {
@@ -836,6 +901,103 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           "Halving $\\Delta x$ multiplies 3D uniform VRAM by $8\\times$, whereas anisotropic FVM inflates wall cells only normal to the surface [@kruger2017lbm; @leveque2002].",
         citations: ["kruger2017lbm", "leveque2002"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab16-q1-fvm-conservation",
+      title: "Why Skewed FVM Keeps Exact Global Mass",
+      question:
+        "When internal vertices warp a 4-cell mesh into heavily skewed quadrilaterals, why does FVM global conservation error stay below 10⁻¹³?",
+      options: [
+        "Because FVM ignores all skewed cells whenever angle exceeds 45°",
+        "Because every shared interior face computes one flux value added to one neighbor and subtracted from the other, canceling identically",
+        "Because FVM converts every curved mesh into a 1D uniform line automatically",
+        "Because fluid velocity drops to zero along every skewed edge"
+      ],
+      correctIndex: 1,
+      hint: "Look at the opposing green and orange arrows crossing the shared interior wall between neighboring cells.",
+      explanation:
+        "By Gauss's divergence theorem, summing cell divergences reduces to summing face fluxes. Using a single flux F_f on every shared interior face guarantees F_{L→R} + F_{R→L} = 0 identically regardless of cell distortion, leaving only outer boundary fluxes.",
+      presetPatch: { mode: "fvm_fdm", tau: 0.62, uInlet: 0.095, lbmChannel: "cylinder", voxelMm: 1.8, reynoldsExp: 6.5 },
+      visibleLayers: ["fvm_mesh", "fvm_audit"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab16-q2-lbm-tau",
+      title: "Stability Limit on BGK Relaxation τ",
+      question:
+        "In D2Q9 LBM, kinematic viscosity equals ν = (τ − 0.5) / 3. What happens physically and numerically if relaxation time τ drops to 0.5 or below?",
+      options: [
+        "The fluid automatically switches into supersonic compressible mode",
+        "Halfway bounce-back moves the wall ten cells inside the fluid",
+        "Viscosity ν hits zero or turns negative, causing immediate numerical blowup (anti-friction)",
+        "The 9 lattice weights change from 1/9 and 1/36 to equal 1/9 everywhere"
+      ],
+      correctIndex: 2,
+      hint: "Plug τ = 0.50 and τ = 0.45 into ν = (τ − 0.5) / 3.",
+      explanation:
+        "Chapman-Enskog theory gives ν = c_s²(τ − 0.5) with c_s² = 1/3. Pushing τ ≤ 0.5 produces zero or negative kinematic viscosity, amplifying tiny oscillations exponentially instead of damping them.",
+      presetPatch: { mode: "lbm", lbmChannel: "cylinder", tau: 0.56, uInlet: 0.105, voxelMm: 1.8, reynoldsExp: 6.5 },
+      visibleLayers: ["lbm_field", "lbm_stencil"],
+      hudIndices: [2, 3]
+    },
+    {
+      id: "lab16-q3-bounce-back-location",
+      title: "Effective Wall Position in Halfway Bounce-Back",
+      question:
+        "Where does halfway bounce-back place the zero-velocity (no-slip) wall on a straight D2Q9 Poiseuille channel?",
+      options: [
+        "Directly on top of the outermost fluid node centers",
+        "Three lattice cells inside the solid region",
+        "At the exact centerline of the channel",
+        "Exactly midway (0.5 lattice units) between solid boundary nodes and adjacent fluid nodes"
+      ],
+      correctIndex: 3,
+      hint: "Think about the total round-trip distance a particle travels leaving a fluid node, hitting the wall, and returning in one time step.",
+      explanation:
+        "A particle travels 0.5 cell widths to the wall, bounces back, and travels 0.5 cell widths back to its starting fluid node in 1 tick. That places the effective no-slip boundary at y = 0.5 and y = Ny − 1.5, giving second-order agreement with the analytical parabola.",
+      presetPatch: { mode: "lbm", lbmChannel: "poiseuille", tau: 0.85, uInlet: 0.08, voxelMm: 1.8, reynoldsExp: 6.5 },
+      visibleLayers: ["lbm_field", "lbm_stencil"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab16-q4-3d-vram-scaling",
+      title: "3D Uniform Cubic Grid Scaling",
+      question:
+        "If a 3D uniform D3Q19 LBM grid fills 8 GB of GPU VRAM at voxel size Δx = 2.0 mm, how much VRAM is needed to halve voxel size to Δx = 1.0 mm?",
+      options: [
+        "64 GB (halving Δx in all three axes multiplies cell count by 2³ = 8×)",
+        "16 GB (memory only doubles when Δx is halved)",
+        "32 GB (memory grows like Δx⁻² in 3D)",
+        "8 GB (VRAM stays constant when cell size shrinks)"
+      ],
+      correctIndex: 0,
+      hint: "Count how many 1 mm cubes fit inside one 2 mm cube along x, y, and z.",
+      explanation:
+        "Halving uniform spacing Δx doubles grid points along each of the 3 coordinate axes simultaneously: 2 × 2 × 2 = 8× more voxels and 8× more VRAM (8 GB × 8 = 64 GB), overflowing a 24 GB GPU immediately.",
+      presetPatch: { mode: "vram_trap", tau: 0.62, uInlet: 0.095, lbmChannel: "cylinder", voxelMm: 1.2, reynoldsExp: 6.7 },
+      visibleLayers: ["vram_grid", "vram_meter"],
+      hudIndices: [0, 1, 3]
+    },
+    {
+      id: "lab16-q5-noneq-meaning",
+      title: "What Non-Equilibrium Populations Encode",
+      question:
+        "When you move the f₀..f₈ Probe from quiet freestream air into the swirling cylinder wake, why does ‖f − f^eq‖₂ jump up sharply?",
+      options: [
+        "Because the lattice forgets to enforce conservation of mass in wakes",
+        "Because strong velocity gradients and viscous shear stress inside eddies push populations away from local equilibrium",
+        "Because gravity reverses direction behind the cylinder",
+        "Because rest weight w₀ drops from 4/9 to 0 inside vortices"
+      ],
+      correctIndex: 1,
+      hint: "Recall which physical tensor Chapman-Enskog analysis links to the non-equilibrium part f^neq = f − f^eq.",
+      explanation:
+        "In kinetic theory, equilibrium f^eq encodes local density and bulk velocity, while the non-equilibrium part (f − f^eq) encodes viscous shear stress and strain rate. Strong velocity gradients in the wake drive ‖f − f^eq‖₂ sharply higher.",
+      presetPatch: { mode: "lbm", lbmChannel: "cylinder", tau: 0.58, uInlet: 0.105, voxelMm: 1.8, reynoldsExp: 6.5 },
+      visibleLayers: ["lbm_field", "lbm_stencil"],
+      hudIndices: [0, 2]
     }
   ],
   diveDeeper: [

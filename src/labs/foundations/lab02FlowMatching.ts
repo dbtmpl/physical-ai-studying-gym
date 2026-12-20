@@ -445,9 +445,9 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Why Physical AI Cares",
-      title: "Why Robots and Physics AI Need Choices",
-      body: "When a robot arm or autonomous vehicle faces an obstacle, there are often two equally safe paths: go above it or go below it. Standard AI models trained with simple averaging split the difference and steer straight through the hazard.",
-      callout: "Flow matching splits paths cleanly around obstacles instead of averaging two safe choices into one crash.",
+      title: "Why Robots and Physics AI Must Choose, Not Average",
+      body: "Imagine a self-driving car or robot arm approaching a concrete pillar dead ahead. Going cleanly **above** the pillar (**Mode A**, green ring) is safe, and going cleanly **below** it (**Mode B**, blue ring) is equally safe. A standard neural network trained by minimizing **Mean Squared Error (MSE)** tries to stay close to both answers simultaneously: its best compromise is their exact midpoint, steering straight into the pillar!",
+      callout: "Two equally safe paths around a hazard average into one crash unless the model can sample distinct branches.",
       presetPatch: {
         mode: "flow",
         coupling: "ot",
@@ -457,7 +457,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
         sdeNoise: 0.12,
         obsR: 0.25
       },
-      visibleLayers: [],
+      visibleLayers: ["trajectories", "obstacle", "modes"],
       focusHandles: [],
       hudIndices: [],
       autoPlay: true,
@@ -466,9 +466,9 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     {
       id: "intro-2-visual",
       kicker: "Visual Guide",
-      title: "Reading the Obstacle, Modes, and Flow Field",
-      body: "Particles start inside the gray Prior cloud on the left and follow faint velocity arrows toward the green Mode A or blue Mode B targets on the right. The red hatched disk marks a forbidden obstacle, and red lines warn of collisions.",
-      callout: "Moving beads trace where particles travel over time, while black dots mark the scrubbed time slice.",
+      title: "Reading the Prior Cloud, Target Modes, and Collision Zone",
+      body: "Read this map from left to right as a journey across fake generation time **`τ` from `0` to `1`**. Every trajectory begins as a random starting point inside the gray **Prior cloud** on the left (`τ = 0`, easy Gaussian noise). The faint arrows show the learned **velocity field** pushing particles toward the two valid target distributions on the right (`τ = 1`): green **Mode A** and blue **Mode B**. The red hatched disk is the forbidden **Obstacle**; red path lines mean a particle crashed straight through it.",
+      callout: "Gray prior (`τ = 0`) is random starting noise. Moving beads travel to green Mode A or blue Mode B (`τ = 1`).",
       presetPatch: {
         mode: "mse",
         coupling: "ot",
@@ -478,18 +478,39 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
         sdeNoise: 0.12,
         obsR: 0.25
       },
-      visibleLayers: ["field"],
+      visibleLayers: ["trajectories", "obstacle", "modes", "field"],
       focusHandles: [],
       hudIndices: [1],
       autoPlay: true,
       camera: { scale: 1.22, nx: 0.48, ny: 0.50 }
     },
     {
-      id: "intro-3-drifting",
+      id: "intro-3-nfe-budget",
+      kicker: "Solver Latency",
+      title: "Curved Denoising vs. Straight Optimal Transport",
+      body: "Generative models solve an **ordinary or stochastic differential equation** step by step to carry noise (`τ = 0`) to valid physical data (`τ = 1`). Every time the computer calls the neural network along that trip counts as one **NFE (Number of Function Evaluations)**. Older curved diffusion paths need many small steps (`NFE = 20–50`), whereas straightening the paths with **Optimal Transport (OT) Flow Matching** cuts wasted backtracking so fewer steps suffice.",
+      callout: "Lower NFE means faster decisions, provided trajectories stay straight enough to avoid overshooting modes.",
+      presetPatch: {
+        mode: "sde",
+        coupling: "ot",
+        tau: 0.72,
+        nfe: 4,
+        modeSigma: 0.12,
+        sdeNoise: 0.16,
+        obsR: 0.25
+      },
+      visibleLayers: ["trajectories", "obstacle", "modes", "field"],
+      focusHandles: [],
+      hudIndices: [0, 3],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-4-drifting",
       kicker: "Frontier Solver",
-      title: "Real-Time Decisions in a Single Jump",
-      body: "A high-rate robot policy running at 100 Hz cannot always afford a dozen solver steps per move. Modern 1-step Drifting policies jump from noise to valid actions in one evaluation while keeping samples spread across each target zone.",
-      callout: "Green trajectories show 1-step Drifting landing cleanly in both modes without memorizing single points.",
+      title: "Real-Time Control in a Single Evaluation (NFE = 1)",
+      body: "A high-rate robot policy balancing at 50–100 Hz has only 10–20 milliseconds per move, leaving little room for dozens of sequential network calls. **1-Step Drifting** balances two forces during training: attraction pulling samples toward real data modes and repulsion pushing peer samples apart. That lets a policy jump cleanly from noise to a diverse valid choice in **one single step (`NFE = 1`)**.",
+      callout: "Green trajectories show 1-step Drifting covering both safe modes cleanly without memorizing one rigid point.",
       presetPatch: {
         mode: "meanflow",
         coupling: "ot",
@@ -499,7 +520,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
         sdeNoise: 0.12,
         obsR: 0.25
       },
-      visibleLayers: ["field", "synthesis"],
+      visibleLayers: ["trajectories", "obstacle", "modes", "field", "synthesis"],
       focusHandles: [],
       hudIndices: [2, 3],
       autoPlay: true,
@@ -667,7 +688,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
         options: [
           "The conditional expectation y = 0, colliding directly with the obstacle",
           "Whichever mode appeared last in the training mini-batch",
-          "A stochastic bifurcation splitting 50/50 around the obstacle"
+          "A stochastic bifurcation splitting 50/50 around the obstacle",
+          "An exact copy of the closest obstacle edge point"
         ],
         correctIndex: 0,
         hint: "Minimizing average squared distance to +y and -y places the prediction halfway between both modes.",
@@ -734,7 +756,31 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     {
       id: "cfm-ot",
       title: "Conditional Flow Matching & Mini-Batch OT",
-      body: "Step 2's curved diffusion needed many small steps to settle cleanly, so Flow Matching learns a straighter deterministic velocity field instead. Pairing Prior noise and target data via optimal transport (OT) matches nearby points across a mini-batch rather than pairing randomly. Right now, random Independent pairing creates crossing blue paths that crash in the middle.",
+      bridgePages: [
+        {
+          id: "bridge-ot-pairing",
+          kicker: "Concept Bridge",
+          title: "Why Random Pairing Crosses Paths (and Optimal Transport Fixes It)",
+          body: "In Step 2, **Score SDE** followed curved noisy trajectories that required many neural network evaluations (NFEs). **Conditional Flow Matching (CFM)** simplifies training by learning straight-line velocities from noise `x₀` to data `x₁`, yet pairing them randomly causes a hidden problem: top noise points often get matched to bottom target modes and vice versa, creating giant **X-shaped crossings**. Right where those arrows cross in the center, opposite training targets average to zero (just like Step 1's MSE!). **Mini-batch Optimal Transport (OT)** matches each noise point to the *nearest* available target point instead, eliminating crossings so paths stay straight and fast to integrate.",
+          callout: "Random pairing creates crossing X-paths that cancel out in the middle; OT matching pairs nearby points to straighten the flow.",
+          presetPatch: {
+            mode: "flow",
+            coupling: "independent",
+            tau: 0.55,
+            nfe: 12,
+            modeSigma: 0.12,
+            sdeNoise: 0.12,
+            obsR: 0.25
+          },
+          visibleLayers: ["trajectories", "obstacle", "modes", "field"],
+          canvasStage: "cfm-ot",
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Now test **Step 2 vs. Step 3** directly on this canvas. Right now **Independent** batch coupling matches prior noise points to random target modes, creating crossing blue paths that collide in the middle. Switch **Batch Coupling** to **OT Mini-Batch** (2-Wasserstein assignment) to untangle the crossings, then scrub **Time `τ` ≥ 0.70** to watch particles glide cleanly around the obstacle into Mode A and Mode B.",
       tryPrompt: "Switch Batch Coupling from Independent to OT Mini-Batch, then scrub τ ≥ 0.70.",
       presetPatch: {
         mode: "flow",
@@ -820,6 +866,148 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
         note: "With $\\rho_\\sigma = \\tanh(\\sigma^{-2})$, equilibrium drifting [@drifting2026] scales effective kernel batch size cleanly while enforcing physical constraints [@pbfm2026].",
         citations: ["drifting2026", "pbfm2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "quiz-02-mse-geometry",
+      title: "Geometry of Squared-Error Collapse",
+      question:
+        "Why does moving the target rings farther apart (`+y` and `-y`) never fix an MSE-trained policy facing a centered obstacle?",
+      options: [
+        "MSE minimizes distance to Mode A only and ignores Mode B completely",
+        "The average `(μ_A + μ_B) / 2` still sits exactly on the centerline `y = 0`, straight inside the obstacle",
+        "MSE introduces random Langevin kicks that push every trajectory sideways",
+        "Increasing target distance automatically lowers the obstacle radius"
+      ],
+      correctIndex: 1,
+      hint: "Compute the midpoint of `(+1.0)` and `(-1.0)`, then try `(+2.0)` and `(-2.0)`.",
+      explanation:
+        "By symmetry, the conditional expectation `E[x₁ | x₀]` stays at `y = 0` no matter how far apart the two safe modes sit, driving every sample directly through the invalid middle region.",
+      presetPatch: {
+        mode: "mse",
+        coupling: "ot",
+        tau: 0.75,
+        nfe: 8,
+        modeSigma: 0.12,
+        sdeNoise: 0.12,
+        obsR: 0.25
+      },
+      visibleLayers: ["trajectories", "obstacle", "modes"],
+      hudIndices: [0, 1],
+      autoPlay: false
+    },
+    {
+      id: "quiz-02-score-sde-nfe",
+      title: "Discretization Error in Score SDEs",
+      question:
+        "What happens when you run a curved **Score SDE** reverse process with only `NFE = 3` neural network evaluations?",
+      options: [
+        "Curvature and random noise kicks cause large discrete steps to overshoot the target rings, raising endpoint error",
+        "The solver automatically turns into a deterministic exact Green's function",
+        "Each step executes 10 times slower than `NFE = 24`",
+        "Particles collapse strictly into Mode A and abandon Mode B"
+      ],
+      correctIndex: 0,
+      hint: "Imagine tracing a sharp hairpin road using only 3 long straight line segments.",
+      explanation:
+        "Large Euler-Maruyama steps cannot track curved reverse diffusion streamlines or dampen stochastic noise kicks, causing particles to overshoot target modes. Raising `NFE` shrinks each step and reduces endpoint error.",
+      presetPatch: {
+        mode: "sde",
+        coupling: "ot",
+        tau: 0.8,
+        nfe: 3,
+        modeSigma: 0.12,
+        sdeNoise: 0.18,
+        obsR: 0.25
+      },
+      visibleLayers: ["trajectories", "obstacle", "modes", "field"],
+      hudIndices: [0, 3, 4],
+      autoPlay: false
+    },
+    {
+      id: "quiz-02-ot-coupling",
+      title: "Why Mini-Batch OT Straightens Flows",
+      question:
+        "In **Conditional Flow Matching**, what specific problem does **Mini-Batch Optimal Transport (OT)** solve compared to random **Independent** pairing?",
+      options: [
+        "It adds extra Gaussian noise `sdeNoise` at every step to escape local minima",
+        "It deletes Mode B so the policy only ever learns one path",
+        "It pairs nearby noise and target samples to eliminate crossing paths whose opposing velocities average together",
+        "It forces every sample to use `NFE = 100` for stability"
+      ],
+      correctIndex: 2,
+      hint: "Picture two arrows crossing in an X right in front of the obstacle: what is the average velocity vector at the intersection?",
+      explanation:
+        "Random pairing matches top noise points with bottom targets and vice versa. Where those training paths cross, the learned velocity field averages opposite directions into the hazard. OT coupling removes crossings and straightens trajectories.",
+      presetPatch: {
+        mode: "flow",
+        coupling: "ot",
+        tau: 0.72,
+        nfe: 12,
+        modeSigma: 0.12,
+        sdeNoise: 0.12,
+        obsR: 0.25
+      },
+      visibleLayers: ["trajectories", "obstacle", "modes", "field"],
+      hudIndices: [0, 1, 4],
+      autoPlay: false
+    },
+    {
+      id: "quiz-02-drifting-repulsion",
+      title: "Attraction vs. Repulsion in 1-Step Drifting",
+      question:
+        "In **1-Step Gaussian-Parzen Drifting**, what role does the negative **peer repulsion** term play alongside attraction toward training data?",
+      options: [
+        "It pushes all samples onto the single nearest training point to minimize MSE",
+        "It halts inference until a separate critic network finishes training",
+        "It forces trajectories to pass through the center of the obstacle",
+        "It prevents generated samples from collapsing onto one point, preserving continuous spread across both modes"
+      ],
+      correctIndex: 3,
+      hint: "Compare what happens when particles only attract to data centers versus balancing attraction with pushing peers apart.",
+      explanation:
+        "Equilibrium drifting balances data attraction (`w⁺`) against peer repulsion (`w⁻`). When generated samples match the target distribution, attraction and repulsion cancel cleanly, keeping continuous diversity (`σ_intra`) in a single step.",
+      presetPatch: {
+        mode: "meanflow",
+        coupling: "ot",
+        tau: 0.85,
+        nfe: 1,
+        modeSigma: 0.16,
+        sdeNoise: 0.12,
+        obsR: 0.25
+      },
+      visibleLayers: ["trajectories", "obstacle", "modes", "synthesis"],
+      hudIndices: [2, 3],
+      autoPlay: false
+    },
+    {
+      id: "quiz-02-robotics-latency",
+      title: "Choosing a Solver for Real-Time Control",
+      question:
+        "A robot policy must output multimodal obstacle-avoiding action chunks at 50-100 Hz on embedded hardware. Which ranking orders solvers from most problematic to best suited for fast multimodal control?",
+      options: [
+        "MSE (collides in middle) -> high-NFE Score SDE (slow) -> OT Flow / 1-Step Drifting (fast & multimodal)",
+        "1-Step Drifting -> OT Flow -> MSE (best for obstacles)",
+        "High-NFE Score SDE -> MSE (fastest & safe) -> OT Flow",
+        "All four methods produce identical paths and identical runtime latency"
+      ],
+      correctIndex: 0,
+      hint: "Consider both requirements together: (1) avoiding obstacle collisions on bimodal choices, and (2) minimizing neural network calls per control tick.",
+      explanation:
+        "MSE fails on multimodality by averaging into the obstacle. Score SDEs avoid collisions but burn high NFE on curved paths. OT Flow Matching cuts steps dramatically, and 1-Step Drifting reaches `NFE = 1` for tight real-time budgets.",
+      presetPatch: {
+        mode: "flow",
+        coupling: "ot",
+        tau: 0.82,
+        nfe: 12,
+        modeSigma: 0.14,
+        sdeNoise: 0.12,
+        obsR: 0.25
+      },
+      visibleLayers: ["trajectories", "obstacle", "modes", "field"],
+      hudIndices: [0, 2, 4],
+      autoPlay: false
     }
   ],
   diveDeeper: [

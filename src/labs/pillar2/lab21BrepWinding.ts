@@ -464,11 +464,11 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-nurbs",
       kicker: "Computational Geometry",
-      title: "How Engineering Kernels Define Exact Solid Shapes",
-      body: "Every aerospace bracket, turbine blade, or robot link starts as exact parametric spline curves rather than a rough triangle mesh. Before finite-element meshing or collision checks can run, CAD kernels must keep those curves smooth and verify which regions are solid versus empty space.",
-      callout: "Exact spline curves define smooth parts, while topological rules keep inside separated from outside.",
+      title: "Exact Solid Geometry With Rational NURBS Curves",
+      body: "Aerospace wings, turbine blades, and machined brackets start as exact smooth spline curves rather than jagged triangle meshes. Non-Uniform Rational B-Splines (NURBS) blend control points P₀..P₅ using positive weights wᵢ: raising weight wᵢ pulls the curve C(u) tightly toward corner Pᵢ (forming sharp fillets or exact circles) while guaranteeing it never leaves the dashed control polygon's convex hull. The purple diamond marks curve position at parameter u ∈ [0, 1].",
+      callout: "Exact rational weights let designers sculpt both gentle curves and tight circular arcs from just six control points.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -477,18 +477,38 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         selectedWeight: 2.2,
         uEval: 0.48
       },
-      visibleLayers: [],
+      visibleLayers: ["nurbs"],
       focusHandles: [],
-      hudIndices: [],
+      hudIndices: [3],
       autoPlay: false,
       camera: { scale: 1.15, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-2-guide",
-      kicker: "Visual Guide",
-      title: "Reading the Blue Winding Field and Boundary Loop",
-      body: "The dashed polygon frames the control points that sculpt the dark boundary curve, while the purple diamond marks a single point along that curve. Turning on the blue shading reveals the winding number field, which stays near 1 inside the solid and fades to 0 outside.",
-      callout: "Blue shading marks points confidently inside the part, bounded by the dashed 0.5 contour.",
+      id: "intro-2-brep",
+      kicker: "CAD Topology",
+      title: "Stitching Curves Into Solids With B-Rep Trees",
+      body: "How does a CAD kernel like OpenCASCADE know which curves bound which solid faces? A Boundary Representation (B-Rep) keeps exact parametric geometry separate from an explicit 7-tier topological tree: Solid → Shell → Face → Loop → Coedge → Edge → Vertex. Oriented Coedge pointers track which neighboring faces share each seam so meshes stay watertight without gaps.",
+      callout: "Toggle below the curve to compare explicit B-Rep trees (BrepGen) with sketch-extrude command sequences (DeepCAD).",
+      presetPatch: {
+        fieldMode: "winding",
+        openGap: false,
+        flipNormal: false,
+        selectedCtrl: 2,
+        selectedWeight: 2.2,
+        uEval: 0.48
+      },
+      visibleLayers: ["nurbs", "tree"],
+      focusHandles: [],
+      hudIndices: [0, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-winding",
+      kicker: "Occupancy Queries",
+      title: "Reading the Generalized Winding Number Field w(q)",
+      body: "Before meshing a solid part for fluid or stress simulation, software must ask whether every query point q sits inside or outside. The Generalized Winding Number (GWN) sums the signed angle swept by every oriented boundary edge around q divided by 2π. On any clean closed loop, w(q) equals 1.00 everywhere inside (blue shading) and 0.00 everywhere outside, separated cleanly by the dashed 0.5 contour.",
+      callout: "Blue shading marks w(q) ≥ 0.5 (inside solid); white outside has w(q) near 0.0.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -497,18 +517,18 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         selectedWeight: 3.4,
         uEval: 0.48
       },
-      visibleLayers: ["field"],
+      visibleLayers: ["nurbs", "field"],
       focusHandles: [],
       hudIndices: [0],
       autoPlay: false,
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-dirty-cad",
-      kicker: "Visual Guide",
-      title: "Why Broken Seams Fool Naive Ray-Casting",
-      body: "Real CAD imports often arrive with missing seam edges or flipped surface arrows. A naive ray shot from the orange probe leaks straight through the red open gap and paints an entire outside band as wrong, whereas a winding field heals smoothly across small cracks.",
-      callout: "Red bands expose where simple ray-casting fails across a missing CAD edge.",
+      id: "intro-4-dirty-cad",
+      kicker: "Dirty CAD Defects",
+      title: "Why Gaps and Flipped Normals Fool Naive Tests",
+      body: "Real industrial CAD imports frequently arrive with missing seam edges (open gaps) or backward surface normals (n → −n). Naive ray-casting counts crossings along one line, so a single missing edge leaks an entire red outside band straight across the solid. Closest-normal SDF checks dot products against the nearest face normal, turning its Voronoi cell orange whenever a normal flips. GWN heals smoothly across cracks and ignores normal metadata.",
+      callout: "Red leak bands expose ray-cast parity failure through a missing edge; GWN keeps inside/outside coherent.",
       presetPatch: {
         fieldMode: "raycast",
         openGap: true,
@@ -517,18 +537,18 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         selectedWeight: 2.2,
         uEval: 0.48
       },
-      visibleLayers: ["field", "query"],
+      visibleLayers: ["nurbs", "field", "query"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
-      camera: { scale: 1.18, nx: 0.58, ny: 0.48 }
+      camera: { scale: 1.16, nx: 0.56, ny: 0.48 }
     }
   ],
   steps: [
     {
       id: "nurbs-weights",
       title: "Rational NURBS Control Polygon & Weights",
-      body: "We begin our CAD geometry arc with how boundary curves are sculpted before exploring topology and broken seams. NURBS are smooth splines whose rational weights pull the curve toward a corner while keeping it inside the dashed control polygon. Watch the dark loop and purple diamond $C(u)$ respond as you raise $P_2$'s weight.",
+      body: "Start with how CAD kernels draw exact smooth curves before stitching solids. A rational NURBS curve C(u) blends control points P₀..P₅ with basis weights N_{i,p}(u) and user weights wᵢ. Raising wᵢ pulls the dark curve tightly toward corner Pᵢ without ever escaping the dashed control polygon's convex hull (because all normalized weights stay positive and sum to 1). Raise NURBS Weight wᵢ ≥ 3.8 (or drag P₂) to see local attraction.",
       tryPrompt:
         "Raise NURBS Weight wᵢ to ≥ 3.8 (or drag P₂ on the canvas) to pull the spline tight inside the control polygon.",
       presetPatch: {
@@ -558,7 +578,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Higher rational weights attract the spline locally toward Pᵢ without ever escaping the convex hull."
       },
       whyExplanation:
-        "Increasing the weight on a single control point pulls the rational spline sharply toward that corner without dragging distant parts of the loop out of place. Because every blending weight stays positive and normalized, the curve can never escape its control polygon's convex hull. CAD kernels rely on this local, predictable control to fit tight fillets and aerodynamic profiles cleanly.",
+        "Raising weight wᵢ on a single control point pulls the spline cleanly toward that corner without distorting distant arcs. Because normalized rational basis weights stay non-negative and sum to 1, the curve can never leave the convex hull of its control polygon.",
       takeaway:
         "Rational weights locally pull a NURBS curve toward a control point while remaining bounded inside the convex hull.",
       formalization: {
@@ -572,7 +592,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "brep-hierarchy",
       title: "B-Rep Topology Tree: DeepCAD vs BrepGen",
-      body: "Now that we see how NURBS shape single curves, the next step is stitching them into watertight solids. A Boundary Representation (B-Rep) is a topological tree that binds faces, loops, and shared edges together. Below the curve, inspect the seven-tier tree and toggle between DeepCAD sequences [@wu2021deepcad] and BrepGen diffusion [@xu2024brepgen].",
+      body: "Step 1 shaped one curve; next stitch curves into watertight 3D solids. Boundary Representation (B-Rep) keeps exact NURBS geometry underneath a 7-tier topological hierarchy: Solid → Shell → Face → Loop → Coedge → Edge → Vertex. Oriented Coedge pointers store which neighbor faces share each seam. Below the curve, toggle between BrepGen's diffused tree [@xu2024brepgen] and DeepCAD's sketch-extrude sequence [@wu2021deepcad] (or sweep parameter u ≥ 0.72).",
       tryPrompt:
         "Click the tree toggle pill below the canvas to switch between BrepGen and DeepCAD (or sweep u ≥ 0.72 along the curve).",
       presetPatch: {
@@ -599,7 +619,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "B-Rep kernels preserve exact watertight adjacency by pairing NURBS surfaces with explicit topological Coedges."
       },
       whyExplanation:
-        "Switching between the BrepGen tree and the DeepCAD command sequence highlights why topology matters as much as raw curve math. Storing explicit faces, loops, and shared edges guarantees that neighboring surfaces meet cleanly along exact seams. Without that hierarchy, neural CAD generators easily emit disconnected patches that fail downstream manufacturing and simulation.",
+        "Comparing BrepGen's face-edge tree with DeepCAD's command tokens shows why explicit topology matters: storing oriented Coedge adjacency guarantees neighboring trimmed faces meet watertight along seams instead of leaving tiny numerical cracks.",
       takeaway:
         "B-Rep kernels separate exact NURBS geometry from explicit Face-Edge-Vertex topology, which modern BrepGen models diffuse directly.",
       formalization: {
@@ -613,7 +633,29 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "dirty-cad-gwn",
       title: "Open Edge Gap: Ray-Cast Leak vs GWN",
-      body: "When B-Rep topology breaks during file export, missing seams leave parts non-watertight. Ray-casting counts boundary crossings along a line, so a ray escaping the red open gap flips an entire band to false-outside. Switch to the Generalized Winding Number, which sums signed edge angles to heal the blue interior field.",
+      bridgePages: [
+        {
+          id: "bridge-brep-to-gwn",
+          kicker: "Concept Bridge",
+          title: "Testing Inside vs Outside When Real CAD Has Cracks",
+          body: "Step 2 assumed an ideal watertight B-Rep loop. In practice, exported industrial CAD frequently drops a seam edge (the red open gap on the right flank). Naive ray-casting shoots one horizontal ray from query point q and counts wall crossings (odd = IN, even = OUT): one ray slipping out the crack paints an entire red false-outside band! Generalized Winding Number w(q) sums the signed angle swept by every oriented edge around q divided by 2π, smoothly remaining near 1 inside even across small gaps.",
+          callout: "Watch the red parity leak disappear the instant you switch Occupancy Query Field to Winding w(q).",
+          presetPatch: {
+            fieldMode: "raycast",
+            openGap: true,
+            flipNormal: false,
+            selectedCtrl: 2,
+            selectedWeight: 2.2,
+            uEval: 0.48
+          },
+          visibleLayers: ["nurbs", "field", "query"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.14, nx: 0.56, ny: 0.48 }
+        }
+      ],
+      body: "Notice the horizontal ray escaping the red open gap on the right flank, creating a wide red leak band across the solid interior. Switch Occupancy Query Field from Naive Ray / Normal to Winding w(q) and drag probe q across from the gap to verify GWN stays smoothly above 0.5.",
       tryPrompt:
         "Switch Occupancy Query Field from Naive Ray / Normal to Winding w(q) and drag probe q across from the red gap.",
       presetPatch: {
@@ -642,7 +684,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Because GWN is harmonic away from the boundary, small seam cracks cause only local perturbation instead of global parity failure."
       },
       whyExplanation:
-        "Switching to the winding number field immediately heals the red leak band caused by the missing edge on the right flank. Unlike ray-casting, which flips inside-out whenever a single ray slips through a crack, the winding number sums signed angles over all remaining edges so a tiny gap only causes a tiny local dip. This makes winding fields an essential pre-filter before meshing noisy or incomplete engineering CAD files.",
+        "Switching to the Generalized Winding Number healed the red leak band immediately. A small missing edge of angular span ε shifts w(q) by only ε / (2π), keeping interior points cleanly above 0.5 while ray-casting flips parity globally.",
       takeaway:
         "Generalized Winding Numbers degrade gracefully across non-watertight gaps where ray-cast parity catastrophically leaks.",
       formalization: {
@@ -656,7 +698,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "raycast-anatomy",
       title: "Flipped Normal Voronoi Half-Plane Trap",
-      body: "Beyond open gaps, dirty CAD files also fail when a stored face normal points backward. A closest-normal test decides inside from the nearest edge's normal, so flipping $n \\to -n$ inverts that edge's entire Voronoi region. Spot the red top edge and orange error wedge on the canvas. Drag probe $q$ inside to see winding numbers stay immune.",
+      body: "Step 3 exposed missing seam gaps. Another common dirty-CAD defect flips one stored surface normal backward (n → −n, red top segment). Closest-normal SDF tests the dot product (q − p*) · n with the nearest segment p* (the region closest to each segment is its Voronoi cell). Flipping one normal reverses that entire orange Voronoi wedge to false-outside! Drag probe q inside the orange wedge to see GWN remain exact, then answer the check.",
       tryPrompt:
         "Drag probe q into the orange Voronoi wedge under the top n → -n face, then answer the Concept Check.",
       presetPatch: {
@@ -680,7 +722,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         options: [
           "Every query point in that segment's Voronoi cell projects onto the flipped normal and reverses its signed dot product.",
           "Flipping a normal removes the segment from the boundary loop.",
-          "Winding numbers use nearest-neighbor normals instead of edge endpoints."
+          "Winding numbers use nearest-neighbor normals instead of edge endpoints.",
+          "Flipping one normal changes all control weights wᵢ to zero."
         ],
         correctIndex: 0,
         hint: "Follow the dashed leader from q to its closest boundary segment: when that segment carries n → -n, what happens to (q − p*) · n?",
@@ -688,7 +731,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Closest-normal occupancy tests the dot product with the nearest segment's normal, so an inverted normal corrupts its entire Voronoi cell while GWN relies only on edge orientation."
       },
       whyExplanation:
-        "Placing the probe inside the orange wedge proves that a single backward surface normal reverses the closest-point sign test across an entire region inside the part. Generalized winding numbers depend only on the oriented edge endpoints, never on stored face-normal metadata, so an inverted normal cannot corrupt inside-outside classification. Catching these orientation traps before meshing prevents fluid or structural solvers from treating solid metal as empty air.",
+        "Dragging probe q into the orange wedge confirmed that one inverted face normal flips the sign test across its entire Voronoi cell. Because Generalized Winding Numbers compute signed angles purely from oriented edge endpoints (p₀, p₁), corrupted normal metadata cannot fool them.",
       takeaway:
         "Inverted face normals corrupt closest-normal SDF tests across their Voronoi cells, whereas generalized winding numbers stay invariant.",
       formalization: {
@@ -698,6 +741,103 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         note: "Fast multipole winding numbers evaluate oriented edge endpoints $(p_0, p_1)$ directly, bypassing corrupted normal metadata before PDE meshing [@jacobson2013; @barill2018].",
         citations: ["jacobson2013", "barill2018"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab21-q1-nurbs-hull",
+      title: "Convex Hull Property of Rational NURBS",
+      question:
+        "If you raise NURBS weight w₂ on control point P₂ from 1.0 up to 5.0, how does curve C(u) behave?",
+      options: [
+        "It shoots outside the dashed control polygon to infinity",
+        "It pulls tightly closer to P₂ while always staying inside the control polygon's convex hull",
+        "It becomes completely flat and ignores P₂",
+        "It breaks open the closed B-Rep boundary loop"
+      ],
+      correctIndex: 1,
+      hint: "All rational weights remain non-negative and normalize so their sum equals 1.",
+      explanation:
+        "Since every basis weight wᵢ N_{i,p}(u) / Σ wⱼ N_{j,p}(u) is non-negative and sums to 1, C(u) is always a convex combination of control points Pᵢ, pulling locally closer to P₂ as w₂ grows while never escaping the convex hull.",
+      presetPatch: { fieldMode: "winding", openGap: false, flipNormal: false, selectedCtrl: 2, selectedWeight: 4.5, uEval: 0.48 },
+      visibleLayers: ["nurbs"],
+      hudIndices: [3]
+    },
+    {
+      id: "lab21-q2-brep-coedge",
+      title: "Purpose of Coedges in B-Rep Topology",
+      question:
+        "In OpenCASCADE's Solid → Shell → Face → Loop → Coedge → Edge → Vertex hierarchy, why do kernels store explicit Coedges?",
+      options: [
+        "To lower polygon display resolution on mobile phones",
+        "To replace NURBS control points with uniform voxels",
+        "To record exact oriented face-to-edge adjacency so neighboring trimmed surfaces stitch together watertight without gaps",
+        "To automatically compute supersonic shock angles"
+      ],
+      correctIndex: 2,
+      hint: "Two neighboring faces share the same geometric edge yet walk it in opposite loop orientations.",
+      explanation:
+        "Each geometric edge belongs to two adjacent face loops traversed in opposite directions. Explicit Coedge pointers bind those oriented traversals together so meshing and CAD kernels maintain exact watertight topology.",
+      presetPatch: { fieldMode: "winding", openGap: false, flipNormal: false, selectedCtrl: 2, selectedWeight: 2.2, uEval: 0.48 },
+      visibleLayers: ["nurbs", "tree"],
+      hudIndices: [0]
+    },
+    {
+      id: "lab21-q3-gwn-crack",
+      title: "How Much a Small Gap Shifts Winding w(q)",
+      question:
+        "On a closed loop, an interior point q has winding number w(q) = 1.00. Suppose export drops a tiny edge subtending 0.2 radians (~11°) as seen from q. Roughly what happens to w(q)?",
+      options: [
+        "It drops immediately to 0.00 everywhere inside the solid",
+        "It explodes to +∞ inside the gap",
+        "It flips negative to −1.00 across the whole interior",
+        "It dips smoothly by only 0.2 / (2π) ≈ 0.032 to ~0.97, staying clearly inside (≥ 0.5)"
+      ],
+      correctIndex: 3,
+      hint: "Recall w(q) sums signed edge angles divided by 2π (≈ 6.28 rad).",
+      explanation:
+        "Because each oriented edge contributes Δθⱼ / (2π), omitting a crack of angular width 0.2 rad subtracts only 0.2 / (2π) ≈ 0.032, leaving w(q) ≈ 0.97. By contrast, a ray slipping through that crack flips ray-cast parity catastrophically from IN to OUT.",
+      presetPatch: { fieldMode: "winding", openGap: true, flipNormal: false, selectedCtrl: 2, selectedWeight: 2.2, uEval: 0.48 },
+      visibleLayers: ["nurbs", "field", "query"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab21-q4-raycast-failure",
+      title: "Why Ray-Cast Parity Breaks on Leaky CAD",
+      question:
+        "Why does naive ray-casting misclassify a wide red horizontal band of points inside the part when one edge is deleted on the right flank?",
+      options: [
+        "Every point whose horizontal ray escapes through the missing edge counts one fewer wall crossing, flipping odd (IN) parity to even (OUT)",
+        "Ray-casting ignores all vertical boundary edges by default",
+        "Deleting one edge automatically flips the orientation of every other edge",
+        "Ray-casting requires all NURBS weights wᵢ to equal 1.0"
+      ],
+      correctIndex: 0,
+      hint: "Trace a horizontal ray from probe q rightward straight out through the red open gap.",
+      explanation:
+        "Even-odd ray parity assumes the boundary loop is strictly closed. Any interior point lined up with an open crack loses 1 crossing along that ray, turning odd IN into even OUT across the whole shadow band.",
+      presetPatch: { fieldMode: "raycast", openGap: true, flipNormal: false, selectedCtrl: 2, selectedWeight: 2.2, uEval: 0.48 },
+      visibleLayers: ["nurbs", "field", "query"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab21-q5-deepcad-vs-brepgen",
+      title: "DeepCAD Sequences vs BrepGen Trees",
+      question:
+        "Why can BrepGen represent free-form aerodynamic blends more directly than DeepCAD's sketch-extrude command grammar?",
+      options: [
+        "Because DeepCAD uses only 2D winding numbers with zero edges",
+        "Because BrepGen diffuses the structured B-Rep tree of NURBS faces, trimmed edges, and shared vertices directly instead of limiting parts to fixed prismatic sketch-extrude tokens",
+        "Because BrepGen eliminates all face-edge topology completely",
+        "Because DeepCAD only outputs unordered point clouds"
+      ],
+      correctIndex: 1,
+      hint: "Compare what primitives a fixed sketch-and-extrude vocabulary handles versus diffusing general NURBS surfaces.",
+      explanation:
+        "Command grammars like DeepCAD excel on prismatic blocks, holes, and extrusions yet struggle with free-form doubly curved fillets and aerodynamic skins. Diffusing explicit NURBS B-Rep face-edge trees handles complex organic and aerospace geometry natively.",
+      presetPatch: { fieldMode: "winding", openGap: false, flipNormal: false, selectedCtrl: 3, selectedWeight: 1.5, uEval: 0.48 },
+      visibleLayers: ["nurbs", "tree"],
+      hudIndices: [0]
     }
   ],
   diveDeeper: [

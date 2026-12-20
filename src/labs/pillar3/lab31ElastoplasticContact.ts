@@ -487,47 +487,47 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Continuum Mechanics",
-      title: "Separating Elastic Stretch, Permanent Denting, and Grip",
-      body: "When a stamped steel bracket is bent in a press or a structural frame hits a barrier, the metal stretches, yields permanently, and slides against tooling surfaces. Mechanical and structural engineers must keep rigid spinning separate from true stretch and model crisp surface contact so stress and failure predictions match real hardware.",
-      callout: "Orange fill and the purple dashed outline show permanent denting once stress exceeds the material limit.",
+      title: "Separating Rigid Spin, True Stretch, and Permanent Denting",
+      body: "Imagine picking up a square rubber eraser, turning it 45 degrees on a desk without squeezing it, and then pressing hard until a steel bracket bends permanently. Physics solvers must tell pure rigid rotation (zero internal stress!) apart from true stretching, know exactly when metal crosses from springy elasticity into permanent denting, and stop colliding surfaces from passing through each other.",
+      callout: "Spinning a solid rigidly creates zero real stretch; bending past the material yield limit leaves lasting deformation.",
       presetPatch: {
         mode: "continuum",
-        sigmaY: 35,
+        sigmaY: 48,
         mu: 0.45,
         dtRatio: 0.65,
-        showGhost: true
+        showGhost: false
       },
-      visibleLayers: ["yieldEllipse"],
+      visibleLayers: ["patch"],
       focusHandles: [],
-      hudIndices: [3],
+      hudIndices: [0, 1],
       autoPlay: false,
-      camera: { scale: 1.1, nx: 0.42, ny: 0.52 }
+      camera: { scale: 1.08, nx: 0.48, ny: 0.52 }
     },
     {
       id: "intro-2-yield-guide",
       kicker: "Visual Guide",
-      title: "Reading the Deformed Grid and the Yield Ellipse",
-      body: "The dashed gray square is the rest shape, while the solid grid shows current stretch and rotation. On the right, the purple ellipse acts like a stress speed limit: inside it, the blue patch springs back elastically; once the dot reaches that boundary, permanent plastic denting locks in.",
-      callout: "Staying inside the purple ellipse means reversible elastic stretch; crossing it leaves lasting deformation.",
+      title: "Reading the Deformed Grid, F = F_e F_p, and the Yield Ellipse",
+      body: "On the left, the dashed gray square is the original unstressed block, while the solid colored grid shows current deformation described by gradient matrix F (mapping rest edges to deformed edges). On the right, the purple ellipse represents the von Mises yield limit σ_y, a distortion threshold in stress space: inside it, elastic stretch F_e springs back cleanly. Pushing outside locks in permanent plastic flow F_p (orange fill and purple dashed ghost outline).",
+      callout: "Staying inside the purple ellipse means reversible elastic stretch; crossing it leaves a permanent plastic dent F_p.",
       presetPatch: {
         mode: "continuum",
-        sigmaY: 40,
+        sigmaY: 38,
         mu: 0.45,
         dtRatio: 0.65,
         showGhost: true
       },
-      visibleLayers: ["yieldEllipse"],
+      visibleLayers: ["patch", "yieldEllipse"],
       focusHandles: [],
-      hudIndices: [0, 3],
+      hudIndices: [2, 3],
       autoPlay: false,
-      camera: { scale: 1.14, nx: 0.68, ny: 0.46 }
+      camera: { scale: 1.12, nx: 0.65, ny: 0.48 }
     },
     {
       id: "intro-3-contact-cone",
-      kicker: "Visual Guide",
-      title: "Hard Contact: Non-Penetration and the Friction Cone",
-      body: "Switch to the sliding block on a steel floor. The shaded triangle beneath the block is the friction cone: as long as the reaction arrow stays inside that wedge, static grip holds; once sideways push reaches the cone wall, the block breaks free and slides.",
-      callout: "Green arrows stay locked in static grip; orange arrows hit the friction cone edge and slip.",
+      kicker: "Surface Interfaces",
+      title: "Hard Contact: Non-Penetration and the Coulomb Friction Cone",
+      body: "Switch to the steel block resting on a rigid floor. Two laws govern solid contact: Signorini non-penetration keeps gap g >= 0 and normal push λ_n >= 0 (floors push up, never pull like glue), while Coulomb friction limits sideways grip λ_t to at most μ · λ_n. The shaded triangle under the block draws that friction cone: green reaction arrows inside stay stuck, while orange arrows hitting the cone wall slip sideways.",
+      callout: "Green arrows inside the shaded wedge stay locked in static grip; orange arrows touching the cone wall break free and slide.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -535,11 +535,30 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         dtRatio: 0.7,
         showGhost: true
       },
-      visibleLayers: ["cfl"],
+      visibleLayers: ["contact"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 1],
       autoPlay: true,
-      camera: { scale: 1.12, nx: 0.5, ny: 0.56 }
+      camera: { scale: 1.14, nx: 0.48, ny: 0.56 }
+    },
+    {
+      id: "intro-4-cfl-speed",
+      kicker: "Wave Speed & Time",
+      title: "Acoustic Wave Speed and the Explicit CFL Ceiling",
+      body: "When a hammer strikes steel, stress ripples outward as a sound wave at speed c_wave = sqrt(E / ρ), around 5,170 m/s in stiff steel. Explicit time steppers update nodes using only immediate neighbors, so the Courant-Friedrichs-Lewy (CFL) limit forbids stepping farther than one mesh element Δx per wave transit time (Δt_cfl = Δx / c_wave). Stepping past 1.0x makes the 3-node bar in the corner amplify vibrations exponentially.",
+      callout: "Keep dt / dt_cfl below 1.00x in explicit solvers, or switch to implicit Newton/LCP equations to step safely farther.",
+      presetPatch: {
+        mode: "contact",
+        sigmaY: 48,
+        mu: 0.45,
+        dtRatio: 0.85,
+        showGhost: true
+      },
+      visibleLayers: ["contact", "cfl"],
+      focusHandles: [],
+      hudIndices: [4, 2],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   defaultParams: {
@@ -1476,7 +1495,22 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "signorini-coulomb",
       title: "Signorini Non-Penetration & Friction Cone",
-      body: "Moving from internal stress to interfaces, we now examine how surfaces push and grip without overlapping. Signorini-Coulomb contact forbids interpenetration or tension while capping sideways friction at a fraction of normal load. Drag the black force arrow on the block until the reaction hits the shaded friction cone edge and turns orange to slip.",
+      bridgePages: [
+        {
+          id: "bridge-yield-to-contact",
+          kicker: "Concept Bridge",
+          title: "From Internal Metal Yielding to Boundary Surface Contact",
+          body: "Steps 1 and 2 tracked stress inside a single continuous block (Green-Lagrange strain E and von Mises plastic yield F = F_e F_p). Real parts also bump into floors, presses, and barriers where forces switch sharply between open air, static stick, and sliding slip. Signorini complementarity enforces non-negative gap g >= 0 and non-adhesive normal force λ_n >= 0 (with g · λ_n = 0), while Coulomb friction traps sideways reaction |λ_t| <= μ · λ_n inside the shaded wedge beneath the block.",
+          callout: "When sideways push exceeds μ · λ_n, the reaction arrow pins to the cone edge and the block accelerates sideways.",
+          presetPatch: { mode: "contact", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: true },
+          visibleLayers: ["contact"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.48, ny: 0.56 }
+        }
+      ],
+      body: "Moving from internal stress to surface interfaces, we now test how solids push and grip without overlapping. Signorini-Coulomb contact forbids interpenetration or tension while capping sideways friction at `μ · λ_n`. Drag the black force arrow on the block until the reaction hits the shaded friction cone wall and turns orange to slip.",
       tryPrompt:
         "Drag the **Force Tip** sideways (or lower **mu**) to break static stick and push the reaction onto the Coulomb cone boundary.",
       presetPatch: {
@@ -1519,7 +1553,22 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "cfl-vs-implicit",
       title: "Explicit CFL Limit vs Implicit Stepping",
-      body: "Contact laws give instantaneous forces, yet advancing a stiff mesh in time hits a strict stability ceiling. The CFL limit requires each explicit timestep to stay shorter than the time an acoustic wave needs to cross one element. Slide the step ratio past 1.00x and watch the three-node bar in the top-right card turn red and explode.",
+      bridgePages: [
+        {
+          id: "bridge-contact-to-cfl",
+          kicker: "Concept Bridge",
+          title: "Why Sound Waves Dictate Your Solver Timestep",
+          body: "Contact laws tell you the forces at a single instant, but advancing a whole mesh forward in time creates a strict speed limit. An explicit integrator updates each node strictly from its immediate neighbors' previous state. Therefore a stress wave traveling at acoustic speed c_wave = sqrt(E / ρ) cannot jump past one mesh element Δx in a single timestep Δt. Crossing Δt / Δt_cfl > 1.0 causes numerical energy to explode exponentially, which is why explicit steel crash codes need sub-microsecond steps whereas implicit Newton/LCP solvers solve coupled equations to stay stable.",
+          callout: "Stiff steel (high E, modest ρ) sends elastic waves at ~5,170 m/s, shrinking explicit Δt_cfl below 1 microsecond on 5 mm meshes.",
+          presetPatch: { mode: "contact", sigmaY: 48, mu: 0.5, dtRatio: 0.85, showGhost: true },
+          visibleLayers: ["contact", "cfl"],
+          focusHandles: [],
+          hudIndices: [4, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Contact laws give instantaneous forces, yet advancing a stiff mesh in time hits a strict stability ceiling. The Courant-Friedrichs-Lewy (CFL) limit requires each explicit timestep to stay shorter than the acoustic wave transit time across one element (`Δt_cfl = Δx / sqrt(E/ρ)`). Slide the step ratio past `1.00x` and watch the three-node bar in the top-right card turn red and explode.",
       tryPrompt:
         "Slide **Explicit Step dt / dt_cfl** above 1.00x to watch the 3-node bar blow up, then answer the Concept Check.",
       presetPatch: {
@@ -1573,6 +1622,108 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         note: "Implicit complementarity engines such as MuJoCo and NVIDIA Warp bypass the acoustic CFL barrier via linear/LCP solves per step [@todorov2012mujoco; @warp2022].",
         citations: ["todorov2012mujoco", "warp2022"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab31-q1",
+      kicker: "Concept Check",
+      title: "Pure Rotation Under Finite vs Linearized Strain",
+      question:
+        "When a square block rotates rigidly by 60 degrees with zero stretching (F = R), how do Green-Lagrange finite strain E and linearized strain eps_lin behave?",
+      options: [
+        "Both E and eps_lin grow equally with angle theta.",
+        "E stays identically zero because R^T R = I, while eps_lin falsely predicts compression.",
+        "E explodes toward infinity while eps_lin stays zero.",
+        "Both become negative because rotation shrinks material volume."
+      ],
+      correctIndex: 1,
+      hint: "Evaluate E = 0.5 * (F^T F - I) when F is an orthogonal rotation matrix R satisfying R^T R = I.",
+      explanation:
+        "Green-Lagrange strain depends on F^T F, which cancels rigid rotations identically, whereas linearized strain 0.5*(F+F^T)-I ignores quadratic terms and invents phantom compression.",
+      presetPatch: { mode: "continuum", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: false },
+      visibleLayers: ["patch"],
+      camera: { scale: 1.1, nx: 0.48, ny: 0.52 }
+    },
+    {
+      id: "lab31-q2",
+      kicker: "Concept Check",
+      title: "Multiplicative Elastoplasticity F = F_e F_p",
+      question:
+        "In ductile metals modeled with F = F_e F_p and von Mises radial return, what happens when a block is unloaded after stress exceeds σ_y?",
+      options: [
+        "The plastic factor F_p resets to identity automatically upon unloading.",
+        "The block expands infinitely because radial return adds energy.",
+        "The elastic part F_e relaxes back, leaving a permanent plastic dent recorded in F_p.",
+        "The yield limit σ_y permanently drops to zero MPa."
+      ],
+      correctIndex: 2,
+      hint: "Compare the reversible spring component F_e with the history-dependent plastic component F_p.",
+      explanation:
+        "Once deviatoric stress crosses the von Mises yield cylinder, radial return updates F_p permanently so unloading recovers only F_e and leaves a lasting dent.",
+      presetPatch: { mode: "continuum", sigmaY: 36, mu: 0.45, dtRatio: 0.65, showGhost: true },
+      visibleLayers: ["patch", "yieldEllipse"],
+      camera: { scale: 1.06, nx: 0.54, ny: 0.5 }
+    },
+    {
+      id: "lab31-q3",
+      kicker: "Concept Check",
+      title: "Signorini Non-Penetration Complementarity",
+      question:
+        "What physical situation does the Signorini complementarity rule 0 <= g, 0 <= λ_n, and g * λ_n = 0 enforce at a floor interface?",
+      options: [
+        "Surfaces must always stay glued together with tensile force.",
+        "Normal force λ_n grows proportionally to how far the block sinks below the floor.",
+        "Friction coefficient μ must equal 1.0 for every contact pair.",
+        "No interpenetration (g >= 0), no adhesive pulling (λ_n >= 0), and contact force acts only when the gap is closed (g = 0)."
+      ],
+      correctIndex: 3,
+      hint: "Check the three conditions individually: gap sign, normal force sign, and their product being zero.",
+      explanation:
+        "If gap g > 0 (airborne), λ_n must be zero; if the floor pushes upward (λ_n > 0), the gap g must be exactly zero.",
+      presetPatch: { mode: "contact", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: true },
+      visibleLayers: ["contact"],
+      camera: { scale: 1.12, nx: 0.48, ny: 0.56 }
+    },
+    {
+      id: "lab31-q4",
+      kicker: "Concept Check",
+      title: "Stick-to-Slip Boundary in the Coulomb Cone",
+      question:
+        "A block experiences a normal reaction λ_n = 100 N on a floor with friction coefficient μ = 0.40. At what horizontal push magnitude does it break free from static stick and start sliding?",
+      options: [
+        "Above 40 N, where tangential force hits the Coulomb cone wall |λ_t| = μ · λ_n.",
+        "At 250 N, because μ divides normal force instead of multiplying it.",
+        "At 0 N, because Signorini contact forbids static grip.",
+        "Only above 100 N, independent of surface roughness μ."
+      ],
+      correctIndex: 0,
+      hint: "Plug λ_n = 100 N and μ = 0.40 directly into the friction cone inequality |λ_t| <= μ · λ_n.",
+      explanation:
+        "Static friction can resist horizontal pushes up to μ · λ_n = 0.40 * 100 = 40 N; beyond that, the reaction pins to the cone edge and the block slips.",
+      presetPatch: { mode: "contact", sigmaY: 48, mu: 0.4, dtRatio: 0.65, showGhost: true },
+      visibleLayers: ["contact"],
+      camera: { scale: 1.14, nx: 0.48, ny: 0.56 }
+    },
+    {
+      id: "lab31-q5",
+      kicker: "Concept Check",
+      title: "Acoustic CFL Timestep Scaling",
+      question:
+        "If an engineer halves the smallest finite-element size Δx on a steel mesh while keeping Young's modulus E and density ρ fixed, what happens to the explicit CFL stability limit Δt_cfl?",
+      options: [
+        "It doubles because smaller elements vibrate more slowly.",
+        "It cuts in half because Δt_cfl = Δx / sqrt(E / ρ) scales linearly with Δx.",
+        "It stays unchanged because sound speed depends only on total part mass.",
+        "It drops by a factor of four because wave speed doubles."
+      ],
+      correctIndex: 1,
+      hint: "Examine how Δx enters Δt_cfl = Δx / c_wave when c_wave = sqrt(E / ρ) stays constant.",
+      explanation:
+        "Because steel wave speed c_wave stays constant, halving element length Δx cuts wave transit time across a single cell in half, doubling the required explicit step count.",
+      presetPatch: { mode: "contact", sigmaY: 48, mu: 0.5, dtRatio: 0.85, showGhost: true },
+      visibleLayers: ["contact", "cfl"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

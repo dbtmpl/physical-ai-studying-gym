@@ -34,6 +34,18 @@ export function buildLessonPages<S = any>(lab: LabDefinition<S>): LessonPage<S>[
   }
 
   lab.steps.forEach((step, sIdx) => {
+    for (const bridge of step.bridgePages ?? []) {
+      pages.push({
+        kind: "intro",
+        id: bridge.id,
+        intro: {
+          ...bridge,
+          kicker: bridge.kicker ?? "Concept Bridge"
+        },
+        stepIndex: sIdx
+      });
+    }
+
     const hasManipulate = Boolean(step.goal || step.simChallenge);
     const hasQuiz = Boolean(step.microCheck);
 
@@ -78,6 +90,39 @@ export function buildLessonPages<S = any>(lab: LabDefinition<S>): LessonPage<S>[
       });
     }
   });
+
+  const lastStepIndex = Math.max(0, lab.steps.length - 1);
+  for (const q of lab.masteryQuiz ?? []) {
+    const synthesizedStep: LabStep<S> = {
+      id: q.id,
+      title: q.title,
+      body: q.question,
+      tryPrompt: q.question,
+      presetPatch: q.presetPatch,
+      visibleLayers: q.visibleLayers,
+      canvasStage: q.canvasStage,
+      focusHandles: q.focusHandles ?? [],
+      hudIndices: q.hudIndices,
+      autoPlay: q.autoPlay,
+      camera: q.camera,
+      whyExplanation: q.explanation,
+      takeaway: q.explanation,
+      microCheck: {
+        question: q.question,
+        options: q.options,
+        correctIndex: q.correctIndex,
+        hint: q.hint,
+        explanation: q.explanation
+      }
+    };
+    pages.push({
+      kind: "quiz",
+      id: q.id,
+      step: synthesizedStep,
+      stepIndex: lastStepIndex,
+      preserveSimFromPrev: !q.presetPatch
+    });
+  }
 
   return pages;
 }

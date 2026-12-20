@@ -632,8 +632,8 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       id: "intro-1-hook",
       kicker: "Manipulator Mechanics",
       title: "Why Fast Robot Arms Need Physics Inside Their Controllers",
-      body: "Swinging a heavy robotic arm smoothly along a curved path looks effortless only when the controller anticipates gravity, centrifugal swing, and how moving the elbow tugs on the shoulder. Without those physical terms, even high-gain motors droop, overshoot, and fight themselves.",
-      callout: "Model-based torque cancellation turns coupled nonlinear links into a crisp, predictable follower.",
+      body: "Hold a gallon of milk straight out at arm's length and feel your shoulder strain; swing your forearm fast and your upper arm kicks backward in reaction. Robot arms obey the exact same Euler-Lagrange physics: M(q)q̈ + C(q,q̇)q̇ + g(q) = τ. Without feeding gravity g(q), Coriolis coupling C, and off-diagonal inertia M₁₂ into motor commands, even high-gain feedback arms sag and overshoot.",
+      callout: "Model-based computed-torque cancellation turns coupled nonlinear links into a crisp linear follower.",
       presetPatch: {
         mode: "dynamics",
         dampingLambda: 0.08,
@@ -650,10 +650,10 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
     },
     {
       id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Reading Reach Rings & Speed vs. Force Ellipses",
-      body: "The dashed circles mark the arm's outer and inner workspace limits, while the green dot traces the moving target orbit. At the wrist, the dashed blue oval shows where the tip can move fastest, and the solid orange oval shows where the links brace hardest to push.",
-      callout: "As the arm nears full stretch, the blue speed ellipse flattens while the orange force ellipse elongates along the links.",
+      kicker: "Manipulability Duality",
+      title: "Reading Reach Rings and Velocity vs Force Ellipses",
+      body: "Factoring the arm's Jacobian via Singular Value Decomposition (J = UΣVᵀ) reveals two orthogonal ovals right at the wrist. The dashed blue velocity oval shows directions where joint speed moves the tip fastest (axes σᵢ). The solid orange force oval shows directions where links brace hardest to push (reciprocal axes 1/σᵢ). Near full extension (q₂ -> 0), radial speed vanishes (σ_min -> 0) while structural bracing blows up.",
+      callout: "Speed and force are exact duals: directions with zero kinematic speed transmit arbitrarily high structural force.",
       presetPatch: {
         mode: "dynamics",
         dampingLambda: 0.08,
@@ -664,16 +664,56 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       },
       visibleLayers: ["arm", "ellipsoid"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [1, 2],
       autoPlay: true,
       camera: { scale: 1.20, nx: 0.55, ny: 0.46 }
+    },
+    {
+      id: "intro-3-dls",
+      kicker: "Inverse Kinematics",
+      title: "Stopping Singularity Blowups With Damped Least-Squares",
+      body: "When a target drifts slightly outside the arm's reach ring, exact Jacobian inversion divides radial error by σ_min -> 0 and demands huge unbounded joint velocities! Damped Least-Squares (DLS / Levenberg-Marquardt) replaces 1/σᵢ with σᵢ / (σᵢ² + λ²), capping joint step magnitude smoothly even right through full extension.",
+      callout: "A small damping term λ eliminates violent velocity spikes near kinematic singularities.",
+      presetPatch: {
+        mode: "ik",
+        dampingLambda: 0.08,
+        kp: 64,
+        useGravityComp: true,
+        useCoriolisComp: true,
+        useOffDiagM12: true
+      },
+      visibleLayers: ["arm", "ellipsoid", "ik"],
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.54, ny: 0.48 }
+    },
+    {
+      id: "intro-4-nullspace",
+      kicker: "Redundant Arms",
+      title: "Moving the Elbow Without Disturbing a Pinned Hand",
+      body: "A 2-link arm in a 2D plane has only one elbow-up/down posture per hand spot. Adding a third link gives more joints than task coordinates (n = 3 > m = 2). The null-space projector (I − J⁺J) maps any posture preference q̇₀ into internal elbow motion that satisfies J q̇_null = 0, letting humanoids and 7-DOF arms dodge obstacles while holding a full cup steady.",
+      callout: "Redundant null-space projection separates secondary posture control from primary end-effector tracking.",
+      presetPatch: {
+        mode: "nullspace",
+        dampingLambda: 0.05,
+        kp: 64,
+        useGravityComp: true,
+        useCoriolisComp: true,
+        useOffDiagM12: true
+      },
+      visibleLayers: ["arm", "ellipsoid", "ik", "nullspace"],
+      focusHandles: [],
+      hudIndices: [0, 2],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
     }
   ],
   steps: [
     {
       id: "lagrangian-dynamics",
       title: "RK4 Euler-Lagrange Gravity & M₁₂ Coupling",
-      body: "We begin by examining how multi-link inertia and gravity pull on a moving robot arm before solving kinematics. Computed-torque control uses an inverse dynamics model to cancel gravity and inertial coupling so feedback gains only clean up tiny errors. Watch the arm follow the green dot around the dashed blue orbit, then disable gravity compensation to see it sag below the path.",
+      body: "We begin with multi-link dynamics (`M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`). Computed-torque control cancels gravity `ĝ(q)`, Coriolis whip `C`, and off-diagonal inertia coupling `M₁₂` so feedback gains only handle small tracking errors. Watch the arm trace the dashed blue orbit, then toggle **Gravity Comp ĝ(q)** OFF to see uncompensated sag.",
       tryPrompt:
         "Toggle Gravity Comp ĝ(q) OFF (and try toggling Inertial Coupling M₁₂ OFF) to observe gravitational sag and cross-joint tracking error.",
       presetPatch: {
@@ -719,7 +759,22 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
     {
       id: "manipulability-ellipsoids",
       title: "SVD Yoshikawa Velocity vs Force Duality",
-      body: "Even with exact torque compensation, posture restricts how fast an arm moves or how hard it pushes in each direction. Manipulability ellipsoids plot Jacobian singular values as orthogonal speed and force ovals at the wrist. Pull Target x_d toward the outer ring to watch the dashed blue speed oval flatten while the solid orange force oval elongates.",
+      bridgePages: [
+        {
+          id: "bridge-dyn-to-svd",
+          kicker: "Concept Bridge",
+          title: "Seeing Posture Limits With SVD Manipulability Ellipsoids",
+          body: "Step 1 showed how torques compensate arm mass and motion. Even with perfect motors, geometry limits where the tip moves freely. Factoring Jacobian J = UΣVᵀ draws two perpendicular ovals at the wrist: dashed blue shows speed capacity (semi-axes σᵢ), while solid orange shows static force capacity (1/σᵢ). Stretch the arm near its outer circle to see radial speed vanish as condition number κ(J) = σ_max / σ_min shoots up.",
+          callout: "Pull Target x_d toward the outer circle next to watch blue speed flatten and orange force spike.",
+          presetPatch: { mode: "dynamics", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+          visibleLayers: ["arm", "ellipsoid"],
+          focusHandles: [],
+          hudIndices: [1, 2],
+          autoPlay: false,
+          camera: { scale: 1.15, nx: 0.54, ny: 0.48 }
+        }
+      ],
+      body: "Even with exact torque compensation, posture restricts how fast an arm moves or how hard it pushes in each direction. Manipulability ellipsoids plot Jacobian singular values as orthogonal speed (`σᵢ`) and force (`1/σᵢ`) ovals at the wrist. Pull **Target x_d** toward the outer ring (`r >= 0.70 m`) to watch the blue oval flatten.",
       tryPrompt:
         "Drag Target x_d outward toward the outer workspace circle (r ≥ 0.70 m) to flatten the velocity ellipsoid, then answer the Concept Check.",
       presetPatch: {
@@ -757,7 +812,8 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         options: [
           "The velocity ellipsoid collapses radially (sigma_min -> 0) while the force ellipsoid elongates along the radial direction (1/sigma_min -> infinity)",
           "Both velocity and force ellipsoids expand into equal isotropic circles",
-          "The velocity ellipsoid aligns purely radially and manipulability w = |det J| reaches its maximum"
+          "The velocity ellipsoid aligns purely radially and manipulability w = |det J| reaches its maximum",
+          "Both ellipsoids vanish completely to zero area"
         ],
         correctIndex: 0,
         hint: "Watch the dashed blue velocity ellipse vs solid orange force ellipse as you pull Target x_d toward the outer circle.",
@@ -776,7 +832,22 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
     {
       id: "dls-vs-pinv-ik",
       title: "Singularity Blowup vs Damped Least-Squares IK",
-      body: "That collapsing speed oval creates a numerical trap whenever an inverse kinematics solver tries to track an out-of-reach target. Exact Jacobian inversion divides radial error by a near-zero singular value, commanding unbounded joint spikes. Damped Least-Squares adds a small regularizer λ to cap joint steps; raise λ on the slider to clear the red blowup badge on the canvas.",
+      bridgePages: [
+        {
+          id: "bridge-svd-to-dls",
+          kicker: "Concept Bridge",
+          title: "Preventing Division by Zero in Inverse Kinematics",
+          body: "Step 2 showed σ_min collapsing to zero at full extension. An exact inverse-kinematics (IK) solver computes Δq = J⁻¹ e, dividing radial error by σ_min so joint commands explode toward infinity! Damped Least-Squares (DLS / Levenberg-Marquardt) minimizes ||J Δq − e||² + λ² ||Δq||², filtering 1/σᵢ into σᵢ / (σᵢ² + λ²) so joint steps stay smooth and bounded everywhere.",
+          callout: "Raise DLS Damping λ >= 0.08 next to tame singularity spikes without losing smooth tracking.",
+          presetPatch: { mode: "ik", dampingLambda: 0.02, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+          visibleLayers: ["arm", "ellipsoid", "ik"],
+          focusHandles: [],
+          hudIndices: [2, 3],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.56, ny: 0.50 }
+        }
+      ],
+      body: "That collapsing speed oval creates a numerical trap whenever an inverse kinematics (`IK`) solver chases an out-of-reach target. Exact Jacobian inversion divides radial error by `σ_min ≈ 0`, commanding unbounded joint spikes. Damped Least-Squares (`DLS`) adds regularizer `λ` to cap joint steps; raise `λ >= 0.08` to clear the blowup.",
       tryPrompt:
         "Raise DLS Damping λ from 0.01 to 0.08 or higher (and drag Target x_d beyond the outer ring) to keep joint steps bounded.",
       presetPatch: {
@@ -819,7 +890,22 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
     {
       id: "redundant-nullspace",
       title: "3-Link Redundant Null-Space Self-Motion",
-      body: "Finally, adding a third link gives more joints than tip coordinates, unlocking internal posture control without disturbing the task. A null-space projector filters elbow preferences through the Jacobian kernel so they create zero end-effector velocity. Drag the purple Posture Bias handle to swing the elbow along the purple arrow while the wrist stays pinned.",
+      bridgePages: [
+        {
+          id: "bridge-dls-to-nullspace",
+          kicker: "Concept Bridge",
+          title: "Using Extra Joints for Elbow Posture Without Moving the Tip",
+          body: "With 2 links tracking a 2D point (x, y), the arm has zero spare degrees of freedom. Adding a 3rd link creates kinematic redundancy: infinitely many postures reach the exact same tip spot! The orthogonal projector (I − J⁺J) strips out any tip motion from a secondary posture preference q̇₀, ensuring J (I − J⁺J) q̇₀ = 0 so the elbow swings freely around a pinned hand.",
+          callout: "Drag the purple Posture Bias handle next and watch ||J q̇_null|| stay essentially zero.",
+          presetPatch: { mode: "nullspace", dampingLambda: 0.05, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+          visibleLayers: ["arm", "ellipsoid", "ik", "nullspace"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
+        }
+      ],
+      body: "Adding a third link gives more joints (`n = 3`) than tip coordinates (`m = 2`), unlocking internal posture control without disturbing the task. Orthogonal null-space projector `(I − J⁺J)` sends elbow preferences straight into the kernel of `J` (`||J q̇_null|| ≈ 0`). Drag the purple **Posture Bias** handle at least `12 cm` to reconfigure the elbow around the pinned wrist.",
       tryPrompt:
         "Drag the purple Posture Bias q̇₀ handle at least 12 cm around the workspace and watch the elbow reconfigure around the pinned tip.",
       presetPatch: {
@@ -858,6 +944,108 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         note: "With $n = 3$ joints and $m = 2$ task coordinates, the 1D kernel $\\mathcal{N}(J)$ supports continuous internal self-motion [@hogan1985; @lynch2017].",
         citations: ["hogan1985", "lynch2017"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab54-q1",
+      kicker: "Concept Check",
+      title: "Why Computed-Torque Control Cancels g(q) and C",
+      question:
+        "What error dynamics result when a manipulator feeds exact gravity g(q), Coriolis C(q, q̇)q̇, and inertia M(q) into τ = M(q)(q̈_d + K_d ė + K_p e) + C q̇ + g(q)?",
+      options: [
+        "Nonlinear sag proportional to payload mass.",
+        "Decoupled linear error dynamics ë + K_d ė + K_p e = 0 that track cleanly without excessive feedback gains.",
+        "Unbounded oscillation whenever link 2 bends past 90°.",
+        "Zero torque demand on every motor during vertical lifting."
+      ],
+      correctIndex: 1,
+      hint: "Substitute the computed-torque command directly into M(q) q̈ + C q̇ + g(q) = τ.",
+      explanation:
+        "Exact cancellation removes nonlinear cross-joint inertia and gravity sag, leaving a clean linear second-order spring-damper on tracking error e.",
+      presetPatch: { mode: "dynamics", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+      visibleLayers: ["arm"],
+      camera: { scale: 1.12, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab54-q2",
+      kicker: "Concept Check",
+      title: "Yoshikawa Manipulability Index at Full Extension",
+      question:
+        "What happens to Yoshikawa's manipulability index w = sqrt(det(JJᵀ)) = σ₁ σ₂ when a 2-link arm straightens completely (q₂ = 0)?",
+      options: [
+        "It hits its global maximum value.",
+        "It equals 1.0 regardless of link lengths.",
+        "It collapses to zero because σ₂ -> 0, meaning no joint speed can move the tip radially.",
+        "It becomes negative and reverses joint directions."
+      ],
+      correctIndex: 2,
+      hint: "Multiply σ₁ by σ₂ as the dashed blue velocity ellipse flattens into a line segment.",
+      explanation:
+        "At full extension, the two link columns of J align collinearly, dropping rank and forcing σ₂ = 0 and w = 0.",
+      presetPatch: { mode: "dynamics", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+      visibleLayers: ["arm", "ellipsoid"],
+      camera: { scale: 1.15, nx: 0.54, ny: 0.48 }
+    },
+    {
+      id: "lab54-q3",
+      kicker: "Concept Check",
+      title: "Upper Bound on Damped Least-Squares IK Steps",
+      question:
+        "How does Damped Least-Squares (DLS) IK tame the 1/σᵢ blowup near kinematic singularities?",
+      options: [
+        "It discards the target error vector e whenever σᵢ < 1.",
+        "It multiplies singular values by λ² to amplify joint speed.",
+        "It locks the elbow joint permanently at q₂ = 90°.",
+        "It replaces 1/σᵢ with σᵢ / (σᵢ² + λ²), bounding ||Δq_dls|| <= ||e|| / (2λ) smoothly even at σᵢ = 0."
+      ],
+      correctIndex: 3,
+      hint: "Check the maximum of the function f(σ) = σ / (σ² + λ²) over all σ >= 0.",
+      explanation:
+        "By AM-GM, σ / (σ² + λ²) peaks at 1 / (2λ) when σ = λ and drops smoothly back to zero as σ -> 0, eliminating velocity spikes.",
+      presetPatch: { mode: "ik", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+      visibleLayers: ["arm", "ellipsoid", "ik"],
+      camera: { scale: 1.12, nx: 0.56, ny: 0.5 }
+    },
+    {
+      id: "lab54-q4",
+      kicker: "Concept Check",
+      title: "Effect of Orthogonal Null-Space Projection",
+      question:
+        "For a 3-link redundant arm holding its tip stationary on a target, what end-effector velocity does the null-space term (I − J⁺J) q̇₀ produce?",
+      options: [
+        "Identically zero end-effector velocity: J (I − J⁺J) q̇₀ = 0.",
+        "Maximum radial velocity straight along the outstretched arm.",
+        "Double the primary tracking velocity J q̇.",
+        "Unbounded rotational drift around the shoulder."
+      ],
+      correctIndex: 0,
+      hint: "Multiply J on the left using the pseudoinverse identity J J⁺ J = J.",
+      explanation:
+        "J(I - J⁺J) = J - (JJ⁺)J = J - J = 0, so internal elbow reconfiguration never disturbs the pinned end-effector.",
+      presetPatch: { mode: "nullspace", dampingLambda: 0.05, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
+      visibleLayers: ["arm", "ellipsoid", "ik", "nullspace"],
+      camera: { scale: 1.12, nx: 0.48, ny: 0.5 }
+    },
+    {
+      id: "lab54-q5",
+      kicker: "Concept Check",
+      title: "Why Off-Diagonal Inertia M₁₂ Matters",
+      question:
+        "What physical effect does the off-diagonal mass-matrix entry M₁₂(q) capture inside a 2-link manipulator?",
+      options: [
+        "Static air drag acting only on the fingertip.",
+        "Cross-joint inertial coupling: accelerating the elbow joint exerts a reaction torque back on the shoulder joint (and vice versa).",
+        "The friction coefficient μ between peg and socket.",
+        "Damping regularization λ used inside inverse kinematics."
+      ],
+      correctIndex: 1,
+      hint: "Write out row 1 of M(q) q̈ = [M₁₁ q̈₁ + M₁₂ q̈₂; M₁₂ q̈₁ + M₂₂ q̈₂].",
+      explanation:
+        "Because moving link 2 accelerates its mass around link 1's pivot, M₁₂ couples joint accelerations dynamically; ignoring it causes cross-joint oscillation.",
+      presetPatch: { mode: "dynamics", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: false },
+      visibleLayers: ["arm"],
+      camera: { scale: 1.12, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

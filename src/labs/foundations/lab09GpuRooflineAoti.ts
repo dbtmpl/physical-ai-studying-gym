@@ -387,11 +387,11 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
-      title: "Why Fast Physics AI Needs Hardware-Aware Kernels",
-      body: "A neural PDE solver or robot policy that looks fast in FLOPs can still crawl on a real GPU if it spends its time waiting on DRAM memory rather than computing. Understanding hardware rooflines, spatial hashing, SRAM tiling, and C++20 dispatch is how modern systems hit real-time speed.",
-      callout: "Below ridge point I*, kernels sit on the sloped bandwidth ramp, leaving Tensor Cores mostly idle.",
+      id: "intro-1-roofline",
+      kicker: "Hardware Bottlenecks",
+      title: "Compute Speed vs Memory Bandwidth: The Roofline",
+      body: "A GPU has two separate speed limits: peak compute (TFLOP/s, trillions of math ops per second) and off-chip memory bandwidth (GB/s, how fast numbers stream from GDDR6 or HBM3 DRAM to the chip). Operational intensity I measures FLOPs performed per byte fetched. On this log-log Roofline plot, kernels left of ridge point I* sit on the sloped memory-bandwidth ramp (waiting on bytes), while kernels right of I* hit the flat compute ceiling. Note NVIDIA L4 uses 300 GB/s GDDR6 (I* ≈ 403.3 F/B) whereas H100 uses 3350 GB/s HBM3 (I* ≈ 295.2 F/B).",
+      callout: "Moving right along Operational Intensity I lifts real speed up the ramp toward the chip's Tensor Core ceiling.",
       presetPatch: {
         gpuId: "l4",
         nTokens: 65536,
@@ -401,16 +401,16 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       },
       visibleLayers: ["roofline"],
       focusHandles: [],
-      hudIndices: [],
+      hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
     },
     {
-      id: "intro-2-geom-topk",
-      kicker: "Visual Guide",
-      title: "Reading 3D Cube-Sphere Stencils and Top-K Traffic",
-      body: "On the left, the green circle shows a 3D radius search inside two hash grids: a coarse red 3×3×3 stencil wastes corner volume, while a finer purple 5×5×5 stencil fits much closer around the sphere. On the right, keeping Top-K scores in warp registers slashes DRAM traffic compared to an HBM heap.",
-      callout: "Halving hash cell width cuts rejected 3D candidates by 1.73× while register Top-K avoids repeated DRAM passes.",
+      id: "intro-2-cubesphere",
+      kicker: "3D Spatial Hashing",
+      title: "Shrinking Search Volume and Register Top-K",
+      body: "Mesh and particle neural networks repeatedly search for all neighbors inside a 3D sphere of radius r (green). To avoid scanning all N points, spatial hashing sorts points into grid cells and checks only neighboring cells. Coarse 1.0r cells force a red 3×3×3 cube of volume (3r)³ = 27r³, leaving 84.5% empty corner waste. Halving cell width to 0.5r gives a purple 5×5×5 cube of volume (2.5r)³ = 15.625r³, cutting rejected candidates by 1.728×. On the right, holding Top-K candidates inside fast GPU warp registers skips repeated slow DRAM heap passes.",
+      callout: "Finer 0.5r cells hug the green sphere tightly while register Top-K slashes global DRAM sorting traffic.",
       presetPatch: {
         gpuId: "l4",
         nTokens: 65536,
@@ -425,11 +425,30 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-flash-aoti",
+      id: "intro-3-flash",
+      kicker: "On-Chip Memory",
+      title: "SRAM Tiling and Online Softmax (FlashAttention)",
+      body: "GPUs carry a tiny, ultra-fast scratchpad right next to compute cores called SRAM (128 KB per SM on L4, 228 KB on H100), far faster than large off-chip HBM/GDDR6 memory. Naive attention writes giant [N, K, C] intermediate tensors out to off-chip memory and reads them right back. FlashAttention slices queries and keys into small tiles of width B inside SRAM and uses online softmax (updating running max m and sum ℓ per tile) so intermediates never spill out, as long as tile size fits within the chip's SRAM budget.",
+      callout: "Notice at Tile B = 128 and Head Dim C = 128, the footprint overflows L4's 128 KB SRAM dashed line!",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 65536,
+        kNeighbors: 96,
+        dimC: 128,
+        tileSize: 128
+      },
+      visibleLayers: ["flash"],
+      focusHandles: [],
+      hudIndices: [3],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "intro-4-aoti",
       kicker: "Systems Stack",
-      title: "SRAM Tiling and Eliminating Python Dispatch",
-      body: "Online-softmax tiling keeps attention blocks inside tiny on-chip SRAM instead of spilling giant edge tensors to HBM. Once math and memory fuse, compiling the graph with AOTI C++20 wipes out the red Python host-dispatch bar shown on the bottom right.",
-      callout: "Removing Python host overhead and fusing launches cuts small-mesh step latency by more than 3.5×.",
+      title: "Eliminating Python Launch Overhead With AOTI C++20",
+      body: "Once spatial hashing, register Top-K, and SRAM tiling shrink GPU math down to fractions of a millisecond, a surprising bottleneck takes over on the CPU host: eager Python spends ~1.85 ms per step dispatching ops one by one (red bar). Compiling the full model ahead of time with PyTorch AOTI (Ahead-of-Time Inductor) emits standalone C++20 code with fused CUDA graphs, erasing nearly all red host overhead and amber launch gaps.",
+      callout: "On real-time small meshes (N ≤ 24,576), removing Python host dispatch speeds up each step by more than 3.5×.",
       presetPatch: {
         gpuId: "h100",
         nTokens: 24576,
@@ -439,7 +458,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       },
       visibleLayers: ["roofline", "cubesphere", "aoti"],
       focusHandles: [],
-      hudIndices: [3, 4],
+      hudIndices: [4],
       autoPlay: false,
       camera: { scale: 1.02, nx: 0.58, ny: 0.56 }
     }
@@ -536,7 +555,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
     {
       id: "hardware-roofline",
       title: "L4 GDDR6 vs H100 HBM3 Hardware Roofline",
-      body: "Let's begin with the hardware roofline from our intro to see why raw peak TFLOP/s rarely matches real GPU speed. Operational intensity I measures FLOPs per DRAM byte moved; below ridge point I*, kernels stall on the sloped memory-bandwidth ramp instead of Tensor Cores. Drag Kernel I past I* into Compute-Bound or switch to H100 to compare rooflines.",
+      body: "In our intro, we defined operational intensity I = FLOPs / Bytes moved from off-chip DRAM. On this log-log Roofline plot, attainable throughput equals min(P_peak, I · BW): left of ridge point I*, kernels stall waiting on memory bandwidth (the sloped ramp), leaving Tensor Cores idle; right of I*, kernels hit the flat compute roof. Compare NVIDIA L4 (300 GB/s GDDR6, 121 TF/s, I* ≈ 403.3 F/B) with H100 (3350 GB/s HBM3, 989 TF/s, I* ≈ 295.2 F/B). Drag Kernel I rightward past I* or switch Target GPU to H100.",
       tryPrompt: "Drag Kernel I (FLOP/B) past the ridge point I* into Compute-Bound, or switch Target GPU to NVIDIA H100.",
       presetPatch: {
         gpuId: "l4",
@@ -568,7 +587,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       },
       takeaway: "Attainable throughput equals min(P_peak, I · BW); crossing ridge point I* separates bandwidth-starved from compute-bound kernels.",
       whyExplanation:
-        "Moving across the ridge point or upgrading from GDDR6 to HBM3 proved why arithmetic intensity dictates real GPU speed: unfused elementwise operations sit far left on the memory ramp, while fused matrix multiplies reach the compute roof. Optimizing Physical AI models starts by pushing kernels rightward on the roofline.",
+        "Moving across ridge point I* or comparing GDDR6 against HBM3 exposed why arithmetic intensity governs real GPU throughput: unfused operations like Naive Softmax (I ≈ 1.8 F/B) crawl far left on the memory ramp, while fused matrix multiplies (GEMM, I ≈ 640 F/B) saturate Tensor Cores. Making Physics AI fast starts by cutting wasted memory bytes.",
       camera: { scale: 1.10, nx: 0.52, ny: 0.48 },
       formalization: {
         label: "Formalize: Roofline & Ridge Point",
@@ -580,7 +599,28 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
     {
       id: "cube-sphere-rejection",
       title: "3D 5³ Cube-Sphere Rejection & Register Top-K",
-      body: "Step 1 showed that cutting wasted memory bytes pushes a kernel rightward up the roofline. Now apply that to 3D neighbor search. Halving hash-cell width from 1.0r (3³) to 0.5r (5³) trims bounding volume 1.728×, while warp-register Top-K avoids spilling neighbor heaps to DRAM. Drag Search Radius r and raise K ≥ 80 to see DRAM traffic drop >4.5×.",
+      bridgePages: [
+        {
+          id: "bridge-roofline-to-hash",
+          kicker: "Concept Bridge",
+          title: "Cutting Wasted DRAM Bytes in 3D Neighbor Search",
+          body: "Step 1 showed that moving rightward on the Roofline means reducing DRAM bytes per FLOP. Mesh neural operators spend huge memory traffic finding the K nearest points inside a 3D radius r (green circle). A spatial hash bins points into grid cells: using cell width 1.0r forces querying a red 3×3×3 cube of volume (3r)³ = 27r³ (only 15.5% sphere fill). Halving cell width to 0.5r queries a tighter purple 5×5×5 cube of volume (2.5r)³ = 15.625r³ (26.8% fill), cutting false-positive distance checks by 1.728×. Keeping the top K candidates in tiny warp registers avoids writing log₂ K sorting passes back to slow off-chip HBM.",
+          callout: "Even before running a single attention matmul, tighter hash cells and register Top-K strip out wasted global memory traffic.",
+          presetPatch: {
+            gpuId: "l4",
+            nTokens: 65536,
+            kNeighbors: 64,
+            dimC: 64,
+            tileSize: 64
+          },
+          visibleLayers: ["cubesphere", "topk"],
+          focusHandles: [],
+          hudIndices: [2],
+          autoPlay: false,
+          camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Drag the green Search Radius r handle on the left to see both hash stencils rescale around the sphere while the 1.728× rejection savings stays geometrically fixed. On the right, raise Neighbors K from 32 up to ≥ 80 to watch HBM-heap DRAM traffic (red bar, scaling with log₂ K passes) tower more than 4.5× above Register-Threshold Top-K (green bar).",
       tryPrompt: "Drag Search Radius r and raise Neighbors K ≥ 80 to compare Register Top-K vs HBM-Heap DRAM traffic.",
       presetPatch: {
         gpuId: "l4",
@@ -610,7 +650,8 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         options: [
           "The bounding stencil volume drops from (3r)³ = 27r³ to (2.5r)³ = 15.625r³, raising sphere fill from 15.5% to 26.8%",
           "It replaces Euclidean distance checks with L1 Manhattan distance inside HBM",
-          "It doubles the Tensor Core ridge point I* from 295 to 590 FLOP/B"
+          "It doubles the Tensor Core ridge point I* from 295 to 590 FLOP/B",
+          "It ignores all points located farther than 0.5r from the query point"
         ],
         correctIndex: 0,
         hint: "Compare the total side length of the queried cell cube: 3 cells of width 1.0r vs 5 cells of width 0.5r.",
@@ -619,7 +660,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       },
       takeaway: "A 5×5×5 (0.5r) stencil slashes 3D candidate rejections 1.728× while warp-register top-K avoids HBM heap DRAM traffic.",
       whyExplanation:
-        "Raising neighbor count revealed how warp-register Top-K eliminates repeated global memory passes compared to an HBM heap, while a 5×5×5 spatial hash cuts wasted candidate checks by 1.728×. On dense 100k-node boundary-layer meshes, those two geometry-kernel tricks keep neighbor search from bottlenecking the network.",
+        "Raising neighbor count K showed how register Top-K eliminates multi-pass global DRAM sorting relative to an HBM heap, while the 5×5×5 spatial hash trims empty bounding-cube volume by 1.728×. On dense 100k-node boundary-layer meshes, both optimizations keep neighbor search from starving the GPU.",
       camera: { scale: 1.06, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Cube-Sphere Fill Fraction",
@@ -632,7 +673,28 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
     {
       id: "register-topk-flashattn",
       title: "FlashAttention SRAM Tiling vs [N,K,C] HBM",
-      body: "After pruning neighbor candidates in Step 2, computing attention over K neighbors for N nodes risks writing a huge [N, K, C] tensor to HBM. FlashAttention keeps small tiles in fast on-chip SRAM using online softmax, rescaling running row maxima and sums on the fly. Notice C=128, Tile B=128 overflows L4's 128 KB SRAM, so shrink either one until it fits.",
+      bridgePages: [
+        {
+          id: "bridge-hash-to-flash",
+          kicker: "Concept Bridge",
+          title: "Streaming Attention Inside Tiny On-Chip SRAM",
+          body: "Step 2 pruned neighbor lists down to K closest points per node. Next, attention multiplies queries Q, keys K, and values V across N nodes, K neighbors, and head dimension C. A naive implementation writes huge [N, K, C] and [N, K] score tensors back to slow off-chip HBM (red bar). FlashAttention keeps small blocks of width Tile B inside ultra-fast on-chip SRAM (128 KB per SM on L4, 228 KB on H100) using online softmax, updating running row max m and normalizer ℓ as key-value tiles stream past. The tradeoff: Tile B × Head Dim C must still fit inside the GPU's physical SRAM budget.",
+          callout: "Watch the bottom meter: dashed vertical lines mark L4's 128 KB SRAM limit and H100's 228 KB SRAM limit.",
+          presetPatch: {
+            gpuId: "l4",
+            nTokens: 65536,
+            kNeighbors: 96,
+            dimC: 64,
+            tileSize: 64
+          },
+          visibleLayers: ["flash"],
+          focusHandles: [],
+          hudIndices: [3],
+          autoPlay: false,
+          camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Here we deliberately start oversized at Head Dim C = 128 and Tile B = 128, so the working tile overflows L4's 128 KB SRAM dashed line (turning amber/red). Shrink either FlashAttn Tile B or Head Dim C until the meter slides left of the L4 128 KB mark while keeping massive green HBM traffic savings over naive [N, K, C] attention.",
       tryPrompt: "At C=128 and Tile B=128 the tile overflows L4's 128 KB SRAM (160 KB)! Shrink Tile B or Dim C until it fits.",
       presetPatch: {
         gpuId: "l4",
@@ -661,16 +723,17 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         options: [
           "It maintains running row maxima m and normalizers ℓ inside on-chip SRAM via online softmax rescaling",
           "It zeros out all attention weights smaller than 0.1 during the forward pass",
-          "It spills the full [N, K, C] tensor into CPU system memory instead of GPU HBM"
+          "It spills the full [N, K, C] tensor into CPU system memory instead of GPU HBM",
+          "It drops every second neighbor randomly so softmax only touches half the keys"
         ],
         correctIndex: 0,
         hint: "When a new key tile brings a larger maximum m_tilde, prior partial sums can be rescaled by exp(m - m_new).",
         explanation:
-          "Online softmax tracks running (m, ℓ) in on-chip SRAM, letting tiles stream cleanly without ever writing [N, K] or [N, K, C] to HBM."
+          "Online softmax tracks running (m, ℓ) in on-chip SRAM, letting tiles stream cleanly and producing mathematically exact softmax output without ever writing [N, K] or [N, K, C] to HBM."
       },
       takeaway: "Online-softmax SRAM tiling avoids [N,K,C] HBM writes while tile width B and head dim C must respect on-chip SRAM capacity.",
       whyExplanation:
-        "Shrinking the tile width or head dimension brought the working footprint back under L4's 128 KB SRAM ceiling while keeping massive HBM traffic savings over naive attention. Online softmax makes tiling mathematically exact, but every GPU kernel must still be sized to fit the target chip's on-chip SRAM.",
+        "Shrinking Tile B or Head Dim C brought the tile cleanly back inside L4's 128 KB SRAM ceiling while keeping huge HBM bandwidth savings over naive attention. Online softmax makes tiling exact, yet every kernel must size its tiles for the target chip's real SRAM limit.",
       camera: { scale: 1.08, nx: 0.50, ny: 0.52 },
       formalization: {
         label: "Formalize: Online Softmax Rescaling",
@@ -682,7 +745,28 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
     {
       id: "aoti-dispatch-waterfall",
       title: "AOTI C++20 vs Eager Python Dispatch Waterfall",
-      body: "Once Steps 1–3 fuse math and tile memory into microseconds of GPU work, the CPU host becomes the surprise bottleneck on real-time meshes. Eager Python dispatch spends ~1.85 ms per step launching ops, whereas AOTI compiles the graph into standalone C++20 with CUDA graphs. Lower Mesh Nodes N ≤ 24,576 to watch Python overhead dominate Eager vs AOTI.",
+      bridgePages: [
+        {
+          id: "bridge-flash-to-aoti",
+          kicker: "Concept Bridge",
+          title: "When CPU Python Dispatch Becomes Slower Than the GPU",
+          body: "Steps 1 to 3 optimized everything happening on the GPU chip itself: operational intensity, 5³ spatial hashing, register Top-K, and FlashAttention SRAM tiling. On large meshes (98k+ nodes), GPU math dominates total step time. On smaller real-time meshes (≤ 24k nodes), GPU kernels finish so fast that the CPU host interpreter becomes the bottleneck: eager Python spends ~1.85 ms queuing ops (red bar) plus amber CUDA launch gaps. AOTI (Ahead-of-Time Inductor) compiles the model into standalone C++20 with fused launches, collapsing the red bar to ~0.03 ms.",
+          callout: "In the waterfall chart on the next screen: Red = CPU Python overhead, Amber = Kernel launch gap, Blue = Actual GPU compute.",
+          presetPatch: {
+            gpuId: "l4",
+            nTokens: 24576,
+            kNeighbors: 64,
+            dimC: 64,
+            tileSize: 64
+          },
+          visibleLayers: ["roofline", "cubesphere", "aoti"],
+          focusHandles: [],
+          hudIndices: [4],
+          autoPlay: false,
+          camera: { scale: 1.02, nx: 0.56, ny: 0.56 }
+        }
+      ],
+      body: "Here all three systems layers sit side by side: the Roofline, the 3D Cube-Sphere stencil, and the AOTI Dispatch Waterfall (bottom right). Notice at N = 98,304 nodes, the blue GPU compute bar is long so AOTI's speedup looks modest. Lower Mesh / Point Nodes N down to ≤ 24,576 to watch red Python dispatch dwarf GPU work and push AOTI speedup past 3.5×.",
       tryPrompt: "Lower Mesh Nodes N ≤ 24576 to expose Python dispatch overhead and push AOTI speedup ≥ 3.5×.",
       presetPatch: {
         gpuId: "l4",
@@ -709,7 +793,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       },
       takeaway: "AOTI C++20 compilation eliminates ~1.85 ms Python dispatch overhead, unlocking real-time closed-loop neural physics.",
       whyExplanation:
-        "Dropping the node count exposed that on fast real-time meshes, Python dispatch overhead takes longer than the actual GPU math. Compiling the fused model into standalone C++20 with AOTI eliminates that host bottleneck so closed-loop physics and robot policies run at hardware speed.",
+        "Dropping the node count N exposed that on real-time small meshes, eager Python host dispatch takes longer than the entire GPU computation. Compiling the fused model into standalone C++20 via AOTI eliminates that red host bottleneck so closed-loop physics and robot policies run near hardware speed.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Host-Dispatch Latency Budget",
@@ -717,6 +801,133 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         note: "Dropping Python dispatch from $1.85\\,\\mathrm{ms}$ to $0.03\\,\\mathrm{ms}$ and fusing launches cuts step latency $>3.5\\times$ [@flare2025].",
         citations: ["flare2025"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab09-q1-ridge-point",
+      title: "Why L4 Has a Higher Ridge Point Than H100",
+      question:
+        "NVIDIA L4 gives 121 TF/s peak and 300 GB/s GDDR6 (I* ≈ 403 F/B), whereas H100 gives 989 TF/s and 3350 GB/s HBM3 (I* ≈ 295 F/B). What does L4's higher ridge point mean practically?",
+      options: [
+        "L4 hits peak compute faster than H100 on low-intensity operations like Naive Softmax",
+        "Kernels on L4 need more FLOPs per byte fetched from memory before they stop waiting on GDDR6 bandwidth and saturate Tensor Cores",
+        "L4 has 11× higher memory bandwidth per Tensor Core than H100",
+        "Operations with I = 350 F/B are compute-bound on L4 and memory-bound on H100"
+      ],
+      correctIndex: 1,
+      hint: "Use I* = P_peak / BW: a smaller memory pipe relative to peak compute pushes ridge point I* to the right.",
+      explanation:
+        "Because L4 pairs modest 300 GB/s GDDR6 bandwidth with strong 121 TF/s compute, I* = 121,000 / 300 ≈ 403.3 F/B. A kernel with I = 350 F/B is already compute-bound on H100 (350 > 295), yet still starved on the sloped memory ramp on L4 (350 < 403).",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 65536,
+        kNeighbors: 64,
+        dimC: 64,
+        tileSize: 64
+      },
+      visibleLayers: ["roofline"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab09-q2-cubesphere-ratio",
+      title: "Cube-Sphere Fill Efficiency",
+      question:
+        "In 3D spatial hashing for radius r, what physical benefit comes from cutting cell width in half (1.0r → 0.5r) and querying a 5×5×5 stencil instead of 3×3×3?",
+      options: [
+        "It increases the sphere radius r automatically without changing the mesh",
+        "It reduces the number of grid cells inspected from 27 to 9",
+        "It shrinks the outer bounding cube from side 3r to side 2.5r (volume 27r³ → 15.625r³), cutting wasted candidate checks by 1.728×",
+        "It eliminates all floating-point distance arithmetic completely"
+      ],
+      correctIndex: 2,
+      hint: "Compare total volume of 3 cells × 1.0r versus 5 cells × 0.5r along each axis.",
+      explanation:
+        "A 3×3×3 grid of 1.0r cells wraps the radius-r sphere in a 3r cube (27r³), where corners waste 84.5% of checks. A 5×5×5 grid of 0.5r cells needs only ±2 cells around the query cell, wrapping the sphere in a 2.5r cube (15.625r³) for a 27 / 15.625 = 1.728× reduction in false positives.",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 65536,
+        kNeighbors: 64,
+        dimC: 64,
+        tileSize: 64
+      },
+      visibleLayers: ["cubesphere", "topk"],
+      hudIndices: [2]
+    },
+    {
+      id: "lab09-q3-reg-topk",
+      title: "Register Top-K vs HBM Heap",
+      question:
+        "Why does warp-register Top-K cut DRAM traffic so sharply compared to maintaining an HBM priority heap as K grows large?",
+      options: [
+        "Register Top-K drops neighbors randomly without checking distances",
+        "Registers double GPU peak GDDR6 bandwidth automatically",
+        "An HBM heap skips reading neighbor coordinates completely",
+        "Keeping candidate distances inside ultra-fast per-thread registers avoids repeated log₂ K read/write passes to slow off-chip DRAM/HBM"
+      ],
+      correctIndex: 3,
+      hint: "Think about how many times a binary heap in global memory reads and swaps elements per inserted neighbor.",
+      explanation:
+        "Updating a heap in HBM incurs O(log₂ K) global memory trips per candidate point, pushing the kernel deep into the memory-bound ramp. Maintaining thresholds inside on-chip warp registers touches DRAM once, cutting memory traffic multi-fold at K ≥ 80.",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 65536,
+        kNeighbors: 96,
+        dimC: 64,
+        tileSize: 64
+      },
+      visibleLayers: ["cubesphere", "topk"],
+      hudIndices: [2]
+    },
+    {
+      id: "lab09-q4-sram-overflow",
+      title: "Sizing FlashAttention Tiles to Chip SRAM",
+      question:
+        "You move a FlashAttention kernel with Tile B = 128 and Head Dim C = 128 from an H100 (228 KB SRAM) down to an L4 (128 KB SRAM). What happens and how do you fix it?",
+      options: [
+        "The tile overflows L4's 128 KB SRAM budget; shrinking Tile B (e.g., to 64) keeps the exact same online softmax math while fitting on-chip",
+        "The kernel fails permanently unless you disable softmax normalization",
+        "L4 doubles its physical SRAM automatically when running FlashAttention",
+        "Switching to eager Python expands SRAM capacity from 128 KB to 256 KB"
+      ],
+      correctIndex: 0,
+      hint: "Compare the 160 KB footprint at B = 128, C = 128 against H100's 228 KB line vs L4's 128 KB line.",
+      explanation:
+        "At B = 128 and C = 128, the Q/K/V tile occupies more than L4's 128 KB per-SM scratchpad even though it fits inside H100's 228 KB. Lowering Tile B keeps online softmax mathematically exact while fitting cleanly inside L4's SRAM without spilling to GDDR6.",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 65536,
+        kNeighbors: 96,
+        dimC: 128,
+        tileSize: 128
+      },
+      visibleLayers: ["flash"],
+      hudIndices: [3]
+    },
+    {
+      id: "lab09-q5-aoti-regime",
+      title: "When AOTI Gives Its Biggest Speedup",
+      question:
+        "Why does compiling a neural physics model with AOTI C++20 produce a much bigger speedup ratio at N = 16,384 nodes than at N = 131,072 nodes?",
+      options: [
+        "At N = 131,072 nodes, Python dispatch takes 10× longer than at small N",
+        "At small N, fixed ~1.85 ms eager Python dispatch and kernel launch gaps dominate tiny GPU runtime, so removing host overhead yields >3.5× total speedup",
+        "AOTI only works for tensor sizes below 32,768 and falls back to NumPy above that",
+        "Large meshes bypass the GPU completely and execute purely on the CPU host"
+      ],
+      correctIndex: 1,
+      hint: "Recall T_step = T_host + T_launch + T_GPU(N): which term stays constant while T_GPU(N) shrinks with N?",
+      explanation:
+        "Eager Python host dispatch (~1.85 ms) is mostly fixed overhead independent of mesh size N. When N is small enough that GPU execution takes under 0.5 ms, removing Python dispatch and fusing CUDA launches cuts total latency dramatically; at huge N, GPU math dominates and masks the host savings.",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 16384,
+        kNeighbors: 64,
+        dimC: 64,
+        tileSize: 64
+      },
+      visibleLayers: ["roofline", "cubesphere", "aoti"],
+      hudIndices: [4]
     }
   ],
   diveDeeper: [

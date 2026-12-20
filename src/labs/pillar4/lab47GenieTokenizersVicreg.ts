@@ -556,10 +556,10 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
   introPages: [
     {
       id: "intro-hook",
-      kicker: "Why Physical AI Cares",
+      kicker: "World Model Internals",
       title: "How World Models Learn Actions and Stable Features From Raw Video",
-      body: "Internet video has no joystick logs or joint-torque labels, yet modern world models like Genie, Cosmos, and V-JEPA still learn how actions move objects, how to compress long clips cheaply, and how to stop their internal representations from collapsing into useless constants.",
-      callout: "Four discrete codebook diamonds discover clean movement verbs right through swirling background clutter.",
+      body: "Web video has no joystick logs or joint-torque labels, yet world models such as Genie, Cosmos 3, and DreamerV4 still learn three critical internal tricks: discovering discrete actions from unlabeled frames, compressing long clips without blowing up GPU attention cost, and keeping latent features from collapsing into useless constants.",
+      callout: "Four black codebook diamonds isolate clean movement verbs right through swirling background clutter.",
       presetPatch: {
         mode: "lam",
         codebookK: "4",
@@ -573,18 +573,18 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
         covWeight: 4.0,
         gdSteps: 50
       },
-      visibleLayers: ["scatter", "sweep"],
+      visibleLayers: ["scatter"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 1],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.48, ny: 0.50 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
       id: "intro-visual-guide-lam",
-      kicker: "Visual Guide",
-      title: "Decoding Codebook Scatter Plots and Purity Bars",
-      body: "On the left, colored dots show 40 frame-to-frame motions jittered by background noise, while black diamonds mark the discrete action codes learned by the bottleneck. On the right, green bars measure how cleanly each codebook size recovers true directions, while orange bars warn when oversized codebooks memorize random noise.",
-      callout: "A tight bottleneck forces the model to ignore nuisance clutter and keep only controllable physics.",
+      kicker: "Latent Action Bottleneck",
+      title: "Decoding Codebook Scatter Plots and Noise Memorization",
+      body: "A Vector-Quantized bottleneck (VQ-VAE) forces every frame-to-frame change through K discrete codebook vectors (black diamonds). On the left, 40 colored motion dots are jittered by background noise σ_bg. At K = 4, capacity is scarce so codes capture only the four true directions; expanding to K = 32 lets extra diamonds chase random clutter, spiking the orange Bg Memorize bar on the right.",
+      callout: "A tight bottleneck acts as an information filter that throws away nuisance noise and keeps controllable actions.",
       presetPatch: {
         mode: "lam",
         codebookK: "32",
@@ -600,16 +600,41 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       },
       visibleLayers: ["scatter", "sweep"],
       focusHandles: [],
-      hudIndices: [4],
+      hudIndices: [1, 4],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.72, ny: 0.50 }
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-tokens",
+      kicker: "Tokenization & Scaling",
+      title: "Splitting 3D Attention Into Factorized Space + Time",
+      body: "Video clips contain T × H × W patches. Full joint 3D self-attention compares every patch to every other patch in every frame, scaling as (THW)² and exploding GPU memory on long videos. Factorized attention splits each block into spatial attention inside each frame (blue) plus temporal attention across frames (green), shrinking FLOPs by more than 10x while DreamerV4 block-causal shortcuts damp rollout drift.",
+      callout: "Compare quadratic (THW)² joint attention against factorized T(HW)² + HW·T² scaling across clip lengths.",
+      presetPatch: {
+        mode: "tokens",
+        codebookK: "4",
+        bgNoiseAmp: 0.65,
+        tokenizerArch: "dreamerv4",
+        framesT: 24,
+        spatialSide: 16,
+        rolloutHorizon: 24,
+        sslMethod: "vicreg",
+        varWeight: 8.0,
+        covWeight: 4.0,
+        gdSteps: 50
+      },
+      visibleLayers: ["flops", "rollout"],
+      focusHandles: [],
+      hudIndices: [0, 2, 4],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
       id: "intro-visual-guide-vicreg",
-      kicker: "Visual Guide",
-      title: "Watching 32 Embedding Particles Resist Collapse",
-      body: "When training without pixel reconstruction, embedding batches can collapse onto a single dead point. On the left, blue particles spread around the dashed variance circle while arrows track their principal spread; on the right, the blue and green curves verify that both singular values stay healthy across gradient steps.",
-      callout: "Healthy variance and decorrelated axes keep the latent space expressive for downstream planning.",
+      kicker: "Anti-Collapse Math",
+      title: "Keeping 32 Embedding Particles Spread With VICReg",
+      body: "Without pixel reconstruction, optimizing pure invariance loss (Naive MSE) drives all 32 embedding particles straight to the origin because constant outputs give zero distance error. VICReg adds two explicit forces: a Variance hinge pushing each feature axis up to standard deviation γ = 1.0 (dashed circle) and a Covariance penalty decorrelating axes so singular values σ₁, σ₂ stay balanced (effective rank near 2.0).",
+      callout: "Healthy variance and decorrelated axes keep latent features rich without needing an EMA momentum encoder.",
       presetPatch: {
         mode: "vicreg",
         codebookK: "4",
@@ -623,8 +648,9 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
         covWeight: 4.0,
         gdSteps: 40
       },
+      visibleLayers: ["particles", "spectrum"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [1, 2],
       autoPlay: true,
       camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
     }
@@ -747,7 +773,35 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "step-factorized-tokens",
       title: "Factorized Space+Time & DreamerV4 Rollouts",
-      body: "After learning discrete actions, a video world model must tokenize long clips within GPU compute limits. Joint 3D attention scales quadratically across every space-time patch, whereas factorized Space+Time attention splits the work across the blue and green bars. Select DreamerV4 and raise Clip Frames to 24+ to curb rollout drift.",
+      bridgePages: [
+        {
+          id: "bridge-lam-to-tokens",
+          kicker: "Concept Bridge",
+          title: "From Discrete Action Codes to Scalable Video Tokenizers",
+          body: "Steps 1 and 2 showed how a tight VQ-VAE bottleneck extracts clean actions from raw video pairs. Next, to roll forward long video clips, a transformer must tokenize T frames × (H×W) patches. Running full joint 3D self-attention over every patch pair scales as (THW)², which explodes compute fast. Factorized Space+Time attention processes spatial patches inside each frame first and then attends across time per spatial slot, slashing FLOPs by >10× while DreamerV4 block-causal shortcuts damp rollout drift.",
+          callout: "Factorized attention decouples spatial resolution (HW) from clip length (T), making multi-second video rollouts tractable.",
+          presetPatch: {
+            mode: "tokens",
+            codebookK: "4",
+            bgNoiseAmp: 0.65,
+            tokenizerArch: "dreamerv4",
+            framesT: 20,
+            spatialSide: 16,
+            rolloutHorizon: 24,
+            sslMethod: "vicreg",
+            varWeight: 8.0,
+            covWeight: 4.0,
+            gdSteps: 50
+          },
+          visibleLayers: ["flops", "rollout"],
+          canvasStage: "tokens-split",
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "After learning discrete actions, a video world model must tokenize long clips within GPU compute limits. Joint 3D attention scales quadratically across every space-time patch `(THW)²`, whereas factorized Space+Time attention splits the work across the blue and green bars. Select **DreamerV4** and raise **Clip Frames (T)** to `24+` to curb rollout drift and beat `10×` speedup.",
       tryPrompt:
         "Select **DreamerV4** and raise **Clip Frames (T)** to `24+` to compare FLOP savings and block-causal rollout stability.",
       presetPatch: {
@@ -810,7 +864,35 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "step-vicreg-collapse",
       title: "Live Collapse: Naive MSE vs VICReg",
-      body: "Finally, decoder-free world models must stop their embedding batch from collapsing to a single point. Under Naive MSE alone, all 32 particles rush to the origin because constant outputs give zero pair loss. Switch to VICReg, which pairs invariance with variance and covariance terms to keep both singular curves near the dashed circle.",
+      bridgePages: [
+        {
+          id: "bridge-tokens-to-vicreg",
+          kicker: "Concept Bridge",
+          title: "Preventing Representation Collapse Without an EMA Target Encoder",
+          body: "Unlike JEPA's slow momentum target branch, Variance-Invariance-Covariance Regularization (VICReg) keeps self-supervised embeddings healthy directly through three loss terms. Invariance pulls augmented views together, Variance (weight μ) pushes every feature dimension's standard deviation above hinge floor γ = 1.0 so points cannot shrink to zero, and Covariance (weight ν) decorrelates axes so all dimensions carry distinct information rather than duplicates.",
+          callout: "Watch Naive MSE suck all 32 particles into a single dead dot before VICReg restores isotropic spread.",
+          presetPatch: {
+            mode: "vicreg",
+            codebookK: "4",
+            bgNoiseAmp: 0.65,
+            tokenizerArch: "cosmos3",
+            framesT: 16,
+            spatialSide: 16,
+            rolloutHorizon: 24,
+            sslMethod: "naive_mse",
+            varWeight: 8.0,
+            covWeight: 4.0,
+            gdSteps: 45
+          },
+          visibleLayers: ["particles", "spectrum"],
+          canvasStage: "vicreg-live",
+          focusHandles: [],
+          hudIndices: [1, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Finally, decoder-free world models must stop their embedding batch from collapsing to a single point. Under **Naive MSE** alone, all `32` particles rush to the origin because constant outputs give zero pair loss. Switch to **VICReg** (`μ >= 4`), which adds variance floor and covariance decorrelation terms to restore both singular curves near the dashed `γ = 1.0` circle.",
       tryPrompt:
         "Switch **Anti-Collapse Objective** from **Naive MSE** to **VICReg** (`μ ≥ 4`) and watch `σ₁, σ₂` expand back to the `γ = 1.0` circle.",
       presetPatch: {
@@ -857,6 +939,113 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
         note: "Explicit variance and covariance regularization prevents collapse without momentum encoders, complementing V-JEPA 2.1 [@bardes2022vicreg; @vjepa21_2026].",
         citations: ["bardes2022vicreg", "vjepa21_2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab47-q1",
+      kicker: "Concept Check",
+      title: "Why Tight VQ-VAE Bottlenecks Discover Actions",
+      question:
+        "In Genie's Latent Action Model (LAM), why does a tiny K = 4 discrete codebook isolate true directional movement verbs right through heavy background clutter?",
+      options: [
+        "VQ-VAE layers delete all pixels containing background texture before encoding.",
+        "With only 4 codes available, the information bottleneck spends capacity on the dominant predictable agent motions instead of random jitter.",
+        "Codebook size K = 4 guarantees exact joystick torque recovery in Newtons.",
+        "Smaller codebooks always increase entropy H(C) toward infinity."
+      ],
+      correctIndex: 1,
+      hint: "Compare what 4 codebook centroids can represent versus 32 centroids when 4 true action directions exist.",
+      explanation:
+        "Scarce codebook capacity forces VQ clustering onto the low-dimensional controllable displacement modes rather than high-entropy background noise.",
+      presetPatch: { mode: "lam", codebookK: "4", bgNoiseAmp: 0.75, tokenizerArch: "cosmos3", framesT: 16, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
+      visibleLayers: ["scatter"],
+      canvasStage: "lam-scatter",
+      camera: { scale: 1.12, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab47-q2",
+      kicker: "Concept Check",
+      title: "Factorized Space+Time vs Joint 3D Attention Cost",
+      question:
+        "For a video clip of T frames and HW spatial patches per frame, how does factorized Space+Time attention reduce cost compared to joint 3D attention?",
+      options: [
+        "It drops temporal attention entirely so frames cannot interact.",
+        "It replaces all neural weights with fixed discrete VQ centroids.",
+        "It lowers scaling from (THW)² down to T(HW)² + HW·T², cutting FLOPs by an order of magnitude on long clips.",
+        "It forces clip length T to remain strictly below 4 frames."
+      ],
+      correctIndex: 2,
+      hint: "Compare the exponents of T and HW in (THW)² versus T(HW)² + HW·T².",
+      explanation:
+        "Separating spatial self-attention per frame from temporal attention per spatial patch removes the cross-multiplication T²(HW)² bottleneck.",
+      presetPatch: { mode: "tokens", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "dreamerv4", framesT: 24, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
+      visibleLayers: ["flops", "rollout"],
+      canvasStage: "tokens-split",
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab47-q3",
+      kicker: "Concept Check",
+      title: "What Happens Under Naive MSE Embedding Training",
+      question:
+        "If you train a self-supervised decoder-free encoder using only the invariance loss ||Z - Z'||² (Naive MSE, with μ = 0 and ν = 0), what do the 32 particles do?",
+      options: [
+        "They spread uniformly around the unit sphere γ = 1.0.",
+        "They split into exactly 4 directional action clusters automatically.",
+        "They bounce chaotically toward infinity.",
+        "They collapse straight to the origin (zero variance, effective rank drops) because a constant embedding trivially achieves zero MSE."
+      ],
+      correctIndex: 3,
+      hint: "Ask what vector Z satisfies ||Z - Z'||² = 0 identically for every pair of augmented views.",
+      explanation:
+        "Without a variance hinge or asymmetric stop-gradient target, mapping every input to the same constant vector collapses the representation completely.",
+      presetPatch: { mode: "vicreg", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "cosmos3", framesT: 16, spatialSide: 16, rolloutHorizon: 24, sslMethod: "naive_mse", varWeight: 0.0, covWeight: 0.0, gdSteps: 55 },
+      visibleLayers: ["particles", "spectrum"],
+      canvasStage: "vicreg-live",
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab47-q4",
+      kicker: "Concept Check",
+      title: "Purpose of VICReg's Covariance Penalty",
+      question:
+        "In VICReg, the Variance term prevents particles from shrinking to zero. What distinct failure mode does the off-diagonal Covariance term ν * Σ_{i≠j} C_{ij}(Z)² prevent?",
+      options: [
+        "Informational collapse where all feature axes become identical copies of one dimension (effective rank collapses near 1.0).",
+        "Rolling-shutter bending during fast yaw turns.",
+        "Oversized VQ codebooks memorizing pixel textures.",
+        "Quadratic drift in stereo depth cameras."
+      ],
+      correctIndex: 0,
+      hint: "Imagine 2 features that both satisfy std = 1.0, yet satisfy z₂ = z₁ identically.",
+      explanation:
+        "If two embedding axes stay correlated, they encode the exact same information; penalizing off-diagonal covariances pushes the spectrum to full isotropic rank.",
+      presetPatch: { mode: "vicreg", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "cosmos3", framesT: 16, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
+      visibleLayers: ["particles", "spectrum"],
+      canvasStage: "vicreg-live",
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab47-q5",
+      kicker: "Concept Check",
+      title: "DreamerV4 Block-Causal Shortcut Forcing",
+      question:
+        "Why does DreamerV4 combine factorized Space+Time tokenization with block-causal shortcut forcing over 24+ frame rollouts?",
+      options: [
+        "To eliminate the need for actions during video generation.",
+        "To damp compounding autoregressive rollout drift while keeping long-horizon attention FLOPs low.",
+        "To disable variance regularization during inference.",
+        "To convert 2D images into fixed-slot POD bases."
+      ],
+      correctIndex: 1,
+      hint: "Inspect both the FLOP reduction bar and the multi-step rollout drift curve on Tokens mode.",
+      explanation:
+        "Factorized attention saves >10x FLOPs on long clips, while block-causal shortcut forcing curbs error accumulation over extended imagined horizons.",
+      presetPatch: { mode: "tokens", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "dreamerv4", framesT: 24, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
+      visibleLayers: ["flops", "rollout"],
+      canvasStage: "tokens-split",
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

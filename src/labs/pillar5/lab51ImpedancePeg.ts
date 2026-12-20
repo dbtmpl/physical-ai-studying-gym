@@ -328,8 +328,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       id: "intro-1-hook",
       kicker: "Contact & Impedance",
       title: "Why Rigid Position Control Jams on Millimeter Contact",
-      body: "Even a carefully calibrated robot arm can miss a socket by two millimeters. If its controller pushes straight down like a rigid steel beam, that tiny offset spikes contact forces high enough to jam parts or trip motor breakers. Giving the wrist gentle sideways compliance lets the peg feel the chamfer and glide home smoothly.",
-      callout: "Sideways compliance turns a two-millimeter alignment error into a gentle slide instead of a 150 N crash.",
+      body: "Try inserting a tight metal peg into a socket with your eyes closed. If your wrist stays completely stiff, a 2 mm offset smashes the rim and wedges the peg tight. If you relax sideways while pushing gently downward, the angled bevel (chamfer) guides the peg straight home. Robot Vision-Language-Action (VLA) policies face this exact trade-off during contact assembly.",
+      callout: "Sideways compliance turns a 2 mm alignment error into a gentle slide instead of a >100 N jam.",
       presetPatch: { kx: 140, kz: 950, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg"],
       focusHandles: [],
@@ -338,24 +338,50 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       camera: { scale: 1.12, nx: 0.55, ny: 0.54 }
     },
     {
-      id: "intro-2-visual",
+      id: "intro-2-jacobian",
+      kicker: "Static Mechanics",
+      title: "Mapping Wrist Forces Back to Shoulder and Elbow Torques",
+      body: "Before softening the wrist, a robot arm must translate any desired Cartesian tip force F_ext into shoulder and elbow motor torques τ. Equating mechanical virtual work (τᵀ dq = F_extᵀ dx with dx = J dq) proves τ = Jᵀ(q) F_ext, where J(q) is the posture-dependent geometric Jacobian. Colored torque arcs at the shoulder and elbow grow and shrink automatically as posture changes lever arms.",
+      callout: "Changing joint angles reshapes Jacobian lever arms, redistributing how a single tip force loads each motor.",
+      presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
+      visibleLayers: ["arm"],
+      focusHandles: [],
+      hudIndices: [4, 2],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.52, ny: 0.52 }
+    },
+    {
+      id: "intro-3-visual",
       kicker: "Visual Guide",
-      title: "Decoding the Arm, Stiffness Ellipse & Friction Cone",
-      body: "Watch the dashed oval around the peg tip: wide green ovals mean soft sideways compliance, while narrow orange ovals signal stiff, unyielding tracking. Colored arcs at the shoulder and elbow track live motor torques, and the top-right cone shows whether contact forces slide freely or lock against the bore wall.",
-      callout: "Red arrows and jammed pegs warn that rigid gains or high friction have spiked contact force past 100 N.",
+      title: "Decoding Stiffness Ellipses and the Friction Cone",
+      body: "Hogan Cartesian impedance makes the wrist act like a directional spring-damper: F = K(x_d − x) + D(v_d − v). The dashed oval around the peg tip plots lateral stiffness K_x versus axial stiffness K_z: wide green ovals mean soft sideways yield, while narrow orange ovals signal stiff tracking. In the top-right corner, the Coulomb friction cone |F_t| < μ |F_n| checks whether contact glides down the chamfer or locks tight.",
+      callout: "Red force arrows and jammed pegs warn that rigid gains or high friction μ have pushed contact into a wedge lock.",
       presetPatch: { kx: 3400, kz: 1800, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg", "cone"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [1, 3],
       autoPlay: true,
       camera: { scale: 1.16, nx: 0.60, ny: 0.52 }
+    },
+    {
+      id: "intro-4-vla-compliance",
+      kicker: "2026 Force-Aware VLAs",
+      title: "Pairing Adaptive Compliance With Force-History Flow",
+      body: "Even soft passive springs cannot unstick two-point rim wedging when friction rises above μ ≈ 0.45. Modern 2026 manipulation policies solve both halves: CompVLA predicts anisotropic stiffness gains (soft K_x, firm K_z) online, while FACT conditions its continuous flow-matching denoiser on high-rate wrist wrench history F_{t-H:t}, turning violent contact spikes into sub-5 N insertions.",
+      callout: "Combining adaptive stiffness K with wrist force feedback handles millimeter errors and varying surface friction.",
+      presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
+      visibleLayers: ["arm", "peg", "cone"],
+      focusHandles: [],
+      hudIndices: [0, 2],
+      autoPlay: true,
+      camera: { scale: 1.10, nx: 0.56, ny: 0.52 }
     }
   ],
   steps: [
     {
       id: "jacobian-virtual-work",
       title: "Geometric Jacobian & Joint Torque Mapping",
-      body: "Before tuning compliance at the peg tip, we first map tip forces back to the arm's joint motors. A geometric Jacobian is the posture-dependent matrix whose transpose turns a Cartesian wrist force into shoulder and elbow torques. Watch the blue and purple torque arcs change size around each joint as the red force arrow pulls on the bent elbow.",
+      body: "Before tuning compliance at the peg tip, we map tip forces back to the arm's joint motors. A geometric Jacobian `J(q)` links joint velocities to tip velocity (`dx = J dq`), and virtual work proves its transpose `τ = Jᵀ(q) F_ext` converts Cartesian wrist force into shoulder and elbow torques. Drag **Wrist Target** to bend the elbow and watch blue and purple torque arcs redistribute.",
       tryPrompt:
         "Drag the blue Wrist Target handle around the workspace to bend the elbow and watch shoulder and elbow torques redistribute.",
       presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
@@ -393,7 +419,22 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "stiff-vla-jam",
       title: "Why Stiff Vision-Only VLAs Jam",
-      body: "Now that joint torques reflect tip forces, we insert the chamfered peg into the socket to see how stiffness shapes contact. Lateral stiffness sets how strongly the wrist resists sideways deflection when it strikes the angled rim. Under rigid orange gains, the 2.2 mm offset wedges the peg and drives the red force arrow past 100 N.",
+      bridgePages: [
+        {
+          id: "bridge-jac-to-impedance",
+          kicker: "Concept Bridge",
+          title: "Turning Free-Space Torques Into Directional Wrist Springs",
+          body: "Step 1 showed how Jᵀ(q) translates any Cartesian force into joint motor torques. Now plug Hogan's virtual spring-damper F = K(x_d − x) + D(v_d − v) into that law! When vision predicts a target slightly off-center (2.2 mm), stiff sideways gain K_x fights the angled chamfer violently and spikes contact force past 100 N. Softening K_x turns that rigid collision into a gentle self-centering slide.",
+          callout: "Keep K_x soft sideways to absorb calibration error while keeping axial K_z firm enough to seat the peg.",
+          presetPatch: { kx: 2400, kz: 1600, friction: 0.22, offsetMm: 2.2 },
+          visibleLayers: ["arm", "peg"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
+        }
+      ],
+      body: "Now that joint torques reflect tip forces, we insert the chamfered peg into the socket to see how stiffness shapes contact. Lateral stiffness `K_x` controls how strongly the wrist resists sideways deflection when hitting the angled rim. Under rigid orange gains, the `2.2 mm` offset wedges the peg and drives the red force arrow past `100 N`. Lower `K_x <= 400 N/m` to glide home.",
       tryPrompt:
         "Lower Lateral Stiffness K_x to 400 N/m or below so the wrist yields laterally down the chamfer into the bore.",
       presetPatch: { kx: 2600, kz: 1600, friction: 0.22, offsetMm: 2.2 },
@@ -432,7 +473,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "friction-cone-wedge",
       title: "Coulomb Friction Cone Wedging Limit",
-      body: "Even with soft lateral compliance from the previous step, surface friction sets a hard physical boundary on sliding. The Coulomb friction cone bounds the steepest force angle that can still glide down a wall before tangential drag locks the part. Look at the top-right cone inset: raising friction widens that boundary until two-point rim contact turns the peg red.",
+      body: "Even with soft lateral compliance from Step 2, surface friction `μ` sets a hard physical boundary on sliding. The Coulomb friction cone (`θ_cone = arctan μ`) bounds the steepest force angle that glides down a wall before tangential drag locks the part. Look at the top-right cone inset: push `μ >= 0.45` until two-point rim contact turns the peg red.",
       tryPrompt:
         "Push Friction μ up to 0.45 or higher to breach the friction cone and trigger a wedge lock, then answer the Concept Check.",
       presetPatch: { kx: 420, kz: 1200, friction: 0.22, offsetMm: 2.4 },
@@ -465,7 +506,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
         options: [
           "Tangential friction drag exceeds the chamfer sliding cone, locking opposite bore edges under tilt moments",
           "High friction forces the manipulator Jacobian J(q) to become singular",
-          "Increasing μ shrinks the lateral compliance ellipse radius along K_x"
+          "Increasing μ shrinks the lateral compliance ellipse radius along K_x",
+          "High friction reverses gravity along the vertical insertion axis"
         ],
         correctIndex: 0,
         hint: "Watch the Friction Cone inset card: compare the resultant force angle against the cone boundary |F_t| = μ |F_n|.",
@@ -484,7 +526,22 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "fact-compvla",
       title: "CompVLA Compliance & FACT Force-Flow",
-      body: "Those three mechanical limits (joint leverage, lateral stiffness, and friction cones) explain why rigid vision-only policies fail in assembly. CompVLA predicts variable stiffness online to soften sideways contact, while FACT conditions flow denoising on wrist wrench history. Tune both gains to turn the red jam into a green sub-5 N slide on the canvas.",
+      bridgePages: [
+        {
+          id: "bridge-wedge-to-compvla",
+          kicker: "Concept Bridge",
+          title: "Teaching Vision-Language-Action Policies to Modulate Stiffness",
+          body: "Passive fixed gains always compromise: stiff enough for free-space speed, yet too rigid for contact. Two 2026 architectures close this gap directly inside the policy. CompVLA outputs variable stiffness targets (x_d, K_x, K_z) so the wrist softens right before touching a chamfer. FACT feeds recent wrist wrench history F_{t-H:t} into flow denoising so the arm backs off or twists cleanly before forces spike.",
+          callout: "Tune both K_x and K_z down next to turn a violent >100 N collision into a smooth sub-5 N insertion.",
+          presetPatch: { kx: 1600, kz: 1500, friction: 0.22, offsetMm: 2.2 },
+          visibleLayers: ["arm", "peg", "cone"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.56, ny: 0.52 }
+        }
+      ],
+      body: "Those three mechanical limits (joint leverage, lateral stiffness, and friction cones) explain why rigid vision-only policies fail in assembly. **CompVLA** predicts variable stiffness online to soften sideways contact, while **FACT** conditions flow denoising on wrist wrench history. Tune `K_x <= 220 N/m` and `K_z <= 1200 N/m` for a green sub-`5 N` slide.",
       tryPrompt:
         "Tune K_x ≤ 220 N/m and moderate K_z ≤ 1200 N/m so the compliant peg clears the chamfer and slides cleanly under 5 N.",
       presetPatch: { kx: 2200, kz: 1600, friction: 0.22, offsetMm: 2.2 },
@@ -519,6 +576,108 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
         note: "CompVLA [@compvla2026] softens $K_x$ upon chamfer contact, whereas FACT [@fact2026] conditions flow denoising on high-rate wrist wrench history near $\\tau \\to 1$.",
         citations: ["compvla2026", "fact2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab51-q1",
+      kicker: "Concept Check",
+      title: "Virtual Work and the Transpose Jacobian",
+      question:
+        "How does a torque-controlled 2-link robot convert a desired Cartesian contact force F_ext at the peg tip into shoulder and elbow motor torques τ?",
+      options: [
+        "Multiply by the Jacobian inverse: τ = J⁻¹(q) F_ext.",
+        "Multiply by the Jacobian transpose: τ = Jᵀ(q) F_ext, derived from virtual work τᵀ dq = F_extᵀ dx.",
+        "Divide F_ext equally across both joints regardless of posture.",
+        "Set motor torques strictly proportional to lateral stiffness K_x."
+      ],
+      correctIndex: 1,
+      hint: "Equate joint-space power τᵀ dq with tip-space power F_extᵀ (J dq).",
+      explanation:
+        "By conservation of virtual mechanical work, τ = Jᵀ(q) F_ext maps end-effector wrenches directly into posture-dependent joint torques.",
+      presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
+      visibleLayers: ["arm"],
+      camera: { scale: 1.12, nx: 0.52, ny: 0.52 }
+    },
+    {
+      id: "lab51-q2",
+      kicker: "Concept Check",
+      title: "Why Anisotropic Stiffness Beats Rigid Position Gains",
+      question:
+        "When inserting a chamfered peg with a 2 mm vision error, which stiffness profile prevents violent rim jamming while still pushing downward into the bore?",
+      options: [
+        "Very stiff sideways (K_x = 3400 N/m) and zero downward stiffness (K_z = 0).",
+        "Infinite stiffness in every direction to overpower the socket wall.",
+        "Soft laterally (low K_x) so the wrist yields down the chamfer, and moderately firm axially (K_z) to seat the peg.",
+        "Zero stiffness in all axes so the peg drops under gravity only."
+      ],
+      correctIndex: 2,
+      hint: "Compare which direction absorbs misalignment error versus which drives insertion depth.",
+      explanation:
+        "Low lateral stiffness K_x converts positional offset into gentle self-centering sliding along the chamfer without spiking contact force past 100 N.",
+      presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
+      visibleLayers: ["arm", "peg", "cone"],
+      camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
+    },
+    {
+      id: "lab51-q3",
+      kicker: "Concept Check",
+      title: "Coulomb Friction Cone Sliding Threshold",
+      question:
+        "What half-angle θ_cone defines the Coulomb friction cone where contact forces can slide without locking?",
+      options: [
+        "θ_cone = 90° independent of material roughness.",
+        "θ_cone = sin(μ).",
+        "θ_cone = 1 / μ.",
+        "θ_cone = arctan(μ), bounding tangential force by |F_t| < μ |F_n|."
+      ],
+      correctIndex: 3,
+      hint: "Take the ratio |F_t| / |F_n| = tan(θ_cone) at the sliding limit μ.",
+      explanation:
+        "When force angle exceeds arctan(μ), tangential friction matches or beats the normal-weighted limit, transitioning into sticking or two-point wedge lock.",
+      presetPatch: { kx: 420, kz: 1200, friction: 0.48, offsetMm: 2.4 },
+      visibleLayers: ["arm", "peg", "cone"],
+      camera: { scale: 1.08, nx: 0.6, ny: 0.48 }
+    },
+    {
+      id: "lab51-q4",
+      kicker: "Concept Check",
+      title: "Why Pure Vision VLAs Struggle With Tight Assembly",
+      question:
+        "Why does a vision-only VLA commanding stiff position targets often jam or fault motor breakers during peg-in-hole insertion?",
+      options: [
+        "Even a 2 mm camera error multiplied by high stiffness K_x creates >100 N reaction spikes before visual frames can react.",
+        "Vision encoders ignore all vertical insertion depth.",
+        "Rigid position controllers always have μ = 0.",
+        "Cameras cannot observe chamfered sockets from above."
+      ],
+      correctIndex: 0,
+      hint: "Compute F = K_x * Δx for K_x = 3400 N/m and Δx = 0.002 m.",
+      explanation:
+        "High stiffness turns tiny calibration or perception noise into severe contact impulses far faster than low-rate visual feedback loops can correct.",
+      presetPatch: { kx: 3400, kz: 1800, friction: 0.22, offsetMm: 2.2 },
+      visibleLayers: ["arm", "peg", "cone"],
+      camera: { scale: 1.16, nx: 0.6, ny: 0.52 }
+    },
+    {
+      id: "lab51-q5",
+      kicker: "Concept Check",
+      title: "How CompVLA and FACT Complement Each Other",
+      question:
+        "How do CompVLA and FACT extend standard VLAs to handle contact-rich insertion robustly?",
+      options: [
+        "Both remove the robot arm's force sensors and double position stiffness.",
+        "CompVLA adapts anisotropic stiffness gains (K_x, K_z) online, while FACT conditions flow-matching denoising on recent wrist wrench history.",
+        "CompVLA replaces flow matching with 256-bin discrete joint tokens.",
+        "FACT disables lateral motion whenever friction exceeds 0.1."
+      ],
+      correctIndex: 1,
+      hint: "Check the two inputs and outputs inside π_θ(o_t, F_{t-H:t}) -> (x_d, K_x, K_z).",
+      explanation:
+        "Modulating impedance stiffness softens unexpected impacts mechanically while force-history conditioning lets the policy sense and undo wedging immediately.",
+      presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
+      visibleLayers: ["arm", "peg", "cone"],
+      camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
     }
   ],
   diveDeeper: [

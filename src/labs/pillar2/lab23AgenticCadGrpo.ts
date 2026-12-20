@@ -440,10 +440,10 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
   introPages: [
     {
       id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
+      kicker: "Physical AI Context",
       title: "Why AI CAD Agents Need Real Stress Tests",
-      body: "Modern LLM agents can write parametric CAD code to propose five different mounting brackets in seconds. If you grade those brackets only by how closely they match a target silhouette, the AI picks sleek, lightweight parts that snap under real weight.",
-      callout: "Looking right in 3D is not enough: parts must survive real forces without cracking or clashing.",
+      body: "An L-bracket bolted to a left wall holds up a hanging weight at its far tip. Modern LLM agents can write parametric Python CAD code (using Boundary Representation, or B-Rep, kernels like OpenCASCADE) to propose five candidate brackets at once: o1 through o5. If you grade those designs only by how closely they match a reference shape's silhouette, the agent picks sleek, lightweight brackets that bend or snap in service.",
+      callout: "Shape matching alone ignores internal forces: a part that looks right in 3D can still fail under its real load.",
       presetPatch: {
         rewardMode: "geometry",
         loadMagN: 1400,
@@ -455,14 +455,14 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
       focusHandles: [],
       hudIndices: [1],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.42 }
+      camera: { scale: 1.06, nx: 0.50, ny: 0.42 }
     },
     {
-      id: "intro-2-candidates",
-      kicker: "Visual Guide",
-      title: "Reading Corner Stress Glows and Fracture Cracks",
-      body: "Each bottom card shows one candidate bracket design tested under the orange load arrow above. Red glowing inner corners and jagged crack lines warn that bending stress has exceeded the metal's yield limit, while green borders mark stiff, safe ribs.",
-      callout: "Red corner glows signal yielding failure even when a bracket achieves a high shape-match score.",
+      id: "intro-2-stress",
+      kicker: "Mechanics Primer",
+      title: "Bending Stress, Yield Strength, and Safety Factor",
+      body: "Pull down on the arm tip with force F and the bracket acts like a tiny diving board bolted to the wall. That downward pull creates bending torque peaking right at the inner 90-degree corner, where material is pulled apart. Engineers summarize the combined tension and shear at each point as von Mises stress (σ_vm, in megapascals, MPa) and compare it to the metal's yield strength (σ_y), the stress where permanent bending or cracking starts. Their ratio is the safety factor, SF = σ_y / σ_vm: below 1.0 the metal fails, while SF >= 1.25 leaves a healthy safety margin.",
+      callout: "Red corner glows and jagged crack lines mark spots where local von Mises stress exceeds yield strength (SF < 1.0).",
       presetPatch: {
         rewardMode: "geometry",
         loadMagN: 1650,
@@ -472,16 +472,35 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
       },
       visibleLayers: ["grpo"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [2, 3],
       autoPlay: false,
-      camera: { scale: 1.14, nx: 0.42, ny: 0.70 }
+      camera: { scale: 1.14, nx: 0.42, ny: 0.68 }
     },
     {
-      id: "intro-3-physics-rl",
-      kicker: "Visual Guide",
-      title: "Steering the AI Policy With Physics Rewards",
-      body: "Turning on the physics verifier adds a red keep-out pin check and structural safety scoring across all five candidates. Over successive training epochs, the colored probability bars shift away from fragile designs and concentrate onto safe, ribbed brackets.",
-      callout: "Watch the colored probability bars grow under candidates that pass both collision and stress checks.",
+      id: "intro-3-visual-trap",
+      kicker: "The Visual Trap",
+      title: "Why High Volumetric IoU Hides Sharp Corner Cracks",
+      body: "Many geometry benchmarks score generated parts using Volumetric Intersection over Union (IoU): the overlapping volume divided by the combined volume of predicted and target solids (1.0 means a perfect shape match). Unfortunately, rounding a sharp inner corner with a reinforcing fillet barely changes total volume, so a fragile razor-sharp notch scores nearly the same IoU as a strong rounded corner. Yet stress concentration factor K_t jumps sharply at a tiny fillet radius, multiplying peak corner stress until o1 Thin-Neck cracks.",
+      callout: "A 1.4 mm corner notch barely shifts bulk IoU, yet it can triple local bending stress compared to a wide fillet.",
+      presetPatch: {
+        rewardMode: "geometry",
+        loadMagN: 1800,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["arena", "cards"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.34, ny: 0.72 }
+    },
+    {
+      id: "intro-4-grpo-loop",
+      kicker: "Physics-Verified RL",
+      title: "Two-Tier Verification and Group-Relative Policy Updates",
+      body: "To keep AI-written brackets physically viable, we replace visual-only grading with a two-tier verifier. Tier 1 runs fast OpenCASCADE (OCCT) checks to catch CAD errors and collisions against the red keep-out pin (representing a neighboring bolt or housing). Tier 2 runs a finite-element stress check (FEA) to score each surviving bracket's safety factor SF. Group Relative Policy Optimization (GRPO) compares all G = 5 brackets against their own group average to compute advantage A_i, pushing colored probability bars (π) onto strong, clash-free designs like o3 Chamfered-Rib.",
+      callout: "Green A > 0 pills lift a candidate's sampling probability π across epochs; red A < 0 pills push fragile or clashing designs down.",
       presetPatch: {
         rewardMode: "physics",
         loadMagN: 1100,
@@ -500,7 +519,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
     {
       id: "geom-fracture",
       title: "Visual IoU Trap: Thin-Neck Fractures",
-      body: "We begin our agentic CAD arc by seeing why visual-only rewards fail under mechanical loads. Volumetric IoU measures how closely a generated part overlaps a target shape [@cadrille2026], ignoring sharp stress-concentrating corners. On the canvas, `o₁` Thin-Neck tops the IoU score even as its inner corner glows red. Raise load $F$ to watch it crack.",
+      body: "We start by measuring why geometry-only scoring misleads a CAD agent under real weight. Volumetric IoU checks only how closely a candidate overlaps a target solid [@cadrille2026], ignoring sharp stress-concentrating inner corners where bending torque peaks. On the bottom cards, `o₁` Thin-Neck wins the visual overlap score even as its inner corner glows red. Raise external load $F$ (in newtons) to watch its safety factor `SF = σ_y / σ_vm` fall below 1.0 and crack.",
       tryPrompt:
         "Raise External Load F to ≥ 1400 N (or drag the orange Load Tip handle) and watch SF collapse across Thin-Neck and Min-Mass.",
       presetPatch: {
@@ -529,7 +548,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
           "Volumetric IoU ignores sharp fillet stress concentrations K_t, rewarding fragile thin-neck brackets that fracture under load."
       },
       whyExplanation:
-        "Raising the external load makes the sharp inner corner on Thin-Neck exceed the alloy's yield strength, yet its geometric overlap score never drops. A visual-only reward cannot distinguish a razor-sharp notch from a reinforced fillet because both fill nearly the same volume. Physics-grounded RL agents must pair shape rewards with real stress evaluators so they do not optimize into brittle failures.",
+        "Raising the external load pushes the sharp inner corner of Thin-Neck past the alloy's yield limit (250 MPa), yet its volumetric IoU overlap score stays unchanged. Because a sharp notch removes almost no material, a geometry-only reward cannot separate a brittle crack starter from a reinforced corner. Physics-grounded RL agents must pair shape rewards with real stress evaluators so optimization never rewards fragile failure modes.",
       takeaway:
         "Geometry-only IoU rewards visual similarity while remaining blind to fillet stress concentrations and structural yield.",
       formalization: {
@@ -543,7 +562,28 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
     {
       id: "two-tier-physics",
       title: "Two-Tier OCCT + FEA Physics Reward",
-      body: "To fix the fragile designs from step 1, we replace visual-only scoring with a two-tier physics verifier [@son2026cad]. Tier 1 checks CAD keep-out collisions, while Tier 2 scores structural safety factor $\\text{SF} = \\sigma_y / \\sigma_{\\text{vm}}$ across the group. Look at the red keep-out pin and green $A > 0$ pills on the canvas as `o₃` Chamfered-Rib takes the lead.",
+      bridgePages: [
+        {
+          id: "bridge-iou-to-twotier",
+          kicker: "Concept Bridge",
+          title: "Filtering Invalid Shapes Before Running Expensive Stress Checks",
+          body: "Now that you saw visual IoU pick a cracking bracket, how do we fix the reward without blowing our compute budget on broken geometry? Running a full finite-element stress solve (FEA) takes far longer than checking solid intersections. So production pipelines cascade two verifier tiers: Tier 1 uses the OpenCASCADE (OCCT) CAD kernel to instantly reject invalid scripts and clashes against the red keep-out pin (a placeholder for an adjacent bolt or housing). Only geometrically valid, clash-free parts reach Tier 2 FEA, which grades their structural safety factor SF = σ_y / σ_vm and rewards lightweight ribs like o3 Chamfered-Rib.",
+          callout: "Tier 1 rejects CAD syntax errors and pin clashes cheaply; Tier 2 FEA scores real load survival across the survivors.",
+          presetPatch: {
+            rewardMode: "physics",
+            loadMagN: 1100,
+            yieldStrengthMpa: 250,
+            klBeta: 0.08,
+            clipEps: 0.2
+          },
+          visibleLayers: ["arena", "cards", "pin"],
+          focusHandles: [],
+          hudIndices: [2, 3],
+          autoPlay: false,
+          camera: { scale: 1.05, nx: 0.48, ny: 0.46 }
+        }
+      ],
+      body: "With the fragile `o₁` failure clear, we switch to a two-tier physics verifier [@son2026cad]. Tier 1 checks CAD validity and keep-out pin clearance in OCCT, immediately rejecting colliding brackets like `o₅`. Tier 2 evaluates structural safety factor `SF = σ_y / σ_vm` and balances mass across the surviving designs. Watch the green `A > 0` advantage pills move onto reinforced `o₃` Chamfered-Rib while fractured or clashing brackets turn negative.",
       tryPrompt:
         "Watch Physics-Verified GRPO shift onto o₃, and drag the red Keep-Out Pin into the gusset zone (or adjust σ_y) to test collision gating.",
       presetPatch: {
@@ -573,7 +613,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
           "Tier 1 B-Rep collision checks plus Tier 2 FEA safety factors invert advantages away from fractured or clashing parts."
       },
       whyExplanation:
-        "Enabling two-tier physics verification gates out any bracket that clips the keep-out pin before scoring structural safety factors across the group. Fragile candidates immediately flip to negative advantage, driving probability mass toward the reinforced Chamfered-Rib design. Comparing candidates relative to their own group turns sparse pass-or-fail CAD and finite-element signals into smooth training updates.",
+        "Turning on two-tier physics verification gates out any bracket intersecting the keep-out pin before rewarding high safety factor and low mass. Fragile thin-neck designs flip immediately to negative advantage A < 0, shifting sampling probability onto the stiffened Chamfered-Rib bracket. Standardizing scores inside the group transforms sparse pass-or-fail CAD checks and stress metrics into clean policy updates.",
       takeaway:
         "Two-tier OCCT collision gating and FEA safety-factor scoring steer GRPO directly toward mechanically viable ribbed brackets.",
       formalization: {
@@ -587,7 +627,28 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
     {
       id: "kl-clip-evolution",
       title: "GRPO Clipped Ratio & KL Regularization",
-      body: "Once physics advantages rank the five brackets, the policy must update smoothly without collapsing onto one design. GRPO [@shao2024] scores candidates relative to their group, clips ratio jumps by $\\varepsilon$, and tethers drift with KL penalty $\\beta$. Watch the colored $\\pi$ bars at the bottom of each card shift as epochs run.",
+      bridgePages: [
+        {
+          id: "bridge-reward-to-grpo",
+          kicker: "Concept Bridge",
+          title: "How GRPO Updates the Policy Without a Critic Network",
+          body: "Standard reinforcement learning (PPO) trains a second large neural network called a critic just to predict average rewards. For huge CAD code-generation models, keeping that critic in GPU memory is expensive. Group Relative Policy Optimization (GRPO) skips the critic entirely: it generates G = 5 candidate brackets for the same prompt, computes their mean and standard deviation reward, and scores each design relatively as A_i. Then two guardrails keep training stable: PPO ratio clipping (ε) caps how sharply probability ratio r_i = π_θ / π_old can jump in one step, while the KL penalty (β) gently tethers the policy to its starting reference π_ref so promising alternatives stay alive.",
+          callout: "Relative group normalization replaces the critic; ratio clipping ε and KL tether β stop premature collapse onto a single template.",
+          presetPatch: {
+            rewardMode: "physics",
+            loadMagN: 1100,
+            yieldStrengthMpa: 250,
+            klBeta: 0.08,
+            clipEps: 0.2
+          },
+          visibleLayers: ["arena", "cards", "pin", "grpo", "policy"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.02, nx: 0.50, ny: 0.56 }
+        }
+      ],
+      body: "Now that physics rewards rank the five candidates, we control how fast the policy updates its colored probability bars `π`. GRPO [@shao2024] computes each candidate's probability ratio `r_i = π_θ / π_old`, clips jumps outside `[1 − ε, 1 + ε]`, and adds KL penalty `β · D_KL` pulling gently back toward the reference policy. Adjust `KL Penalty β` and `PPO Clip ε`, step epochs, and complete the Concept Check.",
       tryPrompt:
         "Adjust KL Penalty β and PPO Clip ε, step GRPO epochs, and answer the Concept Check.",
       presetPatch: {
@@ -609,17 +670,18 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
         question:
           "Why does GRPO combine PPO ratio clipping ε with a KL penalty β·D_KL(π_θ || π_ref)?",
         options: [
+          "KL penalty disables Tier 1 OCCT collision checks after the first epoch.",
+          "Clipping forces all 5 candidate scripts to remain fixed at 20% probability forever.",
           "Clipping bounds single-step probability ratio jumps while KL prevents premature collapse onto one template before load cases vary.",
-          "KL penalty disables Tier 1 OCCT collision checks after epoch 1.",
-          "Clipping forces all 5 candidate scripts to stay at 20% probability forever."
+          "Both terms replace FEA stress evaluations with volumetric IoU to speed up rollouts."
         ],
-        correctIndex: 0,
+        correctIndex: 2,
         hint: "Think about what happens if one candidate dominates early: how do bounded ratio steps and pulling gently toward π_ref preserve exploration?",
         explanation:
           "Clipping r_i = π_θ / π_old within [1 − ε, 1 + ε] stabilizes updates, while β·D_KL keeps policy diversity alive."
       },
       whyExplanation:
-        "Probability ratio clipping prevents a single lucky bracket from hijacking the policy in one update, while the KL penalty gently tethers the model to its reference distribution. Together they keep alternative topologies alive long enough to adapt if loads or keep-out zones shift mid-training. Without both guardrails, critic-free policy search collapses prematurely onto one rigid template.",
+        "Probability ratio clipping stops a single lucky bracket from hijacking the entire policy inside one gradient step, while the KL penalty tethers drift back toward the reference model. Together they preserve topological diversity long enough to discover better designs when loads or keep-out pins move. Without both guardrails, critic-free policy search collapses prematurely onto one rigid bracket template.",
       takeaway:
         "Ratio clipping and KL regularization stabilize critic-free GRPO updates without collapsing exploration prematurely.",
       formalization: {
@@ -633,7 +695,28 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
     {
       id: "extreme-overload",
       title: "Extreme Overload & Material Adaptation",
-      body: "We close the arc by stress-testing the stable GRPO policy we just built under extreme operating specs. Under a $2200\\text{ N}$ load and weak $180\\text{ MPa}$ alloy, even `o₃` Chamfered-Rib drops below yield safety and cracks. Watch the green advantage pill and $\\pi$ bar on the canvas pivot to `o₄` Heavy-Block, then raise $\\sigma_y$ to rescue `o₃`.",
+      bridgePages: [
+        {
+          id: "bridge-kl-to-overload",
+          kicker: "Concept Bridge",
+          title: "What Happens When Operating Specs Shift Mid-Design?",
+          body: "In real engineering projects, loads climb and cheaper alloys replace aerospace-grade metals. A supervised AI trained on static labels keeps outputting yesterday's favorite lightweight rib even after it cracks under the new spec. Because our two-tier GRPO loop queries live FEA stress on every candidate, changing F or alloy yield strength σ_y immediately turns o3 Chamfered-Rib's advantage negative and shifts probability mass onto stiffer o4 Heavy-Block.",
+          callout: "Live physics verifiers re-rank candidate topologies whenever load magnitude F or alloy yield strength σ_y changes.",
+          presetPatch: {
+            rewardMode: "physics",
+            loadMagN: 2200,
+            yieldStrengthMpa: 180,
+            klBeta: 0.06,
+            clipEps: 0.25
+          },
+          visibleLayers: ["arena", "cards", "pin", "grpo"],
+          focusHandles: [],
+          hudIndices: [1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
+        }
+      ],
+      body: "Finally, we stress-test the regularized GRPO policy under an extreme spec: a heavy `2200 N` load combined with a softer `180 MPa` alloy. Under these conditions, even `o₃` Chamfered-Rib drops below yield safety (`SF < 1.0`) and cracks. Watch the green advantage pill and `π` bar shift automatically to stiffer `o₄` Heavy-Block, then strengthen the alloy (`σ_y`) or reduce `F` to rescue `o₃`.",
       tryPrompt:
         "Raise Yield Strength σ_y ≥ 260 MPa (or lower External Load F ≤ 1300 N) to rescue o₃ Ribbed-Opt as the top-advantage bracket.",
       presetPatch: {
@@ -669,7 +752,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
           "Because the FEA verifier evaluates physical stress live, changing load or material specs immediately re-ranks the policy toward safe geometries."
       },
       whyExplanation:
-        "Raising the alloy yield strength or easing the overload restores the safety margin on the lighter ribbed bracket, immediately swinging its group advantage back into positive territory. Because the verifier queries live mechanical stress at every step rather than memorized labels, the policy adapts automatically to new materials and operating envelopes. This closed-loop coupling is what lets agentic CAD systems generalize beyond their training specs.",
+        "Raising alloy yield strength σ_y or easing the external load restores the safety margin on the lighter ribbed bracket, immediately swinging its group advantage back into positive territory. Because the verifier queries live mechanical stress at every step rather than memorized labels, the policy adapts automatically to new materials and operating envelopes. This closed-loop coupling lets agentic CAD systems generalize beyond their initial training specs.",
       takeaway:
         "Physics-verified GRPO dynamically shifts probability mass toward stiffer topologies whenever loads exceed lightweight safety margins.",
       formalization: {
@@ -679,6 +762,138 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
         note: "Coupling discrete B-Rep GRPO with live FEA stress feedback adapts designs across shifting load and material regimes [@son2026cad; @giles2000].",
         citations: ["son2026cad", "giles2000"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab23-q1",
+      kicker: "Concept Check",
+      title: "Why Volumetric IoU Misses Structural Cracks",
+      question:
+        "Why can a thin-neck L-bracket score very high Volumetric IoU against a target shape while still snapping under bending load?",
+      options: [
+        "Volumetric IoU always assigns zero penalty to brackets made of soft alloys.",
+        "Rounding a sharp inner corner barely changes bulk volume, so IoU ignores the sharp fillet stress concentration factor K_t.",
+        "Volumetric IoU measures surface roughness rather than total solid overlap.",
+        "Sharp corners carry less bending torque than wide, curved fillets."
+      ],
+      correctIndex: 1,
+      hint: "Compare how much total volume a 1.4 mm corner fillet adds versus how strongly it cuts peak inner-corner stress.",
+      explanation:
+        "Bulk overlap metrics like IoU are nearly blind to tiny corner radii, yet sharp notches amplify local von Mises stress through K_t = 1 + 1.35 * sqrt(t / r_fillet).",
+      presetPatch: {
+        rewardMode: "geometry",
+        loadMagN: 1650,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["arena", "cards"],
+      camera: { scale: 1.05, nx: 0.36, ny: 0.72 }
+    },
+    {
+      id: "lab23-q2",
+      kicker: "Concept Check",
+      title: "Reading von Mises Stress and Safety Factor",
+      question:
+        "Suppose a bracket experiences a peak inner-corner von Mises stress of σ_vm = 275 MPa and is built from an alloy with yield strength σ_y = 250 MPa. What is its safety factor SF and status?",
+      options: [
+        "SF = 1.10, meaning it has a healthy 10% structural margin.",
+        "SF = 2.00, because yield strength is doubled inside a fillet.",
+        "SF = 0.91, meaning local stress exceeds yield and the bracket yields or cracks.",
+        "SF = 0.00, because bending stress is unrelated to material yield strength."
+      ],
+      correctIndex: 2,
+      hint: "Recall the definition SF = σ_y / σ_vm and compare σ_vm against σ_y.",
+      explanation:
+        "SF = 250 / 275 ≈ 0.91 < 1.0, so the peak combined stress exceeds the material yield limit, triggering permanent yielding or fracture.",
+      presetPatch: {
+        rewardMode: "geometry",
+        loadMagN: 1500,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["arena", "cards", "grpo"],
+      camera: { scale: 1.02, nx: 0.45, ny: 0.65 }
+    },
+    {
+      id: "lab23-q3",
+      kicker: "Concept Check",
+      title: "Two-Tier Verification Pipeline",
+      question:
+        "In a two-tier physics verifier for agentic CAD, why do systems run OpenCASCADE (OCCT) checks before finite-element stress (FEA) solves?",
+      options: [
+        "OCCT checks directly predict alloy yield strength without needing material constants.",
+        "Running FEA first would automatically delete the keep-out mounting pin.",
+        "Tier 2 FEA can only measure volumetric IoU on unmeshed Python scripts.",
+        "Fast Tier 1 OCCT checks cheaply reject broken geometry and keep-out pin clashes before spending compute on expensive Tier 2 FEA stress solves."
+      ],
+      correctIndex: 3,
+      hint: "Think about the relative compute cost and dependency between valid clash-free geometry and meshing for FEA.",
+      explanation:
+        "Cascading fast geometric validity and collision gating (Tier 1 OCCT) ahead of structural FEA (Tier 2) saves compute and stops colliding brackets like o5 from scoring high.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["arena", "cards", "pin", "grpo"],
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "lab23-q4",
+      kicker: "Concept Check",
+      title: "Critic-Free GRPO Advantages",
+      question:
+        "How does Group Relative Policy Optimization (GRPO) avoid training a separate memory-heavy critic network?",
+      options: [
+        "It samples a group of G candidates for the same prompt and standardizes each reward against the group's own mean and standard deviation.",
+        "It replaces all reward signals with a constant +1 bonus for valid Python syntax.",
+        "It freezes the policy weights so probabilities never change between epochs.",
+        "It trains a second CAD model to predict ground-truth volumetric IoU."
+      ],
+      correctIndex: 0,
+      hint: "Look at the numerator and denominator of A_i = (R_i - mean) / (std + ε_0).",
+      explanation:
+        "By scoring each sampled bracket relative to its G = 5 siblings in the same group, GRPO builds an unbiased, low-variance baseline without a learned value critic.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 1100,
+        yieldStrengthMpa: 250,
+        klBeta: 0.08,
+        clipEps: 0.2
+      },
+      visibleLayers: ["arena", "cards", "pin", "grpo", "policy"],
+      camera: { scale: 1.0, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "lab23-q5",
+      kicker: "Concept Check",
+      title: "Adapting When Load and Material Specs Change",
+      question:
+        "When load F jumps to 2200 N and alloy yield strength drops to 180 MPa, what makes a physics-verified GRPO loop pivot from o3 Chamfered-Rib to o4 Heavy-Block?",
+      options: [
+        "The KL penalty β hard-codes o4 Heavy-Block as the permanent winner after epoch 10.",
+        "Live Tier 2 FEA immediately drops o3's safety factor below yield, flipping its relative advantage A_i negative while o4 stays positive.",
+        "The keep-out pin moves inside o3's mounting hole whenever yield strength falls.",
+        "Ratio clipping ε ignores all rewards above 2000 N and selects the heaviest candidate randomly."
+      ],
+      correctIndex: 1,
+      hint: "Compare memorized static labels against querying physical stress live at each operating spec.",
+      explanation:
+        "Because stress is recomputed live from F and σ_y, any spec shift that breaks a lighter rib immediately inverts its group advantage toward a stiffer surviving topology.",
+      presetPatch: {
+        rewardMode: "physics",
+        loadMagN: 2200,
+        yieldStrengthMpa: 180,
+        klBeta: 0.06,
+        clipEps: 0.25
+      },
+      visibleLayers: ["arena", "cards", "pin", "grpo", "policy"],
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
   ],
   diveDeeper: [

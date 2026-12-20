@@ -7,6 +7,7 @@ import { CITATIONS } from "../citations";
 import { CURRICULUM_BY_SLUG, CURRICULUM_LIST } from "../curriculum";
 import { SECTIONS } from "../pillars";
 import { ALL_LABS, getLabBySlug, getLabsByPillar } from "../../labs/registry";
+import { buildLessonPages } from "../../utils/lessonPages";
 import type { PillarId, SafeRect } from "../../types/lab";
 
 const PILLAR_IDS: PillarId[] = [
@@ -105,6 +106,12 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
 
   lab.steps.forEach((step, sIdx) => {
     const prefix = `${lab.code} step[${sIdx}] (${step.id})`;
+    (step.bridgePages ?? []).forEach((bridge, bIdx) => {
+      const bPrefix = `${prefix}.bridgePages[${bIdx}] (${bridge.id})`;
+      texts.push({ label: `${bPrefix}.title`, text: bridge.title });
+      texts.push({ label: `${bPrefix}.body`, text: bridge.body });
+      texts.push({ label: `${bPrefix}.callout`, text: bridge.callout });
+    });
     texts.push({ label: `${prefix}.body`, text: step.body });
     texts.push({ label: `${prefix}.tryPrompt`, text: step.tryPrompt });
     if (step.takeaway) {
@@ -158,6 +165,17 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
         text: step.simChallenge.explanation
       });
     }
+  });
+
+  (lab.masteryQuiz ?? []).forEach((q, qIdx) => {
+    const qPrefix = `${lab.code} masteryQuiz[${qIdx}] (${q.id})`;
+    texts.push({ label: `${qPrefix}.title`, text: q.title });
+    texts.push({ label: `${qPrefix}.question`, text: q.question });
+    q.options.forEach((opt, oIdx) => {
+      texts.push({ label: `${qPrefix}.options[${oIdx}]`, text: opt });
+    });
+    texts.push({ label: `${qPrefix}.hint`, text: q.hint });
+    texts.push({ label: `${qPrefix}.explanation`, text: q.explanation });
   });
 
   lab.diveDeeper.forEach((dd, dIdx) => {
@@ -462,12 +480,12 @@ describe("Physical AI Studying Gym content integrity", () => {
       const intros = lab.introPages ?? [];
       expect(
         intros.length,
-        `${lab.code}: expected 2..3 introPages, got ${intros.length}`
+        `${lab.code}: expected 2..6 introPages, got ${intros.length}`
       ).toBeGreaterThanOrEqual(2);
       expect(
         intros.length,
-        `${lab.code}: expected 2..3 introPages, got ${intros.length}`
-      ).toBeLessThanOrEqual(3);
+        `${lab.code}: expected 2..6 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(6);
 
       const seenIds = new Set<string>();
       for (const s of lab.steps) seenIds.add(s.id);
@@ -503,6 +521,15 @@ describe("Physical AI Studying Gym content integrity", () => {
 
       lab.steps.forEach((step, sIdx) => {
         const label = `${lab.code} step[${sIdx}] (${step.id})`;
+        (step.bridgePages ?? []).forEach((bridge, bIdx) => {
+          const bLabel = `${label}.bridgePages[${bIdx}] (${bridge.id})`;
+          expect(bridge.id.trim().length, `${bLabel}: id non-empty`).toBeGreaterThan(0);
+          expect(seenIds.has(bridge.id), `${bLabel}: duplicate id`).toBe(false);
+          seenIds.add(bridge.id);
+          expect(bridge.title.trim().length, `${bLabel}: title non-empty`).toBeGreaterThan(0);
+          expect(bridge.body.trim().length, `${bLabel}: body length >= 60`).toBeGreaterThanOrEqual(60);
+          expect(bridge.callout.trim().length, `${bLabel}: callout length >= 15`).toBeGreaterThanOrEqual(15);
+        });
         expect(
           step.body.trim().length,
           `${label}: step.body length >= 160`
@@ -515,6 +542,20 @@ describe("Physical AI Studying Gym content integrity", () => {
           step.whyExplanation!.trim().length,
           `${label}: whyExplanation length >= 40`
         ).toBeGreaterThanOrEqual(40);
+      });
+
+      (lab.masteryQuiz ?? []).forEach((q, qIdx) => {
+        const qLabel = `${lab.code} masteryQuiz[${qIdx}] (${q.id})`;
+        expect(q.id.trim().length, `${qLabel}: id non-empty`).toBeGreaterThan(0);
+        expect(seenIds.has(q.id), `${qLabel}: duplicate id`).toBe(false);
+        seenIds.add(q.id);
+        expect(q.title.trim().length, `${qLabel}: title non-empty`).toBeGreaterThan(0);
+        expect(q.question.trim().length, `${qLabel}: question length >= 30`).toBeGreaterThanOrEqual(30);
+        expect(q.options.length, `${qLabel}: must have 4 options`).toBe(4);
+        expect(q.correctIndex, `${qLabel}: valid correctIndex`).toBeGreaterThanOrEqual(0);
+        expect(q.correctIndex, `${qLabel}: valid correctIndex`).toBeLessThan(q.options.length);
+        expect(q.hint.trim().length, `${qLabel}: hint length >= 20`).toBeGreaterThanOrEqual(20);
+        expect(q.explanation.trim().length, `${qLabel}: explanation length >= 40`).toBeGreaterThanOrEqual(40);
       });
     }
 
@@ -618,5 +659,42 @@ describe("Physical AI Studying Gym content integrity", () => {
       disguisedDashHits,
       `Found disguised spaced dash in: ${disguisedDashHits.join(", ")}`
     ).toEqual([]);
+  });
+
+  it("enforces textbook intro depth (4..5 intros), 4-option checks, and >= 5 varied mastery quizzes across all 44 labs", () => {
+    expect(ALL_LABS).toHaveLength(44);
+
+    for (const lab of ALL_LABS) {
+      const intros = lab.introPages ?? [];
+      expect(
+        intros.length,
+        `${lab.code}: expected 4..5 introPages, got ${intros.length}`
+      ).toBeGreaterThanOrEqual(4);
+      expect(
+        intros.length,
+        `${lab.code}: expected 4..5 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(5);
+
+      const quizPages = buildLessonPages(lab).filter((p) => p.kind === "quiz");
+      expect(
+        quizPages.length,
+        `${lab.code}: expected >= 5 quiz pages, got ${quizPages.length}`
+      ).toBeGreaterThanOrEqual(5);
+
+      for (const qp of quizPages) {
+        expect(
+          qp.step.microCheck?.options.length,
+          `${lab.code} ${qp.id}: expected 4 quiz options`
+        ).toBe(4);
+      }
+
+      const correctIndices = new Set(
+        quizPages.map((p) => p.step.microCheck?.correctIndex ?? -1)
+      );
+      expect(
+        correctIndices.size,
+        `${lab.code}: expected >= 3 distinct correctIndex values across quizzes`
+      ).toBeGreaterThanOrEqual(3);
+    }
   });
 });

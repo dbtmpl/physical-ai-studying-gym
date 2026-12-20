@@ -403,9 +403,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Stress & Elasticity",
-      title: "How Stress Rotates With Cut Angle, and Why Elements Lock",
-      body: "Every bridge beam, pressure vessel, and machine bracket carries internal forces that pull and shear differently depending on which angle you slice through it. Worse, standard finite-element meshes can secretly lock up like rigid concrete when bending slender parts or near-incompressible rubber.",
-      callout: "Explore how internal traction rotates with cut angle before seeing how element math cures mesh locking.",
+      title: "Why Internal Forces Depend on How You Slice a Beam",
+      body: "Pull on a steel bar and it stretches, yet diagonal cracks often appear at 45 degrees where sliding shear peaks. Inside any loaded bridge girder or bracket, the force across an imaginary slice changes smoothly with cut angle θ. Structural mechanics captures all slice angles at once using Cauchy stress (normal pull σ_n plus sliding shear τ_n) and visualizes them geometrically on Mohr's circle.",
+      callout: "One stress tensor at a point produces different normal and shear forces depending on the slice angle θ.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -415,18 +415,18 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         nu: 0.3,
         slenderness: 12
       },
-      visibleLayers: [],
+      visibleLayers: ["cauchy"],
       focusHandles: [],
-      hudIndices: [4],
+      hudIndices: [0, 1],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.5, ny: 0.54 }
+      camera: { scale: 1.14, nx: 0.5, ny: 0.52 }
     },
     {
       id: "intro-2-mohr-guide",
       kicker: "Visual Guide",
-      title: "Reading the Cut Plane and Mohr's Circle",
-      body: "On the left, a purple slice cuts through a stressed block: the blue arrow pushes straight across the cut, the orange arrow slides along it, and green shows their combined pull. On the right, Mohr's circle plots every possible slice at once, sliding left under uniform pressure without changing its radius.",
-      callout: "Uniform external pressure shifts normal stress left while leaving shear radius and yield risk unchanged.",
+      title: "Reading the Cut Plane, 2θ Rotation, and Pressure Shift",
+      body: "On the left, a purple slice cuts through a loaded square block: blue measures straight pull σ_n, orange measures sideways shear τ_n, and green is their total traction vector t = σ n. On the right, Mohr's circle plots every possible slice (σ_n, τ_n) simultaneously at doubled angle 2θ, so rotating the cut 90 degrees sweeps halfway around the circle. Uniform external pressure p slides the circle left without shrinking or growing its radius R, leaving distortion shear unchanged.",
+      callout: "Hydrostatic squeezing (-p I) shifts normal stress left while leaving shear radius R and metal yield risk identical.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -436,18 +436,39 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         nu: 0.3,
         slenderness: 12
       },
-      visibleLayers: ["mohr"],
+      visibleLayers: ["cauchy", "mohr"],
       focusHandles: [],
-      hudIndices: [1, 2],
+      hudIndices: [1, 2, 4],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-3-locking-guide",
-      kicker: "Visual Guide",
-      title: "Why Naive Meshes Lock and How SRI Unlocks Them",
-      body: "Switch to the cantilever beam: the dashed black curve is exact bending physics, while the red finite-element mesh stalls nearly flat because its four corner sample points invent fake shear and volume stiffness. The green SRI mesh evaluates volume at the center so it tracks true bending.",
-      callout: "Even for nearly incompressible materials, green SRI matches truth while the standard red mesh freezes.",
+      id: "intro-3-q4-locking",
+      kicker: "Finite-Element Meshes",
+      title: "Why Standard Q4 Elements Freeze Like Concrete",
+      body: "To predict deflection across a full beam, engineers chop it into 4-node quadrilateral finite elements (Q4) sampled at 2x2 internal Gauss points. In slender beams (high length-to-thickness ratio L/t) or near-incompressible materials like rubber (Poisson's ratio ν approaching 0.5), forcing all four corner sample points to obey zero parasitic shear and zero volume change over-constrains every cell. The red mesh locks almost flat instead of bending along the dashed exact Timoshenko curve.",
+      callout: "Over-constrained 2x2 Gauss points invent fake shear and bulk stiffness, freezing deflection to a few percent of truth.",
+      presetPatch: {
+        mode: "locking",
+        nu: 0.49,
+        slenderness: 32,
+        sigmaXx: 80,
+        sigmaYy: 20,
+        tauXy: 35,
+        hydrostaticP: 0
+      },
+      visibleLayers: ["beam", "sweep"],
+      focusHandles: [],
+      hudIndices: [0, 2],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-4-sri-cure",
+      kicker: "Numerical Cure",
+      title: "How Selective Reduced Integration (SRI / B-bar) Unlocks Bending",
+      body: "Simply dropping every element to one sample point allows floppy zero-energy hourglass wobbles. Selective Reduced Integration (SRI, closely related to B-bar) splits the energy cleanly: it evaluates distortion (deviatoric bending) at all 2x2 Gauss points to keep rank stability, while sampling volume change and transverse shear at just 1 center point. Even at ν = 0.495, the green SRI beam tracks the exact dashed bending curve.",
+      callout: "Green SRI lifts artificial locking constraints while full 2x2 deviatoric sampling prevents floppy hourglass modes.",
       presetPatch: {
         mode: "locking",
         nu: 0.495,
@@ -457,7 +478,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         tauXy: 35,
         hydrostaticP: 0
       },
-      visibleLayers: ["sweep", "sriMesh"],
+      visibleLayers: ["beam", "sweep", "sriMesh"],
       focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: false,
@@ -1524,7 +1545,22 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "hydrostatic-invariance",
       title: "Hydrostatic Pressure vs von Mises J2 Invariance",
-      body: "Having seen traction vary with cut angle, we now open Mohr's circle on the right to plot every slice at once. Hydrostatic pressure is an equal all-around squeeze that shifts normal stresses equally without distorting shape. Raise pressure p or drag the circle center left to slide the blue circle off its dashed baseline while von Mises stays unchanged.",
+      bridgePages: [
+        {
+          id: "bridge-mohr-to-hydro",
+          kicker: "Concept Bridge",
+          title: "Splitting All-Around Pressure From Shape-Distorting Shear",
+          body: "Step 1 showed how rotating a slice swaps normal pull σ_n and sliding shear τ_n around a circle. Next, split any stress tensor into two physical parts: hydrostatic mean pressure σ_m I (an equal squeeze from every direction, like sitting deep underwater) and deviatoric stress s = σ - σ_m I (the directional push-pull difference that distorts shape). Ductile metals resist volume change strongly and yield almost purely under deviatoric distortion measured by J_2 = 0.5 * s:s and von Mises stress σ_vM = sqrt(3 J_2).",
+          callout: "Adding external pressure -p I slides Mohr's circle left on the horizontal axis while leaving its radius R and σ_vM constant.",
+          presetPatch: { mode: "mohr", sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 40, nu: 0.3, slenderness: 12 },
+          visibleLayers: ["cauchy", "mohr"],
+          focusHandles: [],
+          hudIndices: [4, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Having seen traction vary with cut angle, we now open Mohr's circle on the right to plot every slice at once. Hydrostatic pressure `-p I` shifts normal stresses equally without distorting shape. Raise pressure `p` or drag the circle center left to slide the blue circle off its dashed baseline while `σ_vM = sqrt(3 J_2)` stays flat.",
       tryPrompt:
         "Raise **Hydrostatic Pressure p** to >= 80 MPa (or drag the circle center left) and verify von Mises stress stays constant.",
       presetPatch: {
@@ -1569,7 +1605,22 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "shear-locking",
       title: "Q4 Shear Locking in Slender Beams",
-      body: "Moving from point stress to structural meshes, we now test how standard finite elements handle bending. Locking occurs when bilinear four-node Q4 elements invent fake shear or volume stiffness at their four sample points instead of flexing smoothly. Push Poisson's ratio toward 0.490 on the sweep plot and watch the red beam freeze above the dashed exact curve.",
+      bridgePages: [
+        {
+          id: "bridge-mohr-to-locking",
+          kicker: "Concept Bridge",
+          title: "From Point Stress Tensors to Discrete Finite-Element Locking",
+          body: "Continuous stress physics is clean at one point. To simulate a full beam on a computer, we split it into bilinear 4-node quadrilateral elements (Q4) and integrate stiffness numerically at 2x2 internal Gauss sample points. Unfortunately, straight-edged Q4 cells cannot curve smoothly into pure bending: they accidentally trigger nonzero transverse shear and volume change at the corner Gauss points. As slenderness L/t grows or Poisson's ratio ν approaches 0.5 (nearly incompressible rubber), Lamé parameter λ diverges toward infinity and the mesh locks nearly rigid.",
+          callout: "When 2x2 Gauss points enforce parasitic shear or volume penalties simultaneously, thin beams refuse to bend.",
+          presetPatch: { mode: "locking", nu: 0.42, slenderness: 36, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
+          visibleLayers: ["beam", "sweep"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Moving from point stress to structural meshes, we test how standard bilinear `Q4` elements handle bending. Full `2x2` Gauss quadrature invents parasitic shear and volume stiffness at its four corner points instead of flexing smoothly. Push Poisson's ratio `ν` toward `0.490` on the sweep plot and watch the red beam freeze above the dashed exact curve.",
       tryPrompt:
         "Push **Poisson's Ratio nu** to >= 0.490 (slider or sweep handle) to watch **Full 2x2 Q4** collapse well below 3% of exact deflection.",
       presetPatch: {
@@ -1614,7 +1665,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "volumetric-locking",
       title: "Volumetric Locking & SRI / B-bar Cure",
-      body: "Seeing four sample points freeze the red beam, we now apply the standard finite-element cure. Selective Reduced Integration (SRI) samples volume and shear at one center point while keeping four points on bending to stop floppy modes. At nu = 0.499, compare the green SRI mesh hugging the dashed exact line against the locked red beam.",
+      body: "Seeing four sample points freeze the red beam, we now apply the standard finite-element cure. Selective Reduced Integration (`SRI` / `B-bar`) samples volume and transverse shear at just one center point while keeping `2x2` points on deviatoric bending to block floppy hourglass modes. At `ν = 0.499`, compare the green `SRI` mesh hugging the dashed exact line against the locked red beam.",
       tryPrompt:
         "Compare the green **SRI / B-bar** mesh against the locked red **Full 2x2 Q4** mesh at nu = 0.499, then answer the Concept Check.",
       presetPatch: {
@@ -1659,6 +1710,108 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         note: "Splitting deviatoric bending ($2\\times 2$) from volumetric and shear ($1\\times 1$) recovers exact Timoshenko deflection even at $\\nu = 0.499$ [@hughes2000fem; @acary2008].",
         citations: ["hughes2000fem", "acary2008"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab34-q1",
+      kicker: "Concept Check",
+      title: "The 2-Theta Factor on Mohr's Circle",
+      question:
+        "If you rotate an imaginary cut plane inside a stressed 2D block by 45 degrees physically, by how many degrees does its state point move around Mohr's circle?",
+      options: [
+        "45 degrees, matching physical rotation one-to-one.",
+        "22.5 degrees, because shear halves the angle.",
+        "90 degrees, because Cauchy traction transforms with cos(2θ) and sin(2θ).",
+        "180 degrees, landing immediately back on the same principal plane."
+      ],
+      correctIndex: 2,
+      hint: "Look inside the trigonometric functions of σ_n(θ) and τ_n(θ).",
+      explanation:
+        "Because stress transforms as a second-order tensor, physical rotation θ maps to angle 2θ around Mohr's circle; thus 45° physically sweeps 90° on the circle.",
+      presetPatch: { mode: "mohr", sigmaXx: 75, sigmaYy: 15, tauXy: 35, hydrostaticP: 0, nu: 0.3, slenderness: 12 },
+      visibleLayers: ["cauchy", "mohr"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab34-q2",
+      kicker: "Concept Check",
+      title: "Principal Planes and Zero Shear",
+      question:
+        "What defines a principal stress direction on Mohr's circle?",
+      options: [
+        "The two points where the circle crosses the horizontal axis, meaning shear traction τ_n = 0.",
+        "The topmost point where shear τ_n hits its maximum possible radius R.",
+        "The origin (0, 0) where both normal and shear stress vanish.",
+        "Any slice oriented exactly at 0 degrees to the global x-axis."
+      ],
+      correctIndex: 0,
+      hint: "Check the vertical coordinate τ_n when σ_n reaches its maximum or minimum value.",
+      explanation:
+        "At the left and right edges of Mohr's circle (τ_n = 0), the cut plane carries pure normal tension or compression with zero sliding shear.",
+      presetPatch: { mode: "mohr", sigmaXx: 75, sigmaYy: 15, tauXy: 35, hydrostaticP: 0, nu: 0.3, slenderness: 12 },
+      visibleLayers: ["cauchy", "mohr"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab34-q3",
+      kicker: "Concept Check",
+      title: "Why Uniform Pressure Does Not Yield Ductile Metals",
+      question:
+        "A steel part is lowered deep into the ocean, adding +100 MPa of uniform external hydrostatic pressure (-p I). What happens to Mohr's circle radius R and von Mises stress σ_vM?",
+      options: [
+        "Both R and σ_vM grow by +100 MPa proportionally.",
+        "Mohr's circle shrinks to a single point at zero shear.",
+        "σ_vM doubles while Mohr's circle stays stationary.",
+        "Mohr's circle translates left along the σ_n axis while both R and σ_vM stay unchanged."
+      ],
+      correctIndex: 3,
+      hint: "Check whether -p I enters the deviatoric stress difference s = σ - σ_m I.",
+      explanation:
+        "Uniform pressure shifts every normal component equally, canceling completely from deviatoric stress s, J_2, circle radius R, and von Mises yield risk.",
+      presetPatch: { mode: "mohr", sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 90, nu: 0.3, slenderness: 12 },
+      visibleLayers: ["cauchy", "mohr"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab34-q4",
+      kicker: "Concept Check",
+      title: "Why Near-Incompressibility Locks Full 2x2 Q4 Elements",
+      question:
+        "As Poisson's ratio ν approaches 0.5 inside a standard full 2x2 Gauss-integrated Q4 beam mesh, why does the beam freeze far stiffer than exact physics?",
+      options: [
+        "Young's modulus E drops to zero near ν = 0.5.",
+        "Lamé parameter λ diverges as ν -> 0.5, turning all 4 Gauss-point divergence checks into harsh over-constraints that lock bending.",
+        "Bilinear elements flip their node order clockwise when compressed.",
+        "Transverse load P cancels itself symmetrically across the midplane."
+      ],
+      correctIndex: 1,
+      hint: "Inspect the denominator (1 - 2ν) in λ = Eν / ((1+ν)(1-2ν)).",
+      explanation:
+        "Near incompressibility (1 - 2ν -> 0), enforcing zero volume change at all four 2x2 Gauss points leaves too few bending degrees of freedom, locking the beam rigid.",
+      presetPatch: { mode: "locking", nu: 0.495, slenderness: 32, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
+      visibleLayers: ["beam", "sweep"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab34-q5",
+      kicker: "Concept Check",
+      title: "Avoiding Hourglassing While Curing Locking",
+      question:
+        "If reducing volumetric and shear integration to 1 center Gauss point cures Q4 locking, why does SRI NOT also drop deviatoric bending to 1 point?",
+      options: [
+        "Because 1-point bending multiplies element stiffness by 16x.",
+        "Because deviatoric bending terms vanish whenever ν > 0.3.",
+        "Because 1-point full integration leaves zero-energy hourglass wobbles; keeping 2x2 on deviatoric bending preserves full rank stability.",
+        "Because Gauss centroids cannot compute normal stress σ_xx."
+      ],
+      correctIndex: 2,
+      hint: "Recall what happens to a quadrilateral mesh if an entire element is evaluated at only one central point.",
+      explanation:
+        "Splitting D_dev (2x2) from D_vol + D_shear (1x1) relaxes parasitic constraints without sacrificing rank stability against spurious hourglass modes.",
+      presetPatch: { mode: "locking", nu: 0.499, slenderness: 30, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
+      visibleLayers: ["beam", "sweep", "sriMesh"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

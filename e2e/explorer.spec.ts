@@ -266,7 +266,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await expect(page.locator('.pe-deep-dive-trigger[aria-expanded="false"]')).toBeVisible();
     await assertCanvasRendered(page, "conservation-projection-intro1");
 
-    // Intro 1 -> Intro 2 -> Intro 3 -> Step 1
+    // Intro 1 -> Intro 2 -> Intro 3 -> Intro 4 -> Step 1
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab01_intro1_hook.png") });
     await page.locator(".pe-action-dock .pe-continue-btn").click();
     await page.waitForTimeout(650);
@@ -274,6 +274,9 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.locator(".pe-action-dock .pe-continue-btn").click();
     await page.waitForTimeout(650);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab01_intro3_loop.png") });
+    await page.locator(".pe-action-dock .pe-continue-btn").click();
+    await page.waitForTimeout(650);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab01_intro4_vortex.png") });
     await page.locator(".pe-action-dock .pe-continue-btn").click();
     await page.waitForTimeout(650);
 
@@ -349,6 +352,23 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.locator(".pe-deep-dive-drawer .pe-icon-close").click();
     await expect(page.locator(".pe-deep-dive-drawer")).toHaveCount(0);
 
+    // Verify Lab 0.1 end-of-lab mastery quizzes (>= 5 purple dots, 4 options)
+    expect(await page.locator(".pe-top-dots .pe-top-dot.quiz").count()).toBeGreaterThanOrEqual(5);
+    await page.locator(".pe-top-dots .pe-top-dot.quiz").first().click();
+    await page.waitForTimeout(260);
+    await expect(ws01).toHaveAttribute("data-page-kind", "quiz");
+    await expect(page.locator(".pe-prompt-kicker.quiz")).toContainText("Concept Check 1 of");
+    await expect(page.locator(".pe-quiz-card .pe-mc-opt")).toHaveCount(4);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab01_mastery_quiz.png") });
+
+    // Capture Lab 0.4 textbook intro hook
+    await page.goto("/#lab=pde-archetypes-greens-solvers");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+    await expect(page.locator(".katex-error")).toHaveCount(0);
+    await assertCanvasRendered(page, "pde-archetypes-intro1");
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab04_intro1_hook.png") });
+
     // 2. Lab 1.1: Intro -> Slider + Check -> Quiz 2-attempt -> Sandbox
     await page.goto("/#lab=compressible-mach-yplus");
     const ws11 = page.locator('.pe-workspace[data-lab-slug="compressible-mach-yplus"]');
@@ -368,6 +388,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "cfd_lab11_step1_checked.png") });
 
     // Jump across the top progress dots to locate Lab 1.1's dedicated Concept Check quiz page
+    expect(await page.locator(".pe-top-dots .pe-top-dot.quiz").count()).toBeGreaterThanOrEqual(5);
     let foundQuiz = false;
     const totalDots = await page.locator(".pe-top-dots .pe-top-dot").count();
     for (let k = 0; k < totalDots; k++) {
@@ -380,6 +401,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
       }
     }
     expect(foundQuiz, "Lab 1.1 should reach a dedicated quiz page").toBe(true);
+    await expect(page.locator(".pe-quiz-card .pe-mc-opt")).toHaveCount(4);
 
     // Attempt 1: wrong option (index 1) -> zero spoiler (.reveal-correct === 0), hint shown
     await page.locator(".pe-quiz-card .pe-mc-opt").nth(1).click();
@@ -420,9 +442,10 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await assertCanvasRendered(page, "scene-reps-tsdf-nerf-4dgs-step1");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab46_step1_single_focus.png") });
 
-    // Jump to final page dot (3-up synthesis)
-    await page.locator(".pe-top-dots .pe-top-dot").last().click({ force: true });
+    // Jump to Step 4 3-up synthesis quiz page (before end-of-lab mastery quizzes)
+    await page.locator('.pe-top-dots .pe-top-dot[title*="Pick Your Representation"]').first().click({ force: true });
     await page.waitForTimeout(350);
+    await expect(page.locator('.pe-workspace[data-lab-slug="scene-reps-tsdf-nerf-4dgs"]')).toHaveAttribute("data-page-kind", "quiz");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab46_step4_synthesis.png") });
 
     expect(errors, `Brilliant Flow E2E errors: ${errors.join(" | ")}`).toEqual([]);
@@ -450,6 +473,10 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await expect(page.locator(".pe-transport"), `${slug}: no legacy transport`).toHaveCount(0);
       await expect(page.locator('.pe-deep-dive-trigger[aria-expanded="false"]'), `${slug}: deep dive collapsed`).toBeVisible();
       await expect(page.locator(".pe-top-progress"), `${slug}: top progress bar`).toBeVisible();
+      expect(
+        await page.locator(".pe-top-dots .pe-top-dot.quiz").count(),
+        `${slug}: >= 5 quiz pages`
+      ).toBeGreaterThanOrEqual(5);
       await expect(page.locator(".katex-error"), `${slug}: zero katex error on intro`).toHaveCount(0);
 
       await assertCanvasRendered(page, `${slug} (intro)`);
@@ -462,15 +489,18 @@ test.describe("Physical AI Studying Gym E2E", () => {
 
       await assertCanvasRendered(page, `${slug} (task)`);
 
-      // Zero horizontal overflow on prompt card or controls bar
+      // Zero horizontal overflow on topbar, prompt card, or controls bar
       const overflows = await page.evaluate(() => {
+        const topbar = document.querySelector(".pe-topbar");
         const prompt = document.querySelector(".pe-prompt-card");
         const bar = document.querySelector(".pe-step-controls-bar");
         return {
+          topbarX: topbar ? topbar.scrollWidth - topbar.clientWidth : 0,
           promptX: prompt ? prompt.scrollWidth - prompt.clientWidth : 0,
           barX: bar ? bar.scrollWidth - bar.clientWidth : 0
         };
       });
+      expect(overflows.topbarX, `${slug}: topbar horiz overflow`).toBeLessThanOrEqual(2);
       expect(overflows.promptX, `${slug}: prompt horiz overflow`).toBeLessThanOrEqual(2);
       expect(overflows.barX, `${slug}: controls bar horiz overflow`).toBeLessThanOrEqual(2);
 
@@ -650,7 +680,9 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(350);
     const mobileNextBtn = page.locator(".pe-page-next-btn");
-    for (let step = 0; step < 10; step++) {
+    for (let step = 0; step < 16; step++) {
+      const promptText = await page.locator(".pe-prompt-card").innerText();
+      if (/Pick Your Representation/i.test(promptText)) break;
       if (await mobileNextBtn.isDisabled()) break;
       await mobileNextBtn.click();
       await page.waitForTimeout(120);

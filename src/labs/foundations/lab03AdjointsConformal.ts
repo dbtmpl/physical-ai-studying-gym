@@ -481,9 +481,9 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Design Sensitivity & UQ",
-      title: "Fast Sensitivity Gradients and Honest Safety Bounds",
-      body: "Designing an aircraft wing or tuning a thermal simulation requires computing how an objective changes across thousands of shape parameters without re-solving the physics for each knob. Later, when deploying a fast surrogate in the real world, you also need rigorous bounds that detect when new inputs have drifted too far to trust.",
-      callout: "Adjoints find every sensitivity in two passes, while conformal guardrails trigger a safety brake under shift.",
+      title: "Two Big Questions: How to Improve Fast, and When to Trust",
+      body: "Suppose you are designing an aircraft wing with 1,000 adjustable surface knobs `θ` to minimize drag `J(u)`. How do you know which direction to turn all 1,000 knobs without running 1,001 separate airflow simulations? And once you deploy a fast neural surrogate trained on past runs, how do you build an honest safety alarm that knows when a new flight condition is too unfamiliar to trust?",
+      callout: "Adjoint gradients compute all sensitivities in 2 passes; conformal guardrails raise an alarm under distribution shift.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 512,
@@ -492,18 +492,38 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         sigmaShift: 0.38,
         testShift: 0.0
       },
-      visibleLayers: ["adjoint_pulse"],
+      visibleLayers: ["chain", "adjoint_pulse"],
       focusHandles: [],
       hudIndices: [],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.44 }
     },
     {
-      id: "intro-2-adjoint",
-      kicker: "Visual Guide",
-      title: "Reading the Forward PDE Chain and Backward Adjoint",
-      body: "Blue bars show the physical state along a 6-node coupled PDE chain, orange lines mark target loads, and green arrows carry sensitivity signals backward to every parameter at once. Bottom bars compare brute-force Finite Difference solves against Adjoint cost and Revolve checkpoint memory.",
-      callout: "The green Adjoint bar stays fixed at 2 solves even as parameter dimension climbs into the thousands.",
+      id: "intro-2-chain",
+      kicker: "Visual Guide: Coupled Physics",
+      title: "Reading the 6-Node Chain and Finite-Difference Wall",
+      body: "Think of the 6 blue bars as temperatures (or displacements) along 6 coupled stations in a physical rod or wing section `u₁..u₆`; orange markers show the desired target loads. **Sensitivity** means asking: 'If I nudge input knob `θᵢ` slightly, how much does final error `J` change?' Brute-force **Finite Differences** wiggle one knob at a time and re-solve the physics, so the red bottom bar grows linearly as `|θ| + 1` solves.",
+      callout: "Blue bars = physical states across 6 coupled nodes; red bar = brute-force Finite Difference solves (`|θ| + 1`).",
+      presetPatch: {
+        mode: "adjoint",
+        paramDim: 512,
+        horizonT: 180,
+        alpha: 0.1,
+        sigmaShift: 0.38,
+        testShift: 0.0
+      },
+      visibleLayers: ["chain", "fd_cost"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.48, ny: 0.50 }
+    },
+    {
+      id: "intro-3-adjoint",
+      kicker: "Adjoint State Method",
+      title: "One Backward Wave Finds Every Gradient (Plus Revolve Memory)",
+      body: "Instead of nudging 1,000 inputs one by one, the **Adjoint Method** runs **one forward simulation** to compute the state `u`, then sends **one backward sensitivity signal `λ`** (green arrows) from the single scalar objective `J` back through the chain to every knob at once. That fixes compute cost at **2 solves**, no matter how large `|θ|` grows! For time-dependent simulations of `T` steps, **Revolve checkpointing** saves only `log₂(T)` snapshots so GPU memory stays tiny instead of storing every step.",
+      callout: "Green Adjoint bar stays fixed at 2 solves for any `|θ|`. Revolve keeps memory logarithmic in horizon `T`.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 1024,
@@ -512,18 +532,18 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         sigmaShift: 0.38,
         testShift: 0.0
       },
-      visibleLayers: ["adjoint_pulse", "revolve"],
+      visibleLayers: ["chain", "adjoint_pulse", "fd_cost", "revolve"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 2, 3],
       autoPlay: true,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.54 }
+      camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
     },
     {
-      id: "intro-3-conformal",
-      kicker: "Safety Guardrails",
-      title: "Reading Calibration Clouds and OOD Brakes",
-      body: "In Conformal UQ mode, blue dots show past calibration runs inside dashed rings, and the dashed arrow tracks how far a new test point has shifted. Nearby dots grow larger and brighter to show how much evidence still supports the prediction.",
-      callout: "When Effective Sample Size drops below 30, the guardrail turns red and refuses to guess.",
+      id: "intro-4-conformal",
+      kicker: "Uncertainty Quantification",
+      title: "Calibration Clouds and Out-of-Distribution (OOD) Safety Brakes",
+      body: "The second half of this lab switches from design gradients to **UQ (Uncertainty Quantification)**: proving how large a surrogate's error might be. Blue dots represent 120 past test runs where we already know the true physics error. **Conformal Prediction** sets a guaranteed safety margin `τ̂` that covers at least `1 − α` of new cases. When a new test point `x_test` slides far outside the blue cloud (**covariate shift / OOD**), nearby evidence evaporates, **Kish's Effective Sample Size (ESS)** collapses, and the guardrail turns red.",
+      callout: "When `ESS` drops below 30 or `τ̂_w` reaches `+∞`, the surrogate abstains and hands control to an exact solver.",
       presetPatch: {
         mode: "conformal",
         paramDim: 512,
@@ -532,7 +552,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         sigmaShift: 0.32,
         testShift: 0.96
       },
-      visibleLayers: ["weighted_band", "ess_banner"],
+      visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner"],
       focusHandles: [],
       hudIndices: [0, 4],
       autoPlay: false,
@@ -719,7 +739,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         options: [
           "Just 2 solves (1 forward state + 1 backward adjoint), independent of |θ|",
           "2,049 solves (one perturbed forward solve per parameter)",
-          "O(log |θ|) Krylov restarts proportional to parameter dimension"
+          "O(log |θ|) Krylov restarts proportional to parameter dimension",
+          "2,048 squared solves because every pair of parameters interacts"
         ],
         correctIndex: 0,
         hint: "Notice the adjoint equation only depends on ∂J/∂u at the output objective, never on how many parameters θ feed into the PDE.",
@@ -742,7 +763,30 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "split-conformal",
       title: "Split Conformal Error Envelopes",
-      body: "With fast adjoint optimization covered in Steps 1–2, we now switch to Conformal UQ mode to certify fast neural surrogates before deployment. Split conformal prediction ranks past calibration errors (residuals) and picks the (1 − α) quantile as a safety radius, assuming test inputs match training. The dashed rings frame 120 runs, and the bottom gray bar shows Split τ̂.",
+      bridgePages: [
+        {
+          id: "bridge-adjoint-to-uq",
+          kicker: "Concept Bridge",
+          title: "From Fast Optimization to Honest Safety Bounds",
+          body: "Steps 1 and 2 showed how engineers optimize physical designs rapidly with adjoint gradients. In practice, teams often train a **fast neural surrogate** to replace slow PDE solves inside that loop. Before trusting the surrogate on unseen hardware, we need a mathematically honest error bound that makes **no Gaussian bell-curve assumption**. **Split Conformal Prediction** simply saves a held-out cloud of `n = 120` real test runs, measures each prediction's absolute error (`residual`), sorts them, and sets the safety margin `τ̂_split` to cover `1 − α` of them (e.g., `α = 10%` allows at most 10% misses when future runs come from the same distribution).",
+          callout: "Smaller miscoverage `α` means fewer allowed misses, pushing the error band `τ̂` outward into the tail of past residuals.",
+          presetPatch: {
+            mode: "conformal",
+            paramDim: 512,
+            horizonT: 180,
+            alpha: 0.1,
+            sigmaShift: 0.38,
+            testShift: 0.0
+          },
+          visibleLayers: ["cloud", "split_band"],
+          canvasStage: "split-conformal",
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+        }
+      ],
+      body: "Now test **Split Conformal Prediction** directly on the 120 calibration points inside the dashed rings. Each dot contributes equal weight when test inputs match training (**exchangeability**). Lower **Miscoverage `α`** from `10%` down to `5%` or less (demanding at least **95% guaranteed coverage**) and watch the gray `Split τ̂` bar widen to guard against rarer outlier errors.",
       tryPrompt: "Tighten Miscoverage α ≤ 5% (95% coverage) to watch the Split Conformal band widen.",
       presetPatch: {
         mode: "conformal",
@@ -825,6 +869,143 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         note: "Weighted exchangeability [@tibshirani2019] places mass $p_{n+1}$ at $+\\infty$, letting runtime guardrails [@jia2026conformal] fall back when $\\mathrm{ESS} < 30$ or $\\hat{\\tau}_w = +\\infty$.",
         citations: ["tibshirani2019", "jia2026conformal"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "quiz-03-fd-vs-adjoint",
+      title: "When Adjoints Beat Finite Differences",
+      question:
+        "You have a wing simulation with **1 scalar drag objective `J`** and **2,000 shape parameters `θ`**. Why is the adjoint method vastly cheaper than finite differences?",
+      options: [
+        "Finite differences require 2,001 full PDE solves, whereas the adjoint needs just 1 forward and 1 backward solve",
+        "Adjoints skip solving the forward PDE entirely and guess `u` from the target load",
+        "Finite differences only work on 1D problems with fewer than 10 grid points",
+        "Adjoints ignore how the boundary conditions depend on the shape parameters"
+      ],
+      correctIndex: 0,
+      hint: "Compare the scaling law: `|θ| + 1` versus `2` solves.",
+      explanation:
+        "Forward finite differences scale linearly with the number of *inputs* (`|θ|`), whereas reverse-mode adjoints scale with the number of *outputs* (just 1 scalar drag `J`), delivering all 2,000 sensitivities in 2 linear solves.",
+      presetPatch: {
+        mode: "adjoint",
+        paramDim: 2000,
+        horizonT: 180,
+        alpha: 0.1,
+        sigmaShift: 0.38,
+        testShift: 0.0
+      },
+      visibleLayers: ["chain", "adjoint_pulse", "fd_cost"],
+      hudIndices: [0, 1],
+      autoPlay: false
+    },
+    {
+      id: "quiz-03-revolve-memory",
+      title: "Why Revolve Checkpointing Exists",
+      question:
+        "For a long time-dependent rollout of `T = 500` steps, what engineering tradeoff does **Revolve checkpointing** make compared to naive reverse-mode autodiff?",
+      options: [
+        "It uses 500 times more GPU memory in exchange for skipping the forward pass",
+        "It slashes GPU VRAM from `O(T)` down to `O(log₂ T)` snapshots by recomputing short segments between checkpoints",
+        "It replaces the PDE residual with a constant random guess during backpropagation",
+        "It forces the simulation to run strictly forward in time with zero gradients"
+      ],
+      correctIndex: 1,
+      hint: "Compare the orange Tape bar against the green Revolve bar when Horizon `T` grows large.",
+      explanation:
+        "Naive autodiff saves all `T` intermediate states in GPU memory (`O(T)` VRAM). Revolve stores only `⌈log₂ T⌉` checkpoints and recomputes missing sub-intervals during the backward sweep, trading modest extra compute for massive memory savings.",
+      presetPatch: {
+        mode: "adjoint",
+        paramDim: 512,
+        horizonT: 480,
+        alpha: 0.1,
+        sigmaShift: 0.38,
+        testShift: 0.0
+      },
+      visibleLayers: ["chain", "adjoint_pulse", "revolve"],
+      hudIndices: [2, 3],
+      autoPlay: false
+    },
+    {
+      id: "quiz-03-split-conformal-alpha",
+      title: "Miscoverage α and Band Width",
+      question:
+        "In **Split Conformal Prediction**, what happens to the certified error radius `τ̂_split` when you lower allowed miscoverage **`α`** from `20%` down to `2%`?",
+      options: [
+        "The band shrinks dramatically because the model becomes more confident",
+        "The band stays exactly unchanged because residuals are fixed",
+        "The band widens into the upper residual tail so at least 98% of exchangeable cases fall inside",
+        "The calibration cloud deletes the 18% largest errors before ranking"
+      ],
+      correctIndex: 2,
+      hint: "Coverage target equals `1 − α`. Going from 80% coverage to 98% coverage means capturing more extreme past errors.",
+      explanation:
+        "Split conformal takes the `⌈(n + 1)(1 − α)⌉` order statistic of held-out residuals. Smaller `α` demands higher coverage (`1 − α`), pulling `τ̂_split` further into the tail of past errors without assuming Gaussian noise.",
+      presetPatch: {
+        mode: "conformal",
+        paramDim: 512,
+        horizonT: 180,
+        alpha: 0.02,
+        sigmaShift: 0.38,
+        testShift: 0.0
+      },
+      visibleLayers: ["cloud", "split_band"],
+      hudIndices: [0, 1],
+      autoPlay: false
+    },
+    {
+      id: "quiz-03-ess-collapse",
+      title: "Interpreting Kish Effective Sample Size",
+      question:
+        "Why does **Kish's Effective Sample Size (`ESS`)** collapse toward `1` when a new test point `x_test` moves far outside the calibration cloud?",
+      options: [
+        "The calibration dataset gets erased from disk when `testShift > 0.5`",
+        "Lowering `α` always forces `ESS` to equal zero",
+        "Every calibration point receives identical weight `1 / n` regardless of distance",
+        "Likelihood-ratio weighting concentrates almost all weight onto just one or two closest edge points"
+      ],
+      correctIndex: 3,
+      hint: "Check `ESS = (∑w)² / ∑w²`: when one weight is `1.0` and 119 weights are near `0`, what does `ESS` equal?",
+      explanation:
+        "When `x_test` shifts far away, a single nearest neighbor dominates the importance weights `w_i`, causing `(∑w)² / ∑w²` to collapse toward `1`. That reveals we no longer have enough nearby evidence for reliable coverage.",
+      presetPatch: {
+        mode: "conformal",
+        paramDim: 512,
+        horizonT: 180,
+        alpha: 0.1,
+        sigmaShift: 0.30,
+        testShift: 0.96
+      },
+      visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner"],
+      hudIndices: [0, 2, 4],
+      autoPlay: false
+    },
+    {
+      id: "quiz-03-abstain-meaning",
+      title: "What +∞ Abstention Tells a System",
+      question:
+        "Under severe covariate shift (`p_{n+1} > α`), weighted conformal prediction outputs **`τ̂_w = +∞` (ABSTAIN)**. Why is that the safest behavior for a deployed physics surrogate?",
+      options: [
+        "It refuses to certify an unsupported guess and signals the system to fall back to an exact solver or safe controller",
+        "It proves the true physical error at `x_test` is guaranteed to be zero",
+        "It indicates the adjoint equation has converged to machine precision",
+        "It tells the optimizer to increase the learning rate tenfold"
+      ],
+      correctIndex: 0,
+      hint: "Think about the difference between claiming false confidence on an unseen wing shape versus honestly flagging lack of evidence.",
+      explanation:
+        "Weighted conformal theory places probability mass `p_{n+1}` at `+∞` for the unseen test point itself. When `p_{n+1} > α`, no finite bound from past data can guarantee `1 − α` coverage, so triggering an exact-solver fallback prevents silent failures.",
+      presetPatch: {
+        mode: "conformal",
+        paramDim: 512,
+        horizonT: 180,
+        alpha: 0.1,
+        sigmaShift: 0.28,
+        testShift: 1.05
+      },
+      visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner"],
+      hudIndices: [0, 2, 3, 4],
+      autoPlay: false
     }
   ],
   diveDeeper: [

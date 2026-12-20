@@ -360,11 +360,11 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
-      title: "Scaling AI Physics to 150-Million-Cell Aircraft",
-      body: "Full-vehicle aerodynamic simulations pack over 150 million mesh points, making standard all-to-all Transformer attention millions of times too slow. Frontier 2026 architectures use hierarchical ball trees and anchor routing to scale linearly, while dodging subtle CAD jitter and tie-breaking bugs.",
-      callout: "Colored circles show local Ball-Tree leaves; dashed cross-links connect distant wing zones.",
+      id: "intro-1-erwin",
+      kicker: "Sub-Quadratic Attention",
+      title: "Scaling to 150M-Cell Aircraft With Erwin Ball-Trees",
+      body: "Full aircraft aerodynamics meshes hold over 150 million points, making standard all-to-all Transformer attention (O(N²)) millions of times too slow. Erwin solves this by partitioning the point cloud into balanced spherical Ball-Tree leaves of size B for fast local attention, then connecting coarsened balls via rotated cross-ball links (dashed purple lines). Global reach drops to O(log(N/B)) hops at O(N B log N) total cost.",
+      callout: "Colored circles show local Ball-Tree leaves of size B; dashed purple lines link distant wing zones.",
       presetPatch: {
         mode: "erwin_abupt",
         treeArch: "erwin",
@@ -374,18 +374,39 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         sobolevGamma: 0.5,
         shuffleSeed: 7
       },
-      visibleLayers: ["cross_links"],
+      visibleLayers: ["ball_tree", "cross_links"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
       camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-visual",
-      kicker: "Visual Guide",
-      title: "Surface Anchors, CAD Jitter & Equidistant Ties",
-      body: "In the CAD jitter view, green signed-distance circles stay calm even when noisy triangle corners make red dipole curves spike violently near the wall. Meanwhile, the bottom Sobolev plot tracks how strongly those boundary spikes corrupt discrete edge gradients.",
-      callout: "Red spikes warn when near-wall 1/r kernels amplify tiny CAD vertex jitter.",
+      id: "intro-2-abupt",
+      kicker: "Surface-Volume Decoupling",
+      title: "AB-UPT Surface and Volume Anchor Routing",
+      body: "In real 3D aircraft CFD, volume cells outnumber surface CAD triangles dramatically. AB-UPT (Anchored Branched Universal Physics Transformer) decouples them: it encodes wing geometry onto orange surface anchors and purple volume anchors (total M ≪ N tokens), then routes weighted attention beams to any spatial query probe in linear O(N M) time without touching quadratic pairwise tables.",
+      callout: "Raising anchor count M refines wakes and suction peaks while staying linear in total mesh size N.",
+      presetPatch: {
+        mode: "erwin_abupt",
+        treeArch: "abupt",
+        leafSize: 8,
+        nAnchors: 16,
+        jitterAmp: 0.018,
+        sobolevGamma: 0.5,
+        shuffleSeed: 7
+      },
+      visibleLayers: ["abupt_anchors"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-cad-jitter",
+      kicker: "Near-Wall Robustness",
+      title: "Why Lipschitz-1 sdf_cad Beats Singular 1/r Dipoles",
+      body: "Real CAD exports carry slight vertex jitter δ. Surface boundary-integral kernels like GLOBE's 2D dipole scale as 1/r: tiny noise right near a solid wall explodes into huge red spikes that wreck discrete edge gradients measured by the Sobolev loss (weight γ). In contrast, Euclidean signed distance sdf_cad is 1-Lipschitz (|Δsdf| ≤ ||δ||), keeping green near-wall curves calm and bounded under jitter.",
+      callout: "Compare spiky red 1/r dipole error against calm flat green sdf_cad error in the bottom Sobolev plot.",
       presetPatch: {
         mode: "cad_jitter",
         treeArch: "erwin",
@@ -395,18 +416,18 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         sobolevGamma: 0.8,
         shuffleSeed: 7
       },
-      visibleLayers: ["sobolev_plot"],
+      visibleLayers: ["cad_geometry", "sobolev_plot"],
       focusHandles: [],
-      hudIndices: [1],
+      hudIndices: [0, 1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-tool",
-      kicker: "Your Tool",
-      title: "Ball Trees, Anchor Routing & Exact Tie-Breaking",
-      body: "Next you will coarsen Ball-Tree leaves and rotate cross-links, expand AB-UPT anchor coverage around the airfoil, verify why signed CAD distance resists jitter, and see how deterministic coordinate tie-breaking eliminates vertex-shuffle pressure drift.",
-      callout: "Green arrows stay locked to the exact same neighbors regardless of mesh vertex ordering.",
+      id: "intro-4-tiebreak",
+      kicker: "Exact Determinism",
+      title: "Eliminating Equidistant Shuffle Bugs (_vec3_gt)",
+      body: "Structured turbine meshes (like NASA Rotor 37) place 12 or more neighbor nodes at the exact same radius r from a query point. When mesh vertices are reordered (shuffled), naive first-K stopping or distance-only heaps pick different tied neighbors, causing 29 to 199 Pa pressure drift! Defining a strict total order _vec3_gt that breaks distance ties lexicographically by (x, y, z) coordinates guarantees exactly 0.000 Pa permutation drift.",
+      callout: "Green _vec3_gt arrows stay locked to the exact same neighbors across every vertex shuffle seed.",
       presetPatch: {
         mode: "tie_break",
         treeArch: "erwin",
@@ -416,9 +437,9 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         sobolevGamma: 0.5,
         shuffleSeed: 7
       },
-      visibleLayers: ["tie_cards"],
+      visibleLayers: ["tie_circle", "tie_cards"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -567,7 +588,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "erwin-ball-tree",
       title: "Erwin Ball-Tree & Rotated Cross-Ball Mixing",
       body:
-        "Starting on our airfoil point cloud, let's see how Erwin replaces O(N²) attention on 150M-cell meshes. Erwin groups nearby points into colored Ball-Tree leaves for fast local attention, then connects coarsened balls via dashed purple cross-links for logarithmic global reach. Raise Leaf Size B or rotate Cross-Link θ to watch balls and depth adapt.",
+        "Start on this airfoil point cloud where Erwin scales attention to 150M-cell meshes. Erwin packs nearby points into balanced spherical leaves of size B for fast local attention (O(N B)), then links coarsened parent balls via rotated cross-ball links (dashed purple lines) for global mixing in O(log(N/B)) hops (O(N B log N) total). Raise Leaf Size B ≥ 14 or rotate Cross-Link θ ≥ 20° to inspect tree coarsening.",
       tryPrompt:
         "Increase **Erwin Ball Leaf Size B** to ≥ 14 (or rotate **Cross-Link θ**) to see how leaf count and tree depth adapt.",
       presetPatch: {
@@ -597,7 +618,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       },
       whyExplanation:
-        "Grouping nearby points into balanced Ball-Tree leaves keeps local self-attention small and fast, while rotated cross-ball links mix information across the airfoil in just a few logarithmic hops. Raising leaf size shrinks tree depth at the cost of larger local blocks. This geometric hierarchy lets tree-based neural operators scale to hundred-million-cell industrial meshes.",
+        "Balanced Ball-Tree leaves keep local attention fast, while rotated cross-ball links mix distant wing zones in logarithmic hops. Increasing leaf size B lowers tree depth while enlarging each local attention block.",
       takeaway:
         "Erwin cuts quadratic attention to O(N B log N) by combining local Ball-Tree leaves with rotated cross-ball coarsening links.",
       formalization: {
@@ -613,7 +634,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "abupt-anchors",
       title: "AB-UPT Surface-to-Anchor-to-Probe Routing",
       body:
-        "Unlike uniform point trees, real 3D aircraft pack far more volume cells than surface CAD faces. AB-UPT decouples them: it summarizes the field into M orange surface anchors and purple volume anchors, then routes attention beams to any Query Probe in linear O(NM) time. Raise Anchors M past 20 and drag the probe to watch weights redistribute.",
+        "Step 1 used hierarchical point balls. Because 3D aerodynamics packs far more volume cells than surface CAD faces, AB-UPT decouples them: it summarizes surface geometry into orange anchors and volume physics into purple anchors (M ≪ N tokens), then routes weighted attention beams to any Query Probe in linear O(N M) time. Raise Anchors M ≥ 20 and drag the probe to watch weights adapt.",
       tryPrompt:
         "Increase **AB-UPT Anchors (M)** to ≥ 20 and drag the **Query Probe** to watch anchor weights redistribute.",
       presetPatch: {
@@ -642,7 +663,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       },
       whyExplanation:
-        "Because 3D volume cells vastly outnumber surface CAD triangles, AB-UPT encodes geometry on the wing skin first, compresses features into M learned anchor tokens, and routes pressure to any spatial probe in linear time. Adding more anchors refines how smoothly wakes and suction peaks are represented without paying quadratic attention cost.",
+        "Decoupling surface CAD encoding from volume field querying through M shared anchor tokens scales linearly with mesh size N, letting AB-UPT evaluate arbitrary 3D probes without building quadratic matrices.",
       takeaway:
         "AB-UPT decouples surface geometry encoding from volume evaluation by routing through M anchor tokens in O(N M) time.",
       formalization: {
@@ -657,8 +678,31 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     {
       id: "cad-jitter-sobolev",
       title: "Singular GLOBE Dipoles vs Lipschitz-1 sdf_cad",
+      bridgePages: [
+        {
+          id: "bridge-trees-to-jitter",
+          kicker: "Concept Bridge",
+          title: "Near-Wall Hazard: Why 1/r Dipoles Amplify CAD Vertex Jitter",
+          body: "Steps 1 and 2 scaled attention to 150M points. Now inspect what happens when noisy CAD exports wiggle surface vertices by δ. Boundary-integral dipole kernels (GLOBE) divide by distance (1/r), exploding into huge red spikes right near jittered corners and ruining discrete edge gradients measured by the Sobolev loss (||u − u*||² + γ||∇_h u − ∇_h u*||²). Euclidean signed distance sdf_cad is 1-Lipschitz (|Δsdf| ≤ ||δ||): moving a corner by δ can shift distance by at most δ.",
+          callout: "Notice the Sobolev Ratio HUD readout showing how sharply red 1/r dipole error exceeds calm green sdf_cad.",
+          presetPatch: {
+            mode: "cad_jitter",
+            treeArch: "erwin",
+            leafSize: 8,
+            nAnchors: 16,
+            jitterAmp: 0.024,
+            sobolevGamma: 0.8,
+            shuffleSeed: 7
+          },
+          visibleLayers: ["cad_geometry", "sobolev_plot"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "When operators read raw CAD faces directly, vertex jitter triggers a near-wall hazard. Singular 1/r dipoles spike in red and corrupt Sobolev edge gradients, whereas Euclidean signed distance sdf_cad is 1-Lipschitz and never shifts farther than the vertex jitter itself. Sweep Jitter and drag Near-Wall Probe close to a corner to compare red spikes against calm green.",
+        "Sweep CAD Vertex Jitter ||δ|| and Sobolev Edge Weight γ while dragging Near-Wall Probe toward a noisy wall corner. Watch the red dipole curve spike dramatically in the bottom Sobolev error plot while green sdf_cad stays strictly bounded by ||δ||.",
       tryPrompt:
         "Sweep **CAD Vertex Jitter** and drag **Near-Wall Probe** close to a jittered vertex to compare red dipole spikes vs green `sdf_cad`, then answer the check.",
       presetPatch: {
@@ -682,7 +726,8 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         options: [
           "Euclidean distance to CAD segments is strictly 1-Lipschitz (|Δsdf| ≤ ||δ||), whereas dipole kernels scale as 1/r and spike near jittered vertices",
           "sdf_cad ignores all boundary geometry vertices within radius 0.1",
-          "sdf_cad uses first-K radius gathering without sorting"
+          "sdf_cad uses first-K radius gathering without sorting",
+          "sdf_cad deletes every odd surface triangle from the CAD mesh"
         ],
         correctIndex: 0,
         hint: "Compare the red GLOBE 1/r spike against the flat green sdf_cad error curve in the bottom Sobolev plot.",
@@ -690,7 +735,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           "By the triangle inequality, perturbing any surface vertex by $\\delta$ can shift the nearest-point distance by at most $\\|\\delta\\|_2$ ($1$-Lipschitz), preventing singular $1/r$ gradient explosions."
       },
       whyExplanation:
-        "Near solid walls, singular 1/r dipole kernels amplify tiny CAD vertex jitter into huge pressure and edge-gradient spikes that destabilize Sobolev training. By the triangle inequality, Euclidean signed distance sdf_cad can never shift farther than the vertex perturbation itself. Pairing Lipschitz-1 distance features with discrete Sobolev gradient loss keeps near-wall surrogates calm and accurate.",
+        "Singular 1/r dipole kernels amplify minor CAD vertex jitter into massive pressure and edge-gradient spikes near walls, corrupting Sobolev loss. Because Euclidean signed distance is 1-Lipschitz, perturbations never exceed ||δ||, keeping near-wall gradients calm.",
       takeaway:
         "Euclidean sdf_cad is strictly 1-Lipschitz under CAD jitter, preventing 1/r dipole singularities and slashing Sobolev edge-gradient error.",
       formalization: {
@@ -705,8 +750,31 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     {
       id: "vec3-gt-tiebreak",
       title: "PR 1B: Deterministic _vec3_gt Neighbor Tie-Breaking",
+      bridgePages: [
+        {
+          id: "bridge-jitter-to-tiebreak",
+          kicker: "Concept Bridge",
+          title: "Another Subtle Mesh Bug: Equidistant Neighbor Ties",
+          body: "Step 3 fixed near-wall geometry noise. A second real-world bug hits structured turbomachinery meshes (like NASA Rotor 37) where 12 or more neighbor points sit at the exact same radius r from a query. If mesh vertices are reordered (shuffled), naive first-K loops and distance-only unsorted heaps pick different tied neighbors, shifting predicted pressure by 29 to 199 Pa! Lexicographic coordinate tie-breaking (_vec3_gt) orders tied points by (x, y, z), locking in 0.000 Pa drift forever.",
+          callout: "Watch the left circle and right bar cards: red first-K and amber unsorted heaps drift on every seed, while green _vec3_gt stays pinned at 0.000 Pa.",
+          presetPatch: {
+            mode: "tie_break",
+            treeArch: "erwin",
+            leafSize: 8,
+            nAnchors: 16,
+            jitterAmp: 0.018,
+            sobolevGamma: 0.5,
+            shuffleSeed: 7
+          },
+          visibleLayers: ["tie_circle", "tie_cards"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Even with clean features, neighbor stencils face a subtle bug on structured rotor meshes where multiple nodes sit at identical distance. When vertex order shuffles, red first-K rings jump wildly, whereas _vec3_gt breaks distance ties deterministically by (x, y, z) coordinates to lock green arrows in place. Sweep Shuffle Seed past 12 to verify 0.000 Pa drift on the cards.",
+        "Sweep Vertex Shuffle Seed from #7 past #12 to reorder the equidistant neighbor shell. Compare drifting red first-K and amber unsorted-heap pressure errors against green _vec3_gt holding exactly 0.000 Pa drift across every single permutation.",
       tryPrompt:
         "Sweep **Vertex Shuffle Seed** to ≥ 12 and compare red `first-K` and amber `unsorted heap` drift against `0.000 Pa` `_vec3_gt` invariance.",
       presetPatch: {
@@ -735,7 +803,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       },
       whyExplanation:
-        "Structured turbomachinery and Cartesian meshes place many neighbor points at identical distances from a query node, so shuffling vertex order causes naive first-K or distance-only heaps to pick different neighbors and drift by tens or hundreds of Pascals. Breaking distance ties lexicographically by 3D coordinates defines a strict total order that guarantees exact permutation invariance across any vertex ordering.",
+        "When multiple neighbors lie at identical distance from a query node, shuffling mesh vertex order causes distance-only heaps or first-K loops to grab arbitrary different subsets. Adding a lexicographic (x, y, z) tie-break enforces a strict total order, guaranteeing exact 0.000 Pa permutation invariance.",
       takeaway:
         "Lexicographic _vec3_gt coordinate tie-breaking guarantees 0.000 Pa permutation drift on equidistant turbomachinery shells.",
       formalization: {
@@ -746,6 +814,103 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           "A strict total order over $(d, x, y, z)$ eliminates the `29–199 Pa` Rotor37 variance caused by `unsorted heap` and `first-K` stopping [@erwin2025; @abupt2025].",
         citations: ["erwin2025", "abupt2025"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab19-q1-erwin-scaling",
+      title: "How Erwin Ball-Trees Achieve O(N B log N)",
+      question:
+        "How does Erwin communicate globally across 150 million mesh points without paying O(N²) quadratic attention?",
+      options: [
+        "By ignoring all points farther than 2 millimeters from each node",
+        "By running local attention inside balanced Ball-Tree leaves of size B and mixing globally through rotated cross-ball links in O(log(N/B)) hops",
+        "By projecting points onto a uniform periodic 3D FFT grid",
+        "By sorting all 150M points in one single O(N³) matrix multiply"
+      ],
+      correctIndex: 1,
+      hint: "Look at the colored leaves and dashed purple cross-ball links connecting distant wing zones.",
+      explanation:
+        "Erwin pairs compact local leaf attention (cost O(N B)) with hierarchical cross-ball coarsening links rotated between layers, giving every point full global receptive field in O(log(N/B)) hops.",
+      presetPatch: { mode: "erwin_abupt", treeArch: "erwin", leafSize: 8, nAnchors: 16, jitterAmp: 0.018, sobolevGamma: 0.5, shuffleSeed: 7 },
+      visibleLayers: ["ball_tree", "cross_links"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab19-q2-abupt-decoupling",
+      title: "Why AB-UPT Decouples Surface and Volume Anchors",
+      question:
+        "Why does AB-UPT route information through separate surface (orange) and volume (purple) anchor tokens instead of attending densely between all volume cells?",
+      options: [
+        "Because surface CAD triangles vastly outnumber volume cells by 1,000×",
+        "Because pressure cannot exist anywhere outside the solid metal wing",
+        "Because 3D volume cells vastly outnumber surface faces, so summarizing through M ≪ N anchors keeps geometry conditioning and probe queries linear O(N M)",
+        "Because anchor tokens eliminate all need for training data"
+      ],
+      correctIndex: 2,
+      hint: "Compare how many cells sit inside a 3D airspace volume versus on the 2D skin of a wing.",
+      explanation:
+        "In industrial CFD, 3D volume nodes dwarf surface faces by orders of magnitude. Compressing surface and volume signals onto M learned anchor tokens lets arbitrary query probes attend globally in linear O(N M) time.",
+      presetPatch: { mode: "erwin_abupt", treeArch: "abupt", leafSize: 8, nAnchors: 16, jitterAmp: 0.018, sobolevGamma: 0.5, shuffleSeed: 7 },
+      visibleLayers: ["abupt_anchors"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab19-q3-lipschitz-meaning",
+      title: "Meaning of 1-Lipschitz Stability Under Jitter",
+      question:
+        "If CAD vertex jitter moves a blade corner by ||δ|| = 0.02, what does the 1-Lipschitz bound |sdf(x; V+δ) − sdf(x; V)| ≤ ||δ|| guarantee?",
+      options: [
+        "That sdf_cad explodes proportionally to 1/δ = 50 near the wall",
+        "That sdf_cad automatically repairs missing CAD triangles",
+        "That Sobolev gradient error drops strictly to zero for every model",
+        "That the change in signed distance sdf_cad at ANY point x can NEVER exceed 0.02"
+      ],
+      correctIndex: 3,
+      hint: "Substitute ||δ|| = 0.02 directly into |Δsdf| ≤ ||δ||.",
+      explanation:
+        "1-Lipschitz continuity caps sensitivity at slope 1: moving any vertex by 0.02 changes the shortest distance to the surface by at most 0.02, avoiding the singular 1/r blowup seen in boundary dipole kernels.",
+      presetPatch: { mode: "cad_jitter", treeArch: "erwin", leafSize: 8, nAnchors: 16, jitterAmp: 0.02, sobolevGamma: 0.8, shuffleSeed: 7 },
+      visibleLayers: ["cad_geometry", "sobolev_plot"],
+      hudIndices: [1, 2]
+    },
+    {
+      id: "lab19-q4-vec3-gt-order",
+      title: "Guaranteeing Permutation Invariance With _vec3_gt",
+      question:
+        "What exact rule makes _vec3_gt immune to shuffling vertex order on an equidistant mesh shell?",
+      options: [
+        "Sorting by distance first, and whenever |d_a − d_b| ≤ ε, breaking ties deterministically by lexicographic (x, y, z) coordinates",
+        "Picking whichever tied neighbor appears first in the input array",
+        "Using a random hash seed to shuffle neighbors on every forward pass",
+        "Dropping all neighbors that share the same Euclidean distance"
+      ],
+      correctIndex: 0,
+      hint: "A strict total order depends purely on physical geometry (d, x, y, z), never on array index.",
+      explanation:
+        "Array index changes whenever a mesh file is reordered or partitioned across GPUs. Breaking distance ties using physical coordinates (x, y, z) defines a unique geometry-only order, locking pressure drift to 0.000 Pa.",
+      presetPatch: { mode: "tie_break", treeArch: "erwin", leafSize: 8, nAnchors: 16, jitterAmp: 0.018, sobolevGamma: 0.5, shuffleSeed: 13 },
+      visibleLayers: ["tie_circle", "tie_cards"],
+      hudIndices: [0, 1, 2]
+    },
+    {
+      id: "lab19-q5-sobolev-gamma",
+      title: "What Sobolev Edge Weight γ Penalizes",
+      question:
+        "In L_Sob = ‖u − u*‖₂² + γ ‖∇_h u − ∇_h u*‖₂², what extra defect does increasing γ > 0 catch near jittered walls?",
+      options: [
+        "It speeds up Python host launch dispatch by 3.5×",
+        "It penalizes mismatched discrete edge gradients (slopes between neighbor nodes), exposing spiky near-wall oscillations hidden by pointwise error",
+        "It replaces the Ball-Tree depth with a fixed constant of 2",
+        "It deletes all negative pressure coefficients on the lower wing"
+      ],
+      correctIndex: 1,
+      hint: "Compare pointwise error (u − u*) against spatial difference error (∇_h u − ∇_h u*).",
+      explanation:
+        "Spiky near-wall dipole noise can produce modest pointwise value error while corrupting pressure gradients, wall shear, and integrated forces badly. Sobolev edge-gradient weight γ forces surrogates to match slopes between adjacent nodes as well.",
+      presetPatch: { mode: "cad_jitter", treeArch: "erwin", leafSize: 8, nAnchors: 16, jitterAmp: 0.024, sobolevGamma: 1.2, shuffleSeed: 7 },
+      visibleLayers: ["cad_geometry", "sobolev_plot"],
+      hudIndices: [0, 1, 3]
     }
   ],
   diveDeeper: [

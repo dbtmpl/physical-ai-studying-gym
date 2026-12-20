@@ -100,12 +100,31 @@ export interface LabIntroPage {
   camera?: LabCameraFocus;
 }
 
+export interface LabQuizPage {
+  id: string;
+  title: string;
+  kicker?: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  hint: string;
+  explanation: string;
+  presetPatch?: Record<string, number | string | boolean>;
+  visibleLayers?: string[];
+  canvasStage?: string | number;
+  focusHandles?: string[];
+  hudIndices?: number[];
+  autoPlay?: boolean;
+  camera?: LabCameraFocus;
+}
+
 export interface LabStep<S = any> {
   id: string;
   title: string;
   body: string;
   tryPrompt: string;
   presetPatch?: Record<string, number | string | boolean>;
+  bridgePages?: LabIntroPage[];
   microCheck?: MicroCheck;
   visibleControls?: string[];
   visibleLayers?: string[];
@@ -255,6 +274,7 @@ export interface LabDefinition<S = any> {
   presets: LabPreset[];
   steps: LabStep[];
   introPages?: LabIntroPage[];
+  masteryQuiz?: LabQuizPage[];
   diveDeeper: DiveDeeperItem[];
   hasTransport?: boolean;
   initSim: (params: LabParams) => S;

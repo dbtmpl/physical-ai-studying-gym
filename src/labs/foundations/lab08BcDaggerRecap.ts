@@ -420,14 +420,14 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
-      title: "Why Trained Robots Drift and How Policies Recover",
-      body: "A robot trained only on clean expert demos often fails in the real world: one tiny bump nudges it off-center, where every next prediction errs a little more until drift compounds. Modern robot learning fixes that drift, speeds up generative action training, and uses safe RL to clear obstacles.",
-      callout: "Orange Behavioral Cloning drifts outside the blue corridor, while green DAgger steers back to stay inside.",
+      id: "intro-1-bc-drift",
+      kicker: "Imitation Learning",
+      title: "Why Pure Behavioral Cloning Drifts Off Course",
+      body: "Imagine teaching a robot to steer down a curved blue lane solely by copying recorded expert drives (blue dashed line). That supervised method is called Behavioral Cloning (BC). On the exact centerline it looks fine, yet a tiny starting bump ε pushes the robot into slightly unfamiliar edge states the expert never demonstrated. Each wrong turn feeds a slightly worse next state, so error snowballs quadratically as O(εT²) over T steps until the orange BC path runs straight off the road.",
+      callout: "Small off-center bumps compound step after step because static expert demos never show how to recover from mistakes.",
       presetPatch: {
         viewMode: "corridor",
-        daggerRounds: 3,
+        daggerRounds: 0,
         corridorHalfWidth: 0.16,
         cnfDim: 16,
         odeSteps: 20,
@@ -436,16 +436,37 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       },
       visibleLayers: ["corridor"],
       focusHandles: [],
-      hudIndices: [],
+      hudIndices: [0],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-flops",
-      kicker: "Visual Guide",
-      title: "Why Flow Matching Trains Orders of Magnitude Faster",
-      body: "Classic continuous normalizing flows unroll a multi-step ODE and compute expensive Jacobian traces at every training step. Conditional Flow Matching and 1-step MeanFlow skip the ODE during training, turning the tall red bar into a tiny fraction of the compute.",
-      callout: "Simulation-free flow matching slashes training FLOPs by more than 100× on high-dimensional robot actions.",
+      id: "intro-2-dagger",
+      kicker: "Covariate Shift Fix",
+      title: "How DAgger Teaches Recovery on Visited States",
+      body: "How do you fix a policy that never saw its own mistakes? DAgger (Dataset Aggregation) lets the learned student policy actually drive the lane, records the off-center green dot positions it actually visits, asks the expert what steering correction recovers from those exact spots, and retrains. Aligning training states with real driving states collapses compounding drift from quadratic O(εT²) down to linear O(εT).",
+      callout: "Green dots show off-center recovery labels gathered along the student's own rollouts, pulling the green trajectory back inside.",
+      presetPatch: {
+        viewMode: "corridor",
+        daggerRounds: 4,
+        corridorHalfWidth: 0.16,
+        cnfDim: 16,
+        odeSteps: 20,
+        recapThreshold: 0.15,
+        grpoEps: 0.2
+      },
+      visibleLayers: ["corridor"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-flows",
+      kicker: "Fast Action Models",
+      title: "Why Flow Matching Trains Much Faster Than CNFs",
+      body: "Modern robot policies often output smooth multi-step actions via generative flow models rather than one single average. Classic Continuous Normalizing Flows (CNFs) simulate a multi-step ODE forward and backward while computing an exact Jacobian trace (divergence) at every step, costing O(D · N_steps) FLOPs for action dimension D. Conditional Flow Matching (CFM) skips the ODE completely during training by regressing straight velocity arrows (x₁ − x₀), while 1-NFE MeanFlow needs just one network evaluation at inference.",
+      callout: "Notice the log-scale horizontal bars: simulation-free CFM slashes training compute by orders of magnitude vs exact CNF traces.",
       presetPatch: {
         viewMode: "corridor",
         daggerRounds: 3,
@@ -462,11 +483,11 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-rl",
+      id: "intro-4-rl",
       kicker: "Bimodal RL",
-      title: "Reading RECAP Gates and GRPO Ratio Clipping",
-      body: "When a red obstacle splits the path into upper and lower routes, RECAP keeps high-advantage green paths along both safe branches. On the right, GRPO normalizes rewards across 8 group rollouts and clips policy ratios inside the shaded purple band so no outlier destabilizes updates.",
-      callout: "Green RECAP trajectories clear both sides of the hazard while red dots mark clipped GRPO updates.",
+      title: "Clearing Hazards With RECAP Gates and GRPO Clipping",
+      body: "Imitation learns from demos, yet outperforming demos around a new red obstacle requires Reinforcement Learning (RL). Here paths split into two safe routes (bimodal): above or below the hazard. Advantage A measures how much better a rollout scored than average. RECAP filters flow-matching updates to keep only high-advantage green paths (A ≥ τ) on both sides. GRPO (Group Relative Policy Optimization) scores G = 8 rollouts as a group without a separate critic network and clips probability ratios r_i inside [1−ε, 1+ε] so one outlier cannot wreck training.",
+      callout: "Green RECAP trajectories preserve both safe detours; red dots on the right chart mark GRPO ratios clipped at the purple fence.",
       presetPatch: {
         viewMode: "recap_grpo",
         daggerRounds: 3,
@@ -598,7 +619,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "bc-compounding-error",
       title: "Pure Behavioral Cloning Drifts as O(εT²)",
-      body: "In our visual guide, we saw an imitation policy drift off its curved lane. Behavioral Cloning (BC) trains via supervised learning on expert demos alone, so a tiny initial nudge ε pushes the policy off-distribution and compounds error quadratically as O(εT²). Drag Init Shift ε on the left to watch the orange BC path exit the blue corridor.",
+      body: "In our intro, a robot trained purely on recorded expert demos (blue dashed line) looked accurate at the center yet wandered off the curved lane after a small starting nudge ε. Behavioral Cloning (BC) fits actions via supervised Ridge regression on clean expert states alone. Each slight off-center error pushes the robot into an unseen state where the next error is larger, snowballing quadratically as O(εT²). Drag Init Shift ε to watch orange BC exit the blue corridor, then add DAgger rounds to compare.",
       tryPrompt: "Drag Init Shift ε to watch pure BC exit the corridor, then raise DAgger Rounds ≥ 2 to compare.",
       presetPatch: {
         viewMode: "corridor",
@@ -627,7 +648,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       },
       takeaway: "Pure Behavioral Cloning suffers compounding O(εT²) drift whenever rollouts step off the expert demonstration manifold.",
       whyExplanation:
-        "Comparing pure Behavioral Cloning against even two rounds of DAgger showed how rapidly small off-demo errors snowball over a curved horizon. In robotics, static offline imitation alone always struggles when tiny disturbances push a policy into states the expert never visited.",
+        "Comparing pure Behavioral Cloning against even two rounds of DAgger showed how rapidly tiny off-demo mistakes snowball over a curved horizon. Static offline imitation alone fails whenever real-world disturbances nudge a robot into states the expert never demonstrated.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Ridge BC & Quadratic Regret",
@@ -639,7 +660,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "dagger-aggregation",
       title: "DAgger: On-Policy Aggregation → O(εT)",
-      body: "Step 1 showed that static expert demos leave a policy helpless once it wanders slightly off-center. DAgger (Dataset Aggregation) rolls out the student policy itself, queries the expert at those exact visited states, and retrains to cut drift to linear O(εT). Raise DAgger Rounds to watch green recovery dots pull the rollout back inside.",
+      body: "Step 1 showed that static expert demos leave a policy helpless once it wanders slightly off-center. DAgger (Dataset Aggregation) fixes this mismatch: in each round, the current student policy drives the corridor, we query the expert for the right recovery steering at those exact off-center green dot states, and we refit on the combined dataset. That aligns training and test distributions, cutting regret from quadratic O(εT²) to linear O(εT). Raise DAgger Rounds to ≥ 3 to keep exit rate ≤ 5%.",
       tryPrompt: "Raise DAgger Rounds to 4 (and adjust Corridor Width) until off-corridor exit drops ≤ 5%.",
       presetPatch: {
         viewMode: "corridor",
@@ -671,16 +692,17 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         options: [
           "By querying the expert on states actually visited by the learned policy's own rollouts",
           "By increasing L2 Ridge regularization λ until all trajectories collapse to y = 0",
-          "By differentiating through an exact Jacobian trace at every ODE step"
+          "By differentiating through an exact Jacobian trace at every ODE step",
+          "By deleting all curved segments from the training demonstrations"
         ],
         correctIndex: 0,
         hint: "Look at where the green dots sit inside the corridor: they are sampled along the student's own trajectory.",
         explanation:
-          "Training on the induced state distribution of the learned policy aligns train and test distributions, reducing regret from O(εT²) to O(εT)."
+          "Training on the induced state distribution of the learned policy aligns train and test distributions, teaching recovery actions and reducing regret from O(εT²) to O(εT)."
       },
       takeaway: "DAgger aggregates expert labels on visited off-manifold states, collapsing regret from O(εT²) to O(εT).",
       whyExplanation:
-        "Labeling the exact states visited by the student policy's own rollouts taught the policy how to steer back into the corridor instead of wandering further out. Aligning training states with rollout states reduces compounding regret from quadratic to linear in horizon length.",
+        "Labeling the exact states visited by the student policy's own rollouts taught it how to steer back onto the road instead of drifting further out. Aligning training states with rollout states cuts compounding regret from quadratic to linear in horizon length T.",
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: No-Regret Online Aggregation",
@@ -692,7 +714,30 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "cnf-vs-cfm",
       title: "CNF Trace FLOPs vs Simulation-Free Flow Matching",
-      body: "Steps 1–2 cured covariate shift via on-policy data aggregation; next we speed up training expressive action policies. Continuous Normalizing Flows (CNFs) backpropagate through multi-step ODEs and Jacobian traces at O(D·N_steps) cost, whereas Flow Matching regresses straight velocities in one pass. Scale Dim D and ODE Steps to expose the >200× FLOP gap.",
+      bridgePages: [
+        {
+          id: "bridge-imitation-to-flows",
+          kicker: "Concept Bridge",
+          title: "From Simple Steering Data to Fast Generative Action Training",
+          body: "Steps 1 and 2 fixed covariate shift using a simple Ridge policy. Real robot tasks often have multiple valid actions (go left or right around a cup), so modern policies use generative flow models instead of averaging conflicting actions. Earlier Continuous Normalizing Flows (CNFs) were painfully slow to train because they unroll N_steps of an ODE and compute a D-dimensional Jacobian trace (divergence) at every step, costing N_steps·(1+2D)/3 times more FLOPs than Conditional Flow Matching (CFM). CFM skips the ODE entirely during training by regressing straight velocity arrows (x₁ − x₀). Note MeanFlow adds 1-NFE (1 neural evaluation) fast inference on top.",
+          callout: "Watch the four log-scale bars: Exact CNF scales poorly in both action dimension D and ODE step count N_steps.",
+          presetPatch: {
+            viewMode: "corridor",
+            daggerRounds: 3,
+            corridorHalfWidth: 0.16,
+            cnfDim: 16,
+            odeSteps: 20,
+            recapThreshold: 0.15,
+            grpoEps: 0.2
+          },
+          visibleLayers: ["flops"],
+          focusHandles: [],
+          hudIndices: [2],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Compare Exact CNF (red, full D-column Jacobian-vector products), Hutchinson 1-probe trace (orange, noisy randomized trace estimate), simulation-free CFM (green), and 1-NFE MeanFlow inference (blue). Scale Action/State Dim D and CNF ODE Steps upward until Exact CNF / CFM compute cost exceeds 200×.",
       tryPrompt: "Increase Action/State Dim D and CNF ODE Steps until Exact CNF / CFM FLOP ratio exceeds 200×.",
       presetPatch: {
         viewMode: "corridor",
@@ -719,7 +764,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       },
       takeaway: "Simulation-free CFM and 1-NFE MeanFlow bypass O(D · N_steps) ODE divergence traces, slashing compute by orders of magnitude.",
       whyExplanation:
-        "Scaling action dimension and ODE steps exposed how exact Continuous Normalizing Flow traces blow up compute linearly in both dimension and step count. Simulation-free Conditional Flow Matching and MeanFlow avoid differentiating through an ODE solver altogether, making large generative action policies practical to train.",
+        "Scaling action dimension D and ODE steps exposed why exact Continuous Normalizing Flow traces blow up training cost linearly in both quantities. Simulation-free Conditional Flow Matching skips ODE integration during training altogether, making expressive multi-modal robot action policies practical at scale.",
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Simulation-Free Flow Matching",
@@ -732,7 +777,30 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "recap-vs-grpo",
       title: "Bimodal RL: RECAP Advantage Gate vs GRPO (G=8)",
-      body: "Imitation and fast flow matching capture demos, yet surpassing demos around new obstacles requires reinforcement learning. RECAP gates flow targets on advantage A ≥ τ to keep both safe detours, while GRPO normalizes G=8 group rewards and clips ratios in [1−ε, 1+ε]. Drag the red Obstacle and tune ε or τ to prune risky rollouts while keeping both paths.",
+      bridgePages: [
+        {
+          id: "bridge-flows-to-rl",
+          kicker: "Concept Bridge",
+          title: "Surpassing Demonstrations Safely Around New Obstacles",
+          body: "Imitation and flow matching (Steps 1 to 3) can only mimic existing demos. When a new red Obstacle blocks the middle, safe paths split into two branches (upper and lower: bimodal). Reinforcement Learning improves past demos using advantage A, how much better a rollout scored than average. RECAP gates flow-matching targets by keeping only trajectories with A ≥ τ (green), preserving both safe routes. GRPO (Group Relative Policy Optimization) removes the need for a separate critic network by normalizing rewards across G = 8 rollouts from the same start, and clips policy ratio r_i = π_new / π_old inside [1−ε, 1+ε] so one lucky spike cannot destabilize updates.",
+          callout: "Green tracks passing RECAP routes; purple/blue show GRPO rollouts, with red dots on the right indicating clipped probability ratios r_i.",
+          presetPatch: {
+            viewMode: "recap_grpo",
+            daggerRounds: 3,
+            corridorHalfWidth: 0.16,
+            cnfDim: 32,
+            odeSteps: 25,
+            recapThreshold: 0.1,
+            grpoEps: 0.25
+          },
+          visibleLayers: ["rl"],
+          focusHandles: [],
+          hudIndices: [3, 4],
+          autoPlay: false,
+          camera: { scale: 1.04, nx: 0.52, ny: 0.50 }
+        }
+      ],
+      body: "Drag the red Obstacle vertically to change which branch is safer. Then tighten GRPO Clip ε ≤ 0.15 (narrowing the shaded purple band on the right so outlier probability ratios get clipped in red) or raise RECAP Adv Gate τ ≥ 0.30 (raising the quality bar so weak or risky rollouts fade gray while safe green branches stay).",
       tryPrompt: "Drag the red Obstacle vertically, then tighten GRPO Clip ε ≤ 0.15 or raise RECAP Adv Gate τ ≥ 0.30.",
       presetPatch: {
         viewMode: "recap_grpo",
@@ -761,7 +829,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       },
       takeaway: "RECAP preserves multimodal safe paths via advantage gating while GRPO clips group-normalized policy ratios without a critic.",
       whyExplanation:
-        "Tightening the GRPO clip range or raising the RECAP advantage threshold pruned risky or over-confident rollouts while preserving both safe branches around the obstacle. Together, advantage-filtered flow matching and critic-free group normalization let physical AI policies improve through RL without collapsing multimodal behavior.",
+        "Tightening GRPO's clip band [1−ε, 1+ε] or raising RECAP's advantage gate τ filtered out risky or over-confident updates while keeping both safe branches around the obstacle alive. Together, advantage-filtered flow matching and critic-free group normalization let physical AI policies improve through RL without collapsing multimodal behaviors.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: GRPO Clipped Surrogate",
@@ -770,6 +838,143 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         note: "RECAP [@recap2025] filters flow targets by $A(\\tau) \\ge \\tau$; GRPO [@shao2024] normalizes rewards across $G=8$ group samples.",
         citations: ["recap2025", "shao2024"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab08-q1-covariate-shift",
+      title: "Root Cause of O(εT²) Drift",
+      question:
+        "Why does pure Behavioral Cloning suffer quadratic O(εT²) error instead of staying at its small single-step validation error ε?",
+      options: [
+        "Ridge regression always diverges whenever horizon length T > 10",
+        "One small mistake nudges the robot off expert states into unfamiliar edges where prediction error grows further at every subsequent step",
+        "The expert demonstrations deliberately steer toward the outside wall of the lane",
+        "Supervised MSE loss forces the robot to stop moving after one time step"
+      ],
+      correctIndex: 1,
+      hint: "Compare the distribution of states seen during offline training vs live closed-loop rollout.",
+      explanation:
+        "In closed-loop control, current errors shift the next input state off the expert demonstration manifold (covariate shift). Because the BC policy never saw recovery examples in those edge states, errors stack at every step, compounding up to O(εT²) over horizon T.",
+      presetPatch: {
+        viewMode: "corridor",
+        daggerRounds: 0,
+        corridorHalfWidth: 0.16,
+        cnfDim: 16,
+        odeSteps: 20,
+        recapThreshold: 0.15,
+        grpoEps: 0.2
+      },
+      visibleLayers: ["corridor"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab08-q2-dagger-tradeoff",
+      title: "Why DAgger Cuts Drift to Linear",
+      question:
+        "What practical ingredient does DAgger require that plain offline Behavioral Cloning does not?",
+      options: [
+        "Removing all steering feedback sensors from the robot during evaluation",
+        "Computing exact D-dimensional Jacobian traces through a continuous ODE",
+        "An interactive expert (human or oracle controller) that can label recovery actions on the states the student policy actually visits",
+        "Running 64 parallel stochastic MPPI rollouts inside every Ridge fit"
+      ],
+      correctIndex: 2,
+      hint: "Think about where the green recovery dots inside the corridor come from during each DAgger round.",
+      explanation:
+        "DAgger's core requirement is querying an expert for corrective labels along states drawn from the student's own rollout distribution d_π̂. That extra feedback teaches recovery behavior directly where mistakes occur, turning regret from O(εT²) down to O(εT).",
+      presetPatch: {
+        viewMode: "corridor",
+        daggerRounds: 4,
+        corridorHalfWidth: 0.16,
+        cnfDim: 16,
+        odeSteps: 20,
+        recapThreshold: 0.15,
+        grpoEps: 0.2
+      },
+      visibleLayers: ["corridor"],
+      hudIndices: [0, 1]
+    },
+    {
+      id: "lab08-q3-cnf-vs-cfm-scaling",
+      title: "Exact CNF vs CFM Scaling Ratio",
+      question:
+        "For action dimension D = 32 and N_steps = 25 ODE steps, roughly how much more expensive is training an exact-trace CNF compared to simulation-free CFM?",
+      options: [
+        "Only 1.2× slower because ODE steps run simultaneously in one multiply",
+        "Identical cost (1×) whenever action dimension D is a power of two",
+        "CFM is actually 25× slower than exact CNF for large D",
+        "Over 500× more expensive because exact CNF pays N_steps·(1+2D)/3 ≈ 542×"
+      ],
+      correctIndex: 3,
+      hint: "Plug N_steps = 25 and D = 32 into the FLOP ratio formula N_steps · (1 + 2D) / 3.",
+      explanation:
+        "Exact divergence requires D Jacobian-vector products per ODE step, scaling cost linearly in both N_steps and D: 25 × (1 + 64) / 3 ≈ 542× more FLOPs than Conditional Flow Matching, which trains by regressing straight target velocities (x₁ − x₀) in a single forward-backward pass.",
+      presetPatch: {
+        viewMode: "corridor",
+        daggerRounds: 3,
+        corridorHalfWidth: 0.16,
+        cnfDim: 32,
+        odeSteps: 25,
+        recapThreshold: 0.15,
+        grpoEps: 0.2
+      },
+      visibleLayers: ["flops"],
+      hudIndices: [2]
+    },
+    {
+      id: "lab08-q4-recap-bimodal",
+      title: "Why RECAP Preserves Two Safe Detours",
+      question:
+        "In front of a red obstacle with equally good upper and lower corridors, how does advantage-gated flow matching (RECAP) keep both safe routes alive?",
+      options: [
+        "It keeps only high-advantage trajectories (A ≥ τ) as flow-matching targets without averaging upper and lower paths into one colliding middle path",
+        "It deletes the lower branch permanently whenever the upper branch finishes 1 ms faster",
+        "It replaces the generative flow head with a single deterministic mean action",
+        "It forces all negative-advantage colliding paths to receive extra positive weight"
+      ],
+      correctIndex: 0,
+      hint: "Remember why generative flow models handle bimodal paths better than deterministic MSE regression.",
+      explanation:
+        "By filtering training demonstrations on advantage A ≥ τ while training a conditional flow field, RECAP drops low-reward collisions yet preserves full multimodal support across both high-reward upper and lower corridors instead of collapsing them into their average.",
+      presetPatch: {
+        viewMode: "recap_grpo",
+        daggerRounds: 3,
+        corridorHalfWidth: 0.16,
+        cnfDim: 32,
+        odeSteps: 25,
+        recapThreshold: 0.25,
+        grpoEps: 0.2
+      },
+      visibleLayers: ["rl"],
+      hudIndices: [3, 4]
+    },
+    {
+      id: "lab08-q5-grpo-critic-free",
+      title: "How GRPO Works Without a Value Critic",
+      question:
+        "How does GRPO estimate advantage Â_i and avoid destructive oversized policy updates without training a separate neural critic network?",
+      options: [
+        "It sets advantage equal to zero whenever a rollout passes the obstacle safely",
+        "It normalizes rewards relative to the group of G rollouts from the same state, and clips probability ratios r_i inside [1−ε, 1+ε]",
+        "It solves an exact 4×4 Discrete Algebraic Riccati Equation after every batch",
+        "It freezes all network weights except the final bias scalar"
+      ],
+      correctIndex: 1,
+      hint: "Check both ingredients drawn in the GRPO panel: the G = 8 group rows and the shaded purple clip band.",
+      explanation:
+        "GRPO samples a group of G = 8 trajectories from the same state and uses the group's own mean and standard deviation as the baseline for normalized advantage Â_i (eliminating a separate critic model). It then applies PPO-style ratio clipping within [1−ε, 1+ε] plus a KL penalty so one extreme rollout cannot wreck the policy.",
+      presetPatch: {
+        viewMode: "recap_grpo",
+        daggerRounds: 3,
+        corridorHalfWidth: 0.16,
+        cnfDim: 32,
+        odeSteps: 25,
+        recapThreshold: 0.15,
+        grpoEps: 0.15
+      },
+      visibleLayers: ["rl"],
+      hudIndices: [3, 4]
     }
   ],
   diveDeeper: [

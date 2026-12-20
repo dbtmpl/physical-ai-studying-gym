@@ -393,13 +393,13 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
-      title: "Why Neural Nets Blur Shocks and Twin Shapes",
-      body: "Standard coordinate neural networks strongly favor smooth shapes, turning crisp shock fronts and boundary layers into gentle ramps even after hundreds of training epochs. On top of that, two symmetric sides of a geometry can look identical locally, forcing a network to average two opposite pressures.",
-      callout: "Fourier features let the blue curve snap onto the steep x=0.38 shock where plain ReLU glides right past.",
+      id: "intro-1-setup",
+      kicker: "Problem Setup",
+      title: "Fitting a Sharp Shock With a Coordinate Neural Network",
+      body: "Imagine teaching a small neural network to predict a 1D physical profile along a pipe of length x ∈ [0, 1]. The dashed black target curve stays nearly flat, jumps sharply at x = 0.38 (like a supersonic pressure shock or thin boundary layer), and then ripples smoothly (like a downstream wake). A coordinate MLP takes a single position number x and outputs a predicted height ŷ(x), trained with Adam gradient descent on N = 64 sample points.",
+      callout: "Orange Plain ReLU learns the broad overall slope quickly, yet glides right across the sharp x = 0.38 shock.",
       presetPatch: {
-        archView: "both",
+        archView: "relu",
         rffSigma: 5.5,
         cadJitter: 0.0,
         trainEpochs: 240,
@@ -413,11 +413,31 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       camera: { scale: 1.12, nx: 0.44, ny: 0.48 }
     },
     {
-      id: "intro-2-fft",
-      kicker: "Visual Guide",
-      title: "Reading Frequency Error Bars and Ringing",
-      body: "The bottom bars split prediction error by spatial frequency from broad smooth waves on the left to steep ripples on the right. Orange ReLU errors stay high at steep wavenumbers, while cranking Fourier scale σ too high on jittery CAD points causes wild wiggle between samples.",
-      callout: "Moderate σ drops high-k error bars cleanly, whereas excessive σ with jitter spikes test error and slopes.",
+      id: "intro-2-spectral-bias",
+      kicker: "Frequency Bias",
+      title: "Spectral Bias and the FFT Error Spectrum",
+      body: "Why does a standard ReLU network blur cliffs even after hundreds of training epochs? Under gradient descent, its Neural Tangent Kernel (NTK) acts like a smoothing filter whose learning speeds decay rapidly with frequency (mode k learns at rate ~ k⁻²). The bottom chart uses a Fast Fourier Transform (FFT) to split prediction error |ê_k| by spatial wavenumber: slow broad curves on the left (k = 1) vs sharp rapid jumps on the right (k = 16), plotted on a log scale from 10⁻⁴ to 10⁻¹.",
+      callout: "Tall orange bars on the right side of the FFT chart prove plain ReLU struggles specifically with steep high-k features.",
+      presetPatch: {
+        archView: "both",
+        rffSigma: 5.5,
+        cadJitter: 0.0,
+        trainEpochs: 240,
+        vaneCamber: 0.12,
+        useGeoConditioning: false
+      },
+      visibleLayers: ["curve", "fft"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
+    },
+    {
+      id: "intro-3-rff-ringing",
+      kicker: "Bandwidth Tradeoff",
+      title: "Fourier Features vs the Jitter Ringing Trap",
+      body: "Random Fourier Features (RFF) cure spectral bias by mapping each position x onto sine and cosine waves scaled by bandwidth σ: [cos(2πσBx), sin(2πσBx)]. At moderate σ ≈ 5.5, the blue curve snaps crisply onto the shock. However, real engineering geometries from CAD (computer-aided design) contain slight sample noise or jitter δ shown as gray dots. Push σ too high under jitter and the curve wiggles wildly between dots (the E003 ringing trap), spiking Sobolev slope error ||∇e||.",
+      callout: "Excessive σ fits noise between gray sample dots, causing clean test error and derivative error ||∇e|| to spike.",
       presetPatch: {
         archView: "both",
         rffSigma: 16.0,
@@ -433,11 +453,11 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
     },
     {
-      id: "intro-3-vane",
+      id: "intro-4-vane",
       kicker: "Geometry Conditioning",
-      title: "Why Symmetric Channels Confuse Local MLPs",
-      body: "In this 2-vane channel, the orange upper pressure face and blue lower suction face share identical local coordinates and wall distances. A local-only MLP predicts one compromised value for both faces until global geometry and normal conditioning separate them.",
-      callout: "Without global surface normals, a local MLP collapses two distinct aerodynamic loads into one wrong average.",
+      title: "Why Two Symmetric Blade Faces Confuse Local Inputs",
+      body: "A second failure mode hits even when frequency resolution is perfect. Picture fluid flowing through a channel between two curved turbine vanes. The upper orange face experiences high pressure (positive pressure coefficient Cp > 0, labeled P₊), while the lower blue face experiences low suction (Cp < 0, labeled P₋). If a network only sees local (x, y, sdf) where sdf is shortest distance to the wall, both faces send nearly identical inputs, forcing one wrong compromised prediction until global geometry and surface normals break the tie.",
+      callout: "Without outward surface normals and global shape context, a local MLP averages opposite loads into one bad value.",
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -560,7 +580,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "ntk-spectral-bias",
       title: "Plain ReLU Spectral Bias on Shocks",
-      body: "In our visual guide, we saw a steep shock front defeat standard coordinate networks. Spectral bias means gradient descent learns smooth low-frequency shapes quickly while high-frequency jumps lag far behind. Watch the orange Plain ReLU curve glide smoothly across the sharp x = 0.38 shock even as Adam Epochs climb past 280.",
+      body: "In our intro, we set up a 1D physical profile on x ∈ [0, 1] with a sudden cliff at x = 0.38 followed by small wake ripples. Spectral bias means gradient descent learns smooth low-frequency shapes quickly while high-frequency jumps lag far behind, because a ReLU network's Neural Tangent Kernel eigenvalues decay rapidly with wavenumber k (λ_k ~ k⁻²). Train past 280 Adam Epochs (full passes over all 64 sample points) and inspect whether Plain ReLU ever sharpens the orange cliff.",
       tryPrompt: "Raise Adam Epochs from 60 to 300+ to check whether plain ReLU ever sharpens the x=0.38 shock.",
       presetPatch: {
         archView: "relu",
@@ -588,7 +608,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Plain ReLU MLPs suffer NTK spectral bias, smoothing steep shocks even after hundreds of training epochs.",
       whyExplanation:
-        "Training past 280 epochs still left the orange ReLU curve gliding smoothly across the steep shock instead of sharpening it. Because a ReLU network's Neural Tangent Kernel eigenvalues decay rapidly with frequency, gradient descent learns low frequencies fast and stalls on sharp physical discontinuities.",
+        "Training past 280 epochs still left the orange ReLU curve gliding smoothly across the steep shock instead of sharpening it. Because a ReLU network's Neural Tangent Kernel eigenvalues decay rapidly with frequency (λ_k ~ k⁻²), gradient descent fits broad trends quickly and stalls on sharp physical discontinuities.",
       camera: { scale: 1.12, nx: 0.45, ny: 0.48 },
       formalization: {
         label: "Formalize: NTK Eigenvalue Decay",
@@ -600,7 +620,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "random-fourier-features",
       title: "Random Fourier Features & Bandwidth σ",
-      body: "Step 1 showed that raw coordinates stall a ReLU MLP on steep discontinuities. Random Fourier Features fix this by lifting input x onto sine and cosine harmonics scaled by bandwidth σ, letting gradient descent resolve higher frequencies. Drag the bottom σ handle rightward and watch the blue curve snap onto the shock as high-k bars drop.",
+      body: "Step 1 showed that raw position x stalls a ReLU MLP on steep discontinuities. Random Fourier Features (RFF) fix this by lifting x into sine and cosine waves scaled by bandwidth σ: [cos(2πσBx), sin(2πσBx)], letting gradient descent fit steep modes directly. Below the curve, the FFT Error Spectrum splits squared error by spatial wavenumber from broad curves (k = 1) to fine ripples (k = 16). Drag the σ handle rightward past 4.0 and watch blue high-k error bars plunge.",
       tryPrompt: "Drag the σ handle along the bottom rail from 1.0 up to 5.5–8.0 and watch high-k FFT bars drop.",
       presetPatch: {
         archView: "both",
@@ -635,7 +655,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         options: [
           "They map 1D coordinates onto high-frequency trigonometric harmonics, flattening the NTK spectrum up to bandwidth $\\sim \\sigma$",
           "They enforce $\\det J = 1$ in the hidden layer weights during Adam updates",
-          "They replace backpropagation with an exact Thomas tridiagonal solve"
+          "They replace backpropagation with an exact Thomas tridiagonal solve",
+          "They downsample the training curve to keep only smooth low-frequency values"
         ],
         correctIndex: 0,
         hint: "Think about what happens to the Neural Tangent Kernel spectrum when inputs already oscillate at frequency scale σ.",
@@ -644,7 +665,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Lifting coordinates via Random Fourier Features tunes NTK bandwidth directly through σ to resolve shocks.",
       whyExplanation:
-        "Raising the Fourier scale broadened the network's kernel bandwidth so high-wavenumber error bars dropped and the blue curve snapped onto the shock and wake ripples. This simple trigonometric lift is a cornerstone of neural PDE surrogates and implicit physical representations.",
+        "Raising Fourier bandwidth σ broadened the network's kernel spectrum so high-wavenumber error bars dropped and the blue curve snapped onto the shock and wake ripples. This trigonometric input mapping is a foundational building block for neural PDE surrogates and implicit 3D geometry fields.",
       camera: { scale: 1.04, nx: 0.50, ny: 0.54 },
       formalization: {
         label: "Formalize: Shift-Invariant Fourier NTK",
@@ -657,7 +678,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "jitter-ringing-trap",
       title: "E003 Trap: High σ + CAD Sample Jitter",
-      body: "Step 2 proved that higher Fourier bandwidth σ sharpens shocks, so why not push σ as high as possible? Real CAD meshes carry small coordinate jitter δ, and excessive σ lets the network wiggle wildly between noisy points (E003 ringing). Push σ past 14 to watch the blue curve oscillate between gray sample dots as test error jumps.",
+      body: "Step 2 proved higher Fourier bandwidth σ sharpens shocks, so why not crank σ to the maximum? Real engineering meshes exported from CAD (computer-aided design) carry small sample jitter δ, plotted here as gray training dots shifted slightly off the true curve. With overly high σ, the network wiggles wildly between adjacent dots (the E003 ringing trap): training MSE stays tiny while unseen Test MSE and Sobolev slope error ||∇e|| explode. Push σ ≥ 14 to see ringing firsthand.",
       tryPrompt: "Push σ ≥ 14 under CAD Jitter δ ≥ 0.05 to trigger E003 ringing, then inspect the slope error.",
       presetPatch: {
         archView: "both",
@@ -696,16 +717,17 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         options: [
           "High-frequency basis modes overfit point-to-point jitter between samples, spiking test MSE and derivative error",
           "High $\\sigma$ clamps all ReLU activations to zero everywhere on $[0, 1]$",
-          "CAD jitter deletes the $x=0.38$ shock from the true PDE solution"
+          "CAD jitter deletes the $x=0.38$ shock from the true PDE solution",
+          "Higher $\\sigma$ disables Adam momentum updates on the output layer"
         ],
         correctIndex: 0,
         hint: "Watch the noisy gray sample dots: an overly wide Fourier basis wiggles wildly between adjacent points.",
         explanation:
-          "Excessive bandwidth lets the MLP interpolate sample jitter between training nodes, inflating Sobolev derivative residuals and clean test error."
+          "Excessive bandwidth lets the MLP interpolate sample jitter between training nodes, inflating Sobolev derivative residuals and clean test error even while training loss drops."
       },
       takeaway: "Over-tuned Fourier bandwidth σ under CAD jitter causes E003 ringing, inflating derivative error between samples.",
       whyExplanation:
-        "Cranking Fourier bandwidth too high on noisy CAD coordinates let the network memorize point-to-point jitter, sending clean test error and spatial derivative errors soaring even when training loss looked small. Real CFD surrogates therefore pair moderate bandwidth or mode truncation with Sobolev derivative regularization.",
+        "Cranking Fourier bandwidth too high on noisy CAD coordinates let the network memorize point-to-point jitter, sending clean test error and spatial derivative error ||∇e|| soaring even when training loss looked tiny. Production PDE surrogates therefore pair moderate bandwidth or spectral mode truncation with Sobolev derivative regularization.",
       camera: { scale: 1.06, nx: 0.48, ny: 0.52 },
       formalization: {
         label: "Formalize: Sobolev Derivative Regularization",
@@ -718,7 +740,29 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "two-vane-non-uniqueness",
       title: "2-Vane Non-Uniqueness vs Geo Conditioning",
-      body: "Even with well-tuned Fourier features from Steps 2–3, local inputs fail when two surfaces look identical locally. In this symmetric 2-vane channel, the orange pressure face and blue suction face share identical (x, y, sdf) values despite opposite loads. Drag x_c along the vane and toggle Geo + Normal Conditioning to separate them.",
+      bridgePages: [
+        {
+          id: "bridge-local-to-global",
+          kicker: "Concept Bridge",
+          title: "Beyond Bandwidth: When Identical Inputs Break Any MLP",
+          body: "Steps 1 to 3 focused on 1D frequency resolution: resolving sharp shocks without ringing on noisy CAD points. Step 4 reveals a completely different failure mode called non-uniqueness. Picture two curved turbine vanes forming a channel, where camber κ controls how strongly each blade bends and x_c marks chord position along the blade (0 = nose, 1 = tail). The orange pressure face (P₊, high pressure coefficient Cp > 0) and blue suction face (P₋, low Cp < 0) share identical local (x, y, sdf) inputs where sdf is distance to the wall. No Fourier frequency can separate identical inputs; the network needs surface normals n_Γ and global shape context.",
+          callout: "When two opposite faces feed the same (x, y, sdf) tuple, a local-only MLP is forced to predict one bad compromise for both.",
+          presetPatch: {
+            archView: "both",
+            rffSigma: 5.5,
+            cadJitter: 0.0,
+            trainEpochs: 240,
+            vaneCamber: 0.16,
+            useGeoConditioning: false
+          },
+          visibleLayers: ["vane"],
+          focusHandles: [],
+          hudIndices: [4],
+          autoPlay: false,
+          camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Drag the probe chord handle x_c along the curved 2-vane channel and read both live badges: orange P₊ wants positive pressure Cp, while blue P₋ wants negative suction Cp. With Global Geo / Normal Conditioning turned OFF, the local-only MLP outputs the exact same compromised number for both faces. Toggle it ON to supply outward surface normal vectors n_Γ and global geometry context so both pressure profiles snap cleanly to their true curves.",
       tryPrompt: "Drag x_c along the 2-vane channel and toggle Global Geo / Normal Conditioning on.",
       presetPatch: {
         archView: "both",
@@ -748,7 +792,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Identical local (x, y, sdf) inputs collapse pressure and suction faces unless global geometry or normals break symmetry.",
       whyExplanation:
-        "Turning on global geometry and normal conditioning gave the network the directional context needed to tell the upper and lower vane faces apart, slashing pressure error immediately. Even the highest-resolution Fourier features cannot fix a problem where two distinct physical states share identical local inputs.",
+        "Turning on global geometry and normal conditioning gave the network the directional context needed to distinguish the upper pressure face from the lower suction face, slashing pressure error immediately. Even infinite Fourier bandwidth cannot fix an ill-posed mapping where two distinct physical states share identical local inputs.",
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Geometry-Conditioned Neural Operators",
@@ -757,6 +801,138 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         note: "Injecting surface normals $\\mathbf{n}_\\Gamma$ and global geometry tokens $\\mathbf{z}_{\\mathrm{global}}$ [@geotransolver2025] restores uniqueness.",
         citations: ["geotransolver2025"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab06-q1-spectral-bias",
+      title: "Diagnosing NTK Spectral Bias",
+      question:
+        "What does spectral bias mean for a plain ReLU coordinate MLP fitting a sharp pressure shock?",
+      options: [
+        "It refuses to lower training error on flat horizontal regions of the domain",
+        "Its NTK eigenvalues decay rapidly with wavenumber k, so broad smooth shapes converge fast while steep high-k jumps lag behind",
+        "It learns high-frequency noise first and completely ignores low-frequency slopes",
+        "It requires periodic boundary conditions before Adam updates can execute"
+      ],
+      correctIndex: 1,
+      hint: "Inspect the orange FFT bars: compare error height at k = 1 versus k = 12 to 16.",
+      explanation:
+        "Under gradient flow, each mode decays as exp(−λ_k t). For plain ReLU networks, λ_k drops roughly like k⁻², making smooth low-frequency shapes converge orders of magnitude faster than steep discontinuities.",
+      presetPatch: {
+        archView: "relu",
+        rffSigma: 5.5,
+        cadJitter: 0.0,
+        trainEpochs: 240,
+        vaneCamber: 0.12,
+        useGeoConditioning: false
+      },
+      visibleLayers: ["curve", "fft"],
+      hudIndices: [0, 2]
+    },
+    {
+      id: "lab06-q2-sobolev-meaning",
+      title: "Role of Sobolev Derivative Error",
+      question:
+        "Why do physics surrogates track Sobolev gradient error ||∇e|| alongside ordinary MSE on value predictions?",
+      options: [
+        "Ordinary MSE ignores every point located inside x ∈ [0.25, 0.75]",
+        "Sobolev error automatically eliminates CAD sample jitter without changing training",
+        "A wiggly curve can sit close to noisy sample dots (low MSE) while having wildly wrong slopes and derived fluxes/stresses",
+        "Sobolev error converts 2D geometries into 1D straight lines"
+      ],
+      correctIndex: 2,
+      hint: "Think about high-σ ringing between gray sample dots: value error at the dots stays tiny, while steep wiggles wreck derivatives.",
+      explanation:
+        "Physical quantities such as heat flux, wall shear stress, and velocity depend on spatial derivatives of the predicted field. Sobolev loss penalizes derivative error ||∇ŷ − ∇y||², catching high-frequency ringing that ordinary pointwise MSE misses.",
+      presetPatch: {
+        archView: "both",
+        rffSigma: 16.0,
+        cadJitter: 0.07,
+        trainEpochs: 280,
+        vaneCamber: 0.12,
+        useGeoConditioning: false
+      },
+      visibleLayers: ["curve", "fft"],
+      hudIndices: [1, 3]
+    },
+    {
+      id: "lab06-q3-optimal-sigma",
+      title: "Tuning RFF Bandwidth Under Noise",
+      question:
+        "You have a CAD mesh with measurable sample jitter δ = 0.06 and need to pick RFF bandwidth σ. Which symptom signals σ is set too high?",
+      options: [
+        "Both training MSE and test MSE stay identical and smooth at x = 0.38",
+        "Plain ReLU begins beating RFF at k = 1 only",
+        "All high-k FFT bars shrink monotonically down to 10⁻⁶",
+        "Training MSE drops very low while clean Test MSE rises above Train MSE and ||∇e|| spikes"
+      ],
+      correctIndex: 3,
+      hint: "Compare clean Test MSE against noisy Train MSE during the E003 ringing trap.",
+      explanation:
+        "Overfitting noise between jittered CAD samples drives training loss down while pushing unseen test error higher than training error (generalization gap reversal) and inflating slope error ||∇e||. Moderate σ captures true shocks without fitting sample noise.",
+      presetPatch: {
+        archView: "both",
+        rffSigma: 16.0,
+        cadJitter: 0.06,
+        trainEpochs: 280,
+        vaneCamber: 0.12,
+        useGeoConditioning: false
+      },
+      visibleLayers: ["curve", "fft"],
+      hudIndices: [1, 2, 3]
+    },
+    {
+      id: "lab06-q4-non-uniqueness",
+      title: "Why Higher σ Cannot Fix 2-Vane Collapse",
+      question:
+        "In the symmetric 2-vane channel, why does raising Fourier bandwidth σ from 5.5 to 16 still fail to separate the orange pressure face P₊ from the blue suction face P₋?",
+      options: [
+        "Both faces share identical local (x, y, sdf) input values, and a deterministic function cannot output two different pressures for the exact same input",
+        "Fourier features only work for positive pressure values and clamp negative suction to zero",
+        "The signed distance function sdf becomes infinite along curved turbine blades",
+        "Camber κ = 0.16 removes all aerodynamic pressure differences between blades"
+      ],
+      correctIndex: 0,
+      hint: "Remember a mathematical function f(input) can only return one output per unique input vector.",
+      explanation:
+        "If two points with opposite physical pressures feed identical local coordinates and wall distances into an MLP, the best MSE compromise is their average regardless of network width or Fourier frequency. Adding outward surface normals n_Γ and global geometry context restores a unique one-to-one mapping.",
+      presetPatch: {
+        archView: "both",
+        rffSigma: 5.5,
+        cadJitter: 0.0,
+        trainEpochs: 240,
+        vaneCamber: 0.16,
+        useGeoConditioning: false
+      },
+      visibleLayers: ["vane"],
+      hudIndices: [4]
+    },
+    {
+      id: "lab06-q5-sdf-normal",
+      title: "Signed Distance vs Surface Normal",
+      question:
+        "What extra information does an outward surface normal vector n_Γ provide beyond a scalar signed distance sdf(x)?",
+      options: [
+        "It replaces the PDE viscosity parameter inside the fluid solver",
+        "It forces every curved blade to behave like a flat horizontal plate",
+        "It identifies which side and orientation the surface faces relative to incoming flow, separating pressure from suction faces",
+        "It lowers the total number of Adam training epochs by exactly half"
+      ],
+      correctIndex: 2,
+      hint: "Think about two opposite points both sitting at distance sdf = 0.02 from a curved wall.",
+      explanation:
+        "Scalar sdf(x) tells you only how far a point sits from the nearest boundary, not which way the wall points into the flow. Supplying the unit surface normal n_Γ alongside global geometry tokens lets architectures like GeoTransolver distinguish windward pressure faces from leeward suction faces.",
+      presetPatch: {
+        archView: "both",
+        rffSigma: 5.5,
+        cadJitter: 0.0,
+        trainEpochs: 240,
+        vaneCamber: 0.16,
+        useGeoConditioning: true
+      },
+      visibleLayers: ["vane"],
+      hudIndices: [4]
     }
   ],
   diveDeeper: [

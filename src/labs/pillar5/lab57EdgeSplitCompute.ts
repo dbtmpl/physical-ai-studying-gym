@@ -480,10 +480,10 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
   introPages: [
     {
       id: "intro-1-hook",
-      kicker: "Why Physical AI Cares",
+      kicker: "Edge Deployment",
       title: "Why Robot Brains Need an Onboard Reflex During Wi-Fi Blackouts",
-      body: "Running a 3-billion-parameter robot brain on a compact onboard computer can bottleneck on memory bandwidth, or stall completely when garbage collection pauses or Wi-Fi drops for 200 milliseconds. Splitting slow semantic reasoning from a deterministic 100 Hz onboard reflex keeps balancing robots upright right through network blackouts.",
-      callout: "Split-compute AsyncVLA keeps local balance stable even when high-level wireless guidance drops out.",
+      body: "Running a 3-billion-parameter Vision-Language-Action model on an embedded Jetson GPU hits two physical walls: streaming weights from memory limits control speed, and garbage-collection pauses or 200 ms Wi-Fi dropouts freeze feedback loops. Splitting slow semantic planning from a deterministic 100 Hz onboard reflex (AsyncVLA) keeps balancing robots upright right through network blackouts.",
+      callout: "Split-compute AsyncVLA keeps local balance rock-solid even when high-level wireless guidance drops out.",
       presetPatch: {
         view: "control",
         hardwareId: "orin_nano_super",
@@ -502,10 +502,10 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     },
     {
       id: "intro-2-roofline",
-      kicker: "Visual Guide",
-      title: "Reading the Edge Roofline & Memory Bandwidth Wall",
-      body: "On the log-log Roofline chart, the sloped left wall marks how fast a Jetson chip can stream weights from memory, while the flat top marks peak math throughput. When the operating dot sits on the sloped wall, shrinking weights with BitVLA or reusing cached visual tokens pushes control frequency straight up.",
-      callout: "Single-batch robot control is memory-bandwidth bound: fewer bytes loaded per step directly boosts control Hz.",
+      kicker: "Hardware Roofline",
+      title: "Reading the Edge Roofline and DRAM Bandwidth Wall",
+      body: "On a log-log Roofline chart, attainable throughput P_att = min(P_peak, I * BW_mem) hits either a sloped left wall (LPDDR5 memory bandwidth GB/s) or a flat ceiling (compute TFLOPS). Because a single robot runs batch size 1, arithmetic intensity I sits on the sloped memory wall: moving fewer bytes per tick lifts control Hz immediately.",
+      callout: "Single-batch robot control is memory-bandwidth bound: higher GB/s silicon or smaller weights push control Hz straight up.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -518,16 +518,38 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       },
       visibleLayers: ["roofline"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 2],
       autoPlay: false,
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-compression",
+      kicker: "Compression Tools",
+      title: "BitVLA Ternary Weights and VLA-Cache Token Reuse",
+      body: "Two 2025-2026 edge tricks push single-batch VLAs upward on the Roofline simultaneously. BitVLA shrinks model weights down to 1.58-bit ternary values (cutting DRAM traffic roughly 5× over INT8), while VLA-Cache reuses unchanged static background image patches across consecutive frames (lifting arithmetic intensity I without losing dynamic object focus).",
+      callout: "Shrinking weight bytes and reusing static tokens lift both memory and prefill bottlenecks together.",
+      presetPatch: {
+        view: "roofline",
+        hardwareId: "orin_nano_super",
+        precision: "BitVLA",
+        modelParamsB: 3.0,
+        vlaCacheReuse: 60,
+        clipAlpha: DEFAULT_KL_ALPHA,
+        controlMode: "async_vla",
+        dropoutMs: 200
+      },
+      visibleLayers: ["roofline"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
     },
     {
       id: "intro-3-quant",
       kicker: "Precision Guide",
       title: "Rescuing 98.8% of Activations From Rare Outliers",
-      body: "The bottom histogram shows real transformer activations: almost every value clusters tightly near zero, except a handful of extreme outlier bars far to the right. Sliding the purple clip threshold inward sacrifices those few outliers so 8-bit integer levels pack densely around the core.",
-      callout: "KL-calibrated clipping shrinks rounding noise across the dense activation core by more than 5 dB.",
+      body: "In the 512-sample activation histogram below, 98.8% of transformer values cluster tightly near zero, while 6 rare outlier bars sit far out in the tail. Naive Min-Max INT8 wastes most of its 255 integer levels covering empty air! Sliding purple threshold α inward (KL-Entropy calibration) sacrifices those 6 outliers so core quantization step Δ shrinks >3×, boosting dense-core SQNR by more than 5 dB.",
+      callout: "Tightening clip threshold α packs 8-bit integer levels around the dense activation core for cleaner motor precision.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -549,7 +571,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     {
       id: "edge-roofline-bounds",
       title: "Edge Roofline: Jetson DRAM Bandwidth Wall",
-      body: "Choosing a fast policy architecture on paper is only half the battle; next we test what actually runs on embedded robot GPUs. On a Roofline chart, the sloped left wall shows the DRAM bandwidth limit where single-batch VLA inference spends its time streaming model weights. Switch Jetson targets to watch the active operating dot climb to a higher ceiling and control rate.",
+      body: "Choosing a fast policy architecture on paper is only half the battle; next we test what runs on real embedded robot GPUs. On a Roofline chart, the sloped left wall marks the DRAM bandwidth limit where single-batch VLA inference spends its time streaming weights (`I * BW_mem`). Switch **Jetson Target** from **Xavier NX** to **Orin Nano Super** or **Jetson Thor** to raise the wall and control Hz.",
       tryPrompt:
         "Switch **Jetson Target** from **Xavier NX** to **Orin Nano Super** or **Jetson Thor**, and drag **VLA Parameters** along the log-log Roofline.",
       presetPatch: {
@@ -604,7 +626,22 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     {
       id: "vlacache-bitvla-compression",
       title: "BitVLA 1.58-Bit Weights & VLA-Cache Reuse",
-      body: "Upgrading Jetson silicon helps, yet a 3B INT8 model still stalls on memory reads unless we shrink the bytes moved per tick. BitVLA packs weights into 1.58-bit ternary values to slash DRAM traffic, while VLA-Cache reuses static background tokens to trim prefill work. Enable BitVLA or raise cache reuse on the canvas to watch the operating dot jump past 50 Hz.",
+      bridgePages: [
+        {
+          id: "bridge-roofline-to-compress",
+          kicker: "Concept Bridge",
+          title: "Breaking the Memory Wall With Software Compression",
+          body: "Step 1 lifted speed by swapping silicon. What if your board is already fixed on the robot? Shrinking weight bitwidth from INT8 down to 1.58-bit ternary BitVLA packs ~5× fewer bytes per parameter across DRAM. Reusing static background visual tokens (VLA-Cache fraction r) skips redundant prefill FLOPs so both the memory wall and compute work move in your favor.",
+          callout: "Enable BitVLA 1.58b or raise VLA-Cache Reuse >= 50% next to watch Orin Nano Super accelerate past 50 Hz.",
+          presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 0, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
+          visibleLayers: ["roofline"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Upgrading Jetson silicon helps, yet a `3B INT8` model still stalls on memory reads unless we shrink the bytes moved per tick. **BitVLA** packs weights into `1.58-bit` ternary values to slash DRAM traffic, while **VLA-Cache** reuses static background tokens to trim prefill work. Enable **BitVLA 1.58b** or raise **VLA-Cache Reuse >= 50%** to climb past the bandwidth wall.",
       tryPrompt:
         "Switch **Weight Precision** to **BitVLA 1.58b** or raise **VLA-Cache Reuse** to $\\ge 50\\%$ to climb past the bandwidth wall.",
       presetPatch: {
@@ -657,7 +694,22 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     {
       id: "kl-entropy-int8",
       title: "512-Sample Heavy-Tailed INT8 Quantizer",
-      body: "Compressing weights accelerates memory bandwidth, yet quantizing transformer activations carelessly can wreck fine motor precision. Heavy-tailed activations pack 98.8% of values near zero while six rare outlier bars stretch Min-Max range and coarsen step size. Drag the purple α handle inward on the green SQNR curve to clip those red outlier bars and rescue core fidelity.",
+      bridgePages: [
+        {
+          id: "bridge-compress-to-quant",
+          kicker: "Concept Bridge",
+          title: "Calibrating INT8 Activations Around Heavy-Tailed Outliers",
+          body: "Step 2 shrank memory bytes per weight. Careless INT8 activation quantization, however, can ruin fine motor actions: 6 extreme outlier channels out of 512 stretch Min-Max step size Δ = (max - min) / 255 wide across empty space! KL-Entropy calibration chooses a tighter clip threshold α* minimizing D_KL(P_α || Q_α), sacrificing rare tail bars so 255 levels pack densely across the 98.8% core.",
+          callout: "Drag Clip α down into [3.2, 7.0] next to recover over 5 dB of dense-core signal-to-quantization-noise ratio.",
+          presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: 14.0, controlMode: "async_vla", dropoutMs: 200 },
+          visibleLayers: ["quant"],
+          focusHandles: [],
+          hudIndices: [3, 0],
+          autoPlay: false,
+          camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
+        }
+      ],
+      body: "Compressing weights accelerates memory bandwidth, yet quantizing transformer activations carelessly can wreck fine motor precision. Heavy-tailed activations pack `98.8%` of values near zero while six rare outlier bars stretch Min-Max range and coarsen step size `Δ`. Drag purple **Clip α** inward (`3.2 <= α <= 7.0`) to clip those red outliers and boost core `SQNR`.",
       tryPrompt:
         "Drag **Clip α** down from $18.0$ into the KL-optimal zone ($3.2 \\le \\alpha \\le 7.0$) to boost core SQNR, then answer the Concept Check.",
       presetPatch: {
@@ -696,7 +748,8 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         options: [
           "By clipping rare extreme outliers to a tighter threshold α*, it shrinks the INT8 quantization step Δ and sharply reduces rounding MSE on the dense core",
           "It converts INT8 tensors back into FP32 inside tensor cores",
-          "It discards all negative activations before computing the scale factor"
+          "It discards all negative activations before computing the scale factor",
+          "It doubles DRAM bandwidth on Jetson Xavier NX automatically"
         ],
         correctIndex: 0,
         hint: "Watch the red clipped bars in the 512-sample histogram: how does sacrificing 6 outliers affect the step size Δ for the other 506 values?",
@@ -716,7 +769,22 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     {
       id: "determinism-asyncvla",
       title: "100 Hz Closed-Loop Pendulum & AsyncVLA",
-      body: "Even a fast quantized model topples a balancing robot if garbage-collection pauses or Wi-Fi blackouts freeze the loop. AsyncVLA split-compute decouples slow semantic reasoning from a deterministic 100 Hz onboard reflex that stabilizes locally. Switch to AsyncVLA Split to watch the green pendulum and angle trace stay upright across the amber dropout band.",
+      bridgePages: [
+        {
+          id: "bridge-quant-to-async",
+          kicker: "Concept Bridge",
+          title: "Decoupling Semantic Latency From Deterministic Real-Time Reflexes",
+          body: "Fast average throughput is not enough when controlling an unstable robot like a balancing inverted pendulum: tilt angle grows exponentially during a single 200 ms Python garbage-collection pause or Wi-Fi dropout! AsyncVLA split-compute keeps semantic planning offboard or asynchronous, while a zero-allocation deterministic 100 Hz onboard reflex stabilizes θ continuously right across wireless blackouts.",
+          callout: "Switch Python GC -> AsyncVLA Split next to keep the balancing pendulum upright across the amber dropout band.",
+          presetPatch: { view: "control", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "python_gc", dropoutMs: 200 },
+          visibleLayers: ["control"],
+          focusHandles: [],
+          hudIndices: [0, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Even a fast quantized model topples a balancing robot if garbage-collection pauses or Wi-Fi blackouts freeze the loop. **AsyncVLA** split-compute decouples slow semantic reasoning from a zero-allocation `100 Hz` onboard reflex that stabilizes locally. Switch **100 Hz Runtime** to **AsyncVLA Split** to keep the green pendulum upright across the amber dropout band.",
       tryPrompt:
         "Switch **100 Hz Runtime** from **Python GC** to **AsyncVLA Split** and test **Wi-Fi Dropout** width up to $300\\text{ ms}$.",
       presetPatch: {
@@ -771,6 +839,108 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         note: "Unstable inverted-pendulum modes grow exponentially during stalls; AsyncVLA [@asyncvla2026] holds a zero-alloc $100\\,\\text{Hz}$ local reflex across $200\\,\\text{ms}$ dropouts.",
         citations: ["asyncvla2026"]
       }
+    }
+  ],
+  masteryQuiz: [
+    {
+      id: "lab57-q1",
+      kicker: "Concept Check",
+      title: "Why Edge Single-Batch VLAs Hit the Memory Wall",
+      question:
+        "On Jetson Orin Nano Super running batch-size-1 VLA inference, why does upgrading DRAM bandwidth (GB/s) raise control frequency far more than adding raw peak TFLOPS?",
+      options: [
+        "Because single-batch inference runs zero matrix multiplications.",
+        "Because arithmetic intensity I sits on the sloped left Roofline wall where streaming weights from DRAM bounds latency (I * BW_mem < P_peak).",
+        "Because peak TFLOPS apply only to INT8 audio models.",
+        "Because Wi-Fi dropouts scale inversely with GPU clock frequency."
+      ],
+      correctIndex: 1,
+      hint: "Compare I against the Roofline ridge point I* = P_peak / BW_mem.",
+      explanation:
+        "With batch size 1, every weight byte loaded from memory does minimal arithmetic reuse, placing VLA decoding firmly in the memory-bandwidth-bound regime.",
+      presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "FP16", modelParamsB: 3.0, vlaCacheReuse: 0, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
+      visibleLayers: ["roofline"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab57-q2",
+      kicker: "Concept Check",
+      title: "How BitVLA Breaks the DRAM Bandwidth Wall",
+      question:
+        "How does compressing a 3B VLA from INT8 (8 bits/weight) to BitVLA (1.58-bit ternary weights) accelerate control speed on a bandwidth-bound edge GPU?",
+      options: [
+        "It replaces the GPU with a CPU interpreter.",
+        "It eliminates all visual tokens from the prompt.",
+        "It slashes DRAM weight bytes loaded per forward pass by roughly 5×, directly lifting attainable memory-bound control Hz.",
+        "It doubles the robot's physical pendulum length."
+      ],
+      correctIndex: 2,
+      hint: "Compute 8 / 1.58 to estimate the DRAM weight-traffic reduction.",
+      explanation:
+        "Fewer bits per parameter directly cut bytes moved per control tick across the LPDDR5 bus, boosting Hz on Jetson Orin.",
+      presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "BitVLA", modelParamsB: 3.0, vlaCacheReuse: 0, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
+      visibleLayers: ["roofline"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab57-q3",
+      kicker: "Concept Check",
+      title: "Effect of VLA-Cache Token Reuse",
+      question:
+        "When VLA-Cache reuses static background visual tokens by fraction r = 50% across consecutive camera frames, what term inside the Roofline intensity formula changes?",
+      options: [
+        "Weight bitwidth b jumps automatically to FP32.",
+        "DRAM bandwidth BW_mem doubles physically on the motherboard.",
+        "Pendulum gravity g drops to half its value.",
+        "Active visual tokens N_vis * (1 - r) drop by half, cutting redundant prefill FLOPs and lowering total per-tick latency."
+      ],
+      correctIndex: 3,
+      hint: "Check where (1 - r) enters the numerator of arithmetic intensity I.",
+      explanation:
+        "Skipping recomputation of unchanging background patches reduces prefill work cleanly while keeping attention live on moving objects.",
+      presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
+      visibleLayers: ["roofline"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "lab57-q4",
+      kicker: "Concept Check",
+      title: "Why Clipping Rare Outliers Improves Core SQNR",
+      question:
+        "In a 512-sample heavy-tailed activation histogram where 506 values sit near zero and 6 outliers spike far right, why does reducing clip threshold α boost dense-core SQNR by >5 dB?",
+      options: [
+        "Clipping the 6 rare outliers shrinks INT8 step size Δ = (α_max - α_min)/255 by >3×, drastically reducing rounding MSE on the 98.8% dense core.",
+        "Clipping deletes negative activations so sign bits are unused.",
+        "It increases quantization step size Δ to cover bigger empty gaps.",
+        "It eliminates all wireless latency jitter automatically."
+      ],
+      correctIndex: 0,
+      hint: "Notice how 255 uniform integer buckets distribute under α = 18 versus α = 5.",
+      explanation:
+        "Trading small saturation error on 6 extreme bars concentrates quantization precision where almost every activation actually lives.",
+      presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: 5.0, controlMode: "async_vla", dropoutMs: 200 },
+      visibleLayers: ["quant"],
+      camera: { scale: 1.06, nx: 0.5, ny: 0.52 }
+    },
+    {
+      id: "lab57-q5",
+      kicker: "Concept Check",
+      title: "Why Average Hz Fails Without Real-Time Determinism",
+      question:
+        "Why does an AsyncVLA split-compute architecture stay upright during a 200 ms Wi-Fi blackout while a synchronous Python GC loop topples the pendulum?",
+      options: [
+        "AsyncVLA turns off gravity during wireless dropouts.",
+        "Unstable pendulum modes grow exponentially during stalls; AsyncVLA holds a zero-allocation 100 Hz onboard reflex locally independent of cloud latency or GC pauses.",
+        "Python GC automatically increases motor voltage during blackouts.",
+        "Synchronous cloud VLAs run strictly faster than local C++ loops."
+      ],
+      correctIndex: 1,
+      hint: "Compare max tail latency during a 200 ms stall against the inverted pendulum's growth time constant.",
+      explanation:
+        "Tail latency (not mean Hz) determines stability on unstable systems; running a deterministic 100 Hz onboard reflex bridges slow semantic updates safely.",
+      presetPatch: { view: "control", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
+      visibleLayers: ["control"],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
   diveDeeper: [

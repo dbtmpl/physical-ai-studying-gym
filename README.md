@@ -3,7 +3,7 @@
 [![CI](https://github.com/dbtmpl/physical-ai-studying-gym/actions/workflows/ci.yml/badge.svg)](https://github.com/dbtmpl/physical-ai-studying-gym/actions/workflows/ci.yml)
 **Live site:** https://dbtmpl.github.io/physical-ai-studying-gym/
 
-An interactive visual studying gym with **44 browser-native numerical simulation labs** covering continuum physics, CFD, neural operators, differentiable CAD, contact-rich solid mechanics, 3D/4D world models, and vision-language-action policies. Every lab pairs bite-sized guided lessons (`Check`, `Why?`, and `Continue`) with an open-ended Sandbox mode, collapsible Deep Dive literature notes, and responsive desktop, tablet, and mobile touch controls (including 2-finger pinch-to-zoom).
+An interactive visual studying gym with **44 browser-native numerical simulation labs** covering continuum physics, CFD, neural operators, differentiable CAD, contact-rich solid mechanics, 3D/4D world models, and vision-language-action policies. Every lab pairs textbook-style visual intros, concept bridges, guided interactive lessons (`Check`, `Why?`, and `Continue`), and 5+ end-of-lab mastery quiz questions with an open-ended Sandbox mode, collapsible Deep Dive literature notes, and responsive desktop, tablet, and mobile touch controls (including 2-finger pinch-to-zoom).
 
 ## Curriculum
 
