@@ -21,7 +21,7 @@ export interface PillarTrackGroup {
 
 export const CURRICULUM_LIST: LabCurriculumMeta[] = [
   // =========================================================
-  // Section 0: Foundations (9 labs)
+  // Section 0: Foundations (12 labs)
   // =========================================================
   {
     slug: "conservation-projection",
@@ -101,11 +101,39 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       "Adjoint solves compute shape sensitivities across thousands of parameters in constant cost, while conformal calibration certifies error bounds."
   },
   {
+    slug: "pinns-vs-diffphys-solver-in-loop",
+    pillarId: "foundations",
+    trackIndex: 2,
+    trackTitle: "Neural Representations, Transport & Guardrails",
+    orderInPillar: 7,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "0.3",
+      bridge: "Soft PDE-residual penalties vs. exact unrolled differentiable solvers"
+    },
+    coreInsight:
+      "Unrolled Solver-in-the-Loop correctors use exact reverse-mode VJPs to cure rollout drift and generalize across shifted waves where single-instance PINNs break."
+  },
+  {
+    slug: "scale-invariant-half-inverse-gradients",
+    pillarId: "foundations",
+    trackIndex: 2,
+    trackTitle: "Neural Representations, Transport & Guardrails",
+    orderInPillar: 8,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "0.10",
+      bridge: "Fixing stiff scale inversion inside differentiable physics training"
+    },
+    coreInsight:
+      "Bayesian-damped SIP and truncated Half-Inverse Gradients balance first-order GD against Gauss-Newton without blowing up noisy singular modes."
+  },
+  {
     slug: "pid-lqr-mpc-mppi",
     pillarId: "foundations",
     trackIndex: 3,
     trackTitle: "Feedback Control, Imitation & GPU Systems",
-    orderInPillar: 7,
+    orderInPillar: 9,
     estimatedMinutes: 8,
     coreInsight:
       "Reactive PID fights current error, LQR optimizes quadratic linearized cost, and MPPI samples nonlinear rollouts around obstacles."
@@ -115,7 +143,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     pillarId: "foundations",
     trackIndex: 3,
     trackTitle: "Feedback Control, Imitation & GPU Systems",
-    orderInPillar: 8,
+    orderInPillar: 10,
     estimatedMinutes: 8,
     motivatedBy: {
       fromCode: "0.7",
@@ -125,14 +153,28 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       "Pure behavior cloning compounds errors quadratically off-manifold until DAgger queries or advantage-weighted RL pull trajectories back."
   },
   {
+    slug: "diffphys-control-vs-ppo-rl",
+    pillarId: "foundations",
+    trackIndex: 3,
+    trackTitle: "Feedback Control, Imitation & GPU Systems",
+    orderInPillar: 11,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "0.8",
+      bridge: "Exact PDE adjoint control vs. black-box PPO policy gradients"
+    },
+    coreInsight:
+      "Differentiable physics hands all actuators exact sensitivities in one backward pass, while sub-goals, SBPTT, or PPO stabilize chaotic horizons."
+  },
+  {
     slug: "gpu-roofline-kernels-aoti",
     pillarId: "foundations",
     trackIndex: 3,
     trackTitle: "Feedback Control, Imitation & GPU Systems",
-    orderInPillar: 9,
+    orderInPillar: 12,
     estimatedMinutes: 7,
     motivatedBy: {
-      fromCode: "0.8",
+      fromCode: "0.12",
       bridge: "Running 3D kernels & VLAs inside GPU memory walls"
     },
     coreInsight:
@@ -140,7 +182,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
   },
 
   // =========================================================
-  // Pillar 1: CFD & Neural Operators (9 labs: Pedagogical Order)
+  // Pillar 1: CFD & Neural Operators (12 labs: Pedagogical Order)
   // =========================================================
   {
     slug: "compressible-mach-yplus",
@@ -224,11 +266,25 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       "Turbulent eddy viscosity spans eight orders of magnitude from wall to wake, causing naive L2 losses to ignore near-wall drag."
   },
   {
+    slug: "lagrangian-particles-cconv-dfsph",
+    pillarId: "pillar1",
+    trackIndex: 2,
+    trackTitle: "Numerical Discretization Walls",
+    orderInPillar: 7,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "1.6",
+      bridge: "Free-surface splashes demand meshless particles & symmetric kernels"
+    },
+    coreInsight:
+      "DFSPH prevents particle compression while antisymmetric Continuous Convolutions enforce Newton's 3rd law to eliminate phantom resting drift."
+  },
+  {
     slug: "neural-operators-mesh",
     pillarId: "pillar1",
     trackIndex: 3,
     trackTitle: "Mesh & Frontier Neural Operators",
-    orderInPillar: 7,
+    orderInPillar: 8,
     estimatedMinutes: 8,
     motivatedBy: {
       fromCode: "1.6",
@@ -242,7 +298,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     pillarId: "pillar1",
     trackIndex: 3,
     trackTitle: "Mesh & Frontier Neural Operators",
-    orderInPillar: 8,
+    orderInPillar: 9,
     estimatedMinutes: 8,
     motivatedBy: {
       fromCode: "1.2",
@@ -256,18 +312,46 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     pillarId: "pillar1",
     trackIndex: 3,
     trackTitle: "Mesh & Frontier Neural Operators",
-    orderInPillar: 9,
+    orderInPillar: 10,
     estimatedMinutes: 8,
     motivatedBy: {
       fromCode: "1.8",
-      bridge: "Recovering sharp k⁻⁵/³ eddies in 2–3 NFE via divergence-free PBFM"
+      bridge: "Recovering sharp k⁻⁵/³ eddies in 2 to 3 NFE via divergence-free PBFM"
     },
     coreInsight:
       "Deterministic regression blurs turbulent eddies toward the mean, while physics-based flow matching restores sharp spectral cascades."
   },
+  {
+    slug: "diffusion-graph-nets-bifurcation-w2",
+    pillarId: "pillar1",
+    trackIndex: 3,
+    trackTitle: "Mesh & Frontier Neural Operators",
+    orderInPillar: 11,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "1.3",
+      bridge: "Capturing bimodal wakes on unstructured meshes with joint W₂ accuracy"
+    },
+    coreInsight:
+      "Latent Diffusion and Flow-Matching Graph Nets preserve spatial wake coherence across Hopf bifurcations where independent node models fail joint W₂."
+  },
+  {
+    slug: "autoregressive-stability-acdm-metrics",
+    pillarId: "pillar1",
+    trackIndex: 3,
+    trackTitle: "Mesh & Frontier Neural Operators",
+    orderInPillar: 12,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "1.12",
+      bridge: "Long-horizon rollout stability, temporal coherence & non-RMSE metrics"
+    },
+    coreInsight:
+      "Unrolled training, ACDM denoising, and velocity-advected tempoGAN stabilize wakes while LSiM and PSD expose the phase-shift RMSE paradox."
+  },
 
   // =========================================================
-  // Pillar 2: CAD & Inverse Design (5 labs)
+  // Pillar 2: CAD & Inverse Design (6 labs)
   // =========================================================
   {
     slug: "brep-nurbs-winding",
@@ -319,14 +403,28 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       "Scalar weighted sums skip non-convex Pareto indents that hypervolume-driven Bayesian optimization explores directly."
   },
   {
-    slug: "agentic-cad-grpo",
+    slug: "probabilistic-inverse-flows-smdp",
     pillarId: "pillar2",
     trackIndex: 2,
     trackTitle: "Surrogate Gradients, BO & Agentic CAD",
     orderInPillar: 5,
-    estimatedMinutes: 8,
+    estimatedMinutes: 9,
     motivatedBy: {
       fromCode: "2.5",
+      bridge: "Handling multimodal inverse ambiguity with exact flows & SMDP"
+    },
+    coreInsight:
+      "Bayesian UQ separates epistemic gaps from aleatoric noise, RealNVP computes exact log-det densities, and SMDP reverses bimodal physical decay."
+  },
+  {
+    slug: "agentic-cad-grpo",
+    pillarId: "pillar2",
+    trackIndex: 2,
+    trackTitle: "Surrogate Gradients, BO & Agentic CAD",
+    orderInPillar: 6,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "2.6",
       bridge: "Closing the loop with OCCT + FEA-verified GRPO code agents"
     },
     coreInsight:

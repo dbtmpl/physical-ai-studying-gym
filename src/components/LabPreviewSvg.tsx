@@ -771,6 +771,131 @@ export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
       );
     }
 
+    // 17b. Solver-in-the-Loop (SOL) & PINN collocation vs unrolled solver loop
+    if (k === "sol") {
+      return (
+        <g>
+          <rect x="16" y="24" width="32" height="36" rx="5" fill="#f1f5f9" stroke="#334155" strokeWidth="1.5" />
+          <text x="32" y="46" textAnchor="middle" fontSize="10" fontWeight="700" fill="#0f172a">P_s</text>
+          <rect x="66" y="24" width="32" height="36" rx="5" fill={`${accent}22`} stroke={accent} strokeWidth="1.6" />
+          <text x="82" y="46" textAnchor="middle" fontSize="10" fontWeight="700" fill={accent}>C_θ</text>
+          <path d="M 48 42 L 64 42" stroke="#0f172a" strokeWidth="1.6" />
+          <polygon points="66,42 60,38.5 60,45.5" fill="#0f172a" />
+          <path d="M 98 42 L 122 42 Q 128 42, 128 50 L 128 62 Q 128 69, 120 69 L 24 69 Q 16 69, 16 62" fill="none" stroke="#1baf7a" strokeWidth="1.6" />
+          <path d="M 118 22 Q 70 6, 24 22" fill="none" stroke="#eb6834" strokeWidth="1.4" strokeDasharray="3 2" />
+          <polygon points="22,23 28,24 26,18" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 17c. Half-Inverse Gradients (HIG): ellipse ravine + diagonal HIG vs GD zigzag
+    if (k === "hig") {
+      return (
+        <g>
+          <ellipse cx="72" cy="42" rx="50" ry="18" transform="rotate(-14 72 42)" fill="none" stroke="#cbd5e1" strokeWidth="1.2" />
+          <ellipse cx="72" cy="42" rx="30" ry="11" transform="rotate(-14 72 42)" fill="none" stroke="#94a3b8" strokeWidth="1.2" />
+          <polyline points="30,22 42,48 56,28 68,46" fill="none" stroke="#eb6834" strokeWidth="1.5" />
+          <line x1="30" y1="22" x2="72" y2="42" stroke={accent} strokeWidth="2.1" />
+          <circle cx="30" cy="22" r="3.2" fill="#0f172a" />
+          <circle cx="72" cy="42" r="3.5" fill="#1baf7a" />
+        </g>
+      );
+    }
+
+    // 17d. Differentiable PDE Control vs PPO RL (1D wave steering to target)
+    if (k === "pdecontrol") {
+      return (
+        <g>
+          <line x1="16" y1="62" x2="128" y2="62" stroke="#cbd5e1" strokeWidth="1" />
+          <path d="M 18 58 Q 42 54, 56 30 Q 68 12, 82 32 Q 98 56, 126 58" fill="none" stroke="#1baf7a" strokeWidth="1.7" strokeDasharray="3 2" />
+          <path d="M 18 58 Q 38 46, 54 44 Q 72 40, 90 24 Q 108 42, 126 58" fill="none" stroke={accent} strokeWidth="2.0" />
+          <path d="M 62 56 L 62 34 M 84 56 L 84 30" stroke="#eb6834" strokeWidth="1.6" />
+          <polygon points="62,31 58.5,37 65.5,37" fill="#eb6834" />
+          <polygon points="84,27 80.5,33 87.5,33" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 17e. Lagrangian particles & Continuous Convolution (CConv) ball-to-cube kernel
+    if (k === "cconv") {
+      const pts: [number, number, string][] = [
+        [48, 42, "#0f172a"], [36, 34, accent], [58, 30, accent], [40, 54, accent],
+        [62, 50, accent], [28, 48, "#94a3b8"], [72, 38, "#94a3b8"]
+      ];
+      return (
+        <g>
+          <circle cx="48" cy="42" r="24" fill={`${accent}14`} stroke={accent} strokeWidth="1.3" strokeDasharray="3 2" />
+          {pts.map(([px, py, c], i) => (
+            <circle key={i} cx={px} cy={py} r={i === 0 ? 4.2 : 3.2} fill={c} />
+          ))}
+          <path d="M 76 42 L 88 42" stroke="#0f172a" strokeWidth="1.4" />
+          <rect x="92" y="22" width="36" height="36" rx="3" fill="#f8fafc" stroke="#334155" strokeWidth="1.3" />
+          {[0, 1, 2, 3].map((r) =>
+            [0, 1, 2, 3].map((c) => (
+              <rect
+                key={`${r}-${c}`}
+                x={94 + c * 8.2}
+                y={24 + r * 8.2}
+                width="7.2"
+                height="7.2"
+                fill={r + c < 3 ? accent : "#eb6834"}
+                fillOpacity={0.22 + 0.16 * Math.abs(r - c)}
+              />
+            ))
+          )}
+        </g>
+      );
+    }
+
+    // 17f. Autoregressive Rollout Stability, ACDM & tempoGAN advected frames
+    if (k === "acdm") {
+      return (
+        <g>
+          <rect x="18" y="24" width="24" height="36" rx="3" fill="#f8fafc" stroke="#334155" strokeWidth="1.3" />
+          <rect x="52" y="20" width="24" height="36" rx="3" fill={`${accent}20`} stroke={accent} strokeWidth="1.5" />
+          <rect x="86" y="16" width="24" height="36" rx="3" fill="#1baf7a22" stroke="#1baf7a" strokeWidth="1.5" />
+          <path d="M 28 42 Q 36 30, 40 42" fill="none" stroke="#0f172a" strokeWidth="1.4" />
+          <path d="M 60 38 Q 68 24, 72 38" fill="none" stroke={accent} strokeWidth="1.5" />
+          <path d="M 94 34 Q 102 20, 106 34" fill="none" stroke="#1baf7a" strokeWidth="1.5" />
+          <path d="M 112 34 L 126 30" stroke="#eb6834" strokeWidth="1.4" strokeDasharray="2 2" />
+          <polyline points="20,68 48,66 76,63 104,58 126,56" fill="none" stroke="#1baf7a" strokeWidth="1.5" />
+          <polyline points="20,68 48,64 76,54 104,34 126,14" fill="none" stroke="#e34948" strokeWidth="1.3" strokeDasharray="3 2" />
+        </g>
+      );
+    }
+
+    // 17g. Diffusion Graph Nets (DGN): unstructured triangular mesh around ellipse
+    if (k === "dgn") {
+      return (
+        <g>
+          <polygon points="18,22 46,16 36,42" fill="none" stroke="#cbd5e1" strokeWidth="1" />
+          <polygon points="46,16 86,18 68,36" fill="none" stroke="#94a3b8" strokeWidth="1" />
+          <polygon points="86,18 124,24 102,42" fill="none" stroke={accent} strokeWidth="1.1" />
+          <polygon points="18,62 46,68 36,42" fill="none" stroke="#cbd5e1" strokeWidth="1" />
+          <polygon points="46,68 86,66 68,48" fill="none" stroke="#94a3b8" strokeWidth="1" />
+          <polygon points="86,66 124,60 102,42" fill="none" stroke="#eb6834" strokeWidth="1.1" />
+          <ellipse cx="64" cy="42" rx="18" ry="9" transform="rotate(-12 64 42)" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.6" />
+          <circle cx="102" cy="42" r="3.5" fill={accent} />
+          <circle cx="124" cy="24" r="3" fill={accent} />
+          <circle cx="124" cy="60" r="3" fill="#eb6834" />
+        </g>
+      );
+    }
+
+    // 17h. Normalizing Flows & SMDP bimodal posterior warping
+    if (k === "normflow") {
+      return (
+        <g>
+          <circle cx="30" cy="42" r="14" fill="#94a3b822" stroke="#64748b" strokeWidth="1.3" strokeDasharray="3 2" />
+          <path d="M 48 34 Q 68 20, 86 24" fill="none" stroke={accent} strokeWidth="1.6" />
+          <path d="M 48 50 Q 68 64, 86 60" fill="none" stroke="#eb6834" strokeWidth="1.6" />
+          <ellipse cx="108" cy="24" rx="16" ry="8" transform="rotate(-18 108 24)" fill={`${accent}28`} stroke={accent} strokeWidth="1.6" />
+          <ellipse cx="108" cy="60" rx="16" ry="8" transform="rotate(18 108 60)" fill="#eb683428" stroke="#eb6834" strokeWidth="1.6" />
+          <circle cx="30" cy="42" r="2.5" fill="#0f172a" />
+        </g>
+      );
+    }
+
     // 17. Puck trajectories / RTC async inpainting
     if (k.includes("puck") || k.includes("traject") || k.includes("rtc") || k.includes("async")) {
       return (

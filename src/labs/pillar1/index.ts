@@ -8,6 +8,9 @@ import { lab16FvmFdmLbm } from "./lab16FvmFdmLbm";
 import { lab17UpwindingFluxLimiters } from "./lab17UpwindingFluxLimiters";
 import { lab18TurbulenceClosureNut } from "./lab18TurbulenceClosureNut";
 import { lab19FrontierTreeOperators } from "./lab19FrontierTreeOperators";
+import { lab110LagrangianCconvDfsph } from "./lab110LagrangianCconvDfsph";
+import { lab111AutoregStabilityAcdmMetrics } from "./lab111AutoregStabilityAcdmMetrics";
+import { lab112DiffusionGraphNetsBifurcation } from "./lab112DiffusionGraphNetsBifurcation";
 
 export {
   lab11MachYplus,
@@ -18,7 +21,10 @@ export {
   lab16FvmFdmLbm,
   lab17UpwindingFluxLimiters,
   lab18TurbulenceClosureNut,
-  lab19FrontierTreeOperators
+  lab19FrontierTreeOperators,
+  lab110LagrangianCconvDfsph,
+  lab111AutoregStabilityAcdmMetrics,
+  lab112DiffusionGraphNetsBifurcation
 };
 
 export const PILLAR1_LABS: LabDefinition[] = [
@@ -30,5 +36,8 @@ export const PILLAR1_LABS: LabDefinition[] = [
   lab16FvmFdmLbm,
   lab17UpwindingFluxLimiters,
   lab18TurbulenceClosureNut,
-  lab19FrontierTreeOperators
+  lab19FrontierTreeOperators,
+  lab110LagrangianCconvDfsph,
+  lab111AutoregStabilityAcdmMetrics,
+  lab112DiffusionGraphNetsBifurcation
 ];

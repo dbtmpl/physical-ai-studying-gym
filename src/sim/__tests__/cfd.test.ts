@@ -231,7 +231,7 @@ describe("Pillar 1 Lab Definitions Lifecycle", () => {
     fullH: 900
   };
 
-  it("exports all 9 Pillar 1 labs with valid metadata and lifecycle methods", () => {
+  it("exports all 12 Pillar 1 labs with valid metadata and lifecycle methods", () => {
     expect(PILLAR1_LABS.map((l) => l.slug)).toEqual([
       "compressible-mach-yplus",
       "neural-operators-mesh",
@@ -241,7 +241,10 @@ describe("Pillar 1 Lab Definitions Lifecycle", () => {
       "fvm-fdm-lbm-discretization",
       "upwinding-shocks-flux-limiters",
       "turbulence-hierarchy-nut-loss",
-      "frontier-3d-operators-erwin-abupt"
+      "frontier-3d-operators-erwin-abupt",
+      "lagrangian-particles-cconv-dfsph",
+      "autoregressive-stability-acdm-metrics",
+      "diffusion-graph-nets-bifurcation-w2"
     ]);
     expect(PILLAR1_LABS.map((l) => l.code)).toEqual([
       "1.1",
@@ -252,7 +255,10 @@ describe("Pillar 1 Lab Definitions Lifecycle", () => {
       "1.6",
       "1.7",
       "1.8",
-      "1.9"
+      "1.9",
+      "1.10",
+      "1.11",
+      "1.12"
     ]);
 
     for (const lab of PILLAR1_LABS) {

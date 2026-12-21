@@ -6,7 +6,7 @@ const SCREENSHOT_DIR =
   process.env.SCREENSHOT_DIR ?? path.resolve(process.cwd(), "test-results/screenshots");
 
 const ALL_SLUGS: string[] = [
-  // Foundations (0.1 - 0.9)
+  // Foundations (0.1 - 0.12)
   "conservation-projection",
   "flow-matching-vs-mse",
   "adjoints-and-conformal",
@@ -16,7 +16,10 @@ const ALL_SLUGS: string[] = [
   "pid-lqr-mpc-mppi",
   "bc-dagger-recap-grpo",
   "gpu-roofline-kernels-aoti",
-  // Pillar 1 (1.1 - 1.9)
+  "pinns-vs-diffphys-solver-in-loop",
+  "scale-invariant-half-inverse-gradients",
+  "diffphys-control-vs-ppo-rl",
+  // Pillar 1 (1.1 - 1.12)
   "compressible-mach-yplus",
   "neural-operators-mesh",
   "generative-turbulence-pbfm",
@@ -26,12 +29,16 @@ const ALL_SLUGS: string[] = [
   "upwinding-shocks-flux-limiters",
   "turbulence-hierarchy-nut-loss",
   "frontier-3d-operators-erwin-abupt",
-  // Pillar 2 (2.1 - 2.5)
+  "lagrangian-particles-cconv-dfsph",
+  "autoregressive-stability-acdm-metrics",
+  "diffusion-graph-nets-bifurcation-w2",
+  // Pillar 2 (2.1 - 2.6)
   "brep-nurbs-winding",
   "adversarial-jacobians-trmm",
   "agentic-cad-grpo",
   "sdf-eikonal-levelset-simp",
   "pareto-bayesian-opt-operators",
+  "probabilistic-inverse-flows-smdp",
   // Pillar 3 (3.1 - 3.6)
   "elastoplasticity-contact",
   "contact-gradient-wall",
@@ -146,8 +153,8 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
 
-    await expect(page.getByRole("button", { name: "All 44 Labs" })).toBeVisible();
-    await expect(page.locator(".pe-progress-pill")).toContainText("0/44 mastered");
+    await expect(page.getByRole("button", { name: "All 51 Labs" })).toBeVisible();
+    await expect(page.locator(".pe-progress-pill")).toContainText("0/51 mastered");
     await expect(page.locator(".pe-pillar-node")).toHaveCount(6);
     await expect(page.locator(".pe-pillar-node.dimmed")).toHaveCount(0);
 
@@ -167,7 +174,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await expect(filteredSection).toBeVisible();
     const roboticsCount = await filteredSection.locator(".pe-lab-card").count();
     expect(roboticsCount).toBeGreaterThan(0);
-    expect(roboticsCount).toBeLessThan(44);
+    expect(roboticsCount).toBeLessThan(51);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "00_overview_filter_robotics.png")
@@ -180,7 +187,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await expect(page.locator(".pe-pillar-node.dimmed")).toHaveCount(0);
     const mlCount = await filteredSection.locator(".pe-lab-card").count();
     expect(mlCount).toBeGreaterThan(0);
-    expect(mlCount).toBeLessThan(44);
+    expect(mlCount).toBeLessThan(51);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "00_overview_filter_ml.png")
@@ -193,11 +200,11 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await expect(page.locator(".pe-pillar-node.dimmed")).toHaveCount(0);
       const cnt = await filteredSection.locator(".pe-lab-card").count();
       expect(cnt, `Tag ${tagLabel} count`).toBeGreaterThan(0);
-      expect(cnt, `Tag ${tagLabel} count < 44`).toBeLessThan(44);
+      expect(cnt, `Tag ${tagLabel} count < 51`).toBeLessThan(51);
     }
 
-    // Restore All 44 Labs
-    await page.getByRole("button", { name: "All 44 Labs" }).click();
+    // Restore All 51 Labs
+    await page.getByRole("button", { name: "All 51 Labs" }).click();
     await expect(page.locator(".pe-pillar-node")).toHaveCount(6);
     await expect(filteredSection).toHaveCount(0);
 
@@ -215,9 +222,12 @@ test.describe("Physical AI Studying Gym E2E", () => {
       "1.6",
       "1.7",
       "1.8",
+      "1.10",
       "1.2",
       "1.9",
-      "1.3"
+      "1.3",
+      "1.12",
+      "1.11"
     ]);
     await expect(tray.locator(".pe-lab-card").first().locator(".pe-start-here-chip")).toContainText("Start Here");
 
@@ -225,18 +235,18 @@ test.describe("Physical AI Studying Gym E2E", () => {
       path: path.join(SCREENSHOT_DIR, "00_overview_pillar1_tracks.png")
     });
 
-    // Switch to Grid view: assert 44 cards & search filtering
+    // Switch to Grid view: assert 51 cards & search filtering
     await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Grid" }).click();
     const gridCards = page.locator(".pe-grid-view .pe-lab-card");
-    await expect(gridCards).toHaveCount(44);
+    await expect(gridCards).toHaveCount(51);
 
     const searchInput = page.getByRole("searchbox", { name: "Search labs" });
     await searchInput.fill("Turbulence");
     const turbCount = await gridCards.count();
     expect(turbCount).toBeGreaterThan(0);
-    expect(turbCount).toBeLessThan(44);
+    expect(turbCount).toBeLessThan(51);
     await searchInput.fill("");
-    await expect(gridCards).toHaveCount(44);
+    await expect(gridCards).toHaveCount(51);
 
     expect(errors, `Overview errors: ${errors.join(" | ")}`).toEqual([]);
   });
@@ -452,12 +462,12 @@ test.describe("Physical AI Studying Gym E2E", () => {
     expect(errors, `Brilliant Flow E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });
 
-  test("All 44 Labs Regression Sweep: full-bleed canvas, intros, no dropdown/transport, zero errors", async ({
+  test("All 51 Labs Regression Sweep: full-bleed canvas, intros, no dropdown/transport, zero errors", async ({
     page
   }) => {
     test.setTimeout(300_000);
     const errors = attachErrorCollector(page);
-    expect(ALL_SLUGS).toHaveLength(44);
+    expect(ALL_SLUGS).toHaveLength(51);
 
     for (let i = 0; i < ALL_SLUGS.length; i++) {
       const slug = ALL_SLUGS[i];
@@ -524,7 +534,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await expect(page.locator(".katex-error")).toHaveCount(0);
     }
 
-    expect(errors, `All 44 Labs E2E errors: ${errors.join(" | ")}`).toEqual([]);
+    expect(errors, `All 51 Labs E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });
 
   test("Responsive Mobile & Tablet Viewports: Overview, Guided HUD, Touch Pinch-Zoom, Sandbox 3-Snap Sheet & Short Landscape", async ({
@@ -809,6 +819,41 @@ test.describe("Physical AI Studying Gym E2E", () => {
     });
     expect(overlap, "1024x768 tablet prompt card and HUD must not overlap").toBe(false);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "tablet_1024_lab01_guided.png") });
+
+    // 8. iPhone 14 (390x844) New PBDL Labs (0.10 & 1.12) zero overflow & non-overlapping HUD
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [slug, shotName] of [
+      ["pinns-vs-diffphys-solver-in-loop", "mobile_390_lab010_guided.png"],
+      ["diffusion-graph-nets-bifurcation-w2", "mobile_390_lab112_guided.png"]
+    ] as const) {
+      await page.goto(`/#lab=${slug}`);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(320);
+      await advancePastIntros(page);
+      await page.waitForTimeout(280);
+      const mob = await page.evaluate(() => {
+        const r = (sel: string) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { top: b.top, bottom: b.bottom };
+        };
+        return {
+          overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          prompt: r(".pe-prompt-card"),
+          hud: r(".pe-hud-corner"),
+          dock: r(".pe-action-dock")
+        };
+      });
+      expect(mob.overflowX, `390x844 ${slug} horizontal overflow`).toBeLessThanOrEqual(2);
+      expect(mob.prompt, `390x844 ${slug} prompt visible`).not.toBeNull();
+      expect(mob.hud, `390x844 ${slug} hud visible`).not.toBeNull();
+      expect(mob.dock, `390x844 ${slug} dock visible`).not.toBeNull();
+      expect(mob.prompt!.bottom, `390x844 ${slug} prompt above hud`).toBeLessThanOrEqual(mob.hud!.top + 3);
+      expect(mob.hud!.bottom, `390x844 ${slug} hud above dock`).toBeLessThanOrEqual(mob.dock!.top + 2);
+      await expect(page.locator(".katex-error"), `390x844 ${slug} zero katex error`).toHaveCount(0);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, shotName) });
+    }
 
     expect(errors, `Responsive E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });

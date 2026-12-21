@@ -72,6 +72,20 @@ import {
   DEFAULT_TWO_LINK_PARAMS
 } from "../../src/sim/manipulatorTactile";
 import { computeSqnrDb, quantizeAffineInt8 } from "../../src/sim/policyLineageEdge";
+import {
+  backpropBurgersControl,
+  computeHigStep,
+  computeSvd
+} from "../../src/sim/pbdlFoundations";
+import {
+  cconvCubicWindow,
+  computeCconvForces,
+  DEFAULT_REALNVP_LAYERS,
+  forwardRealNvp,
+  inverseRealNvp,
+  mapBallToCube2D,
+  wasserstein2_1d
+} from "../../src/sim/pbdlCfdGen";
 
 const observedErrors: { check: string; maxAbsErr: number; unit: string }[] = [];
 
@@ -682,6 +696,89 @@ describe("Python Reference Conformance Suite — All 6 Pillars", () => {
       );
       recordErr("numpy_affine_int8_sqnr", err);
       expect(err).toBeLessThan(1e-6);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // 10. NumPy / SciPy PBDL Extensions (0.10 - 0.12, 1.10 - 1.12, 2.6)
+  // -------------------------------------------------------------------------
+  describe("10. NumPy / SciPy PBDL Extensions", () => {
+    it("matches 1D Burgers forward rollout & 12-step reverse-mode adjoint vs NumPy FD (< 1e-12 / < 1e-7)", () => {
+      const b = refs.pbdl.burgers_adjoint;
+      const res = backpropBurgersControl(
+        b.u0,
+        b.actions,
+        b.u_target,
+        b.nu,
+        b.dt,
+        b.effort_weight,
+        b.lf_alpha,
+        b.conv_scale
+      );
+      const fwdErr = Math.max(
+        maxAbsDiff(res.traj[b.t_steps], b.u_final),
+        Math.abs(res.loss - b.loss)
+      );
+      let adjErr = 0;
+      b.probes.forEach(([t, i]: number[], idx: number) => {
+        adjErr = Math.max(adjErr, Math.abs(res.gradActions[t][i] - b.fd_grads[idx]));
+      });
+      recordErr("pbdl_burgers_fwd", fwdErr);
+      recordErr("pbdl_burgers_adjoint_fd", adjErr);
+      expect(fwdErr).toBeLessThan(1e-12);
+      expect(adjErr).toBeLessThan(1e-7);
+    });
+
+    it("matches scipy.linalg.svd & Half-Inverse Gradient truncation vs clamping (< 1e-11)", () => {
+      const h = refs.pbdl.hig_svd;
+      const svd = computeSvd(h.J);
+      const trunc = computeHigStep(h.J, h.dy, h.tau, "hig_truncate");
+      const clamp = computeHigStep(h.J, h.dy, h.tau, "hig_clamp");
+      const err = Math.max(
+        maxAbsDiff(svd.S, h.singular_values),
+        maxAbsDiff(trunc.dx, h.dx_trunc),
+        maxAbsDiff(clamp.dx, h.dx_clamp)
+      );
+      recordErr("pbdl_scipy_hig_svd", err);
+      expect(err).toBeLessThan(1e-11);
+    });
+
+    it("matches CConv cubic window, odd disk-to-square map & zero net momentum (< 1e-12)", () => {
+      const c = refs.pbdl.cconv_momentum;
+      const rSamples = [0.0, 0.08, 0.15, 0.22].map((r) => cconvCubicWindow(r, c.radius));
+      const mapOut = c.map_probes.flatMap(([dx, dy]: number[]) => mapBallToCube2D(dx, dy, c.radius));
+      const pts = c.particles.map(([x, y]: number[]) => ({ x, y, vx: 0, vy: 0, rho: 1 }));
+      const forces = computeCconvForces(pts, c.radius, c.kernel, "antisymmetric");
+      const err = Math.max(
+        maxAbsDiff(rSamples, c.window_samples),
+        maxAbsDiff(mapOut, c.map_outputs.flat()),
+        maxAbsDiff(forces.fx, c.fx_anti),
+        maxAbsDiff(forces.fy, c.fy_anti),
+        Math.abs(forces.netMomentumErr - c.net_momentum_err)
+      );
+      recordErr("pbdl_cconv_momentum", err);
+      expect(err).toBeLessThan(1e-12);
+      expect(forces.netMomentumErr).toBeLessThan(1e-13);
+    });
+
+    it("matches 4-layer RealNVP bijection, log|det J| vs FD & 1D Wasserstein-2 (< 1e-12 / < 1e-8)", () => {
+      const r = refs.pbdl.realnvp_w2;
+      const z0 = r.z0 as [number, number];
+      const fwd = forwardRealNvp(z0, DEFAULT_REALNVP_LAYERS);
+      const inv = inverseRealNvp(fwd.x, DEFAULT_REALNVP_LAYERS);
+      const rtErr = Math.hypot(inv.z[0] - z0[0], inv.z[1] - z0[1]);
+      const ldErr = Math.abs(fwd.logAbsDetJ - r.log_abs_det_j_fd);
+      const w2Err = Math.abs(wasserstein2_1d(r.w2_samples_a, r.w2_samples_b) - r.w2_exact);
+      const exactErr = Math.max(
+        maxAbsDiff(fwd.x, r.x0),
+        Math.abs(fwd.logAbsDetJ - r.log_abs_det_j),
+        rtErr,
+        w2Err
+      );
+      recordErr("pbdl_realnvp_w2", exactErr);
+      recordErr("pbdl_realnvp_logdet_fd", ldErr);
+      expect(exactErr).toBeLessThan(1e-12);
+      expect(ldErr).toBeLessThan(1e-8);
     });
   });
 });

@@ -37,9 +37,9 @@ PYTHONPATH="$PHYSICSNEMO_SRC:$CFD_LAB_SRC:$DRIFTING_GEN_SRC" \
   conformance/.venv/bin/python conformance/generate_references.py
 ```
 
-## Parity Summary (26 / 26 Passing)
+## Parity Summary (30 / 30 Passing)
 
-All 26 checks in [`__tests__/parity.test.ts`](__tests__/parity.test.ts) pass with strict tolerances:
+All 30 checks in [`__tests__/parity.test.ts`](__tests__/parity.test.ts) pass with strict tolerances:
 
 | Pillar | Check | Python Reference | TS Target | Tolerance | Observed Max Error |
 |---|---|---|---|---:|---:|
@@ -69,3 +69,7 @@ All 26 checks in [`__tests__/parity.test.ts`](__tests__/parity.test.ts) pass wit
 | 5. Control/Edge | 2-link planar `M(q)`, `C(q,qd)qd + g(q)`, `J(q)` | DeepMind `mujoco` (`mj_fullM`, `qfrc_bias`, `mj_jacSite`) | `computeTwoLinkMatrices`, `computeTwoLinkFk` (`manipulatorTactile.ts`) | `< 1e-6` | `1.78e-15` |
 | 5. Control/Edge | Hertz contact & Cattaneo-Mindlin partial slip | Analytical contact mechanics | `computeHertzContact`, `computeCattaneoMindlin` (`manipulatorTactile.ts`) | `< 1e-9` / `< 1e-6` | `2.60e-18` / `8.73e-11` |
 | 5. Control/Edge | Affine `INT8` quantizer & `SQNR (dB)` | `NumPy` | `quantizeAffineInt8`, `computeSqnrDb` (`policyLineageEdge.ts`) | `< 1e-6` | `1.11e-16` |
+| 0. PBDL Foundations | 1D Burgers forward & 12-step reverse-mode adjoint | `NumPy` central FD | `backpropBurgersControl` (`pbdlFoundations.ts`) | `< 1e-12` / `< 1e-7` | `5.55e-17` / `5.26e-11` |
+| 0. PBDL Foundations | `8x6` SVD & `HIG` half-inverse (truncate vs clamp) | `scipy.linalg.svd` | `computeSvd`, `computeHigStep` (`pbdlFoundations.ts`) | `< 1e-11` | `9.99e-15` |
+| 1. PBDL Fluids | `CConv` cubic window, odd disk map & zero net momentum | `NumPy` | `cconvCubicWindow`, `mapBallToCube2D`, `computeCconvForces` (`pbdlCfdGen.ts`) | `< 1e-12` | `5.55e-17` |
+| 2. PBDL Inverse | 4-layer `RealNVP` bijection, `log|det J|` & `1D W_2` | `NumPy` central FD | `forwardRealNvp`, `inverseRealNvp`, `wasserstein2_1d` (`pbdlCfdGen.ts`) | `< 1e-12` / `< 1e-8` | `2.22e-16` / `9.57e-12` |

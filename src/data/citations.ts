@@ -1125,5 +1125,225 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:2505.13447",
     url: "https://arxiv.org/abs/2505.13447",
     kind: "frontier"
+  },
+  thuerey2021pbdl: {
+    key: "thuerey2021pbdl",
+    title: "Physics-based Deep Learning (v0.3, the GenAI Edition)",
+    authors: "N. Thuerey, B. Holzschuh, P. Holl, G. Kohl, M. Lino, Q. Liu, P. Schnell, F. Trost",
+    year: 2021,
+    venue: "Online Textbook (TUM PBS)",
+    idLabel: "physicsbaseddeeplearning.org",
+    url: "https://physicsbaseddeeplearning.org",
+    kind: "textbook"
+  },
+  raissi2019pinn: {
+    key: "raissi2019pinn",
+    title: "Physics-informed neural networks: A deep learning framework for solving forward and inverse problems involving nonlinear PDEs",
+    authors: "M. Raissi, P. Perdikaris, G. E. Karniadakis",
+    year: 2019,
+    venue: "Journal of Computational Physics 378",
+    idLabel: "DOI:10.1016/j.jcp.2018.10.045",
+    url: "https://doi.org/10.1016/j.jcp.2018.10.045",
+    kind: "foundational"
+  },
+  tompson2017: {
+    key: "tompson2017",
+    title: "Accelerating Eulerian Fluid Simulation With Convolutional Networks",
+    authors: "J. Tompson, K. Schlachter, P. Sprechmann, K. Perlin",
+    year: 2017,
+    venue: "ICML (PMLR 70)",
+    idLabel: "arXiv:1607.03597",
+    url: "https://arxiv.org/abs/1607.03597",
+    kind: "foundational"
+  },
+  um2020sol: {
+    key: "um2020sol",
+    title: "Solver-in-the-Loop: Learning from Differentiable Physics to Interact with Iterative PDE-Solvers",
+    authors: "K. Um, R. Brand, Y. R. Fei, P. Holl, N. Thuerey",
+    year: 2020,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2007.00016",
+    url: "https://arxiv.org/abs/2007.00016",
+    kind: "foundational"
+  },
+  holl2024phiflow: {
+    key: "holl2024phiflow",
+    title: "PhiFlow: Differentiable Simulations for PyTorch, TensorFlow and Jax",
+    authors: "P. Holl, N. Thuerey",
+    year: 2024,
+    venue: "ICML",
+    idLabel: "arXiv:2405.13426",
+    url: "https://arxiv.org/abs/2405.13426",
+    kind: "frontier"
+  },
+  holl2021pg: {
+    key: "holl2021pg",
+    title: "Scale-Invariant Physics for Deep Learning",
+    authors: "P. Holl, V. Koltun, N. Thuerey",
+    year: 2021,
+    venue: "NeurIPS 35",
+    idLabel: "arXiv:2106.03651",
+    url: "https://arxiv.org/abs/2106.03651",
+    kind: "foundational"
+  },
+  schnell2022hig: {
+    key: "schnell2022hig",
+    title: "Half-Inverse Gradients for Physical Deep Learning",
+    authors: "P. Schnell, P. Holl, N. Thuerey",
+    year: 2022,
+    venue: "ICLR",
+    idLabel: "OpenReview",
+    url: "https://openreview.net/forum?id=57y-aP9L1A",
+    kind: "foundational"
+  },
+  schnell2024sbptt: {
+    key: "schnell2024sbptt",
+    title: "Stabilizing Backpropagation Through Time to Learn Complex Physics",
+    authors: "P. Schnell, N. Thuerey",
+    year: 2024,
+    venue: "ICLR",
+    idLabel: "arXiv:2402.07853",
+    url: "https://arxiv.org/abs/2402.07853",
+    kind: "frontier"
+  },
+  holl2019pdecontrol: {
+    key: "holl2019pdecontrol",
+    title: "Learning to Control PDEs with Differentiable Physics",
+    authors: "P. Holl, V. Koltun, N. Thuerey",
+    year: 2020,
+    venue: "ICLR",
+    idLabel: "arXiv:2001.07457",
+    url: "https://arxiv.org/abs/2001.07457",
+    kind: "foundational"
+  },
+  schulman2017ppo: {
+    key: "schulman2017ppo",
+    title: "Proximal Policy Optimization Algorithms",
+    authors: "J. Schulman, F. Wolski, P. Dhariwal, A. Radford, O. Klimov",
+    year: 2017,
+    venue: "arXiv",
+    idLabel: "arXiv:1707.06347",
+    url: "https://arxiv.org/abs/1707.06347",
+    kind: "foundational"
+  },
+  ummenhofer2020cconv: {
+    key: "ummenhofer2020cconv",
+    title: "Lagrangian Fluid Simulation with Continuous Convolutions",
+    authors: "B. Ummenhofer, L. Prantl, N. Thuerey, V. Koltun",
+    year: 2020,
+    venue: "ICLR",
+    idLabel: "DeepLagrangianFluids",
+    url: "https://openreview.net/forum?id=B1lDoJSYDH",
+    kind: "foundational"
+  },
+  prantl2022momentum: {
+    key: "prantl2022momentum",
+    title: "Guaranteed Conservation of Momentum for Learning Particle-Based Fluid Dynamics",
+    authors: "L. Prantl, B. Ummenhofer, V. Koltun, N. Thuerey",
+    year: 2022,
+    venue: "NeurIPS 35",
+    idLabel: "arXiv:2210.06036",
+    url: "https://arxiv.org/abs/2210.06036",
+    kind: "foundational"
+  },
+  bender2015dfsph: {
+    key: "bender2015dfsph",
+    title: "Divergence-Free Smoothed Particle Hydrodynamics",
+    authors: "J. Bender, D. Koschier",
+    year: 2015,
+    venue: "ACM SIGGRAPH / Eurographics SCA",
+    idLabel: "DOI:10.1145/2786784.2786796",
+    url: "https://doi.org/10.1145/2786784.2786796",
+    kind: "textbook"
+  },
+  kohl2023acdm: {
+    key: "kohl2023acdm",
+    title: "Benchmarking Autoregressive Conditional Diffusion Models for Turbulent Flow Simulation",
+    authors: "G. Kohl, L.-W. Chen, N. Thuerey",
+    year: 2023,
+    venue: "arXiv",
+    idLabel: "arXiv:2309.01745",
+    url: "https://arxiv.org/abs/2309.01745",
+    kind: "frontier"
+  },
+  kohl2020lsim: {
+    key: "kohl2020lsim",
+    title: "Learning Similarity Metrics for Numerical Simulations",
+    authors: "G. Kohl, K. Um, N. Thuerey",
+    year: 2020,
+    venue: "ICML",
+    idLabel: "arXiv:2006.10035",
+    url: "https://arxiv.org/abs/2006.10035",
+    kind: "foundational"
+  },
+  xie2018tempogan: {
+    key: "xie2018tempogan",
+    title: "tempoGAN: A Temporally Coherent, Volumetric GAN for Super-resolution Fluid Flow",
+    authors: "Y. Xie, E. Franz, M. Chu, N. Thuerey",
+    year: 2018,
+    venue: "ACM Transactions on Graphics 37(4)",
+    idLabel: "arXiv:1801.09710",
+    url: "https://arxiv.org/abs/1801.09710",
+    kind: "foundational"
+  },
+  wiewel2019lss: {
+    key: "wiewel2019lss",
+    title: "Latent-space Physics: Towards Learning the Temporal Evolution of Fluid Flow",
+    authors: "S. Wiewel, M. Becher, N. Thuerey",
+    year: 2019,
+    venue: "Computer Graphics Forum 38(2)",
+    idLabel: "arXiv:1802.10123",
+    url: "https://arxiv.org/abs/1802.10123",
+    kind: "foundational"
+  },
+  list2025unrolled: {
+    key: "list2025unrolled",
+    title: "Differentiability in unrolled training of neural physics simulators on transient dynamics",
+    authors: "B. List, L.-W. Chen, K. Bali, N. Thuerey",
+    year: 2025,
+    venue: "CMAME 433",
+    idLabel: "DOI:10.1016/j.cma.2024.117441",
+    url: "https://doi.org/10.1016/j.cma.2024.117441",
+    kind: "frontier"
+  },
+  lino2025dgn: {
+    key: "lino2025dgn",
+    title: "Learning Distributions of Complex Fluid Simulations with Diffusion Graph Networks",
+    authors: "M. Lino, T. Pfaff, N. Thuerey",
+    year: 2025,
+    venue: "ICLR",
+    idLabel: "arXiv:2502.07592",
+    url: "https://arxiv.org/abs/2502.07592",
+    kind: "frontier"
+  },
+  dinh2017realnvp: {
+    key: "dinh2017realnvp",
+    title: "Density Estimation using Real NVP",
+    authors: "L. Dinh, J. Sohl-Dickstein, S. Bengio",
+    year: 2017,
+    venue: "ICLR",
+    idLabel: "arXiv:1605.08803",
+    url: "https://arxiv.org/abs/1605.08803",
+    kind: "foundational"
+  },
+  gal2016mcdropout: {
+    key: "gal2016mcdropout",
+    title: "Dropout as a Bayesian Approximation: Representing Model Uncertainty in Deep Learning",
+    authors: "Y. Gal, Z. Ghahramani",
+    year: 2016,
+    venue: "ICML",
+    idLabel: "arXiv:1506.02142",
+    url: "https://arxiv.org/abs/1506.02142",
+    kind: "foundational"
+  },
+  holzschuh2023smdp: {
+    key: "holzschuh2023smdp",
+    title: "Solving Inverse Physics Problems with Score Matching",
+    authors: "B. Holzschuh, S. Vegetti, N. Thuerey",
+    year: 2023,
+    venue: "NeurIPS 36",
+    idLabel: "arXiv:2301.10250",
+    url: "https://arxiv.org/abs/2301.10250",
+    kind: "foundational"
   }
 };

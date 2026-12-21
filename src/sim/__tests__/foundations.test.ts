@@ -173,7 +173,7 @@ describe("Section 0 Foundations — Adjoint Gradients & Weighted Conformal (Lab 
 
 describe("Section 0 Labs — KaTeX LaTeX & Citation Integrity", () => {
   it("compiles all inline/display LaTeX with throwOnError: true and uses only allowed cite keys", () => {
-    expect(FOUNDATIONS_LABS).toHaveLength(9);
+    expect(FOUNDATIONS_LABS).toHaveLength(12);
 
     for (const lab of FOUNDATIONS_LABS) {
       for (const k of lab.landmarkPapers) {

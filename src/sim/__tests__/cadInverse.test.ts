@@ -297,14 +297,15 @@ describe("Lab 2.3 — Agentic B-Rep CAD & Physics-Verified GRPO", () => {
 });
 
 describe("PILLAR2_LABS bundle smoke test", () => {
-  it("exports all 5 Pillar 2 labs with valid initSim, getHud, getHandles, and stepSim", () => {
-    expect(PILLAR2_LABS).toHaveLength(5);
+  it("exports all 6 Pillar 2 labs with valid initSim, getHud, getHandles, and stepSim", () => {
+    expect(PILLAR2_LABS).toHaveLength(6);
     expect(PILLAR2_LABS.map((l) => l.slug)).toEqual([
       "brep-nurbs-winding",
       "adversarial-jacobians-trmm",
       "agentic-cad-grpo",
       "sdf-eikonal-levelset-simp",
-      "pareto-bayesian-opt-operators"
+      "pareto-bayesian-opt-operators",
+      "probabilistic-inverse-flows-smdp"
     ]);
     const safe: SafeRect = {
       x: 368,
