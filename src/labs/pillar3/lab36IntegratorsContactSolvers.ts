@@ -1,11 +1,12 @@
 import React from "react";
 import {
   clamp,
-  drawBadge,
+  computeResponsiveTwoPanels,
   drawDashedLeader,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -43,19 +44,18 @@ const WAVE_OMEGA_MAX =
 const WAVE_DT_CRIT = 2 / WAVE_OMEGA_MAX;
 
 function getLab36Geometry(safe: SafeRect, showRight = true) {
-  const pad = 16;
-  const ax = safe.x + pad;
-  const ay = safe.y + pad;
-  const aw = Math.max(260, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
-  const twoCol = showRight && aw >= 540;
-  const leftW = showRight ? (twoCol ? Math.round(aw * 0.54) : aw) : aw;
-  const rightX = twoCol ? ax + leftW + 12 : ax;
-  const rightW = twoCol ? aw - leftW - 12 : aw;
-  const topH = showRight ? (twoCol ? ah : Math.round(ah * 0.5)) : ah;
-  const botY = twoCol ? ay : ay + topH + 10;
-  const botH = twoCol ? ah : ah - topH - 10;
-  return { ax, ay, aw, ah, twoCol, leftW, rightX, rightW, topH, botY, botH };
+  const layout = computeResponsiveTwoPanels(safe, true, showRight, {
+    pad: 14,
+    gap: 10,
+    leftFrac: 0.54,
+    topFrac: 0.5,
+    minSideBySideW: 540
+  });
+  return {
+    left: layout.left,
+    right: layout.right,
+    stacked: layout.stacked
+  };
 }
 
 function evalWave(params: LabParams) {
@@ -225,12 +225,12 @@ const Lab36Inspector: React.FC<LabInspectorProps<Lab36Sim>> = ({ params }) => {
             fill: PALETTE.ink,
             fontFamily: "ui-monospace, monospace"
           },
-          `Joint Drift ||g(q)|| at Step ${stepIdx} (dt=${Number(params.linkageDtMs ?? 16)}ms)`
+          `Joint Drift ‖g(q)‖ at Step ${stepIdx} (Δt=${Number(params.linkageDtMs ?? 16)}ms)`
         ),
         ...[
           { name: "Uncorrected Vel", val: uSnap.maxDrift * 1000, col: PALETTE.red, y: 34 },
           { name: "Baumgarte Stab", val: bSnap.maxDrift * 1000, col: PALETTE.purple, y: 66 },
-          { name: "P-ADMM (Kamino)", val: pSnap.maxDrift * 1000, col: PALETTE.green, y: 98 }
+          { name: "P-ADMM", val: pSnap.maxDrift * 1000, col: PALETTE.green, y: 98 }
         ].map((row) =>
           h(
             React.Fragment,
@@ -263,7 +263,7 @@ const Lab36Inspector: React.FC<LabInspectorProps<Lab36Sim>> = ({ params }) => {
     );
   }
 
-  // Mode A: Wave chain energy inspector
+  // Wave chain energy inspector
   const wave = evalWave(params);
   const stepIdx = clamp(Math.round(Number(params.stepCursor ?? 48)), 0, 80);
   const e0 = wave.newmark.initialEnergy;
@@ -299,7 +299,7 @@ const Lab36Inspector: React.FC<LabInspectorProps<Lab36Sim>> = ({ params }) => {
           fill: PALETTE.ink,
           fontFamily: "ui-monospace, monospace"
         },
-        `Energy Ratio E(step ${stepIdx}) / E_0 · CFL=${wave.cflRatio.toFixed(2)}x`
+        `Energy Ratio E(step ${stepIdx}) / E₀ · CFL=${wave.cflRatio.toFixed(2)}x`
       ),
       ...[
         {
@@ -362,11 +362,11 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
   title: "Time Integrators, Linkage & Contact Solvers",
   shortTitle: "Integrators & Contact Solvers",
   subtitle:
-    "Explicit CFL limits vs Backward Euler damping & Newmark-beta conservation, 4-bar P-ADMM projection, and Penalty/PGS/XPBD/MuJoCo/IPC contact.",
+    "Explicit CFL limits vs Backward Euler damping & Newmark-β conservation, 4-bar P-ADMM projection, and Penalty/PGS/XPBD/MuJoCo/IPC contact.",
   tags: ["Physics Theory", "Robotics", "2026 Frontier"],
   previewKind: "newmark",
   controlsSummary:
-    "Scrub step cursor and CFL dt ratio in Wave mode; dt in 4-Bar Linkage; top mass & iterations in Contact Tower.",
+    "Scrub step cursor and CFL Δt ratio in Wave mode; Δt in 4-Bar Linkage; top mass & iterations in Contact Tower.",
   landmarkPapers: ["macklin2016xpbd", "li2020ipc", "acary2008", "hughes2000fem", "deformer2026"],
   hasTransport: true,
   introPages: [
@@ -374,7 +374,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       id: "intro-1-hook",
       kicker: "Numerical Mechanics",
       title: "How Timestepping Choices Decide If Vibrations Hold or Explode",
-      body: "On screen, three stacked 10-mass spring chains carry the exact same elastic pulse using three timestepping algorithms. Real lossless springs keep 100% energy, real 4-bar pins stay locked, and real blocks never overlap. Because solvers slice time into discrete steps `Δt`, explicit CFL explosions, Backward Euler energy drain, pin tearing, and negative-gap sag are **purely numerical solver artifacts**.",
+      body: "Real lossless springs conserve 100% mechanical energy, real 4-bar linkage pins never tear apart, and real stacked blocks never overlap. On screen, three stacked 10-mass spring chains carry the exact same longitudinal pulse (vertical bow amplifies the horizontal wave visually) under three discrete stepping rules. Because computers slice time into finite steps `Δt`, CFL explosions, artificial damping, pin tearing, and negative-gap sag are **purely numerical solver artifacts**.",
       callout: "Compare three time integrators carrying the exact same elastic pulse: stability alone does not guarantee energy accuracy.",
       presetPatch: {
         mode: "wave",
@@ -386,16 +386,36 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       },
       visibleLayers: ["waveChain"],
       focusHandles: [],
-      hudIndices: [0, 3],
+      hudIndices: [0, 1],
       autoPlay: true,
       camera: { scale: 1.1, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-2-damping-guide",
+      id: "intro-2-wave-rules",
+      kicker: "Explicit vs Implicit",
+      title: "Highest Frequency ω_max, Checkerboard Modes, and Stepping Rules",
+      body: "A 10-mass chain's fastest natural vibration frequency `ω_max` is the **checkerboard eigenmode** (`+ − + −`, neighboring masses bouncing strictly opposite), setting critical step `Δt_CFL = 2 / ω_max` (analogous to Lab 3.1's `Δx / c_wave`). **Forward Euler** blows up even on tiny steps for pure springs; **Central Difference** updates accelerations explicitly (`≤ 2 / ω_max`); **Backward Euler** solves velocities implicitly at step end; **Newmark-β (`β = 1/4, γ = 1/2`)** averages start and end accelerations symmetrically.",
+      callout: "Stepping Central Difference past Δt > 2 / ω_max sends the alternating checkerboard mode into exponential blow-up.",
+      presetPatch: {
+        mode: "wave",
+        cflFactor: 1.1,
+        stepCursor: 36,
+        linkageDtMs: 16,
+        solverIters: 6,
+        topMassRatio: 6
+      },
+      visibleLayers: ["waveChain"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.05, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-3-spectral-energy",
       kicker: "Energy Conservation",
-      title: "Backward Euler Dissipation vs Newmark-beta Conservation",
-      body: "Open the Total Mechanical Energy plot underneath the chains. Track per-step amplification **`|ζ|`** (`> 1` explodes, `< 1` drains energy, `= 1` conserves). Implicit Backward Euler never blows up, yet its backward slope has `|ζ| < 1` (numerical molasses draining `E/E_0`). Newmark-beta (`β = 1/4, γ = 1/2`, the symmetric trapezoidal rule) keeps `|ζ| = 1` identically, holding energy flat at 100%.",
-      callout: "Flat green Newmark-beta preserves real vibrations; decaying blue Backward Euler adds artificial damping.",
+      title: "Spectral Amplification |ζ|, A-Stability, and Symplectic Balance",
+      body: "Open the `E(t)/E₀` energy plot on the right. Every linear stepper multiplies wave amplitude each tick by **amplification factor `|ζ|`** (`> 1` explodes, `< 1` drains energy, `= 1` conserves energy). **A-stable** means stable for any `Δt > 0`: Backward Euler is A-stable yet has `|ζ| < 1` (draining `E/E₀` like numerical molasses). **Symplectic** integrators preserve phase-space area so energy stays bounded long-term; **Newmark-β (`1/4, 1/2`)** holds `|ζ| = 1` identically at 100%.",
+      callout: "Flat green Newmark-β preserves real vibrations; decaying blue Backward Euler adds artificial numerical damping.",
       presetPatch: {
         mode: "wave",
         cflFactor: 0.75,
@@ -411,10 +431,10 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-3-linkage-guide",
+      id: "intro-4-linkage",
       kicker: "Closed Mechanisms",
-      title: "Keeping 4-Bar Linkages From Tearing Off Curved Manifolds",
-      body: "In a rigid 4-bar linkage, pins must stay on circles defined by `g(q) = 0`. Velocity-only steps keep motion tangent (`J v = 0`), drifting straight off the arc and tearing pins apart (red dashed chain). **Baumgarte** (purple) adds spring-damper PD feedback pulling drifted pins back. **P-ADMM** (Proximal Alternating Direction Method of Multipliers, green) iterates positions and forces directly onto `g(q) = 0`.",
+      title: "4-Bar Linkages, Joint Manifolds g(q) = 0, and P-ADMM",
+      body: "In a rigid 4-bar linkage (ground `A-D`, crank, coupler, and rocker), generalized coordinates `q` must stay on circular pin constraints `g(q) = 0` with Jacobian `J = ∂g/∂q`. Stepping along straight velocity tangents (`J v = 0`) drifts outward and tears pins apart (red dashed chain). **Baumgarte** (purple) adds spring-damper **PD** (Proportional-Derivative) feedback. **Primal-dual `P-ADMM`** (used in solvers like `Kamino`, green) updates positions `q` and forces `λ` together right onto `g(q) = 0`.",
       callout: "Green P-ADMM locks tightly onto the exact circular joint path even under large 24 ms timesteps.",
       presetPatch: {
         mode: "linkage",
@@ -431,11 +451,11 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-contact-guide",
+      id: "intro-5-contact-iterative",
       kicker: "Multi-Body Contact",
-      title: "Five Contact Solvers Under an 8:1 Mass Stack",
-      body: "Stacking an 8 kg block atop 1 kg blocks stresses five contact solvers. Penalty springs sag below zero gap; **PGS** (Projected Gauss-Seidel sweeping contacts one by one) converges slowly; **XPBD** (Extended Position-Based Dynamics) softens constraints via compliance `α`; MuJoCo uses smooth convex optimization. **IPC** adds a **`C²` log-barrier** (smooth wall shooting to infinity at zero gap) plus **CCD** (continuous collision detection) so `d_min > 0`.",
-      callout: "On the gap chart, bars left of zero mean overlap; green IPC guarantees strict non-penetration.",
+      title: "Penalty, PGS, XPBD Compliance α̃ = 1/(k Δt²), and MuJoCo",
+      body: "Stacking an `8 kg` block atop `1 kg` blocks stresses five contact solvers. **Penalty** springs `F = k · max(0, -d)` sag into negative overlap; **PGS** (Projected Gauss-Seidel) sweeps contacts one by one, converging painfully slowly under an `8:1` mass ratio. Classic **PBD** stiffness depends on `Δt` and iteration count; **XPBD** fixes this with inverse stiffness compliance **`α̃ = 1 / (k Δt²)`**, decoupling physical stiffness `k` from timestep size! **MuJoCo** solves a regularized convex dual over Delassus inverse-mass matrix `W + R`.",
+      callout: "XPBD scales compliance by 1/(k Δt²) so spring stiffness stays consistent across timesteps and iteration budgets.",
       presetPatch: {
         mode: "contact",
         cflFactor: 0.75,
@@ -446,9 +466,29 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       },
       visibleLayers: ["tower", "gapChart"],
       focusHandles: [],
-      hudIndices: [0, 4],
+      hudIndices: [0, 2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-6-ipc",
+      kicker: "Strict Non-Penetration",
+      title: "IPC Log-Barrier Cutoff d̂ and Continuous Collision Detection",
+      body: "When heavy blocks slam down in few iterations, soft duals still allow slight overlap (`d < 0`). **Incremental Potential Contact (`IPC`)** activates a smooth `C²` **log-barrier** `b(d) = -(d - d̂)² ln(d / d̂)` whenever gap `d` drops inside activation distance **`d̂`** (`d̂ = 16 mm` here), shooting toward infinity as `d → 0`. Paired with **Continuous Collision Detection (`CCD`)** line search (verifying `d(t) > 0` continuously throughout every Newton step), `IPC` guarantees `d_min > 0`.",
+      callout: "On the gap chart, bars left of 0 mm mean overlap; green IPC guarantees strictly positive clearance d > 0.",
+      presetPatch: {
+        mode: "contact",
+        cflFactor: 0.75,
+        stepCursor: 48,
+        linkageDtMs: 16,
+        solverIters: 6,
+        topMassRatio: 9
+      },
+      visibleLayers: ["tower", "gapChart"],
+      focusHandles: [],
+      hudIndices: [0, 4],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.68, ny: 0.5 }
     }
   ],
   defaultParams: {
@@ -465,15 +505,15 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       key: "mode",
       label: "Solver Benchmark Mode",
       options: [
-        { value: "wave", label: "A: 10-Mass Wave" },
-        { value: "linkage", label: "B: 4-Bar Linkage" },
-        { value: "contact", label: "C: Contact Tower" }
+        { value: "wave", label: "10-Mass Wave" },
+        { value: "linkage", label: "4-Bar Linkage" },
+        { value: "contact", label: "Contact Tower" }
       ]
     },
     {
       kind: "slider",
       key: "cflFactor",
-      label: "Wave Step dt / (2/w_max)",
+      label: "Wave Step Δt / (2/ω_max)",
       min: 0.3,
       max: 1.35,
       step: 0.05,
@@ -493,7 +533,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       kind: "slider",
       key: "linkageDtMs",
-      label: "Linkage Step dt",
+      label: "Linkage Step Δt",
       min: 4,
       max: 32,
       step: 2,
@@ -524,7 +564,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "wave-cfl-safe",
       label: "Wave Chain CFL Safe (0.75x)",
-      description: "Newmark-beta (1/4, 1/2) preserves exact energy while Backward Euler damps high frequencies.",
+      description: "Newmark-β (1/4, 1/2) preserves exact energy while Backward Euler damps high frequencies.",
       params: {
         mode: "wave",
         cflFactor: 0.75,
@@ -537,7 +577,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "wave-cfl-blowup",
       label: "Central Diff CFL Blow-Up (1.12x)",
-      description: "Crossing dt > 2 / omega_max causes checkerboard exponential divergence in Explicit Central Diff.",
+      description: "Crossing Δt > 2 / ω_max causes checkerboard exponential divergence in Explicit Central Diff.",
       params: {
         mode: "wave",
         cflFactor: 1.12,
@@ -650,7 +690,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           tone: "green"
         },
         {
-          label: "Step dt",
+          label: "Step Δt",
           value: Number(params.linkageDtMs ?? 16).toFixed(0),
           unit: "ms",
           tone: "ink"
@@ -667,23 +707,23 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
 
     return [
       {
-        label: "dt / (2/w_max)",
+        label: "Δt / (2/ω_max)",
         value: wave.cflRatio.toFixed(2),
         unit: "x",
         tone: wave.cflRatio > 1 ? "red" : "green"
       },
       {
-        label: "Central Diff E/E0",
+        label: "Central Diff E/E₀",
         value: Number.isFinite(cdE) && cdE < 99 ? `${(cdE * 100).toFixed(1)}%` : "BLOWUP",
         tone: wave.centralDiff.diverged ? "red" : "orange"
       },
       {
-        label: "Backward Euler E/E0",
+        label: "Bwd Euler E/E₀",
         value: `${(beE * 100).toFixed(1)}%`,
         tone: "blue"
       },
       {
-        label: "Newmark-beta E/E0",
+        label: "Newmark-β E/E₀",
         value: `${(nmE * 100).toFixed(4)}%`,
         tone: "green"
       }
@@ -698,17 +738,19 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       const g = getLab36Geometry(safe, showRight);
       const topMass = Number(state.params.topMassRatio ?? 6);
       const iters = Number(state.params.solverIters ?? 6);
+      const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
       const leftInner = {
-        x: g.ax + 12,
-        y: g.ay + 36,
-        w: g.leftW - 24,
-        h: g.topH - 48
+        x: g.left.x + 12,
+        y: g.left.y + lHeaderH,
+        w: Math.max(40, g.left.w - 24),
+        h: Math.max(40, g.left.h - lHeaderH - 12)
       };
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12)
       };
       const allHandles: DragHandle[] = [
         {
@@ -722,7 +764,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       if (showRight) {
         allHandles.push({
           id: "solver_iters",
-          x: rightInner.x + 26 + ((iters - 2) / 30) * Math.max(60, rightInner.w - 52),
+          x: rightInner.x + 26 + ((iters - 2) / 30) * Math.max(48, rightInner.w - 52),
           y: rightInner.y + rightInner.h - 14,
           radius: 8.5,
           label: `iters=${iters}`
@@ -737,31 +779,32 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       const g = getLab36Geometry(safe, showRight);
       const stepIdx = clamp(Math.round(Number(state.params.stepCursor ?? 48)), 5, 80);
       const dtMs = Number(state.params.linkageDtMs ?? 16);
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12)
       };
       const px0 = rightInner.x + 42;
-      const pw = Math.max(60, rightInner.w - 58);
+      const pw = Math.max(48, rightInner.w - 58);
       const py0 = rightInner.y + 18;
-      const ph = Math.max(60, rightInner.h - 46);
+      const ph = Math.max(40, rightInner.h - 46);
       const allHandles: DragHandle[] = showRight
         ? [
             {
               id: "step_cursor",
               x: px0 + (stepIdx / 80) * pw,
-              y: py0 + ph * 0.5,
+              y: py0 + ph * 0.25,
               radius: 8.5,
               label: `step=${stepIdx}`
             },
             {
               id: "linkage_dt",
               x: px0 + clamp((dtMs - 4) / 28, 0, 1) * pw,
-              y: py0 + ph + 16,
+              y: py0 + ph + 14,
               radius: 8,
-              label: `dt=${dtMs} ms`
+              label: `Δt=${dtMs} ms`
             }
           ]
         : [];
@@ -774,27 +817,30 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     const g = getLab36Geometry(safe, showRight);
     const stepIdx = clamp(Math.round(Number(state.params.stepCursor ?? 48)), 5, 80);
     const cfl = Number(state.params.cflFactor ?? 0.75);
+    const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
     const leftInner = {
-      x: g.ax + 12,
-      y: g.ay + 36,
-      w: g.leftW - 24,
-      h: g.topH - 48
+      x: g.left.x + 12,
+      y: g.left.y + lHeaderH,
+      w: Math.max(40, g.left.w - 24),
+      h: Math.max(40, g.left.h - lHeaderH - 12)
     };
+    const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
     const rightInner = {
-      x: g.rightX + 12,
-      y: g.botY + 36,
-      w: g.rightW - 24,
-      h: g.botH - 48
+      x: g.right.x + 12,
+      y: g.right.y + rHeaderH,
+      w: Math.max(40, g.right.w - 24),
+      h: Math.max(40, g.right.h - rHeaderH - 12)
     };
     const px0 = rightInner.x + 42;
-    const pw = Math.max(60, rightInner.w - 58);
-    const py0 = rightInner.y + 18;
-    const ph = Math.max(60, rightInner.h - 46);
+    const pw = Math.max(48, rightInner.w - 58);
+    const legendReserve = rightInner.w < 360 ? 38 : 22;
+    const py0 = rightInner.y + legendReserve + 8;
+    const ph = Math.max(36, rightInner.h - legendReserve - 32);
 
     const allHandles: DragHandle[] = [
       {
         id: "cfl_factor",
-        x: leftInner.x + 28 + clamp((cfl - 0.3) / 1.05, 0, 1) * Math.max(60, leftInner.w - 56),
+        x: leftInner.x + 28 + clamp((cfl - 0.3) / 1.05, 0, 1) * Math.max(48, leftInner.w - 56),
         y: leftInner.y + leftInner.h - 14,
         radius: 8.5,
         label: `CFL=${cfl.toFixed(2)}x`
@@ -804,7 +850,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       allHandles.push({
         id: "step_cursor",
         x: px0 + (stepIdx / 80) * pw,
-        y: py0 + ph * 0.5,
+        y: py0 + ph * 0.25,
         radius: 8.5,
         label: `step=${stepIdx}`
       });
@@ -815,32 +861,33 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     const g = getLab36Geometry(ctx.safe, sim.lastShowRight);
 
     if (handleId === "cfl_factor") {
-      const leftInnerW = g.leftW - 24;
-      const x0 = g.ax + 12 + 28;
-      const w = Math.max(60, leftInnerW - 56);
+      const leftInnerW = Math.max(40, g.left.w - 24);
+      const x0 = g.left.x + 12 + 28;
+      const w = Math.max(48, leftInnerW - 56);
       const frac = clamp((ctx.x - x0) / w, 0, 1);
       ctx.params.cflFactor = Math.round((0.3 + frac * 1.05) * 20) / 20;
     } else if (handleId === "step_cursor") {
-      const rightInnerW = g.rightW - 24;
-      const px0 = g.rightX + 12 + 42;
-      const pw = Math.max(60, rightInnerW - 58);
+      const rightInnerW = Math.max(40, g.right.w - 24);
+      const px0 = g.right.x + 12 + 42;
+      const pw = Math.max(48, rightInnerW - 58);
       const frac = clamp((ctx.x - px0) / pw, 0, 1);
       ctx.params.stepCursor = clamp(Math.round(5 + frac * 75), 5, 80);
     } else if (handleId === "linkage_dt") {
-      const rightInnerW = g.rightW - 24;
-      const px0 = g.rightX + 12 + 42;
-      const pw = Math.max(60, rightInnerW - 58);
+      const rightInnerW = Math.max(40, g.right.w - 24);
+      const px0 = g.right.x + 12 + 42;
+      const pw = Math.max(48, rightInnerW - 58);
       const frac = clamp((ctx.x - px0) / pw, 0, 1);
       ctx.params.linkageDtMs = clamp(Math.round((4 + frac * 28) / 2) * 2, 4, 32);
     } else if (handleId === "top_mass") {
-      const leftInnerY = g.ay + 36;
-      const leftInnerH = g.topH - 48;
+      const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
+      const leftInnerY = g.left.y + lHeaderH;
+      const leftInnerH = Math.max(40, g.left.h - lHeaderH - 12);
       const frac = 1 - clamp((ctx.y - (leftInnerY + 32)) / (leftInnerH * 0.45), 0, 1);
       ctx.params.topMassRatio = clamp(Math.round(1 + frac * 9), 1, 10);
     } else if (handleId === "solver_iters") {
-      const rightInnerW = g.rightW - 24;
-      const x0 = g.rightX + 12 + 26;
-      const w = Math.max(60, rightInnerW - 52);
+      const rightInnerW = Math.max(40, g.right.w - 24);
+      const x0 = g.right.x + 12 + 26;
+      const w = Math.max(48, rightInnerW - 52);
       const frac = clamp((ctx.x - x0) / w, 0, 1);
       ctx.params.solverIters = clamp(Math.round((2 + frac * 30) / 2) * 2, 2, 32);
     }
@@ -855,10 +902,10 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       const tower = evalTower(state.params);
       const leftInner = drawPanelFrame(
         ctx,
-        g.ax,
-        g.ay,
-        g.leftW,
-        g.topH,
+        g.left.x,
+        g.left.y,
+        g.left.w,
+        g.left.h,
         "4-Block Vertical Contact Stack (5 Solvers)",
         `m_top = ${tower.masses[3]}x · iters = ${tower.iterations}`,
         PALETTE.blue
@@ -870,7 +917,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       ctx.clip();
 
       const floorY = leftInner.y + leftInner.h - 24;
-      const meterScale = clamp((leftInner.h - 56) / 1.15, 70, 180);
+      const meterScale = clamp((leftInner.h - 56) / 1.15, 62, 180);
       const cols: { label: string; res: ContactTowerMethodResult; color: string }[] = [
         { label: "Penalty", res: tower.penalty, color: PALETTE.red },
         { label: "PGS", res: tower.pgs, color: PALETTE.orange },
@@ -887,11 +934,11 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       ctx.lineTo(leftInner.x + leftInner.w - 8, floorY);
       ctx.stroke();
 
-      const colStep = (leftInner.w - 28) / cols.length;
-      const blockW = clamp(colStep * 0.62, 22, 46);
+      const colStep = (leftInner.w - 20) / cols.length;
+      const blockW = clamp(colStep * 0.62, 18, 46);
 
       cols.forEach((col, cIdx) => {
-        const cx = leftInner.x + 14 + colStep * (cIdx + 0.5);
+        const cx = leftInner.x + 10 + colStep * (cIdx + 0.5);
         for (let b = 0; b < 4; b++) {
           const z = col.res.centersZ[b];
           const bh = col.res.heights[b];
@@ -912,13 +959,13 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
             }
           );
           if (isTop) {
-            ctx.font = '700 9px ui-monospace, monospace';
+            ctx.font = leftInner.w < 320 ? '700 8px ui-monospace, monospace' : '700 9px ui-monospace, monospace';
             ctx.fillStyle = PALETTE.ink;
             ctx.textAlign = "center";
             ctx.fillText(`${tower.masses[3]}kg`, cx, topY + hPx * 0.5 + 3);
           }
         }
-        ctx.font = '700 9.5px ui-monospace, monospace';
+        ctx.font = leftInner.w < 320 ? '700 8.5px ui-monospace, monospace' : '700 9.5px ui-monospace, monospace';
         ctx.fillStyle = col.color;
         ctx.textAlign = "center";
         ctx.fillText(col.label, cx, floorY + 14);
@@ -929,10 +976,10 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       if (showGap) {
         const rightInner = drawPanelFrame(
           ctx,
-          g.rightX,
-          g.botY,
-          g.rightW,
-          g.botH,
+          g.right.x,
+          g.right.y,
+          g.right.w,
+          g.right.h,
           "Minimum Contact Gap d_min (mm)",
           "IPC Log-Barrier guarantees d > 0",
           PALETTE.green
@@ -949,13 +996,13 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
         ctx.moveTo(zeroX, rightInner.y + 12);
-        ctx.lineTo(zeroX, rightInner.y + rightInner.h - 28);
+        ctx.lineTo(zeroX, rightInner.y + rightInner.h - 32);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        const rowH = Math.max(24, (rightInner.h - 52) / cols.length);
+        const rowH = Math.max(20, (rightInner.h - 56) / cols.length);
         cols.forEach((col, idx) => {
-          const y = rightInner.y + 18 + idx * rowH;
+          const y = rightInner.y + 16 + idx * rowH;
           const gapMm = col.res.minGap * 1000;
           const barW = clamp(gapMm * 9, -zeroX + rightInner.x + 64, rightInner.w - zeroX + rightInner.x - 56);
           ctx.font = '700 10px ui-monospace, monospace';
@@ -982,6 +1029,14 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
             y + 11
           );
         });
+
+        ctx.font = '600 8.5px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.red;
+        ctx.textAlign = "right";
+        ctx.fillText("← Overlap (d < 0)", zeroX - 6, rightInner.y + rightInner.h - 22);
+        ctx.fillStyle = PALETTE.green;
+        ctx.textAlign = "left";
+        ctx.fillText("Clearance (d > 0) →", zeroX + 6, rightInner.y + rightInner.h - 22);
         ctx.restore();
       }
 
@@ -990,7 +1045,8 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         drawDragHandle(ctx, hd, {
           hovered: state.hoveredHandle === hd.id,
           active: state.activeHandle === hd.id,
-          accent: hd.id === "top_mass" ? PALETTE.orange : PALETTE.blue
+          accent: hd.id === "top_mass" ? PALETTE.orange : PALETTE.blue,
+          bounds: hd.id === "top_mass" ? leftInner : g.right
         });
       }
       return;
@@ -1005,12 +1061,12 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
 
       const leftInner = drawPanelFrame(
         ctx,
-        g.ax,
-        g.ay,
-        g.leftW,
-        g.topH,
+        g.left.x,
+        g.left.y,
+        g.left.w,
+        g.left.h,
         "4-Bar Closed Kinematic Linkage",
-        `Step ${stepIdx} · dt = ${Number(state.params.linkageDtMs ?? 16)} ms`,
+        `Step ${stepIdx} · Δt = ${Number(state.params.linkageDtMs ?? 16)} ms`,
         PALETTE.purple
       );
 
@@ -1019,9 +1075,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       ctx.rect(leftInner.x, leftInner.y, leftInner.w, leftInner.h);
       ctx.clip();
 
-      const scale = clamp(Math.min(leftInner.w, leftInner.h) * 0.42, 48, 120);
+      const scale = clamp(Math.min(leftInner.w, leftInner.h - 30) * 0.4, 40, 120);
       const ox = leftInner.cx - link.L4 * 0.5 * scale;
-      const oy = leftInner.cy + scale * 0.48;
+      const oy = leftInner.cy + scale * 0.42;
       const toPx = (x: number, y: number): [number, number] => [ox + x * scale, oy - y * scale];
 
       const pA = toPx(link.ax, link.ay);
@@ -1076,12 +1132,30 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         ctx.fill();
       }
 
-      drawPillLabel(
+      // Label 4-bar links along the exact P-ADMM configuration
+      const pBExact = toPx(link.padmm[stepIdx].xb, link.padmm[stepIdx].yb);
+      const pCExact = toPx(link.padmm[stepIdx].xc, link.padmm[stepIdx].yc);
+      ctx.font = '600 8.5px ui-monospace, monospace';
+      ctx.fillStyle = PALETTE.slate;
+      ctx.textAlign = "center";
+      ctx.fillText("Ground A-D", 0.5 * (pA[0] + pD[0]), pA[1] + 13);
+      ctx.fillStyle = PALETTE.green;
+      ctx.fillText("Crank", 0.5 * (pA[0] + pBExact[0]) - 16, 0.5 * (pA[1] + pBExact[1]));
+      ctx.fillText("Coupler", 0.5 * (pBExact[0] + pCExact[0]), 0.5 * (pBExact[1] + pCExact[1]) - 8);
+      ctx.fillText("Rocker", 0.5 * (pCExact[0] + pD[0]) + 18, 0.5 * (pCExact[1] + pD[1]));
+
+      const linkRows = leftInner.w < 380 ? 2 : 1;
+      drawPillRow(
         ctx,
-        "Green = P-ADMM · Purple = Baumgarte · Red = Uncorrected Drift",
-        leftInner.cx,
-        leftInner.y + leftInner.h - 12,
-        { color: PALETTE.ink, border: PALETTE.line }
+        [
+          { text: "Green: P-ADMM", color: PALETTE.green, border: PALETTE.green },
+          { text: "Purple: Baumgarte", color: PALETTE.purple, border: PALETTE.purple },
+          { text: "Red: Uncorrected", color: PALETTE.red, border: PALETTE.red }
+        ],
+        leftInner.x + 6,
+        leftInner.y + leftInner.h - linkRows * 19 + 2,
+        leftInner.w - 12,
+        { align: "center", rowH: 18 }
       );
       ctx.restore();
 
@@ -1089,11 +1163,11 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       if (showDrift) {
         const rightInner = drawPanelFrame(
           ctx,
-          g.rightX,
-          g.botY,
-          g.rightW,
-          g.botH,
-          "Constraint Manifold Drift ||g(q)|| (mm)",
+          g.right.x,
+          g.right.y,
+          g.right.w,
+          g.right.h,
+          "Constraint Manifold Drift ‖g(q)‖ (mm)",
           "P-ADMM enforces zero gap",
           PALETTE.red
         );
@@ -1104,9 +1178,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         ctx.clip();
 
         const px0 = rightInner.x + 42;
-        const pw = Math.max(60, rightInner.w - 58);
+        const pw = Math.max(48, rightInner.w - 58);
         const py0 = rightInner.y + 18;
-        const ph = Math.max(60, rightInner.h - 46);
+        const ph = Math.max(40, rightInner.h - 46);
         const maxDriftMm = Math.max(
           20,
           ...link.uncorrected.map((s) => s.maxDrift * 1000)
@@ -1143,6 +1217,16 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         const curX = px0 + (stepIdx / 80) * pw;
         drawDashedLeader(ctx, curX, py0, curX, py0 + ph, PALETTE.ink);
 
+        ctx.font = '600 9px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText(maxDriftMm.toFixed(0), px0 - 5, py0 + 6);
+        ctx.fillText("0", px0 - 5, py0 + ph + 3);
+        ctx.textAlign = "left";
+        ctx.fillText("0", px0, py0 + ph + 12);
+        ctx.textAlign = "right";
+        ctx.fillText("80 steps", px0 + pw, py0 + ph + 12);
+
         ctx.restore();
       }
 
@@ -1151,13 +1235,14 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         drawDragHandle(ctx, hd, {
           hovered: state.hoveredHandle === hd.id,
           active: state.activeHandle === hd.id,
-          accent: PALETTE.purple
+          accent: PALETTE.purple,
+          bounds: g.right
         });
       }
       return;
     }
 
-    // MODE A: 10-Mass 1D Elastic Wave Chain
+    // 10-Mass 1D Elastic Wave Chain
     const showEnergyPlot = hasLayer(state, "energyPlot");
     state.sim.lastShowRight = showEnergyPlot;
     const g = getLab36Geometry(safe, showEnergyPlot);
@@ -1166,12 +1251,12 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
 
     const leftInner = drawPanelFrame(
       ctx,
-      g.ax,
-      g.ay,
-      g.leftW,
-      g.topH,
+      g.left.x,
+      g.left.y,
+      g.left.w,
+      g.left.h,
       "10-Mass 1D Elastic Wave Chain",
-      `dt / (2/w_max) = ${wave.cflRatio.toFixed(2)}x · step ${stepIdx}`,
+      `Δt / (2/ω_max) = ${wave.cflRatio.toFixed(2)}x · step ${stepIdx}`,
       wave.cflRatio > 1 ? PALETTE.red : PALETTE.blue
     );
 
@@ -1191,26 +1276,26 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         label: "Implicit Backward Euler (Damped)",
         u: wave.backwardEuler.displacementHistory[stepIdx],
         col: PALETTE.blue,
-        y: leftInner.y + leftInner.h * 0.46
+        y: leftInner.y + leftInner.h * 0.45
       },
       {
-        label: "Newmark-beta (1/4, 1/2 Exact Energy)",
+        label: "Newmark-β (1/4, 1/2 Exact Energy)",
         u: wave.newmark.displacementHistory[stepIdx],
         col: PALETTE.green,
-        y: leftInner.y + leftInner.h * 0.72
+        y: leftInner.y + leftInner.h * 0.7
       }
     ];
 
-    const wallX = leftInner.x + 20;
-    const spanW = Math.max(80, leftInner.w - 44);
+    const wallX = leftInner.x + 18;
+    const spanW = Math.max(70, leftInner.w - 38);
     const spacing = spanW / (WAVE_N + 0.5);
     const uScale = spacing * 3.8;
 
     rows.forEach((row) => {
-      ctx.font = '700 9.5px ui-monospace, monospace';
+      ctx.font = leftInner.w < 320 ? '700 8.5px ui-monospace, monospace' : '700 9.5px ui-monospace, monospace';
       ctx.fillStyle = row.col;
       ctx.textAlign = "left";
-      ctx.fillText(row.label, wallX, row.y - 16);
+      ctx.fillText(row.label, wallX, row.y - 14);
 
       // Fixed left wall tick
       ctx.strokeStyle = PALETTE.slate;
@@ -1227,7 +1312,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         const restX = wallX + (i + 1) * spacing;
         const disp = clamp(row.u[i], -0.45, 0.45);
         const mx = clamp(restX + disp * uScale, wallX + 6, leftInner.x + leftInner.w - 10);
-        const my = row.y - disp * 110;
+        const my = row.y - disp * 100;
         pts.push([mx, my]);
 
         ctx.strokeStyle = row.col + "88";
@@ -1241,7 +1326,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
 
       for (const [mx, my] of pts) {
         ctx.beginPath();
-        ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+        ctx.arc(mx, my, leftInner.w < 320 ? 3.5 : 4.5, 0, Math.PI * 2);
         ctx.fillStyle = row.col;
         ctx.fill();
         ctx.strokeStyle = "#fff";
@@ -1250,10 +1335,18 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       }
     });
 
+    drawPillLabel(
+      ctx,
+      "Vertical bow amplifies horizontal wave pulse",
+      leftInner.cx,
+      leftInner.y + leftInner.h - 29,
+      { color: PALETTE.sub, border: PALETTE.line, bounds: leftInner }
+    );
+
     // Subtle CFL track along bottom of wave chain panel
     const trackX0 = leftInner.x + 28;
-    const trackW = Math.max(60, leftInner.w - 56);
-    const trackY = leftInner.y + leftInner.h - 14;
+    const trackW = Math.max(48, leftInner.w - 56);
+    const trackY = leftInner.y + leftInner.h - 12;
     const critFrac = (1.0 - 0.3) / 1.05;
     ctx.strokeStyle = PALETTE.line;
     ctx.lineWidth = 3;
@@ -1270,15 +1363,15 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
 
     ctx.restore();
 
-    // Right Panel: Energy Conservation Plot E(t) / E_0
+    // Right Panel: Energy Conservation Plot E(t) / E₀
     if (showEnergyPlot) {
       const rightInner = drawPanelFrame(
         ctx,
-        g.rightX,
-        g.botY,
-        g.rightW,
-        g.botH,
-        "Total Mechanical Energy E(t) / E_0",
+        g.right.x,
+        g.right.y,
+        g.right.w,
+        g.right.h,
+        "Total Mechanical Energy E(t) / E₀",
         `Newmark err = ${wave.newmark.maxRelativeEnergyError.toExponential(1)}`,
         PALETTE.green
       );
@@ -1288,10 +1381,27 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       ctx.rect(rightInner.x, rightInner.y, rightInner.w, rightInner.h);
       ctx.clip();
 
-      const px0 = rightInner.x + 42;
-      const pw = Math.max(60, rightInner.w - 58);
-      const py0 = rightInner.y + 18;
-      const ph = Math.max(60, rightInner.h - 46);
+      const legendH = drawPillRow(
+        ctx,
+        [
+          {
+            text: "Central Diff",
+            color: wave.centralDiff.diverged ? PALETTE.red : PALETTE.orange,
+            border: wave.centralDiff.diverged ? PALETTE.red : PALETTE.orange
+          },
+          { text: "Bwd Euler", color: PALETTE.blue, border: PALETTE.blue },
+          { text: "Newmark (1.0)", color: PALETTE.green, border: PALETTE.green }
+        ],
+        rightInner.x + 6,
+        rightInner.y + 10,
+        rightInner.w - 12,
+        { align: "right", rowH: 18 }
+      );
+
+      const px0 = rightInner.x + 40;
+      const pw = Math.max(48, rightInner.w - 54);
+      const py0 = rightInner.y + Math.max(24, legendH + 8);
+      const ph = Math.max(36, rightInner.h - Math.max(24, legendH + 8) - 22);
       const maxY = 2.0;
 
       ctx.strokeStyle = PALETTE.slate;
@@ -1338,23 +1448,16 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       const curX = px0 + (stepIdx / 80) * pw;
       drawDashedLeader(ctx, curX, py0, curX, py0 + ph, PALETTE.ink);
 
-      ctx.font = '600 9.5px ui-monospace, monospace';
+      ctx.font = '600 9px ui-monospace, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "right";
       ctx.fillText("2.0", px0 - 5, py0 + 5);
       ctx.fillText("1.0", px0 - 5, yOne + 3);
       ctx.fillText("0.0", px0 - 5, py0 + ph + 3);
-
-      drawPillLabel(ctx, "Newmark (exact 1.0)", px0 + 8, yOne - 14, {
-        align: "left",
-        color: PALETTE.green,
-        bg: "#ffffff",
-        border: PALETTE.green + "55",
-        font: '600 10px ui-monospace, SFMono-Regular, Menlo, monospace',
-        padX: 7,
-        padY: 3
-      });
-      drawBadge(ctx, "Backward Euler", px0 + pw - 58, py0 + ph - 18, PALETTE.blue);
+      ctx.textAlign = "left";
+      ctx.fillText("0", px0, py0 + ph + 12);
+      ctx.textAlign = "right";
+      ctx.fillText("80 steps", px0 + pw, py0 + ph + 12);
 
       ctx.restore();
     }
@@ -1365,7 +1468,8 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         hovered: state.hoveredHandle === hd.id,
         active: state.activeHandle === hd.id,
         accent: hd.id === "cfl_factor" && wave.cflRatio > 1 ? PALETTE.red : PALETTE.blue,
-        labelOffsetY: hd.id === "step_cursor" ? 24 : undefined
+        labelOffsetY: hd.id === "step_cursor" ? 24 : undefined,
+        bounds: hd.id === "cfl_factor" ? leftInner : g.right
       });
     }
   },
@@ -1374,7 +1478,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "wave-cfl-explicit",
       title: "Explicit CFL Limit on a 10-Mass Elastic Chain",
-      body: "We begin this solver benchmark by testing how three time-stepping schemes carry a pulse down a ten-mass spring chain. Explicit Central Difference avoids linear matrix solves, but its CFL limit requires each step to stay below the fastest spring vibration period. Drag the bottom CFL handle past the red 1.05x tick and watch the top chain turn red and blow up.",
+      body: "We begin this solver benchmark by testing how three time-stepping schemes carry a horizontal pulse down a ten-mass spring chain (the vertical bow visually amplifies each mass's longitudinal displacement). Explicit Central Difference avoids linear matrix solves, but its CFL limit requires each step to stay below `2 / ω_max`. Drag the bottom CFL handle past the red `1.05x` tick and watch the top chain turn red and blow up.",
       tryPrompt:
         "Drag the **CFL** handle (or **Wave Step**) past 1.05x to trigger the orange-to-red Central Difference blow-up.",
       presetPatch: {
@@ -1397,13 +1501,13 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         check: (_sim, params) => Number(params.cflFactor ?? 0.8) > 1.05,
         progressText: (_sim, params) => {
           const w = evalWave(params);
-          return `dt / (2/w_max) = ${w.cflRatio.toFixed(2)}x / 1.05x · ${w.centralDiff.diverged ? "BLOW-UP!" : "stable"}`;
+          return `Δt / (2/ω_max) = ${w.cflRatio.toFixed(2)}x / 1.05x · ${w.centralDiff.diverged ? "BLOW-UP!" : "stable"}`;
         },
         insight:
-          "Exceeding 2 / omega_max amplifies the highest checkerboard eigenmode on every step until displacements blow up."
+          "Exceeding 2 / ω_max amplifies the highest checkerboard eigenmode on every step until displacements blow up."
       },
       takeaway:
-        "Explicit Central Difference is strictly stable only below dt <= 2 / omega_max, exploding exponentially once the fastest mesh mode is crossed.",
+        "Explicit Central Difference is strictly stable only below Δt ≤ 2 / ω_max, exploding exponentially once the fastest mesh mode is crossed.",
       whyExplanation:
         "Crossing the critical step ratio made the explicit central-difference chain explode because neighboring masses amplify the fastest mesh oscillation on every tick. Explicit solvers avoid matrix solves per step, yet this stability ceiling forces tiny timesteps on stiff structural meshes.",
       camera: { scale: 1.12, nx: 0.5, ny: 0.5 },
@@ -1417,8 +1521,23 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     },
     {
       id: "wave-damping-newmark",
-      title: "Backward Euler Damping vs Newmark-beta Conservation",
-      body: "While explicit stepping blows up past the CFL limit, implicit solvers remain stable at large steps, yet not all preserve energy. Numerical damping is artificial energy loss caused when a one-sided timestep rule smooths out real oscillations. Scrub the step cursor past 60 on the newly opened energy plot to contrast decaying blue Backward Euler against flat green Newmark-beta.",
+      title: "Backward Euler Damping vs Newmark-β Conservation",
+      bridgePages: [
+        {
+          id: "bridge-wave-to-energy",
+          kicker: "Concept Bridge",
+          title: "Opening the Total Mechanical Energy Plot E(t)/E₀",
+          body: "Step 1 showed when an explicit stepper explodes. Next we return below CFL (`0.75x`) and open the **Total Mechanical Energy `E(t)/E₀`** plot across `0..80` steps. Orange Central Difference and green **Newmark-β (`1/4, 1/2`)** hold right along the exact `1.0` line (`|ζ| = 1`), whereas A-stable blue **Backward Euler** decays steadily (`|ζ| < 1`), draining genuine elastic vibrations.",
+          callout: "Watch blue Backward Euler bleed energy downward while green Newmark-β holds flat at 1.000.",
+          presetPatch: { mode: "wave", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
+          visibleLayers: ["waveChain", "energyPlot"],
+          focusHandles: [],
+          hudIndices: [2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "While explicit stepping blows up past the CFL limit, implicit solvers remain stable at large steps, yet not all preserve energy. Numerical damping is artificial energy loss caused when a one-sided timestep rule (`|ζ| < 1`) smooths out real oscillations. Scrub the step cursor past `60` on the energy plot to contrast decaying blue Backward Euler against flat green Newmark-β.",
       tryPrompt:
         "Scrub **Time Step Cursor** past step 60 to compare Backward Euler decay against flat Newmark energy, then answer the check.",
       presetPatch: {
@@ -1437,38 +1556,38 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Scrub Time Step Cursor to >= 60 to contrast Backward Euler damping with Newmark-beta conservation",
+        prompt: "Scrub Time Step Cursor to ≥ 60 to contrast Backward Euler damping with Newmark-β conservation",
         check: (_sim, params) => Number(params.stepCursor ?? 20) >= 60,
         progressText: (_sim, params) => {
           const w = evalWave(params);
           const s = clamp(Math.round(Number(params.stepCursor ?? 20)), 0, 80);
           const e0 = w.newmark.initialEnergy;
-          return `Step ${s}/60 · BE E/E0 = ${((w.backwardEuler.energyHistory[s] / e0) * 100).toFixed(1)}% · Newmark = ${((w.newmark.energyHistory[s] / e0) * 100).toFixed(2)}%`;
+          return `Step ${s}/60 · BE E/E₀ = ${((w.backwardEuler.energyHistory[s] / e0) * 100).toFixed(1)}% · Newmark = ${((w.newmark.energyHistory[s] / e0) * 100).toFixed(2)}%`;
         },
         insight:
-          "Newmark (1/4, 1/2) keeps spectral radius |zeta| = 1 identically, preserving quadratic mechanical energy across arbitrarily large dt."
+          "Newmark (1/4, 1/2) keeps spectral radius |ζ| = 1 identically, preserving quadratic mechanical energy across arbitrarily large Δt."
       },
       microCheck: {
         question:
           "Which integrator solves a linear elastodynamic system unconditionally stably WITHOUT artificial numerical energy damping?",
         options: [
-          "Explicit Central Difference at dt = 1.2 * (2 / omega_max)",
+          "Explicit Central Difference at Δt = 1.2 × (2 / ω_max)",
           "Implicit Backward Euler",
-          "Newmark-beta with beta = 1/4, gamma = 1/2",
+          "Newmark-β with β = 1/4, γ = 1/2",
           "First-order Forward Euler"
         ],
         correctIndex: 2,
-        hint: "Look at the green E/E_0 = 1.000 line in the Total Mechanical Energy plot.",
+        hint: "Look at the green E/E₀ = 1.000 line in the Total Mechanical Energy plot.",
         explanation:
-          "Newmark-beta with beta = 1/4, gamma = 1/2 coincides with the trapezoidal rule on linear elastodynamics: unconditionally stable for all dt > 0 with zero algorithmic damping [@hughes2000fem]."
+          "Newmark-β with β = 1/4, γ = 1/2 coincides with the trapezoidal rule on linear elastodynamics: unconditionally stable for all Δt > 0 with zero algorithmic damping [@hughes2000fem]."
       },
       takeaway:
-        "Newmark-beta (1/4, 1/2) achieves unconditional stability with exact energy conservation, avoiding Backward Euler's artificial dissipation.",
+        "Newmark-β (1/4, 1/2) achieves unconditional stability with exact energy conservation, avoiding Backward Euler's artificial dissipation.",
       whyExplanation:
-        "Stepping through time revealed the hidden price of Backward Euler: while it never explodes, its numerical damping steadily drains genuine elastic motion. Newmark-beta balances velocities symmetrically across each step to stay unconditionally stable while conserving mechanical energy exactly.",
+        "Stepping through time revealed the hidden price of Backward Euler: while it never explodes, its numerical damping steadily drains genuine elastic motion. Newmark-β balances velocities symmetrically across each step to stay unconditionally stable while conserving mechanical energy exactly.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
-        label: "Formalize Newmark-beta Trapezoidal Conservation",
+        label: "Formalize Newmark-β Trapezoidal Conservation",
         formula:
           "\\mathbf{u}_{n+1} - \\mathbf{u}_n = \\frac{\\Delta t}{2}(\\mathbf{v}_n + \\mathbf{v}_{n+1}), \\qquad |\\zeta_{\\text{Newmark}}| = 1, \\quad |\\zeta_{\\text{BE}}| < 1",
         note: "Setting $\\gamma = 1/2$ eliminates numerical dissipation while $\\beta = 1/4$ ensures unconditional stability [@hughes2000fem].",
@@ -1483,7 +1602,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           id: "bridge-wave-to-linkage",
           kicker: "Concept Bridge",
           title: "From Linear Elastic Waves to Closed Rigid-Body Loops",
-          body: "Steps 1 and 2 tracked unconstrained springs moving back and forth. Real machines and robot arms also contain closed kinematic loops like a 4-bar linkage, where pins must stay locked along circular arcs satisfying g(q) = 0. Enforcing only the linearized velocity rule J v = 0 pushes joints along straight tangents, so finite steps wander outward and pull pins apart. Primal-dual Proximal ADMM (P-ADMM) updates positions and constraint impulses together until g(q) = 0 holds tightly.",
+          body: "Steps 1 and 2 tracked unconstrained springs moving back and forth. Real machines and robot arms also contain closed kinematic loops like a 4-bar linkage (ground `A-D`, crank, coupler, and rocker), where pins must stay locked along circular arcs satisfying `g(q) = 0`. Enforcing only the linearized velocity rule `J v = 0` pushes joints along straight tangents, so finite steps wander outward and pull pins apart. Primal-dual `P-ADMM` (used in `Kamino`) updates positions `q` and forces `λ` together until `g(q) = 0` holds tightly.",
           callout: "Straight-line velocity constraints drift off curved circles; nonlinear manifold projection (P-ADMM) pins joints back accurately.",
           presetPatch: { mode: "linkage", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 18, solverIters: 6, topMassRatio: 6 },
           visibleLayers: ["linkage", "driftPlot"],
@@ -1493,9 +1612,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Moving from linear springs to multibody mechanisms, we now test how solvers keep rigid joint loops from pulling apart. Velocity-only constraints enforce pin speeds along straight tangents, so finite steps drift off circular paths; `P-ADMM` iterates positions directly onto the exact joint circle `g(q) = 0`. Raise `dt` past `22 ms` to watch the red chain tear away from green `P-ADMM`.",
+      body: "Moving from linear springs to multibody mechanisms, we now test how solvers keep rigid joint loops (`Ground A-D`, `Crank`, `Coupler`, `Rocker`) from pulling apart. Velocity-only constraints enforce pin speeds along straight tangents, so finite steps drift off circular paths; `P-ADMM` iterates positions `q` and forces `λ` directly onto the exact joint circle `g(q) = 0`. Raise `Δt` past `22 ms` to watch the red chain tear away from green `P-ADMM`.",
       tryPrompt:
-        "Push **Linkage Step dt** to >= 22 ms (slider or bottom handle) to expose joint tearing vs green **P-ADMM**.",
+        "Push **Linkage Step Δt** to ≥ 22 ms (slider or bottom handle) to expose joint tearing vs green **P-ADMM**.",
       presetPatch: {
         mode: "linkage",
         cflFactor: 0.75,
@@ -1512,12 +1631,12 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Raise Linkage Step dt >= 22 ms to separate uncorrected joints while P-ADMM holds drift near 0",
+        prompt: "Raise Linkage Step Δt ≥ 22 ms to separate uncorrected joints while P-ADMM holds drift near 0",
         check: (_sim, params) => Number(params.linkageDtMs ?? 8) >= 22,
         progressText: (_sim, params) => {
           const link = evalLinkage(params);
           const s = clamp(Math.round(Number(params.stepCursor ?? 48)), 0, 80);
-          return `dt = ${Number(params.linkageDtMs ?? 8).toFixed(0)} / 22 ms · Uncorrected = ${(link.uncorrected[s].maxDrift * 1000).toFixed(1)} mm · P-ADMM = ${(link.padmm[s].maxDrift * 1000).toFixed(4)} mm`;
+          return `Δt = ${Number(params.linkageDtMs ?? 8).toFixed(0)} / 22 ms · Uncorrected = ${(link.uncorrected[s].maxDrift * 1000).toFixed(1)} mm · P-ADMM = ${(link.padmm[s].maxDrift * 1000).toFixed(4)} mm`;
         },
         insight:
           "Velocity-only projections wander off curved constraint manifolds, whereas P-ADMM solves g(q) = 0 directly."
@@ -1542,20 +1661,20 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         {
           id: "bridge-linkage-to-tower",
           kicker: "Concept Bridge",
-          title: "From Two-Sided Pin Joints to One-Sided Contact Stacks",
-          body: "Pinned joints act in both directions (push and pull). Stacked boxes on a floor are unilateral: surfaces can push apart when distance d approaches zero, never pull together, and high mass ratios (like an 8 kg block atop 1 kg blocks) make iterative solvers converge painfully slowly. Penalty springs sag into negative overlap, PGS and XPBD soften or drift under few iterations, and MuJoCo trades slight softness for smooth convex convergence. Incremental Potential Contact (IPC) adds a smooth log-barrier diverging to infinity as d -> 0 plus continuous collision detection (CCD) so boxes never interpenetrate.",
-          callout: "Watch the gap chart: any bar below zero means overlapping solids; IPC's barrier enforces strictly positive gap d_min > 0.",
+          title: "From Two-Sided Pin Joints to XPBD, MuJoCo & IPC Contact Stacks",
+          body: "Pinned joints act in both directions; stacked blocks are unilateral (`d ≥ 0`) and high mass ratios slow iterative **PGS** sweeps. Notice how **XPBD** improves over classic PBD via inverse-stiffness compliance **`α̃ = 1 / (k Δt²)`**: dividing by `Δt²` decouples physical spring stiffness `k` from timestep `Δt` and iteration count! **MuJoCo** regularizes the Delassus matrix `W + R`, while **IPC** activates a `C²` log-barrier inside cutoff distance **`d̂ = 16 mm`** paired with **`CCD`** line search so `d(t) > 0` continuously.",
+          callout: "On the gap chart, bars left of 0 mm mean overlap (d < 0); IPC's d̂ barrier + CCD enforce strictly positive clearance (d > 0).",
           presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 4, topMassRatio: 6 },
           visibleLayers: ["tower", "gapChart"],
           focusHandles: [],
-          hudIndices: [0, 4],
+          hudIndices: [0, 2, 4],
           autoPlay: false,
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Having kept pinned joints locked together, we finish by stress-testing five solvers that keep stacked bodies from sinking into one another. Incremental Potential Contact (`IPC`) wraps surfaces in a smooth log-barrier `b(d)` rising toward infinity at zero distance, forbidding overlap altogether. Drag the top mass handle past `7x` and compare negative red/orange bars against green `IPC`.",
+      body: "Having kept pinned joints locked together, we finish by stress-testing five solvers on a 4-block tower (`Penalty`, `PGS`, `XPBD` with compliance `α̃ = 1/(k Δt²)`, `MuJoCo`, and `IPC`). Incremental Potential Contact (`IPC`) wraps surfaces in a smooth `C²` log-barrier inside activation distance `d̂` plus `CCD` line search, forbidding overlap altogether. Drag `m_top` past `7x` and compare negative overlap bars (`d < 0`) against green `IPC` (`d > 0`).",
       tryPrompt:
-        "Raise **Top Block Mass Ratio** to >= 7x (or drag **m_top** upward) and compare negative penetrations against green **IPC**.",
+        "Raise **Top Block Mass Ratio** to ≥ 7x (or drag **m_top** upward) and compare negative penetrations against green **IPC**.",
       presetPatch: {
         mode: "contact",
         cflFactor: 0.75,
@@ -1572,14 +1691,14 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Raise Top Block Mass Ratio >= 7x to stress the stack and verify IPC keeps d_min > 0",
+        prompt: "Raise Top Block Mass Ratio ≥ 7x to stress the stack and verify IPC keeps d_min > 0",
         check: (_sim, params) => Number(params.topMassRatio ?? 2) >= 7,
         progressText: (_sim, params) => {
           const t = evalTower(params);
           return `m_top = ${t.masses[3]}x / 7x · Penalty = ${(t.penalty.minGap * 1000).toFixed(2)} mm · IPC = +${(t.ipc.minGap * 1000).toFixed(2)} mm`;
         },
         insight:
-          "IPC's C^2 log-barrier diverges as d -> 0, pairing with CCD line search so penetration is impossible at any mass ratio."
+          "IPC's C² log-barrier diverges as d → 0 inside activation distance d̂, pairing with CCD line search so penetration is impossible."
       },
       takeaway:
         "IPC log-barrier potentials and CCD step filtering guarantee strict non-penetration d > 0 where Penalty, PGS, XPBD, and MuJoCo soften or sag.",

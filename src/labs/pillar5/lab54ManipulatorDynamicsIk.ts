@@ -17,6 +17,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -72,18 +73,37 @@ export interface ManipulatorSimState {
 }
 
 function getLayout(safe: SafeRect) {
-  const pad = 16;
-  const innerX = safe.x + pad + 12;
-  const innerY = safe.y + pad + 36;
-  const innerW = Math.max(200, safe.w - pad * 2 - 24);
-  const innerH = Math.max(200, safe.h - pad * 2 - 48);
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
+  const headerH = safe.h < 180 ? 22 : 34;
+  const innerPad = safe.h < 180 || safe.w < 460 ? 10 : 12;
+  const innerX = safe.x + pad + innerPad;
+  const innerY = safe.y + pad + headerH;
+  const innerW = Math.max(140, safe.w - pad * 2 - innerPad * 2);
+  const innerH = Math.max(120, safe.h - pad * 2 - headerH - innerPad);
+
+  const legendReserve = innerW < 420 ? 40 : 28;
+  const armY = innerY + legendReserve;
+  const armH = Math.max(80, innerH - legendReserve);
 
   const maxReach = DEFAULT_TWO_LINK_PARAMS.l1 + DEFAULT_TWO_LINK_PARAMS.l2; // 0.83 m
-  const scale = Math.min((innerW * 0.48) / maxReach, (innerH * 0.44) / maxReach);
-  const shoulderX = innerX + innerW * 0.38;
-  const shoulderY = innerY + innerH * 0.56;
+  const scale = Math.min((innerW * 0.44) / maxReach, (armH * 0.45) / maxReach);
+  const shoulderX = innerX + innerW * 0.42;
+  const shoulderY = armY + armH * 0.54;
 
-  return { innerX, innerY, innerW, innerH, shoulderX, shoulderY, scale, maxReach };
+  return {
+    pad,
+    innerX,
+    innerY,
+    innerW,
+    innerH,
+    armY,
+    armH,
+    legendReserve,
+    shoulderX,
+    shoulderY,
+    scale,
+    maxReach
+  };
 }
 
 function analytic2LinkIk(tx: number, ty: number, elbowDown = true): Vec2 {
@@ -629,11 +649,31 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-arm-forces",
       kicker: "Manipulator Mechanics",
-      title: "Why Fast Robot Arms Need Physics Inside Their Controllers",
-      body: "Hold a gallon of milk at arm's length to feel gravity pull your shoulder; whip your forearm fast and your upper arm kicks back. On screen, a 2-link arm tracks a dashed blue orbit under Euler-Lagrange physics: `M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`. Without feeding gravity `g(q)`, **Coriolis `C`** (velocity whip forces), and **`M₁₂`** (accelerating one joint tugs the other) into motor torques, arms sag and overshoot.",
-      callout: "Model-based computed-torque cancellation turns coupled nonlinear links into a crisp linear follower.",
+      title: "Gravity Sag, Joint Coupling, and Velocity Whip in Fast Arms",
+      body: "Hold a gallon of milk at arm's length to feel gravity pull your shoulder; whip your forearm fast and your upper arm kicks back. On screen, a 2-link arm tries to trace a dashed blue orbit under **RK4** (4th-order Runge-Kutta physics integration) of the Euler-Lagrange equation `M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`, where `q = (q₁, q₂)` are shoulder/elbow angles and `τ` are motor torques. Without compensating **`g(q)`** (gravity sag), **`M₁₂`** (elbow acceleration kicking the shoulder), and **`C(q,q̇)q̇`** (Coriolis velocity whip), the arm sags beneath the green reference dot.",
+      callout: "Real multi-link arms suffer gravity sag, cross-joint inertia kicks (M₁₂), and velocity whip (C).",
+      presetPatch: {
+        mode: "dynamics",
+        dampingLambda: 0.08,
+        kp: 64,
+        useGravityComp: false,
+        useCoriolisComp: false,
+        useOffDiagM12: false
+      },
+      visibleLayers: ["arm"],
+      focusHandles: [],
+      hudIndices: [0, 3],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-2-computed-torque",
+      kicker: "Inverse Dynamics Control",
+      title: "Canceling Nonlinear Physics With Computed-Torque Control",
+      body: "If a controller predicts `ĝ(q)`, `Ĉ(q,q̇)q̇`, and `M̂(q)` ahead of time and adds them to the motor torque command, those nonlinear weights and cross-joint kicks cancel out! All that remains is a crisp linear spring-damper tracking the orbit (`ë + K_d ė + K_p e = 0`, where `K_p` sets position stiffness and `K_d` damps oscillation). Notice how the arm now locks onto the green dot along the dashed blue circle.",
+      callout: "Model-based computed-torque cancellation turns coupled links into a crisp linear follower.",
       presetPatch: {
         mode: "dynamics",
         dampingLambda: 0.08,
@@ -644,16 +684,16 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       },
       visibleLayers: ["arm"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 3, 4],
       autoPlay: true,
-      camera: { scale: 1.15, nx: 0.52, ny: 0.48 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-2-visual",
+      id: "intro-3-svd-ellipsoids",
       kicker: "Manipulability Duality",
-      title: "Reading Reach Rings and Velocity vs Force Ellipses",
-      body: "Factoring the arm's Jacobian via Singular Value Decomposition (J = UΣVᵀ) reveals two orthogonal ovals right at the wrist. The dashed blue velocity oval shows directions where joint speed moves the tip fastest (axes σᵢ). The solid orange force oval shows directions where links brace hardest to push (reciprocal axes 1/σᵢ). Near full extension (q₂ -> 0), radial speed vanishes (σ_min -> 0) while structural bracing blows up.",
-      callout: "Speed and force are exact duals: directions with zero kinematic speed transmit arbitrarily high structural force.",
+      title: "Bicycle Gears at the Wrist: Velocity vs Force Ellipses",
+      body: "Like bicycle gears trading pedal speed for hill-climbing force (`τᵀ q̇ = Fᵀ v`), geometry limits what a posture can do. Factoring the Jacobian with **SVD** (`J = UΣVᵀ`) finds two perpendicular wrist directions with speeds `σ₁, σ₂`: the dashed blue **velocity ellipse** (axes `σᵢ`) shows fast-motion directions, while the solid orange **force ellipse** (axes `1/σᵢ`) shows strong bracing directions. **Yoshikawa index `w = σ₁ σ₂`** scores overall agility area, and **condition number `κ(J) = σ_max / σ_min`** flags near-locked stretching.",
+      callout: "Speed and force are exact duals: directions with tiny speed σᵢ transmit huge structural force 1/σᵢ.",
       presetPatch: {
         mode: "dynamics",
         dampingLambda: 0.08,
@@ -666,17 +706,17 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       focusHandles: [],
       hudIndices: [1, 2],
       autoPlay: true,
-      camera: { scale: 1.20, nx: 0.55, ny: 0.46 }
+      camera: { scale: 1.16, nx: 0.54, ny: 0.46 }
     },
     {
-      id: "intro-3-dls",
-      kicker: "Inverse Kinematics",
-      title: "Stopping Singularity Blowups With Damped Least-Squares",
-      body: "When a target drifts outside the arm's reach ring, exact Jacobian inversion divides radial error by `σ_min -> 0`: the resulting **unbounded joint-velocity spike (`||Δq|| -> ∞`) is an inverse-kinematics controller division-by-zero artifact** at the reach boundary, not real arm physics. Damped Least-Squares (DLS) replaces `1/σᵢ` with `σᵢ / (σᵢ² + λ²)` to cap joint steps smoothly.",
-      callout: "A small damping term λ eliminates violent velocity spikes near kinematic singularities.",
+      id: "intro-4-singularity",
+      kicker: "Kinematic Singularities",
+      title: "Why Exact Inverse Kinematics Blows Up at Full Reach",
+      body: "**Inverse Kinematics (`IK`)** computes joint angle steps `Δq` that pull the wrist toward a target offset `e`. When the target sits near or beyond the outer reach circle (`q₂ -> 0`), the arm straightens out so no joint motion can push radially (`σ_min -> 0`). Exact matrix inversion `Δq = J⁻¹ e` divides by near-zero `σ_min`, producing a software **IK division-by-zero spike (`||Δq|| -> ∞`)**, an algorithm artifact rather than physical arm motion.",
+      callout: "Near straight-arm singularities (σ_min -> 0), exact J⁻¹ commands unbounded joint-speed spikes.",
       presetPatch: {
         mode: "ik",
-        dampingLambda: 0.08,
+        dampingLambda: 0.01,
         kp: 64,
         useGravityComp: true,
         useCoriolisComp: true,
@@ -689,11 +729,31 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       camera: { scale: 1.12, nx: 0.54, ny: 0.48 }
     },
     {
-      id: "intro-4-nullspace",
+      id: "intro-5-dls",
+      kicker: "Regularized IK",
+      title: "Taming Singularity Spikes With Damped Least-Squares (DLS)",
+      body: "**Damped Least-Squares (`DLS`, Levenberg-Marquardt)** solves that blowup by adding a small joint-speed penalty `λ² ||Δq||²` to the tracking objective (`||J Δq - e||² + λ² ||Δq||²`). That turns the unstable `1/σᵢ` gain into `σᵢ / (σᵢ² + λ²)`, which never exceeds `1/(2λ)` and fades smoothly to `0` at `σᵢ = 0`. Raising `λ` trades slight tracking lag for smooth, motor-safe joint steps everywhere.",
+      callout: "Damping λ replaces 1/σᵢ with σᵢ/(σᵢ² + λ²), capping joint velocity cleanly at singularities.",
+      presetPatch: {
+        mode: "ik",
+        dampingLambda: 0.08,
+        kp: 64,
+        useGravityComp: true,
+        useCoriolisComp: true,
+        useOffDiagM12: true
+      },
+      visibleLayers: ["arm", "ellipsoid", "ik"],
+      focusHandles: [],
+      hudIndices: [2, 3, 4],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.54, ny: 0.48 }
+    },
+    {
+      id: "intro-6-nullspace",
       kicker: "Redundant Arms",
-      title: "Moving the Elbow Without Disturbing a Pinned Hand",
-      body: "A 2-link arm in 2D has one elbow posture per hand spot. Adding a third link gives more joints than task coordinates (`n = 3 > m = 2`). Using the **pseudoinverse `J⁺`** (minimum-norm joint speed mapping), projector `I − J⁺J` sends posture preferences `q̇₀` into the **null space** (elbow swaps satisfying `J q̇_null = 0`), letting humanoids dodge obstacles while holding a cup steady.",
-      callout: "Redundant null-space projection separates secondary posture control from primary end-effector tracking.",
+      title: "Fingertip on the Desk: Moving the Elbow Around a Pinned Hand",
+      body: "Press your fingertip firmly onto a desk and swing your elbow up and down: your hand stays pinned while your arm reconfigures! Adding a third link gives more joints (`n = 3`) than 2D tip coordinates (`m = 2`), creating a 1D **null space** (`J q̇_null = 0`). Using the **pseudoinverse `J⁺`** (shortest joint-speed move for the tip task), projector `(I - J⁺J)` strips tip motion out of posture drive `q̇₀` so elbows dodge obstacles cleanly.",
+      callout: "Null-space projection (I - J⁺J) lets redundant joints swing freely without disturbing a pinned tip.",
       presetPatch: {
         mode: "nullspace",
         dampingLambda: 0.05,
@@ -702,11 +762,11 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         useCoriolisComp: true,
         useOffDiagM12: true
       },
-      visibleLayers: ["arm", "ellipsoid", "ik", "nullspace"],
+      visibleLayers: ["arm", "nullspace"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: true,
-      camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
+      camera: { scale: 1.10, nx: 0.48, ny: 0.50 }
     }
   ],
   steps: [
@@ -764,7 +824,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           id: "bridge-dyn-to-svd",
           kicker: "Concept Bridge",
           title: "Seeing Posture Limits With SVD Manipulability Ellipsoids",
-          body: "Step 1 showed how torques compensate arm mass and motion. Even with perfect motors, geometry limits where the tip moves freely. Factoring Jacobian J = UΣVᵀ draws two perpendicular ovals at the wrist: dashed blue shows speed capacity (semi-axes σᵢ), while solid orange shows static force capacity (1/σᵢ). Stretch the arm near its outer circle to see radial speed vanish as condition number κ(J) = σ_max / σ_min shoots up.",
+          body: "Step 1 showed how torques compensate arm mass and motion. Even with perfect motors, geometry limits where the tip moves freely. Factoring Jacobian J = UΣVᵀ draws two perpendicular ovals at the wrist: dashed blue shows speed capacity (semi-axes σᵢ), while solid orange shows static force capacity (1/σᵢ). Stretch the arm near its outer circle to watch Yoshikawa agility w = σ₁ σ₂ shrink and condition number κ(J) = σ_max / σ_min shoot up.",
           callout: "Pull Target x_d toward the outer circle next to watch blue speed flatten and orange force spike.",
           presetPatch: { mode: "dynamics", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
           visibleLayers: ["arm", "ellipsoid"],
@@ -837,7 +897,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           id: "bridge-svd-to-dls",
           kicker: "Concept Bridge",
           title: "Preventing Division by Zero in Inverse Kinematics",
-          body: "Step 2 showed σ_min collapsing to zero at full extension. An exact inverse-kinematics (IK) solver computes Δq = J⁻¹ e, dividing radial error by σ_min so joint commands explode toward infinity! Damped Least-Squares (DLS / Levenberg-Marquardt) minimizes ||J Δq − e||² + λ² ||Δq||², filtering 1/σᵢ into σᵢ / (σᵢ² + λ²) so joint steps stay smooth and bounded everywhere.",
+          body: "Step 2 showed σ_min collapsing to zero at full extension. An exact inverse-kinematics (IK) solver computes Δq = J⁻¹ e, dividing radial error by σ_min so joint commands explode toward infinity! Damped Least-Squares (DLS / Levenberg-Marquardt) balances accuracy vs safe speed by minimizing ||J Δq − e||² + λ² ||Δq||², filtering 1/σᵢ into σᵢ / (σᵢ² + λ²) so joint steps stay smooth and bounded everywhere.",
           callout: "Raise DLS Damping λ >= 0.08 next to tame singularity spikes without losing smooth tracking.",
           presetPatch: { mode: "ik", dampingLambda: 0.02, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
           visibleLayers: ["arm", "ellipsoid", "ik"],
@@ -895,17 +955,17 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           id: "bridge-dls-to-nullspace",
           kicker: "Concept Bridge",
           title: "Using Extra Joints for Elbow Posture Without Moving the Tip",
-          body: "With 2 links tracking a 2D point (x, y), the arm has zero spare degrees of freedom. Adding a 3rd link creates kinematic redundancy: infinitely many postures reach the exact same tip spot! The orthogonal projector (I − J⁺J) strips out any tip motion from a secondary posture preference q̇₀, ensuring J (I − J⁺J) q̇₀ = 0 so the elbow swings freely around a pinned hand.",
+          body: "With 2 links tracking a 2D point (x, y), the arm has zero spare degrees of freedom. Adding a 3rd link creates kinematic redundancy: infinitely many postures reach the exact same tip spot! Using the 3×3 identity matrix I₃, the orthogonal projector (I₃ − J⁺J) sends posture preference q̇₀ straight into the kernel of J (joint-speed directions squashed to zero at the fingertip), ensuring J (I₃ − J⁺J) q̇₀ = 0.",
           callout: "Drag the purple Posture Bias handle next and watch ||J q̇_null|| stay essentially zero.",
           presetPatch: { mode: "nullspace", dampingLambda: 0.05, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
-          visibleLayers: ["arm", "ellipsoid", "ik", "nullspace"],
+          visibleLayers: ["arm", "nullspace"],
           focusHandles: [],
           hudIndices: [0, 2],
           autoPlay: false,
           camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
         }
       ],
-      body: "Adding a third link gives more joints (`n = 3`) than tip coordinates (`m = 2`), unlocking internal posture control without disturbing the task. Orthogonal null-space projector `(I − J⁺J)` sends elbow preferences straight into the kernel of `J` (`||J q̇_null|| ≈ 0`). Drag the purple **Posture Bias** handle at least `12 cm` to reconfigure the elbow around the pinned wrist.",
+      body: "Adding a third link gives more joints (`n = 3`) than tip coordinates (`m = 2`), unlocking internal posture control without disturbing the task. Orthogonal null-space projector `(I₃ − J⁺J)` sends elbow preferences straight into the kernel of `J` (`||J q̇_null|| ≈ 0`). Drag the purple **Posture Bias** handle at least `12 cm` to reconfigure the elbow around the pinned wrist.",
       tryPrompt:
         "Drag the purple Posture Bias q̇₀ handle at least 12 cm around the workspace and watch the elbow reconfigure around the pinned tip.",
       presetPatch: {
@@ -917,7 +977,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         useOffDiagM12: true
       },
       visibleControls: ["mode"],
-      visibleLayers: ["arm", "ellipsoid", "ik", "nullspace"],
+      visibleLayers: ["arm", "nullspace"],
       focusHandles: ["posture", "target"],
       hudIndices: [0, 1, 2, 3],
       usesClock: true,
@@ -1002,7 +1062,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       correctIndex: 3,
       hint: "Check the maximum of the function f(σ) = σ / (σ² + λ²) over all σ >= 0.",
       explanation:
-        "By AM-GM, σ / (σ² + λ²) peaks at 1 / (2λ) when σ = λ and drops smoothly back to zero as σ -> 0, eliminating velocity spikes.",
+        "By algebra (the AM-GM inequality, σ² + λ² >= 2 σ λ), σ / (σ² + λ²) never exceeds 1 / (2λ), peaking at σ = λ and dropping smoothly back to zero as σ -> 0 to eliminate velocity spikes.",
       presetPatch: { mode: "ik", dampingLambda: 0.08, kp: 64, useGravityComp: true, useCoriolisComp: true, useOffDiagM12: true },
       visibleLayers: ["arm", "ellipsoid", "ik"],
       camera: { scale: 1.12, nx: 0.56, ny: 0.5 }
@@ -1054,7 +1114,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       title: "Euler-Lagrange Manipulator Equations & Skew-Symmetry",
       category: "theory",
       markdown:
-        "From the Lagrangian $\\mathcal{L} = \\frac{1}{2}\\dot{q}^\\top M(q)\\dot{q} - V(q)$, Christoffel symbols of the first kind yield a Coriolis matrix $C(q, \\dot{q})$ such that $\\dot{M}(q) - 2 C(q, \\dot{q})$ is **strictly skew-symmetric**, directly proving passivity ($\\dot{E} = \\dot{q}^\\top \\tau$). Canceling $\\hat{C}\\dot{q} + \\hat{g}$ and multiplying by $\\hat{M}$ linearizes the plant.",
+        "From the Lagrangian $\\mathcal{L} = \\frac{1}{2}\\dot{q}^\\top M(q)\\dot{q} - V(q)$, **Christoffel symbols** (partial derivatives of inertia $M_{ij}$ with respect to joint angles) yield a Coriolis matrix $C(q, \\dot{q})$ such that $\\dot{M}(q) - 2 C(q, \\dot{q})$ is **strictly skew-symmetric** ($v^\\top(\\dot{M}-2C)v = 0$), directly proving **passivity** ($\\dot{E} = \\dot{q}^\\top \\tau$, meaning the arm adds energy only through motor work). Canceling $\\hat{C}\\dot{q} + \\hat{g}$ and multiplying by $\\hat{M}$ linearizes the plant.",
       formula:
         "M(q)\\ddot{q} + C(q,\\dot{q})\\dot{q} + g(q) = \\tau + J^\\top(q)F_{\\text{ext}}, \\qquad v^\\top (\\dot{M} - 2C) v = 0",
       citations: ["lynch2017", "siciliano2009"]
@@ -1074,7 +1134,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       title: "Task-Prioritized Null-Space Projection",
       category: "architecture",
       markdown:
-        "In redundant manipulators ($n > m$), impedance or operational-space task torques/velocities are combined with secondary posture, joint-limit, or obstacle-avoidance objectives via the orthogonal null-space projector $I - J^+ J$ [@hogan1985; @lynch2017].",
+        "In redundant manipulators ($n > m$), **operational-space** (end-effector Cartesian) impedance or velocity tasks are combined with secondary posture, joint-limit, or obstacle-avoidance objectives via the orthogonal null-space projector $I - J^+ J$ [@hogan1985; @lynch2017].",
       formula:
         "\\dot{q} = J^+ \\dot{x}_d + (I - J^+ J)\\dot{q}_0, \\qquad J (I - J^+ J)\\dot{q}_0 = 0",
       citations: ["hogan1985", "lynch2017"]
@@ -1316,9 +1376,9 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
   },
   getHandles(safe: SafeRect, state): DragHandle[] {
     const mode = String(state.params.mode ?? "dynamics") as ManipulatorMode;
-    const { innerX, innerY, innerW, innerH, shoulderX, shoulderY, scale } = getLayout(safe);
-    const clampX = (x: number) => clamp(x, innerX + 20, innerX + innerW - 20);
-    const clampY = (y: number) => clamp(y, innerY + 20, innerY + innerH - 20);
+    const { innerX, innerW, armY, armH, shoulderX, shoulderY, scale } = getLayout(safe);
+    const clampX = (x: number) => clamp(x, innerX + 18, innerX + innerW - 18);
+    const clampY = (y: number) => clamp(y, armY + 14, armY + armH - 16);
 
     const targetPx = clampX(shoulderX + state.sim.targetX * scale);
     const targetPy = clampY(shoulderY - state.sim.targetY * scale);
@@ -1343,7 +1403,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
     const fScale = 2.8;
     const zeroFext = Math.hypot(state.sim.fExtX, state.sim.fExtY) < 0.5;
     const fTipX = clampX(zeroFext ? eeX + 26 : eeX + state.sim.fExtX * fScale);
-    const fTipY = clampY(zeroFext ? eeY + 24 : eeY - state.sim.fExtY * fScale);
+    const fTipY = clampY(zeroFext ? eeY + 26 : eeY - state.sim.fExtY * fScale);
 
     const allHandles: DragHandle[] = [
       { id: "target", x: targetPx, y: targetPy, radius: 8, label: "Target x_d" },
@@ -1380,8 +1440,9 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           ? "DLS Jᵀ(JJᵀ+λ²I)⁻¹ vs Exact J⁻¹"
           : "3-Link Null-Space (I − J⁺J)q̇₀";
 
-    const pad = 16;
-    drawPanelFrame(
+    const { pad, innerX, innerY, innerW, innerH, armY, armH, shoulderX, shoulderY, scale, maxReach } =
+      getLayout(safe);
+    const inner = drawPanelFrame(
       ctx,
       safe.x + pad,
       safe.y + pad,
@@ -1392,11 +1453,11 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       PALETTE.blue
     );
 
-    const { innerX, innerY, innerW, innerH, shoulderX, shoulderY, scale, maxReach } =
-      getLayout(safe);
+    const innerBounds = { x: inner.x + 2, y: inner.y + 2, w: Math.max(80, inner.w - 4), h: Math.max(80, inner.h - 4) };
+    const armBounds = { x: innerX + 2, y: armY + 2, w: Math.max(80, innerW - 4), h: Math.max(60, armH - 4) };
 
     ctx.save();
-    // Workspace boundary circles
+    // Workspace boundary circles (inside armArea strictly below top-left pill strip)
     ctx.beginPath();
     ctx.arc(shoulderX, shoulderY, maxReach * scale, 0, Math.PI * 2);
     ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
@@ -1471,7 +1532,8 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       );
       drawPillLabel(ctx, "Self-Motion (I−J⁺J)q̇₀", pts[1][0], pts[1][1] - 24, {
         color: PALETTE.purple,
-        border: `${PALETTE.purple}66`
+        border: `${PALETTE.purple}66`,
+        bounds: armBounds
       });
     } else {
       const fk = computeTwoLinkFk(state.sim.arm.q1, state.sim.arm.q2);
@@ -1514,11 +1576,10 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
       const showEllipsoid = hasLayer(state, "ellipsoid");
       if (showEllipsoid) {
         const manip = computeManipulability2Link(state.sim.arm.q1, state.sim.arm.q2);
-        const vScale = 64;
-        const fScaleEll = 14;
+        const vScale = Math.min(64, scale * 0.34);
+        const fScaleEll = Math.min(14, scale * 0.075);
         ctx.save();
         ctx.translate(eePx, eePy);
-        // Canvas y is flipped (-y), so negate principalAngleRad
         ctx.rotate(-manip.principalAngleRad);
 
         // Velocity ellipsoid
@@ -1526,8 +1587,8 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         ctx.ellipse(
           0,
           0,
-          clamp(manip.sigma1 * vScale, 3, 96),
-          clamp(manip.sigma2 * vScale, 3, 96),
+          clamp(manip.sigma1 * vScale, 3, 92),
+          clamp(manip.sigma2 * vScale, 3, 92),
           0,
           0,
           Math.PI * 2
@@ -1544,8 +1605,8 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         ctx.ellipse(
           0,
           0,
-          clamp(manip.forceAxis1 * fScaleEll, 4, 88),
-          clamp(manip.forceAxis2 * fScaleEll, 4, 88),
+          clamp(manip.forceAxis1 * fScaleEll, 4, 84),
+          clamp(manip.forceAxis2 * fScaleEll, 4, 84),
           0,
           0,
           Math.PI * 2
@@ -1570,7 +1631,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           { color: PALETTE.red, lineWidth: 2.3, headLen: 8 }
         );
       } else if (isHandleFocused(state, "fext")) {
-        drawDashedLeader(ctx, eePx, eePy, eePx + 26, eePy + 24, PALETTE.red);
+        drawDashedLeader(ctx, eePx, eePy, eePx + 26, eePy + 26, PALETTE.red);
       }
 
       // In IK mode, show exact J^{-1} blowup ghost vector vs smooth DLS step
@@ -1592,79 +1653,85 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
         if (res.dqExactInvNorm > 1.2) {
           drawBadge(
             ctx,
-            `J⁻¹ BLOWUP: ||Δq||=${res.dqExactInvNorm > 99 ? ">99" : res.dqExactInvNorm.toFixed(1)} rad`,
+            `J⁻¹ BLOWUP: ||Δq||=${res.dqExactInvNorm > 99 ? ">99" : res.dqExactInvNorm.toFixed(1)}`,
             eePx,
-            eePy - 36,
-            PALETTE.red
+            eePy - 34,
+            PALETTE.red,
+            { bounds: armBounds }
           );
         }
       }
     }
 
-    // Top-right compact legend card inside inner
+    // Top-left inset pill row inside inner (strictly above arm workspace, never overlapping handles)
     const showEllipsoidLegend = mode !== "nullspace" && hasLayer(state, "ellipsoid");
-    const cardW = 196;
-    const cardH =
-      mode === "nullspace"
-        ? 68
-        : mode === "dynamics"
-          ? showEllipsoidLegend
-            ? 84
-            : 40
-          : 68;
-    const cardX = innerX + innerW - cardW;
-    const cardY = innerY;
-    drawRoundedBox(ctx, cardX, cardY, cardW, cardH, 10, {
-      fill: "rgba(255, 255, 255, 0.94)",
-      stroke: PALETTE.line,
-      lineWidth: 1.2
-    });
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
+    const statusPills: { text: string; color?: string; border?: string; bg?: string }[] = [];
     if (mode === "nullspace") {
-      ctx.fillStyle = PALETTE.purple;
-      ctx.fillText("● Purple: Null-Space q̇_null", cardX + 10, cardY + 22);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillText("● ||J q̇_null|| ≈ 0 (Pinned)", cardX + 10, cardY + 44);
-    } else if (mode === "dynamics" && !showEllipsoidLegend) {
-      const offFlags = [
-        !state.params.useGravityComp ? "ĝ OFF" : null,
-        !state.params.useCoriolisComp ? "Ĉ OFF" : null,
-        !state.params.useOffDiagM12 ? "M₁₂ OFF" : null
-      ].filter(Boolean);
-      ctx.fillStyle = offFlags.length > 0 ? PALETTE.red : PALETTE.green;
-      ctx.fillText(
-        offFlags.length > 0 ? `Ablated: ${offFlags.join(" · ")}` : "Full Inverse Dynamics",
-        cardX + 10,
-        cardY + 20
-      );
+      statusPills.push({
+        text: "Null-Space q̇_null",
+        color: PALETTE.purple,
+        border: `${PALETTE.purple}55`,
+        bg: "#ffffff"
+      });
+      statusPills.push({
+        text: "||J q̇_null|| ≈ 0",
+        color: PALETTE.green,
+        border: `${PALETTE.green}55`,
+        bg: "#ffffff"
+      });
     } else {
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillText("◌ Blue: Velocity Ellipsoid", cardX + 10, cardY + 18);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillText("○ Orange: Force Ellipsoid", cardX + 10, cardY + 38);
+      if (showEllipsoidLegend) {
+        statusPills.push({
+          text: "◌ Velocity (σᵢ)",
+          color: PALETTE.blue,
+          border: `${PALETTE.blue}55`,
+          bg: "#ffffff"
+        });
+        statusPills.push({
+          text: "○ Force (1/σᵢ)",
+          color: PALETTE.orange,
+          border: `${PALETTE.orange}55`,
+          bg: "#ffffff"
+        });
+      }
       if (mode === "dynamics") {
         const offFlags = [
           !state.params.useGravityComp ? "ĝ OFF" : null,
           !state.params.useCoriolisComp ? "Ĉ OFF" : null,
           !state.params.useOffDiagM12 ? "M₁₂ OFF" : null
         ].filter(Boolean);
-        ctx.fillStyle = offFlags.length > 0 ? PALETTE.red : PALETTE.green;
-        ctx.fillText(
-          offFlags.length > 0 ? `Ablated: ${offFlags.join(" · ")}` : "Full Inverse Dynamics",
-          cardX + 10,
-          cardY + 62
-        );
+        statusPills.push({
+          text: offFlags.length > 0 ? `Ablated: ${offFlags.join(" · ")}` : "Full Inverse Dynamics",
+          color: offFlags.length > 0 ? PALETTE.red : PALETTE.green,
+          border: offFlags.length > 0 ? `${PALETTE.red}55` : `${PALETTE.green}55`,
+          bg: offFlags.length > 0 ? "#fef2f2" : "#f0fdf4"
+        });
       } else {
-        ctx.fillStyle = PALETTE.sub;
-        ctx.fillText(`λ = ${Number(state.params.dampingLambda ?? 0.08).toFixed(3)}`, cardX + 10, cardY + 56);
+        statusPills.push({
+          text: `DLS λ=${Number(state.params.dampingLambda ?? 0.08).toFixed(3)}`,
+          color: PALETTE.sub,
+          border: PALETTE.line,
+          bg: "#ffffff"
+        });
       }
     }
+    drawPillRow(ctx, statusPills, inner.x + 4, inner.y + 10, Math.max(80, inner.w - 8), {
+      align: "left",
+      font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+      rowH: 18
+    });
 
-    // Drag handles
+    // Drag handles (dynamic non-colliding offsets between Target x_d and Wrench F_ext)
     const handles = this.getHandles!(safe, state);
+    const targetH = handles.find((h) => h.id === "target");
+    const fextH = handles.find((h) => h.id === "fext");
+    const closePair = targetH && fextH && Math.hypot(targetH.x - fextH.x, targetH.y - fextH.y) < 95;
     for (const h of handles) {
+      let labelOffsetY = h.id === "fext" ? 20 : h.id === "target" ? -20 : -18;
+      if (closePair && targetH && fextH) {
+        if (h.id === "fext") labelOffsetY = fextH.y >= targetH.y ? 20 : -20;
+        if (h.id === "target") labelOffsetY = fextH.y >= targetH.y ? -20 : 20;
+      }
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
@@ -1674,9 +1741,11 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
             : h.id === "posture"
               ? PALETTE.purple
               : PALETTE.red,
-        labelOffsetY: h.id === "fext" ? 24 : h.id === "target" ? -24 : -18
+        labelOffsetY,
+        bounds: armBounds
       });
     }
+    void innerBounds;
     ctx.restore();
   },
   Inspector: ManipulatorInspector

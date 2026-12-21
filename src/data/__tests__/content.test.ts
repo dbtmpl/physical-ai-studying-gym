@@ -548,17 +548,17 @@ describe("Physical AI Studying Gym content integrity", () => {
     ).toEqual([]);
   });
 
-  it("enforces 2-3 visual intro framing pages and whyExplanation on all 44 labs", () => {
+  it("enforces visual intro framing pages (4..7) and whyExplanation on all 51 labs", () => {
     for (const lab of ALL_LABS) {
       const intros = lab.introPages ?? [];
       expect(
         intros.length,
-        `${lab.code}: expected 2..6 introPages, got ${intros.length}`
-      ).toBeGreaterThanOrEqual(2);
+        `${lab.code}: expected 4..7 introPages, got ${intros.length}`
+      ).toBeGreaterThanOrEqual(4);
       expect(
         intros.length,
-        `${lab.code}: expected 2..6 introPages, got ${intros.length}`
-      ).toBeLessThanOrEqual(6);
+        `${lab.code}: expected 4..7 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(7);
 
       const seenIds = new Set<string>();
       for (const s of lab.steps) seenIds.add(s.id);
@@ -747,19 +747,19 @@ describe("Physical AI Studying Gym content integrity", () => {
     ).toEqual([]);
   });
 
-  it("enforces textbook intro depth (4..5 intros), 4-option checks, and >= 5 varied mastery quizzes across all 51 labs", () => {
+  it("enforces textbook intro depth (4..7 intros), 4-option checks, and >= 5 varied mastery quizzes across all 51 labs", () => {
     expect(ALL_LABS).toHaveLength(51);
 
     for (const lab of ALL_LABS) {
       const intros = lab.introPages ?? [];
       expect(
         intros.length,
-        `${lab.code}: expected 4..5 introPages, got ${intros.length}`
+        `${lab.code}: expected 4..7 introPages, got ${intros.length}`
       ).toBeGreaterThanOrEqual(4);
       expect(
         intros.length,
-        `${lab.code}: expected 4..5 introPages, got ${intros.length}`
-      ).toBeLessThanOrEqual(5);
+        `${lab.code}: expected 4..7 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(7);
 
       const quizPages = buildLessonPages(lab).filter((p) => p.kind === "quiz");
       expect(
@@ -784,12 +784,15 @@ describe("Physical AI Studying Gym content integrity", () => {
     }
   });
 
-  it("forbids leaked internal experiment/PR identifiers and misleading 'real mass leak' phrasing", () => {
+  it("forbids leaked internal identifiers, raw $...$ in unparsed labels, long HUD labels, and misleading phrasing", () => {
     const hits: string[] = [];
     const badPatterns: { name: string; re: RegExp }[] = [
-      { name: "experiment ID", re: /\bE00[0-9]\b/ },
+      { name: "experiment ID", re: /\bE00[0-9]\b/i },
       { name: "PR identifier", re: /\bPR\s*1[A-Z]\b/ },
-      { name: "misleading 'real mass leak'", re: /\breal mass leak\b/i }
+      { name: "misleading 'real mass leak'", re: /\breal mass leak\b/i },
+      { name: "internal Module A/B/C label", re: /\bModule\s+[ABC]\b/ },
+      { name: "internal Mode A/B/C label", re: /\bMode\s+[ABC]\b/ },
+      { name: "raw pbdl-book repo slug", re: /\bpbdl-book\b/i }
     ];
 
     for (const lab of ALL_LABS) {
@@ -800,6 +803,43 @@ describe("Physical AI Studying Gym content integrity", () => {
           }
         }
       }
+      const plainFields: { label: string; text: string }[] = [
+        { label: `${lab.code} title`, text: lab.title },
+        { label: `${lab.code} shortTitle`, text: lab.shortTitle },
+        { label: `${lab.code} subtitle`, text: lab.subtitle },
+        ...lab.controls.map((c) => ({ label: `${lab.code} control(${c.key}).label`, text: c.label })),
+        ...lab.presets.flatMap((p) => [
+          { label: `${lab.code} preset(${p.id}).label`, text: p.label },
+          { label: `${lab.code} preset(${p.id}).description`, text: p.description }
+        ]),
+        ...(lab.introPages ?? []).flatMap((i) => [
+          { label: `${lab.code} intro(${i.id}).title`, text: i.title },
+          { label: `${lab.code} intro(${i.id}).kicker`, text: i.kicker ?? "" }
+        ]),
+        ...lab.steps.flatMap((s) => [
+          { label: `${lab.code} step(${s.id}).title`, text: s.title },
+          ...(s.bridgePages ?? []).flatMap((b) => [
+            { label: `${lab.code} bridge(${b.id}).title`, text: b.title },
+            { label: `${lab.code} bridge(${b.id}).kicker`, text: b.kicker ?? "" }
+          ])
+        ]),
+        ...(lab.masteryQuiz ?? []).flatMap((q) => [
+          { label: `${lab.code} quiz(${q.id}).title`, text: q.title },
+          { label: `${lab.code} quiz(${q.id}).kicker`, text: q.kicker ?? "" }
+        ])
+      ];
+      for (const f of plainFields) {
+        if (/(?<!\\)\$[^$]+\$/.test(f.text)) {
+          hits.push(`${f.label} (raw $...$ in plain unparsed field)`);
+        }
+      }
+      const params = { ...lab.defaultParams };
+      const sim = lab.initSim(params);
+      for (const m of lab.getHud(sim, params, 0, 0)) {
+        if (m.label.length > 18) {
+          hits.push(`${lab.code} hud("${m.label}") (${m.label.length} chars > 18)`);
+        }
+      }
       const firstIntroBody = lab.introPages?.[0]?.body ?? "";
       if (/^This lab (switches|spans|rotates) across/i.test(firstIntroBody.trim())) {
         hits.push(`${lab.code} intro[0].body (Slide-1 multi-view TOC dump)`);
@@ -808,7 +848,7 @@ describe("Physical AI Studying Gym content integrity", () => {
 
     expect(
       hits,
-      `Found forbidden internal IDs, misleading phrases, or Slide-1 TOC dumps: ${hits.join(", ")}`
+      `Found forbidden internal IDs, raw labels, or long HUD labels:\n${hits.join("\n")}`
     ).toEqual([]);
   });
 });

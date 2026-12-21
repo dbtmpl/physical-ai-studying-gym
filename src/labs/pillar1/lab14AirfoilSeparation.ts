@@ -11,11 +11,13 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawDashedLeader,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   hasLayer,
   isHandleFocused,
   lerp
@@ -40,9 +42,11 @@ export interface AirfoilSeparationSim {
   aoaOverride: number | null;
   camberOverride: number | null;
   probeXcOverride: number | null;
+  howarthXLOverride: number | null;
   lastParamAoa: number;
   lastParamCamber: number;
   lastParamProbeXc: number;
+  lastParamHowarthXL: number;
   flowPhase: number;
   lastAeroKey: string;
   cachedAero: AirfoilAeroBLResult | null;
@@ -92,6 +96,15 @@ function getEffectiveProbeXc(sim: AirfoilSeparationSim, params: LabParams): numb
     sim.lastParamProbeXc = p;
   }
   return clamp(sim.probeXcOverride ?? sim.probeXc ?? p, 0.05, 0.95);
+}
+
+function getEffectiveHowarthXL(sim: AirfoilSeparationSim, params: LabParams): number {
+  const p = Number(params.howarthXL ?? 0.15);
+  if (Math.abs(p - sim.lastParamHowarthXL) > 1e-6) {
+    sim.howarthXLOverride = null;
+    sim.lastParamHowarthXL = p;
+  }
+  return clamp(sim.howarthXLOverride ?? p, 0.015, 0.285);
 }
 
 function getAeroResult(sim: AirfoilSeparationSim, params: LabParams): AirfoilAeroBLResult {
@@ -155,10 +168,26 @@ function sampleUpperAtXc(
   };
 }
 
-function airfoilLayout(outer: SafeRect) {
-  const topH = Math.floor((outer.h - 12) * 0.56);
-  const botY = outer.y + topH + 12;
-  const botH = outer.h - topH - 12;
+function airfoilLayout(
+  outer: SafeRect,
+  showBottom: boolean,
+  showPohlhausen: boolean
+): {
+  topBox: BoxRect;
+  botBox: BoxRect | null;
+} {
+  if (!showBottom) {
+    return {
+      topBox: { x: outer.x, y: outer.y, w: outer.w, h: outer.h },
+      botBox: null
+    };
+  }
+  const isNarrowTriple = showPohlhausen && outer.w < 520;
+  const gap = outer.w < 460 ? 8 : 12;
+  const topFrac = isNarrowTriple ? 0.36 : 0.54;
+  const topH = Math.max(96, Math.floor((outer.h - gap) * topFrac));
+  const botY = outer.y + topH + gap;
+  const botH = Math.max(84, outer.h - topH - gap);
   return {
     topBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
     botBox: { x: outer.x, y: botY, w: outer.w, h: botH }
@@ -166,17 +195,20 @@ function airfoilLayout(outer: SafeRect) {
 }
 
 function innerFromPanel(box: { x: number; y: number; w: number; h: number }, fullW: number, fullH: number): SafeRect {
-  const pad = 12;
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
   const ix = box.x + pad;
-  const iy = box.y + 36;
+  const iy = box.y + headerH;
   const iw = Math.max(40, box.w - pad * 2);
-  const ih = Math.max(40, box.h - 36 - pad);
+  const ih = Math.max(36, box.h - headerH - pad);
   return { x: ix, y: iy, w: iw, h: ih, cx: ix + iw * 0.5, cy: iy + ih * 0.5, fullW, fullH };
 }
 
 function airfoilScreenMap(inner: SafeRect, aoaDeg: number) {
-  const chordPx = clamp(inner.w * 0.62, 160, 420);
-  const pivotX = inner.x + inner.w * 0.22 + chordPx * 0.25;
+  const chordPx = clamp(inner.w * 0.58, 120, 420);
+  const pivotX = inner.x + inner.w * 0.24 + chordPx * 0.25;
   const pivotY = inner.cy + inner.h * 0.04;
   const alpha = (aoaDeg * Math.PI) / 180;
   const cosA = Math.cos(alpha);
@@ -207,7 +239,7 @@ const Lab14Inspector: React.FC<LabInspectorProps<AirfoilSeparationSim>> = ({
 
   if (mode === "howarth") {
     const hw = getHowarthResult(sim);
-    const xProbe = clamp(probeXc * 0.30, 0.01, 0.28);
+    const xProbe = getEffectiveHowarthXL(sim, params);
     let idx = 0;
     let bestD = Infinity;
     for (let i = 0; i < hw.xOverL.length; i++) {
@@ -446,7 +478,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-1-lift",
       kicker: "Aerodynamics",
       title: "How Tilting and Camber Generate Wing Lift",
-      body: "Picture holding a flattened hand slightly tilted out a moving car window. On screen, the top-left panel draws a curved wing cross-section (**NACA airfoil**, green = attached flow, red = stalled wake), above the live surface suction plot `−Cp(x/c)`. Chord `x/c` runs nose (`0`) to tail (`1`); tilt sets **angle of attack `α`** and spine arch sets **camber `m/c`**. The **Kutta condition** keeps air leaving the sharp tail smoothly, driving **circulation `Γ`**, lift `Cl`, and drag `Cd` (`1 ct = 0.0001`).",
+      body: "Picture holding a flattened hand slightly tilted out a moving car window. On screen is a **NACA 2412** wing cross-section (in `NACA` four-digit codes, `2` = `2%` max spine arch **camber `m/c`**, `4` = peak arch at `40%` chord, and `12` = `12%` thickness `t/c`), where chord `x/c` runs nose (`0`) to tail (`1`) and tilt is **angle of attack `α`**. Green shading marks healthy attached air at **Reynolds number `Re`** (inertia over viscosity); red marks stalled flow. Efficiency is lift-to-drag **`L/D`**, and drag uses integer **drag counts** (`1 ct = 0.0001`, so `Cd × 10⁴`).",
       callout: "Green shading hugs the wing when viscous air flows cleanly from nose to tail without peeling off.",
       presetPatch: {
         mode: "airfoil",
@@ -459,16 +491,37 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       },
       visibleLayers: ["airfoil"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: true,
-      camera: { scale: 1.16, nx: 0.48, ny: 0.36 }
+      camera: { scale: 1.12, nx: 0.48, ny: 0.48 }
     },
     {
-      id: "intro-2-cp-cf",
+      id: "intro-2-kutta-stagnation",
+      kicker: "Trailing-Edge Exit",
+      title: "The Kutta Condition, Circulation, and Nose Stagnation",
+      body: "In frictionless math, air would whip around a knife-sharp trailing edge at infinite speed. Real viscous air obeys the **Kutta condition**, leaving the sharp tail smoothly and locking **bound circulation `Γ`** (net swirl around the wing that generates lift `Cl`). Look right near the curved nose for the **blue stagnation dot**: that is where incoming air splits top-versus-bottom and momentarily halts (`U_e = 0`, peak pressure `Cp = +1`) before racing over the upper arch.",
+      callout: "Smooth exit at the sharp tail sets bound circulation Γ and pins the blue stagnation dot near the nose.",
+      presetPatch: {
+        mode: "airfoil",
+        aoaDeg: 5.0,
+        camberPct: 2.0,
+        thicknessPct: 12,
+        reynoldsExp: 5.6,
+        blRegime: "laminar",
+        probeXc: 0.42
+      },
+      visibleLayers: ["airfoil"],
+      focusHandles: [],
+      hudIndices: [0, 2, 3],
+      autoPlay: true,
+      camera: { scale: 1.22, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-cp-curves",
       kicker: "Surface Pressure",
-      title: "Reading Inverted Suction (-Cp) and Skin Friction (Cf)",
-      body: "By Bernoulli's law, fast air above the wing drops static pressure p below ambient. Dimensionless pressure coefficient Cp = 1 − (U_e / U_∞)² turns negative over the top suction zone. Aerodynamicists plot −Cp upward so the tall blue suction peak points up, matching where lift pulls hardest. Behind that peak, air must climb back uphill against rising pressure (an adverse pressure gradient, dp/dx > 0). The green curve tracks dimensionless wall friction Cf (scaled ×10³, denoted ‰); stall begins when Cf drops to zero.",
-      callout: "Higher blue −Cp peaks generate stronger lift, yet force air into a steeper uphill climb toward the tail.",
+      title: "Reading Inverted Suction (-Cp) Across Three Curves",
+      body: "Below the wing, pressure coefficient `Cp = 1 − (U_e / U_∞)²` compares local edge speed `U_e` (just outside the boundary layer) to far-upstream speed `U_∞`. By Bernoulli's law, fast top air drops pressure negative, so aerodynamicists plot **`−Cp` upward** to place the strong suction peak on top. Read all **three curves** on the chart: **solid blue** is viscous upper suction, **dashed light-blue** is the frictionless (inviscid) upper curve, and **dashed slate** is the lower wing surface.",
+      callout: "Solid blue tracks viscous upper suction −Cp, dashed light-blue shows inviscid upper −Cp, and dashed slate shows the bottom.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 5.0,
@@ -485,11 +538,32 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-3-pohlhausen",
+      id: "intro-4-cf-adverse",
+      kicker: "Wall Friction",
+      title: "Adverse Pressure Gradients and Skin Friction (Cf)",
+      body: "Behind the tall blue suction peak, air must climb back uphill against rising pressure (**adverse pressure gradient `dp/dx > 0`**). Now look at the **solid green curve** overlaid on the bottom chart: it tracks dimensionless **skin friction `Cf = τ_w / (½ ρ U_∞²)`** (wall shear stress scaled `×10³`, written `‰`). Friction drops steadily along the uphill climb until `Cf = 0` at the vertical **red line**, where forward flow stops and **real boundary-layer stall** begins.",
+      callout: "The green Cf curve drops toward zero along the uphill pressure climb; the vertical red line marks stall onset.",
+      presetPatch: {
+        mode: "airfoil",
+        aoaDeg: 7.5,
+        camberPct: 2.0,
+        thicknessPct: 12,
+        reynoldsExp: 5.5,
+        blRegime: "laminar",
+        probeXc: 0.42
+      },
+      visibleLayers: ["airfoil", "cp", "cf"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: true,
+      camera: { scale: 1.02, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-5-pohlhausen",
       kicker: "Wall Profile",
-      title: "Inflection Dots, Backflow, and Wing Stall",
-      body: "The bottom-right panel zooms into the boundary layer at **Chord Probe `x/c`**, plotting speed `u/U_e` against wall height `η = y/δ` (`0` = wall, `1` = layer edge). Under rising downstream pressure (`dp/dx > 0`), sluggish wall air slows first, bending the **Pohlhausen velocity profile** (a smooth 4th-degree wall curve) into an S-shape with a purple **inflection dot**. Pushing left of `u = 0` reverses air backward, causing real physical **boundary-layer stall**.",
-      callout: "Crossing left of the dashed u = 0 axis marks backflow reversal and local boundary-layer separation.",
+      title: "Boundary Thickness δ, Inflection Dots, and Backflow",
+      body: "The bottom-right **Pohlhausen** panel zooms inside the boundary layer (thickness **`δ`**, where speed reaches `99%` of `U_e`) at **Chord Probe `x/c`**, plotting `u / U_e` versus `η = y / δ`. Pressure gradient parameter **`λθ`** is positive (`> 0`) when air speeds up, negative (`< 0`) uphill, and triggers stall at `λθ ≤ −0.09` (Inspector also displays Pohlhausen's related `Λ`). Positive wall curvature (`∂²u/∂y² > 0`) bends an S-shaped purple **inflection dot** (`∂²u/∂y² = 0`) before crossing left of `u = 0` into `u < 0` backflow, matching the **dashed red reverse arrow** above the wing.",
+      callout: "Crossing left of dashed u = 0 marks reversed backflow stall matching the dashed red wake arrow above the foil.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 8.5,
@@ -499,18 +573,18 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         blRegime: "laminar",
         probeXc: 0.45
       },
-      visibleLayers: ["airfoil", "cp", "pohlhausen"],
+      visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
       focusHandles: [],
       hudIndices: [3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-howarth",
+      id: "intro-6-howarth",
       kicker: "Analytical Benchmark",
       title: "Exact Separation Yardstick: Howarth's Linear Ramp",
-      body: "Before trusting boundary-layer solvers on curved wings, engineers test **Howarth's ramp**, where outer flow slows linearly: `U_e(x) = U₀(1 − x/L)`. **Thwaites' momentum integral** tracks **momentum thickness `θ`** (equivalent free-stream thickness matching momentum lost to wall friction) inside `λθ = (θ²/ν)(dU_e/ds)`. Exact integration crosses the red separation line `λθ = −0.09` at `x_sep/L ≈ 0.123`, right where green skin friction `Cf` hits zero.",
-      callout: "Thwaites predicts laminar separation wherever blue λθ crosses the red horizontal −0.09 threshold.",
+      body: "Before trusting boundary-layer solvers on curved wings, engineers check **Howarth's ramp**, where outer speed slows linearly along surface coordinate `s`: `U_e(x) = U₀(1 − x/L)`. **Thwaites' method** integrates **momentum thickness `θ`** (equivalent free-stream thickness matching momentum lost to wall friction) inside `λθ = (θ²/ν)(dU_e/ds)`. Solving it yields `λθ(x) = −0.075[(1 − x/L)⁻⁶ − 1] = −0.09`, hitting exact separation at `x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123` where green `Cf` drops to zero.",
+      callout: "Thwaites predicts laminar separation where blue λθ crosses red −0.09 at x_sep/L ≈ 0.123.",
       presetPatch: {
         mode: "howarth",
         aoaDeg: 5.0,
@@ -518,7 +592,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         thicknessPct: 12,
         reynoldsExp: 5.6,
         blRegime: "laminar",
-        probeXc: 0.41
+        probeXc: 0.41,
+        howarthXL: 0.123
       },
       visibleLayers: ["howarth"],
       focusHandles: [],
@@ -534,7 +609,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     thicknessPct: 12,
     reynoldsExp: 5.6,
     blRegime: "laminar",
-    probeXc: 0.48
+    probeXc: 0.48,
+    howarthXL: 0.15
   },
   controls: [
     {
@@ -603,7 +679,18 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       min: 0.05,
       max: 0.95,
       step: 0.01,
-      format: (v) => v.toFixed(2)
+      format: (v) => v.toFixed(2),
+      visibleWhen: (p) => String(p.mode ?? "airfoil") === "airfoil"
+    },
+    {
+      kind: "slider",
+      key: "howarthXL",
+      label: "Howarth Probe (x/L)",
+      min: 0.015,
+      max: 0.285,
+      step: 0.005,
+      format: (v) => v.toFixed(3),
+      visibleWhen: (p) => String(p.mode ?? "airfoil") === "howarth"
     }
   ],
   presets: [
@@ -629,7 +716,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "howarth-ramp",
       label: "Howarth Linear Ramp (x/L ≈ 0.12)",
       description: "Exact Ue(x) = U0(1 - x/L) benchmark separating at x/L = 0.123.",
-      params: { mode: "howarth", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, blRegime: "laminar", probeXc: 0.41 }
+      params: { mode: "howarth", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, blRegime: "laminar", probeXc: 0.41, howarthXL: 0.123 }
     }
   ],
   steps: [
@@ -637,7 +724,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "panel-kutta",
       title: "Why Tilting Makes Lift, Until It Doesn't",
       body:
-        "Starting with a gently pitched wing, let's see how lift builds before stall strikes. A 44-panel vortex solver enforces the Kutta condition (smooth exit off the sharp trailing edge), fixing circulation Γ and speeding air over the top nose into a low-pressure suction peak. Because aerodynamic plots draw −Cp upward, stronger suction climbs higher on the blue curve. Drag the AoA Pitch handle upward to ≥ 7.0° or add camber until peak −Cp exceeds 2.0.",
+        "Starting with a gently pitched NACA 2412 wing, let's see how lift builds before stall strikes. A **44-panel** solver (44 flat surface segments enforcing zero through-flow plus smooth trailing-edge **Kutta** exit) fixes bound circulation `Γ` and speeds air over the nose into a suction peak (`−Cp`). Raising `α` or camber lifts the solid blue viscous curve (compare dashed light-blue inviscid upper and dashed slate lower curves). Pitch **AoA** to `≥ 7.0°` (notice laminar green shading turns red if stall starts!) or raise camber until peak `−Cp > 2.0`.",
       tryPrompt:
         "Drag the **AoA Pitch** handle (or slider) to `≥ 7.0°`, or increase **Max Camber** until upper suction `-Cp` exceeds `2.0`.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 2.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
@@ -684,10 +771,10 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           id: "bridge-inviscid-to-bl",
           kicker: "Concept Bridge",
           title: "From Suction Peak Lift to Adverse-Pressure Stall",
-          body: "Step 1 showed how a tall blue −Cp suction peak creates strong lift. Behind that peak, pressure must climb back up to ambient near the trailing edge: this uphill climb is called an adverse pressure gradient (dp/dx > 0). Inside the viscous boundary layer right next to the wall, air already lost speed to friction, so positive dp/dx slows it fastest. Momentum balance gives wall curvature μ ∂²u/∂y²|_{y=0} = dp/dx > 0, bending the Pohlhausen velocity curve u(η)/U_e into an S-shape with a purple inflection dot. Once slope at the wall hits zero (Cf = 0), flow reverses backward (u < 0) and stalls.",
-          callout: "Watch green skin friction Cf (scaled ×10³, labeled ‰) drop toward zero while the Pohlhausen curve pushes left into red backflow.",
+          body: "Step 1 showed a tall blue `−Cp` peak builds lift. Behind that peak, rising pressure (`dp/dx > 0`) pushes uphill against wall air slowed by dynamic viscosity **`μ`**. Momentum balance gives wall curvature `μ ∂²u/∂y²|_{y=0} = dp/dx > 0`, bending the Pohlhausen velocity profile `u(η)/U_e` through a purple **inflection dot** (`∂²u/∂y² = 0`, controlled by pressure parameter `λθ`: `> 0` accelerating, `< 0` uphill, `≤ −0.09` stall) before wall shear hits zero (`Cf = 0`) and reverses into red backflow.",
+          callout: "Watch green Cf (‰) drop to zero while the dashed purple Chord Probe line sweeps into the Pohlhausen profile.",
           presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 7.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.5, probeXc: 0.45 },
-          visibleLayers: ["airfoil", "cp", "pohlhausen"],
+          visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
           focusHandles: [],
           hudIndices: [1, 3],
           autoPlay: true,
@@ -695,12 +782,12 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       ],
       body:
-        "Pitch the wing upward (Angle of Attack α) to steepen the uphill climb behind the nose suction peak. Watch the red laminar separation line march forward ahead of x/c ≤ 0.40 as the green Cf curve touches zero, and sweep the Chord Probe past the red line to see the Pohlhausen profile bend into a purple inflection dot and cross into red backflow.",
+        "Pitch **Angle of Attack (α)** upward to steepen the uphill climb behind the nose suction peak. Watch the red laminar separation line march ahead of `x/c ≤ 0.40` where green `Cf` touches zero, and sweep **Chord Probe** (the dashed purple line on `-Cp/Cf`) past the red line to watch the Pohlhausen profile bend into an inflection dot and reverse left of `u = 0`.",
       tryPrompt:
         "Pull **Angle of Attack** upward until laminar separation moves ahead of `x/c ≤ 0.40`, and sweep the **Chord Probe** past the red stall marker.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 2.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.42 },
       visibleControls: ["aoaDeg", "probeXc"],
-      visibleLayers: ["airfoil", "cp", "pohlhausen"],
+      visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
       focusHandles: ["aoa", "probe"],
       hudIndices: [0, 1, 3],
       usesClock: true,
@@ -740,9 +827,9 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           id: "bridge-wing-to-howarth",
           kicker: "Concept Bridge",
           title: "Testing the Separation Law on an Exact Benchmark",
-          body: "Step 2 showed adverse pressure detaching a curved wing. How do engineers verify their boundary-layer code computes separation accurately? They test it on Howarth's textbook ramp, where outer flow slows in a straight line: U_e(x) = U₀(1 − x/L). Thwaites' method compresses the entire upstream velocity history into momentum thickness θ and parameter λθ = (θ²/ν)(dU_e/ds). Solving it exactly hits the red dashed separation limit λθ = −0.09 at x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123.",
-          callout: "Top panel plots blue λθ crossing −0.09; bottom panel shows linear velocity ramp U_e/U₀ and green skin friction Cf dropping to zero.",
-          presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.41 },
+          body: "Step 2 showed adverse pressure detaching a curved wing. To verify boundary-layer code, engineers test **Howarth's ramp**, where outer speed drops linearly: `U_e(x) = U₀(1 − x/L)`. Thwaites' integral bundles upstream friction history into momentum thickness `θ` and `λθ = (θ²/ν)(dU_e/ds)`. Evaluating `U_e⁵` gives `λθ(x) = −0.075[(1 − x/L)⁻⁶ − 1]`; setting `λθ = −0.09` gives `(1 − x/L)⁻⁶ = 2.2`, predicting `x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123`.",
+          callout: "Top panel plots blue λθ crossing −0.09; bottom panel shows linear U_e/U₀ and green Cf hitting zero at 0.123.",
+          presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.41, howarthXL: 0.123 },
           visibleLayers: ["howarth"],
           focusHandles: [],
           hudIndices: [0, 1],
@@ -751,11 +838,11 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       ],
       body:
-        "Drag the purple Howarth Probe along the blue λθ curve until it lands on the orange separation dot near x/L = 0.123 (within ±0.012). Watch the bottom panel link that exact spot to green skin friction Cf hitting zero under the straight blue velocity ramp U_e/U₀.",
+        "Drag the purple **Howarth Probe** (or slider `Howarth Probe (x/L)`) along the blue `λθ` curve until it lands on the orange separation dot near `x/L = 0.123` (within `±0.012`). Watch the bottom panel link that exact coordinate to green skin friction `Cf` hitting zero beneath the linear velocity ramp `U_e/U₀`.",
       tryPrompt:
         "Drag the **Howarth Probe** onto the orange separation dot near `x/L = 0.123`.",
-      presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.50 },
-      visibleControls: ["probeXc"],
+      presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.50, howarthXL: 0.15 },
+      visibleControls: ["howarthXL"],
       visibleLayers: ["howarth"],
       focusHandles: ["probe"],
       hudIndices: [0, 2, 3],
@@ -766,11 +853,11 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         prompt: "Position the **Howarth Probe** within `±0.012` of the exact separation point `x/L = 0.123`.",
         check: (sim, params) => {
           const hw = getHowarthResult(sim as AirfoilSeparationSim);
-          const xProbe = clamp(getEffectiveProbeXc(sim as AirfoilSeparationSim, params) * 0.30, 0.01, 0.28);
+          const xProbe = getEffectiveHowarthXL(sim as AirfoilSeparationSim, params);
           return Math.abs(xProbe - hw.xSepOverL) <= 0.012;
         },
         progressText: (sim, params) => {
-          const xProbe = clamp(getEffectiveProbeXc(sim as AirfoilSeparationSim, params) * 0.30, 0.01, 0.28);
+          const xProbe = getEffectiveHowarthXL(sim as AirfoilSeparationSim, params);
           return `Probe x/L = ${xProbe.toFixed(3)} (target 0.123 ± 0.012)`;
         }
       },
@@ -809,10 +896,10 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           id: "bridge-laminar-to-turbulent",
           kicker: "Concept Bridge",
           title: "Why Chaotic Eddies Delay Stall (Golf-Ball Physics)",
-          body: "Steps 2 and 3 proved smooth laminar layers detach easily when climbing uphill pressure hills. That is why golf balls have dimples! Chaotic turbulent eddies constantly pull fast outer-stream air down to the wall (a process called turbulent entrainment), energizing sluggish near-wall fluid. Next, you return to the NACA wing stuck in laminar stall at α = 8.5° and flip Boundary Layer Closure from Thwaites Laminar to Head Turbulent to compare total drag Cd = Cd,f (friction) + Cd,p (separated wake pressure drag).",
-          callout: "Turbulent mixing raises skin friction slightly yet shrinks the wide stall wake so drastically that total drag plummets.",
+          body: "Steps 2 and 3 proved smooth **laminar** layers (air sliding in orderly sheets) detach easily on uphill pressure climbs. Dimpled golf balls stay attached longer because **turbulent** flow mixes chaotic eddies down to the wall, energizing sluggish near-wall air (**Head turbulent closure** models this outer-air mixing). Next, flip Boundary Layer Closure from Thwaites Laminar to Head Turbulent at `α = 8.5°` and compare skin friction `Cd,f` against wide wake **form pressure drag `Cd,p`**.",
+          callout: "Turbulent mixing raises skin friction Cd,f slightly yet shrinks the wide stall wake so drastically that Cd,p and total drag plummet.",
           presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
-          visibleLayers: ["airfoil", "cp"],
+          visibleLayers: ["airfoil", "cp", "cf"],
           focusHandles: [],
           hudIndices: [1, 3],
           autoPlay: true,
@@ -820,12 +907,12 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       ],
       body:
-        "Keep angle of attack fixed at α = 8.5° where laminar flow detaches early in red shading. Flip Boundary Layer Closure from Thwaites Laminar to Head Turbulent and watch the red stall zone retreat dramatically while drag counts (Cd × 10⁴) drop sharply.",
+        "Keep angle of attack fixed at `α = 8.5°` where smooth laminar flow detaches early in red shading (with high wake pressure drag `Cd,p`). Flip **Boundary Layer Closure** from **Thwaites Laminar** to **Head Turbulent** to pull fast outer momentum down to the wall: watch the red stall zone retreat and the `Cd,f + Cd,p` pill drop sharply.",
       tryPrompt:
         "Keep `α = 8.5°` and switch **Boundary Layer Closure** from `Thwaites Laminar` to `Head Turbulent`.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
       visibleControls: ["blRegime", "reynoldsExp"],
-      visibleLayers: ["airfoil", "cp", "pohlhausen"],
+      visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
       focusHandles: ["probe"],
       hudIndices: [0, 1, 2, 3],
       usesClock: true,
@@ -1002,9 +1089,11 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     aoaOverride: null,
     camberOverride: null,
     probeXcOverride: null,
+    howarthXLOverride: null,
     lastParamAoa: Number(params.aoaDeg ?? 5.0),
     lastParamCamber: Number(params.camberPct ?? 2.0),
     lastParamProbeXc: Number(params.probeXc ?? 0.48),
+    lastParamHowarthXL: Number(params.howarthXL ?? 0.15),
     flowPhase: 0,
     lastAeroKey: "",
     cachedAero: null,
@@ -1018,9 +1107,11 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     sim.aoaOverride = null;
     sim.camberOverride = null;
     sim.probeXcOverride = null;
+    sim.howarthXLOverride = null;
     sim.lastParamAoa = Number(params.aoaDeg ?? 5.0);
     sim.lastParamCamber = Number(params.camberPct ?? 2.0);
     sim.lastParamProbeXc = Number(params.probeXc ?? 0.48);
+    sim.lastParamHowarthXL = Number(params.howarthXL ?? 0.15);
     sim.flowPhase = 0;
     sim.lastAeroKey = "";
     sim.cachedAero = null;
@@ -1029,8 +1120,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     const mode = String(params.mode ?? "airfoil");
     if (mode === "howarth") {
       const hw = getHowarthResult(sim);
-      const probeXc = getEffectiveProbeXc(sim, params);
-      const xProbe = clamp(probeXc * 0.30, 0.01, 0.28);
+      const xProbe = getEffectiveHowarthXL(sim, params);
       let idx = 0;
       let bd = Infinity;
       for (let i = 0; i < hw.xOverL.length; i++) {
@@ -1060,15 +1150,18 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
   },
   getHandles: (safe, state) => {
     const outer = insetSafe(safe, 16);
-    const { topBox } = airfoilLayout(outer);
+    const mode = String(state.params.mode ?? "airfoil");
+    const showCp = hasLayer(state, "cp");
+    const showCf = hasLayer(state, "cf");
+    const showPohlhausen = hasLayer(state, "pohlhausen");
+    const showBottom = mode === "howarth" ? true : showCp || showCf || showPohlhausen;
+    const { topBox } = airfoilLayout(outer, showBottom, showPohlhausen);
     state.sim._airfoilTopBox = topBox;
     const inner = innerFromPanel(topBox, outer.fullW, outer.fullH);
-    const mode = String(state.params.mode ?? "airfoil");
 
     if (mode === "howarth") {
       const hw = getHowarthResult(state.sim);
-      const probeXc = getEffectiveProbeXc(state.sim, state.params);
-      const xProbe = clamp(probeXc * 0.30, 0.015, 0.285);
+      const xProbe = getEffectiveHowarthXL(state.sim, state.params);
       const padL = 44;
       const padR = 16;
       const padT = 14;
@@ -1112,22 +1205,22 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     const allHandles: DragHandle[] = [
       {
         id: "aoa",
-        x: clamp(tePt.x, inner.x + 14, inner.x + inner.w - 14),
-        y: clamp(tePt.y, inner.y + 14, inner.y + inner.h - 14),
+        x: clamp(tePt.x, inner.x + 16, inner.x + inner.w - 16),
+        y: clamp(tePt.y, inner.y + 16, inner.y + inner.h - 16),
         radius: 8,
         label: `α=${aoaDeg.toFixed(1)}°`
       },
       {
         id: "camber",
-        x: clamp(cambPt.x, inner.x + 14, inner.x + inner.w - 14),
-        y: clamp(cambPt.y, inner.y + 14, inner.y + inner.h - 14),
+        x: clamp(cambPt.x, inner.x + 16, inner.x + inner.w - 16),
+        y: clamp(cambPt.y, inner.y + 16, inner.y + inner.h - 16),
         radius: 8,
         label: `Camber ${camberPct.toFixed(1)}%`
       },
       {
         id: "probe",
-        x: clamp(probePt.x, inner.x + 14, inner.x + inner.w - 14),
-        y: clamp(probePt.y - 16, inner.y + 14, inner.y + inner.h - 14),
+        x: clamp(probePt.x, inner.x + 16, inner.x + inner.w - 16),
+        y: clamp(probePt.y - 16, inner.y + 16, inner.y + inner.h - 16),
         radius: 8,
         label: `x/c=${probeSample.xc.toFixed(2)}`
       }
@@ -1138,7 +1231,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
   },
   onDrag: (handleId, ctx, sim) => {
     const outer = insetSafe(ctx.safe, 16);
-    const topBox = sim._airfoilTopBox ?? airfoilLayout(outer).topBox;
+    const topBox = sim._airfoilTopBox ?? airfoilLayout(outer, true, true).topBox;
     const inner = innerFromPanel(topBox, outer.fullW, outer.fullH);
     const mode = String(ctx.params.mode ?? "airfoil");
 
@@ -1148,8 +1241,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         const padR = 16;
         const pw = Math.max(40, inner.w - padL - padR);
         const frac = clamp((ctx.x - (inner.x + padL)) / pw, 0.05, 0.95);
-        sim.probeXc = frac;
-        sim.probeXcOverride = frac;
+        sim.howarthXLOverride = clamp(frac * 0.30, 0.015, 0.285);
       }
       return;
     }
@@ -1181,9 +1273,13 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
   },
   draw: (ctx, safe, state) => {
     const outer = insetSafe(safe, 16);
-    const { topBox, botBox } = airfoilLayout(outer);
-    state.sim._airfoilTopBox = topBox;
     const mode = String(state.params.mode ?? "airfoil");
+    const showCp = hasLayer(state, "cp");
+    const showCf = hasLayer(state, "cf");
+    const showPohlhausen = hasLayer(state, "pohlhausen");
+    const showBottom = mode === "howarth" ? true : showCp || showCf || showPohlhausen;
+    const { topBox, botBox } = airfoilLayout(outer, showBottom, showPohlhausen);
+    state.sim._airfoilTopBox = topBox;
     const probeXc = getEffectiveProbeXc(state.sim, state.params);
 
     if (mode === "howarth") {
@@ -1194,7 +1290,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         topBox.y,
         topBox.w,
         topBox.h,
-        "Howarth Linear-Deceleration Benchmark: Ue(x) = U₀(1 - x/L)",
+        "Howarth Ramp: Ue(x) = U₀(1 - x/L)",
         `x_sep/L = ${hw.xSepOverL.toFixed(4)} (Exact ${hw.xSepExact.toFixed(4)})`,
         PALETTE.orange
       );
@@ -1204,12 +1300,12 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
       ctx.clip();
 
-      const padL = 44;
-      const padR = 16;
+      const padL = 42;
+      const padR = 14;
       const padT = 14;
-      const padB = 24;
-      const pw = topInner.w - padL - padR;
-      const ph = topInner.h - padT - padB;
+      const padB = 22;
+      const pw = Math.max(40, topInner.w - padL - padR);
+      const ph = Math.max(28, topInner.h - padT - padB);
       const xOf = (xL: number) => topInner.x + padL + (clamp(xL, 0, 0.30) / 0.30) * pw;
       const yOfLam = (lam: number) =>
         topInner.y + padT + ((0.02 - clamp(lam, -0.18, 0.02)) / 0.20) * ph;
@@ -1250,7 +1346,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      const xProbe = clamp(probeXc * 0.30, 0.015, 0.285);
+      const xProbe = getEffectiveHowarthXL(state.sim, state.params);
       ctx.strokeStyle = PALETTE.purple;
       ctx.setLineDash([4, 3]);
       ctx.lineWidth = 1.3;
@@ -1260,23 +1356,43 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      drawPillLabel(ctx, `Separation x/L = ${hw.xSepOverL.toFixed(3)}`, sepX + 12, ySep - 16, {
-        align: "left",
-        color: PALETTE.orange,
-        border: PALETTE.orange
-      });
-      drawPillLabel(ctx, "λθ = -0.09 limit", topInner.x + padL + pw - 6, ySep + 14, {
-        align: "right",
-        color: PALETTE.red,
-        border: `${PALETTE.red}55`
-      });
+      const topBounds = {
+        x: topInner.x + 2,
+        y: topInner.y + 2,
+        w: Math.max(40, topInner.w - 4),
+        h: Math.max(30, topInner.h - 4)
+      };
+      drawPillLabel(
+        ctx,
+        topInner.w < 420 ? `Sep ${hw.xSepOverL.toFixed(3)}` : `Separation x/L = ${hw.xSepOverL.toFixed(3)}`,
+        sepX + 10,
+        ySep - 16,
+        {
+          align: "left",
+          color: PALETTE.orange,
+          border: PALETTE.orange,
+          bounds: topBounds
+        }
+      );
+      drawPillLabel(
+        ctx,
+        topInner.w < 420 ? "λθ=-0.09" : "λθ = -0.09 limit",
+        topInner.x + padL + pw - 4,
+        ySep + 14,
+        {
+          align: "right",
+          color: PALETTE.red,
+          border: `${PALETTE.red}55`,
+          bounds: topBounds
+        }
+      );
 
       // Axis ticks
-      ctx.font = "500 10px ui-monospace, monospace";
+      ctx.font = "500 9.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
       for (const t of [0, 0.06, 0.12, 0.18, 0.24, 0.30]) {
-        ctx.fillText(t.toFixed(2), xOf(t), topInner.y + topInner.h - 6);
+        ctx.fillText(t.toFixed(2), xOf(t), topInner.y + topInner.h - 5);
       }
       ctx.textAlign = "right";
       for (const lv of [0, -0.05, -0.09, -0.15]) {
@@ -1285,13 +1401,14 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.restore();
 
       // Bottom pane: Ue(x)/U0 & scaled Cf
+      const hwBot = botBox!;
       const botInner = drawPanelFrame(
         ctx,
-        botBox.x,
-        botBox.y,
-        botBox.w,
-        botBox.h,
-        "Howarth Edge Velocity Ue/U₀ & Skin Friction Cf",
+        hwBot.x,
+        hwBot.y,
+        hwBot.w,
+        hwBot.h,
+        "Howarth Edge Velocity Ue/U₀ & Cf",
         "Probe drags across attached → separated transition",
         PALETTE.blue
       );
@@ -1301,10 +1418,23 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
       ctx.clip();
 
-      const bpw = botInner.w - padL - padR;
-      const bph = botInner.h - padT - padB;
+      const pillsH = drawPillRow(
+        ctx,
+        [
+          { text: "Ue/U₀ (ramp)", color: PALETTE.blue, border: `${PALETTE.blue}55` },
+          { text: "Cf (→0 at 0.123)", color: PALETTE.green, border: `${PALETTE.green}55` }
+        ],
+        botInner.x + padL,
+        botInner.y + 10,
+        Math.max(40, botInner.w - padL - padR),
+        { align: "left", gapX: 6, rowH: 18 }
+      );
+
+      const bPadT = Math.max(20, pillsH + 6);
+      const bpw = Math.max(40, botInner.w - padL - padR);
+      const bph = Math.max(24, botInner.h - bPadT - padB);
       const bxOf = (xL: number) => botInner.x + padL + (clamp(xL, 0, 0.30) / 0.30) * bpw;
-      const byOf = (v: number) => botInner.y + padT + (1 - clamp(v, 0, 1.1) / 1.1) * bph;
+      const byOf = (v: number) => botInner.y + bPadT + (1 - clamp(v, 0, 1.1) / 1.1) * bph;
 
       ctx.beginPath();
       for (let i = 0; i < hw.xOverL.length; i++) {
@@ -1333,21 +1463,24 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.strokeStyle = PALETTE.purple;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(bxOf(xProbe), botInner.y + padT);
-      ctx.lineTo(bxOf(xProbe), botInner.y + padT + bph);
+      ctx.moveTo(bxOf(xProbe), botInner.y + bPadT);
+      ctx.lineTo(bxOf(xProbe), botInner.y + bPadT + bph);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      drawPillLabel(ctx, "Ue/U₀ (linear ramp)", botInner.x + padL + 8, botInner.y + padT + 10, {
-        align: "left",
-        color: PALETTE.blue,
-        border: `${PALETTE.blue}55`
-      });
-      drawPillLabel(ctx, "Cf (drops to 0 at x/L=0.123)", botInner.x + padL + bpw - 6, botInner.y + padT + 10, {
-        align: "right",
-        color: PALETTE.green,
-        border: `${PALETTE.green}55`
-      });
+      // Y and X axis ticks
+      ctx.font = "500 9.5px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.blue;
+      ctx.textAlign = "right";
+      for (const uv of [0.0, 0.5, 1.0]) {
+        ctx.fillText(uv.toFixed(1), botInner.x + padL - 6, byOf(uv) + 3);
+      }
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "center";
+      for (const t of [0, 0.06, 0.12, 0.18, 0.24, 0.30]) {
+        ctx.fillText(t.toFixed(2), bxOf(t), botInner.y + botInner.h - 5);
+      }
+
       ctx.restore();
 
       const handles = lab14AirfoilSeparation.getHandles!(safe, state);
@@ -1356,7 +1489,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent: PALETTE.purple,
-          labelOffsetY: h.y < topInner.y + 30 ? 22 : -22
+          labelOffsetY: h.y < topInner.y + 30 ? 22 : -22,
+          bounds: topInner
         });
       }
       return;
@@ -1369,7 +1503,6 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     const camberPct = getEffectiveCamber(state.sim, state.params);
     const thicknessPct = clamp(Number(state.params.thicknessPct ?? 12), 6, 20);
     const aero = getAeroResult(state.sim, state.params);
-    const showPohlhausen = hasLayer(state, "pohlhausen");
 
     const topInner = drawPanelFrame(
       ctx,
@@ -1377,7 +1510,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       topBox.y,
       topBox.w,
       topBox.h,
-      `NACA ${Math.round(camberPct)}4${Math.round(thicknessPct).toString().padStart(2, "0")}: 44-Panel Kutta Flow & Boundary Layer`,
+      `NACA ${Math.round(camberPct)}4${Math.round(thicknessPct).toString().padStart(2, "0")}: Kutta & BL`,
       `α=${aoaDeg.toFixed(1)}° · Cl=${aero.cl.toFixed(2)} · Cd=${Math.round(aero.cdTotal * 1e4)} cts`,
       aero.stalled ? PALETTE.red : PALETTE.blue
     );
@@ -1487,11 +1620,11 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      drawPillLabel(ctx, `Sep ${(aero.xSepUpper * 100).toFixed(0)}%c`, sepPt.x - 8, sepPt.y - 22, {
+      drawPillLabel(ctx, `Sep ${(aero.xSepUpper * 100).toFixed(0)}%c`, sepPt.x - 8, sepPt.y - 20, {
         align: "right",
         color: PALETTE.red,
         border: PALETTE.red,
-        bounds: { x: topInner.x + 4, w: Math.max(60, topInner.w - 8) }
+        bounds: { x: topInner.x + 4, y: topInner.y + 2, w: Math.max(60, topInner.w - 8), h: topInner.h - 4 }
       });
 
       const teWake = toScreen(0.95, 0.06);
@@ -1518,176 +1651,224 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     });
     drawPillLabel(ctx, "U∞", topInner.x + 42, topInner.cy - 16, {
       color: PALETTE.slate,
-      border: PALETTE.line
+      border: PALETTE.line,
+      bounds: { x: topInner.x + 4, y: topInner.y + 2, w: topInner.w - 8, h: topInner.h - 4 }
     });
+
+    if (showCf || showPohlhausen) {
+      drawPillLabel(
+        ctx,
+        `Cd,f=${(aero.cdFriction * 1e4).toFixed(0)} · Cd,p=${(aero.cdPressure * 1e4).toFixed(0)} cts`,
+        topInner.x + 6,
+        topInner.y + topInner.h - 12,
+        {
+          align: "left",
+          color: aero.stalled ? PALETTE.orange : PALETTE.green,
+          border: `${aero.stalled ? PALETTE.orange : PALETTE.green}55`,
+          font: "600 9.5px ui-monospace, monospace",
+          padX: 6,
+          padY: 2,
+          bounds: { x: topInner.x + 4, y: topInner.y + 2, w: topInner.w - 8, h: topInner.h - 4 }
+        }
+      );
+    }
 
     ctx.restore();
 
     // ========================================================================
     // BOTTOM ROW: -Cp(x/c) & Cf(x/c) (Left/Full) + Promoted Pohlhausen (Right)
     // ========================================================================
-    const stackBottom = showPohlhausen && botBox.w < 520;
-    const cpBox: BoxRect = showPohlhausen
-      ? stackBottom
-        ? { x: botBox.x, y: botBox.y, w: botBox.w, h: Math.floor((botBox.h - 10) * 0.56) }
-        : { x: botBox.x, y: botBox.y, w: Math.floor((botBox.w - 12) * 0.58), h: botBox.h }
-      : botBox;
-    const pohlBox: BoxRect | null = showPohlhausen
-      ? stackBottom
-        ? { x: botBox.x, y: botBox.y + cpBox.h + 10, w: botBox.w, h: botBox.h - cpBox.h - 10 }
-        : { x: botBox.x + cpBox.w + 12, y: botBox.y, w: botBox.w - cpBox.w - 12, h: botBox.h }
-      : null;
-
-    const botInner = drawPanelFrame(
-      ctx,
-      cpBox.x,
-      cpBox.y,
-      cpBox.w,
-      cpBox.h,
-      showPohlhausen ? "Surface -Cp(x/c) & Skin Friction Cf" : "Surface Pressure Suction Peak -Cp(x/c)",
-      `x/c=${probeSample.xc.toFixed(2)}: Cp=${probeSample.cp.toFixed(2)}`,
-      PALETTE.purple
-    );
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
-    ctx.clip();
-
-    const padL = 36;
-    const padR = showPohlhausen ? 36 : 18;
-    const padT = 14;
-    const padB = 22;
-    const pw = botInner.w - padL - padR;
-    const ph = botInner.h - padT - padB;
-    const xOfC = (xc: number) => botInner.x + padL + clamp(xc, 0, 1) * pw;
-
-    const minNegCp = -1.1;
-    const maxNegCp = 2.8;
-    const yOfNegCp = (negCp: number) =>
-      botInner.y + padT + (1 - (clamp(negCp, minNegCp, maxNegCp) - minNegCp) / (maxNegCp - minNegCp)) * ph;
-
-    // Cp = 0 reference line
-    const yZeroCp = yOfNegCp(0);
-    ctx.strokeStyle = PALETTE.line;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(botInner.x + padL, yZeroCp);
-    ctx.lineTo(botInner.x + padL + pw, yZeroCp);
-    ctx.stroke();
-
-    // Lower surface -Cp (slate dashed)
-    ctx.beginPath();
-    for (let i = 0; i < aero.panel.xcLower.length; i++) {
-      const px = xOfC(aero.panel.xcLower[i]);
-      const py = yOfNegCp(-aero.cpLowerViscous[i]);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    let cpBox: BoxRect | null = null;
+    let pohlBox: BoxRect | null = null;
+    if (botBox) {
+      const botSafe: SafeRect = {
+        x: botBox.x,
+        y: botBox.y,
+        w: botBox.w,
+        h: botBox.h,
+        cx: botBox.x + botBox.w * 0.5,
+        cy: botBox.y + botBox.h * 0.5,
+        fullW: outer.fullW,
+        fullH: outer.fullH
+      };
+      const showCpOrCf = showCp || showCf;
+      const botPanels = computeResponsiveTwoPanels(botSafe, showCpOrCf, showPohlhausen, {
+        pad: 0,
+        gap: botBox.w < 460 ? 8 : 12,
+        leftFrac: 0.58,
+        topFrac: 0.54,
+        minSideBySideW: 520
+      });
+      cpBox = showCpOrCf ? botPanels.left : null;
+      pohlBox = showPohlhausen ? botPanels.right : null;
     }
-    ctx.strokeStyle = PALETTE.sub;
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 3]);
-    ctx.stroke();
-    ctx.setLineDash([]);
 
-    // Inviscid upper -Cp (light blue dashed)
-    ctx.beginPath();
-    for (let i = 0; i < aero.panel.xcUpper.length; i++) {
-      const px = xOfC(aero.panel.xcUpper[i]);
-      const py = yOfNegCp(-aero.panel.cpUpper[i]);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.strokeStyle = "rgba(42, 120, 214, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (cpBox) {
+      const botInner = drawPanelFrame(
+        ctx,
+        cpBox.x,
+        cpBox.y,
+        cpBox.w,
+        cpBox.h,
+        showCf ? "Surface -Cp(x/c) & Skin Friction Cf" : "Surface Pressure Suction -Cp(x/c)",
+        `x/c=${probeSample.xc.toFixed(2)}: Cp=${probeSample.cp.toFixed(2)}`,
+        PALETTE.purple
+      );
 
-    // Viscous upper -Cp (solid blue)
-    ctx.beginPath();
-    for (let i = 0; i < aero.panel.xcUpper.length; i++) {
-      const px = xOfC(aero.panel.xcUpper[i]);
-      const py = yOfNegCp(-aero.cpUpperViscous[i]);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.strokeStyle = PALETTE.blue;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-
-    // Upper surface skin-friction Cf (solid green) when Pohlhausen/BL details are shown
-    const yOfCf = (cfVal: number) =>
-      botInner.y + padT + (1 - clamp(cfVal * 1e3, 0, 10) / 10) * ph;
-    if (showPohlhausen) {
+      ctx.save();
       ctx.beginPath();
-      for (let i = 0; i < aero.panel.xcUpper.length; i++) {
-        const px = xOfC(aero.panel.xcUpper[i]);
-        const py = yOfCf(aero.blUpper.cf[i]);
+      ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
+      ctx.clip();
+
+      const padL = 34;
+      const padR = showCf ? 34 : 16;
+      const padT = 14;
+      const padB = 20;
+      const pw = Math.max(40, botInner.w - padL - padR);
+      const ph = Math.max(24, botInner.h - padT - padB);
+      const xOfC = (xc: number) => botInner.x + padL + clamp(xc, 0, 1) * pw;
+
+      const minNegCp = -1.1;
+      const maxNegCp = 2.8;
+      const yOfNegCp = (negCp: number) =>
+        botInner.y + padT + (1 - (clamp(negCp, minNegCp, maxNegCp) - minNegCp) / (maxNegCp - minNegCp)) * ph;
+
+      // Cp = 0 reference line
+      const yZeroCp = yOfNegCp(0);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(botInner.x + padL, yZeroCp);
+      ctx.lineTo(botInner.x + padL + pw, yZeroCp);
+      ctx.stroke();
+
+      // Lower surface -Cp (slate dashed)
+      ctx.beginPath();
+      for (let i = 0; i < aero.panel.xcLower.length; i++) {
+        const px = xOfC(aero.panel.xcLower[i]);
+        const py = yOfNegCp(-aero.cpLowerViscous[i]);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = PALETTE.green;
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = PALETTE.sub;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
       ctx.stroke();
-    }
+      ctx.setLineDash([]);
 
-    // Probe cursor vertical line
-    const probeXpx = xOfC(probeSample.xc);
-    ctx.strokeStyle = PALETTE.purple;
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(probeXpx, botInner.y + padT);
-    ctx.lineTo(probeXpx, botInner.y + padT + ph);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Separation line on Cp/Cf plot
-    if (aero.xSepUpper !== null) {
-      const sx = xOfC(aero.xSepUpper);
-      ctx.strokeStyle = PALETTE.red;
-      ctx.lineWidth = 1.5;
+      // Inviscid upper -Cp (light blue dashed)
       ctx.beginPath();
-      ctx.moveTo(sx, botInner.y + padT);
-      ctx.lineTo(sx, botInner.y + padT + ph);
-      ctx.stroke();
-    }
-
-    // Legends & axes
-    ctx.font = "500 9.5px ui-monospace, monospace";
-    ctx.fillStyle = PALETTE.blue;
-    ctx.textAlign = "right";
-    for (const val of [-1, 0, 1, 2]) {
-      ctx.fillText(val.toFixed(0), botInner.x + padL - 5, yOfNegCp(val) + 3);
-    }
-    if (showPohlhausen) {
-      ctx.fillStyle = PALETTE.green;
-      ctx.textAlign = "left";
-      for (const cfT of [0, 5, 10]) {
-        ctx.fillText(`${cfT}‰`, botInner.x + padL + pw + 5, yOfCf(cfT * 1e-3) + 3);
+      for (let i = 0; i < aero.panel.xcUpper.length; i++) {
+        const px = xOfC(aero.panel.xcUpper[i]);
+        const py = yOfNegCp(-aero.panel.cpUpper[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
-    }
-    ctx.fillStyle = PALETTE.sub;
-    ctx.textAlign = "center";
-    for (const xcT of [0, 0.25, 0.5, 0.75, 1.0]) {
-      ctx.fillText(xcT.toFixed(2), xOfC(xcT), botInner.y + botInner.h - 6);
-    }
+      ctx.strokeStyle = "rgba(42, 120, 214, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-    drawPillLabel(ctx, "-Cp Upper", botInner.x + padL + 8, botInner.y + padT + 10, {
-      align: "left",
-      color: PALETTE.blue,
-      border: `${PALETTE.blue}55`
-    });
-    if (showPohlhausen) {
-      drawPillLabel(ctx, "Cf×10³", botInner.x + padL + pw - 8, botInner.y + padT + 10, {
-        align: "right",
-        color: PALETTE.green,
-        border: `${PALETTE.green}55`
+      // Viscous upper -Cp (solid blue)
+      ctx.beginPath();
+      for (let i = 0; i < aero.panel.xcUpper.length; i++) {
+        const px = xOfC(aero.panel.xcUpper[i]);
+        const py = yOfNegCp(-aero.cpUpperViscous[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Upper surface skin-friction Cf (solid green) gated on showCf
+      const yOfCf = (cfVal: number) =>
+        botInner.y + padT + (1 - clamp(cfVal * 1e3, 0, 10) / 10) * ph;
+      if (showCf) {
+        ctx.beginPath();
+        for (let i = 0; i < aero.panel.xcUpper.length; i++) {
+          const px = xOfC(aero.panel.xcUpper[i]);
+          const py = yOfCf(aero.blUpper.cf[i]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = PALETTE.green;
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      }
+
+      // Probe cursor vertical line
+      const probeXpx = xOfC(probeSample.xc);
+      ctx.strokeStyle = PALETTE.purple;
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(probeXpx, botInner.y + padT);
+      ctx.lineTo(probeXpx, botInner.y + padT + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Separation line on Cp/Cf plot
+      if (aero.xSepUpper !== null) {
+        const sx = xOfC(aero.xSepUpper);
+        ctx.strokeStyle = PALETTE.red;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, botInner.y + padT);
+        ctx.lineTo(sx, botInner.y + padT + ph);
+        ctx.stroke();
+      }
+
+      // Legends & axes
+      ctx.font = "500 9.5px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.blue;
+      ctx.textAlign = "right";
+      for (const val of [-1, 0, 1, 2]) {
+        ctx.fillText(val.toFixed(0), botInner.x + padL - 5, yOfNegCp(val) + 3);
+      }
+      if (showCf) {
+        ctx.fillStyle = PALETTE.green;
+        ctx.textAlign = "left";
+        for (const cfT of [0, 5, 10]) {
+          ctx.fillText(`${cfT}‰`, botInner.x + padL + pw + 4, yOfCf(cfT * 1e-3) + 3);
+        }
+      }
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "center";
+      for (const xcT of [0, 0.25, 0.5, 0.75, 1.0]) {
+        ctx.fillText(xcT.toFixed(2), xOfC(xcT), botInner.y + botInner.h - 4);
+      }
+
+      const cpBounds = {
+        x: botInner.x + 2,
+        y: botInner.y + 2,
+        w: Math.max(40, botInner.w - 4),
+        h: Math.max(24, botInner.h - 4)
+      };
+      drawPillLabel(ctx, "-Cp Upper", botInner.x + padL + 6, botInner.y + padT + 8, {
+        align: "left",
+        color: PALETTE.blue,
+        border: `${PALETTE.blue}55`,
+        font: "600 9px ui-monospace, monospace",
+        padX: 6,
+        padY: 2,
+        bounds: cpBounds
       });
-    }
+      if (showCf) {
+        drawPillLabel(ctx, "Cf×10³", botInner.x + padL + pw - 6, botInner.y + padT + 8, {
+          align: "right",
+          color: PALETTE.green,
+          border: `${PALETTE.green}55`,
+          font: "600 9px ui-monospace, monospace",
+          padX: 6,
+          padY: 2,
+          bounds: cpBounds
+        });
+      }
 
-    ctx.restore();
+      ctx.restore();
+    }
 
     // Promoted Inline Pohlhausen Wall Profile (Steps 2 & 4 & Sandbox)
     if (pohlBox) {
@@ -1719,10 +1900,10 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
 
       const ppL = 26;
       const ppR = 12;
-      const ppT = 16;
-      const ppB = 20;
+      const ppT = 14;
+      const ppB = 18;
       const ppw = Math.max(40, pInner.w - ppL - ppR);
-      const pph = Math.max(30, pInner.h - ppT - ppB);
+      const pph = Math.max(24, pInner.h - ppT - ppB);
       const uMin = -0.35;
       const uMax = 1.15;
       const xOfU = (u: number) => pInner.x + ppL + ((clamp(u, uMin, uMax) - uMin) / (uMax - uMin)) * ppw;
@@ -1783,14 +1964,18 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       drawPillLabel(ctx, statusLabel, pInner.x + pInner.w - 6, pInner.y + 10, {
         align: "right",
         color: pTone,
-        border: `${pTone}55`
+        border: `${pTone}55`,
+        font: "600 9px ui-monospace, monospace",
+        padX: 6,
+        padY: 2,
+        bounds: { x: pInner.x + 2, y: pInner.y + 2, w: Math.max(40, pInner.w - 4), h: Math.max(20, pInner.h - 4) }
       });
 
       ctx.font = "500 9px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
-      ctx.fillText("u=0", zeroX, pInner.y + pInner.h - 5);
-      ctx.fillText("Ue", xOfU(1), pInner.y + pInner.h - 5);
+      ctx.fillText("u=0", zeroX, pInner.y + pInner.h - 4);
+      ctx.fillText("Ue", xOfU(1), pInner.y + pInner.h - 4);
       ctx.textAlign = "right";
       ctx.fillText("δ", pInner.x + ppL - 5, pInner.y + ppT + 8);
 
@@ -1813,7 +1998,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent,
-        labelOffsetY
+        labelOffsetY,
+        bounds: topInner
       });
     }
   },

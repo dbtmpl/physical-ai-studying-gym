@@ -40,7 +40,13 @@ export function buildLessonPages<S = any>(lab: LabDefinition<S>): LessonPage<S>[
         id: bridge.id,
         intro: {
           ...bridge,
-          kicker: bridge.kicker ?? "Concept Bridge"
+          kicker: bridge.kicker ?? "Concept Bridge",
+          presetPatch: bridge.presetPatch ?? step.presetPatch,
+          visibleLayers: bridge.visibleLayers ?? step.visibleLayers,
+          canvasStage: bridge.canvasStage ?? step.canvasStage,
+          hudIndices: bridge.hudIndices ?? step.hudIndices,
+          camera: bridge.camera ?? step.camera,
+          autoPlay: bridge.autoPlay ?? false
         },
         stepIndex: sIdx
       });

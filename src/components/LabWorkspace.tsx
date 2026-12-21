@@ -123,6 +123,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const topbarRef = useRef<HTMLElement | null>(null);
   const topStackRef = useRef<HTMLDivElement | null>(null);
+  const promptCardRef = useRef<HTMLElement | null>(null);
   const hudRef = useRef<HTMLDivElement | null>(null);
   const dockMeasureRef = useRef<HTMLDivElement | null>(null);
   const rightAsideRef = useRef<HTMLElement | null>(null);
@@ -709,6 +710,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       const wsRect = wsEl.getBoundingClientRect();
       const topbarRect = topbarRef.current?.getBoundingClientRect();
       const stackRect = topStackRef.current?.getBoundingClientRect();
+      const promptRect = promptCardRef.current?.getBoundingClientRect();
       const hudRect = hudRef.current?.getBoundingClientRect();
       const dockRect = dockMeasureRef.current?.getBoundingClientRect();
       const rightRect = rightAsideRef.current?.getBoundingClientRect();
@@ -732,6 +734,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         } else {
           if (stackRect && stackRect.height > 0) {
             top = Math.max(top, stackRect.bottom - wsRect.top);
+          }
+          if (promptRect && promptRect.height > 0) {
+            top = Math.max(top, promptRect.bottom - wsRect.top);
           }
           if (dockRect && dockRect.height > 0) {
             bottom = Math.max(bottom, wsRect.bottom - dockRect.top);
@@ -771,6 +776,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     ro.observe(wsEl);
     if (topbarRef.current) ro.observe(topbarRef.current);
     if (topStackRef.current) ro.observe(topStackRef.current);
+    if (promptCardRef.current) ro.observe(promptCardRef.current);
     if (hudRef.current) ro.observe(hudRef.current);
     if (dockMeasureRef.current) ro.observe(dockMeasureRef.current);
     if (rightAsideRef.current) ro.observe(rightAsideRef.current);
@@ -1106,6 +1112,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
           }`}
         >
           <section
+            ref={promptCardRef}
             className={`pe-prompt-card ${promptCollapsed ? "is-collapsed" : ""}`}
             aria-live="polite"
           >

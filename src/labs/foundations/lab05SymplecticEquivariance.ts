@@ -142,13 +142,31 @@ function resolveLayoutMode(state: {
   return "synthesis";
 }
 
+function getPanelFrameInner(box: { x: number; y: number; w: number; h: number }): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+} {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH || isNarrowW ? (isCompactH ? 8 : 10) : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 38 : 34;
+  return {
+    x: box.x + pad,
+    y: box.y + headerH,
+    w: Math.max(20, box.w - pad * 2),
+    h: Math.max(20, box.h - headerH - pad)
+  };
+}
+
 function computeLayoutForMode(safe: SafeRect, layoutMode: Lab05LayoutMode): Lab05Layout {
-  const margin = 16;
-  const gap = 10;
+  const margin = safe.w < 460 || safe.h < 340 ? 8 : 16;
+  const gap = safe.h < 340 ? 6 : 10;
   const baseX = safe.x + margin;
   const baseY = safe.y + margin;
   const innerW = Math.max(180, safe.w - margin * 2);
-  const innerH = Math.max(180, safe.h - margin * 2);
+  const innerH = Math.max(150, safe.h - margin * 2);
 
   const isTopOnly = layoutMode === "full_phase" || layoutMode === "top_split";
   const stackedTop =
@@ -161,17 +179,17 @@ function computeLayoutForMode(safe: SafeRect, layoutMode: Lab05LayoutMode): Lab0
       : isTopOnly
       ? innerH
       : stackedTop
-      ? Math.round((innerH - gap * 2) * 0.64)
-      : Math.round((innerH - gap) * 0.6);
+      ? Math.round((innerH - gap * 2) * 0.62)
+      : Math.round((innerH - gap) * 0.58);
   const botH =
     layoutMode === "full_equiv"
       ? innerH
       : isTopOnly
       ? 0
-      : Math.max(96, innerH - topH - (stackedTop ? gap * 2 : gap));
+      : Math.max(84, innerH - topH - (stackedTop ? gap * 2 : gap));
 
   const phaseFrame = stackedTop
-    ? { x: baseX, y: baseY, w: innerW, h: Math.max(90, Math.round((topH - gap) * 0.5)) }
+    ? { x: baseX, y: baseY, w: innerW, h: Math.max(82, Math.round((topH - gap) * 0.5)) }
     : {
         x: baseX,
         y: baseY,
@@ -183,7 +201,7 @@ function computeLayoutForMode(safe: SafeRect, layoutMode: Lab05LayoutMode): Lab0
         x: baseX,
         y: baseY + phaseFrame.h + gap,
         w: innerW,
-        h: Math.max(90, topH - phaseFrame.h - gap)
+        h: Math.max(82, topH - phaseFrame.h - gap)
       }
     : {
         x: baseX + phaseFrame.w + gap,
@@ -192,20 +210,23 @@ function computeLayoutForMode(safe: SafeRect, layoutMode: Lab05LayoutMode): Lab0
         h: topH
       };
 
+  const pInner = getPanelFrameInner(phaseFrame);
+  const sInner = getPanelFrameInner(stabFrame);
+
   const phasePlot = {
-    x: phaseFrame.x + 36,
-    y: phaseFrame.y + 40,
-    w: Math.max(80, phaseFrame.w - 48),
-    h: Math.max(52, phaseFrame.h - 56),
+    x: pInner.x + 20,
+    y: pInner.y + 2,
+    w: Math.max(70, pInner.w - 26),
+    h: Math.max(40, pInner.h - 16),
     qLim: 3.1,
     pLim: 3.8
   };
 
   const stabPlot = {
-    x: stabFrame.x + 36,
-    y: stabFrame.y + 40,
-    w: Math.max(80, stabFrame.w - 48),
-    h: Math.max(52, stabFrame.h - 56),
+    x: sInner.x + 20,
+    y: sInner.y + 2,
+    w: Math.max(70, sInner.w - 26),
+    h: Math.max(40, sInner.h - 16),
     reMin: -3.2,
     reMax: 1.4,
     imMin: -2.9,
@@ -214,33 +235,32 @@ function computeLayoutForMode(safe: SafeRect, layoutMode: Lab05LayoutMode): Lab0
 
   const eqY = layoutMode === "full_equiv" ? baseY : baseY + topH + gap;
   const eqFrame = { x: baseX, y: eqY, w: innerW, h: botH };
-  const eqInnerY = eqFrame.y + 38;
-  const eqInnerH = Math.max(64, eqFrame.h - 46);
+  const eqInner = getPanelFrameInner(eqFrame);
   const compactEq = eqFrame.w < 420;
   const dialR = compactEq
-    ? Math.min(26, Math.max(20, eqInnerH * 0.28))
+    ? Math.min(24, Math.max(16, eqInner.h * 0.28))
     : layoutMode === "full_equiv"
-    ? Math.min(52, Math.max(28, eqInnerH * 0.22))
-    : Math.min(34, Math.max(24, eqInnerH * 0.36));
+    ? Math.min(50, Math.max(26, eqInner.h * 0.22))
+    : Math.min(32, Math.max(20, eqInner.h * 0.34));
   const rotDial = {
-    cx: eqFrame.x + eqFrame.w - dialR - (compactEq ? 14 : 24),
-    cy: eqInnerY + eqInnerH * 0.5,
+    cx: eqInner.x + eqInner.w - dialR - (compactEq ? 8 : 14),
+    cy: eqInner.y + eqInner.h * 0.48,
     r: dialR
   };
 
-  const stencilAvailW = Math.max(120, rotDial.cx - dialR - (compactEq ? 12 : 24) - (eqFrame.x + 12));
+  const stencilAvailW = Math.max(100, rotDial.cx - dialR - (compactEq ? 10 : 18) - eqInner.x);
   const stencilScale =
     layoutMode === "full_equiv"
-      ? Math.min(eqInnerH * 0.36, stencilAvailW * 0.21)
-      : Math.min(eqInnerH * 0.48, stencilAvailW * 0.22);
+      ? Math.min(eqInner.h * 0.32, stencilAvailW * 0.20)
+      : Math.min(eqInner.h * 0.42, stencilAvailW * 0.21);
   const eqLeftCenter = {
-    x: eqFrame.x + 12 + stencilAvailW * 0.25,
-    y: eqInnerY + eqInnerH * 0.5,
+    x: eqInner.x + stencilAvailW * 0.24,
+    y: eqInner.y + eqInner.h * 0.45,
     scale: stencilScale
   };
   const eqRightCenter = {
-    x: eqFrame.x + 12 + stencilAvailW * 0.72,
-    y: eqInnerY + eqInnerH * 0.5,
+    x: eqInner.x + stencilAvailW * 0.72,
+    y: eqInner.y + eqInner.h * 0.45,
     scale: stencilScale
   };
 
@@ -477,9 +497,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "intro-1-phase-space",
       kicker: "Classical Mechanics",
-      title: "Tracking a Swinging Pendulum in Phase Space",
-      body: "On the left is a physical frictionless swinging pendulum; on the right is its **phase space** map, plotting momentum `p` (speed) vertically against angle `q` (lean) horizontally. Each dot in phase space is one complete snapshot of motion, and the faint gray ovals mark closed constant-energy orbits `H` (kinetic plus potential) that a real frictionless pendulum traces forever.",
-      callout: "One point (q, p) captures both position and speed; a closed gray oval means energy stays perfectly constant.",
+      title: "Tracking a Frictionless Pendulum in Phase Space (q, p)",
+      body: "This plot shows a frictionless pendulum in **phase space**: horizontal `q` is angle (how far left or right it leans), and vertical `p` is momentum (how fast and which way it swings). Each dot is one complete snapshot of motion derived from **Lagrangian** action (`L = T − V`, kinetic minus potential energy) recast into total **Hamiltonian energy `H = T + V`**. The faint gray ovals mark constant-energy contour lines `H = const`: a real frictionless pendulum loops around one closed oval forever, making it our ground-truth benchmark for catching numerical time-stepping bugs and (later in Step 3) testing rotation symmetry.",
+      callout: "One point (q, p) captures both position and speed; a closed gray oval means total energy H stays constant.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "verlet",
@@ -497,9 +517,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "intro-2-liouville",
       kicker: "Area Conservation",
-      title: "Why Standard Time Steppers Leak Energy",
-      body: "Track a tiny dashed box of nearby starting states (area `A₀`). By Liouville's theorem, frictionless physics may **shear** that box (like sliding a deck of cards sideways: the outline tilts, yet total area stays fixed so `A_T / A₀ = 1.0000`). Forward Euler's outward spiral and Backward Euler's inward shrink are **numerical time-stepping artifacts**; Störmer-Verlet composes shears whose **Jacobian determinant `det J`** (one-step area multiplier) equals `1` exactly.",
-      callout: "A swelling red box reveals artificial energy growth; Störmer-Verlet locks area ratio A_T / A₀ at 1.0000.",
+      title: "Why Naive Time Steppers Invent or Drain Energy",
+      body: "Follow a tiny dashed box of nearby starting states (initial area `A₀` at `t = 0`), traced through faint intermediate ghost boxes to the filled final box (`A_T` at `t = T`). By Liouville's theorem, frictionless physics may **shear** that box like sliding a deck of cards sideways, yet area ratio `A_T / A₀` must stay `1.0000`. Forward Euler's outward red spiral (`A_T / A₀ > 1`) is a **numerical time-stepping artifact** whose one-step area multiplier **`det J`** exceeds `1`.",
+      callout: "A swelling red box reveals artificial numerical energy growth; exact frictionless flow shears area with A_T / A₀ = 1.0000.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "forward_euler",
@@ -515,14 +535,34 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-stability",
-      kicker: "Visual Guide",
-      title: "Reading the Complex Stability Map |R(z)| ≤ 1",
-      body: "Every numerical stepper also fails if step `Δt` is too big for the fastest oscillation `ω`. For a linearized mode `ẏ = λy`, the **eigenvalue `λ`** splits into decay/friction (`Re(λ) < 0`, left) and swing speed (`Im(λ) = ω`, vertical). Scaled step `z = λΔt` measures how far one mode swings per tick; each step multiplies amplitude by `R(z)`. Inside the shaded right-hand map, `|R(z)| ≤ 1` stays bounded, while stepping outside explodes exponentially.",
-      callout: "Pure oscillations live on the vertical imaginary axis; crossing outside |R(z)| ≤ 1 triggers runaway blowup.",
+      id: "intro-3-four-integrators",
+      kicker: "Comparing Steppers",
+      title: "Four Time Steppers: Fwd Euler, Bwd Euler, RK4 & Störmer-Verlet",
+      body: "Simulation codes choose among four integrators: **Forward Euler** steps along the current tangent (gaining fake energy, with `det J = 1 + ω²Δt²` on a linear spring), **Backward Euler** solves an implicit future slope (draining energy like fake friction, `det J < 1`), **RK4** averages 4 slopes per tick for high short-term accuracy, and **Störmer-Verlet** alternates half-kick, full-drift, half-kick shears to lock `det J = 1` exactly.",
+      callout: "Notice amber Backward Euler spiraling inward like hidden friction on the spring orbit (`A_T / A₀ < 1`).",
       presetPatch: {
         hamiltonian: "spring",
-        integrator: "rk4",
+        integrator: "backward_euler",
+        omega: 1.8,
+        dt: 0.28,
+        steps: 45,
+        rotThetaDeg: 0
+      },
+      visibleLayers: ["phase"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-4-roadmap",
+      kicker: "Lab Roadmap",
+      title: "Beyond Area: Step-Size Limits and Frame Rotation Symmetry",
+      body: "Keeping `A_T / A₀ = 1` is only part of trustworthy mechanics. Even accurate solvers blow up if step size `Δt` is too large for a stiff vibration frequency `ω` (Step 2's complex stability map, previewed on the right), and physical force laws must rotate identically when you turn your coordinate axes (Step 3's spatial symmetry).",
+      callout: "Step 1 locks Liouville area; Step 2 tests max safe step size `Δt`; Step 3 verifies rotation symmetry.",
+      presetPatch: {
+        hamiltonian: "spring",
+        integrator: "verlet",
         omega: 1.8,
         dt: 0.28,
         steps: 45,
@@ -530,29 +570,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       },
       visibleLayers: ["phase", "stability"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
       camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
-    },
-    {
-      id: "intro-4-equiv",
-      kicker: "Geometric Symmetry",
-      title: "Force Laws That Rotate With the Physical System",
-      body: "A second law governs space: rotating a cluster of particles by angle `θ` (a 2D rotation in the group **SO(2)**; adding shifts gives **SE(2)**) must rotate every internal force arrow identically. Green arrows built from pairwise distances `‖x_j − x_i‖` and relative vectors `(x_j − x_i)` turn in lockstep. Dashed orange arrows come from a raw **MLP** (Multi-Layer Perceptron neural network) fed absolute `(x, y)` numbers: a **coordinate-representation artifact**, because empty space has no preferred North.",
-      callout: "Relative pairwise vectors keep rotation error near zero while raw absolute coordinates break as soon as the frame turns.",
-      presetPatch: {
-        hamiltonian: "pendulum",
-        integrator: "verlet",
-        omega: 1.8,
-        dt: 0.28,
-        steps: 45,
-        rotThetaDeg: 75
-      },
-      visibleLayers: ["equiv"],
-      focusHandles: [],
-      hudIndices: [3, 4],
-      autoPlay: false,
-      camera: { scale: 1.12, nx: 0.52, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -680,7 +700,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "liouville-phase-quad",
       title: "Liouville's Theorem & Symplectic Area",
-      body: "In our intro, we tracked a pendulum's angle q and momentum p as a point orbiting along constant-energy ovals. Start with a tiny dashed box of nearby initial states (area A₀). By Liouville's theorem, exact frictionless mechanics can shear or stretch that box, yet its area never changes. One step of Forward Euler pushes straight along the old tangent, so the Jacobian determinant det J = 1 + ω²Δt² exceeds 1 and inflates the red box. Störmer-Verlet alternates half-kick, full-drift, and half-kick shears so det J = 1 exactly. Switch to Störmer-Verlet to lock area ratio A_T/A₀ at 1.0000.",
+      body: "In our intro, we tracked angle `q` and momentum `p` along constant-energy ovals (`H = const`). Start with the dashed initial box (`A₀` at `t = 0`), traced through faint ghost boxes to the filled final box (`A_T` at `t = T`). Under Forward Euler, each step pushes along the old tangent so `det J = 1 + ω²Δt²` (exact for a linear spring, and first-order for small pendulum swings) inflates the red box. Switch to **Störmer-Verlet** (half-kick, full-drift, half-kick shears) to lock `A_T / A₀ = 1.0000`, and drag `(q₀, p₀)` to test larger swing amplitudes.",
       tryPrompt: "Switch Time Integrator from Fwd Euler to Störmer-Verlet and compare Area A_T/A₀.",
       presetPatch: {
         hamiltonian: "pendulum",
@@ -711,21 +731,44 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       takeaway:
         "Symplectic integrators preserve phase-space area exactly and bound energy drift without artificial damping.",
       whyExplanation:
-        "Switching from Forward Euler to Störmer-Verlet snapped the phase-space area ratio from spiraling inflation back to 1.0000. Forward Euler adds fake energy every step, while Backward Euler drains it like hidden friction. In long-horizon orbital, molecular, and rigid-body simulations, symplectic splitting keeps conservative oscillations bounded without distorting the physics.",
+        "We tested Liouville phase-space area preservation on the pendulum. Switching from Forward Euler to Störmer-Verlet snapped `A_T / A₀` from spiraling red inflation back to `1.0000` (whereas Backward Euler shrinks `A_T / A₀ < 1` like hidden friction), keeping conservative motion bounded over long horizons.",
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Liouville Area & Störmer-Verlet",
         formula:
           "\\det\\!\\left(\\frac{\\partial(q_{n+1}, p_{n+1})}{\\partial(q_n, p_n)}\\right) = 1, \\qquad p_{n+1/2} = p_n - \\frac{\\Delta t}{2}\\nabla V(q_n)",
-        note: "Forward Euler has $\\det J > 1$ (blowup) and Backward Euler has $\\det J < 1$ (damping), whereas Störmer-Verlet preserves a nearby shadow Hamiltonian [@hairer2006].",
+        note: "On a linear spring, Forward Euler has $\\det J = 1 + \\omega^2\\Delta t^2 > 1$ and Backward Euler has $\\det J < 1$, whereas Störmer-Verlet preserves a nearby shadow Hamiltonian [@hairer2006].",
         citations: ["hairer2006"]
       }
     },
     {
       id: "stability-region",
       title: "Complex Stability Regions |R(z)| ≤ 1",
-      body: "Step 1 showed how each integrator treats phase-space area; next we ask how large a time step Δt a solver can survive before blowing up. Linearizing a vibrating mode gives ẏ = λy, where the eigenvalue λ encodes both damping (negative horizontal part Re(λ) < 0) and oscillation frequency (vertical imaginary part Im(λ) = ω). Multiplying by step size gives dimensionless z = λΔt, and each step multiplies amplitude by R(z). Drag the blue z handle outside the shaded |R(z)| ≤ 1 contour to watch growth exceed 1.0.",
-      tryPrompt: "Drag the eigenvalue handle z outside the shaded |R(z)| ≤ 1 region (or raise Δt).",
+      bridgePages: [
+        {
+          id: "bridge-2a-stability-plane",
+          kicker: "Concept Bridge",
+          title: "Testing Step-Size Blowup With the Complex z-Plane",
+          body: "Step 1 showed how each stepper treats phase-space area; next we ask how large a step `Δt` a solver can survive before blowing up. Linearizing a vibrating or decaying mode gives scalar test equation `ẏ = λy`, where `Re(λ) < 0` is friction decay and `Im(λ) = ω` is swing speed. Multiplying by step size gives `z = λΔt`, and each step scales amplitude by `R(z)` (staying bounded inside the shaded `|R(z)| ≤ 1` footprint). Note: dragging the blue `z` handle probes a standalone test mode on the right panel independent of the left spring orbit, whereas `Δt` or `ω` sliders move both!",
+          callout: "Drag blue `z` to probe the standalone `|R(z)| ≤ 1` stability footprint; adjust `Δt` or `ω` to move both panels together.",
+          presetPatch: {
+            hamiltonian: "spring",
+            integrator: "rk4",
+            omega: 1.8,
+            dt: 0.28,
+            steps: 45,
+            rotThetaDeg: 0
+          },
+          visibleLayers: ["phase", "stability"],
+          canvasStage: "stability",
+          focusHandles: ["eigenZ"],
+          hudIndices: [2, 0],
+          autoPlay: false,
+          camera: { scale: 1.06, nx: 0.55, ny: 0.50 }
+        }
+      ],
+      body: "On the right panel, the shaded region shows every scaled eigenvalue `z = λΔt` where **RK4** stays stable (`|R(z)| ≤ 1`). Drag the blue **`z` handle** outside the shaded contour (or raise `Δt` and `ω`) until amplification `|R(z)| > 1.0` triggers exponential blowup.",
+      tryPrompt: "Drag the standalone z probe outside the shaded |R(z)| ≤ 1 region (or raise Δt).",
       presetPatch: {
         hamiltonian: "spring",
         integrator: "rk4",
@@ -754,7 +797,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       takeaway:
         "Linear step stability requires eigenvalues z = λΔt to remain inside the integrator's |R(z)| ≤ 1 contour.",
       whyExplanation:
-        "Dragging the scaled eigenvalue z = λΔt across the shaded boundary flipped |R(z)| above 1, showing why even 4th-order RK4 blows up when Δt is too large for stiff modes. Every explicit solver has a finite stability footprint, so step size must be matched to the system's fastest frequency ω.",
+        "We probed the complex stability function `R(z)` for `z = λΔt`. Crossing outside the shaded `|R(z)| ≤ 1` boundary flipped amplification above `1`, proving even 4th-order RK4 blows up if `Δt` is too large for a system's fastest frequency `ω`.",
       camera: { scale: 1.12, nx: 0.72, ny: 0.48 },
       formalization: {
         label: "Formalize Stability Amplification Factor R(z)",
@@ -769,27 +812,47 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       title: "SE(2) / SO(2) Rotation Equivariance",
       bridgePages: [
         {
-          id: "bridge-time-to-space",
-          kicker: "Concept Bridge",
-          title: "From Time Symmetry to Spatial Rotation Symmetry",
-          body: "Steps 1 and 2 tackled time discretization: preserving phase-space area (A_T/A₀ = 1) and keeping scaled eigenvalues z = λΔt inside |R(z)| ≤ 1. Now we switch from time symmetry to spatial symmetry. In 2D geometry, SO(2) means all pure rotations by angle θ around the origin, while SE(2) adds translations. Writing particle positions as X and rotation matrix as R(θ), an equivariant force law obeys f(RX) = Rf(X), meaning rotating the cluster rotates every output force arrow identically. In the next screen, read ||f_eq(RX) − Rf_eq(X)|| as the exact misalignment error.",
-          callout: "Green arrows compute pairwise relative vectors (x_j − x_i) so rotation error stays ~10⁻¹⁶; orange arrows read raw (x, y) coordinates.",
+          id: "bridge-3a-spatial-symmetry",
+          kicker: "Concept Bridge 1 of 2",
+          title: "Spatial Symmetry: Forces Must Rotate With the System",
+          body: "Steps 1 and 2 tackled time symmetry (`A_T/A₀ = 1` and `|R(z)| ≤ 1`). Now turn to spatial symmetry: by Newton's laws, empty space has no preferred North, so rotating a particle cluster `X` by angle `θ` (a 2D rotation matrix `R(θ)` in **`SO(2)`**; adding shifts gives **`SE(2)`**, and 3D rigid poses give **`SE(3)`**) must rotate every internal force identically: **`f(RX) = R f(X)`**. Using invariant pairwise distances `‖x_j − x_i‖` times relative vectors `(x_j − x_i)` guarantees `f(RX) = R f(X)` automatically.",
+          callout: "Empty space has no preferred compass direction: pairwise relative vectors guarantee `f(RX) = R f(X)` under `SO(2)` rotation.",
           presetPatch: {
             hamiltonian: "pendulum",
             integrator: "verlet",
             omega: 1.8,
             dt: 0.28,
             steps: 45,
-            rotThetaDeg: 36
+            rotThetaDeg: 0
           },
           visibleLayers: ["equiv"],
           focusHandles: [],
           hudIndices: [3, 4],
           autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-3b-reading-clusters",
+          kicker: "Concept Bridge 2 of 2",
+          title: "Reading the Reference vs. Rotated Frames & Raw MLP Error",
+          body: "On screen, the left cluster shows reference orientation `θ = 0°` and the right cluster rotates purely by `θ` (`SO(2)` without translation). Solid **green** arrows come from the pairwise relative-vector law; dashed **orange** arrows come from a raw-coordinate **MLP** (neural network) fed absolute `(x, y)` coordinates (which already disagrees subtly at `0°` and breaks badly as `θ` turns, a coordinate artifact!). Read **`‖f_eq(RX) − Rf_eq(X)‖`** in the panel subtitle and HUD (`SO(2) Eq Err` vs `Raw MLP Err`).",
+          callout: "Green arrows stay exact (~`10⁻¹⁶`) under any rotation; dashed orange raw-MLP arrows distort as soon as you turn the purple `Drag θ` dial.",
+          presetPatch: {
+            hamiltonian: "pendulum",
+            integrator: "verlet",
+            omega: 1.8,
+            dt: 0.28,
+            steps: 45,
+            rotThetaDeg: 45
+          },
+          visibleLayers: ["equiv"],
+          focusHandles: ["rotAngle"],
+          hudIndices: [3, 4],
+          autoPlay: false,
           camera: { scale: 1.08, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "On the left, you see a cluster of particles at reference orientation θ = 0° with internal force arrows. On the right, the exact same cluster is rotated by angle θ. Because a pairwise kernel builds forces from invariant distances ‖x_j − x_i‖ multiplied by relative vectors (x_j − x_i), its green arrows turn identically with the cluster. A raw-coordinate MLP takes absolute (x, y) numbers, so rotating the frame produces distorted orange dashed arrows. Spin the purple dial to ≥ 60° and watch both errors.",
+      body: "Compare the reference frame (`θ = 0°`, left) with the rotated frame (`θ`, right). Notice both green relative-vector arrows and orange dashed raw-MLP arrows are drawn on both frames. Spin the purple **`Drag θ`** dial (or tune **Frame Rotation `θ`**) past `±60°` to verify green `SO(2) Eq Err` stays `~10⁻¹⁶` while orange `Raw MLP Err` diverges.",
       tryPrompt: "Rotate Frame Rotation θ to at least ±60° (slider or dial) to expose raw MLP error.",
       presetPatch: {
         hamiltonian: "pendulum",
@@ -820,7 +883,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       takeaway:
         "Relative-vector graph kernels guarantee exact rotation equivariance, whereas raw coordinate MLPs break when rotated.",
       whyExplanation:
-        "Spinning the coordinate frame left the green relative-vector force model exact to machine precision (~10⁻¹⁶) while the raw-coordinate model's predictions drifted badly. Encoding pairwise geometric symmetry directly into the model guarantees physical laws behave identically from any viewpoint without needing augmented training rotations.",
+        "We tested `SO(2)` frame rotation equivariance `f(RX) = R f(X)` across angles `θ`. Because pairwise distances `‖x_j − x_i‖` are invariant and relative displacements `(x_j − x_i)` turn linearly with `R`, green arrows stayed exact to `~10⁻¹⁶` while the raw `(x, y)` MLP broke.",
       camera: { scale: 1.10, nx: 0.54, ny: 0.50 },
       formalization: {
         label: "Formalize Pairwise SO(2) Equivariance",
@@ -832,24 +895,59 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     },
     {
       id: "robotics-lie-groups",
-      title: "Hamiltonian Rollouts & Equivariant Control",
-      body: "Steps 1 to 3 separated three pillars of trustworthy simulation: phase-space area, eigenvalue step stability, and rotation equivariance. Here all three panels run together. Instead of drifting away from true energy `H`, Störmer-Verlet stays locked onto a nearby twin oval called a **shadow Hamiltonian `H̃ = H + Δt²H₂ + ...`**, keeping energy wobble bounded forever along the highlighted green segment `[−2i, +2i]` where `|μ| = 1`.",
-      tryPrompt: "Explore the coupled Phase, Stability, and SO(2) views, then answer the concept check.",
+      title: "Shadow Hamiltonians & Long-Horizon Rollouts",
+      bridgePages: [
+        {
+          id: "bridge-4a-shadow-hamiltonian",
+          kicker: "Concept Bridge",
+          title: "Shadow Hamiltonians H̃ and Verlet's [−2i, +2i] Segment",
+          body: "Steps 1 to 3 separated Liouville area, complex stability `R(z)`, and `SO(2)` rotation symmetry. Now all three panels run together. Why can 2nd-order Störmer-Verlet beat 4th-order **RK4** over long horizons at large `Δt`? Along the pure-oscillation axis (`z = iωΔt`), RK4 has `|R(z)| < 1` so energy slowly drains (**secular drift**), whereas Störmer-Verlet keeps two-step amplification root **`|μ| = 1`** along the green segment **`[−2i, +2i]`** (`ωΔt ≤ 2`) and conserves a nearby **shadow Hamiltonian `H̃ = H + Δt²H₂ + ...`**, keeping `Max |ΔH|` bounded forever.",
+          callout: "RK4 is locally 4th-order yet drifts over long horizons; Verlet keeps `|μ| = 1` on `[−2i, +2i]` and tracks a shadow Hamiltonian `H̃`.",
+          presetPatch: {
+            hamiltonian: "spring",
+            integrator: "rk4",
+            omega: 2.2,
+            dt: 0.44,
+            steps: 100,
+            rotThetaDeg: -60
+          },
+          visibleLayers: ["phase", "stability", "equiv"],
+          canvasStage: "synthesis",
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Right now **RK4** is running a long 100-step spring rollout at `Δt = 0.44 s`: watch its trajectory slowly spiral inward (`A_T / A₀ < 1`) and accumulate `Max |ΔH|` drift. Switch **Time Integrator** to **Störmer-Verlet** (keeping `Horizon Steps ≥ 80`) to lock `A_T / A₀ = 1.0000` and bound `Max |ΔH|` along `[−2i, +2i]`.",
+      tryPrompt: "Switch Time Integrator from RK4 to Störmer-Verlet at Steps ≥ 80 and compare Max |ΔH|.",
       presetPatch: {
         hamiltonian: "spring",
-        integrator: "verlet",
+        integrator: "rk4",
         omega: 2.2,
-        dt: 0.34,
-        steps: 60,
+        dt: 0.44,
+        steps: 100,
         rotThetaDeg: -60
       },
-      visibleControls: ["hamiltonian", "integrator", "dt"],
+      visibleControls: ["integrator", "steps", "dt"],
       visibleLayers: ["phase", "stability", "equiv"],
       canvasStage: "synthesis",
       focusHandles: ["initState", "eigenZ", "rotAngle"],
       hudIndices: [0, 1, 2, 3],
       usesClock: true,
       autoPlay: true,
+      goal: {
+        prompt: "Compare long-horizon drift: switch from RK4 to Störmer-Verlet with Horizon Steps ≥ 80.",
+        check: (_sim, params) =>
+          String(params.integrator ?? "rk4") === "verlet" &&
+          Number(params.steps ?? 100) >= 80,
+        progressText: (sim, params) => {
+          const res = ensureResult(sim, params);
+          return `Integ=${String(params.integrator ?? "rk4")} · Max |ΔH|=${res.maxEnergyDrift.toFixed(3)} · Steps=${Math.round(Number(params.steps ?? 100))}`;
+        },
+        insight:
+          "Störmer-Verlet preserves shadow Hamiltonian H̃ with |μ| = 1 on [−2i, +2i], avoiding RK4's secular energy drift."
+      },
       microCheck: {
         question:
           "For conservative oscillatory physics (λ = iω), why does Störmer-Verlet avoid the long-term energy drift of Forward and Backward Euler?",
@@ -867,7 +965,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       takeaway:
         "Combining symplectic time integration with SE(2)/SE(3) equivariant message passing keeps physical rollouts energy-bounded and frame-invariant.",
       whyExplanation:
-        "Störmer-Verlet keeps its amplification factor exactly on the unit circle along the imaginary axis while preserving a nearby shadow Hamiltonian, avoiding both blowup and artificial damping. Pairing symplectic time stepping with equivariant forces gives rigid-body and molecular rollouts both long-term energy stability and frame invariance.",
+        "We compared long-horizon RK4 vs. Störmer-Verlet integration on a stiff oscillator. Unlike RK4's secular energy drift, Störmer-Verlet keeps `|μ| = 1` along `[−2i, +2i]` and preserves a nearby shadow Hamiltonian `H̃` (`T_{k+1} = T_k exp(Δt [V_k])` in `SE(3)` robotics), pairing naturally with `SO(2)`/`SE(3)` equivariant forces.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Shadow Hamiltonian & SE(3) Rollouts",
@@ -1143,14 +1241,15 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
 
     // 1. Phase Space Panel
     if (showPhase) {
+      const areaRatio = res.areaFinal / Math.max(1e-12, res.areaInitial);
       drawPanelFrame(
         ctx,
         layout.phaseFrame.x,
         layout.phaseFrame.y,
         layout.phaseFrame.w,
         layout.phaseFrame.h,
-        `Phase Space (q, p): ${ham === "pendulum" ? "Nonlinear Pendulum" : "Stiff Spring"}`,
-        `det J: ${integ === "verlet" ? "1.0000" : integ === "forward_euler" ? "> 1" : integ === "backward_euler" ? "< 1" : "~1"}`,
+        `Phase Space (q, p): ${ham === "pendulum" ? "Pendulum" : "Stiff Spring"}`,
+        `A_T/A₀=${areaRatio.toFixed(4)} · det J ${integ === "verlet" ? "=1" : integ === "forward_euler" ? ">1" : integ === "backward_euler" ? "<1" : "~1"}`,
         accent
       );
       const pp = layout.phasePlot;
@@ -1280,26 +1379,13 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       }
       ctx.restore();
 
-      const areaRatio = res.areaFinal / Math.max(1e-12, res.areaInitial);
-      drawPillLabel(
-        ctx,
-        `Area A_T/A₀ = ${areaRatio.toFixed(4)}`,
-        pp.x + pp.w - 8,
-        pp.y + 13,
-        {
-          align: "right",
-          color: integ === "verlet" ? PALETTE.green : accent,
-          border: (integ === "verlet" ? PALETTE.green : accent) + "66"
-        }
-      );
-
-      // Axis captions
-      ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      // Axis captions (moved Area badge into panel header so it never covers phase orbits)
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.mute;
       ctx.textAlign = "center";
       ctx.fillText("q (angle / disp)", pp.x + pp.w * 0.5, pp.y + pp.h + 10);
       ctx.textAlign = "right";
-      ctx.fillText("p", pp.x - 6, pp.y + 10);
+      ctx.fillText("p", pp.x - 5, pp.y + 10);
     }
 
     // 2. Complex Stability Region Panel
@@ -1451,7 +1537,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         layout.eqLeftCenter.scale,
         eq.nodes,
         eq.eqForceBase,
-        null,
+        eq.rawForceBase,
         layout.eqFrame.w < 460 ? "Ref θ=0°" : "Reference Frame θ = 0°"
       );
 
@@ -1467,7 +1553,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           : `Rotated Frame θ = ${Math.round(eq.thetaDeg)}° (Green=Equiv, Orange=Raw MLP)`
       );
 
-      // Rotation dial circle
+      // Rotation dial circle + clear "Drag θ" label
       ctx.save();
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 2;
@@ -1484,10 +1570,14 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         layout.rotDial.cy - Math.sin(rad) * layout.rotDial.r
       );
       ctx.stroke();
+      ctx.font = '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.purple;
+      ctx.textAlign = "center";
+      ctx.fillText("Drag θ", layout.rotDial.cx, layout.rotDial.cy + layout.rotDial.r + 12);
       ctx.restore();
     }
 
-    // Handles
+    // Handles with bounds clamping
     const handles = buildHandles(safe, state);
     for (const h of handles) {
       const hAccent =
@@ -1496,10 +1586,17 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           : h.id === "eigenZ"
           ? PALETTE.blue
           : PALETTE.purple;
+      const hBounds =
+        h.id === "initState"
+          ? layout.phaseFrame
+          : h.id === "eigenZ"
+          ? layout.stabFrame
+          : layout.eqFrame;
       drawDragHandle(ctx, h, {
         accent: hAccent,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        bounds: hBounds
       });
     }
   }

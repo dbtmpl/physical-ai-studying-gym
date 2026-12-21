@@ -1,10 +1,12 @@
 import React from "react";
 import {
   clamp,
+  computeResponsiveTwoPanels,
   drawBadge,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -58,30 +60,32 @@ function toCrashParams(sim: Lab33Sim, params: LabParams): CrashParams {
 }
 
 function getCrashMapper(safe: SafeRect, showEnergy = false) {
-  const pad = 16;
-  const ax = safe.x + pad;
-  const ay = safe.y + pad;
-  const aw = Math.max(240, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
-
-  const sideBySide = showEnergy && aw >= 560;
-  const beamW = showEnergy ? (sideBySide ? Math.round(aw * 0.58) : aw) : aw;
-  const beamH = showEnergy ? (sideBySide ? ah : Math.round(ah * 0.56)) : ah;
-  const energyX = sideBySide ? ax + beamW + 12 : ax;
-  const energyY = sideBySide ? ay : ay + beamH + 10;
-  const energyW = sideBySide ? aw - beamW - 12 : aw;
-  const energyH = sideBySide ? ah : ah - beamH - 10;
-
-  return { ax, ay, aw, ah, beamW, beamH, energyX, energyY, energyW, energyH };
+  const layout = computeResponsiveTwoPanels(safe, true, showEnergy, {
+    pad: 14,
+    gap: 10,
+    leftFrac: 0.58,
+    topFrac: 0.54,
+    minSideBySideW: 560
+  });
+  return {
+    beam: layout.left,
+    energy: layout.right,
+    stacked: layout.stacked
+  };
 }
 
 function worldToCanvas(inner: SafeRect) {
   // X in [-0.82, 0.82] m, Y in [-0.36, 0.36] m (top-down bumper coordinate)
   const xSpan = 1.64;
   const ySpan = 0.72;
-  const scale = Math.min((inner.w - 36) / xSpan, (inner.h - 86) / ySpan);
+  const padX = inner.w < 340 ? 18 : 34;
+  const padY = inner.h < 200 ? 54 : 84;
+  const scale = Math.max(
+    40,
+    Math.min((inner.w - padX) / xSpan, (inner.h - padY) / ySpan)
+  );
   const ox = inner.cx;
-  const oy = inner.cy + 14;
+  const oy = inner.cy + (inner.h < 200 ? 6 : 12);
   const toPx = (wx: number, wy: number): [number, number] => [
     ox + wx * scale,
     oy - wy * scale
@@ -96,7 +100,7 @@ function worldToCanvas(inner: SafeRect) {
 const PATCH_COLORS = ["#2a78d6", "#6250d6", "#1baf7a", "#eda100", "#eb6834"];
 
 const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) => {
-  const model = String(params.model ?? "crashtral") as CrashModelKind;
+  const model = String(params.model ?? "deformer") as CrashModelKind;
   const cp = toCrashParams(sim, params);
   const frame = evaluateCrashFrame(cp, model);
   const gnnRef = evaluateCrashFrame(cp, "gnn");
@@ -182,7 +186,7 @@ const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) 
       h(
         "text",
         { x: px0 + 6, y: yE0 - 4, textAnchor: "start", fontSize: 8.5, fontWeight: 700, fill: PALETTE.ink },
-        `E_0 = ${e0.toFixed(1)} kJ`
+        `E₀ = ${e0.toFixed(1)} kJ`
       ),
       h("line", { x1: curX, y1: 20, x2: curX, y2: py0, stroke: PALETTE.red, strokeWidth: 1.4 }),
       h("line", { x1: px0, y1: py0, x2: px0 + pw, y2: py0, stroke: PALETTE.line }),
@@ -212,7 +216,7 @@ const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) 
             border: `1px solid ${PALETTE.line}`
           }
         },
-        h("div", { style: { fontSize: 9.5, color: PALETTE.sub } }, "Shell Crossing"),
+        h("div", { style: { fontSize: 9.5, color: PALETTE.sub } }, "Crossing (vs GNN cut)"),
         h(
           "b",
           {
@@ -234,7 +238,7 @@ const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) 
             border: `1px solid ${PALETTE.line}`
           }
         },
-        h("div", { style: { fontSize: 9.5, color: PALETTE.sub } }, "Energy Drift |dE|/E0"),
+        h("div", { style: { fontSize: 9.5, color: PALETTE.sub } }, "Energy Drift |ΔE|/E₀"),
         h(
           "b",
           {
@@ -274,9 +278,9 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
   introPages: [
     {
       id: "intro-1-hook",
-      kicker: "Crash Foundation Models",
-      title: "Can Neural Networks Replace Hours of Car Crash Simulation?",
-      body: "Automotive safety teams run nonlinear crash simulations taking hours each because steel bends plastically and hollow walls smash together in milliseconds. On screen, the circular rigid pole crushes a hollow double-wall steel bumper beam (solid curves) against the dashed ground-truth outline. Crash foundation models like DeFormer and Crashtral predict that folding orders of magnitude faster, provided they respect physical contact and energy balance.",
+      kicker: "Crash Simulation Surrogates",
+      title: "Can Fast Neural Surrogates Replace Hours of Car Crash Simulation?",
+      body: "Automotive safety teams run nonlinear finite-element crash simulations that take hours per test because hollow steel structures buckle plastically in milliseconds. On screen, the rigid impact pole crushes a double-wall steel bumper beam (solid curves) compared against the dashed ground-truth outline. Engineers track **intrusion** (how many millimeters the bumper caves toward the passenger cabin) and impact energy in **kilojoules (kJ)** for a vehicle of mass `M`.",
       callout: "Watch the rigid pole crush a double-wall steel bumper compared directly against dashed ground-truth lines.",
       presetPatch: {
         model: "deformer",
@@ -294,8 +298,8 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "intro-2-walls-welds",
       kicker: "Physical Setup",
-      title: "Double-Wall Bumpers, Spot Welds, and Yield Strength",
-      body: "A real bumper beam is a hollow box made of an outer steel wall (black curve) and an inner wall (gray curve) joined by discrete diamond spot welds. During impact, the beam slows down by turning initial kinetic energy E_0 = 0.5 * M * v_0^2 into internal plastic bending E_int and sliding friction W_fric. When shear pull between walls exceeds the weld limit, diamond connectors snap red (RUPTURED), changing how load flows to the cabin.",
+      title: "Double-Wall Bumpers, Spot Welds, and Energy Balance",
+      body: "A real bumper beam is a hollow box made of an outer steel wall (black curve) and an inner wall (gray curve) joined by discrete **diamond spot welds**. During impact, initial kinetic energy `E₀ = ½ M v₀²` splits into remaining kinetic energy `E_kin` (blue), plastic steel bending `E_int` (orange), and friction dissipation `W_fric` (purple). When stretching exceeds a weld's strength, the diamond snaps red (`k_weld → 0`), decoupling the walls and raising cabin intrusion.",
       callout: "Diamond spot welds link outer and inner walls; snapping them decouples the two layers and shifts crumpling paths.",
       presetPatch: {
         model: "deformer",
@@ -313,9 +317,9 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "intro-3-gnn-failure",
       kicker: "Visual Guide",
-      title: "Illegal Shell Crossings and the Work-Energy Chart",
-      body: "Standard MeshGraphNets (GNN) pass messages only along fixed mesh edges wired at `t = 0`. When separate outer and inner bumper walls fly toward each other, nodes lack edges warning of impending contact, so the outer wall slices straight through the inner wall (red hatched zones). Those **shell crossings and any energy drift off `E_0` are neural rollout artifacts**, never real steel behavior.",
-      callout: "Red hatched overlaps reveal unphysical interpenetration; any drift off the dashed E_0 line exposes energy leakage.",
+      title: "Message-Passing GNNs, Shell Crossings, and Rollout Drift",
+      body: "Standard **MeshGraphNets (`GNN`)** use **message passing** (each node averages force and motion clues only from neighbor wires wired at `t = 0`) inside an **autoregressive rollout** (feeding step `t` back as input to `t + 1`). Because separate bumper walls have no wires between them at `t = 0`, the outer shell slices straight through the inner shell (red hatched crossings) and total energy drifts off `E₀`. Both crossings and drift are **neural rollout artifacts**, never real steel.",
+      callout: "Red hatched overlaps reveal unphysical interpenetration; any drift off the dashed E₀ line exposes energy leakage.",
       presetPatch: {
         model: "gnn",
         v0Kmh: 68,
@@ -330,11 +334,30 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-deformer-crashtral",
-      kicker: "2026 Architectures",
-      title: "Dynamic Contact Edges vs Direct Geodesic Snapshots",
-      body: "Two leading designs fix crash failures differently. **DeFormer** rebuilds dynamic proximity contact edges between approaching walls at each step to keep energy drift below 1%. **Crashtral** groups million-element shells into **geodesic patches** (walking along the connected sheet, never jumping across air gaps) plus weld tokens to predict one direct snapshot in milliseconds, trading speed for drift on unseen oblique hits.",
-      callout: "Compare DeFormer (< 1% drift, active green contact edges) against Crashtral (fast snapshot, sensitive to off-center hits).",
+      id: "intro-4-deformer",
+      kicker: "Contact Correctors",
+      title: "DeFormer: Dynamic Proximity Edges and Energy Conservation",
+      body: "**DeFormer** repairs graph networks using two mechanisms. First, it blends global `GeoTransolver` slice tokens (attention pools summarizing stress waves across the bumper) with **dynamic proximity contact edges** (drawn as **green vertical bars** between approaching walls, distinct from **diamond spot welds**). Second, its physics-constrained rollout enforces `E_kin + E_int + W_fric = E₀` within `1%` drift.",
+      callout: "Green vertical contact edges stop phantom shell crossings on the fly while work-energy constraints keep drift under 1%.",
+      presetPatch: {
+        model: "deformer",
+        v0Kmh: 68,
+        sigmaY: 300,
+        weldThreshold: 0.62,
+        timeMs: 32
+      },
+      visibleLayers: ["beam", "welds", "energyChart"],
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: false,
+      camera: { scale: 1.02, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-5-crashtral",
+      kicker: "Million-Element Snapshots",
+      title: "Crashtral: Geodesic Patches, Weld Tokens, and Off-Center Hits",
+      body: "Full car bodies contain millions of elements, making step-by-step rollouts slow. **Crashtral** groups nodes into **geodesic surface patches** (drawn as **colored brackets** walking along each steel sheet, never jumping across air gaps), adds **weld tokens** for each diamond nugget, and predicts one **direct single-shot snapshot**. Trained on canonical centered `56.3 km/h` frontal hits (standard Euro NCAP / FMVSS 208 pole tests), it runs in milliseconds yet drifts on unseen **off-center** pole hits.",
+      callout: "Colored geodesic patch brackets avoid mixing separated shells, while single-shot prediction trades energy strictness for speed.",
       presetPatch: {
         model: "crashtral",
         v0Kmh: 62,
@@ -370,7 +393,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       kind: "slider",
       key: "v0Kmh",
-      label: "Impact Speed v_0",
+      label: "Impact Speed v₀",
       min: 15,
       max: 90,
       step: 1,
@@ -379,7 +402,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       kind: "slider",
       key: "sigmaY",
-      label: "Shell Yield sigma_y",
+      label: "Shell Yield σ_y",
       min: 180,
       max: 650,
       step: 10,
@@ -420,7 +443,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "crashtral-weld",
       label: "Crashtral Frontal Snapshot",
-      description: "Direct geodesic/connector snapshot (trained at 56.3 km/h frontal) drifts on unseen oblique pole impacts.",
+      description: "Direct geodesic/connector snapshot (trained at 56.3 km/h frontal) drifts on unseen off-center pole hits.",
       params: { model: "crashtral", v0Kmh: 62, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 }
     }
   ],
@@ -456,7 +479,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     if (sim.liveTimeMs > 40) sim.liveTimeMs = 0;
   },
   getHud: (sim, params) => {
-    const model = String(params.model ?? "crashtral") as CrashModelKind;
+    const model = String(params.model ?? "deformer") as CrashModelKind;
     const cp = toCrashParams(sim, params);
     const f: CrashFrameState = evaluateCrashFrame(cp, model);
     sim.hudTimeMs = f.timeMs;
@@ -486,18 +509,19 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     const showEnergy = hasLayer(state, "energyChart");
     state.sim.lastShowEnergy = showEnergy;
     const g = getCrashMapper(safe, showEnergy);
+    const headerH = g.beam.h < 148 ? 22 : g.beam.w < 460 ? 32 : 34;
     const inner: SafeRect = {
-      x: g.ax + 12,
-      y: g.ay + 36,
-      w: Math.max(40, g.beamW - 24),
-      h: Math.max(40, g.beamH - 48),
-      cx: g.ax + g.beamW * 0.5,
-      cy: g.ay + 36 + (g.beamH - 48) * 0.5,
-      fullW: g.beamW,
-      fullH: g.beamH
+      x: g.beam.x + 12,
+      y: g.beam.y + headerH,
+      w: Math.max(40, g.beam.w - 24),
+      h: Math.max(40, g.beam.h - headerH - 12),
+      cx: g.beam.x + g.beam.w * 0.5,
+      cy: g.beam.y + headerH + (g.beam.h - headerH - 12) * 0.5,
+      fullW: g.beam.w,
+      fullH: g.beam.h
     };
     const map = worldToCanvas(inner);
-    const model = String(state.params.model ?? "crashtral") as CrashModelKind;
+    const model = String(state.params.model ?? "deformer") as CrashModelKind;
     const frame = evaluateCrashFrame(toCrashParams(state.sim, state.params), model);
     const [px, py] = map.toPx(frame.poleX, frame.poleY);
 
@@ -505,8 +529,8 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       {
         id: "pole_handle",
         x: clamp(px, inner.x + 20, inner.x + inner.w - 20),
-        y: clamp(py, inner.y + 40, inner.y + inner.h - 24),
-        radius: 10,
+        y: clamp(py, inner.y + 38, inner.y + inner.h - 24),
+        radius: safe.w < 400 ? 8 : 10,
         label: `Pole x=${state.sim.offsetX.toFixed(2)}m`
       }
     ];
@@ -515,15 +539,16 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
   onDrag: (handleId, ctx, sim) => {
     if (handleId !== "pole_handle") return;
     const g = getCrashMapper(ctx.safe, sim.lastShowEnergy);
+    const headerH = g.beam.h < 148 ? 22 : g.beam.w < 460 ? 32 : 34;
     const inner: SafeRect = {
-      x: g.ax + 12,
-      y: g.ay + 36,
-      w: Math.max(40, g.beamW - 24),
-      h: Math.max(40, g.beamH - 48),
-      cx: g.ax + g.beamW * 0.5,
-      cy: g.ay + 36 + (g.beamH - 48) * 0.5,
-      fullW: g.beamW,
-      fullH: g.beamH
+      x: g.beam.x + 12,
+      y: g.beam.y + headerH,
+      w: Math.max(40, g.beam.w - 24),
+      h: Math.max(40, g.beam.h - headerH - 12),
+      cx: g.beam.x + g.beam.w * 0.5,
+      cy: g.beam.y + headerH + (g.beam.h - headerH - 12) * 0.5,
+      fullW: g.beam.w,
+      fullH: g.beam.h
     };
     const map = worldToCanvas(inner);
     const [wx, wy] = map.toWorld(ctx.x, ctx.y);
@@ -536,7 +561,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     const showWelds = hasLayer(state, "welds");
     state.sim.lastShowEnergy = showEnergy;
     const g = getCrashMapper(safe, showEnergy);
-    const model = String(state.params.model ?? "crashtral") as CrashModelKind;
+    const model = String(state.params.model ?? "deformer") as CrashModelKind;
     const baseCp = toCrashParams(state.sim, state.params);
     const cp = {
       ...baseCp,
@@ -555,14 +580,19 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
 
     const inner = drawPanelFrame(
       ctx,
-      g.ax,
-      g.ay,
-      g.beamW,
-      g.beamH,
-      `Double-Wall Bumper Crash: ${modelTitle}`,
-      `t = ${frame.timeMs.toFixed(1)} ms · v_0 = ${cp.v0Kmh.toFixed(0)} km/h`,
+      g.beam.x,
+      g.beam.y,
+      g.beam.w,
+      g.beam.h,
+      `Bumper Crash: ${modelTitle}`,
+      `t = ${frame.timeMs.toFixed(1)} ms · v₀ = ${cp.v0Kmh.toFixed(0)} km/h`,
       accent
     );
+
+    const isNarrow = safe.w < 420;
+    const edgeDotR = isNarrow ? 2.1 : 2.8;
+    const weldSz = model === "crashtral" ? (isNarrow ? 4.6 : 6.5) : isNarrow ? 3.4 : 4.5;
+    const shellLw = isNarrow ? 2.5 : 3.4;
 
     ctx.save();
     ctx.beginPath();
@@ -640,8 +670,8 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(ox, oy, 2.8, 0, Math.PI * 2);
-        ctx.arc(ix, iy, 2.8, 0, Math.PI * 2);
+        ctx.arc(ox, oy, edgeDotR, 0, Math.PI * 2);
+        ctx.arc(ix, iy, edgeDotR, 0, Math.PI * 2);
         ctx.fillStyle = PALETTE.blue;
         ctx.fill();
       }
@@ -658,7 +688,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           else ctx.lineTo(px, py - 8);
         }
         ctx.strokeStyle = pCol;
-        ctx.lineWidth = 3.2;
+        ctx.lineWidth = isNarrow ? 2.4 : 3.2;
         ctx.lineCap = "round";
         ctx.stroke();
       });
@@ -673,7 +703,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         else ctx.lineTo(px, py);
       });
       ctx.strokeStyle = color;
-      ctx.lineWidth = 3.4;
+      ctx.lineWidth = shellLw;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       ctx.stroke();
@@ -697,24 +727,24 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       ctx.stroke();
       ctx.restore();
 
-      const sz = model === "crashtral" ? 6.5 : 4.5;
       ctx.save();
       ctx.translate(wx, midY);
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = w.ruptured ? PALETTE.red : w.stressRatio > 0.45 ? PALETTE.amber : "#ffffff";
       ctx.strokeStyle = w.ruptured ? PALETTE.red : PALETTE.ink;
       ctx.lineWidth = 1.5;
-      ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
-      ctx.strokeRect(-sz, -sz, sz * 2, sz * 2);
+      ctx.fillRect(-weldSz, -weldSz, weldSz * 2, weldSz * 2);
+      ctx.strokeRect(-weldSz, -weldSz, weldSz * 2, weldSz * 2);
       ctx.restore();
 
       if (w.ruptured && (showWelds || model === "crashtral" || model === "deformer")) {
-        drawPillLabel(ctx, "RUPTURED", wx, midY + 18, {
+        drawPillLabel(ctx, "RUPTURED", wx, midY + 16, {
           color: PALETTE.red,
           border: PALETTE.red,
           font: "700 8.5px ui-monospace, monospace",
           padX: 5,
-          padY: 2
+          padY: 2,
+          bounds: inner
         });
       }
     }
@@ -736,17 +766,38 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       model === "gnn"
         ? `Crossings: ${frame.crossingCount} nodes (${frame.maxCrossing_mm.toFixed(1)} mm)`
         : model === "deformer"
-        ? `DeFormer: |dE|/E0 = ${(frame.energy.relError * 100).toFixed(2)}% · ${frame.contactEdgeIndices.length} edges · ${rupturedCount}/5 welds`
-        : `Crashtral Snapshot: |dE|/E0 = ${(frame.energy.relError * 100).toFixed(2)}% · ${rupturedCount}/5 welds`;
+        ? `DeFormer: |ΔE|/E₀ = ${(frame.energy.relError * 100).toFixed(2)}% · ${frame.contactEdgeIndices.length} edges · ${rupturedCount}/5 welds`
+        : `Crashtral Snapshot: |ΔE|/E₀ = ${(frame.energy.relError * 100).toFixed(2)}% · ${rupturedCount}/5 welds`;
 
-    drawBadge(ctx, statusText, inner.x + inner.w * 0.5, inner.y + 18, accent);
+    drawBadge(ctx, statusText, inner.x + inner.w * 0.5, inner.y + 16, accent, {
+      bounds: inner
+    });
 
-    drawPillLabel(
+    const legendItems: { text: string; color: string; border: string }[] = [
+      { text: "Dashed: FEA Truth", color: PALETTE.sub, border: PALETTE.line },
+      { text: "◇ Spot Weld", color: PALETTE.ink, border: PALETTE.line }
+    ];
+    if (model === "deformer") {
+      legendItems.push({
+        text: "Green Bar: Contact Edge",
+        color: PALETTE.green,
+        border: PALETTE.green
+      });
+    } else if (model === "crashtral") {
+      legendItems.push({
+        text: "Color Bracket: Geodesic Patch",
+        color: PALETTE.purple,
+        border: PALETTE.purple
+      });
+    }
+    const estRows = inner.w < 430 ? 2 : 1;
+    drawPillRow(
       ctx,
-      "Dashed: Ground-Truth FEA · Solid: Surrogate",
-      inner.cx,
-      inner.y + inner.h - 14,
-      { color: PALETTE.sub, border: PALETTE.line }
+      legendItems,
+      inner.x + 6,
+      inner.y + inner.h - estRows * 19 + 4,
+      inner.w - 12,
+      { align: "center", rowH: 19 }
     );
 
     ctx.restore();
@@ -756,12 +807,12 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       const driftPct = frame.energy.relError * 100;
       const eInner = drawPanelFrame(
         ctx,
-        g.energyX,
-        g.energyY,
-        g.energyW,
-        g.energyH,
+        g.energy.x,
+        g.energy.y,
+        g.energy.w,
+        g.energy.h,
         "Work-Energy Balance (0..40 ms)",
-        `|dE|/E0 = ${driftPct.toFixed(2)}%`,
+        `|ΔE|/E₀ = ${driftPct.toFixed(2)}%`,
         driftPct > 3 ? PALETTE.red : PALETTE.green
       );
 
@@ -770,10 +821,10 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       ctx.rect(eInner.x, eInner.y, eInner.w, eInner.h);
       ctx.clip();
 
-      const px0 = eInner.x + 38;
-      const pw = Math.max(60, eInner.w - 54);
-      const py0 = eInner.y + 24;
-      const ph = Math.max(60, eInner.h - 62);
+      const px0 = eInner.x + (eInner.w < 300 ? 30 : 38);
+      const pw = Math.max(48, eInner.w - (eInner.w < 300 ? 42 : 54));
+      const py0 = eInner.y + 18;
+      const ph = Math.max(36, eInner.h - 56);
       const series = frame.energySeries;
       const e0 = Math.max(1, frame.energy.eInitial_kJ);
       const eMax = Math.max(e0 * 1.32, ...series.map((s) => s.eTotal_kJ * 1.06));
@@ -851,21 +902,21 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       ctx.font = '600 9.5px ui-monospace, monospace';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
-      ctx.fillText(`E_0 = ${e0.toFixed(1)} kJ`, px0 + 6, Math.max(py0 + 10, yE0 - 6));
+      ctx.fillText(`E₀ = ${e0.toFixed(1)} kJ`, px0 + 6, Math.max(py0 + 10, yE0 - 6));
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "right";
       ctx.fillText("0", px0 - 5, py0 + ph + 3);
       ctx.fillText(`${eMax.toFixed(0)}`, px0 - 5, py0 + 6);
       ctx.textAlign = "center";
-      ctx.fillText("0 ms", px0 + 12, py0 + ph + 14);
-      ctx.fillText("40 ms", px0 + pw - 14, py0 + ph + 14);
+      ctx.fillText("0 ms", px0 + 12, py0 + ph + 13);
+      ctx.fillText("40 ms", px0 + pw - 14, py0 + ph + 13);
 
       drawPillLabel(
         ctx,
         "Orange: E_int · Purple: W_fric · Blue: E_kin",
         eInner.cx,
         eInner.y + eInner.h - 10,
-        { color: PALETTE.sub, border: PALETTE.line }
+        { color: PALETTE.sub, border: PALETTE.line, bounds: eInner }
       );
 
       ctx.restore();
@@ -877,7 +928,8 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         hovered: state.hoveredHandle === hd.id,
         active: state.activeHandle === hd.id,
         accent,
-        labelOffsetY: -(hd.radius ?? 10) - 14
+        labelOffsetY: -(hd.radius ?? 10) - 14,
+        bounds: inner
       });
     }
   },
@@ -886,14 +938,14 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "gnn-crossings",
       title: "Rollout Error & Illegal Shell Crossings",
-      body: "We open this crash-surrogate arc with a classic graph network failure during high-speed impact. Message-passing GNNs update each node using only fixed mesh neighbors, so separate bumper walls cannot sense each other closing in. Scrub Crash Time past 26 ms and watch the black outer shell slice through the gray inner wall, lighting up red crossing zones.",
+      body: "We open this crash-surrogate arc with a classic graph network failure during high-speed impact. Message-passing GNNs update each node using only fixed mesh wires from `t = 0`, so separate bumper walls cannot sense each other closing in. Scrub Crash Time past 26 ms and watch the black outer shell slice through the gray inner wall, lighting up red crossing zones.",
       tryPrompt:
         "Scrub **Crash Time t** past 26 ms (or press **Play**) to expose red hatched illegal shell crossings.",
       presetPatch: { model: "gnn", v0Kmh: 68, sigmaY: 300, weldThreshold: 0.62, timeMs: 6 },
       visibleControls: ["timeMs", "v0Kmh"],
       visibleLayers: ["beam"],
       focusHandles: ["pole_handle"],
-      hudIndices: [0, 1, 2, 3],
+      hudIndices: [0, 1, 2],
       usesClock: true,
       autoPlay: false,
       resetSimOnEnter: true,
@@ -926,9 +978,24 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "spot-weld-rupture",
       title: "Spot-Weld Rupture & Load Decoupling",
-      body: "Beyond preventing walls from passing through each other, a crash model must capture how fasteners fail under load. Spot welds are discrete steel nuggets joining the outer and inner bumper channels that snap once relative stretch exceeds their strength limit. Lower Spot-Weld Strength or yield stress until a diamond connector turns red and flashes RUPTURED.",
+      bridgePages: [
+        {
+          id: "bridge-gnn-to-welds",
+          kicker: "Concept Bridge",
+          title: "Switching to DeFormer to Isolate Real Spot-Weld Failure",
+          body: "Step 1 exposed artificial shell crossings in a fixed-topology GNN. To study real physical fastener failure cleanly, we now switch the surrogate model to **DeFormer**, whose green dynamic contact edges block phantom overlap. Between the outer and inner steel walls sit five discrete diamond **spot welds** of stiffness `k_weld`: when wall separation `|Δy_out - Δy_in|` relative to reference stretch `δ_ref` and steel yield ratio `σ_ref / σ_y` exceeds threshold `τ_weld`, the weld snaps (`k_weld → 0`).",
+          callout: "With DeFormer blocking illegal crossings, weakening spot welds reveals how real fastener rupture redirects crumpling.",
+          presetPatch: { model: "deformer", v0Kmh: 68, sigmaY: 420, weldThreshold: 0.85, timeMs: 32 },
+          visibleLayers: ["beam", "welds"],
+          focusHandles: [],
+          hudIndices: [4, 1, 2],
+          autoPlay: false,
+          camera: { scale: 1.14, nx: 0.5, ny: 0.52 }
+        }
+      ],
+      body: "Now running **DeFormer** (green dynamic contact edges block phantom crossings), we examine how real steel fasteners fail under load. Each diamond spot weld carries shear and peel between outer and inner walls until normalized load `(|Δy_out - Δy_in| / δ_ref) · (σ_ref / σ_y)` passes threshold `τ_weld`, snapping `k_weld → 0`. Lower Spot-Weld Strength or yield stress `σ_y` until a diamond turns red and flashes RUPTURED.",
       tryPrompt:
-        "Lower **Spot-Weld Strength** (or **Shell Yield sigma_y**) until at least one diamond weld snaps red.",
+        "Lower **Spot-Weld Strength** (or **Shell Yield σ_y**) until at least one diamond weld snaps red.",
       presetPatch: { model: "deformer", v0Kmh: 68, sigmaY: 420, weldThreshold: 0.85, timeMs: 32 },
       visibleControls: ["weldThreshold", "sigmaY"],
       visibleLayers: ["beam", "welds"],
@@ -938,7 +1005,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Lower Spot-Weld Strength or sigma_y until at least 1 spot-weld ruptures",
+        prompt: "Lower Spot-Weld Strength or σ_y until at least 1 spot-weld ruptures",
         check: (sim, params) => {
           const f = evaluateCrashFrame(toCrashParams(sim, params), String(params.model ?? "deformer") as CrashModelKind);
           return f.welds.filter((w) => w.ruptured).length >= 1;
@@ -946,7 +1013,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         progressText: (sim, params) => {
           const f = evaluateCrashFrame(toCrashParams(sim, params), String(params.model ?? "deformer") as CrashModelKind);
           const n = f.welds.filter((w) => w.ruptured).length;
-          return `Ruptured Welds: ${n} / 5 (goal >= 1) · max stress ratio = ${Math.max(...f.welds.map((w) => w.stressRatio)).toFixed(2)}`;
+          return `Ruptured Welds: ${n} / 5 (goal ≥ 1) · max stress ratio = ${Math.max(...f.welds.map((w) => w.stressRatio)).toFixed(2)}`;
         },
         insight:
           "Severing overloaded welds releases elastic coupling between channels, letting the outer wall buckle locally before re-contact."
@@ -960,7 +1027,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         label: "Formalize Spot-Weld Connector Rupture",
         formula:
           "r_{\\text{weld}} = \\frac{|\\Delta y_{\\text{out}} - \\Delta y_{\\text{in}}|}{\\delta_{\\text{ref}}}\\frac{\\sigma_{\\text{ref}}}{\\sigma_y} > \\tau_{\\text{weld}} \\implies k_{\\text{weld}} \\to 0",
-        note: "Accurate crash surrogates must represent discrete connector severance alongside shell plasticity [@crashtral2026; @carcrashnet2026].",
+        note: "Accurate crash surrogates must represent discrete connector severance alongside shell plasticity and element erosion (deleting fractured elements) [@crashtral2026; @carcrashnet2026].",
         citations: ["crashtral2026", "carcrashnet2026"]
       }
     },
@@ -971,9 +1038,9 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         {
           id: "bridge-defects-to-deformer",
           kicker: "Concept Bridge",
-          title: "Fixing Shell Crossings With Dynamic Proximity Edges",
-          body: "Steps 1 and 2 surfaced two core failure modes in double-wall crashes: unlinked graph networks let steel sheets slice right through each other, and snapping spot welds decouple structural walls mid-impact. DeFormer solves this by rebuilding dynamic contact edges whenever non-adjacent shell patches approach closely, injecting green repulsion forces before crossing occurs. At the same time, its rollout enforces work-energy accounting so kinetic, plastic internal, and friction energies always sum to E_0 within 1%.",
-          callout: "Dynamic proximity edges catch newly forming shell contacts on the fly; work-energy balance stops long-horizon drift.",
+          title: "Opening the Work-Energy Balance Chart (0..40 ms)",
+          body: "Steps 1 and 2 showed why graph models need dynamic contact edges and spot-weld rupture tracking. Now the right panel opens the **Work-Energy Balance** plot (`0..40 ms`, energy in `kJ` vs horizontal dashed initial kinetic energy `E₀`). Stacked shaded bands show how `E₀` converts from blue remaining motion (`E_kin`) into orange plastic steel bending (`E_int`) and purple sliding friction (`W_fric`). DeFormer keeps total energy locked within `1%` of `E₀`.",
+          callout: "Watch orange E_int + purple W_fric + blue E_kin track the dashed E₀ line within 1% as green contact bars engage.",
           presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 22 },
           visibleLayers: ["beam", "welds", "energyChart"],
           focusHandles: [],
@@ -982,7 +1049,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Knowing that fixed graphs cross shells and welds can snap, we now inspect how DeFormer stays physically consistent. DeFormer adds dynamic proximity contact edges between approaching walls and constrains rollouts to conserve total work and energy (`E_kin + E_int + W_fric = E_0`). Scrub Crash Time past `30 ms` to see green contact springs block overlap while the stacked energy chart holds flat at `E_0`.",
+      body: "Knowing that fixed graphs cross shells and welds can snap, we now inspect how DeFormer stays physically consistent. DeFormer adds green dynamic proximity contact edges between approaching walls (shown alongside diamond spot welds) and constrains rollouts to conserve total work and energy (`E_kin + E_int + W_fric = E₀`). Scrub Crash Time past `30 ms` and watch the stacked energy bands hold flat against `E₀`.",
       tryPrompt:
         "Scrub **Crash Time t** past 30 ms (or toggle **GNN** vs **DeFormer**) and inspect the Work-Energy Balance chart on the right.",
       presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 10 },
@@ -994,7 +1061,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Reach t >= 30 ms in DeFormer mode with active contact edges and energy drift < 1%",
+        prompt: "Reach t ≥ 30 ms in DeFormer mode with active contact edges and energy drift < 1%",
         check: (sim, params) => {
           const m = String(params.model ?? "deformer") as CrashModelKind;
           const f = evaluateCrashFrame(toCrashParams(sim, params), m);
@@ -1005,7 +1072,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           return `t = ${f.timeMs.toFixed(1)}/30 ms · Edges: ${f.contactEdgeIndices.length} · Drift: ${(f.energy.relError * 100).toFixed(2)}%`;
         },
         insight:
-          "Dynamic proximity edges prevent crossings while physics-constrained rollout keeps E_kin + E_int + W_fric locked to E_0."
+          "Dynamic proximity edges prevent crossings while physics-constrained rollout keeps E_kin + E_int + W_fric locked to E₀."
       },
       takeaway:
         "Dynamic proximity contact edges plus physics-constrained rollout eliminate shell crossings and hold work-energy drift below 1%.",
@@ -1022,13 +1089,13 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     },
     {
       id: "crashtral-tokens",
-      title: "Crashtral Geodesic Snapshots & Oblique Drift",
+      title: "Crashtral Geodesic Snapshots & Off-Center Drift",
       bridgePages: [
         {
           id: "bridge-deformer-to-crashtral",
           kicker: "Concept Bridge",
           title: "Trading Time-Stepped Rollouts for Million-Element Snapshots",
-          body: "DeFormer steps forward carefully in time, which keeps energy error tiny. Full passenger vehicles, however, contain millions of shell elements, making step-by-step prediction costly. Crashtral takes a different shortcut: it partitions the steel body into geodesic surface patches (grouped by distance along the sheet, not straight-line Euclidean distance) plus discrete weld tokens, and predicts a single deformed snapshot directly. Trained on centered ~56 km/h frontal hits, it runs fast, yet off-center oblique pole impacts push it out of distribution.",
+          body: "DeFormer steps forward carefully in time, which keeps energy error tiny. Full passenger vehicles, however, contain millions of shell elements, making step-by-step prediction costly. **Crashtral** partitions the steel body into colored **geodesic surface patches** (grouped by distance along the sheet, not straight-line Euclidean distance) plus diamond **weld tokens**, and predicts a single deformed snapshot directly. Trained on canonical centered `56.3 km/h` frontal hits, it runs fast yet drifts on unseen **off-center** (`x ≠ 0`) pole hits.",
           callout: "Geodesic patches avoid mixing inner and outer walls across thin air gaps, while single-shot prediction loses step-by-step conservation.",
           presetPatch: { model: "crashtral", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 },
           visibleLayers: ["beam", "welds", "energyChart"],
@@ -1038,9 +1105,9 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "DeFormer steps forward accurately in time, so we finish by testing Crashtral's direct snapshot approach. Crashtral encodes shells into colored geodesic patch tokens plus spot-weld tokens and predicts one crash frame trained on centered `56 km/h` hits. Drag the impact pole sideways or raise speed to see its energy trace drift off the dashed `E_0` line.",
+      body: "DeFormer steps forward accurately in time, so we finish by testing Crashtral's direct snapshot approach. Crashtral encodes shells into colored geodesic patch brackets plus spot-weld tokens and predicts one crash frame trained on centered `56.3 km/h` frontal hits. Drag the impact pole horizontally to test an **off-center** hit (or raise speed `v₀`) and watch its energy curve drift off `E₀`.",
       tryPrompt:
-        "Drag the **Pole** sideways (|x| >= 0.22 m) or raise **Impact Speed v_0**, then answer the Concept Check.",
+        "Drag the **Pole** sideways off-center (|x| ≥ 0.22 m) or raise **Impact Speed v₀**, then answer the Concept Check.",
       presetPatch: { model: "crashtral", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 },
       visibleControls: ["v0Kmh", "model", "timeMs"],
       visibleLayers: ["beam", "welds", "energyChart"],
@@ -1050,7 +1117,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Shift the Pole off-center (|x| >= 0.22 m) or raise v_0 >= 72 km/h to expose >= 2.8% snapshot energy drift",
+        prompt: "Shift the Pole off-center (|x| ≥ 0.22 m) or raise v₀ ≥ 72 km/h to expose ≥ 2.8% snapshot energy drift",
         check: (sim, params) => {
           const m = String(params.model ?? "crashtral") as CrashModelKind;
           const f = evaluateCrashFrame(toCrashParams(sim, params), m);
@@ -1058,14 +1125,14 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
         },
         progressText: (sim, params) => {
           const f = evaluateCrashFrame(toCrashParams(sim, params), String(params.model ?? "crashtral") as CrashModelKind);
-          return `Pole x = ${sim.offsetX.toFixed(2)} m · v_0 = ${Number(params.v0Kmh ?? 56).toFixed(0)} km/h · Drift = ${(f.energy.relError * 100).toFixed(2)}%`;
+          return `Pole x = ${sim.offsetX.toFixed(2)} m · v₀ = ${Number(params.v0Kmh ?? 56).toFixed(0)} km/h · Drift = ${(f.energy.relError * 100).toFixed(2)}%`;
         },
         insight:
-          "Direct snapshot predictors trained at one canonical frontal speed drift when tested on unseen oblique pole offsets."
+          "Direct snapshot predictors trained at one canonical frontal speed drift when tested on unseen off-center pole impacts."
       },
       microCheck: {
         question:
-          "Why does Crashtral exhibit noticeable energy drift and weld-rupture mismatch on unseen oblique pole impacts compared with DeFormer?",
+          "Why does Crashtral exhibit noticeable energy drift and weld-rupture mismatch on unseen off-center pole impacts compared with DeFormer?",
         options: [
           "Crashtral solves explicit microsecond finite elements at inference time",
           "Crashtral predicts direct snapshots trained on canonical frontal hits without timestepping energy conservation",
@@ -1073,14 +1140,14 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           "DeFormer freezes all spot welds permanently"
         ],
         correctIndex: 1,
-        hint: "Compare the Work-Energy curve of Crashtral (purple/red drift away from E_0) with DeFormer (< 1% error).",
+        hint: "Compare the Work-Energy curve of Crashtral (purple/red drift away from E₀) with DeFormer (< 1% error).",
         explanation:
           "Crashtral uses fast direct-snapshot prediction over geodesic surface patches and connector tokens trained near 56.3 km/h frontal impacts, without explicit timestepping conservation [@crashtral2026; @deformer2026]."
       },
       takeaway:
-        "Direct-snapshot surrogates scale to million-element meshes but drift off E_0 under unseen oblique impacts without physics-constrained rollout.",
+        "Direct-snapshot surrogates scale to million-element meshes but drift off E₀ under unseen off-center impacts without physics-constrained rollout.",
       whyExplanation:
-        "Shifting the pole off-center exposed the tradeoff of direct-snapshot models like Crashtral: geodesic compression scales to million-element car bodies, yet single-shot predictions drift away from initial energy on unseen oblique hits. Frontier crash AI bridges this gap by combining fast geometric tokenization with physics-consistent constraints.",
+        "Shifting the pole off-center exposed the tradeoff of direct-snapshot models like Crashtral: geodesic compression scales to million-element car bodies, yet single-shot predictions drift away from initial energy on unseen off-center hits. Frontier crash AI bridges this gap by combining fast geometric tokenization with physics-consistent constraints.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Geodesic Patch Snapshots vs Rollout Conservation",
@@ -1137,9 +1204,9 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       kicker: "Concept Check",
       title: "Work-Energy Audit in Crash Rollouts",
       question:
-        "During an unpowered pole crash with initial kinetic energy E_0 = 0.5 * M * v_0^2, what must the stacked sum E_kin + E_int + W_fric equal at every instant?",
+        "During an unpowered pole crash with initial kinetic energy E₀ = ½ M v₀², what must the stacked sum E_kin + E_int + W_fric equal at every instant?",
       options: [
-        "It must stay equal to initial kinetic energy E_0 (conservation of total work and energy).",
+        "It must stay equal to initial kinetic energy E₀ (conservation of total work and energy).",
         "It must double every 10 milliseconds as plastic folds multiply.",
         "It must drop to zero once the outer wall contacts the pole.",
         "It must stay strictly below internal plastic energy E_int."
@@ -1147,7 +1214,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       correctIndex: 0,
       hint: "Check the horizontal dashed reference line across the stacked energy chart on the right.",
       explanation:
-        "Kinetic energy converts into internal plastic deformation E_int and frictional dissipation W_fric, so their total must track E_0 closely (drift < 1% in DeFormer).",
+        "Kinetic energy converts into internal plastic deformation E_int and frictional dissipation W_fric, so their total must track E₀ closely (drift < 1% in DeFormer).",
       presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 30 },
       visibleLayers: ["beam", "welds", "energyChart"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }

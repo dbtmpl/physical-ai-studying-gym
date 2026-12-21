@@ -2,6 +2,7 @@ import React from "react";
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDashedLeader,
@@ -39,6 +40,7 @@ export interface Lab45Sim {
   cachedEkf: EkfResult;
   cachedGraphKey: string;
   cachedGraph: PoseGraphResult;
+  lastInner?: SafeRect;
 }
 
 function syncSimFromParams(sim: Lab45Sim, params: LabParams) {
@@ -95,12 +97,48 @@ function getGraph(sim: Lab45Sim, params: LabParams): PoseGraphResult {
 }
 
 function computeLayout(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(240, safe.w - pad * 2);
-  const h = Math.max(200, safe.h - pad * 2);
+  const w = Math.max(120, safe.w - pad * 2);
+  const h = Math.max(120, safe.h - pad * 2);
   return { x, y, w, h };
+}
+
+function approxArenaInner(area: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = arenaCompact(area.h);
+  const isNarrowW = area.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const x = area.x + pad;
+  const y = area.y + headerH;
+  const w = Math.max(40, area.w - pad * 2);
+  const h = Math.max(40, area.h - headerH - pad);
+  return {
+    x,
+    y,
+    w,
+    h,
+    cx: x + w * 0.5,
+    cy: y + h * 0.5,
+    fullW: area.w,
+    fullH: area.h
+  };
+}
+
+function arenaCompact(h: number) {
+  return h < 148;
+}
+
+function computeTrackGeom(inner: SafeRect) {
+  const barGap = 24;
+  const halfW = Math.max(48, (inner.w - 32 - barGap) * 0.5);
+  const barX = inner.x + 12;
+  const bar2X = inner.x + inner.w - halfW - 12;
+  const barY = inner.y + inner.h - 10;
+  const trackBandH = 26;
+  const mapH = Math.max(48, inner.h - trackBandH - 6);
+  return { barX, bar2X, barW: halfW, barY, trackBandH, mapH };
 }
 
 function cov2dEigenEllipse(P: Mat3): { rx: number; ry: number; ang: number } {
@@ -462,33 +500,33 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
+      id: "intro-1-slam-problem",
       kicker: "State Estimation & SLAM",
       title: "How Robots Map Buildings Without Losing Track of Reality",
-      body: "Walk through a dark office counting paces and estimating turns, and your mental map bends until you bump a familiar doorway. On screen, the dashed corridor is the **true robot path**, while orange/green lines and `2σ` ellipses show **onboard SLAM belief** (the robot never jumps; its map belief drifts). Factor-graph **SLAM** (Simultaneous Localization and Mapping) closes loops to snap drifted beliefs back.",
-      callout: "Watch iterative optimization pull a drifting orange wheel-odometry path back onto the dashed true corridor.",
+      body: "Walk through an unlit office hallway counting paces and turns, and tiny wheel slips bend your mental map until you bump a familiar doorway. **SLAM** (Simultaneous Localization and Mapping) builds a map while tracking the robot's 2D pose `(x, y, heading θ)` in **`SE(2)`** using wheel odometry plus **range-bearing** pings to known landmarks (blue diamonds). On screen right now, the dashed gray path is reality, the dashed orange path is slipping wheel odometry, and the solid green path with **`2σ` uncertainty ellipses** is the robot's onboard pose belief.",
+      callout: "Dashed gray shows the true corridor path; green ellipses show onboard SLAM belief tracking uncertainty.",
       presetPatch: {
-        mode: "graph",
+        mode: "ekf",
         enableNisGate: true,
-        outlierSpikeM: 2.6,
-        updateStride: 2,
+        outlierSpikeM: 0.0,
+        updateStride: 4,
         enableLoopClosure: true,
         enableFalseLoopEdge: false,
         useHuber: true,
-        odomDriftRad: 0.05
+        odomDriftRad: 0.045
       },
-      visibleLayers: ["graph", "spy"],
+      visibleLayers: ["ekf"],
       focusHandles: [],
-      hudIndices: [2],
-      autoPlay: true,
-      camera: { scale: 1.12, nx: 0.38, ny: 0.48 }
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.48, ny: 0.46 }
     },
     {
-      id: "intro-ekf-joseph",
+      id: "intro-2-ekf-cycle",
       kicker: "Sequential Filtering",
-      title: "SE(2) EKF Uncertainty Ellipses and Joseph-Form Safety",
-      body: "In Extended Kalman Filter (EKF) mode, the robot tracks pose `(x, y, heading θ)` in **`SE(2)`** (rigid 2D motion) and covariance `P` (green `2σ` ellipse). Blind travel swells the ellipse; blue diamond landmarks shrink it. Symmetric Joseph-form updates `P⁺ = (I−KH)P(I−KH)ᵀ + KRKᵀ` keep `P` **positive-definite** (strictly positive variance in every direction) despite rounding errors.",
-      callout: "Green uncertainty ellipses swell during blind travel and contract cleanly whenever valid landmark pings arrive.",
+      title: "Inside the EKF Predict, Measure, and Update Cycle",
+      body: "An **Extended Kalman Filter (`EKF`)** repeats a two-beat rhythm. During **predict**, wheel motion advances the pose through linearized dynamics `F` and adds process noise `Q`, swelling the green `2σ` ellipse as blind error grows. During **update**, a landmark ping yields an **innovation `ν`** (actual minus predicted reading), measurement model `H`, sensor noise `R`, and **Kalman gain `K`**, pulling the green path back toward reality and shrinking covariance `P`.",
+      callout: "Watch green 2σ ellipses expand between diamonds during wheel prediction and snap smaller on landmark updates.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -501,16 +539,38 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       },
       visibleLayers: ["ekf"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 4],
       autoPlay: true,
-      camera: { scale: 1.10, nx: 0.50, ny: 0.46 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.46 }
     },
     {
-      id: "intro-nis-gate",
+      id: "intro-3-joseph",
+      kicker: "Numerical Stability",
+      title: "Why Joseph-Form Updates Keep Covariance Valid Forever",
+      body: "Under finite-precision computer math, the textbook shortcut `P⁺ = (I − KH)P` subtracts two nearly equal matrices. Over thousands of updates, rounding noise can make `P` slightly asymmetric or produce a negative variance eigenvalue (`λ_min(P) < 0`), crashing downstream math! The **Joseph-form** update `P⁺ = (I − KH)P(I − KH)ᵀ + KRKᵀ` sums two squared symmetric terms, guaranteeing `P⁺` stays symmetric and **positive-definite (`P ≻ 0`, `PSD`)** on every step.",
+      callout: "Summing symmetric quadratic terms guarantees covariance stays strictly positive-definite (min λ(P) > 0).",
+      presetPatch: {
+        mode: "ekf",
+        enableNisGate: true,
+        outlierSpikeM: 0.0,
+        updateStride: 1,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.045
+      },
+      visibleLayers: ["ekf"],
+      focusHandles: [],
+      hudIndices: [4, 1],
+      autoPlay: false,
+      camera: { scale: 1.16, nx: 0.54, ny: 0.46 }
+    },
+    {
+      id: "intro-4-nis-gate",
       kicker: "Outlier Rejection",
-      title: "Blocking Sudden Sensor Glitches With Chi-Squared NIS",
-      body: "One `+2.8 m` multipath glitch can yank an unguarded filter off course. Normalized Innovation Squared (`NIS`) checks the **innovation `ν`** (actual minus predicted reading) via squared **Mahalanobis distance `γ = νᵀ S⁻¹ ν`** (surprise measured in standard deviations, not raw meters, with `S = HPHᵀ + R`). Valid 2D pings stay below `5.99` (95% chi-squared cap); bigger spikes are rejected.",
-      callout: "NIS tests how surprising a sensor ping is relative to current uncertainty, catching glitches before state updates.",
+      title: "Blocking +2.8 m Multipath Glitches With Mahalanobis NIS",
+      body: "One `+2.8 m` **multipath glitch** (a radio or laser ping bouncing off glass or metal) can yank an unguarded filter off course. Rather than checking raw meters (`1 m` error is shocking when sure to `0.1 m`, yet normal when unsure to `2 m`), **Normalized Innovation Squared (`NIS`)** computes the **Mahalanobis distance `γ = νᵀ S⁻¹ ν`**, dividing surprise `ν` by expected innovation covariance `S = HPHᵀ + R`. Under 2D 95% confidence (`χ²_{2,0.95} = 5.99`), spikes above `5.99` are rejected before updating state.",
+      callout: "Red dashed rays flag measurements exceeding the 5.99 chi-squared bound so corrupted pings are skipped.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -523,16 +583,38 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       },
       visibleLayers: ["ekf"],
       focusHandles: [],
-      hudIndices: [1, 2, 3],
+      hudIndices: [2, 3, 1],
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 }
     },
     {
-      id: "intro-visual-guide",
-      kicker: "Global Optimization",
-      title: "Sparse Factor Graphs, Loop Closures, and Huber Robustness",
-      body: "Factor-Graph SLAM optimizes all 16 poses (48 variables) inside sparse information matrix `H`, shown on the right **spy plot** (grid coloring nonzero cells). Driving forward keeps `H` **tridiagonal** (only adjacent steps touch). Loop closure (15→0) adds green corner blocks solved fast by **`LDLᵀ`** sparse factorization. When lookalike hallways plant a false red edge, **Huber IRLS** down-weights the liar.",
-      callout: "Bright red edges mark false lookalike corners; Huber IRLS shrinks their influence toward zero automatically.",
+      id: "intro-5-factor-graph",
+      kicker: "Global Smoothing",
+      title: "48×48 Sparse Factor Graphs and Loop Closure",
+      body: "Because an EKF summarizes (marginalizes) past poses into one vector, returning to your starting door cannot retroactively unbend old hallway corners. A **factor graph** keeps all 16 poses (`16 × 3 (x, y, θ) = 48` variables) simultaneously as spring-like constraints! Look at the right **`48×48` spy plot**: blue **tridiagonal** blocks connect neighbor steps cleanly, while **loop closure (`15 -> 0`)** adds green corner blocks with minimal **fill-in**, solved fast by sparse **`LDLᵀ`** factorization to slash **ATE** (Average Trajectory Error) and **Loop Gap**.",
+      callout: "Keeping zeros empty inside the 48×48 Hessian lets sparse LDLᵀ correct the entire 16-pose corridor in one solve.",
+      presetPatch: {
+        mode: "graph",
+        enableNisGate: true,
+        outlierSpikeM: 2.6,
+        updateStride: 2,
+        enableLoopClosure: true,
+        enableFalseLoopEdge: false,
+        useHuber: true,
+        odomDriftRad: 0.05
+      },
+      visibleLayers: ["graph", "spy"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-6-huber",
+      kicker: "Robust Kernels",
+      title: "Surviving Perceptual Aliasing With Huber IRLS",
+      body: "In repetitive office buildings, two identical-looking corners (`4` and `12`) can trigger a false loop-closure match called **perceptual aliasing**. Under standard **`L₂`** squared error (`½ r²`), pulling force grows linearly without bound as mismatch `r` grows, tearing valid hallway geometry apart! Replacing `L₂` with a **Huber IRLS** **M-estimator** shrinks the outlier weight `w_false` (`w(r) << 1` past cutoff `δ`) on every step so the true corridor map survives.",
+      callout: "Red dashed false edges get down-weighted toward zero by Huber IRLS so valid odometry holds steady.",
       presetPatch: {
         mode: "graph",
         enableNisGate: true,
@@ -554,7 +636,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     {
       id: "ekf-joseph-nis",
       title: "SE(2) EKF & Joseph Covariance Breathing",
-      body: "We begin our estimation arc with sequential filtering via an `SE(2)` Extended Kalman Filter (`EKF`). Between blue diamond landmarks, wheel noise swells the green `2σ` ellipses until a range-bearing ping snaps them tight again. Scrub `k >= 36` to verify the symmetric Joseph-form update keeps every covariance eigenvalue strictly positive (`min λ(P) > 0`).",
+      body: "We begin with sequential filtering via an `SE(2)` Extended Kalman Filter (`EKF`). Between blue diamond landmarks, wheel prediction swells the green `2σ` ellipses until a range-bearing ping snaps them tight again. Scrub **k >= 36** along the bottom rail to verify the symmetric Joseph-form update keeps every covariance eigenvalue strictly positive (`min λ(P) > 0`).",
       tryPrompt: "Scrub the **k** handle along the bottom rail past `k ≥ 36` to watch covariance ellipses grow and shrink across the loop.",
       presetPatch: {
         mode: "ekf",
@@ -601,7 +683,32 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     {
       id: "ekf-nis-gate",
       title: "χ² NIS Gate Rejects a +2.8 m Glitch",
-      body: "Sequential filters stay reliable only while measurements match expected sensor noise. At step `20`, a `+2.8 m` range glitch hits the sensor and yanks the green path off course when left unchecked. Enable the chi-squared Normalized Innovation Squared (`NIS`) gate, which scales residuals by predicted uncertainty `S⁻¹` to block impossible spikes.",
+      bridgePages: [
+        {
+          id: "bridge-ekf-to-nis",
+          kicker: "Concept Bridge",
+          title: "When a Single Corrupted Ping Hits the Filter",
+          body: "Step 1 tracked clean landmark pings with Joseph-form updates. Now suppose a specular reflection off glass injects a +2.8 m multipath range glitch right at step 20! Without an outlier check, the EKF swallows that corrupted ping and yanks the green path far off the hallway. Watch the Inspector bar chart flag NIS γ = νᵀ S⁻¹ ν shooting well past the 5.99 chi-squared line.",
+          callout: "Turn the χ²₀.₉₅ NIS gate ON next to reject the step-20 spike before it touches the pose state.",
+          presetPatch: {
+            mode: "ekf",
+            enableNisGate: false,
+            outlierSpikeM: 2.8,
+            updateStride: 2,
+            enableLoopClosure: true,
+            enableFalseLoopEdge: false,
+            useHuber: true,
+            odomDriftRad: 0.045
+          },
+          visibleLayers: ["ekf"],
+          canvasStage: "ekf-nis",
+          focusHandles: [],
+          hudIndices: [1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.50, ny: 0.46 }
+        }
+      ],
+      body: "At step `20`, a `+2.8 m` multipath glitch hits the range sensor and yanks the green path off course when left unchecked. Enable the **EKF χ²₀.₉₅ NIS Outlier Gate**, which computes Mahalanobis distance `γ = νᵀ S⁻¹ ν` to block impossible spikes above `5.99` before updating state.",
       tryPrompt: "Toggle **EKF χ²₀.₉₅ NIS Outlier Gate** to **Gate On** to reject the step-20 spike and snap the path back.",
       presetPatch: {
         mode: "ekf",
@@ -634,15 +741,15 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         }
       },
       microCheck: {
-        question: "Why does scaling the innovation $\\boldsymbol{\\nu}$ by $S^{-1}$ detect the `+2.8 m` sensor glitch reliably?",
+        question: "Why does scaling the innovation ν by S⁻¹ detect the `+2.8 m` sensor glitch reliably?",
         options: [
-          "Normalized Innovation Squared $\\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu}$ measures error in units of predicted uncertainty, flagging spikes above $\\chi^2_{2, 0.95} = 5.99$",
-          "Multiplying by $S^{-1}$ forces the Kalman gain $K$ to equal the identity matrix",
+          "Normalized Innovation Squared νᵀ S⁻¹ ν measures error in units of predicted uncertainty, flagging spikes above χ²₂,₀.₉₅ = 5.99",
+          "Multiplying by S⁻¹ forces the Kalman gain K to equal the identity matrix",
           "It permanently deletes all wheel odometry readings prior to step 20",
           "It rounds every range reading down to the nearest integer meter"
         ],
         correctIndex: 0,
-        hint: "Compare a 2.8 m innovation against the predicted landmark covariance $S = H P H^\\top + R$.",
+        hint: "Compare a 2.8 m innovation against the predicted landmark covariance S = H P Hᵀ + R.",
         explanation: "Under Gaussian inliers, $\\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\sim \\chi^2_2$, so rejecting measurements with $\\gamma > 5.99$ blocks outliers before state updates [@barfoot2017]."
       },
       takeaway: "Normalized Innovation Squared gates reject corrupt measurements exceeding the 95% chi-squared threshold before updating state.",
@@ -663,8 +770,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           id: "bridge-ekf-to-graph",
           kicker: "Concept Bridge",
           title: "From Single-State Filtering to Full-Trajectory Factor Graphs",
-          body: "An EKF summarizes all past poses into one current vector, so when you return to your starting door it cannot smoothly re-bend earlier corners. Factor-Graph SLAM keeps all 16 past poses simultaneously (16 × 3 = 48 variables), building a sparse 48×48 information matrix H = JᵀΩJ. Because most poses connect only to adjacent odometry steps, H stays sparse and fast to solve with LDLᵀ factorization; adding a single loop-closure constraint from pose 15 back to 0 drops green corner blocks into H and eliminates corridor drift globally.",
-          callout: "Watch the 48×48 spy plot on the right: open corridors are purely tridiagonal; loop closure adds green (0, 15) corner blocks.",
+          body: "An EKF marginalizes past poses into one current vector, so returning to your starting door cannot re-bend earlier corners. Factor-Graph SLAM keeps all 16 poses active (16 × 3 = 48 variables), packing edge Jacobians J and inverse-covariance stiffness Ω into a 48×48 information matrix H = JᵀΩJ. Open corridors stay purely tridiagonal; adding a loop closure from pose 15 back to 0 drops green corner blocks into H so sparse LDLᵀ collapses Loop Gap and slashes Average Trajectory Error (ATE).",
+          callout: "Watch the 48×48 spy plot: open corridors are purely tridiagonal; loop closure adds green (0, 15) corner blocks.",
           presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: false, enableFalseLoopEdge: false, useHuber: true, odomDriftRad: 0.05 },
           visibleLayers: ["graph", "spy"],
           focusHandles: [],
@@ -673,7 +780,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Instead of marginalizing past poses into one `EKF` state, a factor graph optimizes all `16` corridor poses jointly as constraints. While the path stays open, wheel drift bends the trajectory and the `48×48` Hessian spy plot remains purely tridiagonal. Close the true loop edge from pose `15` back to `0` to add green corner blocks and snap the entire corridor shut.",
+      body: "Instead of marginalizing past poses into one `EKF` state, a factor graph optimizes all `16` corridor poses (`48` variables) jointly as constraints. While the path stays open, wheel drift bends the trajectory and the `48×48` Hessian spy plot remains purely tridiagonal. Close **True Loop Closure (15 → 0)** to add green corner blocks and snap the entire corridor shut.",
       tryPrompt: "Toggle **True Loop Closure (15 → 0)** to **Closed** and watch the green `(0, 15)` corner blocks snap the loop shut.",
       presetPatch: {
         mode: "graph",
@@ -723,7 +830,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           id: "bridge-loop-to-huber",
           kicker: "Concept Bridge",
           title: "Surviving Lookalike Hallways With Robust Huber Weights",
-          body: "In identical office corridors, a robot can mistakenly think corner 4 and corner 12 are the same place (perceptual aliasing). Under naive L₂ squared error (0.5 * r²), the pulling force grows linearly without bound as residual r grows, letting one wrong red edge yank all valid odometry out of shape! Iteratively Reweighted Least Squares (IRLS) with a Huber robust kernel multiplies large outlier residuals by tiny weight w(r) < 1 so true corridor geometry stays intact.",
+          body: "In identical office corridors, a robot can mistakenly match corner 4 to corner 12 (perceptual aliasing). Under naive L₂ squared error (½ r²), pulling force grows linearly without bound as residual r grows, letting one wrong red edge yank all valid odometry out of shape! Iteratively Reweighted Least Squares (IRLS) recomputes edge weight w(r) from the current residual r on every Gauss-Newton step: a Huber M-estimator shrinks w(r) << 1 beyond cutoff δ so true corridor geometry stays intact.",
           callout: "Switch from Naive L₂ to Huber IRLS next to watch false-edge weight collapse and map accuracy ATE recover.",
           presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: true, useHuber: false, odomDriftRad: 0.045 },
           visibleLayers: ["graph", "spy"],
@@ -733,7 +840,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Global optimization enables loop closure, yet one misidentified corridor can wreck the map under standard `L₂` least squares. Notice how the red dashed false edge between lookalike corners `4` and `12` warps valid odometry as squared error grows unboundedly. Switch to the **Huber IRLS** kernel to down-weight that outlier edge and restore the map.",
+      body: "Global optimization enables loop closure, yet one misidentified corridor can wreck the map under standard `L₂` least squares. Notice how the red dashed false edge between lookalike corners `4` and `12` warps valid odometry as squared error grows unboundedly. Switch **Factor-Graph Robust Kernel** to **Huber IRLS** to drop `False Weight` near zero and restore `ATE`.",
       tryPrompt: "Switch **Factor-Graph Robust Kernel** from **Naive L₂** to **Huber IRLS** and watch `False Weight` drop near zero.",
       presetPatch: {
         mode: "graph",
@@ -766,7 +873,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         }
       },
       microCheck: {
-        question: "Why does naive $L_2$ Gauss-Newton fail catastrophically when a false loop-closure edge is added to a pose graph?",
+        question: "Why does naive L₂ Gauss-Newton fail catastrophically when a false loop-closure edge is added to a pose graph?",
         options: [
           "L₂ makes the Hessian matrix skew-symmetric",
           "The quadratic residual gradient grows linearly without bound, warping valid odometry edges to satisfy the outlier",
@@ -774,7 +881,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           "Huber loss increases the number of poses from 16 to 48"
         ],
         correctIndex: 1,
-        hint: "Compare the derivative of $\\frac{1}{2}r^2$ versus a bounded-slope Huber penalty when residual $r$ is huge.",
+        hint: "Compare the derivative of ½ r² versus a bounded-slope Huber penalty when residual r is huge.",
         explanation: "Under $L_2$, an outlier residual $\\mathbf{e}$ exerts a force proportional to $\\Omega\\mathbf{e}$, dominating local odometry constraints. Robust M-estimators (Huber IRLS) attenuate the outlier weight $w(r)$ [@dellaert2017fg]."
       },
       takeaway: "Huber IRLS automatically down-weights discordant loop edges, rescuing the map from perceptual aliasing.",
@@ -985,48 +1092,50 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
   getHandles: (safe, state): DragHandle[] => {
     const mode = String(state.params.mode ?? "graph");
     const area = computeLayout(safe);
-    const barX = area.x + 24;
-    const barW = Math.max(64, (area.w - 64) * 0.5);
-    const bar2X = area.x + area.w - barW - 24;
-    const barY = area.y + area.h - 28;
+    const inner =
+      state.sim.lastInner &&
+      Math.abs(state.sim.lastInner.fullW - area.w) < 2 &&
+      Math.abs(state.sim.lastInner.fullH - area.h) < 2
+        ? state.sim.lastInner
+        : approxArenaInner(arenaFix(area));
+    const tg = computeTrackGeom(inner);
     const out: DragHandle[] = [];
 
     if (mode === "ekf") {
       if (isHandleFocused(state, "ekfStep")) {
         const stepFrac = clamp(state.sim.ekfStep, 0, 41) / 41;
-        out.push({ id: "ekfStep", x: barX + stepFrac * barW, y: barY, radius: 8, label: `k=${Math.round(state.sim.ekfStep)}` });
+        out.push({ id: "ekfStep", x: tg.barX + stepFrac * tg.barW, y: tg.barY, radius: 8, label: `k=${Math.round(state.sim.ekfStep)}` });
       }
       if (isHandleFocused(state, "outlierSpike")) {
         const spikeFrac = clamp(state.sim.outlierSpikeM, 0, 4.0) / 4.0;
-        out.push({ id: "outlierSpike", x: bar2X + spikeFrac * barW, y: barY, radius: 8, label: `Spike=${state.sim.outlierSpikeM.toFixed(1)}m` });
+        out.push({ id: "outlierSpike", x: tg.bar2X + spikeFrac * tg.barW, y: tg.barY, radius: 8, label: `Spike=${state.sim.outlierSpikeM.toFixed(1)}m` });
       }
       return out;
     }
 
     if (isHandleFocused(state, "gnIter")) {
       const iterFrac = clamp(state.sim.gnIter, 0, 10) / 10;
-      out.push({ id: "gnIter", x: barX + iterFrac * barW, y: barY, radius: 8, label: `GN k=${Math.round(state.sim.gnIter)}` });
+      out.push({ id: "gnIter", x: tg.barX + iterFrac * tg.barW, y: tg.barY, radius: 8, label: `GN k=${Math.round(state.sim.gnIter)}` });
     }
     if (isHandleFocused(state, "odomDrift")) {
       const driftFrac = clamp(state.sim.odomDriftRad, 0, 0.08) / 0.08;
-      out.push({ id: "odomDrift", x: bar2X + driftFrac * barW, y: barY, radius: 8, label: `Drift=${state.sim.odomDriftRad.toFixed(3)}` });
+      out.push({ id: "odomDrift", x: tg.bar2X + driftFrac * tg.barW, y: tg.barY, radius: 8, label: `Drift=${state.sim.odomDriftRad.toFixed(3)}` });
     }
     return out;
   },
   onDrag: (handleId, ctx, sim) => {
     const area = computeLayout(ctx.safe);
-    const barX = area.x + 24;
-    const barW = Math.max(64, (area.w - 64) * 0.5);
-    const bar2X = area.x + area.w - barW - 24;
+    const inner = sim.lastInner ?? approxArenaInner(area);
+    const tg = computeTrackGeom(inner);
 
     if (handleId === "ekfStep") {
-      sim.ekfStep = Math.round(clamp((ctx.x - barX) / barW, 0, 1) * 41);
+      sim.ekfStep = Math.round(clamp((ctx.x - tg.barX) / tg.barW, 0, 1) * 41);
     } else if (handleId === "outlierSpike") {
-      sim.outlierSpikeM = Number((clamp((ctx.x - bar2X) / barW, 0, 1) * 4.0).toFixed(1));
+      sim.outlierSpikeM = Number((clamp((ctx.x - tg.bar2X) / tg.barW, 0, 1) * 4.0).toFixed(1));
     } else if (handleId === "gnIter") {
-      sim.gnIter = Math.round(clamp((ctx.x - barX) / barW, 0, 1) * 10);
+      sim.gnIter = Math.round(clamp((ctx.x - tg.barX) / tg.barW, 0, 1) * 10);
     } else if (handleId === "odomDrift") {
-      sim.odomDriftRad = Number((clamp((ctx.x - bar2X) / barW, 0, 1) * 0.08).toFixed(3));
+      sim.odomDriftRad = Number((clamp((ctx.x - tg.bar2X) / tg.barW, 0, 1) * 0.08).toFixed(3));
     }
   },
   draw: (ctx, safe, state) => {
@@ -1046,15 +1155,21 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         : "H δx = −b · Huber IRLS vs L₂",
       mode === "ekf" ? PALETTE.blue : PALETTE.purple
     );
+    state.sim.lastInner = inner;
 
-    const mapH = Math.max(120, inner.h - 46);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
+
+    const tg = computeTrackGeom(inner);
+    const mapH = tg.mapH;
 
     if (mode === "ekf") {
       const ekf = getEkf(state.sim, state.params);
       const curIdx = clamp(Math.round(state.sim.ekfStep), 0, ekf.steps.length - 1);
       const cur = ekf.steps[curIdx];
 
-      // Compute bounds
       let minX = -1,
         maxX = 6,
         minY = -2.2,
@@ -1065,12 +1180,13 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         minY = Math.min(minY, s.truePose.y - 0.8, s.odomPose.y - 0.8, s.estPose.y - 0.8);
         maxY = Math.max(maxY, s.truePose.y + 0.8, s.odomPose.y + 0.8, s.estPose.y + 0.8);
       }
-      const scale = Math.min((inner.w - 24) / (maxX - minX), (mapH - 16) / (maxY - minY));
-      const ox = inner.cx - 0.5 * (minX + maxX) * scale;
-      const oy = inner.y + mapH * 0.5 + 0.5 * (minY + maxY) * scale;
+      const boxRect = { x: inner.x + 4, y: inner.y + 4, w: inner.w - 8, h: Math.max(44, mapH - 8) };
+      const scale = Math.min((boxRect.w - 20) / (maxX - minX), (boxRect.h - 24) / (maxY - minY));
+      const ox = boxRect.x + boxRect.w * 0.5 - 0.5 * (minX + maxX) * scale;
+      const oy = boxRect.y + boxRect.h * 0.5 + 8 + 0.5 * (minY + maxY) * scale;
       const toPx = (wx: number, wy: number): [number, number] => [ox + wx * scale, oy - wy * scale];
 
-      drawRoundedBox(ctx, inner.x + 4, inner.y + 4, inner.w - 8, mapH - 8, 8, {
+      drawRoundedBox(ctx, boxRect.x, boxRect.y, boxRect.w, boxRect.h, 8, {
         fill: "#fcfdff",
         stroke: PALETTE.line
       });
@@ -1094,7 +1210,6 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       drawPath(ekf.steps.slice(0, curIdx + 1).map((s) => s.odomPose), PALETTE.orange, 1.7, [3, 3]);
       drawPath(ekf.steps.slice(0, curIdx + 1).map((s) => s.estPose), PALETTE.green, 2.5);
 
-      // Draw 2-sigma ellipses
       for (let i = 0; i <= curIdx; i += 4) {
         const s = ekf.steps[i];
         const [ex, ey] = toPx(s.estPose.x, s.estPose.y);
@@ -1110,7 +1225,6 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         ctx.restore();
       }
 
-      // Landmarks
       for (const lm of ekf.landmarks) {
         const [lx, ly] = toPx(lm.x, lm.y);
         ctx.save();
@@ -1122,10 +1236,9 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         ctx.fillRect(-5, -5, 10, 10);
         ctx.strokeRect(-5, -5, 10, 10);
         ctx.restore();
-        drawPillLabel(ctx, lm.id, lx, ly - 14, { color: PALETTE.blue });
+        drawPillLabel(ctx, lm.id, lx, ly - 13, { color: PALETTE.blue, bounds: boxRect });
       }
 
-      // Measurement ray
       if (cur.landmarkId) {
         const lm = ekf.landmarks.find((l) => l.id === cur.landmarkId);
         if (lm) {
@@ -1142,25 +1255,42 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           : cur.injectedOutlier
           ? `STEP ${cur.step}: OUTLIER ABSORBED (NO GATE)`
           : `RMSE=${ekf.rmsePosM.toFixed(3)}m · Gated=${ekf.rejectedCount}`,
-        inner.cx,
-        inner.y + 18,
-        cur.rejectedOutlier || cur.injectedOutlier ? PALETTE.red : PALETTE.green
+        boxRect.x + boxRect.w * 0.5,
+        boxRect.y + 13,
+        cur.rejectedOutlier || cur.injectedOutlier ? PALETTE.red : PALETTE.green,
+        { bounds: boxRect }
       );
     } else {
-      // Mode B: 16-Pose Corridor + Inline Hessian Spy Panel
+      // Mode B: 16-Pose Corridor + Inline Hessian Spy Panel (responsive split)
       const graph = getGraph(state.sim, state.params);
-      const mapW = Math.floor((inner.w - 16) * 0.65);
-      const spyX = inner.x + mapW + 12;
-      const spyW = inner.w - mapW - 16;
+      const splitArea = {
+        x: inner.x,
+        y: inner.y,
+        w: inner.w,
+        h: mapH,
+        cx: inner.cx,
+        cy: inner.y + mapH * 0.5,
+        fullW: inner.fullW,
+        fullH: mapH
+      };
+      const two = computeResponsiveTwoPanels(splitArea, true, true, {
+        pad: 2,
+        gap: 8,
+        leftFrac: 0.65,
+        topFrac: 0.52,
+        minSideBySideW: 460
+      });
+      const mapBox = two.left;
+      const spyBoxRect = two.right;
 
-      drawRoundedBox(ctx, inner.x + 4, inner.y + 4, mapW, mapH - 8, 8, {
+      drawRoundedBox(ctx, mapBox.x, mapBox.y, mapBox.w, mapBox.h, 8, {
         fill: "#fcfdff",
         stroke: PALETTE.line
       });
 
-      const scale = Math.min((mapW - 44) / 8.5, (mapH - 44) / 6.2);
-      const ox = inner.x + 4 + mapW * 0.5 - 3.0 * scale;
-      const oy = inner.y + 4 + (mapH - 8) * 0.5 + 2.0 * scale;
+      const scale = Math.min(Math.max(8, mapBox.w - 36) / 8.5, Math.max(8, mapBox.h - 36) / 6.2);
+      const ox = mapBox.x + mapBox.w * 0.5 - 3.0 * scale;
+      const oy = mapBox.y + mapBox.h * 0.5 + 8 + 2.0 * scale;
       const toPx = (wx: number, wy: number): [number, number] => [ox + wx * scale, oy - wy * scale];
 
       const drawChain = (poses: Pose2D[], color: string, lw: number, dash?: number[]) => {
@@ -1182,7 +1312,6 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       drawChain(graph.odomPoses, PALETTE.orange, 1.8, [3, 3]);
       drawChain(graph.estPoses, graph.ateTrueM < 0.25 ? PALETTE.green : PALETTE.red, 2.5);
 
-      // Draw edges (loop 15->0, false 4->12)
       for (const edge of graph.edges) {
         if (edge.kind === "odom") continue;
         const [x1, y1] = toPx(graph.estPoses[edge.from].x, graph.estPoses[edge.from].y);
@@ -1194,7 +1323,6 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         });
       }
 
-      // Draw pose nodes
       graph.estPoses.forEach((p, idx) => {
         const [px, py] = toPx(p.x, p.y);
         ctx.save();
@@ -1202,7 +1330,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         ctx.strokeStyle = idx === 4 || idx === 12 ? PALETTE.purple : PALETTE.ink;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+        ctx.arc(px, py, 3.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -1211,19 +1339,19 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       drawBadge(
         ctx,
         `ATE=${graph.ateTrueM.toFixed(3)}m · Gap=${graph.loopGapM.toFixed(3)}m`,
-        inner.x + 4 + mapW * 0.5,
-        inner.y + 18,
-        graph.ateTrueM < 0.25 ? PALETTE.green : PALETTE.red
+        mapBox.x + mapBox.w * 0.5,
+        mapBox.y + 13,
+        graph.ateTrueM < 0.25 ? PALETTE.green : PALETTE.red,
+        { bounds: mapBox }
       );
 
-      // Inline Sparse Hessian Block Spy Plot on right
-      drawRoundedBox(ctx, spyX, inner.y + 4, spyW, mapH - 8, 8, {
+      drawRoundedBox(ctx, spyBoxRect.x, spyBoxRect.y, spyBoxRect.w, spyBoxRect.h, 8, {
         fill: "#ffffff",
         stroke: PALETTE.line
       });
-      const spyBox = Math.min(spyW - 24, mapH - 54);
-      const bx0 = spyX + (spyW - spyBox) * 0.5;
-      const by0 = inner.y + 34;
+      const spyBox = Math.max(24, Math.min(spyBoxRect.w - 20, spyBoxRect.h - 28));
+      const bx0 = spyBoxRect.x + (spyBoxRect.w - spyBox) * 0.5;
+      const by0 = spyBoxRect.y + 20 + Math.max(0, (spyBoxRect.h - 24 - spyBox) * 0.5);
       const cell = spyBox / 16;
 
       let maxNorm = 1;
@@ -1253,15 +1381,11 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "center";
-      ctx.fillText("48×48 H Spy Plot", spyX + spyW * 0.5, inner.y + 20);
+      ctx.fillText("48×48 H Spy Plot", spyBoxRect.x + spyBoxRect.w * 0.5, spyBoxRect.y + 12, Math.max(40, spyBoxRect.w - 12));
       ctx.restore();
     }
 
-    // Bottom handle tracks (only for focused handles, non-overlapping on mobile)
-    const barW = Math.max(64, (area.w - 64) * 0.5);
-    const barX = area.x + 24;
-    const bar2X = area.x + area.w - barW - 24;
-    const barY = area.y + area.h - 28;
+    // Clamped bottom handle tracks strictly inside inner
     const leftHandleId = mode === "ekf" ? "ekfStep" : "gnIter";
     const rightHandleId = mode === "ekf" ? "outlierSpike" : "odomDrift";
     ctx.save();
@@ -1270,14 +1394,15 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     ctx.lineCap = "round";
     ctx.beginPath();
     if (isHandleFocused(state, leftHandleId)) {
-      ctx.moveTo(barX, barY);
-      ctx.lineTo(barX + barW, barY);
+      ctx.moveTo(tg.barX, tg.barY);
+      ctx.lineTo(tg.barX + tg.barW, tg.barY);
     }
     if (isHandleFocused(state, rightHandleId)) {
-      ctx.moveTo(bar2X, barY);
-      ctx.lineTo(bar2X + barW, barY);
+      ctx.moveTo(tg.bar2X, tg.barY);
+      ctx.lineTo(tg.bar2X + tg.barW, tg.barY);
     }
     ctx.stroke();
+    ctx.restore();
     ctx.restore();
 
     const handles = lab45EkfFactorGraphSlam.getHandles!(safe, state);
@@ -1286,9 +1411,14 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: h.id === "outlierSpike" || h.id === "odomDrift" ? PALETTE.orange : PALETTE.blue,
-        labelOffsetY: -16
+        labelOffsetY: -15,
+        bounds: inner
       });
     }
   },
   Inspector: Lab45Inspector
 };
+
+function arenaFix(area: { x: number; y: number; w: number; h: number }) {
+  return area;
+}

@@ -6,6 +6,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -126,13 +127,14 @@ function getLayerFlags(state: { mode?: "guided" | "sandbox"; visibleLayers?: str
 }
 
 function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
-  const pad = 16;
+  const isCompact = safe.w < 460 || safe.h < 340;
+  const pad = isCompact ? 8 : 16;
   const x0 = safe.x + pad;
   const y0 = safe.y + pad;
   const w = Math.max(180, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
+  const h = Math.max(160, safe.h - pad * 2);
 
-  const gap = 12;
+  const gap = safe.h < 340 ? 8 : 12;
   const hasRight = layers.margin || layers.poles;
   const bothRight = layers.margin && layers.poles;
   const stackRight = hasRight && (safe.w < 580 || safe.w < safe.h * 0.95);
@@ -142,14 +144,21 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
   let darePanel = { x: x0, y: y0, w, h };
 
   if (hasRight && stackRight) {
-    const topH = Math.max(120, Math.round((h - gap) * 0.54));
-    const remH = Math.max(96, h - topH - gap);
+    const isShort = safe.h < 450;
+    const topFrac = isShort ? (bothRight ? 0.52 : 0.58) : 0.54;
+    const topH = Math.max(96, Math.round((h - gap) * topFrac));
+    const remH = Math.max(68, h - topH - gap);
     mainPanel = { x: x0, y: y0, w, h: topH };
     const botY = y0 + topH + gap;
-    if (bothRight) {
-      const mH = Math.max(64, Math.round((remH - gap) * 0.5));
+    if (bothRight && isShort && safe.w >= 300) {
+      // Side-by-side compact gauges under main arena so vertical height stays within safe.h < 450
+      const halfW = Math.floor((w - gap) * 0.5);
+      marginPanel = { x: x0, y: botY, w: halfW, h: remH };
+      darePanel = { x: x0 + halfW + gap, y: botY, w: w - halfW - gap, h: remH };
+    } else if (bothRight) {
+      const mH = Math.max(58, Math.round((remH - gap) * 0.5));
       marginPanel = { x: x0, y: botY, w, h: mH };
-      darePanel = { x: x0, y: botY + mH + gap, w, h: Math.max(64, remH - mH - gap) };
+      darePanel = { x: x0, y: botY + mH + gap, w, h: Math.max(58, remH - mH - gap) };
     } else {
       marginPanel = { x: x0, y: botY, w, h: remH };
       darePanel = { x: x0, y: botY, w, h: remH };
@@ -166,13 +175,13 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
       : { x: x0 + leftW + gap, y: y0, w: rightW, h };
   }
 
-  const fx = mainPanel.x + 12;
-  const fy = mainPanel.y + 36;
-  const fw = Math.max(20, mainPanel.w - 24);
-  const fh = Math.max(20, mainPanel.h - 48);
+  const fx = mainPanel.x + (isCompact ? 8 : 12);
+  const fy = mainPanel.y + (mainPanel.h < 148 ? 22 : mainPanel.w < 460 ? 30 : 36);
+  const fw = Math.max(20, mainPanel.w - (isCompact ? 16 : 24));
+  const fh = Math.max(20, mainPanel.h - (fy - mainPanel.y) - (isCompact ? 8 : 12));
   const domW = DOM_X_MAX - DOM_X_MIN;
   const domH = DOM_Y_MAX - DOM_Y_MIN;
-  const scale = Math.min((fw - 16) / domW, (fh - 16) / domH);
+  const scale = Math.min((fw - 14) / domW, (fh - 14) / domH);
   const mapW = domW * scale;
   const mapH = domH * scale;
   const mapX0 = fx + (fw - mapW) * 0.5;
@@ -206,6 +215,8 @@ function pxToDom(lay: LayoutBoxes, px: number, py: number): Vec2 {
 
 const Lab07Inspector: React.FC<LabInspectorProps<Lab07Sim>> = ({ sim, params }) => {
   const comp = getComp(sim, params);
+  const isCartPole = String(params.plantMode ?? "thruster2d") === "cartpole";
+  const activeDare = isCartPole ? comp.cartPoleDare : comp.dare;
   const uMax = Number(params.uMax ?? 6.0);
   const svgW = 264;
   const svgH = 92;
@@ -366,10 +377,10 @@ const Lab07Inspector: React.FC<LabInspectorProps<Lab07Sim>> = ({ sim, params }) 
             color: PALETTE.sub
           }
         },
-        h("span", null, `DARE res: ${comp.dare.residual.toExponential(1)}`),
-        h("span", { style: { textAlign: "right" } }, `max|λ|: ${comp.dare.maxEigMag.toFixed(4)}`),
-        h("span", null, `K_pos: ${comp.dare.K[0][0].toFixed(2)}`),
-        h("span", { style: { textAlign: "right" } }, `K_vel: ${comp.dare.K[0][2].toFixed(2)}`)
+        h("span", null, `DARE res: ${activeDare.residual.toExponential(1)}`),
+        h("span", { style: { textAlign: "right" } }, `max|λ|: ${activeDare.maxEigMag.toFixed(4)}`),
+        h("span", null, `${isCartPole ? "K_x" : "K_pos"}: ${activeDare.K[0][0].toFixed(2)}`),
+        h("span", { style: { textAlign: "right" } }, `${isCartPole ? "K_θ" : "K_vel"}: ${activeDare.K[0][2].toFixed(2)}`)
       )
     )
   );
@@ -382,6 +393,26 @@ function buildLab07Handles(
   const layers = getLayerFlags(state);
   state.sim.activeLayers = layers;
   const lay = computeLayout(safe, layers);
+  const plantMode = String(state.params.plantMode ?? "thruster2d");
+
+  if (plantMode === "cartpole") {
+    const isCompact = lay.mainPanel.h < 148 || lay.mainPanel.w < 460;
+    const hdrH = lay.mainPanel.h < 148 ? 22 : lay.mainPanel.w < 460 ? 30 : 36;
+    const pad = isCompact ? 8 : 12;
+    const innerY = lay.mainPanel.y + hdrH;
+    const innerH = Math.max(20, lay.mainPanel.h - hdrH - pad);
+    const innerW = Math.max(20, lay.mainPanel.w - pad * 2);
+    const cx = lay.mainPanel.x + pad + innerW * 0.5;
+    const trackY = innerY + innerH * 0.5 + innerH * 0.22;
+    const trackW = innerW * 0.8;
+    const cartPxX = cx + clamp(state.sim.cartState[0], -1.0, 1.0) * (trackW * 0.42);
+    const refPxX = cx + clamp(state.sim.goalX * 0.6, -0.7, 0.7) * (trackW * 0.42);
+    return [
+      { id: "start", x: cartPxX, y: trackY - 2, radius: 9, label: "Start x₀" },
+      { id: "goal", x: refPxX, y: trackY - 2, radius: 9, label: "Goal g" }
+    ];
+  }
+
   const sPt = domToPx(lay, state.sim.startX, state.sim.startY);
   const oPt = domToPx(lay, state.sim.obsX, state.sim.obsY);
   const gPt = domToPx(lay, state.sim.goalX, state.sim.goalY);
@@ -417,9 +448,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "intro-1-setup",
       kicker: "Control Theory",
-      title: "Steering a Mass-Thruster Under Force Limits",
-      body: "On this 2D thruster arena, guide a frictionless puck (like a hovering spacecraft) along the orange path from Start `x₀` to Goal `g`, capped at max force `u_max`. A classical **PID** controller sums three pulls: **Proportional** (`Kp`, spring-like pull), **Integral** (`Ki`, trims stubborn steady offset), and **Derivative** (`Kd`, velocity brake). When thrust clips at `u_max`, **anti-windup** stops `Ki` from banking up a huge unused error backlog that causes overshoot.",
-      callout: "Orange PID traces the puck's live motion toward Goal; too little braking Kd overshoots, and clipped thrust triggers saturation.",
+      title: "Steering a Frictionless Thruster Under Force Limits",
+      body: "Imagine guiding a hovering hockey puck (or spacecraft) across frictionless ice from Start `x₀` to Goal `g` using thrusters capped at max force `u_max`. Tracking error `e = g − x` measures how far the puck sits from Goal. Over this lab we progress from single-axis PID feedback and sensor-delay oscillation limits to optimal multi-axis balance and receding-horizon obstacle detours.",
+      callout: "Orange traces the puck's live motion from Start x₀ toward Goal g under physical inertia and force ceiling u_max.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 12.0,
@@ -440,11 +471,36 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-delay",
+      id: "intro-2-pid-levers",
+      kicker: "Feedback & Saturation",
+      title: "Present, Past, and Future Error: P, I, D & Windup",
+      body: "A classical **PID** controller sums three forces from error `e = g − x`: **Proportional** (`Kp · e`, spring pull on present error), **Integral** (`Ki · ∫e dt`, trims steady offset from past error), and **Derivative** (`Kd · de/dt`, velocity brake on future overshoot). Natural frequency `ω_n = √Kp` sets speed while damping ratio `ζ = Kd / (2√Kp)` controls bounce. When thrusters clip at `u_max = 4.0`, **back-calculation anti-windup** drains excess integral charge so the puck does not overshoot.",
+      callout: "Lower u_max clips thrust (check the top saturation badge) while low Kd lowers ζ and makes the puck swing past Goal.",
+      presetPatch: {
+        plantMode: "thruster2d",
+        kp: 14.0,
+        ki: 2.0,
+        kd: 1.6,
+        tauMs: 20,
+        uMax: 4.0,
+        obsR: 0.25,
+        lqrQ: 8.0,
+        lqrR: 0.25,
+        mppiLambda: 0.9
+      },
+      visibleLayers: ["arena"],
+      canvasStage: "pid-arena",
+      focusHandles: [],
+      hudIndices: [0],
+      autoPlay: true,
+      camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-delay",
       kicker: "Feedback Latency",
-      title: "How Sensor and Compute Delay Causes Oscillation",
-      body: "Even a tuned PID loop oscillates when measurements arrive late by delay `τ_d` ms, like steering from a lagged video feed. At **crossover frequency `ω_c`** (where corrective pushes match motion amplitude), `180°` of lag flips a brake into a push *with* the swing. On the right arc gauge, **phase margin `φ_m`** shows the safety angle remaining before `180°`; delay steals `ω_c τ_d` radians, so once `ω_c τ_d ≥ φ_m` (`τ_crit`), oscillations grow.",
-      callout: "Green marks the un-delayed phase margin φ_m; when the needle passes the left boundary, delayed pushes turn destabilizing.",
+      title: "Why Sensor and Compute Lag Makes Good Loops Oscillate",
+      body: "Even a well-tuned PID loop breaks if measurements arrive late by delay `τ_d` ms, like pushing a playground swing half a cycle (`180°`) late so a brake becomes a push. **Crossover frequency `ω_c`** (rad/s) is the speed where corrective pushes match puck motion; **phase margin `φ_m`** (green arc on the right gauge) is your safety cushion above the `-180°` wall. Delay steals `ω_c · τ_d` radians (converted to degrees on the gauge), pushing the needle left toward `-180°` until oscillations grow at `τ_crit`.",
+      callout: "The right gauge marks -180° (left instability wall) and 0° (right); crossing past -180° turns feedback destabilizing.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 18.0,
@@ -465,36 +521,11 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       camera: { scale: 1.06, nx: 0.56, ny: 0.50 }
     },
     {
-      id: "intro-3-cartpole",
-      kicker: "Optimal Balance",
-      title: "Balancing an Inverted Pendulum With DARE LQR",
-      body: "Hand-tuning PID gains struggles on coupled balance tasks like keeping an upright pole steady on a moving cart. **LQR (Linear Quadratic Regulator)** solves the **Discrete Algebraic Riccati Equation (DARE)** to balance tracking penalty `Q` against fuel penalty `R`, returning optimal gain `K` automatically. On the right unit circle, each purple dot (**Schur pole `λ`**) is a per-step shrink multiplier: keeping all four strictly inside `|λ| < 1` guarantees perturbations decay.",
-      callout: "A green bob means the upright pole stays balanced while all four purple Schur poles sit strictly inside the unit disk.",
-      presetPatch: {
-        plantMode: "cartpole",
-        kp: 10.0,
-        ki: 0.5,
-        kd: 4.8,
-        tauMs: 20,
-        uMax: 10.0,
-        obsR: 0.24,
-        lqrQ: 12.0,
-        lqrR: 0.25,
-        mppiLambda: 1.0
-      },
-      visibleLayers: ["arena", "poles"],
-      canvasStage: "dare-poles",
-      focusHandles: [],
-      hudIndices: [2],
-      autoPlay: true,
-      camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
-    },
-    {
-      id: "intro-4-mppi",
-      kicker: "Obstacle Detours",
-      title: "Why Sampling MPPI Beats Straight-Line Control",
-      body: "Place a circular red Obstacle between Start and Goal. Linear controllers like orange PID and blue DARE LQR only measure error toward Goal, so they aim straight into the obstacle. MPPI (Model Predictive Path Integral) instead simulates 64 noisy future thrust sequences in parallel, scores each path by distance and collision cost S_k, and blends the best ones using softmax weights exp(−(S_k − S_min)/λ). Temperature λ controls selectivity: smaller λ follows the safest green corridor sharply.",
-      callout: "Orange PID and blue LQR crash straight through the red hazard, while green MPPI bends the faint rollout fan cleanly around it.",
+      id: "intro-4-control-map",
+      kicker: "Planning Ahead",
+      title: "When Straight-Line Feedback Hits Real Obstacles",
+      body: "Now place a circular red Obstacle between Start and Goal. Pure reactive controllers (orange PID and blue optimal linear feedback) only look at error toward Goal, so they drive straight into the hazard. In Steps 3 and 4, we move from single-axis PID to coupled multi-axis balancing and then to **Model Predictive Control (`MPC`)**, which optimizes a finite horizon of future moves and executes the first safe step around obstacles.",
+      callout: "Orange and blue aim straight through the red obstacle, while green receding-horizon planning bends smoothly around it.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 8.5,
@@ -507,7 +538,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         lqrR: 0.25,
         mppiLambda: 0.9
       },
-      visibleLayers: ["arena", "margin", "poles"],
+      visibleLayers: ["arena"],
       canvasStage: "mppi-all",
       focusHandles: [],
       hudIndices: [3, 4],
@@ -652,8 +683,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "pid-damping-antiwindup",
       title: "2D Thruster PID & Actuator Saturation",
-      body: "In our intro, we launched a frictionless 2D puck from Start x₀ toward Goal g using thrusters capped at max force u_max. Proportional gain Kp pulls like a spring (setting natural frequency ω_n = √Kp), Integral gain Ki trims stubborn steady offset, and Derivative gain Kd acts like a velocity brake (setting damping ratio ζ = Kd / (2√Kp), where ζ ≈ 0.7 gives crisp settling without bounce). When force hits ceiling u_max (saturation), back-calculation anti-windup stops Ki from piling up unused error. Lower u_max or raise Kd to see both effects.",
-      tryPrompt: "Lower u_max ≤ 4.0 to see actuator saturation, or raise Kd to boost damping ζ ≥ 0.65.",
+      body: "On the 2D arena, test both levers of physical PID tuning together. Proportional gain `Kp` pulls toward Goal (`ω_n = √Kp`), Integral gain `Ki` trims lingering steady offset (`∫e dt`), and Derivative gain `Kd` damps velocity bounce (`ζ = Kd / (2√Kp)`, where `ζ ≈ 0.7` settles crisply). Lower **Actuator Limit `u_max ≤ 4.0`** to watch thrusters clip against the red dashed ceiling in the Live Inspector (where back-calculation anti-windup subtracts `k_aw(u_sat − u_raw)` so `Ki` does not wind up), AND raise `Kd` so `ζ ≥ 0.65`. Drag `Start x₀` or `Goal g` to force longer slews that saturate harder.",
+      tryPrompt: "Lower u_max ≤ 4.0 to observe clipping AND raise Kd (or tune Kp/Ki) so damping ζ ≥ 0.65.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 14.0,
@@ -666,20 +697,21 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         lqrR: 0.25,
         mppiLambda: 1.1
       },
-      visibleControls: ["uMax", "kd", "kp"],
+      visibleControls: ["uMax", "kd", "kp", "ki"],
       visibleLayers: ["arena"],
       canvasStage: "pid-arena",
       focusHandles: ["start", "goal"],
-      hudIndices: [0, 1, 4],
+      hudIndices: [0, 1],
       usesClock: true,
       autoPlay: true,
       resetSimOnEnter: true,
+      showInspectorInGuided: true,
       goal: {
-        prompt: "Reduce Actuator Limit u_max ≤ 4.0 to trigger clamping, OR tune Kd so damping ratio ζ ≥ 0.65.",
+        prompt: "Reduce Actuator Limit u_max ≤ 4.0 to trigger clamping AND tune Kd/Kp so damping ratio ζ ≥ 0.65.",
         check: (sim, params) => {
           const uMax = Number(params.uMax ?? 8.0);
           const comp = getComp(sim, params);
-          return uMax <= 4.0 || comp.pidMargin.zeta >= 0.65;
+          return uMax <= 4.0 && comp.pidMargin.zeta >= 0.65;
         },
         progressText: (sim, params) => {
           const c = getComp(sim, params);
@@ -688,7 +720,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       },
       takeaway: "Derivative gain Kd sets damping ratio ζ while back-calculation anti-windup stops integral overshoot during u_max saturation.",
       whyExplanation:
-        "Clamping actuator authority or raising derivative damping exposed the two physical levers every real controller respects: never demand impossible thrust without bleeding down the integrator, and match velocity braking Kd to spring stiffness Kp. Without anti-windup, saturated thrusters overshoot wildly after crossing the target.",
+        "Testing both u_max clamping and derivative damping together revealed the two physical limits every real controller obeys: bleed down the integral backlog whenever thrusters clip, and match velocity braking Kd to spring stiffness Kp so ζ reaches ~0.7 without ringing.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Damping Ratio & Anti-Windup",
@@ -700,8 +732,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "delay-phase-margin",
       title: "Feedback Delay Instability: ωc τd ≥ φm",
-      body: "Step 1 tuned PID assuming instant position readings. On screen, the left panel shows the 2D thruster arena while the right semicircular arc is the **Phase Margin gauge**. Real hardware always suffers sensor, communication, or compute latency τ_d (ms). At crossover frequency ω_c (where open-loop gain crosses 1), phase margin φ_m is the safety angle buffer before feedback arrives inverted (−180°) and pushes with the error. Delay steals ω_c τ_d radians from φ_m; raise Feedback Delay τ_d past τ_crit until oscillation grows.",
-      tryPrompt: "Increase Feedback Delay τd past τ_crit in the right gauge to push PID into oscillation.",
+      body: "Step 1 tuned PID assuming zero measurement lag. Now inspect the right semicircular **Phase Margin gauge**, spanning from `-180°` (left instability wall) to `0°` (right). Real sensors and neural estimators introduce delay `τ_d` (ms). At crossover frequency `ω_c` (rad/s), un-delayed phase margin `φ_m` (green arc) is your angle cushion before feedback flips `180°` out of phase. Delay steals `ω_c · τ_d` radians (`ω_c · τ_d · 180/π` degrees on the gauge); raise **Feedback Delay `τ_d`** past `τ_crit` until the needle crosses `-180°` and oscillation grows.",
+      tryPrompt: "Increase Feedback Delay τd past τ_crit in the right gauge to push PID past -180° into oscillation.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 18.0,
@@ -717,7 +749,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       visibleControls: ["tauMs", "kp"],
       visibleLayers: ["arena", "margin"],
       canvasStage: "delay-margin",
-      focusHandles: ["start"],
+      focusHandles: [],
       hudIndices: [0, 1],
       usesClock: true,
       autoPlay: true,
@@ -742,11 +774,11 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         correctIndex: 0,
         hint: "Phase margin φm already measures the angular buffer above -180° at |L(jωc)| = 1.",
         explanation:
-          "Phase margin φm is already the distance above -180° at |L(jωc)| = 1, so subtracting ωc τd hits the -180° Nyquist point as soon as ωc τd = φm."
+          "Phase margin φm is already the distance above -180° at |L(jωc)| = 1, so subtracting ωc τd radians (or ωc τd · 180/π degrees) hits the -180° Nyquist wall as soon as ωc τd = φm."
       },
       takeaway: "Pure feedback delay τd subtracts ωc τd radians of phase margin, destabilizing control as soon as ωc τd ≥ φm.",
       whyExplanation:
-        "Adding milliseconds of sensor or compute delay steadily drained the phase margin gauge until corrective pushes arrived late and amplified the puck's motion. That hard limit explains why high-speed control loops must keep latency small or lower bandwidth ω_c to stay safely below τ_crit.",
+        "Adding milliseconds of sensor or compute delay drained the green phase margin wedge until the gauge needle crossed -180°, causing corrective pushes to arrive late and amplify oscillations. Stiff high-ω_c loops therefore tolerate much smaller τ_crit.",
       camera: { scale: 1.08, nx: 0.62, ny: 0.48 },
       formalization: {
         label: "Formalize: Delay Phase Budget",
@@ -762,9 +794,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         {
           id: "bridge-pid-to-lqr",
           kicker: "Concept Bridge",
-          title: "From Single-Axis PID to Multi-Axis Optimal Control",
-          body: "Steps 1 and 2 tuned a single PID loop where position and velocity errors act independently. Now imagine balancing an upright pole on a sliding cart: four coupled states move together (cart position x, cart speed ẋ, pole angle θ, angular speed θ̇), and moving the cart right makes the pole tip left. LQR (Linear Quadratic Regulator) replaces manual gain guessing with a matrix optimization: you pick state-error cost Q and actuator-effort cost R, and solving the Discrete Algebraic Riccati Equation (DARE) returns the exact feedback gain K. Discrete-time eigenvalues λ (Schur poles) then confirm stability whenever all four sit strictly inside the unit circle |λ| < 1.",
-          callout: "Every discrete step multiplies each mode by λ, so max|λ| < 1 guarantees perturbations shrink cleanly back to zero.",
+          title: "From Single-Axis PID to Multi-Axis DARE LQR Balance",
+          body: "Steps 1 and 2 tuned a single PID loop where position and velocity errors act along one axis. Balancing an upright pole on a sliding cart couples four states together (`x`, `ẋ`, `θ`, `θ̇`): accelerating the cart right tips the pole left. **LQR (Linear Quadratic Regulator)** solves the **Discrete Algebraic Riccati Equation (`DARE`)** to minimize state-error cost `Q` plus effort cost `R` (held fixed at `0.25` here), yielding the optimal feedback matrix `K` (`u = −Kx`) down to equation balance residual `res < 10⁻¹¹`. On the right unit circle, each purple **Schur pole `λ`** is a per-step shrink factor: keeping all four inside `|λ| < 1` guarantees perturbations decay geometrically.",
+          callout: "A green bob means the pole stays balanced while all four purple Schur poles sit strictly inside the unit disk |λ| < 1.",
           presetPatch: {
             plantMode: "cartpole",
             kp: 10.0,
@@ -785,8 +817,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           camera: { scale: 1.08, nx: 0.54, ny: 0.50 }
         }
       ],
-      body: "Switch Dynamics View from 2D Thruster to Cart-Pole DARE: the left view switches to a side-view sliding cart balancing an upright pole, and the right circle is the complex unit disk `|λ| < 1`. The simulation solves a 4×4 discrete Riccati equation down to residual `< 10⁻¹¹` and applies optimal force `u = −K x`. Watch all four purple closed-loop eigenvalues stay inside the unit circle, and tune State Weight `Q` to pull them further inward for faster decay.",
-      tryPrompt: "Switch Dynamics View to Cart-Pole DARE (and tune Q) to verify all four poles sit inside |λ| < 1.",
+      body: "Switch **Dynamics View** from `2D Thruster` to **`Cart-Pole DARE`**: the left panel becomes a side-view sliding cart balancing an upright pendulum, and the right circle plots the four closed-loop **Schur poles `λ`** inside `|λ| < 1` (`res < 10⁻¹¹`). Tune **State Weight `Q`** to pull poles closer to the origin for faster decay (with fixed `R = 0.25`), and drag **`Goal g`** to slide the green dashed cart target `x_ref` or **`Start x₀`** to tilt the initial pole angle.",
+      tryPrompt: "Switch Dynamics View to Cart-Pole DARE (and tune Q or drag Goal/Start) to verify all four poles sit inside |λ| < 1.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 10.0,
@@ -803,7 +835,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       visibleLayers: ["arena", "poles"],
       canvasStage: "dare-poles",
       focusHandles: ["start", "goal"],
-      hudIndices: [2, 0],
+      hudIndices: [2],
       usesClock: true,
       autoPlay: true,
       resetSimOnEnter: true,
@@ -851,9 +883,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         {
           id: "bridge-lqr-to-mppi",
           kicker: "Concept Bridge",
-          title: "Why Linear Feedback Hits Obstacles and How Sampling Solves It",
-          body: "Step 3's DARE LQR excels near an equilibrium, yet real robots face **non-convex** detours where two separate safe corridors pass above and below a red Obstacle. Neither orange PID nor blue LQR checks future collisions, so both aim straight through the hazard. **MPPI (Model Predictive Path Integral)** rolls out `K = 64` noisy thrust plans, scores total cost `S_k` (goal distance + collision penalty), and averages winners via softmax weights `w_k ∝ exp(−(S_k − S_min)/λ)`. Small temperature `λ` locks onto the safest green corridor.",
-          callout: "MPPI starts with high λ = 3.2 (blending too many colliding paths equally); lowering λ sharpens focus onto collision-free detours.",
+          title: "Receding-Horizon MPC and Sampling-Based MPPI",
+          body: "Step 3's DARE LQR excels near a linear equilibrium, yet real robots face **non-convex** detours where safe paths split into two separate corridors (above and below a red Obstacle). Straight-line PID and LQR crash right through it. **Model Predictive Control (`MPC`)** solves this by optimizing a sequence of future moves over a look-ahead horizon `H`, executing only the **first** move, re-measuring the true state, and re-planning every tick. **MPPI (Model Predictive Path Integral)** implements MPC without needing smooth obstacle gradients: a 4th-order Runge-Kutta (**`RK4`**) simulator rolls forward `K = 64` noisy thrust plans, scores each by goal miss plus collision penalty `S_k`, and blends winners with softmax weights `w_k ∝ exp(−(S_k − S_min)/λ)`.",
+          callout: "Faint green curves in the fan carry high softmax weight w_k; faint gray curves are heavily penalized collisions.",
           presetPatch: {
             plantMode: "thruster2d",
             kp: 8.5,
@@ -874,8 +906,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Notice orange PID and blue LQR both cut straight across the red Obstacle, while green MPPI starts too timid at high temperature λ = 3.2 (weighting unsafe and safe trajectories almost evenly). Lower MPPI Temp λ to ≤ 1.2 so softmax importance weights concentrate onto the clean detouring rollouts, and drag the red Obstacle or Goal handle to watch all 64 trajectories replan live.",
-      tryPrompt: "Lower MPPI Temp λ ≤ 1.2 (and drag the red Obstacle) to bend the 64-rollout fan cleanly to Goal.",
+      body: "Notice orange PID and blue LQR both cut straight across the red Obstacle, while green MPC/MPPI starts too diffuse at high temperature `λ = 3.2` (averaging high-weight green and penalized gray rollouts nearly equally). Lower **MPPI Temp `λ ≤ 1.2`** so softmax weights lock onto the best green corridor, and drag the red **`Obstacle`** above or below the centerline to watch all `64` `RK4` rollouts flip instantly to the wider safe side.",
+      tryPrompt: "Lower MPPI Temp λ ≤ 1.2 and drag the red Obstacle vertically to watch all 64 rollouts flip to the wider corridor.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 8.5,
@@ -889,10 +921,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         mppiLambda: 3.2
       },
       visibleControls: ["mppiLambda", "uMax"],
-      visibleLayers: ["arena", "margin", "poles"],
+      visibleLayers: ["arena"],
       canvasStage: "mppi-all",
       focusHandles: ["obs", "goal"],
-      hudIndices: [3, 4, 2],
+      hudIndices: [3, 4],
       usesClock: true,
       autoPlay: true,
       resetSimOnEnter: true,
@@ -907,9 +939,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           return `λ=${Number(params.mppiLambda ?? 3.2).toFixed(1)} · MPPI err=${c.mppi.finalErr.toFixed(2)} · ${c.mppi.collided ? "Collision" : "Clear"}`;
         }
       },
-      takeaway: "Sampling-based MPPI solves non-convex obstacle avoidance via softmax importance weighting without differentiable barriers.",
+      takeaway: "Sampling-based MPPI solves non-convex obstacle avoidance via receding-horizon softmax importance weighting without differentiable barriers.",
       whyExplanation:
-        "Lowering temperature λ focused softmax weight onto the lowest-cost collision-free rollouts so the puck curved smoothly around the hazard while PID and LQR ran straight into it. Because MPPI evaluates noisy trajectories in parallel without needing smooth analytical gradients, it handles obstacles and hard actuator limits effortlessly.",
+        "Lowering temperature λ focused softmax weight onto the lowest-cost collision-free RK4 rollouts so the puck curved smoothly around the hazard while PID and LQR ran straight into it. Re-planning over a receding horizon every tick lets MPC/MPPI handle non-convex obstacles and hard actuator limits effortlessly.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: MPPI Free-Energy Update",
@@ -1207,6 +1239,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
   getHud(sim, params) {
     const comp = getComp(sim, params);
     const m = comp.pidMargin;
+    const isCartPole = String(params.plantMode ?? "thruster2d") === "cartpole";
+    const activeDare = isCartPole ? comp.cartPoleDare : comp.dare;
     return [
       {
         label: "PID Margin",
@@ -1220,8 +1254,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       },
       {
         label: "DARE max|λ|",
-        value: comp.dare.maxEigMag.toFixed(4),
-        tone: comp.dare.stable ? "green" : "red"
+        value: activeDare.maxEigMag.toFixed(4),
+        tone: activeDare.stable ? "green" : "red"
       },
       {
         label: "MPPI Err",
@@ -1229,7 +1263,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         tone: comp.mppi.collided ? "red" : "green"
       },
       {
-        label: "PID / LQR Hit",
+        label: "PID/LQR Hit",
         value: `${comp.pid.collided ? "PID×" : "PID✓"} ${comp.lqr.collided ? "LQR×" : "LQR✓"}`,
         tone: comp.pid.collided || comp.lqr.collided ? "orange" : "green"
       }
@@ -1374,13 +1408,29 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           drawMarker(comp.lqr.pts, PALETTE.blue);
           drawMarker(comp.mppi.pts, PALETTE.green);
 
-          drawPillLabel(
-            ctx,
-            "Orange: PID  ·  Blue: DARE LQR  ·  Green: 64-MPPI",
-            mainInner.x + mainInner.w * 0.5,
-            mainInner.y + 13,
-            { color: PALETTE.ink, border: PALETTE.line }
-          );
+          const isNarrowMain = mainInner.w < 380;
+          if (isNarrowMain) {
+            drawPillRow(
+              ctx,
+              [
+                { text: "Org:PID", color: PALETTE.orange, border: `${PALETTE.orange}55` },
+                { text: "Blu:LQR", color: PALETTE.blue, border: `${PALETTE.blue}55` },
+                { text: "Grn:MPPI", color: PALETTE.green, border: `${PALETTE.green}55` }
+              ],
+              mainInner.x,
+              mainInner.y + 4,
+              mainInner.w,
+              { align: "center", font: "600 9px ui-monospace, SFMono-Regular, Menlo, monospace" }
+            );
+          } else {
+            drawPillLabel(
+              ctx,
+              "Orange: PID  ·  Blue: DARE LQR  ·  Green: 64-MPPI",
+              mainInner.x + mainInner.w * 0.5,
+              mainInner.y + 13,
+              { color: PALETTE.ink, border: PALETTE.line, bounds: mainInner }
+            );
+          }
         } else {
           // Single-focus PID trace + saturation badge
           drawTrace(comp.pid.pts, PALETTE.orange, 2.8);
@@ -1388,12 +1438,15 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
 
           drawPillLabel(
             ctx,
-            `PID: ζ=${comp.pidMargin.zeta.toFixed(2)} · sat=${comp.pid.saturatedSteps}/180 steps · overshoot=${comp.pid.maxOvershoot.toFixed(2)}`,
+            mainInner.w < 380
+              ? `ζ=${comp.pidMargin.zeta.toFixed(2)} · sat=${comp.pid.saturatedSteps}`
+              : `PID: ζ=${comp.pidMargin.zeta.toFixed(2)} · sat=${comp.pid.saturatedSteps}/180 steps · overshoot=${comp.pid.maxOvershoot.toFixed(2)}`,
             mainInner.x + mainInner.w * 0.5,
             mainInner.y + 13,
             {
               color: comp.pidMargin.unstable ? PALETTE.red : PALETTE.orange,
-              border: (comp.pidMargin.unstable ? PALETTE.red : PALETTE.orange) + "55"
+              border: (comp.pidMargin.unstable ? PALETTE.red : PALETTE.orange) + "55",
+              bounds: mainInner
             }
           );
         }
@@ -1450,7 +1503,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           `θ = ${((th * 180) / Math.PI).toFixed(1)}°  ·  x = ${state.sim.cartState[0].toFixed(2)} m`,
           mainInner.cx,
           mainInner.y + 16,
-          { color: PALETTE.ink }
+          { color: PALETTE.ink, bounds: mainInner }
         );
       }
       ctx.restore();
@@ -1471,49 +1524,67 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
 
       const pm = comp.pidMargin;
       const cx = mInner.cx;
-      const cy = mInner.y + mInner.h * 0.68;
-      const rad = Math.min(mInner.w * 0.36, mInner.h * 0.48);
+      const compactGauge = mInner.h < 95;
+      const cy = mInner.y + mInner.h * (compactGauge ? 0.78 : 0.68);
+      const rad = Math.max(20, Math.min(mInner.w * 0.34, mInner.h * (compactGauge ? 0.44 : 0.46)));
 
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, rad, Math.PI, 0, false);
       ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 7;
+      ctx.lineWidth = compactGauge ? 5 : 7;
       ctx.stroke();
 
       const phiClamp = clamp(pm.phiMRad, 0.02, Math.PI * 0.48);
       ctx.beginPath();
       ctx.arc(cx, cy, rad, Math.PI, Math.PI + phiClamp, false);
       ctx.strokeStyle = `${PALETTE.green}88`;
-      ctx.lineWidth = 7;
+      ctx.lineWidth = compactGauge ? 5 : 7;
       ctx.stroke();
 
       const effAng = Math.PI + (pm.phiMRad - pm.delayPhaseRad);
-      const nx = cx + Math.cos(effAng) * (rad - 6);
-      const ny = cy + Math.sin(effAng) * (rad - 6);
+      const nx = cx + Math.cos(effAng) * Math.max(8, rad - 6);
+      const ny = cy + Math.sin(effAng) * Math.max(8, rad - 6);
       drawArrow(ctx, cx, cy, nx, ny, {
         color: pm.unstable ? PALETTE.red : PALETTE.blue,
         lineWidth: 2.2,
         headLen: 6
       });
 
+      ctx.font = "600 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textBaseline = "top";
+      ctx.textAlign = "center";
+      ctx.fillText("-180°", cx - rad, cy + 5);
+      ctx.fillText("0°", cx + rad, cy + 5);
+      if (!compactGauge) {
+        const phiMid = Math.PI + phiClamp * 0.55;
+        ctx.fillStyle = PALETTE.green;
+        ctx.fillText(
+          "+φm",
+          cx + Math.cos(phiMid) * (rad + 14),
+          cy + Math.sin(phiMid) * (rad + 14) - 4
+        );
+      }
+
       drawPillLabel(
         ctx,
-        `φm=${pm.phiMDeg.toFixed(0)}° · ωcτ=${((pm.delayPhaseRad * 180) / Math.PI).toFixed(0)}°`,
+        `φm=${pm.phiMDeg.toFixed(0)}° · lag=${((pm.delayPhaseRad * 180) / Math.PI).toFixed(0)}°`,
         cx,
-        mInner.y + 12,
+        mInner.y + 11,
         {
           color: pm.unstable ? PALETTE.red : PALETTE.ink,
-          border: pm.unstable ? PALETTE.red : PALETTE.line
+          border: pm.unstable ? PALETTE.red : PALETTE.line,
+          bounds: mInner
         }
       );
-      if (!layers.poles) {
+      if (!layers.poles && mInner.h >= 115) {
         drawPillLabel(
           ctx,
           `τ_crit = ${pm.tauCritMs.toFixed(0)} ms`,
           cx,
-          mInner.y + mInner.h - 14,
-          { color: pm.unstable ? PALETTE.red : PALETTE.green }
+          mInner.y + mInner.h - 12,
+          { color: pm.unstable ? PALETTE.red : PALETTE.green, bounds: mInner }
         );
       }
       ctx.restore();
@@ -1534,8 +1605,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       );
 
       const cx = dInner.cx;
-      const cy = dInner.cy + 8;
-      const rad = Math.min(dInner.w * 0.34, dInner.h * 0.34);
+      const cy = dInner.y + 22 + Math.max(20, dInner.h - 24) * 0.5;
+      const rad = Math.max(16, Math.min(dInner.w * 0.34, (dInner.h - 28) * 0.42));
 
       ctx.save();
       ctx.beginPath();
@@ -1572,7 +1643,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
         `max|λ| = ${activeDare.maxEigMag.toFixed(4)} < 1`,
         cx,
         dInner.y + 10,
-        { color: activeDare.stable ? PALETTE.green : PALETTE.red }
+        { color: activeDare.stable ? PALETTE.green : PALETTE.red, bounds: dInner }
       );
       ctx.restore();
     }
@@ -1586,7 +1657,14 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       drawDragHandle(ctx, h, {
         accent: focused ? accent : PALETTE.mute,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        labelOffsetY: plantMode === "cartpole" ? 16 : h.id === "obs" ? 18 : undefined,
+        bounds: {
+          x: lay.mainPanel.x + 6,
+          y: lay.mainPanel.y + (lay.mainPanel.h < 148 ? 22 : 34),
+          w: Math.max(40, lay.mainPanel.w - 12),
+          h: Math.max(40, lay.mainPanel.h - 40)
+        }
       });
     }
   },

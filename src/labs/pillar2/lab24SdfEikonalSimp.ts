@@ -141,10 +141,16 @@ const lastCsgLegendMap = new WeakMap<SdfEikonalSimpSim, boolean>();
 const lastSimpSparkMap = new WeakMap<SdfEikonalSimpSim, boolean>();
 
 function computeCsgLayout(safe: SafeRect, showLegend = true) {
-  const box = insetSafe(safe, 16);
-  const footerH = showLegend ? Math.min(92, Math.max(76, Math.round(box.h * 0.20))) : 0;
-  const gap = showLegend ? 12 : 0;
-  const topH = Math.max(150, box.h - footerH - gap);
+  const pad = safe.w < 400 || safe.h < 340 ? 10 : 16;
+  const box = insetSafe(safe, pad);
+  const compactH = safe.h < 500;
+  const footerH = showLegend
+    ? compactH
+      ? Math.min(72, Math.max(58, Math.round(box.h * 0.21)))
+      : Math.min(92, Math.max(76, Math.round(box.h * 0.20)))
+    : 0;
+  const gap = showLegend ? (compactH ? 8 : 12) : 0;
+  const topH = Math.max(136, box.h - footerH - gap);
 
   const topFrame: SafeRect = {
     x: box.x,
@@ -156,19 +162,21 @@ function computeCsgLayout(safe: SafeRect, showLegend = true) {
     fullW: safe.fullW,
     fullH: safe.fullH
   };
+  const fPad = box.w < 460 || topH < 148 ? 10 : 12;
+  const hH = topH < 148 ? 22 : box.w < 460 ? 34 : 34;
   const arena: SafeRect = {
-    x: box.x + 12,
-    y: box.y + 36,
-    w: Math.max(40, box.w - 24),
-    h: Math.max(40, topH - 48),
+    x: box.x + fPad,
+    y: box.y + hH,
+    w: Math.max(40, box.w - fPad * 2),
+    h: Math.max(40, topH - hH - fPad),
     cx: box.cx,
-    cy: box.y + 36 + Math.max(40, topH - 48) * 0.5,
+    cy: box.y + hH + Math.max(40, topH - hH - fPad) * 0.5,
     fullW: safe.fullW,
     fullH: safe.fullH
   };
   const footer = { x: box.x, y: box.y + topH + gap, w: box.w, h: footerH };
   const scale = Math.min(arena.w / 2.5, arena.h / 1.65);
-  return { topFrame, arena, footer, scale };
+  return { topFrame, arena, footer, scale, compactH };
 }
 
 function csgWorldToScreen(p: Vec2, L: ReturnType<typeof computeCsgLayout>): Vec2 {
@@ -186,9 +194,10 @@ function csgScreenToWorld(sx: number, sy: number, L: ReturnType<typeof computeCs
 }
 
 function computeAirfoilLayout(safe: SafeRect) {
-  const box = insetSafe(safe, 16);
-  const gap = 12;
-  const halfH = Math.max(100, Math.floor((box.h - gap) * 0.5));
+  const pad = safe.w < 400 || safe.h < 340 ? 10 : 16;
+  const box = insetSafe(safe, pad);
+  const gap = safe.h < 500 ? 8 : 12;
+  const halfH = Math.max(96, Math.floor((box.h - gap) * 0.5));
   const topFrame: SafeRect = {
     x: box.x,
     y: box.y,
@@ -209,27 +218,29 @@ function computeAirfoilLayout(safe: SafeRect) {
     fullW: safe.fullW,
     fullH: safe.fullH
   };
+  const fPad = box.w < 460 || halfH < 148 ? 8 : 12;
+  const hH = halfH < 148 ? 22 : box.w < 460 ? 34 : 34;
   const topInner: SafeRect = {
-    x: topFrame.x + 12,
-    y: topFrame.y + 36,
-    w: topFrame.w - 24,
-    h: topFrame.h - 48,
+    x: topFrame.x + fPad,
+    y: topFrame.y + hH,
+    w: Math.max(40, topFrame.w - fPad * 2),
+    h: Math.max(36, topFrame.h - hH - fPad),
     cx: topFrame.cx,
-    cy: topFrame.y + 36 + (topFrame.h - 48) * 0.5,
+    cy: topFrame.y + hH + Math.max(36, topFrame.h - hH - fPad) * 0.5,
     fullW: safe.fullW,
     fullH: safe.fullH
   };
   const botInner: SafeRect = {
-    x: botFrame.x + 12,
-    y: botFrame.y + 36,
-    w: botFrame.w - 24,
-    h: botFrame.h - 48,
+    x: botFrame.x + fPad,
+    y: botFrame.y + hH,
+    w: Math.max(40, botFrame.w - fPad * 2),
+    h: Math.max(36, botFrame.h - hH - fPad),
     cx: botFrame.cx,
-    cy: botFrame.y + 36 + (botFrame.h - 48) * 0.5,
+    cy: botFrame.y + hH + Math.max(36, botFrame.h - hH - fPad) * 0.5,
     fullW: safe.fullW,
     fullH: safe.fullH
   };
-  const chordPx = Math.min(topInner.w * 0.80, topInner.h * 2.5);
+  const chordPx = Math.min(topInner.w * 0.78, topInner.h * 2.4);
   return { topFrame, botFrame, topInner, botInner, chordPx };
 }
 
@@ -242,15 +253,21 @@ function airfoilWorldToScreen(
   const yScale = chordPx * 1.45;
   return {
     x: inner.cx + p.x * chordPx,
-    y: inner.cy + 8 - p.y * yScale
+    y: inner.cy + 6 - p.y * yScale
   };
 }
 
 function computeSimpLayout(safe: SafeRect, showSparkline = true) {
-  const box = insetSafe(safe, 16);
-  const footerH = showSparkline ? Math.min(110, Math.max(88, Math.round(box.h * 0.24))) : 0;
-  const gap = showSparkline ? 12 : 0;
-  const topH = Math.max(150, box.h - footerH - gap);
+  const pad = safe.w < 400 || safe.h < 340 ? 10 : 16;
+  const box = insetSafe(safe, pad);
+  const compactH = safe.h < 500;
+  const footerH = showSparkline
+    ? compactH
+      ? Math.min(76, Math.max(62, Math.round(box.h * 0.22)))
+      : Math.min(110, Math.max(88, Math.round(box.h * 0.24)))
+    : 0;
+  const gap = showSparkline ? (compactH ? 8 : 12) : 0;
+  const topH = Math.max(136, box.h - footerH - gap);
 
   const topFrame: SafeRect = {
     x: box.x,
@@ -262,24 +279,26 @@ function computeSimpLayout(safe: SafeRect, showSparkline = true) {
     fullW: safe.fullW,
     fullH: safe.fullH
   };
+  const fPad = box.w < 460 || topH < 148 ? 10 : 12;
+  const hH = topH < 148 ? 22 : box.w < 460 ? 34 : 34;
   const arena: SafeRect = {
-    x: box.x + 12,
-    y: box.y + 36,
-    w: Math.max(60, box.w - 24),
-    h: Math.max(60, topH - 48),
+    x: box.x + fPad,
+    y: box.y + hH,
+    w: Math.max(60, box.w - fPad * 2),
+    h: Math.max(50, topH - hH - fPad),
     cx: box.cx,
-    cy: box.y + 36 + Math.max(60, topH - 48) * 0.5,
+    cy: box.y + hH + Math.max(50, topH - hH - fPad) * 0.5,
     fullW: safe.fullW,
     fullH: safe.fullH
   };
   // 18x9 aspect ratio = 2:1, leave right padding for tip force arrow
-  const maxMeshW = arena.w - 92;
-  const maxMeshH = arena.h - 28;
-  const cell = Math.max(8, Math.min(maxMeshW / 18, maxMeshH / 9));
+  const maxMeshW = Math.max(90, arena.w - (safe.w < 420 ? 64 : 92));
+  const maxMeshH = Math.max(45, arena.h - 24);
+  const cell = Math.max(6, Math.min(maxMeshW / 18, maxMeshH / 9));
   const meshW = cell * 18;
   const meshH = cell * 9;
   const meshBox = {
-    x: arena.cx - meshW * 0.5 - 14,
+    x: arena.cx - meshW * 0.5 - 12,
     y: arena.cy - meshH * 0.5,
     w: meshW,
     h: meshH,
@@ -478,12 +497,12 @@ const Lab24Inspector: React.FC<LabInspectorProps<SdfEikonalSimpSim>> = ({
       e(
         "div",
         { style: { fontSize: 11, fontFamily: "monospace", color: PALETTE.ink } },
-        `euclidean_knn: ${(curRes.knnAccuracy * 100).toFixed(0)}% (${curRes.gapJumps} gap jumps) · elem+tangent: 100%`
+        `Euclidean k-NN: ${(curRes.knnAccuracy * 100).toFixed(0)}% (${curRes.gapJumps} gap jumps) · Mesh-Adjacency BFS: 100%`
       )
     );
   }
 
-  // Mode C: SIMP Compliance History SVG + Step Controls
+  // SIMP Compliance History SVG + Step Controls
   syncSimpParams(sim, params);
   const hist = sim.simpState.complianceHistory;
   const W = 272;
@@ -610,7 +629,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     "Smooth-min CSG Eikonal breaks, thin-airfoil topology-faithful normal repair, and live 18×9 Q4 plane-stress SIMP topology optimization.",
   tags: ["Physics Theory", "Foundational", "ML Architecture"],
   previewKind: "simp",
-  controlsSummary: "Mode A/B/C · Blend k · Airfoil t/c · Vol Fraction Vf · Cone Filter",
+  controlsSummary: "Lab View · Blend k · Airfoil t/c · Vol Fraction Vf · Cone Filter",
   landmarkPapers: ["bendsoe2003", "hughes2000fem", "jacobson2013", "occt", "barill2018"],
   hasTransport: true,
   defaultParams: {
@@ -625,17 +644,17 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       kind: "segment",
       key: "mode",
-      label: "Lab Module",
+      label: "Lab View",
       options: [
-        { value: "csg", label: "A: CSG Eikonal" },
-        { value: "airfoil", label: "B: Normal Repair" },
-        { value: "simp", label: "C: Q4 SIMP FEM" }
+        { value: "csg", label: "CSG Eikonal" },
+        { value: "airfoil", label: "Normal Repair" },
+        { value: "simp", label: "Q4 SIMP FEM" }
       ]
     },
     {
       kind: "segment",
       key: "sminMethod",
-      label: "CSG Union Law (Mode A)",
+      label: "CSG Union Law",
       options: [
         { value: "hard", label: "Hard min" },
         { value: "poly", label: "Poly smin" },
@@ -656,7 +675,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       kind: "slider",
       key: "airfoilThick",
-      label: "Airfoil Thickness t/c (Mode B)",
+      label: "Airfoil Thickness t/c",
       min: 0.02,
       max: 0.15,
       step: 0.005,
@@ -665,7 +684,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       kind: "slider",
       key: "volFrac",
-      label: "Target Volume Vf (Mode C)",
+      label: "Target Volume Vf",
       min: 0.25,
       max: 0.65,
       step: 0.05,
@@ -674,7 +693,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       kind: "toggle",
       key: "useFilter",
-      label: "Cone Sensitivity Filter r_min (Mode C)",
+      label: "Cone Sensitivity Filter r_min",
       onLabel: "Filter ON (r=1.5)",
       offLabel: "Filter OFF",
       visibleWhen: (p) => String(p.mode ?? "csg") === "simp"
@@ -694,9 +713,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       params: { mode: "csg", sminMethod: "hard", blendK: 0.0 }
     },
     {
-      id: "airfoil-thin-e004",
+      id: "airfoil-thin-trap",
       label: "Thin-Airfoil Normal Trap",
-      description: "At t/c = 0.036, euclidean_knn jumps the thin trailing gap and flips normals backward.",
+      description: "At t/c = 0.036, Euclidean k-NN jumps the thin trailing gap and flips normals backward.",
       params: { mode: "airfoil", airfoilThick: 0.036 }
     },
     {
@@ -714,28 +733,62 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
   ],
   introPages: [
     {
-      id: "intro-1-sdf-eikonal",
+      id: "intro-1-problem",
+      kicker: "Implicit & Structural Geometry",
+      title: "Why Engineering Geometry Needs Valid Fields and Clean Trusses",
+      body: "Engineers rely on three connected geometric tools before manufacturing parts: smooth **Signed Distance Fields (`SDF`)** for ray marching and collision clearance, side-faithful outward **surface normals** on thin aerodynamic skins, and **topology optimization** to carve stiff lightweight trusses under load. On screen right now is the first building block: a circle and rounded box united by exact distance rules.",
+      callout: "Clean distance slopes, accurate skin normals, and filtered finite-element layouts work together across solid modeling.",
+      presetPatch: {
+        mode: "csg",
+        sminMethod: "hard",
+        blendK: 0.0
+      },
+      visibleLayers: ["csg"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-2-sdf-eikonal",
       kicker: "Implicit Geometry",
-      title: "Signed Distance Fields and the Eikonal Rule",
-      body: "On screen is an overlapping circle and box drawn via a **Signed Distance Field (SDF) `φ(x)`**, which stores every point's shortest distance to the solid wall (negative inside, zero on the curve, positive outside). Exact SDFs obey the **Eikonal rule `||∇φ|| = 1`**: stepping 1 unit away shifts distance by 1 unit. Combining primitives with Constructive Solid Geometry (CSG) hard-min keeps unit slope, whereas smooth-min (`blend k`) rounds the corner nicely yet averages opposing distance arrows, flattening `||∇φ|| < 1` in the red band.",
-      callout: "Red shading exposes where opposing circle and box gradients cancel inside a smooth-min blend zone.",
+      title: "Signed Distance Fields, Offsets, and the Eikonal Rule",
+      body: "A **Signed Distance Field `φ(x)`** stores each point's shortest distance to the solid wall (`φ < 0` inside blue shading, `φ = 0` on the solid black outline, `φ > 0` outside in soft green, with dashed blue `φ = ±0.16` offset shells). Exact SDFs obey the **Eikonal rule `||∇φ|| = 1`**: stepping 1 meter changes distance by 1 meter. Why does `||∇φ|| = 1` matter? Sphere-tracing ray marchers step forward by `φ(x)` (tunneling if `||∇φ|| > 1` or stalling if `||∇φ|| < 1`), collision clearance needs exact meters, and level-set fronts `φ_t + v_n ||∇φ|| = 0` advance at true normal speed `v_n` only when `||∇φ|| = 1`. Hard-min preserves unit slope away from the **medial axis** (the ridge equidistant from two walls).",
+      callout: "Blue = interior (φ < 0), soft green = exterior (φ > 0), dashed lines = ±0.16 offset shells, solid black = surface (φ = 0).",
+      presetPatch: {
+        mode: "csg",
+        sminMethod: "hard",
+        blendK: 0.0
+      },
+      visibleLayers: ["csg", "legend"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-smin-tradeoff",
+      kicker: "Smooth CSG Blending",
+      title: "Hard Min vs Poly Smooth-Min vs Log-Sum-Exp",
+      body: "To round sharp corners with a smooth `C¹` fillet (matching slopes across the seam), **Polynomial smooth-min (`Poly smin`)** blends only inside a compact band `|d₁ − d₂| < k` and stays exact outside, whereas **Log-Sum-Exp (`LSE smin`)** (`−(1/β) log(exp(−β d₁) + exp(−β d₂))`) blurs gently everywhere and is never strictly exact. Whenever smooth blending averages opposing circle and box normals, vector length shrinks below 1 (`||∇φ|| < 1`, red glow), requiring **redistancing** (recomputing true wall distance from `φ = 0`).",
+      callout: "Red glow marks where opposing primitive gradients cancel inside the blend band, breaking ||∇φ|| = 1.",
       presetPatch: {
         mode: "csg",
         sminMethod: "poly",
         blendK: 0.28
       },
-      visibleLayers: ["csg"],
+      visibleLayers: ["csg", "legend"],
       focusHandles: [],
       hudIndices: [0, 1, 3],
       autoPlay: false,
-      camera: { scale: 1.16, nx: 0.50, ny: 0.48 }
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-thin-airfoil",
+      id: "intro-4-thin-airfoil",
       kicker: "Surface Normals",
       title: "Why Thin Wings Trick Nearest-Neighbor Normals",
-      body: "Outward surface normals tell fluid and stress solvers which side faces open air. On a very thin airfoil trailing edge (thickness `t/c <` element spacing `Δs`), Euclidean nearest-neighbor search (`euclidean_knn`, top panel) commits a **point-cloud jump artifact**: it spots the opposite skin closer than the next node along its own side, jumping the hollow gap and flipping arrows backward! (Real wing skins never swap sides.) Walking explicit B-Rep coedge adjacency (`elem_plus_tangent`, bottom) stays 100% side-faithful.",
-      callout: "Red dashed connectors mark cross-gap jumps in euclidean_knn; green arrows along the B-Rep loop stay exact.",
+      body: "Outward surface normals tell fluid and stress solvers which side faces open air. On a thin airfoil of **chord `c`** and thickness ratio **`t/c`** (top panel), whenever wall gap `t` drops below along-skin element spacing `Δs`, **Euclidean `k`-NN** commits a **point-cloud jump artifact**: it grabs the opposite skin closer in straight-line distance than the next neighbor along its own wall, flipping arrows inward! Real wing skins never swap sides. Walking connected mesh edges via **Breadth-First Search (`Mesh-Adjacency BFS`, bottom)** stays 100% side-faithful.",
+      callout: "Red dashed lines mark cross-gap jumps in Euclidean k-NN; green arrows along Mesh-Adjacency BFS stay exact.",
       presetPatch: {
         mode: "airfoil",
         airfoilThick: 0.036
@@ -747,10 +800,10 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-simp-checker",
+      id: "intro-5-simp-penalty",
       kicker: "Topology Optimization",
-      title: "Q4 Finite-Element SIMP and Checkerboard Artifacts",
-      body: "Once geometry is clean, engineers choose where to put solid metal vs empty space in a beam clamped on the left and pulled down by tip force `F`. **SIMP** gives each 4-node bilinear quad (**Q4** finite element) a density `ρ_e ∈ [0, 1]` with penalized stiffness `E_e ∝ ρ_e³` to minimize **compliance `c = fᵀu`** (force times deflection, measuring floppiness, so lower is stiffer) under volume fraction `Vf`. Unfiltered Q4 draws 1-0-1-0 checkerboards: a **numerical corner-hinge stiffness illusion** (real blocks touching only at corners would snap instantly!).",
+      title: "SIMP Penalization (0.5³ = 0.125) and Q4 Checkerboards",
+      body: "Once geometry is clean, **SIMP (Solid Isotropic Material with Penalization)** decides where solid metal belongs in a **plane-stress** plate (thin flat plate with zero through-thickness stress) discretized into `18×9` **4-node bilinear quad (`Q4`)** elements (`19×10 = 190` nodes × `2` displacements = **`380 DOFs`**). Raising element density `ρ_e ∈ [0, 1]` to `p = 3` (`E_e ∝ ρ_e³`) penalizes half-density gray cells (`0.5³ = 0.125` stiffness for 50% mass), pushing designs toward crisp 0/1 metal-or-void while minimizing **compliance `c = fᵀu`** (flexibility, lower is stiffer). Without filtering, Q4 creates 1-0-1-0 checkerboards: a **numerical corner-hinge stiffness illusion** (real blocks touching at corners would snap!).",
       callout: "Alternating dark-and-white squares meet only at corner nodes, a numerical stiffness illusion in unfiltered Q4 FEM.",
       presetPatch: {
         mode: "simp",
@@ -764,10 +817,10 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-4-simp-truss",
+      id: "intro-6-simp-filter",
       kicker: "Filtered Truss Design",
-      title: "Cone Sensitivity Filtering Yields Clean Diagonal Ribs",
-      body: "Enabling a cone sensitivity filter (radius r_min = 1.5 elements) averages each cell's compliance gradient with its neighbors, suppressing single-node corner hinges and enforcing a clean minimum strut width. The optimizer then converges cleanly into realistic diagonal truss ribs channeling tip force straight back to the clamped left wall, while the live bottom sparkline tracks compliance fᵀu dropping toward equilibrium.",
+      title: "Cone Sensitivity Filtering and Optimality Criteria",
+      body: "Enabling a **cone sensitivity filter** (`w(x_i)`, radius `r_min = 1.5` elements) averages each cell's gradient with neighbors, erasing corner hinges and enforcing a clean minimum strut width. The **Optimality Criteria (`OC`)** solver then bisects Lagrange multiplier `λ` to meet volume fraction `Vf`, converging into diagonal ribs channeling tip force back to the clamped left wall while the bottom sparkline plots compliance `fᵀu` (vertical) against `OC` iteration (horizontal).",
       callout: "Dark solid ribs carry tension and compression back to the clamped left edge; white cells clear out unloaded weight.",
       presetPatch: {
         mode: "simp",
@@ -785,7 +838,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       id: "csg-eikonal",
       title: "CSG Hard-Min vs Smooth-Min Eikonal Break",
-      body: "Module A explores Constructive Solid Geometry (CSG) uniting a circle and box via Signed Distance Fields φ(x). An exact SDF obeys the Eikonal rule ||∇φ|| = 1 (distance changes at unit slope). Hard min keeps unit slope, whereas polynomial or log-sum-exp (LSE) smooth-min blends opposing normals inside width k, dropping ||∇φ|| < 1 in red. Switch to Poly smin or LSE smin and raise k ≥ 0.22.",
+      body: "We begin with Constructive Solid Geometry (`CSG`) uniting a circle and rounded box via Signed Distance Fields `φ(x)`. **Hard min** keeps exact unit slope `||∇φ|| = 1` away from the medial axis, whereas **Poly smin** (exact outside blend band `k`) and **LSE smin** (globally blurred) average opposing gradients and drop `||∇φ|| < 1` in red. Switch to `Poly smin` or `LSE smin` and raise `k ≥ 0.22` to see unit-step sphere tracing break.",
       tryPrompt:
         "Switch CSG Union Law from Hard min to Poly smin or LSE smin, then raise Smooth-Min Blend k to ≥ 0.22 to expose the red Eikonal break.",
       presetPatch: { mode: "csg", sminMethod: "hard", blendK: 0.08 },
@@ -816,8 +869,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       formalization: {
         label: "Smooth-Min Eikonal Breakdown",
         formula:
-          "\\operatorname{smin}_k(d_1, d_2) = d_2 + (d_1 - d_2)h - k\\,h(1-h), \\quad \\nabla\\operatorname{smin}_k = h\\nabla d_1 + (1-h)\\nabla d_2",
-        note: "When primitive normals oppose inside $|d_1 - d_2| < k$, convex averaging yields $\\|\\nabla\\phi\\| < 1$, requiring redistancing or winding queries [@jacobson2013; @barill2018].",
+          "\\operatorname{smin}_k(d_1, d_2) = d_2 + (d_1 - d_2)h - k\\,h(1-h), \\quad \\operatorname{LSE}_{\\beta} = -\\frac{1}{\\beta}\\ln(e^{-\\beta d_1} + e^{-\\beta d_2})",
+        note: "Here $h = \\operatorname{clamp}(0.5 + (d_2 - d_1)/(2k), 0, 1)$ turns blending on only inside $|d_1 - d_2| < k$, whereas LSE blends globally. Convex averaging yields $\\|\\nabla\\phi\\| < 1$, requiring redistancing [@jacobson2013; @barill2018].",
         citations: ["jacobson2013", "barill2018"]
       }
     },
@@ -828,9 +881,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         {
           id: "bridge-csg-to-airfoil",
           kicker: "Concept Bridge",
-          title: "Another Geometry Trap: Crossing Thin Airfoil Skins",
-          body: "Step 1 showed how smooth implicit blends violate ||∇φ|| = 1. Module B switches to discrete surface meshes on a thin airfoil trailing edge. When wall thickness t drops below mesh spacing Δs along the surface, Euclidean nearest-neighbor search (euclidean_knn, top panel) suffers a **point-cloud jump artifact**, grabbing a point across the hollow interior gap whose normal points the opposite way! Walking explicit B-Rep coedge adjacency (elem_plus_tangent, bottom panel) never crosses the gap.",
-          callout: "Notice the red flipped arrows in euclidean_knn vs 100% outward green arrows in elem_plus_tangent.",
+          title: "From Continuous Field Gradients to Thin Mesh Normals",
+          body: "Step 1 showed how smooth implicit blends distort continuous surface normals `∇φ`. Now we test how **discrete mesh surface normals** behave on a thin airfoil trailing edge. When skin thickness `t` drops below along-surface element spacing `Δs` (shown by the bracket on screen), straight-line **Euclidean `k`-NN** commits a **point-cloud jump artifact**, grabbing a node across the hollow interior gap whose normal points opposite! Walking topological **Mesh-Adjacency BFS** never crosses the gap.",
+          callout: "Notice the red flipped arrows in Euclidean k-NN vs 100% outward green arrows in Mesh-Adjacency BFS.",
           presetPatch: { mode: "airfoil", airfoilThick: 0.036 },
           visibleLayers: ["airfoil"],
           focusHandles: [],
@@ -839,9 +892,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Drag the airfoil thickness handle (or slider) to watch red cross-gap jumps appear in euclidean_knn whenever thickness t/c dips below element spacing Δs, while elem_plus_tangent below stays 100% side-faithful. Answer the Concept Check once you spot why the red arrows flip.",
+      body: "Drag the airfoil thickness handle (or slider) and watch the `Δs` vs `t` bracket on the trailing edge: red cross-gap jumps appear in **Euclidean `k`-NN** whenever thickness `t < Δs`, while **Mesh-Adjacency BFS** below stays 100% side-faithful. Answer the Concept Check once you spot why the red arrows flip.",
       tryPrompt:
-        "Drag the thickness handle (or slider) to inspect red gap-jump connectors in euclidean_knn vs 100% green elem_plus_tangent, then answer the Concept Check.",
+        "Drag the thickness handle (or slider) to inspect red gap-jump connectors in Euclidean k-NN vs 100% green Mesh-Adjacency BFS, then answer the Concept Check.",
       presetPatch: { mode: "airfoil", airfoilThick: 0.036 },
       visibleControls: ["airfoilThick"],
       visibleLayers: ["airfoil"],
@@ -872,7 +925,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         label: "Topological Coedge Orientation vs k-NN",
         formula:
           "t_{\\text{wall}} < \\Delta s \\implies \\arg\\min_{j \\ne i}\\|x_i - x_j\\|_2 \\text{ crosses interior gap}",
-        note: "OpenCASCADE B-Rep loops track explicit vertex-edge incidence (`elem_plus_tangent`), propagating coherent outward normals along each skin [@occt; @jacobson2013].",
+        note: "OpenCASCADE B-Rep loops track explicit vertex-edge incidence (Mesh-Adjacency BFS), propagating coherent outward normals along each skin [@occt; @jacobson2013].",
         citations: ["occt", "jacobson2013"]
       }
     },
@@ -883,8 +936,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         {
           id: "bridge-airfoil-to-simp",
           kicker: "Concept Bridge",
-          title: "Carving Optimal Load Paths With Q4 Finite Elements (SIMP)",
-          body: "Modules A and B kept geometry fields and surface normals valid. Module C solves a live 18×9 Q4 (4-node bilinear quad) plane-stress Finite Element problem on a cantilever beam clamped on the left and pulled down by tip force F on the right. SIMP assigns every element density ρ_e ∈ [0, 1] with penalized stiffness E_e ∝ ρ_e³ to minimize compliance c = fᵀu (maximize stiffness) under a target volume fraction Vf. With the sensitivity filter OFF, Q4 elements discover an unphysical loophole: black-and-white checkerboards touching only at corner nodes act artificially stiff!",
+          title: "From Valid Shape Boundaries to Discovering Optimal Load Paths",
+          body: "Steps 1 and 2 kept implicit distances and thin surface normals faithful. Next we ask where solid metal actually belongs inside a clamped beam pulled by tip force `F`. **SIMP** discretizes the beam into `18×9` **Q4** bilinear elements (`2×2 Gauss quadrature` integrates each `8×8` element stiffness `k₀`, giving element strain energy `u_eᵀ k₀ u_e` between void stiffness `E_min` and solid `E₀`) and computes **adjoint sensitivities `∂c/∂ρ_e`** to minimize compliance `c = fᵀu`. With filtering OFF, Q4 creates fake corner-hinge checkerboards!",
           callout: "Notice alternating dark-and-white squares meet diagonally at single nodes, an artifact impossible to machine cleanly.",
           presetPatch: { mode: "simp", useFilter: false, volFrac: 0.45 },
           visibleLayers: ["simp"],
@@ -935,9 +988,24 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       id: "checkerboard-filter",
       title: "Cone-Filtered Diagonal Truss Optimization",
-      body: "Step 3 exposed single-node hinge checkerboards. Applying a cone sensitivity filter (radius r_min = 1.5 elements) averages each element's adjoint sensitivity ∂c/∂ρ_e with neighbors, erasing checkerboards and enforcing a clean minimum strut width. Watch clean diagonal load-bearing ribs form above the compliance sparkline, and shift Target Volume Vf to ≤ 0.35 or ≥ 0.55 to see the weight-vs-stiffness tradeoff.",
+      bridgePages: [
+        {
+          id: "bridge-checker-to-filter",
+          kicker: "Concept Bridge",
+          title: "Reading the Live Compliance Sparkline and OC Updates",
+          body: "Step 3 exposed unfiltered Q4 checkerboards. Turning on the **cone sensitivity filter** (`w(x_i) = r_min − dist`) averages adjoint sensitivities across neighbors within `r_min = 1.5`, carving clean manufacturable ribs. Below the beam, the newly opened **sparkline** plots structural **compliance `fᵀu`** (vertical, lower = stiffer) across **Optimality Criteria (`OC`)** iterations (horizontal), which you can also advance manually in the Inspector via **Step +1 OC**.",
+          callout: "Watch compliance drop monotonically along the sparkline as diagonal ribs settle into stiff equilibrium.",
+          presetPatch: { mode: "simp", useFilter: true, volFrac: 0.45 },
+          visibleLayers: ["simp", "sparkline"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "With cone filtering ON, watch diagonal load-bearing ribs form cleanly above the compliance sparkline. Keeping **Cone Sensitivity Filter ON**, shift **Target Volume `Vf`** to `≤ 0.35` or `≥ 0.55` to observe how trimming material lowers mass at the cost of higher compliance `fᵀu`.",
       tryPrompt:
-        "Adjust Target Volume Vf away from 0.45 (to ≤ 0.35 or ≥ 0.55) and compare Compliance fᵀu against weight in the live sparkline.",
+        "Keep Cone Filter ON and adjust Target Volume Vf away from 0.45 (to ≤ 0.35 or ≥ 0.55) to compare Compliance fᵀu against weight.",
       presetPatch: { mode: "simp", useFilter: true, volFrac: 0.45 },
       visibleControls: ["volFrac", "useFilter"],
       visibleLayers: ["simp", "sparkline"],
@@ -948,13 +1016,13 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Tune Target Volume Vf to ≤ 0.35 or ≥ 0.55 to observe compliance vs weight",
+        prompt: "Keep Filter ON and tune Target Volume Vf to ≤ 0.35 or ≥ 0.55 to observe compliance vs weight",
         check: (_sim, params) => {
           const vf = Number(params.volFrac ?? 0.45);
-          return vf <= 0.35 || vf >= 0.55;
+          return Boolean(params.useFilter) && (vf <= 0.35 || vf >= 0.55);
         },
         progressText: (sim, params) =>
-          `Vf = ${Number(params.volFrac ?? 0.45).toFixed(2)} (target ≤0.35 or ≥0.55) · c = ${sim.simpState.compliance.toFixed(1)}`,
+          `Filter ${Boolean(params.useFilter) ? "ON ✓" : "OFF (turn ON)"} · Vf = ${Number(params.volFrac ?? 0.45).toFixed(2)} (≤0.35 or ≥0.55) · c = ${sim.simpState.compliance.toFixed(1)}`,
         insight:
           "Filtering enforces a minimum member thickness while lower Vf forces leaner trusses at higher compliance fᵀu."
       },
@@ -1014,7 +1082,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "lab24-q3-thin-wall-condition",
       title: "When Euclidean k-NN Flips Normals",
       question:
-        "On a thin airfoil or stamped sheet-metal rib with surface spacing Δs and wall thickness t, when does euclidean_knn jump across the gap and flip normals?",
+        "On a thin airfoil or stamped sheet-metal rib with surface spacing Δs and wall thickness t, when does Euclidean k-NN jump across the gap and flip normals?",
       options: [
         "Only when thickness t exceeds 10 × Δs",
         "Only when the airfoil sits completely vertical at 90°",
@@ -1083,7 +1151,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       title: "Topological Coedge Traversal vs Euclidean Proximity",
       category: "systems",
       markdown:
-        "In [@occt] B-Rep kernels, every face boundary loop carries oriented `Coedge` pointers sharing topological vertices. Propagating orientation via face-edge BFS (`elem_plus_tangent`) follows manifold adjacency rather than $\\mathbb{R}^2$ Euclidean distance, preventing thin-wall normal inversion on turbine trailing edges, stamped sheet metal, and micro-channels.",
+        "In [@occt] B-Rep kernels, every face boundary loop carries oriented `Coedge` pointers sharing topological vertices. Propagating orientation via face-edge BFS (Mesh-Adjacency BFS) follows manifold adjacency rather than $\\mathbb{R}^2$ Euclidean distance, preventing thin-wall normal inversion on turbine trailing edges, stamped sheet metal, and micro-channels.",
       citations: ["occt", "jacobson2013"]
     },
     {
@@ -1162,7 +1230,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           tone: probe.eikonalViolation > 0.05 ? "red" : "green"
         },
         {
-          label: "Band Mean |‖∇φ‖-1|",
+          label: "Mean |‖∇φ‖-1|",
           value: grid.bandMeanViolation.toFixed(3),
           tone: grid.bandMeanViolation > 0.05 ? "orange" : "green"
         },
@@ -1184,13 +1252,13 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       const res = getAirfoilRepair(sim, params);
       return [
         {
-          label: "elem_plus_tangent",
+          label: "Mesh-Adj BFS",
           value: `${(res.topoAccuracy * 100).toFixed(0)}%`,
           unit: "SIDE-FAITHFUL",
           tone: "green"
         },
         {
-          label: "euclidean_knn",
+          label: "Euclidean k-NN",
           value: `${(res.knnAccuracy * 100).toFixed(0)}%`,
           unit: `${res.knnFlippedCount} FLIPPED`,
           tone: res.knnFlippedCount > 0 ? "red" : "green"
@@ -1259,7 +1327,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         L.topFrame.y,
         L.topFrame.w,
         L.topFrame.h,
-        "Mode A: Smooth-Min CSG Signed Distance Field & Eikonal Violation |‖∇φ‖ − 1|",
+        L.topFrame.w < 420
+          ? "CSG SDF & Eikonal |‖∇φ‖ − 1|"
+          : "Smooth-Min CSG Signed Distance Field & Eikonal Violation |‖∇φ‖ − 1|",
         scene.mode === "hard"
           ? "HARD MIN (EXACT EIKONAL)"
           : `${scene.mode.toUpperCase()} SMIN (k=${scene.blendK.toFixed(2)})`,
@@ -1365,14 +1435,26 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         drawDragHandle(
           ctx,
           { id: "circle", x: c1Scr.x, y: c1Scr.y, radius: 8, label: "Circle SDF" },
-          { hovered: hoveredHandle === "circle", active: activeHandle === "circle", accent: PALETTE.blue }
+          {
+            hovered: hoveredHandle === "circle",
+            active: activeHandle === "circle",
+            accent: PALETTE.blue,
+            labelOffsetY: 18,
+            bounds: L.arena
+          }
         );
       }
       if (isHandleFocused(state, "box")) {
         drawDragHandle(
           ctx,
           { id: "box", x: c2Scr.x, y: c2Scr.y, radius: 8, label: "Rounded Box" },
-          { hovered: hoveredHandle === "box", active: activeHandle === "box", accent: PALETTE.purple }
+          {
+            hovered: hoveredHandle === "box",
+            active: activeHandle === "box",
+            accent: PALETTE.purple,
+            labelOffsetY: 18,
+            bounds: L.arena
+          }
         );
       }
       if (isHandleFocused(state, "probe")) {
@@ -1389,7 +1471,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
             hovered: hoveredHandle === "probe",
             active: activeHandle === "probe",
             accent: qEval.eikonalViolation > 0.05 ? PALETTE.red : PALETTE.green,
-            labelOffsetY: 20
+            labelOffsetY: -18,
+            bounds: L.arena
           }
         );
       }
@@ -1407,25 +1490,36 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         shadow: true
       });
       ctx.save();
-      ctx.font = '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
+      ctx.font = L.compactH
+        ? '600 10px Inter, ui-sans-serif, system-ui, sans-serif'
+        : '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText("Eikonal Diagnostic Legend", L.footer.x + 14, L.footer.y + 20);
-      ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText(
+        "Eikonal Legend · Blue=Inside (φ<0) · Green=Out · Dashed=±0.16",
+        L.footer.x + 12,
+        L.footer.y + (L.compactH ? 15 : 20),
+        Math.max(120, L.footer.w - 24)
+      );
+      ctx.font = L.compactH
+        ? '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
-        `Red glow = |‖∇φ‖ - 1| > 0.05  ·  Band violations: ${grid.bandViolationPct.toFixed(1)}%  ·  Max error: ${grid.bandMaxViolation.toFixed(3)}`,
-        L.footer.x + 14,
-        L.footer.y + 44,
-        Math.max(120, L.footer.w - 28)
+        `Red glow = |‖∇φ‖ − 1| > 0.05 · Viol: ${grid.bandViolationPct.toFixed(1)}% · Max err: ${grid.bandMaxViolation.toFixed(3)}`,
+        L.footer.x + 12,
+        L.footer.y + (L.compactH ? 34 : 44),
+        Math.max(120, L.footer.w - 24)
       );
-      ctx.fillText(
-        "Hard min preserves unit gradient away from medial axis; smooth-min collapses gradient in blend zones.",
-        L.footer.x + 14,
-        L.footer.y + 64,
-        L.footer.w - 28
-      );
+      if (!L.compactH) {
+        ctx.fillText(
+          "Hard min preserves unit gradient away from medial axis; smooth-min collapses gradient in blend zones.",
+          L.footer.x + 12,
+          L.footer.y + 64,
+          L.footer.w - 24
+        );
+      }
       ctx.restore();
       return;
     }
@@ -1444,7 +1538,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         L.topFrame.y,
         L.topFrame.w,
         L.topFrame.h,
-        "Broken Baseline: euclidean_knn Normal Propagation (Jumps Thin Gap)",
+        L.topFrame.w < 440
+          ? "Broken: Euclidean k-NN (Jumps Thin Gap)"
+          : "Broken Baseline: Euclidean k-NN Normal Propagation (Jumps Thin Gap)",
         `${(res.knnAccuracy * 100).toFixed(0)}% FAITHFUL · ${res.gapJumps} GAP JUMPS`,
         PALETTE.red
       );
@@ -1454,7 +1550,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         L.botFrame.y,
         L.botFrame.w,
         L.botFrame.h,
-        "Topology-Aware: Face-Edge BFS elem_plus_tangent",
+        L.botFrame.w < 440
+          ? "Topology-Aware: Mesh-Adjacency BFS"
+          : "Topology-Aware: Face-Edge Mesh-Adjacency BFS",
         "100% SIDE-FAITHFUL",
         PALETTE.green
       );
@@ -1468,7 +1566,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         ctx.rect(inner.x, inner.y, inner.w, inner.h);
         ctx.clip();
 
-        // Draw cross-gap jump lines for euclidean_knn
+        // Draw cross-gap jump lines for Euclidean k-NN
         if (!useTopo) {
           for (const el of res.elements) {
             if (el.knnJumpedGap && el.knnParentId >= 0) {
@@ -1502,17 +1600,65 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           });
         }
 
+        // Draw Δs vs t bracket near the trailing edge in the top panel
+        if (!useTopo && res.elements.length >= 4) {
+          const upperTail = res.elements[2];
+          const lowerTail = res.elements.find(
+            (el) => el.side === "lower" && Math.abs(el.mid.x - upperTail.mid.x) < 0.08
+          );
+          const dsA = airfoilWorldToScreen(upperTail.p0, inner, L.chordPx);
+          const dsB = airfoilWorldToScreen(upperTail.p1, inner, L.chordPx);
+          const dsY = Math.min(dsA.y, dsB.y) - 10;
+          ctx.save();
+          ctx.strokeStyle = PALETTE.blue;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(dsB.x, dsY);
+          ctx.lineTo(dsA.x, dsY);
+          ctx.moveTo(dsB.x, dsY - 3);
+          ctx.lineTo(dsB.x, dsY + 3);
+          ctx.moveTo(dsA.x, dsY - 3);
+          ctx.lineTo(dsA.x, dsY + 3);
+          ctx.stroke();
+          ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = PALETTE.blue;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillText("Δs", 0.5 * (dsA.x + dsB.x), dsY - 2);
+
+          if (lowerTail) {
+            const tTop = airfoilWorldToScreen(upperTail.mid, inner, L.chordPx);
+            const tBot = airfoilWorldToScreen(lowerTail.mid, inner, L.chordPx);
+            const brX = Math.min(inner.x + inner.w - 22, Math.max(dsA.x, dsB.x) + 12);
+            ctx.strokeStyle = PALETTE.orange;
+            ctx.beginPath();
+            ctx.moveTo(brX, tTop.y);
+            ctx.lineTo(brX, tBot.y);
+            ctx.moveTo(brX - 3, tTop.y);
+            ctx.lineTo(brX + 3, tTop.y);
+            ctx.moveTo(brX - 3, tBot.y);
+            ctx.lineTo(brX + 3, tBot.y);
+            ctx.stroke();
+            ctx.fillStyle = PALETTE.orange;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText("t", brX + 5, 0.5 * (tTop.y + tBot.y));
+          }
+          ctx.restore();
+        }
+
         const selEl = res.elements[selIdx];
         const selScr = airfoilWorldToScreen(selEl.mid, inner, L.chordPx);
         drawPillLabel(
           ctx,
           useTopo ? "Coedge BFS OK" : selEl.knnCorrect ? "Side OK" : "FLIPPED n→-n!",
           clamp(selScr.x, inner.x + 64, inner.x + inner.w - 64),
-          inner.y + 16,
+          inner.y + 14,
           {
             color: useTopo || selEl.knnCorrect ? PALETTE.green : PALETTE.red,
             bg: useTopo || selEl.knnCorrect ? "#f0fdf4" : "#fef2f2",
-            border: useTopo || selEl.knnCorrect ? "#bbf7d0" : "#fecaca"
+            border: useTopo || selEl.knnCorrect ? "#bbf7d0" : "#fecaca",
+            bounds: inner
           }
         );
 
@@ -1543,7 +1689,12 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
             radius: 8,
             label: `t/c=${res.thickness.toFixed(3)}`
           },
-          { hovered: hoveredHandle === "thick", active: activeHandle === "thick", accent: PALETTE.orange }
+          {
+            hovered: hoveredHandle === "thick",
+            active: activeHandle === "thick",
+            accent: PALETTE.orange,
+            bounds: L.topInner
+          }
         );
       }
       if (isHandleFocused(state, "probeElem")) {
@@ -1560,14 +1711,15 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
             hovered: hoveredHandle === "probeElem",
             active: activeHandle === "probeElem",
             accent: PALETTE.blue,
-            labelOffsetY: 20
+            labelOffsetY: 20,
+            bounds: L.botInner
           }
         );
       }
       return;
     }
 
-    // Mode C: 18x9 Q4 Plane-Stress SIMP Cantilever
+    // SIMP: 18x9 Q4 Plane-Stress Cantilever
     syncSimpParams(sim, params);
     const showSparkline = hasLayer(state, "sparkline");
     lastSimpSparkMap.set(sim, showSparkline);
@@ -1581,7 +1733,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       L.topFrame.y,
       L.topFrame.w,
       L.topFrame.h,
-      "Mode C: Live 18×9 Q4 Plane-Stress SIMP Cantilever Optimizer (380 DOFs)",
+      L.topFrame.w < 440
+        ? "18×9 Q4 SIMP Cantilever (380 DOFs)"
+        : "Live 18×9 Q4 Plane-Stress SIMP Cantilever Optimizer (380 DOFs)",
       useFilter ? `FILTER ON (r=1.5) · ITER ${s.iteration}` : `FILTER OFF (CHECKERBOARD) · ITER ${s.iteration}`,
       useFilter ? PALETTE.blue : PALETTE.red
     );
@@ -1636,14 +1790,26 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       drawDragHandle(
         ctx,
         { id: "loadTip", x: tipX, y: tipY, radius: 8.5, label: "Load F" },
-        { hovered: hoveredHandle === "loadTip", active: activeHandle === "loadTip", accent: PALETTE.orange, labelOffsetY: -18 }
+        {
+          hovered: hoveredHandle === "loadTip",
+          active: activeHandle === "loadTip",
+          accent: PALETTE.orange,
+          labelOffsetY: -18,
+          bounds: L.arena
+        }
       );
     }
     if (isHandleFocused(state, "loadAngle")) {
       drawDragHandle(
         ctx,
         { id: "loadAngle", x: fEndX, y: fEndY, radius: 7, label: `${sim.loadAngleDeg.toFixed(0)}°` },
-        { hovered: hoveredHandle === "loadAngle", active: activeHandle === "loadAngle", accent: PALETTE.purple, labelOffsetY: 18 }
+        {
+          hovered: hoveredHandle === "loadAngle",
+          active: activeHandle === "loadAngle",
+          accent: PALETTE.purple,
+          labelOffsetY: 18,
+          bounds: L.arena
+        }
       );
     }
     ctx.restore();
@@ -1659,22 +1825,25 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       shadow: true
     });
     ctx.save();
-    ctx.font = '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
+    const compactFooter = L.footer.h < 84;
+    ctx.font = compactFooter
+      ? '600 9.5px Inter, ui-sans-serif, system-ui, sans-serif'
+      : '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      `Compliance fᵀu = ${s.compliance.toFixed(2)}  ·  Volume Vf = ${s.volumeFraction.toFixed(3)}  ·  Checkerboard Index = ${s.checkerboardIndex.toFixed(3)}`,
-      L.footer.x + 14,
-      L.footer.y + 20,
-      Math.max(120, L.footer.w - 28)
+      `Compliance fᵀu = ${s.compliance.toFixed(1)} · Vf = ${s.volumeFraction.toFixed(2)} · Checker = ${s.checkerboardIndex.toFixed(3)}`,
+      L.footer.x + 12,
+      L.footer.y + (compactFooter ? 14 : 18),
+      Math.max(120, L.footer.w - 24)
     );
 
     // Sparkline of compliance history
-    const spX = L.footer.x + 14;
-    const spY = L.footer.y + 36;
-    const spW = L.footer.w - 28;
-    const spH = L.footer.h - 48;
+    const spX = L.footer.x + 12;
+    const spY = L.footer.y + (compactFooter ? 26 : 34);
+    const spW = Math.max(80, L.footer.w - 24);
+    const spH = Math.max(18, L.footer.h - (compactFooter ? 38 : 50));
     const hist = s.complianceHistory;
     if (hist.length > 1) {
       const hMax = Math.max(1e-3, ...hist);
@@ -1690,6 +1859,13 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       ctx.strokeStyle = useFilter ? PALETTE.blue : PALETTE.red;
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "left";
+      ctx.fillText("OC iter 0", spX, L.footer.y + L.footer.h - 7);
+      ctx.textAlign = "right";
+      ctx.fillText(`iter ${s.iteration} (fᵀu ↓)`, spX + spW, L.footer.y + L.footer.h - 7);
     }
     ctx.restore();
   },

@@ -7,6 +7,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -122,10 +123,16 @@ function appendEgoSample(sim: ParetoBoOperatorsSim, xRaw: number): void {
 const lastParetoLegendMap = new WeakMap<ParetoBoOperatorsSim, boolean>();
 
 function computeParetoLayout(safe: SafeRect, showLegend = true) {
-  const box = insetSafe(safe, 16);
-  const footerH = showLegend ? Math.min(92, Math.max(78, Math.round(box.h * 0.20))) : 0;
-  const gap = showLegend ? 12 : 0;
-  const topH = Math.max(160, box.h - footerH - gap);
+  const pad = safe.w < 450 || safe.h < 360 ? 10 : 16;
+  const box = insetSafe(safe, pad);
+  const compactH = safe.h < 500;
+  const footerH = showLegend
+    ? compactH
+      ? Math.min(72, Math.max(58, Math.round(box.h * 0.21)))
+      : Math.min(92, Math.max(76, Math.round(box.h * 0.20)))
+    : 0;
+  const gap = showLegend ? (compactH ? 8 : 12) : 0;
+  const topH = Math.max(140, box.h - footerH - gap);
 
   const topFrame: SafeRect = {
     x: box.x,
@@ -137,29 +144,31 @@ function computeParetoLayout(safe: SafeRect, showLegend = true) {
     fullW: safe.fullW,
     fullH: safe.fullH
   };
+  const fPad = box.w < 460 || topH < 148 ? 10 : 12;
+  const hH = topH < 148 ? 22 : box.w < 460 ? 34 : 34;
   const arena: SafeRect = {
-    x: box.x + 12,
-    y: box.y + 36,
-    w: Math.max(60, box.w - 24),
-    h: Math.max(60, topH - 48),
+    x: box.x + fPad,
+    y: box.y + hH,
+    w: Math.max(60, box.w - fPad * 2),
+    h: Math.max(60, topH - hH - fPad),
     cx: box.cx,
-    cy: box.y + 36 + Math.max(60, topH - 48) * 0.5,
+    cy: box.y + hH + Math.max(60, topH - hH - fPad) * 0.5,
     fullW: safe.fullW,
     fullH: safe.fullH
   };
 
-  const padL = 54;
-  const padR = 32;
-  const padT = 18;
-  const padB = 34;
+  const padL = safe.w < 420 ? 40 : 54;
+  const padR = safe.w < 420 ? 18 : 32;
+  const padT = safe.w < 450 ? 28 : 18;
+  const padB = 30;
   const plot = {
     x: arena.x + padL,
     y: arena.y + padT,
-    w: Math.max(120, arena.w - padL - padR),
-    h: Math.max(100, arena.h - padT - padB)
+    w: Math.max(100, arena.w - padL - padR),
+    h: Math.max(80, arena.h - padT - padB)
   };
   const footer = { x: box.x, y: box.y + topH + gap, w: box.w, h: footerH };
-  return { topFrame, arena, plot, footer };
+  return { topFrame, arena, plot, footer, compactH };
 }
 
 function paretoToScreen(j1: number, j2: number, plot: { x: number; y: number; w: number; h: number }): Vec2 {
@@ -172,10 +181,12 @@ function paretoToScreen(j1: number, j2: number, plot: { x: number; y: number; w:
 }
 
 function computeEgoLayout(safe: SafeRect) {
-  const box = insetSafe(safe, 16);
-  const gap = 12;
-  const gpH = Math.max(130, Math.round((box.h - gap) * 0.62));
-  const eiH = Math.max(95, box.h - gap - gpH);
+  const pad = safe.w < 450 || safe.h < 360 ? 10 : 16;
+  const box = insetSafe(safe, pad);
+  const compact = safe.w < 450 || safe.h < 500;
+  const gap = compact ? 8 : 12;
+  const gpH = Math.max(115, Math.round((box.h - gap) * 0.60));
+  const eiH = Math.max(88, box.h - gap - gpH);
 
   const gpFrame: SafeRect = {
     x: box.x,
@@ -198,33 +209,44 @@ function computeEgoLayout(safe: SafeRect) {
     fullH: safe.fullH
   };
 
-  const padL = 48;
-  const padR = 24;
+  const padL = safe.w < 420 ? 34 : 46;
+  const padR = safe.w < 420 ? 14 : 24;
+  const gpTop = compact ? 54 : 42;
   const gpPlot = {
-    x: gpFrame.x + 12 + padL,
-    y: gpFrame.y + 42,
-    w: Math.max(100, gpFrame.w - 24 - padL - padR),
-    h: Math.max(60, gpFrame.h - 76)
+    x: gpFrame.x + 10 + padL,
+    y: gpFrame.y + gpTop,
+    w: Math.max(90, gpFrame.w - 20 - padL - padR),
+    h: Math.max(48, gpFrame.h - gpTop - 18)
   };
+  const eiTop = eiFrame.h < 148 ? 28 : 38;
   const eiPlot = {
-    x: eiFrame.x + 12 + padL,
-    y: eiFrame.y + 40,
+    x: eiFrame.x + 10 + padL,
+    y: eiFrame.y + eiTop,
     w: gpPlot.w,
-    h: Math.max(40, eiFrame.h - 62)
+    h: Math.max(36, eiFrame.h - eiTop - 14)
   };
-  const lsBar = {
-    x: gpPlot.x + gpPlot.w - 150,
-    y: gpFrame.y + 16,
-    w: 130
-  };
-  return { gpFrame, eiFrame, gpPlot, eiPlot, lsBar };
+  const lsW = Math.min(126, gpPlot.w * 0.42);
+  const lsBar = compact
+    ? {
+        x: gpFrame.x + gpFrame.w - lsW - 14,
+        y: gpFrame.y + 34,
+        w: lsW
+      }
+    : {
+        x: gpPlot.x + gpPlot.w - lsW - 4,
+        y: gpFrame.y + 20,
+        w: lsW
+      };
+  return { gpFrame, eiFrame, gpPlot, eiPlot, lsBar, compact };
 }
 
 function computeOpLayout(safe: SafeRect) {
-  const box = insetSafe(safe, 16);
-  const gap = 12;
-  const topH = Math.max(130, Math.round((box.h - gap) * 0.58));
-  const botH = Math.max(100, box.h - gap - topH);
+  const pad = safe.w < 450 || safe.h < 360 ? 10 : 16;
+  const box = insetSafe(safe, pad);
+  const compact = safe.w < 460 || safe.h < 500;
+  const gap = compact ? 8 : 12;
+  const topH = Math.max(125, Math.round((box.h - gap) * 0.58));
+  const botH = Math.max(94, box.h - gap - topH);
 
   const topFrame: SafeRect = {
     x: box.x,
@@ -246,19 +268,22 @@ function computeOpLayout(safe: SafeRect) {
     fullW: safe.fullW,
     fullH: safe.fullH
   };
+  const padL = safe.w < 420 ? 44 : 58;
+  const padR = safe.w < 420 ? 16 : 24;
+  const cpTop = compact ? 52 : 56;
   const cpPlot = {
-    x: topFrame.x + 60,
-    y: topFrame.y + 44,
-    w: Math.max(100, topFrame.w - 86),
-    h: Math.max(60, topFrame.h - 74)
+    x: topFrame.x + padL,
+    y: topFrame.y + cpTop,
+    w: Math.max(90, topFrame.w - padL - padR),
+    h: Math.max(52, topFrame.h - cpTop - 24)
   };
   const barBox = {
-    x: botFrame.x + 18,
-    y: botFrame.y + 42,
-    w: Math.max(100, botFrame.w - 36),
-    h: Math.max(50, botFrame.h - 56)
+    x: botFrame.x + 14,
+    y: botFrame.y + (botFrame.h < 148 ? 28 : 38),
+    w: Math.max(90, botFrame.w - 28),
+    h: Math.max(46, botFrame.h - (botFrame.h < 148 ? 36 : 48))
   };
-  return { topFrame, botFrame, cpPlot, barBox };
+  return { topFrame, botFrame, cpPlot, barBox, compact };
 }
 
 // ============================================================================
@@ -475,7 +500,7 @@ const Lab25Inspector: React.FC<LabInspectorProps<ParetoBoOperatorsSim>> = ({
     );
   }
 
-  // Mode C: Operator Permutation SVG comparison
+  // Operator Permutation SVG comparison
   const permuted = Boolean(params.permuteMesh ?? true);
   const bench = evaluateOperatorPermutationBenchmark({
     camber: sim.camber,
@@ -562,7 +587,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     "Non-convex Chebyshev/ε Pareto reachability, exact Cholesky Matérn-5/2 GP + Expected Improvement, and permutation-invariant Shape-DINO operators.",
   tags: ["ML Architecture", "Physics Theory", "2026 Frontier"],
   previewKind: "pareto",
-  controlsSummary: "Mode A/B/C · Weight w & ε · GP Lengthscale l · Permute Mesh IDs",
+  controlsSummary: "Lab View · Weight w & ε · GP Lengthscale l · Permute Mesh IDs",
   landmarkPapers: [
     "jones1998ego",
     "rasmussen2006gp",
@@ -584,17 +609,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       kind: "segment",
       key: "mode",
-      label: "Lab Module",
+      label: "Lab View",
       options: [
-        { value: "pareto", label: "A: Pareto" },
-        { value: "ego", label: "B: Matérn GP + EGO" },
-        { value: "operators", label: "C: Operators" }
+        { value: "pareto", label: "Pareto" },
+        { value: "ego", label: "Matérn GP + EGO" },
+        { value: "operators", label: "Neural Operators" }
       ]
     },
     {
       kind: "slider",
       key: "paretoWeight",
-      label: "Scalarization Weight w (Mode A)",
+      label: "Scalarization Weight w",
       min: 0.05,
       max: 0.95,
       step: 0.02,
@@ -603,7 +628,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       kind: "slider",
       key: "epsilonBound",
-      label: "ε-Constraint Bound J₂ ≤ ε (Mode A)",
+      label: "ε-Constraint Bound J₂ ≤ ε",
       min: 0.16,
       max: 0.95,
       step: 0.02,
@@ -612,7 +637,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       kind: "slider",
       key: "gpLengthscale",
-      label: "Matérn-5/2 Lengthscale l (Mode B)",
+      label: "Matérn-5/2 Lengthscale l",
       min: 0.05,
       max: 0.35,
       step: 0.01,
@@ -621,7 +646,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       kind: "toggle",
       key: "permuteMesh",
-      label: "Permute Mesh Vertex IDs (Mode C)",
+      label: "Permute Mesh Vertex IDs",
       onLabel: "IDs Permuted",
       offLabel: "Canonical Order",
       visibleWhen: (p) => String(p.mode ?? "pareto") === "operators"
@@ -629,7 +654,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       kind: "toggle",
       key: "showGroundTruth",
-      label: "Show Hidden Objective f(x) (Mode B)",
+      label: "Show Hidden Objective f(x)",
       onLabel: "Truth Visible",
       offLabel: "Truth Hidden",
       visibleWhen: (p) => String(p.mode ?? "pareto") === "ego"
@@ -649,9 +674,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       params: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: true }
     },
     {
-      id: "operator-perm-e006",
+      id: "operator-perm-blowup",
       label: "Mesh Permutation Blowup",
-      description: "Vertex-ID shuffling explodes FixedMesh_POD_Oracle (0.0134 → 277.12) while DeepONet & Shape-DINO stay invariant.",
+      description: "Vertex-ID shuffling explodes Fixed-Mesh POD (0.0134 → 277.12) while DeepONet & Shape-DINO stay invariant.",
       params: { mode: "operators", permuteMesh: true }
     },
     {
@@ -663,17 +688,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-pareto-hook",
       kicker: "Design Optimization",
-      title: "Balancing Competing Goals Along the Pareto Frontier",
-      body: "On screen, the plot pits **drag `J₁`** (horizontal) against **mass `J₂`** (vertical), so bottom-left is best. Cutting drag often needs thinner wings that add stress or mass. Gray dots are dominated designs beaten on both goals at once. The solid blue-and-orange **Pareto frontier** tracks the no-free-lunch compromises where improving one goal worsens the other. When that curve bends inward like the orange dent, sweeping a straight weighted-sum line skips right past the best balanced parts.",
-      callout: "Every gray dot is strictly beaten on both drag and mass; only points along the Pareto curve deserve engineering trade-off decisions.",
+      title: "Pareto Frontiers, Dominated Designs, and Hypervolume",
+      body: "On screen, aerodynamic **drag `J₁`** (horizontal) trades off against structural **mass `J₂`** (vertical), so bottom-left is best. Gray dots are **dominated** designs beaten on both goals simultaneously. The blue-and-orange **Pareto frontier** traces the non-dominated compromises where cutting drag forces extra mass. Engineers measure frontier coverage by **hypervolume** (the shaded area between the Pareto curve and a poor worst-case reference point `r`) and sweep weights via **scalarization** (combining competing scores into one scalar number).",
+      callout: "Every gray dot is beaten on both drag and mass; maximizing hypervolume pushes the Pareto curve closer to bottom-left.",
       presetPatch: {
         mode: "pareto",
         paretoWeight: 0.52,
         epsilonBound: 0.68
       },
-      visibleLayers: ["pareto", "linear"],
+      visibleLayers: ["pareto", "linear", "legend"],
       focusHandles: [],
       hudIndices: [0, 3],
       autoPlay: false,
@@ -683,29 +708,46 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-2-chebyshev-eps",
       kicker: "Pareto Geometry",
       title: "Reaching Inside Curved Indents With Chebyshev and ε-Caps",
-      body: "A straight weighted-sum line works like stretching a plank under the curve: it touches only outer shoulders (convex hull) and misses the orange dent. To enter concave indents, **weighted Chebyshev** uses the **`L∞` max norm** (`max(w₁·ΔJ₁, w₂·ΔJ₂)`), expanding a square frame from **utopia point `z*`** (unreachable lowest drag and lowest mass) until its corner pushes straight into the dent. The **`ε`-constraint** sets a hard mass cap `J₂ ≤ ε` and minimizes drag `J₁` below it.",
-      callout: "Expanding square Chebyshev boxes and horizontal mass caps J2 <= ε reach every single point inside curved Pareto indents.",
+      body: "A straight weighted-sum line rests against the outer shoulders (lower convex hull) and skips right over the orange inward indent. **Weighted Chebyshev** uses the **`L∞` max norm** (`max(w₁(J₁−z₁*), w₂(J₂−z₂*)) + ρ(J₁+J₂)`), expanding a square corner outward from the labeled **utopia point `z*`** (unreachable ideal lowest drag and mass; tiny `ρ` breaks ties along flat edges) straight into the indent. The **`ε`-constraint** sets a hard mass cap `J₂ ≤ ε` and minimizes drag `J₁` underneath.",
+      callout: "Expanding square Chebyshev boxes from z* and horizontal mass caps J₂ ≤ ε reach every point inside curved indents.",
       presetPatch: {
         mode: "pareto",
         paretoWeight: 0.52,
         epsilonBound: 0.62
       },
-      visibleLayers: ["pareto", "linear", "chebyshev", "epsilon"],
+      visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
       focusHandles: [],
       hudIndices: [1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.52, ny: 0.50 }
     },
     {
-      id: "intro-3-ego",
+      id: "intro-3-ego-gp",
       kicker: "Surrogate Search",
-      title: "Searching Expensive Simulations With Bayesian Optimization",
-      body: "When each CFD or FEA run takes hours, **Efficient Global Optimization (EGO)** fits a **Matérn-5/2 Gaussian Process (GP)** (a smooth probabilistic curve allowing realistic bends without being infinitely stiff) through tested black dots. **Cholesky conditioning** (an exact matrix factorization) pins the solid blue mean `μ(x)` through noiseless dots so the shaded `±2σ` ribbon pinches to zero there and widens in untested gaps. Below, **Expected Improvement `EI(x)`** peaks where `μ` is low and `σ` is wide.",
-      callout: "At noiseless observed points, uncertainty σ shrinks to zero, forcing EI(x) down and steering search toward unexplored valleys.",
+      title: "Gaussian Process Posteriors and Cholesky Conditioning",
+      body: "When each CFD or FEA run takes hours, **Efficient Global Optimization (`EGO`)** fits a **Matérn-5/2 Gaussian Process (`GP`)** through tested black dots (`C²` smooth paths allowing realistic bends without infinite stiffness). **Cholesky factorization** (`K + σ²I = L Lᵀ`) solves the linear system stably so the blue mean `μ(x)` passes through noiseless dots while the `±2σ` ribbon pinches shut there. **Log Marginal Likelihood (`Log Marg Lik`)** measures how well lengthscale `l` fits the data without overfitting or underfitting.",
+      callout: "At noiseless observed dots, posterior spread σ collapses to zero and widens cleanly across untested gaps.",
       presetPatch: {
         mode: "ego",
         gpLengthscale: 0.15,
         showGroundTruth: true
+      },
+      visibleLayers: [],
+      focusHandles: [],
+      hudIndices: [0, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-4-ego-ei",
+      kicker: "Acquisition Strategy",
+      title: "Balancing Exploration and Exploitation With Expected Improvement",
+      body: "Where should `EGO` spend its next expensive simulation? Closed-form **Expected Improvement `EI(x)`** (purple curve below) blends normal **CDF `Φ(Z)`** and **PDF `φ(Z)`** to reward both low predicted mean (`f_min − μ − ξ`, exploitation, with tiny `ξ = 0.01` preventing stalls near `f_min`) and wide uncertainty (`σ`, exploration). Because `σ → 0` at every already-run dot, `EI(x)` drops to zero there and peaks in unexplored valleys.",
+      callout: "Watch the green vertical dashed line mark argmax EI(x), pointing directly toward the most promising untested valley.",
+      presetPatch: {
+        mode: "ego",
+        gpLengthscale: 0.24,
+        showGroundTruth: false
       },
       visibleLayers: [],
       focusHandles: [],
@@ -714,16 +756,32 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-operators",
+      id: "intro-5-cp-wing",
+      kicker: "Aerodynamic Fields",
+      title: "Wing Camber, Thickness, and Surface Pressure C_p(x/c)",
+      body: "Rather than predicting one scalar score, engineers often predict the full surface **pressure coefficient `C_p(x/c) = (p − p_∞)/(½ρU²)`** from nose (`x/c = 0`) to tail (`1`), plotted **negative-up (`−C_p`)** so low-pressure suction lift appears as a tall upper peak. Look at the airfoil silhouette inset: **camber** arches the wing's centerline upward to boost lift, while **thickness** widens the profile between upper and lower skins.",
+      callout: "Negative-up pressure plotting puts the leading-edge suction spike at the top of the chart alongside the live wing cross-section.",
+      presetPatch: {
+        mode: "operators",
+        permuteMesh: false
+      },
+      visibleLayers: ["operators", "table"],
+      focusHandles: [],
+      hudIndices: [1, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-6-operators",
       kicker: "Field Surrogates",
-      title: "Full-Field Neural Operators and Mesh Renumbering",
-      body: "Instead of predicting one scalar score, engineers often want the entire airfoil surface pressure curve C_p(x/c) from leading edge (0) to trailing edge (1), plotted negative-up so suction peaks rise. Whenever a CAD tool tweaks wing camber or thickness, remeshers routinely shuffle vertex index IDs. Fixed-slot baselines like FixedMesh_POD (Proper Orthogonal Decomposition, a classic SVD linear modal basis tied to fixed vertex array slots) blow up purely from an **array-slot indexing artifact** when IDs change on the exact same wing. Coordinate-based neural operators (DeepONet and Shape-DINO) query spatial positions directly and stay immune to vertex shuffling.",
-      callout: "Coordinate-based operators read continuous positions (x, y) instead of array indices, staying accurate even after arbitrary remeshing.",
+      title: "Coordinate Neural Operators vs Fixed-Mesh POD Blowups",
+      body: "When a CAD remesher changes wing camber or thickness, vertex IDs often shuffle (`[v₀, v₁, ...]`). **Fixed-Mesh POD** (Proper Orthogonal Decomposition built via **SVD**, Singular Value Decomposition, on fixed vertex array slots) suffers an **array-slot indexing artifact** and explodes (`L2 = 277.12` vs `C_p` scale `~2.0`). **DeepONet** (`Σ b_k(a) t_k(x)`, pairing shape-parameter **branch `b_k(a)`** with continuous coordinate **trunk `t_k(x)`**) and **Shape-DINO** (which adds **Hilbert-Schmidt `‖·‖_HS` Fréchet shape-derivative supervision**) query `(x, y)` directly and stay invariant.",
+      callout: "Coordinate-queried trunks ignore vertex renumbering; Shape-DINO further cuts shape-gradient error roughly 9×.",
       presetPatch: {
         mode: "operators",
         permuteMesh: true
       },
-      visibleLayers: [],
+      visibleLayers: ["operators", "table"],
       focusHandles: [],
       hudIndices: [0, 2],
       autoPlay: false,
@@ -734,12 +792,12 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       id: "nonconvex-pareto",
       title: "Linear Scalarization Skips Non-Convex Indents",
-      body: "We begin with multi-objective trade-offs between aerodynamic drag $J_1$ and structural mass $J_2$. Linear scalarization minimizes the weighted sum $w J_1 + (1-w) J_2$, which geometrically slides a straight dashed tangent line inward until it hits the Pareto curve. Because a straight line can touch only outer shoulders (the lower convex hull), it jumps right over the thick orange concave indent. Sweep weight $w$ past $0.50$ to watch the red Linear dot skip across.",
+      body: "We begin with multi-objective trade-offs between aerodynamic drag $J_1$ and structural mass $J_2$ parameterized by frontier coordinate $t \\in [0, 1]$ (from min-drag at $0$ to min-mass at $1$). Linear **scalarization** minimizes weighted sum $w J_1 + (1-w) J_2$, sliding a straight dashed line inward until it hits the lower convex hull and skipping right past the thick orange concave indent. Sweep weight $w$ past $0.50$ to watch the red Linear dot jump across.",
       tryPrompt:
         "Sweep Scalarization Weight w across 0.50 (from 0.35 to ≥ 0.55) and watch the red Linear dot jump across the orange indent.",
       presetPatch: { mode: "pareto", paretoWeight: 0.35, epsilonBound: 0.80 },
       visibleControls: ["paretoWeight"],
-      visibleLayers: ["pareto", "linear"],
+      visibleLayers: ["pareto", "linear", "legend"],
       focusHandles: ["weight"],
       hudIndices: [0, 3],
       usesClock: false,
@@ -751,7 +809,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         progressText: (sim, params) => {
           const w = getEffectiveWeight(sim, params);
           const res = computeParetoFrontier({ weight: w, epsilonBound: getEffectiveEps(sim, params) });
-          return `w = ${w.toFixed(2)} / 0.55 · Linear at t = ${res.linearChoice.t.toFixed(2)} (skips ${(res.linearSkippedFraction * 100).toFixed(0)}%)`;
+          return `w = ${w.toFixed(2)} / 0.55 · Frontier pos t = ${res.linearChoice.t.toFixed(2)} (skips ${(res.linearSkippedFraction * 100).toFixed(0)}%)`;
         },
         insight:
           "Supporting hyperplanes of a linear sum can only touch the lower convex hull, skipping concave Pareto indents completely."
@@ -776,22 +834,22 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           id: "bridge-linear-to-chebyshev",
           kicker: "Concept Bridge",
           title: "Trading Straight Lines for Square Corners and Hard Caps",
-          body: "Think about fitting a corner rather than a flat plank into a curved dent. A straight plank spans across the gap, touching only the two outer rims. A sharp right-angle corner pushes straight into the middle of the indentation. Weighted Chebyshev builds that corner with an expanding green L-infinity rectangle anchored at the unreachable utopia point z* (lowest possible drag and lowest possible mass). The ε-constraint method is just as direct: freeze a hard horizontal ceiling J2 <= ε on mass and pick the lowest-drag design lying underneath it.",
+          body: "Think about fitting a corner rather than a flat plank into a curved dent. A straight plank spans across the gap, touching only the two outer rims. A sharp right-angle corner pushes straight into the middle of the indentation. Weighted Chebyshev builds that corner with an expanding green L-infinity rectangle anchored at the labeled utopia point z* (lowest possible drag and lowest possible mass). The ε-constraint method is just as direct: freeze a hard horizontal ceiling J2 <= ε on mass and pick the lowest-drag design lying underneath it.",
           callout: "Where flat linear tangents bridge over concave indents, Chebyshev corners and ε-caps step cleanly inside.",
           presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.72 },
-          visibleLayers: ["pareto", "linear", "chebyshev", "epsilon"],
+          visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
           focusHandles: [],
           hudIndices: [1, 2, 3],
           autoPlay: false,
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now we replace straight tangent lines with corners and budget caps. Weighted Chebyshev grows a green $L_\\infty$ box outward from the utopia corner $z^*$ until it kisses the frontier inside the indent. The purple $\\varepsilon$-constraint minimizes drag $J_1$ subject to mass cap $J_2 \\le \\varepsilon$. Lower the purple handle below $0.62$ to drive its solution straight into the orange indent.",
+      body: "Now we replace straight tangent lines with corners and budget caps. Weighted Chebyshev grows a green $L_\\infty$ box outward from the utopia corner $z^*$ until it kisses the frontier inside the indent (with tiny `ρ` breaking ties along flat edges). The purple $\\varepsilon$-constraint minimizes drag $J_1$ subject to mass cap $J_2 \\le \\varepsilon$. Lower the purple handle below $0.62$ to drive its solution straight into the orange indent.",
       tryPrompt:
         "Lower ε-Constraint Bound J₂ ≤ ε to ≤ 0.62 (or drag the purple ε handle) so the purple point enters the orange indent.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.80 },
       visibleControls: ["epsilonBound", "paretoWeight"],
-      visibleLayers: ["pareto", "linear", "chebyshev", "epsilon"],
+      visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
       focusHandles: ["eps", "weight"],
       hudIndices: [0, 1, 2, 3],
       usesClock: false,
@@ -828,17 +886,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           id: "bridge-pareto-to-ego",
           kicker: "Concept Bridge",
           title: "Finding Optimal Shapes When Each Simulation Costs Hours",
-          body: "Drawing a dense Pareto curve assumes you can run thousands of simulations cheaply. When a single CFD or FEA solve takes hours, you need Bayesian Optimization (EGO): fit a cheap probabilistic surrogate, called a Gaussian Process (GP), through the few designs already tested. The Matérn-5/2 kernel sets how wiggly that surrogate can be via its lengthscale l (small l allows sharp bends; large l assumes smooth slopes). Exact Cholesky conditioning pins the curve right onto noiseless observed points so uncertainty σ collapses to zero there and widens in untested gaps.",
+          body: "Drawing a dense Pareto curve assumes you can run thousands of simulations cheaply. When a single CFD or FEA solve takes hours, **Bayesian Optimization (`EGO`)** fits a **Matérn-5/2 Gaussian Process (`GP`)** through tested points via exact Cholesky conditioning (`K + σ²I = L Lᵀ`), tracking fit quality via **Log Marginal Likelihood (`Log Marg Lik`)**. Closed-form Expected Improvement `EI(x)` uses normal CDF `Φ(Z)` and PDF `φ(Z)` to balance low predicted cost against wide uncertainty `σ`.",
           callout: "Lengthscale l controls curve smoothness; exact noiseless conditioning shrinks uncertainty σ to zero at every already-run design.",
           presetPatch: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: true },
           visibleLayers: ["ego"],
           focusHandles: [],
-          hudIndices: [0, 1, 2],
+          hudIndices: [0, 1, 3],
           autoPlay: false,
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now we shift to expensive black-box simulations where every evaluation counts. Efficient Global Optimization [@jones1998ego] fits a Matérn-5/2 Gaussian Process [@rasmussen2006gp] whose blue `±2σ` ribbon tracks uncertainty between known runs (black dots). The purple Expected Improvement curve `EI(x)` below rewards both low predicted mean `μ` and wide uncertainty `σ`. Click the GP plot to evaluate a new point and watch `EI(x)` pinch shut there and relocate its peak.",
+      body: "Now we shift to expensive black-box simulations where every evaluation counts. Efficient Global Optimization [@jones1998ego] fits a Matérn-5/2 Gaussian Process [@rasmussen2006gp] whose blue `±2σ` ribbon tracks uncertainty between known runs (black dots). Toggle **Truth Visible** if you want to peek behind the hidden objective, click the GP plot to evaluate a new point, watch `EI(x)` pinch shut there, and answer the Concept Check.",
       tryPrompt:
         "Click directly on the GP plot to add a sample evaluation, toggle Truth Visible if desired, and answer the Concept Check.",
       presetPatch: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: false },
@@ -871,19 +929,19 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         label: "Matérn-5/2 Kernel & Expected Improvement",
         formula:
           "k_{5/2}(r) = \\sigma_f^2\\left(1 + \\sqrt{5}r + \\frac{5}{3}r^2\\right)e^{-\\sqrt{5}r}, \\quad \\mathrm{EI}(x) = (f_{\\min}-\\mu-\\xi)\\Phi(Z) + \\sigma\\phi(Z)",
-        note: "Matérn-$5/2$ produces $C^2$ sample paths without over-smoothing sharp transitions, driving sample-efficient global search [@jones1998ego; @rasmussen2006gp].",
+        note: "Matérn-$5/2$ produces $C^2$ sample paths without over-smoothing sharp transitions, with small exploration jitter $\\xi = 0.01$ and normal CDF/PDF $\\Phi(Z), \\phi(Z)$ [@jones1998ego; @rasmussen2006gp].",
         citations: ["jones1998ego", "rasmussen2006gp"]
       }
     },
     {
       id: "operator-permutation",
-      title: "FixedMesh_POD Explosion vs Shape-DINO",
+      title: "Fixed-Mesh POD Explosion vs Shape-DINO",
       bridgePages: [
         {
           id: "bridge-ego-to-operators",
           kicker: "Concept Bridge",
           title: "Predicting Full Airfoil Pressure Fields Across Changing Meshes",
-          body: "Gaussian Processes shine for single scalar objectives like total drag. When optimizing wing shapes, however, engineers want the entire surface pressure coefficient curve C_p(x/c) from leading edge (0) to trailing edge (1), plotted negative-up so low-pressure suction peaks rise to the top. Because CAD remeshers routinely shuffle vertex IDs whenever camber or thickness shifts, array-indexed baselines like FixedMesh_POD match the wrong points together. Coordinate-based neural operators (DeepONet and Shape-DINO) evaluate physics directly at continuous coordinates (x, y) and match Fréchet shape derivatives (∇_shape) so gradient-based optimization stays reliable.",
+          body: "Gaussian Processes shine for single scalar objectives like drag. For full wing design, we predict the entire pressure coefficient `C_p(x/c)` (plotted negative-up so suction lift rises to the top) paired with the wing cross-section inset. Because remeshers renumber vertex IDs (`[v₀, v₁, ...]`) whenever camber or thickness shifts, slot-indexed **Fixed-Mesh POD** scrambles unrelated coordinates into a `277.12` L2 blowup (huge next to `C_p ~ 2.0`), while coordinate-queried **DeepONet** and **Shape-DINO** stay exact.",
           callout: "Querying continuous (x, y) coordinates defeats vertex renumbering; Fréchet derivative supervision keeps surrogate gradients trustworthy.",
           presetPatch: { mode: "operators", permuteMesh: false },
           visibleLayers: ["operators", "table"],
@@ -893,9 +951,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Finally, we scale from scalar Bayesian search to full-field neural operators on morphing airfoil meshes. Coordinate-based operators [@lu2021deeponet; @shapedino2026] pair a geometry branch with a spatial trunk that reads continuous coordinates `(x, y)` instead of fixed vertex IDs. Toggle **Permute Mesh Vertex IDs** ON to watch the red `FixedMesh_POD` curve explode from `0.0134` to `277.12` while DeepONet and Shape-DINO hold steady.",
+      body: "Finally, we scale from scalar Bayesian search to full-field neural operators on morphing airfoil meshes. Coordinate-based operators [@lu2021deeponet; @shapedino2026] pair a geometry **branch `b_k(a)`** (encoding wing camber and thickness `a`) with a spatial **trunk `t_k(x)`** reading continuous `(x, y)` coordinates instead of fixed vertex IDs. Drag **Camber** or **Thickness** to morph the airfoil inset, then toggle **Permute Mesh Vertex IDs** ON to watch red **Fixed-Mesh POD** explode from `0.0134` to `277.12` while DeepONet and Shape-DINO hold steady.",
       tryPrompt:
-        "Toggle Permute Mesh Vertex IDs ON to witness FixedMesh_POD explode from 0.0134 → 277.12 while DeepONet & Shape-DINO stay invariant.",
+        "Toggle Permute Mesh Vertex IDs ON to witness Fixed-Mesh POD explode from 0.0134 → 277.12 while DeepONet & Shape-DINO stay invariant.",
       presetPatch: { mode: "operators", permuteMesh: false },
       visibleControls: ["permuteMesh"],
       visibleLayers: ["operators", "table"],
@@ -909,20 +967,20 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         check: (_sim, params) => Boolean(params.permuteMesh),
         progressText: (_sim, params) =>
           Boolean(params.permuteMesh)
-            ? "Permuted IDs ON: FixedMesh_POD = 277.12 vs Shape-DINO = 0.0108 ✓"
+            ? "Permuted IDs ON: Fixed-Mesh POD = 277.12 vs Shape-DINO = 0.0108 ✓"
             : "Canonical Order active (toggle Permute Mesh Vertex IDs ON)",
         insight:
           "Coordinate-queried trunks evaluate physics at continuous positions (x, y), staying 100% invariant under arbitrary mesh renumbering."
       },
       whyExplanation:
-        "Shuffling vertex IDs breaks FixedMesh_POD completely because its linear basis expects every node to remain in the exact same array slot. DeepONet and Shape-DINO evaluate continuous coordinates directly, producing identical pressure fields regardless of how a remesher numbers the surface. Adding Fréchet shape-derivative supervision (∇_shape) in Shape-DINO cuts gradient error roughly 9× compared to unregularized DeepONet, keeping shape optimizers on track.",
+        "Shuffling vertex IDs breaks Fixed-Mesh POD completely because its linear SVD basis expects every node to remain in the exact same array slot. DeepONet and Shape-DINO evaluate continuous coordinates directly, producing identical pressure fields regardless of how a remesher numbers the surface. Adding Hilbert-Schmidt Fréchet shape-derivative supervision (∇_shape) in Shape-DINO cuts gradient error roughly 9× compared to unregularized DeepONet, keeping shape optimizers on track.",
       takeaway:
         "Coordinate-queried neural operators stay invariant under mesh vertex permutation and preserve accurate shape derivatives.",
       formalization: {
         label: "Operator Trunk Invariance & Shape-DINO Fréchet Loss",
         formula:
           "\\mathcal{G}_\\theta(a)(x) = \\sum_{k=1}^p b_k(a)\\,t_k(x), \\qquad \\mathcal{L}_{\\text{DINO}} = \\|\\mathcal{G}_\\theta - \\mathcal{G}\\|^2 + \\lambda\\,\\|D\\mathcal{G}_\\theta - D\\mathcal{G}\\|_{\\text{HS}}^2",
-        note: "Supervising Fréchet shape derivatives cuts gradient error to $0.028$ vs $0.245$ for unregularized DeepONet [@lu2021deeponet; @shapedino2026; @gano2026].",
+        note: "Supervising Fréchet shape derivatives via the Hilbert-Schmidt norm $\\|\\cdot\\|_{\\text{HS}}$ cuts gradient error to $0.028$ vs $0.245$ for unregularized DeepONet [@lu2021deeponet; @shapedino2026; @gano2026].",
         citations: ["lu2021deeponet", "shapedino2026", "gano2026"]
       }
     }
@@ -945,7 +1003,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       explanation:
         "Pareto-optimal designs are non-dominated: you can only reduce drag further by accepting higher mass, and vice versa.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.68 },
-      visibleLayers: ["pareto", "linear"],
+      visibleLayers: ["pareto", "linear", "legend"],
       camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
     },
     {
@@ -965,7 +1023,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       explanation:
         "Supporting hyperplanes of a weighted linear sum can only touch the lower convex hull; any point inside a concave indent lies strictly above the outer chord.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.80 },
-      visibleLayers: ["pareto", "linear"],
+      visibleLayers: ["pareto", "linear", "legend"],
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
     },
     {
@@ -985,7 +1043,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       explanation:
         "By the Bowman and Miettinen theorem, both right-angle L-infinity Chebyshev contours and J2 <= ε caps isolate every non-dominated point, convex or concave.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.62 },
-      visibleLayers: ["pareto", "linear", "chebyshev", "epsilon"],
+      visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
     },
     {
@@ -993,7 +1051,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Gaussian Process Exploration vs Exploitation",
       question:
-        "In Mode B (Matérn-5/2 GP + EGO), what combination produces the tallest peak in the purple Expected Improvement EI(x) acquisition curve?",
+        "In Matérn-5/2 GP + EGO, what combination produces the tallest peak in the purple Expected Improvement EI(x) acquisition curve?",
       options: [
         "An unexplored region where predicted mean μ(x) is low relative to f_min and uncertainty σ(x) is still wide.",
         "An already-evaluated noiseless point x_i where uncertainty σ(x_i) has collapsed to zero.",
@@ -1013,10 +1071,10 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Mesh Renumbering and Fréchet Derivatives",
       question:
-        "Why do DeepONet and Shape-DINO remain accurate when a CAD remesher randomly permutes vertex IDs, while FixedMesh_POD blows up by >20,000×?",
+        "Why do DeepONet and Shape-DINO remain accurate when a CAD remesher randomly permutes vertex IDs, while Fixed-Mesh POD blows up by >20,000×?",
       options: [
         "DeepONet sorts vertex IDs back into canonical order using Expected Improvement.",
-        "FixedMesh_POD only runs on 3D structural brackets, not airfoils.",
+        "Fixed-Mesh POD only runs on 3D structural brackets, not airfoils.",
         "Neural operator trunks evaluate continuous spatial coordinates (x, y) rather than fixed array slots, and Shape-DINO further supervises Fréchet shape derivatives.",
         "Permuting vertex IDs changes the physical laws of airflow around a wing."
       ],
@@ -1169,7 +1227,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     const dino = bench.rows[2];
     return [
       {
-        label: "FixedMesh_POD",
+        label: "Fixed-Mesh POD",
         value: permuted ? pod.permutedL2.toFixed(2) : pod.canonicalL2.toFixed(4),
         unit: permuted ? "BLOWUP!" : "canonical",
         tone: permuted ? "red" : "blue"
@@ -1213,10 +1271,12 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         L.topFrame.y,
         L.topFrame.w,
         L.topFrame.h,
-        "Mode A: Non-Convex Pareto Frontier (Drag J₁ vs Structural Mass J₂)",
+        L.topFrame.w < 430
+          ? "Non-Convex Pareto Frontier (J₁ vs J₂)"
+          : "Non-Convex Pareto Frontier (Drag J₁ vs Structural Mass J₂)",
         showEps
-          ? `w=${w.toFixed(2)} · ε=${eps.toFixed(2)} · LINEAR SKIPS ${(res.linearSkippedFraction * 100).toFixed(0)}%`
-          : `w=${w.toFixed(2)} · LINEAR SKIPS ${(res.linearSkippedFraction * 100).toFixed(0)}%`,
+          ? `w=${w.toFixed(2)} · ε=${eps.toFixed(2)} · SKIPS ${(res.linearSkippedFraction * 100).toFixed(0)}%`
+          : `w=${w.toFixed(2)} · SKIPS ${(res.linearSkippedFraction * 100).toFixed(0)}%`,
         PALETTE.blue
       );
 
@@ -1225,6 +1285,21 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       ctx.beginPath();
       ctx.rect(L.arena.x, L.arena.y, L.arena.w, L.arena.h);
       ctx.clip();
+
+      // Subtle hypervolume intuition shading above Pareto frontier inside reference r=(1.18, 1.12)
+      const refScr = paretoToScreen(1.18, 1.12, pl);
+      ctx.beginPath();
+      res.frontier.forEach((pt, idx) => {
+        const s = paretoToScreen(pt.j1, pt.j2, pl);
+        if (idx === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.lineTo(refScr.x, paretoToScreen(res.frontier[res.frontier.length - 1].j1, res.frontier[res.frontier.length - 1].j2, pl).y);
+      ctx.lineTo(refScr.x, refScr.y);
+      ctx.lineTo(paretoToScreen(res.frontier[0].j1, res.frontier[0].j2, pl).x, refScr.y);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(42, 120, 214, 0.05)";
+      ctx.fill();
 
       // Axes
       ctx.strokeStyle = PALETTE.mute;
@@ -1235,14 +1310,14 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       ctx.lineTo(pl.x + pl.w, pl.y + pl.h);
       ctx.stroke();
 
-      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
-      ctx.fillText("Objective J₁ (Aerodynamic Drag C_D) →", pl.x + pl.w * 0.5, pl.y + pl.h + 22);
+      ctx.fillText("Objective J₁ (Aerodynamic Drag C_D) →", pl.x + pl.w * 0.5, pl.y + pl.h + 20);
       ctx.save();
-      ctx.translate(pl.x - 32, pl.y + pl.h * 0.5);
+      ctx.translate(pl.x - (safe.w < 420 ? 24 : 32), pl.y + pl.h * 0.5);
       ctx.rotate(-Math.PI / 2);
-      ctx.fillText("Objective J₂ (Mass / Stress) →", 0, 0);
+      ctx.fillText("Objective J₂ (Mass) →", 0, 0);
       ctx.restore();
 
       // Dominated feasible cloud
@@ -1250,9 +1325,13 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         const s = paretoToScreen(d.x, d.y, pl);
         ctx.beginPath();
         ctx.arc(s.x, s.y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.38)";
         ctx.fill();
       }
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "right";
+      ctx.fillText("Dominated (HV ref r)", refScr.x - 4, refScr.y + 10);
 
       // Draw Pareto curve segments (blue on convex hull, amber/orange inside non-convex indent)
       for (let i = 0; i < res.frontier.length - 1; i++) {
@@ -1297,10 +1376,23 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         ctx.setLineDash([]);
       }
 
+      // Utopia point z* (always visible when chebyshev or pareto shown, explicitly labeled!)
+      const utScr = paretoToScreen(res.utopia.x, res.utopia.y, pl);
+      ctx.beginPath();
+      ctx.arc(utScr.x, utScr.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.slate;
+      ctx.fill();
+      drawPillLabel(ctx, "z* (Utopia)", utScr.x + 28, utScr.y - 10, {
+        color: PALETTE.slate,
+        bg: "#f8fafc",
+        border: PALETTE.line,
+        font: '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+        bounds: pl
+      });
+
       // Chebyshev L_inf box corner at chebyshevChoice
       const chebScr = paretoToScreen(res.chebyshevChoice.j1, res.chebyshevChoice.j2, pl);
       if (showCheb) {
-        const utScr = paretoToScreen(res.utopia.x, res.utopia.y, pl);
         drawDashedLeader(ctx, utScr.x, utScr.y, chebScr.x, chebScr.y, PALETTE.green);
         ctx.beginPath();
         ctx.moveTo(chebScr.x, pl.y);
@@ -1332,19 +1424,21 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       drawPillLabel(ctx, "Linear", linScr.x - 24, linScr.y - 16, {
         color: PALETTE.red,
         bg: "#fef2f2",
-        border: "#fecaca"
+        border: "#fecaca",
+        bounds: pl
       });
       if (showCheb) {
         drawPillLabel(ctx, "Chebyshev", chebScr.x + 36, chebScr.y - 16, {
           color: PALETTE.green,
           bg: "#f0fdf4",
-          border: "#bbf7d0"
+          border: "#bbf7d0",
+          bounds: pl
         });
       }
 
-      // Drag handles: weight slider along top bar & eps slider along right axis
+      // Drag handles: weight slider placed cleanly in upper margin when < 450px so it never overlaps curves
       const wBarX = pl.x + pl.w * (0.18 + 0.64 * w);
-      const wBarY = pl.y + 12;
+      const wBarY = safe.w < 450 ? L.arena.y + 12 : pl.y + 12;
       if (isHandleFocused(state, "weight")) {
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 3;
@@ -1356,14 +1450,26 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         drawDragHandle(
           ctx,
           { id: "weight", x: wBarX, y: wBarY, radius: 7.5, label: `w=${w.toFixed(2)}` },
-          { hovered: hoveredHandle === "weight", active: activeHandle === "weight", accent: PALETTE.blue, labelOffsetY: 18 }
+          {
+            hovered: hoveredHandle === "weight",
+            active: activeHandle === "weight",
+            accent: PALETTE.blue,
+            labelOffsetY: 16,
+            bounds: L.arena
+          }
         );
       }
       if (showEps && isHandleFocused(state, "eps")) {
         drawDragHandle(
           ctx,
           { id: "eps", x: epsRight.x - 6, y: epsRight.y, radius: 7.5, label: `ε=${eps.toFixed(2)}` },
-          { hovered: hoveredHandle === "eps", active: activeHandle === "eps", accent: PALETTE.purple, labelOffsetY: -18 }
+          {
+            hovered: hoveredHandle === "eps",
+            active: activeHandle === "eps",
+            accent: PALETTE.purple,
+            labelOffsetY: -18,
+            bounds: L.arena
+          }
         );
       }
 
@@ -1380,23 +1486,27 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         shadow: true
       });
       ctx.save();
-      ctx.font = '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
+      ctx.font = L.compactH
+        ? '600 10px Inter, ui-sans-serif, system-ui, sans-serif'
+        : '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(
         "Orange Arc = Non-Convex Pareto Indent (Skipped by Linear w·J₁ + (1−w)·J₂)",
-        L.footer.x + 14,
-        L.footer.y + 22,
-        Math.max(120, L.footer.w - 28)
+        L.footer.x + 12,
+        L.footer.y + (L.compactH ? 18 : 22),
+        Math.max(120, L.footer.w - 24)
       );
-      ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = L.compactH
+        ? '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
-        `Chebyshev lands inside indent at t=${res.chebyshevChoice.t.toFixed(2)}  ·  ε-constraint isolates J₂ ≤ ${eps.toFixed(2)} at t=${res.epsilonChoice.t.toFixed(2)}`,
-        L.footer.x + 14,
-        L.footer.y + 48,
-        L.footer.w - 28
+        `Chebyshev lands inside indent at t=${res.chebyshevChoice.t.toFixed(2)} · ε-cap J₂ ≤ ${eps.toFixed(2)} at t=${res.epsilonChoice.t.toFixed(2)}`,
+        L.footer.x + 12,
+        L.footer.y + (L.compactH ? 42 : 48),
+        Math.max(120, L.footer.w - 24)
       );
       ctx.restore();
       return;
@@ -1414,7 +1524,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         L.gpFrame.y,
         L.gpFrame.w,
         L.gpFrame.h,
-        "Mode B: Exact Cholesky Matérn-5/2 GP Posterior (Click Plot to Evaluate)",
+        L.gpFrame.w < 430
+          ? "Matérn-5/2 GP Posterior (Tap Plot)"
+          : "Exact Cholesky Matérn-5/2 GP Posterior (Click Plot to Evaluate)",
         `N=${sim.egoX.length} · l=${ls.toFixed(2)}`,
         PALETTE.blue
       );
@@ -1424,7 +1536,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         L.eiFrame.y,
         L.eiFrame.w,
         L.eiFrame.h,
-        "Closed-Form Expected Improvement Acquisition EI(x)",
+        L.eiFrame.w < 430
+          ? "Expected Improvement EI(x)"
+          : "Closed-Form Expected Improvement Acquisition EI(x)",
         `argmax EI = ${gp.bestEiX.toFixed(3)}`,
         PALETTE.purple
       );
@@ -1517,24 +1631,36 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         drawDragHandle(
           ctx,
           { id: "probe", x: pScr.x, y: pScr.y, radius: 8, label: `Probe x=${sim.probeX.toFixed(2)}` },
-          { hovered: hoveredHandle === "probe", active: activeHandle === "probe", accent: PALETTE.orange }
+          {
+            hovered: hoveredHandle === "probe",
+            active: activeHandle === "probe",
+            accent: PALETTE.orange,
+            bounds: L.gpFrame
+          }
         );
       }
 
-      // Lengthscale mini-bar
+      // Lengthscale mini-bar (above plot on compact screens so it never touches GP curves)
       if (isHandleFocused(state, "lengthscale")) {
         const lsNorm = clamp((ls - 0.05) / 0.3, 0, 1);
         const lsX = L.lsBar.x + lsNorm * L.lsBar.w;
+        const barY = L.compact ? L.lsBar.y + 8 : L.lsBar.y + 18;
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(L.lsBar.x, L.lsBar.y + 18);
-        ctx.lineTo(L.lsBar.x + L.lsBar.w, L.lsBar.y + 18);
+        ctx.moveTo(L.lsBar.x, barY);
+        ctx.lineTo(L.lsBar.x + L.lsBar.w, barY);
         ctx.stroke();
         drawDragHandle(
           ctx,
-          { id: "lengthscale", x: lsX, y: L.lsBar.y + 18, radius: 6.5, label: `l=${ls.toFixed(2)}` },
-          { hovered: hoveredHandle === "lengthscale", active: activeHandle === "lengthscale", accent: PALETTE.purple, labelOffsetY: 16 }
+          { id: "lengthscale", x: lsX, y: barY, radius: 6.5, label: `l=${ls.toFixed(2)}` },
+          {
+            hovered: hoveredHandle === "lengthscale",
+            active: activeHandle === "lengthscale",
+            accent: PALETTE.purple,
+            labelOffsetY: 16,
+            bounds: L.gpFrame
+          }
         );
       }
 
@@ -1545,7 +1671,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       const maxEi = Math.max(1e-4, ...gp.ei);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(L.eiFrame.x + 8, L.eiFrame.y + 34, L.eiFrame.w - 16, L.eiFrame.h - 42);
+      ctx.rect(L.eiFrame.x + 8, L.eiFrame.y + 24, L.eiFrame.w - 16, L.eiFrame.h - 30);
       ctx.clip();
 
       ctx.beginPath();
@@ -1586,13 +1712,13 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         `Next EI* x=${gp.bestEiX.toFixed(2)}`,
         clamp(bestX, eip.x + 56, eip.x + eip.w - 56),
         eip.y + 12,
-        { color: PALETTE.green, bg: "#f0fdf4", border: "#bbf7d0" }
+        { color: PALETTE.green, bg: "#f0fdf4", border: "#bbf7d0", bounds: L.eiFrame }
       );
       ctx.restore();
       return;
     }
 
-    // Mode C: Operator Generalization & Permutation Test
+    // Operators: Generalization & Permutation Test
     const L = computeOpLayout(safe);
     const permuted = Boolean(params.permuteMesh ?? true);
     const bench = evaluateOperatorPermutationBenchmark({
@@ -1607,8 +1733,10 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       L.topFrame.y,
       L.topFrame.w,
       L.topFrame.h,
-      "Mode C: Surface C_p(x/c) Surrogates Under Vertex-ID Permutation",
-      permuted ? "VERTEX IDs PERMUTED" : "CANONICAL MESH ORDERING",
+      L.topFrame.w < 430
+        ? "Surface C_p(x/c) vs Vertex Permutation"
+        : "Surface C_p(x/c) Surrogates Under Vertex-ID Permutation",
+      permuted ? "VERTEX IDs PERMUTED" : "CANONICAL ORDER",
       permuted ? PALETTE.red : PALETTE.green
     );
 
@@ -1621,10 +1749,31 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(L.topFrame.x + 8, L.topFrame.y + 34, L.topFrame.w - 16, L.topFrame.h - 42);
+    ctx.rect(L.topFrame.x + 6, L.topFrame.y + 24, L.topFrame.w - 12, L.topFrame.h - 28);
     ctx.clip();
 
-    // Axes
+    // 4-curve legend row above plot
+    drawPillRow(
+      ctx,
+      [
+        { text: "True Cp", color: PALETTE.ink, border: PALETTE.line, bg: "#ffffff" },
+        { text: "Fixed-Mesh POD", color: PALETTE.red, border: "#fecaca", bg: "#fef2f2" },
+        { text: "DeepONet", color: PALETTE.blue, border: "#bfdbfe", bg: "#eff6ff" },
+        { text: "Shape-DINO", color: PALETTE.green, border: "#bbf7d0", bg: "#f0fdf4" }
+      ],
+      cp.x,
+      L.topFrame.y + (L.topFrame.h < 148 ? 24 : 33),
+      cp.w,
+      {
+        align: "left",
+        font: '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+        rowH: 16,
+        padX: 4,
+        padY: 1
+      }
+    );
+
+    // Axes & axis titles
     ctx.strokeStyle = PALETTE.line;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -1632,6 +1781,16 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     ctx.lineTo(cp.x, cp.y + cp.h);
     ctx.lineTo(cp.x + cp.w, cp.y + cp.h);
     ctx.stroke();
+
+    ctx.font = '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = PALETTE.sub;
+    ctx.textAlign = "center";
+    ctx.fillText("Chord x/c (0 → 1)", cp.x + cp.w * 0.5, cp.y + cp.h + 13);
+    ctx.save();
+    ctx.translate(cp.x - (safe.w < 420 ? 22 : 28), cp.y + cp.h * 0.5);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("-Cp (suction up)", 0, 0);
+    ctx.restore();
 
     const drawSeries = (vals: number[], color: string, lw: number, dash: number[] = []) => {
       ctx.beginPath();
@@ -1656,11 +1815,53 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     drawSeries(deepVals, PALETTE.blue, 1.8, [5, 3]);
     drawSeries(dinoVals, PALETTE.green, 2.0);
 
+    // Airfoil silhouette inset morphing live with sim.camber and sim.thickness
+    const insW = Math.min(cp.w * 0.44, 150);
+    const insH = Math.min(cp.h * 0.36, 44);
+    const insX = cp.x + cp.w - insW - 6;
+    const insY = cp.y + 6;
+    drawRoundedBox(ctx, insX, insY, insW, insH, 8, {
+      fill: "rgba(248, 250, 252, 0.92)",
+      stroke: PALETTE.line
+    });
+    const afX0 = insX + 10;
+    const afW = insW - 20;
+    const afCy = insY + insH * 0.56;
+    const afScaleY = insH * 1.45;
+    const camberAt = (xc: number) => sim.camber * 4 * xc * (1 - xc);
+    const halfThickAt = (xc: number) =>
+      sim.thickness * (0.2969 * Math.sqrt(Math.max(1e-4, xc)) - 0.126 * xc - 0.3516 * xc * xc + 0.2843 * xc ** 3 - 0.1015 * xc ** 4) * 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const xc = i / 28;
+      const sx = afX0 + xc * afW;
+      const sy = afCy - (camberAt(xc) + halfThickAt(xc)) * afScaleY;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    for (let i = 28; i >= 0; i--) {
+      const xc = i / 28;
+      const sx = afX0 + xc * afW;
+      const sy = afCy - (camberAt(xc) - halfThickAt(xc)) * afScaleY;
+      ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "rgba(42, 120, 214, 0.20)";
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.blue;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.font = '600 7.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = PALETTE.sub;
+    ctx.textAlign = "left";
+    ctx.fillText("Airfoil Profile", insX + 6, insY + 9);
+
     if (permuted) {
-      drawPillLabel(ctx, "FixedMesh_POD EXPLODED (L2=277.12!)", cp.x + cp.w * 0.56, cp.y + 18, {
+      drawPillLabel(ctx, "Fixed-Mesh POD EXPLODED!", cp.x + cp.w * 0.34, cp.y + 16, {
         color: PALETTE.red,
         bg: "#fef2f2",
-        border: "#fecaca"
+        border: "#fecaca",
+        bounds: L.topFrame
       });
     }
 
@@ -1672,14 +1873,14 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       drawDragHandle(
         ctx,
         { id: "camber", x: camX, y: ctrlY, radius: 7.5, label: `Camber ${(sim.camber * 100).toFixed(1)}%` },
-        { hovered: hoveredHandle === "camber", active: activeHandle === "camber", accent: PALETTE.purple }
+        { hovered: hoveredHandle === "camber", active: activeHandle === "camber", accent: PALETTE.purple, bounds: L.topFrame }
       );
     }
     if (isHandleFocused(state, "thickness")) {
       drawDragHandle(
         ctx,
         { id: "thickness", x: thkX, y: ctrlY, radius: 7.5, label: `Thick ${(sim.thickness * 100).toFixed(0)}%` },
-        { hovered: hoveredHandle === "thickness", active: activeHandle === "thickness", accent: PALETTE.orange }
+        { hovered: hoveredHandle === "thickness", active: activeHandle === "thickness", accent: PALETTE.orange, bounds: L.topFrame }
       );
     }
 
@@ -1692,8 +1893,10 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       L.botFrame.y,
       L.botFrame.w,
       L.botFrame.h,
-      "Benchmark Comparison: Generalization & Fréchet Derivative Error",
-      "DeepONet vs Shape-DINO vs FixedMesh_POD",
+      L.botFrame.w < 430
+        ? "Benchmark: L2 & Fréchet Error"
+        : "Benchmark Comparison: Generalization & Fréchet Derivative Error",
+      "DeepONet vs Shape-DINO vs Fixed-Mesh POD",
       PALETTE.purple
     );
 
@@ -1704,30 +1907,47 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       const ry = bb.y + idx * rowH + rowH * 0.5;
       const err = permuted ? row.permutedL2 : row.canonicalL2;
       const isBad = row.id === "fixed_pod" && permuted;
+      const cleanName =
+        row.id === "fixed_pod"
+          ? "Fixed-Mesh POD"
+          : row.id === "deeponet"
+            ? L.compact
+              ? "DeepONet"
+              : "DeepONet (branch·trunk)"
+            : L.compact
+              ? "Shape-DINO"
+              : "Shape-DINO (Fréchet)";
 
-      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = L.compact
+        ? '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = isBad ? PALETTE.red : PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(row.label, bb.x, ry);
+      ctx.fillText(cleanName, bb.x, ry, bb.w * 0.34);
 
-      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = L.compact
+        ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = isBad ? PALETTE.red : row.id === "shape_dino" ? PALETTE.green : PALETTE.blue;
       ctx.fillText(
-        `L2=${err > 10 ? err.toFixed(2) : err.toFixed(4)}  ·  ∇_shape=${row.frechetGradError.toFixed(3)}`,
-        bb.x + Math.min(220, bb.w * 0.42),
-        ry
+        `L2=${err > 10 ? err.toFixed(1) : err.toFixed(4)} · ∇=${row.frechetGradError.toFixed(2)}`,
+        bb.x + bb.w * 0.36,
+        ry,
+        bb.w * 0.36
       );
 
       drawPillLabel(
         ctx,
-        row.permutationInvariant ? "PERM INVARIANT" : isBad ? "20,680× BLOWUP" : "FRAGILE IDs",
-        bb.x + bb.w - 64,
+        row.permutationInvariant ? "INVARIANT" : isBad ? "20,680×" : "FRAGILE",
+        bb.x + bb.w - (L.compact ? 36 : 54),
         ry,
         {
           color: row.permutationInvariant ? PALETTE.green : PALETTE.red,
           bg: row.permutationInvariant ? "#f0fdf4" : "#fef2f2",
-          border: row.permutationInvariant ? "#bbf7d0" : "#fecaca"
+          border: row.permutationInvariant ? "#bbf7d0" : "#fecaca",
+          font: L.compact ? '600 8px ui-monospace, SFMono-Regular, Menlo, monospace' : undefined,
+          bounds: L.botFrame
         }
       );
     });
@@ -1744,10 +1964,11 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       const w = getEffectiveWeight(sim, params);
       const eps = getEffectiveEps(sim, params);
       const wBarX = L.plot.x + L.plot.w * (0.18 + 0.64 * w);
+      const wBarY = safe.w < 450 ? L.arena.y + 12 : L.plot.y + 12;
       const epsRight = paretoToScreen(1.22, eps, L.plot);
       const out: DragHandle[] = [];
       if (isHandleFocused(state, "weight")) {
-        out.push({ id: "weight", x: wBarX, y: L.plot.y + 12, radius: 8.5 });
+        out.push({ id: "weight", x: wBarX, y: wBarY, radius: 8.5 });
       }
       if (showEps && isHandleFocused(state, "eps")) {
         out.push({ id: "eps", x: epsRight.x - 6, y: epsRight.y, radius: 8.5 });
@@ -1768,9 +1989,10 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         L.gpPlot.y +
         (1 - clamp((gp.mean[pIdx] + 0.05) / 1.2, 0, 1)) * L.gpPlot.h;
       const lsNorm = clamp((ls - 0.05) / 0.3, 0, 1);
+      const lsBarY = L.compact ? L.lsBar.y + 8 : L.lsBar.y + 18;
       return [
         { id: "probe", x: pScrX, y: pScrY, radius: 8.5 },
-        { id: "lengthscale", x: L.lsBar.x + lsNorm * L.lsBar.w, y: L.lsBar.y + 18, radius: 7.5 }
+        { id: "lengthscale", x: L.lsBar.x + lsNorm * L.lsBar.w, y: lsBarY, radius: 7.5 }
       ].filter((h) => isHandleFocused(state, h.id));
     }
 

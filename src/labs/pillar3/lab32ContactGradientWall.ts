@@ -1,10 +1,12 @@
 import React from "react";
 import {
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -17,6 +19,7 @@ import {
   sampleBounceLandscape,
   simulateBounce,
   type BounceEstimatorKind,
+  type BounceHitMode,
   type BounceParams
 } from "../../sim/contactCrash";
 import type {
@@ -53,22 +56,23 @@ function toBounceParams(sim: Lab32Sim, params: LabParams): BounceParams {
   };
 }
 
+function formatHitMode(m: BounceHitMode): string {
+  return m === "wall" ? "Wall" : m === "ledge-top" ? "Ledge Top" : "Clear Floor";
+}
+
 function getLayout(safe: SafeRect, showObjective = true) {
-  const pad = 16;
-  const ax = safe.x + pad;
-  const ay = safe.y + pad;
-  const aw = Math.max(240, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
-
-  const sideBySide = showObjective && aw >= 540;
-  const leftW = showObjective ? (sideBySide ? Math.round(aw * 0.54) : aw) : aw;
-  const rightW = sideBySide ? aw - leftW - 12 : aw;
-  const rightX = sideBySide ? ax + leftW + 12 : ax;
-  const leftH = showObjective ? (sideBySide ? ah : Math.round(ah * 0.54)) : ah;
-  const rightY = sideBySide ? ay : ay + leftH + 10;
-  const rightH = sideBySide ? ah : ah - leftH - 10;
-
-  return { ax, ay, aw, ah, leftW, leftH, rightX, rightY, rightW, rightH };
+  const layout = computeResponsiveTwoPanels(safe, true, showObjective, {
+    pad: 14,
+    gap: 10,
+    leftFrac: 0.54,
+    topFrac: 0.52,
+    minSideBySideW: 540
+  });
+  return {
+    left: layout.left,
+    right: layout.right,
+    stacked: layout.stacked
+  };
 }
 
 function arenaMapper(inner: SafeRect) {
@@ -150,7 +154,7 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
       h(
         "text",
         { x: 10, y: 14, fontSize: 9.5, fontWeight: 700, fill: PALETTE.ink },
-        "SysID Descent: J(theta_k) vs Step k"
+        "SysID Descent: J(θ_k) vs Step k"
       ),
       h("line", { x1: px0, y1: py0, x2: px0 + pw, y2: py0, stroke: PALETTE.line }),
       h("line", { x1: px0, y1: 18, x2: px0, y2: py0, stroke: PALETTE.line }),
@@ -179,7 +183,7 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
       h(
         "div",
         { style: { fontSize: 10.5, fontWeight: 600, color: PALETTE.sub } },
-        "Estimator |dJ/dtheta| at current angle"
+        "Estimator |dJ/dθ| at current angle"
       ),
       ...all4.map((item) => {
         const mag = Math.abs(item.grad);
@@ -267,16 +271,16 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
   tags: ["Physics Theory", "ML Architecture", "2026 Frontier"],
   previewKind: "bounce",
   controlsSummary:
-    "Drag Launch Aim theta, Ledge Corner obstacle, and Target Flag directly on the Bounce Arena.",
+    "Drag Launch Aim θ, Ledge Corner obstacle, and Target Flag directly on the Bounce Arena.",
   landmarkPapers: ["warp2022", "todorov2012mujoco", "hu2020difftaichi", "acary2008"],
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Differentiable Physics",
+      id: "intro-1-robotics-hook",
+      kicker: "Robot Throwing & SysID",
       title: "Why Gradient Optimizers Hit a Wall at Grazing Collisions",
-      body: "On screen, a launched ball aims at the orange target flag behind a gray stepped ledge, with dashed green ghost arcs sampling nearby angles. At the sharp corner, a tiny angle tweak causes a **real-world physical jump** from bouncing backward off the wall to skimming over the top deck. By contrast, flat/wrong-way slopes inside `wp.Tape` autodiff and mushy floor sinking from soft springs are **differentiable-simulator artifacts** that stall naive optimizers.",
-      callout: "The ball bounces backward off the ledge face while dashed green perturbed paths peek over the corner.",
+      body: "Suppose a robot arm learns to toss a ball onto the orange target flag behind a stepped ledge, or runs **System Identification (SysID)** (tuning mass, speed, or friction from observed bounces) using gradient descent (`θ_{k+1} = θ_k - α · dJ/dθ`). On screen, the ball arcs toward the ledge while dashed ghost paths sample slightly higher angles. Near the sharp corner, a tiny change in launch angle `θ` triggers a **real physical jump** from bouncing backward off the vertical wall to skimming onto the top deck.",
+      callout: "The ball bounces backward off the ledge face while dashed perturbed paths peek over the corner.",
       presetPatch: {
         estimator: "smooth",
         kPen: 140,
@@ -292,9 +296,9 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "intro-2-tape-ad",
       kicker: "Autodiff Mechanics",
-      title: "What Reverse-Mode Autodiff Actually Records",
-      body: "Differentiable physics engines such as NVIDIA Warp record every executed math step onto a computation tape (wp.Tape) during the forward rollout, then run the chain rule backward. When a collision branch reads 'if gap <= 0, bounce', the tape differentiates only the collision that actually happened. It has no awareness of a ledge top the ball missed by 1 millimeter.",
-      callout: "Pathwise autodiff differentiates strictly inside the current collision branch and ignores nearby missed surfaces.",
+      title: "How Pathwise Autodiff (wp.Tape) Records Only One Branch",
+      body: "Differentiable physics engines such as NVIDIA Warp record every executed math operation onto a computation tape (`wp.Tape`) during the forward simulation, then run the chain rule backward. When a collision branch reads `if gap <= 0: bounce_wall() else: fly_over()`, the tape differentiates **only the branch that actually ran**. If the ball hits the wall by 1 millimeter, the recorded tape has zero gradient information from the missed ledge top above it.",
+      callout: "Pathwise autodiff differentiates strictly inside the active collision branch and stays blind to nearby missed surfaces.",
       presetPatch: {
         estimator: "hard",
         kPen: 140,
@@ -311,8 +315,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-3-cliff-guide",
       kicker: "Visual Guide",
       title: "Reading the Loss Curve and the Red Contact Cliff",
-      body: "On the right, the plot charts landing-error loss J(θ) = (x_land - x_target)^2 across launch angles θ. The vertical red dashed line marks the Contact Cliff where the ball switches from wall reflection to ledge-top landing. Left of that cliff, Hard AD sees a flat or wrong-way slope that pushes the aim deeper into the wall instead of up and over the corner.",
-      callout: "Crossing the grazing ray angle θ_c flips the active contact face and jumps landing position by meters.",
+      body: "On the right, the plot charts landing-error loss `J(θ) = (x_land - x_target)²` across launch angles `θ`. The red dashed line marks the **Contact Cliff** `θ_c`, where the contact mode flips (`1{g ≤ 0}` jumps discontinuously, giving a formal **Dirac delta `δ`** spike only on that exact measure-zero ray). Left of `θ_c`, aiming slightly higher hits higher up the wall or rebounds slightly shorter, so Hard AD slopes point flat or wrong-way deeper into the wall.",
+      callout: "Crossing grazing ray θ_c flips the active face and jumps x_land by meters; left of θ_c, Hard AD sees a deceptive local slope.",
       presetPatch: {
         estimator: "hard",
         kPen: 140,
@@ -326,11 +330,29 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-bridges",
-      kicker: "Repairing Gradients",
-      title: "Three Ways Through the Cliff: Penalty, Smoothing, and KKT",
-      body: "To carry slopes past corners, engines use three tools. Penalty softening swaps rigid walls for compliant springs of stiffness `k_pen` (easy to differentiate, yet mushy). Randomized Gaussian smoothing samples perturbed paths within spread `σ` and averages slopes across the cliff. **Implicit KKT** (Karush-Kuhn-Tucker equilibrium conditions) applies the implicit function theorem straight to the rigid contact equations for crisp local slopes.",
-      callout: "Smoothing crosses macro cliffs reliably; implicit KKT locks tightly onto the target without spring penetration.",
+      id: "intro-4-penalty-smooth",
+      kicker: "Bridging Cliffs",
+      title: "Penalty Springs vs Randomized Gaussian Smoothing",
+      body: "How do solvers get usable slopes across corners? **Penalty softening** replaces hard walls with a spring `F = max(0, -k_pen · g)` (`k_pen` = spring stiffness): soft springs round the cliff yet make bounces mushy, while cranking `k_pen` high brings the sharp cliff right back. **Randomized Gaussian smoothing** samples perturbed angles `θ + δ` (`δ ~ N(0, σ²)`) and computes the Stein average `𝔼[δ · J(θ + δ)] / σ²`: positive nudges `δ` that hop the corner and lower `J` pull the average angle rightward.",
+      callout: "Penalty springs trade rigid sharpness for soft mush; Gaussian smoothing averages jittered rollouts to see over the ledge.",
+      presetPatch: {
+        estimator: "smooth",
+        kPen: 90,
+        smoothSigma: 3.4,
+        v0: 8.6
+      },
+      visibleLayers: ["arena", "objective"],
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: true,
+      camera: { scale: 1.02, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-5-kkt",
+      kicker: "Equilibrium Sensitivity",
+      title: "Implicit KKT Sensitivity & Continuous Time-of-Impact",
+      body: "Near the target, blurring `J(θ)` with wide noise `σ` hides the exact minimum. **Implicit KKT** (Karush-Kuhn-Tucker) differentiation solves the rigid contact equilibrium `R(u, θ) = 0` (where `u` is the velocity and contact-impulse state) and applies the chain rule `∂R/∂u · ∂u/∂θ + ∂R/∂θ = 0` directly: `∂u/∂θ = -(∂R/∂u)⁻¹ (∂R/∂θ)`. Paired with continuous time-of-impact (`TOI`) event interpolation (as in `DiffTaichi`), this gives crisp rigid gradients once across the cliff.",
+      callout: "Use smoothing to cross macro cliffs globally, then switch to implicit KKT sensitivity for sharp non-penetrating convergence.",
       presetPatch: {
         estimator: "implicit",
         kPen: 140,
@@ -375,17 +397,17 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       kind: "slider",
       key: "smoothSigma",
-      label: "Gaussian Smoothing sigma",
+      label: "Gaussian Smoothing σ",
       min: 0.8,
       max: 6.0,
       step: 0.2,
-      unit: "deg",
+      unit: "°",
       visibleWhen: (p) => String(p.estimator ?? "smooth") === "smooth"
     },
     {
       kind: "slider",
       key: "v0",
-      label: "Launch Speed v_0",
+      label: "Launch Speed v₀",
       min: 6.5,
       max: 11.0,
       step: 0.1,
@@ -402,7 +424,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "smooth-bridge",
       label: "Randomized Smoothing Bridge",
-      description: "Gaussian perturbations sample across the grazing corner to pull theta up.",
+      description: "Gaussian perturbations sample across the grazing corner to pull θ up.",
       params: { estimator: "smooth", smoothSigma: 2.8, v0: 8.6 }
     },
     {
@@ -414,7 +436,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "implicit-kkt",
       label: "Implicit KKT Sensitivity",
-      description: "Active-set complementarity Jacobian -(dR/du)^{-1}(dR/dtheta) across 0 <= lambda_n _|_ g >= 0.",
+      description: "Active-set complementarity Jacobian -(∂R/∂u)⁻¹(∂R/∂θ) across 0 ≤ λ_n ⊥ g ≥ 0.",
       params: { estimator: "implicit", v0: 8.6 }
     }
   ],
@@ -453,11 +475,11 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     const bp = toBounceParams(sim, params);
     const res = computeBounceGradient(bp, est);
     return [
-      { label: "Launch theta", value: sim.thetaDeg.toFixed(1), unit: "deg", tone: "blue" },
+      { label: "Launch θ", value: sim.thetaDeg.toFixed(1), unit: "°", tone: "blue" },
       { label: "Landing x", value: res.xLand.toFixed(2), unit: "m", tone: "ink" },
-      { label: "Loss J(theta)", value: res.loss.toFixed(2), tone: res.loss > 4 ? "red" : "green" },
+      { label: "Loss J(θ)", value: res.loss.toFixed(2), tone: res.loss > 4 ? "red" : "green" },
       {
-        label: "dJ / dtheta",
+        label: "dJ / dθ",
         value: Math.abs(res.grad) > 99 ? ">99" : res.grad.toFixed(2),
         tone:
           est === "hard" && Math.abs(res.grad) < 0.08
@@ -466,22 +488,23 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
             ? "green"
             : "purple"
       },
-      { label: "Contact Mode", value: res.hitMode, tone: "orange" }
+      { label: "Contact Mode", value: formatHitMode(res.hitMode), tone: "orange" }
     ];
   },
   getHandles: (safe, state) => {
     const showObjective = hasLayer(state, "objective");
     state.sim.lastShowObjective = showObjective;
     const lay = getLayout(safe, showObjective);
+    const headerH = lay.left.h < 148 ? 22 : lay.left.w < 460 ? 32 : 34;
     const leftInner: SafeRect = {
-      x: lay.ax + 12,
-      y: lay.ay + 36,
-      w: Math.max(40, lay.leftW - 24),
-      h: Math.max(40, lay.leftH - 48),
-      cx: lay.ax + lay.leftW * 0.5,
-      cy: lay.ay + 36 + (lay.leftH - 48) * 0.5,
-      fullW: lay.leftW,
-      fullH: lay.leftH
+      x: lay.left.x + 12,
+      y: lay.left.y + headerH,
+      w: Math.max(40, lay.left.w - 24),
+      h: Math.max(40, lay.left.h - headerH - 12),
+      cx: lay.left.x + lay.left.w * 0.5,
+      cy: lay.left.y + headerH + (lay.left.h - headerH - 12) * 0.5,
+      fullW: lay.left.w,
+      fullH: lay.left.h
     };
     const map = arenaMapper(leftInner);
     const rad = (state.sim.thetaDeg * Math.PI) / 180;
@@ -499,7 +522,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         x: clamp(ax, leftInner.x + 14, leftInner.x + leftInner.w - 14),
         y: clamp(ay, leftInner.y + 18, leftInner.y + leftInner.h - 14),
         radius: 8,
-        label: `theta=${state.sim.thetaDeg.toFixed(1)} deg`
+        label: `θ=${state.sim.thetaDeg.toFixed(1)}°`
       },
       {
         id: "ledge_corner",
@@ -520,15 +543,16 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
   },
   onDrag: (handleId, ctx, sim) => {
     const lay = getLayout(ctx.safe, sim.lastShowObjective);
+    const headerH = lay.left.h < 148 ? 22 : lay.left.w < 460 ? 32 : 34;
     const leftInner: SafeRect = {
-      x: lay.ax + 12,
-      y: lay.ay + 36,
-      w: Math.max(40, lay.leftW - 24),
-      h: Math.max(40, lay.leftH - 48),
-      cx: lay.ax + lay.leftW * 0.5,
-      cy: lay.ay + 36 + (lay.leftH - 48) * 0.5,
-      fullW: lay.leftW,
-      fullH: lay.leftH
+      x: lay.left.x + 12,
+      y: lay.left.y + headerH,
+      w: Math.max(40, lay.left.w - 24),
+      h: Math.max(40, lay.left.h - headerH - 12),
+      cx: lay.left.x + lay.left.w * 0.5,
+      cy: lay.left.y + headerH + (lay.left.h - headerH - 12) * 0.5,
+      fullW: lay.left.w,
+      fullH: lay.left.h
     };
     const map = arenaMapper(leftInner);
     const [wx, wy] = map.toWorld(ctx.x, ctx.y);
@@ -557,12 +581,12 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     // 1. Left Panel: Bounce Arena
     const arenaInner = drawPanelFrame(
       ctx,
-      lay.ax,
-      lay.ay,
-      lay.leftW,
-      lay.leftH,
+      lay.left.x,
+      lay.left.y,
+      lay.left.w,
+      lay.left.h,
       "2D Contact Bounce Arena",
-      `Mode: ${gradRes.hitMode} · x_land = ${gradRes.xLand.toFixed(2)} m`,
+      `Mode: ${formatHitMode(gradRes.hitMode)} · x_land = ${gradRes.xLand.toFixed(2)} m`,
       estColor
     );
 
@@ -694,16 +718,24 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
 
     ctx.restore();
 
-    // 2. Right Panel: Objective Curve J(theta)
+    // 2. Right Panel: Objective Curve J(θ)
     if (showObjective) {
+      const estTitle =
+        est === "hard"
+          ? "Hard AD"
+          : est === "penalty"
+          ? "Penalty"
+          : est === "smooth"
+          ? "Smooth"
+          : "Implicit KKT";
       const objInner = drawPanelFrame(
         ctx,
-        lay.rightX,
-        lay.rightY,
-        lay.rightW,
-        lay.rightH,
-        "Objective J(theta) = (x_land - target)^2",
-        `est = ${est.toUpperCase()}`,
+        lay.right.x,
+        lay.right.y,
+        lay.right.w,
+        lay.right.h,
+        "Objective J(θ) = (x_land - target)²",
+        estTitle,
         estColor
       );
 
@@ -722,16 +754,33 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         ...(softCurve ? softCurve.map((s) => s.loss) : [0])
       );
 
-      const plotL = objInner.x + 14;
-      const plotR = objInner.x + objInner.w - 14;
-      const plotT = objInner.y + 24;
-      const plotB = objInner.y + objInner.h - 24;
+      // Legend pills tucked cleanly along the top safe row
+      const legendPills: { text: string; color: string; border: string }[] = [
+        { text: "Hard J(θ)", color: PALETTE.slate, border: PALETTE.line },
+        ...(est === "penalty"
+          ? [{ text: "Penalty", color: PALETTE.blue, border: PALETTE.blue }]
+          : est === "smooth"
+          ? [{ text: "Smooth J_σ", color: PALETTE.green, border: PALETTE.green }]
+          : est === "implicit"
+          ? [{ text: "Implicit KKT", color: PALETTE.purple, border: PALETTE.purple }]
+          : []),
+        { text: `θ = ${state.sim.thetaDeg.toFixed(1)}°`, color: PALETTE.ink, border: PALETTE.line }
+      ];
+      const legendH = drawPillRow(ctx, legendPills, objInner.x + 6, objInner.y + 10, objInner.w - 12, {
+        align: "right",
+        rowH: 19
+      });
+
+      const plotL = objInner.x + 30;
+      const plotR = objInner.x + objInner.w - 12;
+      const plotT = objInner.y + Math.max(26, legendH + 10);
+      const plotB = objInner.y + objInner.h - 22;
       const toPlot = (thetaDeg: number, loss: number): [number, number] => [
-        plotL + ((thetaDeg - 14) / (76 - 14)) * (plotR - plotL),
-        plotB - clamp(loss / maxJ, 0, 1) * (plotB - plotT)
+        plotL + ((thetaDeg - 14) / (76 - 14)) * Math.max(10, plotR - plotL),
+        plotB - clamp(loss / maxJ, 0, 1) * Math.max(10, plotB - plotT)
       ];
 
-      // Grid axes
+      // Grid axes & numeric ticks
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -741,9 +790,24 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       ctx.lineTo(plotL, plotB);
       ctx.stroke();
 
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(maxJ.toFixed(0), plotL - 4, plotT + 4);
+      ctx.fillText((maxJ * 0.5).toFixed(0), plotL - 4, (plotT + plotB) * 0.5);
+      ctx.fillText("0", plotL - 4, plotB);
+
+      ctx.textBaseline = "top";
+      ctx.textAlign = "left";
+      ctx.fillText("14°", plotL, plotB + 4);
+      ctx.textAlign = "center";
+      ctx.fillText("45°", (plotL + plotR) * 0.5, plotB + 4);
+      ctx.textAlign = "right";
+      ctx.fillText("76°", plotR, plotB + 4);
+
       // Plot hard-contact curve and detect cliffs
       let cliffTheta = 0;
-      let cliffY = plotT;
       let maxJump = 0;
 
       ctx.beginPath();
@@ -755,7 +819,6 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           if (dJ > maxJump) {
             maxJump = dJ;
             cliffTheta = 0.5 * (pt.thetaDeg + hardCurve[idx - 1].thetaDeg);
-            cliffY = py;
           }
           ctx.lineTo(px, py);
         }
@@ -802,14 +865,14 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         ctx.restore();
         drawPillLabel(
           ctx,
-          "Contact Cliff!",
-          clamp(cxCliff, plotL + 46, plotR - 46),
-          clamp(cliffY, plotT + 14, plotB - 20),
-          { color: PALETTE.red, border: PALETTE.red }
+          "Contact Cliff θ_c",
+          clamp(cxCliff, plotL + 52, plotR - 52),
+          plotT + 10,
+          { color: PALETTE.red, border: PALETTE.red, bounds: objInner }
         );
       }
 
-      // Current theta dot + gradient descent arrow
+      // Current θ dot + gradient descent arrow
       const [curX, curY] = toPlot(state.sim.thetaDeg, gradRes.loss);
       ctx.beginPath();
       ctx.arc(curX, curY, 5.5, 0, Math.PI * 2);
@@ -819,7 +882,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // Tangent descent arrow (-grad along theta)
+      // Tangent descent arrow (-grad along θ)
       const dirPx = clamp(-gradRes.grad * 5.5, -52, 52);
       if (Math.abs(dirPx) > 4) {
         drawArrow(ctx, curX, curY, clamp(curX + dirPx, plotL, plotR), curY, {
@@ -827,16 +890,13 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           lineWidth: 2.2
         });
       } else {
-        drawPillLabel(ctx, "Grad ~ 0 (Stalled!)", clamp(curX, plotL + 56, plotR - 56), curY - 18, {
+        drawPillLabel(ctx, "Grad ≈ 0 (Stalled!)", objInner.x + 8, objInner.y + 10, {
+          align: "left",
           color: PALETTE.red,
-          border: PALETTE.red
+          border: PALETTE.red,
+          bounds: objInner
         });
       }
-
-      drawPillLabel(ctx, `theta = ${state.sim.thetaDeg.toFixed(1)} deg`, curX, plotB + 12, {
-        color: PALETTE.ink,
-        border: PALETTE.line
-      });
 
       ctx.restore();
     }
@@ -852,7 +912,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
             ? PALETTE.orange
             : hd.id === "ledge_corner"
             ? PALETTE.slate
-            : estColor
+            : estColor,
+        bounds: arenaInner
       });
     }
   },
@@ -880,7 +941,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         },
         progressText: (sim, params) => {
           const res = computeBounceGradient(toBounceParams(sim, params), "hard");
-          return `theta = ${sim.thetaDeg.toFixed(1)} deg · Mode: ${res.hitMode} · x_land = ${res.xLand.toFixed(2)} m`;
+          return `θ = ${sim.thetaDeg.toFixed(1)}° · Mode: ${formatHitMode(res.hitMode)} · x_land = ${res.xLand.toFixed(2)} m`;
         },
         insight:
           "Crossing the grazing ray angle switches the active contact mode discontinuously, jumping x_land by several meters."
@@ -901,9 +962,24 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "why-hard-ad-stalls",
       title: "Why Hard Contact AD Stalls",
-      body: "You just saw the landing spot jump meters at the corner, and now the right-hand loss plot exposes the optimizer's view. Pathwise autodiff (AD) differentiates only the specific impacts recorded at your current angle, ignoring missed surfaces nearby. Stuck left of the red dashed Contact Cliff, the red dot shows a stalled zero-gradient badge.",
+      bridgePages: [
+        {
+          id: "bridge-arena-to-loss",
+          kicker: "Concept Bridge",
+          title: "Opening the Landing-Error Objective Landscape J(θ)",
+          body: "Step 1 showed the ball jumping meters across the ledge corner in physical space. Now the right panel opens the **landing-error landscape** `J(θ) = (x_land - x_target)²` across launch angles `14°..76°`. The red dashed line marks the **Contact Cliff** `θ_c`, and the **Grad ≈ 0 (Stalled!)** badge appears whenever the local slope `dJ/dθ` vanishes or points deeper into the wall.",
+          callout: "Stuck left of Contact Cliff θ_c, Hard AD sees a near-flat or wrong-way slope and stalls against the wall.",
+          presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
+          visibleLayers: ["arena", "objective"],
+          focusHandles: [],
+          hudIndices: [0, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "You just saw the landing spot jump meters at the corner, and now the right-hand loss plot exposes the optimizer's view. Pathwise autodiff (AD) differentiates only the specific impacts recorded at your current angle (`if gap <= 0`), ignoring missed surfaces nearby. Stuck left of the red dashed Contact Cliff `θ_c`, the red dot triggers a stalled **Grad ≈ 0** warning.",
       tryPrompt:
-        "Inspect the red **Contact Cliff!** and zero/wrong-way slope at theta = 21 deg, then answer the Concept Check.",
+        "Inspect the red **Contact Cliff θ_c** and stalled slope at θ = 21°, then answer the Concept Check.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
       visibleControls: ["estimator", "v0"],
       visibleLayers: ["arena", "objective"],
@@ -922,7 +998,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           "Explicit Euler cannot propagate gradients backwards"
         ],
         correctIndex: 1,
-        hint: "Look at the Objective J(theta) curve on the right: Hard AD only sees the slope on its own side of the red dashed cliff.",
+        hint: "Look at the Objective J(θ) curve on the right: Hard AD only sees the slope on its own side of the red dashed cliff.",
         explanation:
           "Exact pathwise AD differentiates only within a fixed contact mode [@warp2022]. Across a grazing boundary, contact switches abruptly, leaving flat or wrong-way basins on one side and an infinite spike right on the knife-edge cliff."
       },
@@ -946,10 +1022,10 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         {
           id: "bridge-ad-to-smoothing",
           kicker: "Concept Bridge",
-          title: "Averaging Nearby Paths to See Over the Corner",
-          body: "Step 2 showed that exact reverse-mode AD gets trapped inside the current contact branch with zero awareness of the ledge top just millimeters away. How can an optimizer discover that higher launch angles clear the corner? Randomized Gaussian smoothing launches a cloud of slightly jittered ghost angles (spread σ) around your current aim and averages their landing losses. Even while the mean ball slams into the vertical wall, upper ghost trajectories hop over the ledge and pull the smoothed slope downhill toward the flag.",
-          callout: "Perturbed ghost rollouts let the objective feel across the red cliff before the mean path clears it.",
-          presetPatch: { estimator: "smooth", kPen: 140, smoothSigma: 3.4, v0: 8.6 },
+          title: "Comparing Soft Penalty Springs Against Gaussian Smoothing",
+          body: "Step 2 showed that exact reverse-mode AD gets trapped inside the current contact branch with zero awareness of the ledge top just millimeters away. Two ways bridge across `θ_c`: **Penalty softening** replaces the hard wall with a spring `F = max(0, -k_pen · g)` (softening the cliff at low `k_pen`, at the cost of mushy sinking), while **Randomized Gaussian smoothing** averages jittered ghost paths `θ + δ` (`𝔼[δ · J(θ + δ)] / σ²`) so upper trajectories pull the aim over the ledge.",
+          callout: "Test Penalty (low k_pen) vs Smooth (ghost rollouts) to see how each carries gradients past the cliff.",
+          presetPatch: { estimator: "smooth", kPen: 90, smoothSigma: 3.4, v0: 8.6 },
           visibleLayers: ["arena", "objective"],
           focusHandles: [],
           hudIndices: [2, 3],
@@ -957,11 +1033,11 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Because exact autodiff stalls behind the cliff, we next test how randomized smoothing bridges across it. Randomized smoothing adds Gaussian jitter of width `σ` to launch angle `θ` and averages slopes across perturbed rollouts. Watch dashed green ghost arcs clear the ledge while the green curve on the right slopes smoothly across the cliff.",
+      body: "Because exact autodiff stalls behind the cliff, we now compare **Penalty** softening against **Smooth** Gaussian perturbations. First switch to **Penalty** and notice how a soft spring (`k_pen = 90 N/m`) rounds the blue `J(θ)` curve while letting the ball sink softly into the wall. Then switch back to **Smooth** and raise spread `σ` so dashed green ghost arcs hop the corner and slope downhill.",
       tryPrompt:
-        "Raise **Gaussian Smoothing sigma** to >= 3.8 deg (or drag **Launch Aim** onto the ledge) so green ghost arcs bridge the cliff.",
-      presetPatch: { estimator: "smooth", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
-      visibleControls: ["smoothSigma", "estimator"],
+        "First inspect **Penalty** at k_pen = 90 N/m to see mushy softening, then switch to **Smooth** and raise **σ ≥ 3.8°** (or steer **Launch Aim** onto the ledge).",
+      presetPatch: { estimator: "smooth", kPen: 90, smoothSigma: 2.5, v0: 8.6 },
+      visibleControls: ["estimator", "smoothSigma", "kPen"],
       visibleLayers: ["arena", "objective"],
       focusHandles: ["aim_theta"],
       hudIndices: [0, 1, 2, 3],
@@ -969,7 +1045,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Raise Gaussian Smoothing sigma >= 3.8 deg (or steer Launch Aim to Loss J < 4.0) to bridge the cliff",
+        prompt: "Raise Gaussian Smoothing σ ≥ 3.8° (or steer Launch Aim to Loss J < 4.0) to bridge the cliff",
         check: (sim, params) => {
           const estNow = String(params.estimator ?? "smooth") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
@@ -979,15 +1055,15 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           const sig = Number(params.smoothSigma ?? 2.5);
           const estNow = String(params.estimator ?? "smooth") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
-          return `sigma = ${sig.toFixed(1)} deg / 3.8 deg · dJ/dtheta = ${res.grad.toFixed(2)} · J = ${res.loss.toFixed(2)}`;
+          return `σ = ${sig.toFixed(1)}° / 3.8° · dJ/dθ = ${res.grad.toFixed(2)} · J = ${res.loss.toFixed(2)}`;
         },
         insight:
           "Perturbed ghost rollouts across the corner supply a nonzero descent gradient even while the mean launch still hits the wall."
       },
       takeaway:
-        "Gaussian randomized smoothing bridges discontinuous contact cliffs by averaging loss sensitivity over perturbed rollouts.",
+        "Penalty springs soften contact at the cost of penetration, while Gaussian smoothing averages perturbed rollouts to cross cliffs.",
       whyExplanation:
-        "Increasing Gaussian smoothing spread ghost trajectories across the corner, averaging both sides of the cliff into a usable downhill signal. Modern differentiable simulators and reinforcement-learning critics rely on this randomized smoothing trick to escape flat contact traps before fine-tuning.",
+        "Comparing Penalty and Smooth showed why soft springs distort rigid impacts whereas Gaussian smoothing preserves hard wall physics while sampling ghost trajectories across the corner. Modern differentiable simulators and reinforcement-learning critics rely on this randomized smoothing trick to escape flat contact traps before fine-tuning.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Stein Randomized Smoothing",
@@ -1005,7 +1081,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           id: "bridge-smooth-to-kkt",
           kicker: "Concept Bridge",
           title: "Trading Blurry Smoothing for Exact Equilibrium Gradients",
-          body: "Smoothing and soft penalty springs help cross macro cliffs, yet they pay a price near the goal: wide Gaussian jitter blurs the minimum, while soft penalty springs (low k_pen) let the ball sink into the floor like mush. Implicit KKT differentiation solves this cleanly once you are in the right contact basin. Instead of differentiating dozens of spring sub-steps, it applies the implicit function theorem directly to the rigid contact residual R(u, θ) = 0, returning crisp piecewise-exact slopes with zero interpenetration.",
+          body: "Smoothing and soft penalty springs help cross macro cliffs, yet they pay a price near the goal: wide Gaussian jitter blurs the minimum, while soft springs let the ball sink into the floor. **Implicit KKT** differentiation applies the chain rule `∂R/∂u · ∂u/∂θ + ∂R/∂θ = 0` directly to the rigid contact residual `R(u, θ) = 0` (where `u` is the velocity/impulse vector), returning crisp piecewise-exact slopes `∂u/∂θ = -(∂R/∂u)⁻¹(∂R/∂θ)` with zero overlap.",
           callout: "Use smoothing to hop across global cliffs, then switch to implicit KKT sensitivity for sharp final convergence.",
           presetPatch: { estimator: "implicit", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
           visibleLayers: ["arena", "objective"],
@@ -1036,7 +1112,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         progressText: (sim, params) => {
           const estNow = String(params.estimator ?? "implicit") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
-          return `|x_land - target| = ${Math.abs(res.xLand - sim.targetX).toFixed(2)} m (goal <= 0.35 m)`;
+          return `|x_land - target| = ${Math.abs(res.xLand - sim.targetX).toFixed(2)} m (goal ≤ 0.35 m)`;
         },
         insight:
           "Active-set KKT sensitivity gives crisp piecewise-exact gradients for rapid final convergence without soft-spring artifacts."
@@ -1085,7 +1161,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       options: [
         "The tape differentiates only the executed collision branch, so it receives zero gradient information from the ledge top the ball missed.",
         "Reverse-mode autodiff cannot differentiate quadratic landing error losses.",
-        "Autodiff sets launch speed v_0 to zero automatically on every wall bounce.",
+        "Autodiff sets launch speed v₀ to zero automatically on every wall bounce.",
         "Backward passes always point uphill toward higher loss values."
       ],
       correctIndex: 0,
@@ -1129,7 +1205,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         "It forces all contacts to stick permanently with infinite friction."
       ],
       correctIndex: 1,
-      hint: "Watch the dashed green ghost trajectories when Gaussian sigma >= 3.5 deg.",
+      hint: "Watch the dashed green ghost trajectories when Gaussian σ ≥ 3.5°.",
       explanation:
         "Stein zero-order smoothing averages J(θ + δ) weighted by perturbation δ, letting trajectories that clear the corner pull the mean angle over the cliff.",
       presetPatch: { estimator: "smooth", kPen: 140, smoothSigma: 4.0, v0: 8.6 },

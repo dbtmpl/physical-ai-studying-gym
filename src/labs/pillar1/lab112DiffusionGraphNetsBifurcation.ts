@@ -8,6 +8,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  humanizeCanvasLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
@@ -31,6 +32,7 @@ export interface Lab112Sim {
   sampleIdx: number;
   res: DgnEvalResult;
   lastKey: string;
+  showRight: boolean;
 }
 
 function toSafeRect(box: { x: number; y: number; w: number; h: number }, root: SafeRect): SafeRect {
@@ -81,7 +83,16 @@ const Lab112Inspector: React.FC<LabInspectorProps<Lab112Sim>> = ({ sim, params }
 
 function drawMeshPanel(ctx: CanvasRenderingContext2D, box: SafeRect, sim: Lab112Sim, model: string) {
   const regime = sim.res.isOscillating ? "Re > 47: Bimodal" : "Re ≤ 47: Steady";
-  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Unstructured Ellipse Graph Mesh", `${model} · ${regime}`, PALETTE.blue);
+  const inner = drawPanelFrame(
+    ctx,
+    box.x,
+    box.y,
+    box.w,
+    box.h,
+    "Unstructured Ellipse Graph Mesh",
+    `${humanizeCanvasLabel(model)} · ${regime}`,
+    PALETTE.blue
+  );
   const w = Math.max(100, inner.w - 16);
   const h = Math.max(90, inner.h - 14);
   const x0 = inner.x + 8;
@@ -139,12 +150,21 @@ function drawMeshPanel(ctx: CanvasRenderingContext2D, box: SafeRect, sim: Lab112
   ctx.restore();
 }
 
-function drawW2AndPathPanel(ctx: CanvasRenderingContext2D, box: SafeRect, res: DgnEvalResult) {
-  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Marginal vs. Joint W₂ & Latent Transport", "Lower W₂ = Better", PALETTE.purple);
+function drawW2AndPathPanel(ctx: CanvasRenderingContext2D, box: SafeRect, res: DgnEvalResult, showPaths: boolean) {
+  const inner = drawPanelFrame(
+    ctx,
+    box.x,
+    box.y,
+    box.w,
+    box.h,
+    showPaths ? "Marginal vs. Joint W₂ & Latent Transport" : "Marginal vs. Joint Wasserstein-2 (W₂)",
+    "Lower W₂ = Better",
+    PALETTE.purple
+  );
   const compact = inner.h < 200;
-  const pw = Math.max(80, inner.w - (compact ? 24 : 36));
-  const bx = inner.x + (compact ? 12 : 18);
-  const by = inner.y + (compact ? 4 : 18);
+  const pw = Math.max(80, inner.w - (compact ? 16 : 32));
+  const bx = inner.x + (compact ? 8 : 16);
+  const by = inner.y + (compact ? 4 : 14);
 
   // Top: Marginal vs Joint W_2 horizontal bars
   const maxW = Math.max(0.4, res.marginalW2, res.jointW2) * 1.18;
@@ -152,25 +172,30 @@ function drawW2AndPathPanel(ctx: CanvasRenderingContext2D, box: SafeRect, res: D
     { label: "Marginal Node W₂", v: res.marginalW2, c: PALETTE.blue },
     { label: "Global Joint W₂", v: res.jointW2, c: res.jointW2 > 0.45 ? PALETTE.red : PALETTE.green }
   ];
-  const rowStep = compact ? 23 : 34;
-  const barH = compact ? 8 : 12;
+  const rowStep = showPaths ? (compact ? 22 : 34) : Math.min(48, Math.max(26, (inner.h - 24) * 0.44));
+  const barH = compact ? 7 : 12;
   bars.forEach((b, idx) => {
     const y = by + idx * rowStep;
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = compact ? "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = compact ? "600 9px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "left";
-    ctx.fillText(b.label, bx, y + (compact ? 4 : 6));
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(b.label, bx, y + (compact ? 6 : 8));
     ctx.textAlign = "right";
-    ctx.fillText(b.v.toFixed(3), bx + pw, y + (compact ? 4 : 6));
+    ctx.fillText(b.v.toFixed(3), bx + pw, y + (compact ? 6 : 8));
     ctx.fillStyle = "#f1f5f9";
-    ctx.fillRect(bx, y + (compact ? 8 : 12), pw, barH);
+    ctx.fillRect(bx, y + (compact ? 9 : 13), pw, barH);
     ctx.fillStyle = b.c;
-    ctx.fillRect(bx, y + (compact ? 8 : 12), (b.v / maxW) * pw, barH);
+    ctx.fillRect(bx, y + (compact ? 9 : 13), (b.v / maxW) * pw, barH);
   });
 
-  // Bottom: DDPM curved path vs Flow Matching straight OT path
-  const py = by + (compact ? 50 : Math.max(84, (inner.h - 36) * 0.5));
-  const ph = Math.max(36, inner.h - (py - inner.y) - (compact ? 16 : 22));
+  if (!showPaths) return;
+
+  // Bottom: DDPM curved path vs Flow Matching straight OT path (bounded strictly inside inner)
+  const barsEnd = by + rowStep * 2 + (compact ? 2 : 6);
+  const pillZoneH = 22;
+  const py = Math.max(barsEnd, by + (compact ? 46 : Math.max(80, (inner.h - 36) * 0.48)));
+  const ph = Math.max(24, inner.y + inner.h - pillZoneH - py);
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(bx, py, pw, ph);
   const toX = (u: number) => bx + ((u + 1.1) / 2.2) * pw;
@@ -188,17 +213,45 @@ function drawW2AndPathPanel(ctx: CanvasRenderingContext2D, box: SafeRect, res: D
   };
   drawCurve(res.ddpmPath, PALETTE.orange, [5, 3]);
   drawCurve(res.flowPath, PALETTE.green);
+
+  const z0x = toX(-0.85);
+  const z0y = toY(-0.55);
   ctx.fillStyle = PALETTE.ink;
   ctx.beginPath();
-  ctx.arc(toX(-0.85), toY(-0.55), 3.8, 0, Math.PI * 2);
+  ctx.arc(z0x, z0y, 3.8, 0, Math.PI * 2);
   ctx.fill();
+
+  const z1x = toX(0.85);
+  const z1y = toY(0.55);
   ctx.fillStyle = PALETTE.purple;
   ctx.beginPath();
-  ctx.arc(toX(0.85), toY(0.55), 3.8, 0, Math.PI * 2);
+  ctx.arc(z1x, z1y, 3.8, 0, Math.PI * 2);
   ctx.fill();
-  drawPillLabel(ctx, "DDPM curved (orange) vs. Flow Match straight (green)", bx + pw * 0.5, py + ph + 11, {
-    font: "600 9px ui-monospace, SFMono-Regular, Menlo, monospace"
-  });
+
+  ctx.save();
+  ctx.font = "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("noise z₀", z0x + 6, Math.min(py + ph - 6, z0y + 1));
+  ctx.fillStyle = PALETTE.purple;
+  ctx.textAlign = "right";
+  ctx.fillText("wake z₁", z1x - 6, Math.max(py + 7, z1y - 1));
+  ctx.restore();
+
+  const pillY = Math.min(inner.y + inner.h - 11, py + ph + 11);
+  drawPillLabel(
+    ctx,
+    inner.w < 310 ? "DDPM (orange) vs. Flow (green)" : "DDPM curved (orange) vs. Flow Match straight (green)",
+    bx + pw * 0.5,
+    pillY,
+    {
+      font: "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+      padX: 6,
+      padY: 2,
+      bounds: { x: inner.x, y: inner.y, w: inner.w, h: inner.h }
+    }
+  );
 }
 
 export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
@@ -219,37 +272,67 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
     {
       id: "intro-1-ellipse-mesh",
       kicker: "Unstructured Geometries",
-      title: "Why Curved Bodies Need Graph Meshes, Not Pixel Grids",
-      body: "Airfoils and turbine blades bend smoothly through open air where stair-stepped Cartesian pixels waste cells far away and clip thin edges. On screen right now is a **body-fitted unstructured triangular mesh** (`72` nodes, `~200` edges) hugging a solid gray ellipse. **Graph Neural Networks (`GNNs`)** pass messages straight along those mesh edges regardless of shape or tilt.",
-      callout: "Triangles pack tightly near the ellipse wall and stretch downstream into the wake.",
+      title: "Generating Wakes on Curved Bodies Without Pixel Grids",
+      body: "Above a critical wind speed, an obstacle wake flips randomly between two swirling states: how can a simulator generate every valid wake cleanly on a curved mesh without averaging them to gray or producing noisy checkerboards? On screen right now is a **body-fitted unstructured triangular mesh** (`72` nodes, `~200` edges) hugging a solid ellipse (`aspectRatio` = length ÷ thickness; drag the pitch handle to tilt `angleDeg`, or click the canvas to cycle `Sample #1/16`). **Graph Neural Networks (`GNNs`)** pass messages straight along mesh edges.",
+      callout: "Triangles pack tightly near the curved ellipse wall and stretch downstream into the wake.",
       presetPatch: { reynolds: 30, dgnModel: "flow_ldgn", aspectRatio: 2.0, angleDeg: 14, betaKl: 0.2, nfe: 4 },
+      canvasStage: "mesh",
+      hudIndices: [0, 3],
       camera: { scale: 1.04, nx: 0.5, ny: 0.5 }
     },
     {
       id: "intro-2-hopf-bifurcation",
       kicker: "Reynolds Bifurcation",
       title: "Past Re = 47, One Steady Wake Splits Into Two Modes",
-      body: "Slide slow fluid past a cylinder (`Re ≤ 47`) and two calm symmetric eddies sit behind it. Push flow speed past the **critical Reynolds number `Re_c = 47`** (**Hopf bifurcation**) and alternating vortices peel off, creating a **bimodal equilibrium distribution**: at any instant the wake leans either `+ω` (top orange) or `−ω` (bottom blue). Deterministic **MSE GNNs** average both into an unphysical gray middle!",
-      callout: "Just like the airfoil steady-to-oscillating transition in pbdl-book, one Re spawns two opposite wakes.",
+      body: "Below **Reynolds number `Re = 47`** (flow inertia ÷ viscosity), calm symmetric eddies sit behind the body. Above **`Re_c = 47`**, the flow crosses a **supercritical Hopf bifurcation** (unlike a steady symmetry-breaking *pitchfork* bifurcation, a Hopf bifurcation oscillates periodically in time, yet any random snapshot histogram still splits into two mirror-image peaks `+ω` and `−ω`, where `ω` is vorticity/swirl). Deterministic **MSE GNNs** average both peaks into an unphysical gray wake!",
+      callout: "Just like the airfoil steady-to-oscillating transition in Thuerey et al. (2021), one Re spawns two opposite wakes.",
       presetPatch: { reynolds: 95, dgnModel: "vanilla_mse_gnn", aspectRatio: 2.0, angleDeg: 14, betaKl: 0.2, nfe: 4 },
+      canvasStage: "mesh",
+      hudIndices: [0, 3],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
       id: "intro-3-w2-trap",
       kicker: "Distributional Accuracy",
-      title: "Why Node-Wise Marginal W₂ Can Hide Broken Wakes",
-      body: "Suppose a model predicts the exact right `+ω / −ω` histogram at *every single node* independently (**Node-Indep GMM**). Its **Marginal Node-Wise `W₂`** bar on the right looks tiny and impressive! Yet because nodes flip signs independently without talking along graph edges, the mesh fills with impossible red-blue **salt-and-pepper checkerboards** and fails **Global Joint `W₂`** badly.",
-      callout: "Low per-node error never proves spatially coherent physics; measure global joint W₂ across the whole wake.",
+      title: "Node-Wise GMM & the Wasserstein-2 (W₂) Trap",
+      body: "Suppose a model fits a **Gaussian Mixture Model (`GMM`)** (two bell curves at `+ω` and `−ω`) at *every single node* independently (**Indep. GMM**). We score distributions using **Wasserstein-2 (`W₂`)**, the *Earth Mover's Distance* (minimum squared work to shift one distribution onto another; `0` = identical). Its **Marginal Node `W₂`** bar on the right looks tiny and green, yet independent coin flips shatter the mesh into red-blue **salt-and-pepper checkerboards**!",
+      callout: "Click the canvas to draw new samples: each triangle flips independently, destroying spatial wake structure.",
       presetPatch: { reynolds: 95, dgnModel: "node_indep_gmm", aspectRatio: 2.0, angleDeg: 14, betaKl: 0.2, nfe: 4 },
+      canvasStage: "w2",
+      hudIndices: [1, 2, 3],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-ldgn-fm",
+      id: "intro-4-joint-w2",
+      kicker: "Whole-Field Coherence",
+      title: "Why Global Joint W₂ Catches Uncorrelated Checkerboards",
+      body: "Comparing nodes one at a time misses whether neighboring triangles pick the *same* shedding phase. **Global Joint `W₂`** evaluates entire wake fields simultaneously across coherent global modes, immediately turning **red** on the checkerboard `Indep. GMM` mesh even when per-node `Marginal W₂` looks near zero. Always pair marginal histograms with global joint `W₂` before trusting a probabilistic surrogate.",
+      callout: "Notice how Global Joint W₂ spikes red whenever nodes disagree across mesh edges.",
+      presetPatch: { reynolds: 120, dgnModel: "node_indep_gmm", aspectRatio: 2.0, angleDeg: 14, betaKl: 0.2, nfe: 4 },
+      canvasStage: "w2",
+      hudIndices: [1, 2],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-5-vgae-kl",
+      kicker: "Latent Bottleneck",
+      title: "Compressing Graphs With VGAE & Avoiding KL Collapse",
+      body: "Running iterative diffusion on `100k+` 3D mesh nodes is costly, so **Latent Diffusion Graph Nets (`LDGN`)** first compress the mesh through a **Variational Graph Autoencoder (`VGAE`)** (encoder → compact latent `z` → decoder). Weight `β_KL` penalizes `D_KL(q(z|Z) || N(0, I))` to keep latents near a unit bell curve, yet setting `β_KL = 1.6` triggers **posterior collapse**, pulling every wake back to blurry gray.",
+      callout: "High β_KL crushes sharp +ω/−ω modes toward zero; lowering β_KL restores crisp wake contrast.",
+      presetPatch: { reynolds: 95, dgnModel: "vgae_latent", aspectRatio: 2.0, angleDeg: 14, betaKl: 1.6, nfe: 4 },
+      canvasStage: "w2",
+      hudIndices: [1, 2],
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-6-ldgn-fm",
       kicker: "Latent Graph Generation",
-      title: "LDGN & Flow Matching Match Joint Distributions Fast",
-      body: "**Diffusion Graph Nets (`DGN`)** denoise all mesh nodes together via message passing so every vortex peels coherently. **Latent `DGN` (`LDGN`, Lino, Pfaff & Thuerey 2025)** compresses the mesh inside a **Variational Graph Autoencoder (`VGAE`)** first, then integrates straight **Flow Matching** paths (green line, bottom right) instead of curved **DDPM** trajectories (orange dashed), capturing global joint `W₂` cleanly in just a few `NFE` steps.",
-      callout: "Lino et al. report ~2.4 GPU min for 3,000 3D wing wake samples vs. ~2,989 CPU min in the reference solver.",
+      title: "DDPM SDEs vs. Straight Flow-Matching LDGN Paths",
+      body: "Inside that latent space, **DDPM** (**SDE** *stochastic differential equation* variance-preserving random walk, orange dashed curve) takes curved noisy steps from **`noise z₀`** to **`wake z₁`**. **Flow Matching** (**OT** *Optimal Transport* straight **ODE** path, green solid line) connects `z₀` to `z₁` directly, locking both `Marginal` and `Global Joint W₂` low in just `4` **NFE** (*Neural Function Evaluations*). Lino et al. generate 3,000 3D wing wakes in `2.43 GPU min` vs `2,989 CPU min`!",
+      callout: "Straight green Flow Matching paths finish accurately in far fewer NFE steps than curved orange DDPM paths.",
       presetPatch: { reynolds: 95, dgnModel: "flow_ldgn", aspectRatio: 2.0, angleDeg: 14, betaKl: 0.1, nfe: 4 },
+      canvasStage: "paths",
+      hudIndices: [1, 2, 3],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
@@ -289,9 +372,11 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
     {
       id: "step-1-bifurcation",
       title: "Cross the Critical Hopf Bifurcation (Re > 47)",
-      body: "Below `Re = 47`, wake flow sits calmly symmetric behind the ellipse, so even a plain MSE GNN gets the right answer. Slide **Reynolds Number `Re` upward past `80`** with **MSE GNN** active and see the wake stall at washed-out gray even though real wakes bifurcate into strong alternating `+ω / −ω` eddies.",
+      body: "Below `Re = 47`, wake flow sits calmly symmetric behind the ellipse, so even a plain MSE GNN gets the right answer. Slide **Reynolds Number `Re` upward past `80`** with **MSE GNN** active and see the wake stall at washed-out gray even though real wakes bifurcate into oscillating alternating `+ω / −ω` eddies (a supercritical Hopf bifurcation).",
       tryPrompt: "Raise Reynolds Number Re >= 80 with MSE GNN active.",
       presetPatch: { reynolds: 30, dgnModel: "vanilla_mse_gnn", aspectRatio: 2.0, angleDeg: 14 },
+      canvasStage: "mesh",
+      hudIndices: [0, 3],
       visibleControls: ["reynolds", "dgnModel"],
       goal: {
         prompt: "Push Re >= 80 to trigger wake bifurcation",
@@ -304,16 +389,30 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
       formalization: {
         label: "Supercritical Hopf Bifurcation",
         formula: "A_{\\text{shed}} \\propto \\sqrt{\\max(0,\\; Re - Re_c)}, \\quad Re_c \\approx 47",
-        note: "Two symmetric opposite-sign shedding branches carry equal probability.",
+        note: "Here A_shed is vortex-shedding amplitude; two symmetric opposite-sign shedding branches carry equal snapshot probability.",
         citations: ["lino2025dgn", "thuerey2021pbdl"]
       }
     },
     {
       id: "step-2-w2-trap",
       title: "Spot the Marginal vs. Joint Wasserstein-2 Trap",
-      body: "In Step 1, `MSE GNN` averaged both shedding modes away. Switch **Graph Model** to **Indep GMM**: each node matches its own `+ω / −ω` histogram, making **Marginal Node `W₂`** look tiny while the mesh turns into noisy salt-and-pepper patches and **Global Joint `W₂`** spikes red!",
+      bridgePages: [
+        {
+          id: "bridge-112-w2",
+          kicker: "Concept Bridge",
+          title: "GMMs, Earth Mover's Distance (W₂) & Marginal vs. Joint Checks",
+          body: "In Step 1, `MSE GNN` averaged `+ω` and `−ω` wakes to gray. Now look at the new right-hand **Wasserstein-2 (`W₂`)** chart (`Earth Mover's Distance`: `0` = exact distribution match). An **Indep. GMM** fits a two-peaked **Gaussian Mixture Model (`GMM`)** at each node separately. Click the mesh canvas multiple times to watch adjacent nodes flip signs randomly: **Marginal Node `W₂`** stays tiny while **Global Joint `W₂`** turns red!",
+          callout: "Never trust per-node marginal metrics alone; check Global Joint W₂ to verify spatially coherent eddies.",
+          presetPatch: { reynolds: 95, dgnModel: "node_indep_gmm", nfe: 4 },
+          canvasStage: "w2",
+          hudIndices: [1, 2, 3]
+        }
+      ],
+      body: "Switch **Graph Model** from `MSE` to **Indep GMM** and click the mesh canvas a few times: each node matches its own `+ω / −ω` histogram, making **Marginal Node `W₂`** look tiny while the mesh turns into noisy salt-and-pepper checkerboards and **Global Joint `W₂`** spikes red!",
       tryPrompt: "Switch Graph Model to Indep GMM and compare Marginal W₂ vs. Global Joint W₂.",
       presetPatch: { reynolds: 95, dgnModel: "vanilla_mse_gnn", nfe: 4 },
+      canvasStage: "w2",
+      hudIndices: [1, 2, 3],
       visibleControls: ["dgnModel"],
       goal: {
         prompt: "Select Indep GMM to expose low marginal W₂ vs high joint W₂",
@@ -339,9 +438,23 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
     {
       id: "step-3-vgae-kl",
       title: "Tune the VGAE KL-Weight Sharpness Tradeoff",
-      body: "Switch to **`VGAE`**. The **`β_KL` slider** controls how strongly the latent bottleneck is pulled toward a standard Gaussian prior `N(0, I)`. Right now `β_KL = 1.6` over-regularizes and shrinks shedding amplitude toward blurry gray. Drag **`β_KL <= 0.15`** to recover sharp bimodal vortex modes.",
-      tryPrompt: "Select VGAE and lower β_KL <= 0.15 to restore crisp wake amplitude.",
+      bridgePages: [
+        {
+          id: "bridge-112-vgae",
+          kicker: "Concept Bridge",
+          title: "Latent Bottlenecks: VGAE Encoder-Decoder & Posterior Collapse",
+          body: "To scale to large 3D wings, **LDGN** first compresses the graph with a **Variational Graph Autoencoder (`VGAE`)** (encoder → compact latent `z` → decoder). Weight **`β_KL`** scales the Kullback-Leibler penalty `D_KL(q(z|Z) || N(0, I))` pulling `z` toward a simple Gaussian prior. When `β_KL` is too large, **posterior collapse** erases wake details back into gray!",
+          callout: "Lower β_KL in the next step to rescue sharp +ω and −ω shedding modes from posterior collapse.",
+          presetPatch: { reynolds: 95, dgnModel: "vgae_latent", betaKl: 1.6, nfe: 4 },
+          canvasStage: "w2",
+          hudIndices: [1, 2, 3]
+        }
+      ],
+      body: "With **`VGAE`** active at `β_KL = 1.6`, posterior collapse shrinks shedding amplitude toward blurry gray. Drag **`β_KL <= 0.15`** to relax the prior penalty and recover sharp bimodal vortex modes.",
+      tryPrompt: "Lower VGAE β_KL <= 0.15 to restore crisp wake amplitude.",
       presetPatch: { reynolds: 95, dgnModel: "vgae_latent", betaKl: 1.6, nfe: 4 },
+      canvasStage: "w2",
+      hudIndices: [1, 2, 3],
       visibleControls: ["dgnModel", "betaKl"],
       goal: {
         prompt: "Lower VGAE β_KL <= 0.15",
@@ -361,9 +474,23 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
     {
       id: "step-4-flow-ldgn",
       title: "Recover Coherent Joint Wakes With Flow LDGN",
-      body: "Finally, switch to **Flow LDGN** (straight latent transport paths instead of curved DDPM trajectories) and use **`NFE >= 4`**. Watch both the unstructured mesh become a smooth coherent vortex wake and **Global Joint `W₂`** collapse below `0.35`!",
+      bridgePages: [
+        {
+          id: "bridge-112-paths",
+          kicker: "Concept Bridge",
+          title: "Curved DDPM SDEs vs. Straight Optimal-Transport Flow Matching",
+          body: "Now look at the bottom-right transport diagram connecting initial **`noise z₀`** to target **`wake z₁`**: **DDPM** follows a curved noisy **SDE** (*stochastic differential equation*) schedule needing many denoising evaluations (`NFE`), while **Flow Matching** integrates a straight **Optimal Transport (`OT`) ODE** path. Conditioning graph `G_c` carries ellipse shape, pitch angle, and `Re`.",
+          callout: "Straight green Flow Matching paths recover low Global Joint W₂ cleanly in just 4 NFE steps.",
+          presetPatch: { reynolds: 95, dgnModel: "ddpm_dgn", nfe: 2, betaKl: 0.1 },
+          canvasStage: "paths",
+          hudIndices: [1, 2, 3]
+        }
+      ],
+      body: "Switch from curved **DDPM** (`2` NFE) to **Flow LDGN** (straight latent transport paths) and use **`NFE >= 4`**. Watch the unstructured mesh commit cleanly to one coherent vortex wake and **Global Joint `W₂`** collapse below `0.35`!",
       tryPrompt: "Switch to Flow LDGN with NFE >= 4 to cut both Marginal and Joint W₂.",
       presetPatch: { reynolds: 95, dgnModel: "ddpm_dgn", nfe: 2, betaKl: 0.1 },
+      canvasStage: "paths",
+      hudIndices: [1, 2, 3],
       visibleControls: ["dgnModel", "nfe", "aspectRatio"],
       goal: {
         prompt: "Enable Flow LDGN with NFE >= 4 (Joint W₂ < 0.35)",
@@ -382,7 +509,7 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
       formalization: {
         label: "Latent Flow Matching on Graphs",
         formula: "\\frac{dz_t}{dt} = v_\\theta(z_t, t \\mid \\mathcal{G}_c), \\quad z_0 \\sim \\mathcal{N}(0, I)",
-        note: "Straight displacement trajectories cut sampling NFE relative to variance-preserving DDPM schedules.",
+        note: "Conditioning graph G_c encodes ellipse geometry, pitch angle, and Re; straight displacement trajectories cut sampling NFE relative to variance-preserving DDPM schedules.",
         citations: ["lino2025dgn", "lipman2023", "ho2020"]
       },
       microCheck: {
@@ -508,7 +635,8 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
       angleDeg: clamp(Number(params.angleDeg ?? 14), -35, 35),
       sampleIdx: 0,
       res: evaluateDgnEllipse({ reynolds: 92, aspectRatio: 2.0, angleDeg: 14, model: "node_indep_gmm", betaKl: 0.4, nfe: 4 }),
-      lastKey: ""
+      lastKey: "",
+      showRight: true
     };
     ensureSim112(sim, params);
     return sim;
@@ -523,18 +651,41 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
     ];
   },
   getHandles(safe, state): DragHandle[] {
-    const p = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.56 });
-    const inner = { x: p.left.x + 20, y: p.left.y + 44, w: p.left.w - 40, h: p.left.h - 68 };
+    const stage = String(state.canvasStage ?? "paths");
+    const showRight = stage !== "mesh";
+    state.sim.showRight = showRight;
+    const pad = safe.w < 460 ? 8 : 14;
+    const p = computeResponsiveTwoPanels(safe, true, showRight, { pad, gap: 10, leftFrac: 0.56 });
+    const isCompactH = p.left.h < 148;
+    const isNarrowW = p.left.w < 460;
+    const framePad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+    const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+    const inner = {
+      x: p.left.x + framePad + 8,
+      y: p.left.y + headerH + 4,
+      w: Math.max(100, p.left.w - framePad * 2 - 16),
+      h: Math.max(90, p.left.h - headerH - framePad - 14)
+    };
     const rad = -state.sim.res.mesh.angleRad;
     const cx = inner.x + 0.34 * inner.w;
     const cy = inner.y + 0.5 * inner.h;
-    const len = Math.max(36, state.sim.res.mesh.a * inner.w * 1.15);
+    const len = Math.max(32, state.sim.res.mesh.a * inner.w * 1.15);
     return [{ id: "ellipse-pitch", x: cx + Math.cos(rad) * len, y: cy + Math.sin(rad) * len, radius: 10, label: `${state.sim.angleDeg.toFixed(0)}°` }];
   },
   onDrag(handleId, ctx: PointerCtx, sim: Lab112Sim) {
     if (handleId === "ellipse-pitch") {
-      const p = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.56 });
-      const inner = { x: p.left.x + 20, y: p.left.y + 44, w: p.left.w - 40, h: p.left.h - 68 };
+      const pad = ctx.safe.w < 460 ? 8 : 14;
+      const p = computeResponsiveTwoPanels(ctx.safe, true, sim.showRight, { pad, gap: 10, leftFrac: 0.56 });
+      const isCompactH = p.left.h < 148;
+      const isNarrowW = p.left.w < 460;
+      const framePad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+      const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+      const inner = {
+        x: p.left.x + framePad + 8,
+        y: p.left.y + headerH + 4,
+        w: Math.max(100, p.left.w - framePad * 2 - 16),
+        h: Math.max(90, p.left.h - headerH - framePad - 14)
+      };
       const cx = inner.x + 0.34 * inner.w;
       const cy = inner.y + 0.5 * inner.h;
       const deg = (-Math.atan2(ctx.y - cy, ctx.x - cx) * 180) / Math.PI;
@@ -549,18 +700,33 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
   },
   draw(ctx, safe, state: LabRenderState<Lab112Sim>) {
     ensureSim112(state.sim, state.params);
-    const p = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.56 });
+    const stage = String(state.canvasStage ?? "paths");
+    const showRight = stage !== "mesh";
+    state.sim.showRight = showRight;
+    const showPaths = stage !== "w2";
+    const pad = safe.w < 460 ? 8 : 14;
+    const p = computeResponsiveTwoPanels(safe, true, showRight, { pad, gap: 10, leftFrac: 0.56 });
     drawMeshPanel(ctx, toSafeRect(p.left, safe), state.sim, String(state.params.dgnModel ?? "node_indep_gmm"));
-    drawW2AndPathPanel(ctx, toSafeRect(p.right, safe), state.sim.res);
+    if (showRight) {
+      drawW2AndPathPanel(ctx, toSafeRect(p.right, safe), state.sim.res, showPaths);
+    }
     for (const h of this.getHandles?.(safe, state) ?? []) {
       drawDragHandle(ctx, h, {
         active: state.activeHandle === h.id,
         hovered: state.hoveredHandle === h.id,
-        accent: isHandleFocused(state, h.id) ? PALETTE.orange : PALETTE.blue
+        accent: isHandleFocused(state, h.id) ? PALETTE.orange : PALETTE.blue,
+        bounds: p.left
       });
     }
-    if (p.left.h >= 220) {
-      drawBadge(ctx, "Click canvas to draw next sample · Drag pitch tip", p.left.x + p.left.w * 0.5, p.left.y + 52, PALETTE.blue);
+    if (p.left.h >= 200) {
+      drawBadge(
+        ctx,
+        "Click canvas for next sample · Drag pitch tip",
+        p.left.x + p.left.w * 0.5,
+        p.left.y + 44,
+        PALETTE.blue,
+        { bounds: p.left }
+      );
     }
   },
   Inspector: Lab112Inspector

@@ -5,6 +5,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -136,16 +137,18 @@ function getLayerFlags(state: {
 }
 
 function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
-  const pad = 16;
+  const isCompact = safe.w < 460 || safe.h < 340;
+  const pad = isCompact ? 8 : 16;
   const x0 = safe.x + pad;
   const y0 = safe.y + pad;
   const w = Math.max(180, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
-  const gap = 12;
+  const h = Math.max(160, safe.h - pad * 2);
+  const gap = safe.h < 340 ? 8 : 12;
 
   const onlyRoof = layers.roofline && !layers.cubesphere && !layers.aoti && !layers.flash;
   const cubeAndTopK = !layers.roofline && layers.cubesphere && layers.topk;
   const onlyFlash = !layers.roofline && !layers.cubesphere && layers.flash;
+  const onlyAoti = !layers.roofline && !layers.cubesphere && !layers.flash && layers.aoti;
   const stackVert = safe.w < 580 || safe.w < safe.h * 0.95;
 
   let roofPanel = { x: x0, y: y0, w, h };
@@ -156,8 +159,10 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
 
   if (onlyRoof) {
     roofPanel = { x: x0, y: y0, w, h };
+  } else if (onlyAoti) {
+    aotiPanel = { x: x0, y: y0, w, h };
   } else if (cubeAndTopK && stackVert) {
-    const topH = Math.max(115, Math.round((h - gap) * 0.54));
+    const topH = Math.max(108, Math.round((h - gap) * 0.54));
     geomPanel = { x: x0, y: y0, w, h: topH };
     topKPanel = { x: x0, y: y0 + topH + gap, w, h: Math.max(88, h - topH - gap) };
   } else if (cubeAndTopK) {
@@ -168,12 +173,12 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
   } else if (onlyFlash) {
     // full flashPanel
   } else if (stackVert) {
-    const topH = Math.max(110, Math.round((h - gap * 2) * 0.42));
-    const remH = Math.max(110, h - topH - gap * 2);
-    const midH = Math.max(58, Math.round(remH * 0.54));
+    const topH = Math.max(102, Math.round((h - gap * 2) * 0.42));
+    const remH = Math.max(108, h - topH - gap * 2);
+    const midH = Math.max(56, Math.round(remH * 0.52));
     roofPanel = { x: x0, y: y0, w, h: topH };
     geomPanel = { x: x0, y: y0 + topH + gap, w, h: midH };
-    aotiPanel = { x: x0, y: y0 + topH + gap + midH + gap, w, h: Math.max(52, remH - midH) };
+    aotiPanel = { x: x0, y: y0 + topH + gap + midH + gap, w, h: Math.max(54, remH - midH) };
   } else {
     // Multi-panel synthesis / Sandbox
     const rightW = clamp(w * 0.38, 200, 320);
@@ -185,14 +190,19 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
     aotiPanel = { x: x0 + leftW + gap, y: y0 + topRightH + gap, w: rightW, h: botRightH };
   }
 
-  const plotX = roofPanel.x + 48;
-  const plotY = roofPanel.y + 50;
-  const plotW = Math.max(60, roofPanel.w - 68);
-  const plotH = Math.max(60, roofPanel.h - 86);
+  const roofHdrH = roofPanel.h < 148 ? 22 : roofPanel.w < 460 ? 34 : 38;
+  const plotPadL = isCompact ? 36 : 48;
+  const plotPadR = isCompact ? 12 : 20;
+  const plotPadB = isCompact ? 28 : 36;
+  const plotX = roofPanel.x + plotPadL;
+  const plotY = roofPanel.y + roofHdrH + (isCompact ? 6 : 12);
+  const plotW = Math.max(60, roofPanel.w - plotPadL - plotPadR);
+  const plotH = Math.max(48, roofPanel.y + roofPanel.h - plotY - plotPadB);
 
+  const geomHdrH = geomPanel.h < 148 ? 22 : geomPanel.w < 460 ? 30 : 36;
   const geomCx = geomPanel.x + geomPanel.w * 0.5;
-  const geomCy = geomPanel.y + 38 + (geomPanel.h - 56) * 0.52;
-  const geomScale = Math.min(geomPanel.w - 48, geomPanel.h - 86) / 3.4;
+  const geomCy = geomPanel.y + geomHdrH + (geomPanel.h - geomHdrH - 18) * 0.5;
+  const geomScale = Math.max(14, Math.min(geomPanel.w - 36, geomPanel.h - geomHdrH - 42) / 3.4);
 
   return {
     roofPanel,
@@ -369,6 +379,9 @@ function buildLab09Handles(
       label: "Search Radius r"
     });
   }
+  if (state.mode === "guided" && Array.isArray(state.focusHandles)) {
+    return out.filter((h) => state.focusHandles!.includes(h.id));
+  }
   return out;
 }
 
@@ -387,11 +400,11 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-roofline",
+      id: "intro-1-problem",
       kicker: "Hardware Bottlenecks",
-      title: "Compute Speed vs Memory Bandwidth: The Roofline",
-      body: "On this log-log **Roofline chart**, **Operational Intensity `I`** (math FLOPs per byte fetched from the off-chip **DRAM warehouse**) runs left to right; **Attainable Throughput** (TFLOP/s) runs upward. Ultra-fast **Tensor Cores** compute far faster than memory wires deliver bytes, so kernels left of **ridge point `I*`** stall waiting on bandwidth (sloped ramp), while kernels right of `I*` hit the flat compute ceiling. L4 uses 300 GB/s **GDDR6** (`I* ≈ 403.3 F/B`); H100 uses 3350 GB/s **HBM3** (`I* ≈ 295.2 F/B`).",
-      callout: "Moving right along Operational Intensity I lifts real speed up the ramp toward the chip's Tensor Core ceiling.",
+      title: "Why Fast Neural Physics Still Crawls on GPUs",
+      body: "Think of a GPU as an ultra-fast workbench (**Tensor Cores**, peak speed `P_peak` in TFLOP/s) fed by a much slower off-chip warehouse (**DRAM** memory with bandwidth `BW` in GB/s). **Operational Intensity `I`** (`FLOPs / Byte`) measures how much math a kernel does per byte hauled from DRAM. Left of the knee (**Memory-Bound** ramp `I · BW`), the workbench sits idle waiting for bytes; right of the knee (**Compute-Bound** ceiling `P_peak`), math units run at full capacity.",
+      callout: "Real throughput equals min(P_peak, I · BW): cutting wasted DRAM bytes moves a kernel rightward up the ramp.",
       presetPatch: {
         gpuId: "l4",
         nTokens: 65536,
@@ -400,17 +413,18 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         tileSize: 64
       },
       visibleLayers: ["roofline"],
+      canvasStage: "roofline-only",
       focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
+      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-cubesphere",
-      kicker: "3D Spatial Hashing",
-      title: "Shrinking Search Volume and Register Top-K",
-      body: "Mesh networks repeatedly search for neighbors inside a 3D sphere of radius `r` (green). Spatial hashing checks only nearby cells: coarse `1.0r` cells cover a red `3×3×3` cube (`27r³`, 84.5% empty waste), while `0.5r` cells shrink to a purple `5×5×5` cube (`15.625r³`), cutting rejected checks by **1.728×**. On the right, holding Top-K candidates inside **warp registers** (private slots directly inside each 32-thread GPU group) skips slow off-chip DRAM heap passes.",
-      callout: "Finer 0.5r cells hug the green sphere tightly while register Top-K slashes global DRAM sorting traffic.",
+      id: "intro-2-loglog",
+      kicker: "Reading the Roofline",
+      title: "Log-Log Axes and Four Neural Physics Landmarks",
+      body: "Both axes step by `10×` per tick (`1, 10, 100, 1000`) so `I · BW` draws as a straight diagonal line. The top pill prints `%` **Tensor Core utilization** (`attainable / P_peak`). Four dots trace real operators: **`Naive Softmax`** (`I ≈ 1.8`, repeatedly reads/writes slow DRAM), **`Reg Top-K`** (`I ≈ 26`, keeps neighbor sorting in registers), **`FlashAttn`** (`I ≈ 190`, streams tiles on chip), and **`GEMM`** (`I ≈ 640`, dense matrix multiply reusing every loaded number).",
+      callout: "Unfused kernels sit far left on the Memory-Bound slope; fused matrix math (GEMM) reaches the Compute-Bound roof.",
       presetPatch: {
         gpuId: "l4",
         nTokens: 65536,
@@ -418,49 +432,52 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         dimC: 64,
         tileSize: 64
       },
-      visibleLayers: ["cubesphere", "topk"],
+      visibleLayers: ["roofline"],
+      canvasStage: "roofline-only",
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 1],
       autoPlay: false,
-      camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.14, nx: 0.45, ny: 0.56 }
     },
     {
-      id: "intro-3-flash",
-      kicker: "On-Chip Memory",
-      title: "SRAM Tiling and Online Softmax (FlashAttention)",
-      body: "Each GPU core block, or **SM (Streaming Multiprocessor)**, holds a tiny ultra-fast **SRAM** scratchpad (`128 KB` on L4, `228 KB` on H100). Standard attention writes giant `[N, K, C]` scores to slow off-chip HBM because ordinary **softmax** scans every neighbor once for the maximum and again for the sum. **FlashAttention** streams small width-`B` tiles inside SRAM using **online softmax** (updating running max `m` and rescaling sum `ℓ` per tile), avoiding HBM spills if the tile fits on chip.",
-      callout: "Notice at Tile B = 128 and Head Dim C = 128, the footprint overflows L4's 128 KB SRAM dashed line!",
-      presetPatch: {
-        gpuId: "l4",
-        nTokens: 65536,
-        kNeighbors: 96,
-        dimC: 128,
-        tileSize: 128
-      },
-      visibleLayers: ["flash"],
-      focusHandles: [],
-      hudIndices: [3],
-      autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.52 }
-    },
-    {
-      id: "intro-4-aoti",
-      kicker: "Systems Stack",
-      title: "Eliminating Python Launch Overhead With AOTI C++20",
-      body: "Once hashing, register Top-K, and SRAM tiling finish GPU math in fractions of a millisecond, a CPU bottleneck takes over: eager Python spends `~1.85 ms` per step queuing ops one by one (red bar), leaving microsecond idle **launch gaps** (amber) between jobs. **PyTorch AOTI (Ahead-of-Time Inductor)** compiles the graph into standalone C++20 with **fused CUDA graphs** (replaying batched GPU jobs in one launch), erasing nearly all red host overhead and amber gaps.",
-      callout: "On real-time small meshes (N ≤ 24,576), removing Python host dispatch speeds up each step by more than 3.5×.",
+      id: "intro-3-l4-h100",
+      kicker: "GDDR6 vs HBM3",
+      title: "Why L4 Has a Higher Ridge Point Than H100",
+      body: "Switching **Target GPU** to **NVIDIA H100** shifts both the slope and the ceiling. L4 pairs `300 GB/s` **GDDR6** DRAM with `121 TF/s` compute, giving ridge point `I* = P_peak / BW ≈ 403.3 F/B`. H100 pairs `3350 GB/s` **HBM3** with `989 TF/s` compute (`I* ≈ 295.2 F/B`). Having a *higher* ridge `I*` means L4 needs *more* FLOPs per byte before escaping its memory-bandwidth ramp!",
+      callout: "At I = 350 FLOP/B, H100 is already Compute-Bound (350 > 295.2), while L4 is still Memory-Bound (350 < 403.3).",
       presetPatch: {
         gpuId: "h100",
-        nTokens: 24576,
+        nTokens: 65536,
         kNeighbors: 64,
         dimC: 64,
         tileSize: 64
       },
-      visibleLayers: ["roofline", "cubesphere", "aoti"],
+      visibleLayers: ["roofline"],
+      canvasStage: "roofline-only",
       focusHandles: [],
-      hudIndices: [4],
+      hudIndices: [0, 1],
       autoPlay: false,
-      camera: { scale: 1.02, nx: 0.58, ny: 0.56 }
+      camera: { scale: 1.06, nx: 0.52, ny: 0.48 }
+    },
+    {
+      id: "intro-4-roadmap",
+      kicker: "Systems Roadmap",
+      title: "Four Systems Levers for Real-Time Neural Physics",
+      body: "Over the next four steps, we climb the stack from hardware physics to Python runtime dispatch: Step 1 tests the **Roofline** directly; Step 2 shrinks 3D mesh neighbor search and sorting memory; Step 3 keeps attention inside tiny on-chip memory; and Step 4 removes host launch overhead so small real-time physics meshes run without CPU stalls.",
+      callout: "Each step attacks a real systems bottleneck: DRAM bandwidth, 3D neighbor traffic, on-chip SRAM limits, and CPU dispatch.",
+      presetPatch: {
+        gpuId: "l4",
+        nTokens: 65536,
+        kNeighbors: 64,
+        dimC: 64,
+        tileSize: 64
+      },
+      visibleLayers: ["roofline"],
+      canvasStage: "roofline-only",
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -555,7 +572,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
     {
       id: "hardware-roofline",
       title: "L4 GDDR6 vs H100 HBM3 Hardware Roofline",
-      body: "In our intro, we defined operational intensity I = FLOPs / Bytes moved from off-chip DRAM. On this log-log Roofline plot, attainable throughput equals min(P_peak, I · BW): left of ridge point I*, kernels stall waiting on memory bandwidth (the sloped ramp), leaving Tensor Cores idle; right of I*, kernels hit the flat compute roof. Compare NVIDIA L4 (300 GB/s GDDR6, 121 TF/s, I* ≈ 403.3 F/B) with H100 (3350 GB/s HBM3, 989 TF/s, I* ≈ 295.2 F/B). Drag Kernel I rightward past I* or switch Target GPU to H100.",
+      body: "Test how much faster a kernel runs simply by raising math per fetched DRAM byte past ridge point `I*`, without buying a faster chip. On this log-log Roofline plot, the sloped **Memory-Bound** ramp (`I · BW`) meets the flat **Compute-Bound** roof (`P_peak`) at `I* = P_peak / BW` (`403.3 F/B` on L4 GDDR6 vs `295.2 F/B` on H100 HBM3). Drag **Kernel `I`** rightward past `I*` (or switch **Target GPU** to **NVIDIA H100**).",
       tryPrompt: "Drag Kernel I (FLOP/B) past the ridge point I* into Compute-Bound, or switch Target GPU to NVIDIA H100.",
       presetPatch: {
         gpuId: "l4",
@@ -601,11 +618,11 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       title: "3D 5³ Cube-Sphere Rejection & Register Top-K",
       bridgePages: [
         {
-          id: "bridge-roofline-to-hash",
-          kicker: "Concept Bridge",
-          title: "Cutting Wasted DRAM Bytes in 3D Neighbor Search",
-          body: "Step 1 showed that moving rightward on the Roofline means reducing DRAM bytes per FLOP. Mesh neural operators spend huge memory traffic finding the K nearest points inside a 3D radius r (green circle). A spatial hash bins points into grid cells: using cell width 1.0r forces querying a red 3×3×3 cube of volume (3r)³ = 27r³ (only 15.5% sphere fill). Halving cell width to 0.5r queries a tighter purple 5×5×5 cube of volume (2.5r)³ = 15.625r³ (26.8% fill), cutting false-positive distance checks by 1.728×. Keeping the top K candidates in tiny warp registers avoids writing log₂ K sorting passes back to slow off-chip HBM.",
-          callout: "Even before running a single attention matmul, tighter hash cells and register Top-K strip out wasted global memory traffic.",
+          id: "bridge-roofline-to-hash-a",
+          kicker: "Concept Bridge 2A",
+          title: "Spatial Hashing & Why 0.5r Cells Beat 1.0r Cells by 1.728×",
+          body: "Step 1 showed that moving rightward on the Roofline means cutting wasted DRAM bytes. On dense aerodynamic meshes (such as thin `y+` boundary-layer cells packed along a wing wall), neural operators repeatedly find neighbors inside a 3D sphere of radius `r` (drawn as a green circle in this **2D cross-section of a 3D cube**). A **spatial hash** sorts points into uniform grid cubes. Because a query near a cell corner needs reach `r` in every direction, cell width `1.0r` requires checking `±1` adjacent cell (`3r` total width, red `3×3×3` cube = `27r³`, mostly empty corners!). Halving cell width to `0.5r` needs `±2` cells (`2.5r` total width, purple `5×5×5` cube = `15.625r³`), cutting empty corner checks by `27 / 15.625 = 1.728×`.",
+          callout: "Finer 0.5r hash cells wrap the green sphere tightly, boosting valid sphere fill from 15.5% to 26.8%.",
           presetPatch: {
             gpuId: "l4",
             nTokens: 65536,
@@ -614,13 +631,34 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
             tileSize: 64
           },
           visibleLayers: ["cubesphere", "topk"],
+          canvasStage: "cubesphere-topk",
+          focusHandles: [],
+          hudIndices: [2],
+          autoPlay: false,
+          camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-roofline-to-hash-b",
+          kicker: "Concept Bridge 2B",
+          title: "Warp-Register Top-K vs. HBM Heap Traffic",
+          body: "Once the spatial hash filters candidates, the kernel must keep the `K` nearest neighbors per node. A GPU executes threads in `32`-thread groups called **warps**, where each thread owns tiny ultra-fast private slots (**registers**). Maintaining a running **Top-K** priority heap in slow off-chip **DRAM/HBM** incurs `O(log₂ K)` global memory read/write swaps per candidate (red bar). Keeping thresholds inside **warp registers** touches DRAM once (green bar), slashing global sorting traffic.",
+          callout: "Watch the right panel bars: Register Top-K stays flat while HBM-heap traffic balloons as K grows.",
+          presetPatch: {
+            gpuId: "l4",
+            nTokens: 65536,
+            kNeighbors: 64,
+            dimC: 64,
+            tileSize: 64
+          },
+          visibleLayers: ["cubesphere", "topk"],
+          canvasStage: "cubesphere-topk",
           focusHandles: [],
           hudIndices: [2],
           autoPlay: false,
           camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Drag the green Search Radius r handle on the left to see both hash stencils rescale around the sphere while the 1.728× rejection savings stays geometrically fixed. On the right, raise Neighbors K from 32 up to ≥ 80 to watch HBM-heap DRAM traffic (red bar, scaling with log₂ K passes) tower more than 4.5× above Register-Threshold Top-K (green bar).",
+      body: "Drag the green **Search Radius `r`** handle on the left 2D cross-section to watch both the red `3×3×3` and purple `5×5×5` hash cubes rescale together while the `1.728×` rejection savings stays fixed. On the right, raise **Neighbors `K`** from `32` up to **`≥ 80`** to see HBM-heap DRAM traffic (red bar, `log₂ K` passes) climb more than `4.5×` above Register-Threshold Top-K (green bar).",
       tryPrompt: "Drag Search Radius r and raise Neighbors K ≥ 80 to compare Register Top-K vs HBM-Heap DRAM traffic.",
       presetPatch: {
         gpuId: "l4",
@@ -633,7 +671,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       visibleLayers: ["cubesphere", "topk"],
       canvasStage: "cubesphere-topk",
       focusHandles: ["radius"],
-      hudIndices: [2, 0, 1],
+      hudIndices: [2],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
@@ -678,8 +716,8 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
           id: "bridge-hash-to-flash",
           kicker: "Concept Bridge",
           title: "Streaming Attention Inside Tiny On-Chip SRAM",
-          body: "Step 2 pruned neighbor lists down to K closest points per node. Next, attention multiplies queries Q, keys K, and values V across N nodes, K neighbors, and head dimension C. A naive implementation writes huge [N, K, C] and [N, K] score tensors back to slow off-chip HBM (red bar). FlashAttention keeps small blocks of width Tile B inside ultra-fast on-chip SRAM (128 KB per SM on L4, 228 KB on H100) using online softmax, updating running row max m and normalizer ℓ as key-value tiles stream past. The tradeoff: Tile B × Head Dim C must still fit inside the GPU's physical SRAM budget.",
-          callout: "Watch the bottom meter: dashed vertical lines mark L4's 128 KB SRAM limit and H100's 228 KB SRAM limit.",
+          body: "Step 2 pruned neighbor lists down to `K` closest points per node. Next, neighbor attention compares each node's **Query (`Q`)** against neighbor **Keys (`K`)** to blend neighbor **Values (`V`)** across `N` nodes and head dimension `C`. Each GPU compute block (**`SM`**, Streaming Multiprocessor) has a tiny ultra-fast **`SRAM`** scratchpad (`128 KB` on L4, `228 KB` on H100). Standard attention writes giant `[N, K, C]` and `[N, K]` score tensors to slow HBM (red bar) because ordinary softmax needs two passes. **FlashAttention** streams small `B`-row tiles (`Q`, `K`, `V` at `2` bytes per `fp16`/`bf16` element, e.g. `160 KB` at `B = 128, C = 128`) inside SRAM using **online softmax**, updating running row max `m` and normalizer `ℓ` so scores never spill to HBM as long as the bottom meter stays left of the dashed SRAM limit.",
+          callout: "Watch how the top green HBM savings depend on keeping the bottom SRAM tile bar left of L4's 128 KB dashed line.",
           presetPatch: {
             gpuId: "l4",
             nTokens: 65536,
@@ -688,13 +726,14 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
             tileSize: 64
           },
           visibleLayers: ["flash"],
+          canvasStage: "flash-only",
           focusHandles: [],
           hudIndices: [3],
           autoPlay: false,
           camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Here we deliberately start oversized at Head Dim C = 128 and Tile B = 128, so the working tile overflows L4's 128 KB SRAM dashed line (turning amber/red). Shrink either FlashAttn Tile B or Head Dim C until the meter slides left of the L4 128 KB mark while keeping massive green HBM traffic savings over naive [N, K, C] attention.",
+      body: "Here we deliberately start oversized at **Head Dim `C = 128`** and **Tile `B = 128`** (`2B` `fp16`/`bf16` tiles = `160 KB`), so the bottom SRAM meter overflows L4's `128 KB` dashed line (orange/red). Shrink **FlashAttn Tile `B`** or **Head Dim `C`** until the tile fits left of L4's `128 KB` mark while keeping huge green HBM bandwidth savings over naive `[N, K, C]` attention.",
       tryPrompt: "At C=128 and Tile B=128 the tile overflows L4's 128 KB SRAM (160 KB)! Shrink Tile B or Dim C until it fits.",
       presetPatch: {
         gpuId: "l4",
@@ -707,7 +746,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       visibleLayers: ["flash"],
       canvasStage: "flash-only",
       focusHandles: [],
-      hudIndices: [3, 0, 1],
+      hudIndices: [3],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
@@ -750,8 +789,8 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
           id: "bridge-flash-to-aoti",
           kicker: "Concept Bridge",
           title: "When CPU Python Dispatch Becomes Slower Than the GPU",
-          body: "Steps 1 to 3 optimized everything happening on the GPU chip itself: operational intensity, 5³ spatial hashing, register Top-K, and FlashAttention SRAM tiling. On large meshes (98k+ nodes), GPU math dominates total step time. On smaller real-time meshes (≤ 24k nodes), GPU kernels finish so fast that the CPU host interpreter becomes the bottleneck: eager Python spends ~1.85 ms queuing ops (red bar) plus amber CUDA launch gaps. AOTI (Ahead-of-Time Inductor) compiles the model into standalone C++20 with fused launches, collapsing the red bar to ~0.03 ms.",
-          callout: "In the waterfall chart on the next screen: Red = CPU Python overhead, Amber = Kernel launch gap, Blue = Actual GPU compute.",
+          body: "Steps 1 to 3 optimized GPU math and memory: Roofline intensity, `5³` spatial hashing, register Top-K, and FlashAttention SRAM tiling. On large meshes (`98k+` nodes), GPU math dominates step time. On smaller real-time meshes (`≤ 24k` nodes), GPU kernels finish so fast that the CPU host interpreter stalls the pipeline: **eager Python** spends `~1.85 ms` queuing ops one by one, leaving microsecond idle **kernel launch gaps** between jobs. **PyTorch AOTI (Ahead-of-Time Inductor)** compiles the whole graph into standalone **C++20** with **fused CUDA graphs** (replaying batched GPU jobs in one launch), shrinking host overhead to `~0.03 ms`.",
+          callout: "Next screen: compare Eager Python vs TorchInductor vs AOTI C++20 step latencies cleanly.",
           presetPatch: {
             gpuId: "l4",
             nTokens: 24576,
@@ -759,14 +798,15 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
             dimC: 64,
             tileSize: 64
           },
-          visibleLayers: ["roofline", "cubesphere", "aoti"],
+          visibleLayers: ["aoti"],
+          canvasStage: "aoti-only",
           focusHandles: [],
           hudIndices: [4],
           autoPlay: false,
-          camera: { scale: 1.02, nx: 0.56, ny: 0.56 }
+          camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Here all three systems layers sit side by side: the Roofline, the 3D Cube-Sphere stencil, and the AOTI Dispatch Waterfall (bottom right). Notice at N = 98,304 nodes, the blue GPU compute bar is long so AOTI's speedup looks modest. Lower Mesh / Point Nodes N down to ≤ 24,576 to watch red Python dispatch dwarf GPU work and push AOTI speedup past 3.5×.",
+      body: "On the **AOTI C++20 Dispatch Waterfall**, each horizontal bar splits total step time into **Red = CPU Python overhead**, **Amber = Kernel launch gap**, and **Blue = Actual GPU compute**. At `N = 98,304` nodes, blue GPU math takes most of the bar so AOTI's speedup looks modest. Lower **Mesh / Point Nodes `N`** down to **`≤ 24,576`** to see fixed red Python dispatch dwarf GPU work and push **AOTI speedup `≥ 3.5×`**.",
       tryPrompt: "Lower Mesh Nodes N ≤ 24576 to expose Python dispatch overhead and push AOTI speedup ≥ 3.5×.",
       presetPatch: {
         gpuId: "l4",
@@ -776,10 +816,10 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         tileSize: 64
       },
       visibleControls: ["nTokens", "gpuId"],
-      visibleLayers: ["roofline", "cubesphere", "aoti"],
-      canvasStage: "synthesis",
-      focusHandles: ["workload", "radius"],
-      hudIndices: [4, 0, 1, 3],
+      visibleLayers: ["aoti"],
+      canvasStage: "aoti-only",
+      focusHandles: [],
+      hudIndices: [4],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
@@ -793,7 +833,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       },
       takeaway: "AOTI C++20 compilation eliminates ~1.85 ms Python dispatch overhead, unlocking real-time closed-loop neural physics.",
       whyExplanation:
-        "Dropping the node count N exposed that on real-time small meshes, eager Python host dispatch takes longer than the entire GPU computation. Compiling the fused model into standalone C++20 via AOTI eliminates that red host bottleneck so closed-loop physics and robot policies run near hardware speed.",
+        "Dropping the node count N exposed that on real-time small meshes, eager Python host dispatch takes longer than the entire GPU computation. Compiling the fused model into standalone C++20 via AOTI with fused CUDA graphs eliminates that red host bottleneck so closed-loop physics and robot policies run near hardware speed.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Host-Dispatch Latency Budget",
@@ -926,7 +966,8 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         dimC: 64,
         tileSize: 64
       },
-      visibleLayers: ["roofline", "cubesphere", "aoti"],
+      visibleLayers: ["aoti"],
+      canvasStage: "aoti-only",
       hudIndices: [4]
     }
   ],
@@ -1103,6 +1144,8 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         lay.plotY + lay.plotH + 27
       );
 
+      const narrowRoof = lay.plotW < 340;
+      const shortRoof = lay.plotH < 130;
       const drawRoofCurve = (gId: GpuId, color: string, isActive: boolean) => {
         const spec = GPU_SPECS[gId];
         const p0 = roofToPx(lay, 0.2, (0.2 * spec.bwGBs) / 1000);
@@ -1133,12 +1176,28 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ctx.fillStyle = color;
         ctx.fill();
 
+        const ridgeMinX = lay.plotX + (narrowRoof ? 40 : 58);
+        const ridgeMaxX = lay.plotX + lay.plotW - (narrowRoof ? 40 : 58);
+        const isH100 = gId === "h100";
+        const pillY = isH100
+          ? Math.max(lay.plotY + 28, pRidge.y - 10)
+          : Math.min(lay.plotY + lay.plotH - 18, pRidge.y + 18);
         drawPillLabel(
           ctx,
-          `${gId.toUpperCase()} I*=${spec.ridgePoint.toFixed(1)}`,
-          clamp(pRidge.x, lay.plotX + 58, lay.plotX + lay.plotW - 58),
-          Math.max(lay.plotY + 14, pRidge.y - 14),
-          { color, border: `${color}55` }
+          narrowRoof
+            ? `${gId.toUpperCase()} ${spec.ridgePoint.toFixed(0)}`
+            : `${gId.toUpperCase()} I*=${spec.ridgePoint.toFixed(1)}`,
+          isH100 ? Math.max(ridgeMinX, pRidge.x - 8) : clamp(pRidge.x, ridgeMinX, ridgeMaxX),
+          pillY,
+          {
+            align: isH100 ? "right" : "center",
+            color,
+            border: `${color}55`,
+            font: narrowRoof
+              ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+              : undefined,
+            bounds: { x: lay.plotX, y: lay.plotY, w: lay.plotW, h: lay.plotH }
+          }
         );
         ctx.restore();
       };
@@ -1146,10 +1205,40 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       drawRoofCurve("h100", PALETTE.purple, gpuId === "h100");
       drawRoofCurve("l4", PALETTE.blue, gpuId === "l4");
 
+      // Direct Roofline Regime Labels ("Memory-Bound" vs "Compute-Bound")
+      const activeSpec = GPU_SPECS[gpuId];
+      const rampPt = roofToPx(lay, 6.5, (6.5 * activeSpec.bwGBs) / 1000);
+      const roofMidPt = roofToPx(lay, 700, activeSpec.peakTflops);
+      if (!shortRoof) {
+        ctx.save();
+        ctx.font = narrowRoof
+          ? "600 8.5px Inter, ui-sans-serif, sans-serif"
+          : "600 10px Inter, ui-sans-serif, sans-serif";
+        ctx.fillStyle = PALETTE.orange;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          narrowRoof ? "Memory-Bound" : "Memory-Bound (I · BW)",
+          clamp(rampPt.x - 10, lay.plotX + 6, lay.plotX + lay.plotW - 110),
+          clamp(rampPt.y - 12, lay.plotY + 26, lay.plotY + lay.plotH - 22)
+        );
+        ctx.fillStyle = PALETTE.green;
+        ctx.textAlign = "right";
+        const cbY =
+          gpuId === "h100"
+            ? clamp(roofMidPt.y + 12, lay.plotY + 22, lay.plotY + lay.plotH - 34)
+            : clamp(roofMidPt.y - 12, lay.plotY + 24, lay.plotY + lay.plotH - 22);
+        ctx.fillText(
+          narrowRoof ? "Compute-Bound" : "Compute-Bound (P_peak)",
+          lay.plotX + lay.plotW - 6,
+          cbY
+        );
+        ctx.restore();
+      }
+
       const landmarks = [
-        { name: "Naive Softmax", i: 1.8, color: PALETTE.red },
-        { name: "Reg Top-K", i: 26, color: PALETTE.orange },
-        { name: "FlashAttn", i: 190, color: PALETTE.green },
+        { name: narrowRoof ? "Softmax" : "Naive Softmax", i: 1.8, color: PALETTE.red },
+        { name: narrowRoof ? "Top-K" : "Reg Top-K", i: 26, color: PALETTE.orange },
+        { name: narrowRoof ? "Flash" : "FlashAttn", i: 190, color: PALETTE.green },
         { name: "GEMM", i: 640, color: PALETTE.ink }
       ];
       for (const lm of landmarks) {
@@ -1159,17 +1248,35 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ctx.arc(lp.x, lp.y, 3.2, 0, Math.PI * 2);
         ctx.fillStyle = lm.color;
         ctx.fill();
-        ctx.font = "600 8.5px ui-monospace, monospace";
+        if (shortRoof && lm.i > 1 && lm.i < 500) continue;
+        ctx.font = narrowRoof ? "600 8px ui-monospace, monospace" : "600 8.5px ui-monospace, monospace";
         ctx.fillStyle = lm.color;
-        if (lm.name === "Naive Softmax") {
+        if (lm.i < 5) {
           ctx.textAlign = "left";
-          ctx.fillText(lm.name, lp.x + 6, lp.y + 12);
-        } else if (lm.name === "Reg Top-K") {
+          ctx.fillText(lm.name, lp.x + 5, Math.min(lay.plotY + lay.plotH - 6, lp.y + 11));
+        } else if (lm.i < 50) {
           ctx.textAlign = "left";
-          ctx.fillText(lm.name, lp.x + 8, lp.y + 20);
+          ctx.fillText(lm.name, lp.x + 6, Math.min(lay.plotY + lay.plotH - 6, lp.y + 18));
+        } else if (lm.i > 400) {
+          ctx.textAlign = "right";
+          const cbFloor =
+            gpuId === "h100"
+              ? clamp(roofMidPt.y + 12, lay.plotY + 22, lay.plotY + lay.plotH - 34) + 14
+              : lp.y + 13;
+          const gemmY =
+            gpuId === "h100"
+              ? Math.min(lay.plotY + lay.plotH - 6, Math.max(lp.y + 24, cbFloor))
+              : Math.min(lay.plotY + lay.plotH - 6, lp.y + 13);
+          ctx.fillText(lm.name, lp.x - 4, gemmY);
         } else {
-          ctx.textAlign = "center";
-          ctx.fillText(lm.name, lp.x, lp.y + 14);
+          ctx.textAlign = gpuId === "h100" ? "right" : "center";
+          ctx.fillText(
+            lm.name,
+            gpuId === "h100" ? lp.x - 5 : lp.x,
+            gpuId === "l4"
+              ? Math.max(lay.plotY + 12, lp.y - 10)
+              : Math.min(lay.plotY + lay.plotH - 6, lp.y + 26)
+          );
         }
       }
 
@@ -1184,13 +1291,17 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
 
       drawPillLabel(
         ctx,
-        `I=${activeRoof.intensity.toFixed(1)} F/B → ${activeRoof.attainableTflops.toFixed(1)} TF/s (${activeRoof.computeUtilPct.toFixed(0)}%)`,
-        lay.plotX + 8,
-        lay.plotY + 14,
+        narrowRoof
+          ? `I=${activeRoof.intensity.toFixed(0)} → ${activeRoof.attainableTflops.toFixed(1)} TF/s (${activeRoof.computeUtilPct.toFixed(0)}%)`
+          : `I=${activeRoof.intensity.toFixed(1)} F/B → ${activeRoof.attainableTflops.toFixed(1)} TF/s (${activeRoof.computeUtilPct.toFixed(0)}%)`,
+        lay.plotX + 6,
+        lay.plotY + 12,
         {
           align: "left",
           color: activeRoof.regime === "Compute-Bound" ? PALETTE.green : PALETTE.orange,
-          border: activeRoof.regime === "Compute-Bound" ? PALETTE.green : PALETTE.orange
+          border: activeRoof.regime === "Compute-Bound" ? PALETTE.green : PALETTE.orange,
+          font: narrowRoof ? "600 8.8px ui-monospace, SFMono-Regular, Menlo, monospace" : undefined,
+          bounds: { x: lay.plotX, y: lay.plotY, w: lay.plotW, h: lay.plotH }
         }
       );
       ctx.restore();
@@ -1204,7 +1315,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         lay.geomPanel.y,
         lay.geomPanel.w,
         lay.geomPanel.h,
-        "3D Cube-Sphere Candidate Rejection",
+        "3D Cube-Sphere Rejection (2D Slice)",
         `5³: ${(state.sim.cubeSphere.fine5FillFrac * 100).toFixed(1)}% vs 3³: ${(state.sim.cubeSphere.coarse3FillFrac * 100).toFixed(1)}%`,
         PALETTE.purple
       );
@@ -1261,10 +1372,12 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
 
       drawPillLabel(
         ctx,
-        `1.728× fewer rejections (26.8% vs 15.5%)`,
+        lay.geomPanel.w < 340
+          ? "1.728× fewer checks (26.8% vs 15.5%)"
+          : "1.728× fewer rejections (26.8% vs 15.5%)",
         cx,
-        lay.geomPanel.y + lay.geomPanel.h - 16,
-        { color: PALETTE.purple, border: `${PALETTE.purple}44` }
+        lay.geomPanel.y + lay.geomPanel.h - 14,
+        { color: PALETTE.purple, border: `${PALETTE.purple}44`, bounds: lay.geomPanel }
       );
       ctx.restore();
     }
@@ -1287,52 +1400,56 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       const maxMB = Math.max(1e-3, hbmMB);
       const nTokens = Number(state.params.nTokens ?? 65536);
       const kNeighbors = Number(state.params.kNeighbors ?? 64);
+      const compactTopK = tInner.h < 130;
 
       ctx.save();
-      const y1 = tInner.y + 34;
-      ctx.font = "600 11.5px Inter, ui-sans-serif, sans-serif";
+      const y1 = tInner.y + (compactTopK ? 12 : 28);
+      ctx.font = tInner.w < 340 ? "600 10px Inter, ui-sans-serif, sans-serif" : "600 11.5px Inter, ui-sans-serif, sans-serif";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
       ctx.fillText(`HBM Heap (log₂ K passes)`, tInner.x, y1);
-      ctx.font = "600 11px ui-monospace, monospace";
+      ctx.font = "600 10.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.red;
       ctx.textAlign = "right";
       ctx.fillText(`${hbmMB.toFixed(1)} MB`, tInner.x + tInner.w, y1);
 
-      drawRoundedBox(ctx, tInner.x, y1 + 10, tInner.w, 24, 6, {
+      const barH = compactTopK ? 14 : 22;
+      drawRoundedBox(ctx, tInner.x, y1 + 8, tInner.w, barH, 6, {
         fill: `${PALETTE.red}cc`
       });
 
-      const y2 = y1 + 64;
-      ctx.font = "600 11.5px Inter, ui-sans-serif, sans-serif";
+      const y2 = y1 + (compactTopK ? 38 : 60);
+      ctx.font = tInner.w < 340 ? "600 10px Inter, ui-sans-serif, sans-serif" : "600 11.5px Inter, ui-sans-serif, sans-serif";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
       ctx.fillText(`Register-Threshold Top-K`, tInner.x, y2);
-      ctx.font = "600 11px ui-monospace, monospace";
+      ctx.font = "600 10.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.green;
       ctx.textAlign = "right";
       ctx.fillText(`${regMB.toFixed(1)} MB`, tInner.x + tInner.w, y2);
 
-      drawRoundedBox(ctx, tInner.x, y2 + 10, tInner.w, 24, 6, {
+      drawRoundedBox(ctx, tInner.x, y2 + 8, tInner.w, barH, 6, {
         fill: PALETTE.soft,
         stroke: PALETTE.line
       });
       drawRoundedBox(
         ctx,
         tInner.x,
-        y2 + 10,
+        y2 + 8,
         Math.max(10, (regMB / maxMB) * tInner.w),
-        24,
+        barH,
         6,
         { fill: PALETTE.green }
       );
 
       drawPillLabel(
         ctx,
-        `N=${nTokens.toLocaleString()} queries · K=${kNeighbors} · Intensity boost ${state.sim.topK.regIntensityBoost.toFixed(2)}×`,
+        tInner.w < 360
+          ? `N=${nTokens.toLocaleString()} · K=${kNeighbors} · ${state.sim.topK.regIntensityBoost.toFixed(1)}× I`
+          : `N=${nTokens.toLocaleString()} queries · K=${kNeighbors} · Intensity boost ${state.sim.topK.regIntensityBoost.toFixed(2)}×`,
         tInner.cx,
-        tInner.y + tInner.h - 20,
-        { color: PALETTE.blue, border: `${PALETTE.blue}55` }
+        tInner.y + tInner.h - 14,
+        { color: PALETTE.blue, border: `${PALETTE.blue}55`, bounds: tInner }
       );
       ctx.restore();
     }
@@ -1359,9 +1476,13 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       const h100Sram = GPU_SPECS.h100.sramKB;
 
       ctx.save();
-      // Top half: HBM DRAM Traffic comparison
-      const y1 = fInner.y + 24;
-      ctx.font = "600 12px Inter, ui-sans-serif, sans-serif";
+      const compactFlash = fInner.h < 220;
+      const barH = compactFlash ? 16 : 24;
+      const sramBarH = compactFlash ? 18 : 26;
+      const y1 = fInner.y + (compactFlash ? 12 : 24);
+      ctx.font = compactFlash
+        ? "600 10.5px Inter, ui-sans-serif, sans-serif"
+        : "600 12px Inter, ui-sans-serif, sans-serif";
       const narrowFlash = fInner.w < 440;
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
@@ -1370,14 +1491,16 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         fInner.x,
         y1
       );
-      ctx.font = "600 11.5px ui-monospace, monospace";
+      ctx.font = compactFlash ? "600 10px ui-monospace, monospace" : "600 11.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.red;
       ctx.textAlign = "right";
       ctx.fillText(`${naiveMB.toFixed(1)} MB`, fInner.x + fInner.w, y1);
-      drawRoundedBox(ctx, fInner.x, y1 + 10, fInner.w, 24, 6, { fill: PALETTE.red });
+      drawRoundedBox(ctx, fInner.x, y1 + 8, fInner.w, barH, 6, { fill: PALETTE.red });
 
-      const y2 = y1 + 56;
-      ctx.font = "600 12px Inter, ui-sans-serif, sans-serif";
+      const y2 = y1 + (compactFlash ? 38 : 56);
+      ctx.font = compactFlash
+        ? "600 10.5px Inter, ui-sans-serif, sans-serif"
+        : "600 12px Inter, ui-sans-serif, sans-serif";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
       ctx.fillText(
@@ -1385,28 +1508,30 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         fInner.x,
         y2
       );
-      ctx.font = "600 11.5px ui-monospace, monospace";
+      ctx.font = compactFlash ? "600 10px ui-monospace, monospace" : "600 11.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.green;
       ctx.textAlign = "right";
       ctx.fillText(`${flashMB.toFixed(1)} MB`, fInner.x + fInner.w, y2);
-      drawRoundedBox(ctx, fInner.x, y2 + 10, fInner.w, 24, 6, {
+      drawRoundedBox(ctx, fInner.x, y2 + 8, fInner.w, barH, 6, {
         fill: PALETTE.soft,
         stroke: PALETTE.line
       });
       drawRoundedBox(
         ctx,
         fInner.x,
-        y2 + 10,
+        y2 + 8,
         Math.max(10, (flashMB / Math.max(1e-3, naiveMB)) * fInner.w),
-        24,
+        barH,
         6,
         { fill: PALETTE.green }
       );
 
       // Bottom half: On-Chip SRAM Tile Budget Meter (L4 128 KB vs H100 228 KB)
-      const ySram = y2 + 68;
+      const ySram = y2 + (compactFlash ? 44 : 68);
       const maxSramScale = 256;
-      ctx.font = "600 12px Inter, ui-sans-serif, sans-serif";
+      ctx.font = compactFlash
+        ? "600 10.5px Inter, ui-sans-serif, sans-serif"
+        : "600 12px Inter, ui-sans-serif, sans-serif";
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.fillText(
@@ -1416,7 +1541,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         fInner.x,
         ySram
       );
-      ctx.font = "600 11.5px ui-monospace, monospace";
+      ctx.font = compactFlash ? "600 10px ui-monospace, monospace" : "600 11.5px ui-monospace, monospace";
       ctx.fillStyle = fa.fitsL4Sram ? PALETTE.green : PALETTE.red;
       ctx.textAlign = "right";
       ctx.fillText(
@@ -1427,14 +1552,13 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ySram
       );
 
-      const barY = ySram + 14;
-      const barH = 26;
-      drawRoundedBox(ctx, fInner.x, barY, fInner.w, barH, 6, {
+      const barY = ySram + (compactFlash ? 10 : 14);
+      drawRoundedBox(ctx, fInner.x, barY, fInner.w, sramBarH, 6, {
         fill: PALETTE.soft,
         stroke: PALETTE.line
       });
       const fillW = clamp(fa.sramTileKB / maxSramScale, 0.03, 1) * fInner.w;
-      drawRoundedBox(ctx, fInner.x, barY, fillW, barH, 6, {
+      drawRoundedBox(ctx, fInner.x, barY, fillW, sramBarH, 6, {
         fill: fa.fitsL4Sram ? PALETTE.blue : fa.fitsH100Sram ? PALETTE.orange : PALETTE.red
       });
 
@@ -1446,17 +1570,17 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(xL4, barY - 4);
-      ctx.lineTo(xL4, barY + barH + 14);
+      ctx.lineTo(xL4, barY + sramBarH + 10);
       ctx.moveTo(xH100, barY - 4);
-      ctx.lineTo(xH100, barY + barH + 14);
+      ctx.lineTo(xH100, barY + sramBarH + 10);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.font = "600 9.5px ui-monospace, monospace";
+      ctx.font = compactFlash ? "600 8.5px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "center";
-      ctx.fillText(`L4 128 KB`, xL4, barY + barH + 25);
-      ctx.fillText(`H100 228 KB`, xH100, barY + barH + 25);
+      ctx.fillText(`L4 128 KB`, xL4, barY + sramBarH + 20);
+      ctx.fillText(`H100 228 KB`, Math.min(fInner.x + fInner.w - 30, xH100), barY + sramBarH + 20);
       ctx.restore();
     }
 
@@ -1475,21 +1599,30 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
 
       const rows = state.sim.aoti;
       const maxTotal = Math.max(0.5, ...rows.map((r) => r.totalMs));
-      const rowGap = (aInner.h - 18) / Math.max(1, rows.length);
+      const spaciousAoti = aInner.h >= 180;
+      const legendReserve = aInner.h >= 85 ? 20 : 0;
+      const rowGap = Math.max(14, (aInner.h - legendReserve - 4) / Math.max(1, rows.length));
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(aInner.x, aInner.y, aInner.w, aInner.h);
+      ctx.clip();
       rows.forEach((r, idx) => {
-        const y = aInner.y + 4 + idx * rowGap;
-        ctx.font = "600 9.5px Inter, ui-sans-serif, sans-serif";
+        const y = aInner.y + (spaciousAoti ? 12 : 2) + idx * rowGap;
+        ctx.font = spaciousAoti
+          ? "600 11.5px Inter, ui-sans-serif, sans-serif"
+          : "600 9px Inter, ui-sans-serif, sans-serif";
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
         ctx.fillText(r.mode, aInner.x, y + 7);
-        ctx.font = "600 9px ui-monospace, monospace";
+        ctx.font = spaciousAoti
+          ? "600 11px ui-monospace, monospace"
+          : "600 8.8px ui-monospace, monospace";
         ctx.textAlign = "right";
         ctx.fillStyle = idx === 2 ? PALETTE.green : PALETTE.sub;
         ctx.fillText(`${r.totalMs.toFixed(2)} ms`, aInner.x + aInner.w, y + 7);
 
-        const barY = y + 11;
-        const barH = 9;
+        const barY = y + (spaciousAoti ? 16 : 10);
+        const barH = spaciousAoti ? 20 : Math.min(8, Math.max(4, rowGap - 11));
         const wPy = (r.pythonDispatchMs / maxTotal) * aInner.w;
         const wLaunch = (r.kernelLaunchMs / maxTotal) * aInner.w;
         const wComp = (r.computeMemMs / maxTotal) * aInner.w;
@@ -1504,14 +1637,31 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ctx.fillRect(aInner.x + wPy + wLaunch, barY, wComp, barH);
       });
 
-      ctx.font = "500 8.5px ui-monospace, monospace";
-      ctx.fillStyle = PALETTE.mute;
-      ctx.textAlign = "center";
-      ctx.fillText(
-        "Red: Py · Amber: Launch · Blue: GPU",
-        aInner.cx,
-        aInner.y + aInner.h - 3
-      );
+      if (aInner.h >= 85) {
+        if (aInner.w < 360) {
+          drawPillRow(
+            ctx,
+            [
+              { text: "Red:Py", color: PALETTE.red, border: `${PALETTE.red}55` },
+              { text: "Amb:Gap", color: PALETTE.amber, border: `${PALETTE.amber}55` },
+              { text: "Blu:GPU", color: PALETTE.blue, border: `${PALETTE.blue}55` }
+            ],
+            aInner.x,
+            aInner.y + aInner.h - 18,
+            aInner.w,
+            { align: "center", font: "600 8.5px ui-monospace, monospace" }
+          );
+        } else {
+          ctx.font = "600 9.5px ui-monospace, monospace";
+          ctx.fillStyle = PALETTE.sub;
+          ctx.textAlign = "center";
+          ctx.fillText(
+            "Red: CPU Python · Amber: Kernel Launch Gap · Blue: GPU Compute",
+            aInner.cx,
+            aInner.y + aInner.h - 5
+          );
+        }
+      }
       ctx.restore();
     }
 
@@ -1520,10 +1670,25 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
     for (const h of handles) {
       const focused = isHandleFocused(state, h.id);
       const accent = h.id === "workload" ? PALETTE.green : PALETTE.purple;
+      const bounds =
+        h.id === "workload"
+          ? {
+              x: lay.roofPanel.x + 6,
+              y: lay.roofPanel.y + (lay.roofPanel.h < 148 ? 22 : 34),
+              w: Math.max(40, lay.roofPanel.w - 12),
+              h: Math.max(40, lay.roofPanel.h - 40)
+            }
+          : {
+              x: lay.geomPanel.x + 6,
+              y: lay.geomPanel.y + (lay.geomPanel.h < 148 ? 22 : 34),
+              w: Math.max(40, lay.geomPanel.w - 12),
+              h: Math.max(40, lay.geomPanel.h - 40)
+            };
       drawDragHandle(ctx, h, {
         accent: focused ? accent : PALETTE.mute,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        bounds
       });
     }
   },

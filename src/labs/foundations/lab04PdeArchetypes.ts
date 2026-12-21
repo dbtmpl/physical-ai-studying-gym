@@ -7,6 +7,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -100,7 +101,7 @@ function ensureResult(sim: Lab04Sim, params: LabParams): PdeSolverResult {
 interface Lab04Layout {
   topFrame: { x: number; y: number; w: number; h: number };
   topInner: { x: number; y: number; w: number; h: number };
-  plot1D: { x: number; y: number; w: number; h: number; yMin: number; yMax: number };
+  plot1D: { x: number; y: number; w: number; h: number; yMin: number; yMax: number; legendY: number };
   slice2D: { x: number; y: number; w: number; h: number } | null;
   botLeftFrame: { x: number; y: number; w: number; h: number };
   botLeftPlot: { x: number; y: number; w: number; h: number };
@@ -108,15 +109,34 @@ interface Lab04Layout {
   botRightPlot: { x: number; y: number; w: number; h: number };
 }
 
+function getPanelFrameInner(box: { x: number; y: number; w: number; h: number }): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+} {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH || isNarrowW ? (isCompactH ? 8 : 10) : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 38 : 34;
+  return {
+    x: box.x + pad,
+    y: box.y + headerH,
+    w: Math.max(20, box.w - pad * 2),
+    h: Math.max(20, box.h - headerH - pad)
+  };
+}
+
 function computeLayout(
   safe: SafeRect,
   show2D: boolean,
-  singlePde = false
+  singlePde = false,
+  legendRows = 1
 ): Lab04Layout {
-  const margin = 16;
-  const gap = 10;
+  const margin = safe.w < 460 || safe.h < 340 ? 8 : 16;
+  const gap = safe.h < 340 ? 6 : 10;
   const innerSafeW = Math.max(180, safe.w - margin * 2);
-  const innerSafeH = Math.max(180, safe.h - margin * 2);
+  const innerSafeH = Math.max(150, safe.h - margin * 2);
   const baseX = safe.x + margin;
   const baseY = safe.y + margin;
 
@@ -124,41 +144,86 @@ function computeLayout(
   const topH = singlePde
     ? innerSafeH
     : stackBot
-    ? Math.max(120, Math.round((innerSafeH - gap * 2) * 0.42))
+    ? Math.max(120, Math.round((innerSafeH - gap * 2) * (show2D ? 0.48 : 0.43)))
     : Math.round((innerSafeH - gap) * 0.54);
   const botH = singlePde
     ? 0
     : stackBot
-    ? Math.max(76, Math.round((innerSafeH - topH - gap * 2) * 0.5))
-    : Math.max(120, innerSafeH - topH - gap);
+    ? Math.max(72, Math.round((innerSafeH - topH - gap * 2) * 0.5))
+    : Math.max(116, innerSafeH - topH - gap);
   const topFrame = { x: baseX, y: baseY, w: innerSafeW, h: topH };
-  const topInner = {
-    x: topFrame.x + 12,
-    y: topFrame.y + 36,
-    w: Math.max(120, topFrame.w - 24),
-    h: Math.max(72, topFrame.h - 48)
-  };
+  const topInner = getPanelFrameInner(topFrame);
 
-  let plot1DW = topInner.w - 50;
+  // Reserved legend band at top of plot1D so curves never hit legend pills
+  const legendBandH = legendRows > 1 ? 38 : 22;
+
+  let plot1DBox = {
+    x: topInner.x + 28,
+    y: topInner.y + 4,
+    w: Math.max(80, topInner.w - 36),
+    h: Math.max(46, topInner.h - 22)
+  };
   let slice2D: Lab04Layout["slice2D"] = null;
-  if (show2D && topInner.w >= 500) {
-    const sqSize = Math.min(topInner.h - 14, Math.round(topInner.w * 0.34));
-    slice2D = {
-      x: topInner.x + topInner.w - sqSize - 4,
-      y: topInner.y + Math.max(4, (topInner.h - sqSize) * 0.5),
-      w: sqSize,
-      h: sqSize
-    };
-    plot1DW = Math.max(140, slice2D.x - (topInner.x + 42) - 18);
+
+  if (show2D) {
+    if (topInner.w >= 500) {
+      const sqSize = Math.min(topInner.h - 10, Math.round(topInner.w * 0.34));
+      slice2D = {
+        x: topInner.x + topInner.w - sqSize - 2,
+        y: topInner.y + Math.max(2, (topInner.h - sqSize) * 0.5),
+        w: sqSize,
+        h: sqSize
+      };
+      plot1DBox = {
+        x: topInner.x + 32,
+        y: topInner.y + 4,
+        w: Math.max(110, slice2D.x - (topInner.x + 32) - 14),
+        h: Math.max(48, topInner.h - 24)
+      };
+    } else if (topInner.h >= 145) {
+      // Mobile portrait / tall safe area: stack 1D on top, square 2D slice below
+      const sliceGap = 18;
+      const sqSize = clamp(Math.floor((topInner.h - sliceGap) * 0.42), 54, Math.min(topInner.w - 16, 120));
+      const p1H = Math.max(46, topInner.h - sqSize - sliceGap);
+      plot1DBox = {
+        x: topInner.x + 24,
+        y: topInner.y + 2,
+        w: Math.max(80, topInner.w - 30),
+        h: p1H
+      };
+      slice2D = {
+        x: topInner.x + (topInner.w - sqSize) * 0.5,
+        y: plot1DBox.y + plot1DBox.h + sliceGap,
+        w: sqSize,
+        h: sqSize
+      };
+    } else {
+      // Short mobile height (< 145): side-by-side compact 1D + square 2D
+      const sqSize = clamp(topInner.h - 6, 48, Math.floor(topInner.w * 0.34));
+      slice2D = {
+        x: topInner.x + topInner.w - sqSize - 2,
+        y: topInner.y + Math.max(2, (topInner.h - sqSize) * 0.5),
+        w: sqSize,
+        h: sqSize
+      };
+      plot1DBox = {
+        x: topInner.x + 24,
+        y: topInner.y + 2,
+        w: Math.max(80, slice2D.x - (topInner.x + 24) - 8),
+        h: Math.max(42, topInner.h - 20)
+      };
+    }
   }
 
+  const clampedLegendBand = Math.min(legendBandH, Math.max(16, plot1DBox.h * 0.34));
   const plot1D = {
-    x: topInner.x + 38,
-    y: topInner.y + 12,
-    w: Math.max(100, plot1DW),
-    h: Math.max(52, topInner.h - 32),
+    x: plot1DBox.x,
+    y: plot1DBox.y + clampedLegendBand,
+    w: plot1DBox.w,
+    h: Math.max(28, plot1DBox.h - clampedLegendBand),
     yMin: -1.4,
-    yMax: 1.8
+    yMax: 1.8,
+    legendY: plot1DBox.y + 2
   };
 
   const botY = topFrame.y + topFrame.h + gap;
@@ -166,20 +231,23 @@ function computeLayout(
     ? { x: baseX, y: botY, w: innerSafeW, h: botH }
     : { x: baseX, y: botY, w: Math.round((innerSafeW - gap) * 0.52), h: botH };
   const botRightFrame = stackBot
-    ? { x: baseX, y: botY + botH + gap, w: innerSafeW, h: Math.max(76, innerSafeH - topH - botH - gap * 2) }
+    ? { x: baseX, y: botY + botH + gap, w: innerSafeW, h: Math.max(72, innerSafeH - topH - botH - gap * 2) }
     : { x: baseX + botLeftFrame.w + gap, y: botY, w: innerSafeW - gap - botLeftFrame.w, h: botH };
 
+  const blInner = getPanelFrameInner(botLeftFrame);
+  const brInner = getPanelFrameInner(botRightFrame);
+
   const botLeftPlot = {
-    x: botLeftFrame.x + 42,
-    y: botLeftFrame.y + 40,
-    w: Math.max(80, botLeftFrame.w - 54),
-    h: Math.max(36, botLeftFrame.h - 58)
+    x: blInner.x + 28,
+    y: blInner.y + 2,
+    w: Math.max(70, blInner.w - 34),
+    h: Math.max(26, blInner.h - 18)
   };
   const botRightPlot = {
-    x: botRightFrame.x + 42,
-    y: botRightFrame.y + 40,
-    w: Math.max(80, botRightFrame.w - 54),
-    h: Math.max(36, botRightFrame.h - 58)
+    x: brInner.x + 30,
+    y: brInner.y + 2,
+    w: Math.max(70, brInner.w - 36),
+    h: Math.max(26, brInner.h - 18)
   };
 
   return {
@@ -208,7 +276,8 @@ function buildHandles(safe: SafeRect, state: LabRenderState<Lab04Sim>): DragHand
   const show2D = arch === "elliptic" && Boolean(state.params.show2DSlice);
   const singlePde = !hasLayer(state, "fft") && !hasLayer(state, "residual");
   state.sim.activeSinglePde = singlePde;
-  const layout = computeLayout(safe, show2D, singlePde);
+  const legendRows = !singlePde && arch === "elliptic" && safe.w < 460 ? 2 : 1;
+  const layout = computeLayout(safe, show2D, singlePde, legendRows);
   const { plot1D, botRightPlot } = layout;
 
   const srcX = map1DX(plot1D, state.sim.x0);
@@ -392,11 +461,11 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-setup",
+      id: "intro-1-purpose",
       kicker: "PDE Fundamentals",
-      title: "Setting the Stage: A 1-Meter String Pinned at Both Ends",
-      body: "Look at the graph below. The horizontal axis `x` runs from `0.00` to `1.00` meters: imagine a taut guitar string pinned to rigid pegs at `x = 0` and `x = 1`, or a metal rod whose two ends are held steady at `0 °C`. The vertical axis `u(x)` records the physical state at each spot (height of the string, or temperature of the rod). A **partial differential equation (PDE)** links how sharply `u(x)` bends in space to external pushes or change over time, dividing classical physics into three families: steady balance, spreading heat, and traveling waves.",
-      callout: "Every curve in this lab lives on the same 1-meter domain `x ∈ [0, 1]` with both ends pinned at `u = 0`.",
+      title: "Three Behaviors of Physics (and Why Your Solver Must Match)",
+      body: "Engineers simulate steady wing pressure or electric potential, heat spreading in metal chips, and sound waves on the exact same finite computer grid (shown here as a 1-meter domain `x ∈ [0, 1]` with rigid pegs pinning both ends at `u = 0`). Yet classical physics splits curvature equations (`u''`, how sharply `u` bends) into three completely different behaviors: **instant global balance** (elliptic), **one-way smoothing** (parabolic), and **energy-conserving travel** (hyperbolic). Classifying an equation decides how fast news travels and which computer solver works without stalling or blowing up.",
+      callout: "On screen: a flat 1-meter string pinned to rigid pegs at `x = 0` and `x = 1` (`u = 0`).",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
@@ -415,11 +484,11 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       camera: { scale: 1.12, nx: 0.50, ny: 0.45 }
     },
     {
-      id: "intro-2-elliptic-greens",
+      id: "intro-2-elliptic-poisson",
       kicker: "Family 1: Elliptic Equilibrium",
-      title: "Steady Balance, Poisson's Equation, and the Green's Tent",
-      body: "Suppose you press upward with one fingertip at `x₀ = 0.42` (the shaded orange spike beneath the curve) and hold the string completely still. Tension pulls every tiny piece of string against its neighbors until upward and downward forces balance everywhere from `x = 0` to `x = 1`. That steady-balance law is **Poisson's equation** (`-u''(x) = f(x)`), an **elliptic PDE**. Because the whole string must stay in force balance simultaneously, pushing at one point tilts the entire curve all the way to both pegs at once. Mathematicians call the exact triangular shape produced by a single unit point push a **Green's function** `G(x, x₀)` (here, literally a **Green's Tent** peaking at `x₀`).",
-      callout: "One point push shapes the whole string at once. Green's function `G(x, x₀)` is that exact tent response.",
+      title: "Steady Balance: Poisson's Equation and Global Coupling",
+      body: "Press upward with one fingertip at `x₀ = 0.42` (shaded orange spike **`f(x)`**, the input pushing force) and wait until the string stops moving. Tension balances force everywhere at once via **Poisson's equation** (`-u''(x) = f(x)`, where 1D Laplacian `∇²u` is curvature `u''`), an **elliptic PDE** with no time variable. Because steady balance has infinite signal speed, pushing one spot tilts the entire green curve **`u(x)`** from `x = 0` to `x = 1` simultaneously (`Exact ||r||∞ ≈ 1e-14` means force balance holds at all 64 grid nodes).",
+      callout: "Orange `f(x)` = input force; green `u(x)` = steady height solving `-u''(x) = f(x)`. One push bends both pegs at once.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
@@ -438,11 +507,34 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       camera: { scale: 1.18, nx: 0.46, ny: 0.44 }
     },
     {
-      id: "intro-3-parabolic-heat",
+      id: "intro-3-greens-purpose",
+      kicker: "Green's Functions & 2D Slices",
+      title: "What Green's Function G(x, x₀) Is For (and the 2D Plate)",
+      body: "That two-segment tent for a single unit push is called **Green's function `G(x, x₀)`**. Why care? Because Poisson's equation is **linear**, once you know one tent, **you can build the exact answer to ANY complicated push `f(x)` simply by stacking weighted tents** (`u(x) = ∫ G(x, x₀) f(x₀) dx₀`), and in Step 2 it serves as exact ground truth for testing grid solvers! Now look at the **2D Poisson Slice**: imagine a square rubber plate clamped at `0` on all 4 edges and pushed at `(x₀, 0.5)` (red = high `+`, white = `0`, blue = `-`). The 1D green curve is simply the horizontal centerline cut across that plate.",
+      callout: "Green's function `G(x, x₀)` is a linear superposition building block; the 1D curve is the centerline of the 2D clamped plate.",
+      presetPatch: {
+        archetype: "elliptic",
+        mgIter: 8,
+        timeStepCount: 48,
+        uLeft: 0.0,
+        nu: 0.012,
+        cSpeed: 0.9,
+        dt: 0.012,
+        show2DSlice: true
+      },
+      visibleLayers: ["pde"],
+      canvasStage: "intro-greens-purpose",
+      focusHandles: [],
+      hudIndices: [0],
+      autoPlay: false,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-4-parabolic-heat",
       kicker: "Family 2: Parabolic Diffusion",
       title: "Heat Flow: Why Sharp Temperature Spikes Melt First",
-      body: "Now switch the same 1-meter domain from a guitar string to a cold metal rod whose ends are dipped in ice water (`0 °C`). Imagine touching it briefly with several narrow hot tips, leaving the jagged dashed gray temperature profile `u₀` you see behind the blue curve. The **heat equation** (`∂u/∂t = ν ∂²u/∂x²`) is a **parabolic PDE**: where temperature peaks sharply, curvature is huge, so heat pours rapidly into cooler neighbors. **Thermal diffusivity `ν`** controls how fast heat spreads; over time, sharp spikes always flatten out first into a smooth blue arch `u(t)`.",
-      callout: "Sharp temperature spikes have steep curvature, so heat diffusion smooths fine bumps long before broad hills.",
+      body: "Now dip both ends of that same 1-meter metal rod in ice water (`0 °C`), starting from the jagged dashed gray temperature profile `u₀` (a hot bump plus fine ripples). Heat spreads via the **parabolic** heat equation (`∂u/∂t = ν ∂²u/∂x²`, with thermal diffusivity `ν`): sharp spikes bend steeply, pouring heat into cooler neighbors rapidly so fine ripples melt away long before broad hills. Unlike steady Poisson balance, heat flow is one-way and loses thermal `L²` energy over time.",
+      callout: "Sharp temperature spikes have huge curvature, so diffusion flattens fine ripples first while total thermal energy shrinks.",
       presetPatch: {
         archetype: "parabolic",
         mgIter: 8,
@@ -456,16 +548,16 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       visibleLayers: ["pde"],
       canvasStage: "intro-parabolic",
       focusHandles: [],
-      hudIndices: [0, 3],
+      hudIndices: [2],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.44 }
     },
     {
-      id: "intro-4-hyperbolic-waves",
+      id: "intro-5-hyperbolic-wave",
       kicker: "Family 3: Hyperbolic Waves",
-      title: "Wave Motion: Carrying Pulses at Finite Speed c",
-      body: "Finally, pluck that pinned guitar string and let go (or clap inside a narrow air pipe). In the **wave equation** (`∂²u/∂t² = c² ∂²u/∂x²`), a **hyperbolic PDE**, curvature causes *acceleration* instead of pure smoothing. Inertia carries the string right past flat, so a single bump splits into pulses gliding left and right at finite **wave speed `c`** (blue vertical arrows show local upward or downward string velocity). When a pulse hits a pinned end at `x = 0` or `x = 1`, it reflects cleanly instead of smearing away, conserving total wave energy.",
-      callout: "Unlike spreading heat, an ideal wave transports energy at finite speed `c` and reflects cleanly off walls.",
+      title: "Wave Motion: Carrying Energy at Finite Speed c",
+      body: "Finally, pluck that pinned guitar string and let go (`∂²u/∂t² = c² ∂²u/∂x²`). In this **hyperbolic** PDE, curvature causes *acceleration* instead of smoothing: inertia carries the string past flat so pulses travel left and right at finite **wave speed `c`** (blue arrows show vertical velocity) and reflect cleanly off both pegs without losing wave energy. Next, Step 1 tests elliptic global coupling directly, then Step 2 introduces computer grid solvers and spectral diagnostics.",
+      callout: "Ideal waves transport energy cleanly at finite speed `c` and bounce off boundaries without smearing out.",
       presetPatch: {
         archetype: "hyperbolic",
         mgIter: 8,
@@ -479,32 +571,9 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       visibleLayers: ["pde"],
       canvasStage: "intro-hyperbolic",
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [2],
       autoPlay: true,
       camera: { scale: 1.08, nx: 0.50, ny: 0.42 }
-    },
-    {
-      id: "intro-5-reading-solvers",
-      kicker: "How to Read the Diagnostics",
-      title: "Frequency Bars (Wavenumber k) and Solver Residual ||r||",
-      body: "When a computer solves any PDE on a grid of 64 points, we need two diagnostic charts to see what goes right or wrong. On the top right, the **2D Poisson Slice** extends our 1-meter force balance to a square metal plate (or membrane) pushed at its center. Below, the bottom-left bar chart sorts curves and errors by **spatial wavenumber `k`**: `k = 1` is one broad arch spanning the whole meter, `k = 2` is an S-curve, and `k = 16` is a tight 16-tooth ripple. The bottom-right chart tracks **residual `||r||`** (how badly force balance is still violated) or total energy over time.",
-      callout: "Left bars (`k = 1..16`) separate broad smooth shapes from fine ripples; the right chart tracks remaining error or energy.",
-      presetPatch: {
-        archetype: "elliptic",
-        mgIter: 8,
-        timeStepCount: 48,
-        uLeft: -0.2,
-        nu: 0.012,
-        cSpeed: 0.9,
-        dt: 0.012,
-        show2DSlice: true
-      },
-      visibleLayers: ["pde", "fft", "residual"],
-      canvasStage: "intro-diagnostics",
-      focusHandles: [],
-      hudIndices: [1, 2],
-      autoPlay: false,
-      camera: { scale: 1.02, nx: 0.50, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -625,8 +694,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "elliptic-greens",
       title: "Elliptic Poisson & Global Green's Tent",
-      body: "Start with the first PDE family: steady balance on our 1-meter pinned string (`-u''(x) = f(x)`). The orange circle `x₀` marks the single fingertip push driving the system; the green curve is its exact **Green's tent** `G(x, x₀)`, which satisfies force balance at every grid point while staying pinned at `0` at both ends. Slide `x₀` across the meter and watch both straight segments pivot together instantaneously, because steady tension couples the whole string from `x = 0` to `x = 1`.",
-      tryPrompt: "Drag x₀ left or right by at least 0.16 to shift the Green's tent apex.",
+      body: "Here we are solving the 1D Poisson equilibrium equation `-u''(x) = f(x)` on our pinned 1-meter string. The shaded orange spike beneath the curve is the input push force `f(x)`, while the green curve `u(x)` is the resulting equilibrium shape (**Green's function `G(x, x₀)`**), our superposition building block for any load. Hypothesis test: does pushing at `x₀` move only nearby string points, or does steady tension tilt the string all the way to both pegs at once? Drag `x₀` horizontally by at least `0.16` (vertical drag scales push strength, and `2D Poisson Slice` shows the clamped square plate).",
+      tryPrompt: "Drag x₀ ≥ 0.16 from 0.42 and watch both pinned-end slopes pivot together immediately.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
@@ -645,7 +714,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Drag the orange x₀ impulse handle at least 0.16 away from 0.42.",
+        prompt: "Hypothesis test: drag x₀ ≥ 0.16 away from 0.42 and watch both pinned-end slopes pivot at once.",
         check: (sim) => Math.abs(sim.x0 - 0.42) >= 0.16,
         progressText: (sim) =>
           `x₀ = ${sim.x0.toFixed(2)} (|Δx₀| = ${Math.abs(sim.x0 - 0.42).toFixed(2)} / 0.16)`,
@@ -655,7 +724,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Elliptic PDEs couple every point globally through a non-local Green's kernel.",
       whyExplanation:
-        "Moving the single point push shifted both straight segments all the way to the two rigid pegs at once. In real physics, static tension (or electric potential in electrostatics) transmits influence across the entire domain simultaneously, which is why purely local guessing rules struggle to compute global equilibrium quickly.",
+        "We solved the 1D Poisson static force-balance equation `-u''(x) = f(x)` for equilibrium height `u(x)`. Moving the single push shifted the slope all the way from `x = 0` to `x = 1` instantaneously because steady equilibrium has infinite signal speed. That global coupling explains why Step 2's purely local grid guesses stall when solving elliptic PDEs in 2D and 3D.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
       formalization: {
         label: "Formalize the 1D Green's Kernel",
@@ -670,11 +739,11 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       title: "Why Local Smoothers Stall & Multigrid Wins",
       bridgePages: [
         {
-          id: "bridge-jacobi-multigrid",
-          kicker: "Concept Bridge",
-          title: "Local Neighbor Averaging vs. Coarse-Grid Multigrid",
-          body: "In Step 1, we saw the exact Green's tent solved by math. In 3D engineering (airflow pressure around a wing or electric fields in a microchip), computers cannot write down an exact formula, so they guess on a grid and refine iteratively. **Weighted Jacobi** is the simplest guess-refiner: each grid point replaces itself with a weighted average of its immediate left and right neighbors. That wipes out sharp zig-zags (`k = 16`) quickly because adjacent points disagree loudly, yet broad arches (`k = 1, 2`) look almost flat to a single neighbor step and stall! A **2-Grid Multigrid V-cycle** solves this tradeoff by sending the leftover smooth error onto a half-resolution grid, where a broad arch looks twice as bent and is removed in one cheap coarse solve.",
-          callout: "Orange = local Jacobi averaging (simple, stalls on smooth arches). Green = 2-Grid Multigrid V-cycle (adds a coarse grid to kill smooth error fast).",
+          id: "bridge-2a-grid-diagnostics",
+          kicker: "Concept Bridge 1 of 2",
+          title: "Measuring Iterative Guesses: Modal Error e(x) and Residual ||r||∞",
+          body: "In Step 1, we solved the 1D Poisson equation `-u''(x) = f(x)` exactly, obtaining the dashed Green's tent `u_exact(x)` (now with a faint background ripple `sin(7πx)` added to `f(x)` so solvers face both broad and fine shapes). In 2D and 3D engineering, computers refine guesses on a grid instead. To see which error shapes remain, bottom-left splits **`e(x) = u_guess − u_exact`** (error against the exact dashed solution) by **DST (Discrete Sine Transform)** wavenumber `k = 1..16` (`k = 1` broad arch to `k = 16` tight zig-zag). Real solvers lack `u_exact`, so bottom-right tracks **residual `||r||∞ = max |-u_guess'' − f|`** (worst force-balance violation) on a powers-of-10 `log₁₀` scale.",
+          callout: "Bottom-left `k = 1..16` decomposes error `u_guess − u_exact`; bottom-right tracks observable force-balance violation `||r||∞`.",
           presetPatch: {
             archetype: "elliptic",
             mgIter: 4,
@@ -691,10 +760,33 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           hudIndices: [1, 2],
           autoPlay: false,
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-2b-jacobi-vs-mg",
+          kicker: "Concept Bridge 2 of 2",
+          title: "Weighted Jacobi (ω = 2/3) vs. the 2-Grid V-Cycle",
+          body: "**Weighted Jacobi (`ω = 2/3`)** is a local smoother: each point steps `2/3` toward the average of its immediate neighbors. That crushes tight zig-zags (`k = 8..16`) immediately, yet broad arches (`k = 1, 2`) look nearly flat locally and stall (**`Jac k=1 Err`** stays large). A **2-Grid Multigrid V-cycle** fixes this by **restricting** the leftover residual down onto a half-resolution coarse grid (`2h`), where `k = 1, 2` arches look twice as steep and are solved exactly, then **prolongating** (interpolating) the correction back up and smoothing again. HUD **`MG Gain`** measures `Jacobi ||r||∞ / MG ||r||∞`.",
+          callout: "Orange Jacobi stalls on broad `k = 1, 2` arches; green 2-Grid V-cycle uses a coarse grid to crush all wavenumbers together.",
+          presetPatch: {
+            archetype: "elliptic",
+            mgIter: 6,
+            timeStepCount: 48,
+            uLeft: 0.0,
+            nu: 0.012,
+            cSpeed: 0.9,
+            dt: 0.012,
+            show2DSlice: false
+          },
+          visibleLayers: ["pde", "fft", "residual"],
+          canvasStage: "multigrid",
+          focusHandles: ["scrub"],
+          hudIndices: [1, 2, 3, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now compare those two solvers head-to-head on our 64-interval Poisson grid. The dashed tent is the real string's unique equilibrium, while the orange **Jacobi** and green **2-Grid Multigrid** curves are in-progress iterative computer guesses converging toward it. As you step **Solver Iterations k** upward, watch the bottom-left wavenumber bars (`k = 1..16`): orange fine ripples on the right drop immediately, yet tall orange bars on `k = 1, 2` linger stubbornly while green Multigrid crushes every bar together.",
-      tryPrompt: "Raise Solver Iterations k ≥ 10 (or drag the scrub handle) and answer the concept check.",
+      body: "Compare orange **Jacobi (`ω = 2/3`)** and green **2-Grid Multigrid** guesses against the dashed exact Poisson solution (`u_exact`, with the `sin(7πx)` test ripple included). Raise **Solver Iterations `k` ≥ 10** (or drag the blue vertical **scrub handle** across `k = 1..25` on the bottom-right residual plot) to watch orange fine bars (`k ≥ 8`) fall while `k = 1, 2` stalls, whereas green Multigrid crushes every bar.",
+      tryPrompt: "Raise Solver Iterations k ≥ 10 (or drag the blue scrub handle) and answer the concept check.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 4,
@@ -742,7 +834,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Multigrid pairs a local high-frequency smoother with a coarse-grid solve that eliminates smooth global error.",
       whyExplanation:
-        "Advancing the iterations showed orange Jacobi wiping out fine ripples quickly while leaving broad low-frequency error stuck, whereas the 2-grid V-cycle eliminated all modes together. Pairing local smoothers with coarse-grid solves is what gives multigrid linear O(N) speed on elliptic PDEs.",
+        "We solved the 64-interval discrete Poisson system iteratively. Advancing `k` showed local Weighted Jacobi (`ω = 2/3`) damping tight `k = 8..16` ripples quickly while stalling on `k = 1, 2`, whereas the 2-Grid V-cycle restricted smooth residuals onto the `2h` grid to drop `||r||∞` across every scale.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize 2-Grid V-Cycle Operators",
@@ -755,7 +847,32 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "parabolic-diffusion",
       title: "Parabolic Heat Diffusion & Spectral Damping",
-      body: "Moving from Steps 1 and 2's steady balance to time-evolving **parabolic** heat flow along our rod (starting from jagged dashed `u₀`), watch tall right-hand bars (`k = 8..16`) collapse first: diffusion damps each mode as `exp(-ν k² π² t)`. Real heat only smooths out! The blowup when **Explicit FTCS** (Forward-Time Central-Space, updating solely from current neighbors) crosses **diffusion number `r = ν Δt / Δx² > 0.5`** is a **numerical instability**; implicit **Crank-Nicolson** averages current and next steps together to stay smooth at any `r`.",
+      bridgePages: [
+        {
+          id: "bridge-3a-heat-diagnostics",
+          kicker: "Concept Bridge",
+          title: "Switching Diagnostics for Heat Flow: Modal Ripples & L² Decay",
+          body: "Steps 1 and 2 solved static Poisson equilibrium, so bottom charts measured solver error against `u_exact`. Now we switch to time-evolving **parabolic** heat flow (`∂u/∂t = ν ∂²u/∂x²`), so **both bottom charts change meaning**: bottom-left `|û_k|` tracks the **actual physical temperature ripples** (`gray` = initial `u₀`, `blue` = current `u(t)`), and bottom-right tracks **thermal `L²` energy** `∫ ½u² dx` decaying smoothly toward `0 °C`. **Diffusion number `r = νΔt/Δx²`** measures how far heat spreads per tick `Δt` relative to cell width `Δx`: unplotted **Explicit FTCS** explodes above `r = 0.5`, whereas plotted blue **Crank-Nicolson** averages steps `n` and `n + 1` implicitly to stay smooth for any `r`.",
+          callout: "Bottom charts now show physical temperature modes `|û_k|` and `L²` energy decay; blue Crank-Nicolson (not FTCS) is plotted.",
+          presetPatch: {
+            archetype: "parabolic",
+            mgIter: 8,
+            timeStepCount: 8,
+            uLeft: 0.0,
+            nu: 0.008,
+            cSpeed: 0.9,
+            dt: 0.012,
+            show2DSlice: false
+          },
+          visibleLayers: ["pde", "fft", "residual"],
+          canvasStage: "parabolic",
+          focusHandles: ["scrub"],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.06, nx: 0.50, ny: 0.44 }
+        }
+      ],
+      body: "Watch the jagged dashed `u₀` melt into smooth blue `u(t)` as high-`k` temperature ripples (`k = 8..16`) collapse first (`exp(−ν k² π² t)`). Raise **Diffusivity `ν` ≥ 0.016** to push **Diffusion `r` > 0.75** (past explicit FTCS's `0.5` limit, noting FTCS is not plotted) and verify implicit blue **Crank-Nicolson** stays completely smooth.",
       tryPrompt: "Raise Diffusivity ν ≥ 0.016 to push Diffusion r > 0.75 while Crank-Nicolson stays smooth.",
       presetPatch: {
         archetype: "parabolic",
@@ -787,7 +904,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Parabolic diffusion exponentially damps high-k modes first, and implicit Crank-Nicolson stays stable past r = 0.5.",
       whyExplanation:
-        "Pushing diffusivity past the explicit stability limit `r = 0.5` left Crank-Nicolson completely smooth while the high-frequency bars disappeared first. In physics, diffusion acts as a natural low-pass filter, which is also why running heat flow backward in time blows up tiny measurement noise.",
+        "We stepped the 1D parabolic heat equation `u_t = ν u_xx` with implicit Crank-Nicolson. Pushing `r > 0.75` (beyond explicit FTCS's `0.5` stability limit) left the solution completely smooth while `k²` damping erased sharp spikes first and decayed thermal `L²` energy.",
       camera: { scale: 1.06, nx: 0.50, ny: 0.44 },
       formalization: {
         label: "Formalize Modal Heat Decay",
@@ -800,7 +917,32 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "hyperbolic-cfl",
       title: "Hyperbolic Waves & the CFL Cone",
-      body: "Unlike Step 3's heat diffusion, the **hyperbolic wave equation** (`u_tt = c² u_xx`) preserves energy and carries pulses at finite **wave speed `c`**. The **CFL number `c Δt / Δx`** counts how many grid cells of width `Δx` the real wave crosses during one tick `Δt`. Each explicit **Verlet** update (a time-reversible wave stepper checking only immediate left/right neighbors) misses waves that jump past one cell: when `CFL > 1.0`, checkerboard blowup erupts as a **numerical instability** (real plucked strings always conserve energy!).",
+      bridgePages: [
+        {
+          id: "bridge-4a-wave-cfl",
+          kicker: "Concept Bridge",
+          title: "Finite-Speed Waves, 3-Point Verlet & the CFL Limit",
+          body: "Unlike Step 3's decaying heat, the **hyperbolic wave equation (`u_tt = c² u_xx`)** preserves energy: bottom-left modal bars stay steady in height instead of shrinking, and bottom-right **Wave Hamiltonian Energy `E(t)`** (kinetic `½ u_t²` plus elastic `½ c² u_x²`) stays flat when stable. The **CFL number `cΔt / Δx`** counts how many grid cells `Δx` the real wave crosses during one tick `Δt`. Because the explicit **3-point Verlet stencil** reads only immediate neighbors (`i − 1, i, i + 1`), pushing `CFL > 1.0` makes the wave outrun the stencil, triggering a purely numerical red checkerboard blowup.",
+          callout: "When `CFL = cΔt/Δx ≤ 1`, Wave Hamiltonian Energy `E(t)` stays flat; above `1.0`, the 3-point Verlet stencil blows up.",
+          presetPatch: {
+            archetype: "hyperbolic",
+            mgIter: 8,
+            timeStepCount: 36,
+            uLeft: 0.0,
+            nu: 0.012,
+            cSpeed: 0.85,
+            dt: 0.012,
+            show2DSlice: false
+          },
+          visibleLayers: ["pde", "fft", "residual"],
+          canvasStage: "hyperbolic",
+          focusHandles: ["scrub"],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Now test that explicit stability boundary directly. Raise **Wave Speed `c` past `1.30`** so **`CFL = cΔt/Δx > 1.0`** (crossing the **cone of dependence** limit of the 3-point Verlet stencil) and watch **Wave Hamiltonian Energy `E(t)`** and jagged red high-`k` checkerboard modes erupt as a numerical instability.",
       tryPrompt: "Push Wave Speed c past 1.30 until CFL > 1.0 and watch high-k instability erupt.",
       presetPatch: {
         archetype: "hyperbolic",
@@ -832,7 +974,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Explicit hyperbolic solvers require CFL = cΔt/Δx ≤ 1 so the numerical stencil encloses the physical cone of dependence.",
       whyExplanation:
-        "Once wave speed pushed CFL past 1.0, energy exploded and jagged checkerboard oscillations overtook the domain because information traveled farther in one step than the 3-point grid stencil could inspect. Every explicit wave or airflow simulator must shrink `Δt` whenever grid spacing `Δx` shrinks or speed `c` rises.",
+        "We integrated the 1D hyperbolic wave equation `u_tt = c² u_xx` with an explicit 3-point Verlet stencil. Raising `c` until `CFL = cΔt/Δx > 1.0` let physical information travel farther per step than neighboring cells could read, causing numerical Hamiltonian energy `E(t)` and checkerboard modes to blow up.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize the CFL Stability Condition",
@@ -1146,7 +1288,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
   onDrag(handleId, ctx: PointerCtx, sim) {
     const arch = getArchetype(ctx.params);
     const show2D = arch === "elliptic" && Boolean(ctx.params.show2DSlice);
-    const layout = computeLayout(ctx.safe, show2D, sim.activeSinglePde);
+    const legendRows = !sim.activeSinglePde && arch === "elliptic" && ctx.safe.w < 460 ? 2 : 1;
+    const layout = computeLayout(ctx.safe, show2D, sim.activeSinglePde, legendRows);
     const { plot1D, botRightPlot } = layout;
 
     if (handleId === "source") {
@@ -1178,7 +1321,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     const showResidual = hasLayer(state, "residual");
     const singlePde = !showFft && !showResidual;
     state.sim.activeSinglePde = singlePde;
-    const layout = computeLayout(safe, show2D, singlePde);
+    const legendRows = !singlePde && arch === "elliptic" && safe.w < 460 ? 2 : 1;
+    const layout = computeLayout(safe, show2D, singlePde, legendRows);
 
     const isIntroSetup = state.canvasStage === "intro-setup";
     const titleMap: Record<PdeArchetype, string> = {
@@ -1186,14 +1330,24 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         ? "1D Physical Domain x ∈ [0, 1]: Taut String Pinned at Both Ends"
         : singlePde
           ? "Elliptic Poisson (−∇²u = f): Green's Tent G(x, x₀) Under Point Push"
-          : "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's vs Jacobi vs 2-Grid V-Cycle",
-      parabolic: "64-Interval Parabolic Heat (u_t = ν u_xx): Implicit Crank-Nicolson Diffusion",
-      hyperbolic: "64-Interval Hyperbolic Wave (u_tt = c² u_xx): Velocity-Verlet & CFL Cone"
+          : layout.topFrame.w < 460
+            ? "Elliptic Poisson: Exact vs Jacobi vs 2-Grid MG"
+            : "64-Interval Elliptic Poisson (−∇²u = f): Exact Green's vs Jacobi vs 2-Grid V-Cycle",
+      parabolic:
+        layout.topFrame.w < 460
+          ? "Parabolic Heat: Implicit Crank-Nicolson"
+          : "64-Interval Parabolic Heat (u_t = ν u_xx): Implicit Crank-Nicolson Diffusion",
+      hyperbolic:
+        layout.topFrame.w < 460
+          ? "Hyperbolic Wave: Verlet & CFL Cone"
+          : "64-Interval Hyperbolic Wave (u_tt = c² u_xx): Velocity-Verlet & CFL Cone"
     };
     const subMap: Record<PdeArchetype, string> = {
-      elliptic: singlePde
-        ? `x₀=${state.sim.x0.toFixed(2)} · Exact ||r||=${res.exactResidualInf.toExponential(1)}`
-        : `iter=${state.sim.mgIter} · MG ||r||=${res.mgResidualInf.toExponential(1)}`,
+      elliptic: isIntroSetup
+        ? "u(0)=0 · u(1)=0 · f(x)=0"
+        : singlePde
+          ? `x₀=${state.sim.x0.toFixed(2)} · Exact ||r||=${res.exactResidualInf.toExponential(1)}`
+          : `iter=${state.sim.mgIter} · MG ||r||=${res.mgResidualInf.toExponential(1)}`,
       parabolic: `r=${res.diffusionNumber.toFixed(2)} · steps=${state.sim.timeStepCount}`,
       hyperbolic: `CFL=${res.cflNumber.toFixed(2)} · steps=${state.sim.timeStepCount}`
     };
@@ -1210,7 +1364,9 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     );
 
     const { plot1D } = layout;
-    drawRoundedBox(ctx, plot1D.x, plot1D.y, plot1D.w, plot1D.h, 8, {
+    const outerPlotY = plot1D.legendY - 2;
+    const outerPlotH = plot1D.y + plot1D.h - outerPlotY;
+    drawRoundedBox(ctx, plot1D.x, outerPlotY, plot1D.w, outerPlotH, 8, {
       fill: "#f8fafc",
       stroke: PALETTE.line
     });
@@ -1227,21 +1383,21 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = PALETTE.mute;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (const tick of [-1, 0, 1]) {
       const ty = map1DY(plot1D, tick);
-      ctx.fillText(tick.toFixed(0), plot1D.x - 6, ty);
+      ctx.fillText(tick.toFixed(0), plot1D.x - 5, ty);
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     for (const xt of [0, 0.25, 0.5, 0.75, 1.0]) {
-      ctx.fillText(xt.toFixed(2), map1DX(plot1D, xt), plot1D.y + plot1D.h + 4);
+      ctx.fillText(xt.toFixed(2), map1DX(plot1D, xt), plot1D.y + plot1D.h + 3);
     }
 
-    // Clip inside plot1D for curves
+    // Clip inside plot1D curve region (below reserved legend band)
     ctx.beginPath();
     ctx.rect(plot1D.x, plot1D.y, plot1D.w, plot1D.h);
     ctx.clip();
@@ -1267,23 +1423,67 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       ctx.restore();
     };
 
-    if (arch === "elliptic") {
-      // Subtle Dirac impulse density bar at bottom
-      ctx.fillStyle = "rgba(235, 104, 52, 0.14)";
+    if (isIntroSetup) {
+      // Slide 1: clean flat pinned 1-meter string at u = 0 with rigid pegs at x = 0, 1
+      ctx.save();
+      ctx.strokeStyle = PALETTE.green;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.moveTo(map1DX(plot1D, 0), zeroY);
-      for (let i = 0; i < res.rhs.length; i++) {
-        const xi = (i + 1) / 64;
-        const fNorm = clamp(res.rhs[i] * 0.012, -0.55, 0.55);
-        ctx.lineTo(map1DX(plot1D, xi), map1DY(plot1D, fNorm));
-      }
       ctx.lineTo(map1DX(plot1D, 1), zeroY);
-      ctx.closePath();
-      ctx.fill();
-
+      ctx.stroke();
+      for (const pegX of [map1DX(plot1D, 0), map1DX(plot1D, 1)]) {
+        ctx.beginPath();
+        ctx.arc(pegX, zeroY, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (arch === "elliptic") {
+      const uL = Number(state.params.uLeft ?? 0.0);
+      const uR = state.sim.uRight;
       if (singlePde) {
-        drawCurve(res.uExact, PALETTE.green, 2.8);
+        // Pure localized Dirac push f(x) + exact analytical razor-straight Green's tent G(x, x0)
+        const sigmaD = 0.035;
+        const amp = state.sim.impulseAmp;
+        const x0 = clamp(state.sim.x0, 0.1, 0.9);
+        ctx.fillStyle = "rgba(235, 104, 52, 0.16)";
+        ctx.beginPath();
+        ctx.moveTo(map1DX(plot1D, 0), zeroY);
+        for (let i = 0; i < res.x.length; i++) {
+          const xi = res.x[i];
+          const d = xi - x0;
+          const pureDirac =
+            (amp * 6.0) / (Math.sqrt(2 * Math.PI) * sigmaD) *
+            Math.exp((-0.5 * d * d) / (sigmaD * sigmaD));
+          const fNorm = clamp(pureDirac * 0.012, -0.55, 0.55);
+          ctx.lineTo(map1DX(plot1D, xi), map1DY(plot1D, fNorm));
+        }
+        ctx.lineTo(map1DX(plot1D, 1), zeroY);
+        ctx.closePath();
+        ctx.fill();
+
+        const pureTent = res.x.map(
+          (xi) =>
+            uL * (1 - xi) +
+            uR * xi +
+            amp * 6.0 * Math.min(xi, x0) * (1 - Math.max(xi, x0))
+        );
+        drawCurve(pureTent, PALETTE.green, 2.8);
       } else {
+        // Step 2 / Sandbox: full multi-frequency rhs (Dirac + sin(7πx)) so both low-k and high-k error appear
+        ctx.fillStyle = "rgba(235, 104, 52, 0.14)";
+        ctx.beginPath();
+        ctx.moveTo(map1DX(plot1D, 0), zeroY);
+        for (let i = 0; i < res.rhs.length; i++) {
+          const xi = (i + 1) / 64;
+          const fNorm = clamp(res.rhs[i] * 0.012, -0.55, 0.55);
+          ctx.lineTo(map1DX(plot1D, xi), map1DY(plot1D, fNorm));
+        }
+        ctx.lineTo(map1DX(plot1D, 1), zeroY);
+        ctx.closePath();
+        ctx.fill();
+
         drawCurve(res.uExact, PALETTE.ink, 2.0, [5, 4]);
         drawCurve(res.uJacobi, PALETTE.orange, 2.3);
         drawCurve(res.uMultigrid, PALETTE.green, 2.6);
@@ -1310,78 +1510,51 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     }
     ctx.restore();
 
-    // Legend pills at top-right of plot1D (non-overlapping)
-    const legendX = plot1D.x + plot1D.w - 8;
-    if (arch === "elliptic") {
+    // Reserved-band legend pills at top of plot1D (never collide with curves)
+    const legendPills: { text: string; color?: string; border?: string }[] = [];
+    if (isIntroSetup) {
+      legendPills.push({
+        text: "── Pinned String u(x) = 0",
+        color: PALETTE.green,
+        border: PALETTE.green + "66"
+      });
+    } else if (arch === "elliptic") {
       if (singlePde) {
-        drawPillLabel(
-          ctx,
-          isIntroSetup ? "── Steady String Height u(x)" : "── Exact Green's Tent G(x, x₀)",
-          legendX,
-          plot1D.y + 13,
-          {
+        legendPills.push({
+          text: plot1D.w < 240 ? "── Green's Tent" : "── Exact Green's Tent G(x, x₀)",
           color: PALETTE.green,
-          border: PALETTE.green + "66",
-          align: "right",
-          maxWidth: Math.max(100, plot1D.w - 12),
-          bounds: { x: plot1D.x, w: plot1D.w }
-        });
-      } else if (plot1D.w < 300) {
-        drawPillLabel(ctx, "── Exact", legendX, plot1D.y + 11, {
-          color: PALETTE.ink,
-          align: "right"
-        });
-        drawPillLabel(ctx, "── Jacobi", legendX, plot1D.y + 30, {
-          color: PALETTE.orange,
-          border: PALETTE.orange + "66",
-          align: "right"
-        });
-        drawPillLabel(ctx, "── 2-Grid MG", legendX, plot1D.y + 49, {
-          color: PALETTE.green,
-          border: PALETTE.green + "66",
-          align: "right"
+          border: PALETTE.green + "66"
         });
       } else {
-        drawPillLabel(ctx, "── Exact", legendX - 188, plot1D.y + 13, {
-          color: PALETTE.ink,
-          align: "right"
-        });
-        drawPillLabel(ctx, "── Jacobi", legendX - 102, plot1D.y + 13, {
-          color: PALETTE.orange,
-          border: PALETTE.orange + "66",
-          align: "right"
-        });
-        drawPillLabel(ctx, "── 2-Grid MG", legendX, plot1D.y + 13, {
-          color: PALETTE.green,
-          border: PALETTE.green + "66",
-          align: "right"
-        });
+        legendPills.push(
+          { text: "── Exact", color: PALETTE.ink },
+          { text: "── Jacobi", color: PALETTE.orange, border: PALETTE.orange + "66" },
+          { text: "── 2-Grid MG", color: PALETTE.green, border: PALETTE.green + "66" }
+        );
       }
     } else if (arch === "parabolic") {
-      drawPillLabel(ctx, "── Initial u₀", legendX - 110, plot1D.y + 13, {
-        color: PALETTE.sub,
-        align: "right"
-      });
-      drawPillLabel(ctx, "── Crank-Nicolson u(t)", legendX, plot1D.y + 13, {
-        color: PALETTE.blue,
-        border: PALETTE.blue + "66",
-        align: "right"
-      });
-    } else {
-      drawPillLabel(
-        ctx,
-        res.cflNumber <= 1 ? "── Verlet Wave u(t)" : "⚠ CFL > 1 Instability",
-        legendX,
-        plot1D.y + 13,
+      legendPills.push(
+        { text: "── Initial u₀", color: PALETTE.sub },
         {
-          color: res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red,
-          border: (res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red) + "66",
-          align: "right"
+          text: plot1D.w < 260 ? "── CN u(t)" : "── Crank-Nicolson u(t)",
+          color: PALETTE.blue,
+          border: PALETTE.blue + "66"
         }
       );
+    } else {
+      legendPills.push({
+        text: res.cflNumber <= 1 ? "── Verlet Wave u(t)" : "⚠ CFL > 1 Instability",
+        color: res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red,
+        border: (res.cflNumber <= 1 ? PALETTE.purple : PALETTE.red) + "66"
+      });
     }
+    drawPillRow(ctx, legendPills, plot1D.x + 4, plot1D.legendY, Math.max(60, plot1D.w - 8), {
+      align: "right",
+      rowH: 18,
+      font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+    });
 
-    // Optional 2D Poisson slice
+    // Optional 2D Poisson slice (always renders when show2D is active, including mobile)
     if (layout.slice2D) {
       const s2 = layout.slice2D;
       const { nx, ny, values, maxAbs } = res.slice2D;
@@ -1413,13 +1586,21 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+      ctx.arc(mx, my, 4.2, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      drawPillLabel(ctx, "2D Poisson Slice", s2.x + s2.w * 0.5, s2.y + 11, {
-        color: PALETTE.ink,
-        font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
-      });
+      drawPillLabel(
+        ctx,
+        s2.w < 116 ? "2D Slice" : "2D Poisson Slice",
+        s2.x + s2.w * 0.5,
+        s2.y + 10,
+        {
+          color: PALETTE.ink,
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          maxWidth: Math.max(48, s2.w - 4),
+          bounds: { x: s2.x, y: s2.y, w: s2.w, h: s2.h }
+        }
+      );
     }
 
     // Bottom-Left Panel: FFT Wavenumber Spectrum (k = 1..16)
@@ -1444,7 +1625,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
 
       const nBars = 16;
       const groupW = blp.w / nBars;
-      const barW = Math.max(3, groupW * 0.34);
+      const barW = Math.max(2.5, groupW * 0.34);
 
       if (arch === "elliptic") {
         // Log-scaled error magnitude from 10^-6 to 10^0
@@ -1453,7 +1634,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         const mapBarH = (v: number) => {
           const lv = Math.log10(Math.max(1e-6, v));
           const frac = clamp((lv - logBot) / (logTop - logBot), 0.02, 1);
-          return frac * (blp.h - 8);
+          return frac * (blp.h - 6);
         };
         for (let k = 0; k < nBars; k++) {
           const gx = blp.x + k * groupW + groupW * 0.14;
@@ -1462,13 +1643,13 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           ctx.fillStyle = PALETTE.orange;
           ctx.fillRect(gx, blp.y + blp.h - hJac, barW, hJac);
           ctx.fillStyle = PALETTE.green;
-          ctx.fillRect(gx + barW + 1.5, blp.y + blp.h - hMg, barW, hMg);
+          ctx.fillRect(gx + barW + 1.2, blp.y + blp.h - hMg, barW, hMg);
         }
-        ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.mute;
         ctx.textAlign = "right";
-        ctx.fillText("10⁰", blp.x - 4, blp.y + 8);
-        ctx.fillText("10⁻⁶", blp.x - 4, blp.y + blp.h - 2);
+        ctx.fillText("10⁰", blp.x - 3, blp.y + 8);
+        ctx.fillText("10⁻⁶", blp.x - 3, blp.y + blp.h - 2);
       } else {
         // Physical solution modal amplitudes
         const modes = res.uCurrent.slice(1, -1);
@@ -1477,21 +1658,21 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         const maxM = Math.max(0.15, ...specCurr, ...specInit);
         for (let k = 0; k < nBars; k++) {
           const gx = blp.x + k * groupW + groupW * 0.14;
-          const h0 = clamp((specInit[k] / maxM) * (blp.h - 8), 2, blp.h - 8);
-          const h1 = clamp((specCurr[k] / maxM) * (blp.h - 8), 2, blp.h - 8);
+          const h0 = clamp((specInit[k] / maxM) * (blp.h - 6), 2, blp.h - 6);
+          const h1 = clamp((specCurr[k] / maxM) * (blp.h - 6), 2, blp.h - 6);
           ctx.fillStyle = "rgba(148, 163, 184, 0.45)";
           ctx.fillRect(gx, blp.y + blp.h - h0, barW, h0);
           ctx.fillStyle = arch === "parabolic" ? PALETTE.blue : PALETTE.purple;
-          ctx.fillRect(gx + barW + 1.5, blp.y + blp.h - h1, barW, h1);
+          ctx.fillRect(gx + barW + 1.2, blp.y + blp.h - h1, barW, h1);
         }
       }
-      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.mute;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       for (const kTick of [1, 4, 8, 12, 16]) {
         const tx = blp.x + (kTick - 0.5) * groupW;
-        ctx.fillText(`k=${kTick}`, tx, blp.y + blp.h + 4);
+        ctx.fillText(`k=${kTick}`, tx, blp.y + blp.h + 3);
       }
     }
 
@@ -1508,7 +1689,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           : arch === "parabolic"
           ? "Thermal L² Energy Decay E(t)"
           : "Wave Hamiltonian Energy E(t)",
-        arch === "elliptic" ? "Scrub mode k" : "Scrub step",
+        arch === "elliptic" ? "Scrub k" : "Scrub step",
         PALETTE.blue
       );
       const brp = layout.botRightPlot;
@@ -1539,11 +1720,11 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         };
         drawLogCurve(jacLogs, PALETTE.orange);
         drawLogCurve(mgLogs, PALETTE.green);
-        ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.mute;
         ctx.textAlign = "right";
-        ctx.fillText(`10^${lMax.toFixed(0)}`, brp.x - 4, brp.y + 8);
-        ctx.fillText("10⁻¹⁰", brp.x - 4, brp.y + brp.h - 2);
+        ctx.fillText(`10^${lMax.toFixed(0)}`, brp.x - 3, brp.y + 8);
+        ctx.fillText("10⁻¹⁰", brp.x - 3, brp.y + brp.h - 2);
       } else {
         const eHist = res.energyHistory;
         const eMax = Math.max(0.05, ...eHist) * 1.15;
@@ -1579,7 +1760,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       ctx.restore();
     }
 
-    // Draw interactive handles
+    // Draw interactive handles with proper bounds so pills never collide with headers or axes
     const handles = buildHandles(safe, state);
     for (const h of handles) {
       const accent =
@@ -1588,10 +1769,20 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           : h.id === "bcRight"
           ? PALETTE.green
           : PALETTE.blue;
+      const hBounds =
+        h.id === "scrub"
+          ? layout.botRightPlot
+          : {
+              x: layout.plot1D.x,
+              y: layout.plot1D.y,
+              w: layout.plot1D.w,
+              h: layout.plot1D.h
+            };
       drawDragHandle(ctx, h, {
         accent,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        bounds: hBounds
       });
     }
   }

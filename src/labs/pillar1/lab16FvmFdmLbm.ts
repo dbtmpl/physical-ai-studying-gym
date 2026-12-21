@@ -17,6 +17,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -72,6 +73,44 @@ function insetSafe(safe: SafeRect, margin = 16): SafeRect {
     fullW: safe.fullW,
     fullH: safe.fullH
   };
+}
+
+function getLab16Panels(outer: SafeRect, mode: Lab16Mode, showAudit: boolean) {
+  const gap = outer.w < 460 ? 8 : 12;
+  if (mode === "fvm_fdm") {
+    if (!showAudit) {
+      return {
+        topBox: { x: outer.x, y: outer.y, w: outer.w, h: outer.h },
+        botBox: null
+      };
+    }
+    const topFrac = outer.w < 460 ? 0.56 : 0.68;
+    const topH = Math.max(96, Math.floor((outer.h - gap) * topFrac));
+    const botY = outer.y + topH + gap;
+    return {
+      topBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
+      botBox: { x: outer.x, y: botY, w: outer.w, h: Math.max(84, outer.h - topH - gap) }
+    };
+  }
+  const topFrac = mode === "lbm" ? (outer.w < 460 ? 0.58 : 0.66) : outer.w < 460 ? 0.54 : 0.60;
+  const topH = Math.max(96, Math.floor((outer.h - gap) * topFrac));
+  const botY = outer.y + topH + gap;
+  return {
+    topBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
+    botBox: { x: outer.x, y: botY, w: outer.w, h: Math.max(80, outer.h - topH - gap) }
+  };
+}
+
+function innerFromPanel(box: { x: number; y: number; w: number; h: number }, fullW: number, fullH: number): SafeRect {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const ix = box.x + pad;
+  const iy = box.y + headerH;
+  const iw = Math.max(40, box.w - pad * 2);
+  const ih = Math.max(36, box.h - headerH - pad);
+  return { x: ix, y: iy, w: iw, h: ih, cx: ix + iw * 0.5, cy: iy + ih * 0.5, fullW, fullH };
 }
 
 function getEffectiveVoxelMm(sim: FvmFdmLbmSim, params: LabParams): number {
@@ -464,11 +503,31 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-fvm-fdm",
-      kicker: "Numerical Fluid Dynamics",
-      title: "Why Skewed Meshes Leak Mass in FDM but Not FVM",
-      body: "On this 4-cell warped grid, drag the center **Skew Vertex** to compare two solvers. Real airflow conserves mass everywhere. **Finite Difference (FDM)** applies smooth coordinate calculus at isolated points; kinked grid lines stop adjacent derivatives from canceling, creating a **numerical mass-leak artifact**. **Finite Volume (FVM)** tracks whole cell boxes and passes one shared flux `F_f` across each interior wall (green out, orange in), canceling identically (`F_{L→R} + F_{R→L} = 0`) at any skewness.",
-      callout: "Equal and opposite face fluxes telescope cleanly to machine zero (< 10⁻¹³) even when cells warp sharply.",
+      id: "intro-1-conservation",
+      kicker: "Conservation Numerics",
+      title: "Discretizing Curved Air Without Creating or Deleting Mass",
+      body: "Real airflow around aircraft wings and turbine blades never creates or destroys fluid mass inside empty space. To simulate curved regions on a computer, engineers chop air into discrete quadrilaterals or hexahedra. When the center vertex shifts off-center on this 4-cell mesh, **Finite Difference (FDM)** evaluates point derivatives along kinked grid lines so neighboring cells miss each other and leak mass numerically. **Finite Volume (FVM)** accounts for whole cell boxes via shared wall fluxes so inflow equals outflow exactly.",
+      callout: "Shared interior face fluxes (green out, orange in) cancel identically even when grid cells warp sharply.",
+      presetPatch: {
+        mode: "fvm_fdm",
+        tau: 0.62,
+        uInlet: 0.095,
+        lbmChannel: "cylinder",
+        voxelMm: 1.8,
+        reynoldsExp: 6.5
+      },
+      visibleLayers: ["fvm_mesh"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-2-fvm-audit",
+      kicker: "Flux Telescoping",
+      title: "4-Cell Flux Telescoping, Jacobian J, and Machine Zero",
+      body: "Look closely at the 4-cell labels `C0..C3` (net flux leaving each cell) and **Mean Skew %** (how far cell corners bend away from 90°). Summing FVM fluxes across all four cells cancels every interior pair (`F_{L→R} + F_{R→L} = 0`), leaving only the outer domain rim **`∂Ω`** to floating-point machine zero (`< 10⁻¹³` in 64-bit `double` math). By contrast, **chain-rule FDM** rewrites derivatives into warped `(ξ, η)` grid coordinates multiplied by cell-area **Jacobian `J`** (`∑ J·div_FDM`), breaking telescoping cancellation.",
+      callout: "Compare bottom audit cards: FVM conservation error stays below 10⁻¹³ while chain-rule FDM drifts visibly.",
       presetPatch: {
         mode: "fvm_fdm",
         tau: 0.62,
@@ -479,16 +538,16 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       },
       visibleLayers: ["fvm_mesh", "fvm_audit"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-d2q9",
+      id: "intro-3-d2q9",
       kicker: "Lattice Boltzmann",
-      title: "Fluid Flow From 9 Hopping Particle Populations (D2Q9)",
-      body: "Above is a 2D channel showing vortices shedding behind a cylinder; below is one zoomed square cell. **D2Q9** (2 dimensions, 9 velocity directions) **Lattice Boltzmann (LBM)** models flow at a **mesoscopic** level between single molecules and bulk PDEs: 9 particle buckets `f₀..f₈` (weights `4/9`, `1/9`, `1/36`) relax toward balance `f^eq` (**BGK collision**, time `τ`, viscosity `ν = (τ − 0.5)/3` in lattice units `lu`) and hop to neighbors, recovering Navier-Stokes wakes.",
-      callout: "Speed u₀ is shown in lattice units (lu), where sound speed squared is c_s² = 1/3 so u₀ ≪ c_s stays nearly incompressible.",
+      title: "Hopping Particle Populations on a D2Q9 Lattice",
+      body: "Instead of warping cells, **D2Q9 Lattice Boltzmann (LBM)** runs on a square grid of **mesoscopic** particle buckets (between single molecules and continuum PDEs). Each node holds `9` populations `f₀..f₈` (rest `w₀ = 4/9`, 4 compass `w₁₋₄ = 1/9`, 4 diagonal `w₅₋₈ = 1/36`), chosen for fourth-order rotational symmetry summing to `1` so drag never favors grid axes. In the cylinder channel above, `viridis` (purple-to-yellow) colors quiet flow speed while blue/orange patches highlight signed vortex spin.",
+      callout: "Each timestep alternates local collision inside every cell with exact neighbor hopping along the 9 lattice arrows.",
       presetPatch: {
         mode: "lbm",
         tau: 0.58,
@@ -504,10 +563,30 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-poiseuille",
+      id: "intro-4-bgk-lu",
+      kicker: "BGK Collision",
+      title: "Lattice Units, Relaxation τ, Viscosity, and Shear",
+      body: "Every LBM cell runs **BGK** (Bhatnagar-Gross-Krook) single-relaxation collision, nudging `f_q` toward local balance **`f^eq`** over relaxation time **`τ`**. Calculations use dimensionless **lattice units (`lu`)** where cell width `Δx = 1` and step `Δt = 1`, giving sound speed squared `c_s² = 1/3` (inflow `u₀ ≪ c_s` keeps flow nearly incompressible) and kinematic viscosity `ν = (τ − 0.5)/3` (note `τ ≤ 0.5` turns viscosity zero or negative and blows up!). The gap **`‖f − f^eq‖₂`** measures physical viscous shear stress directly.",
+      callout: "Pushing τ close to 0.5 lowers viscosity and sharpens shedding wakes, while ‖f − f^eq‖₂ spikes in high-shear eddies.",
+      presetPatch: {
+        mode: "lbm",
+        tau: 0.58,
+        uInlet: 0.105,
+        lbmChannel: "cylinder",
+        voxelMm: 1.8,
+        reynoldsExp: 6.5
+      },
+      visibleLayers: ["lbm_field", "lbm_stencil"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: true,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.62 }
+    },
+    {
+      id: "intro-5-poiseuille",
       kicker: "Wall Verification",
       title: "Halfway Bounce-Back and the Exact Poiseuille Parabola",
-      body: "How does a stair-step square lattice enforce zero speed (no-slip) on solid walls? **Halfway bounce-back** flips any particle hitting a solid cell straight back, placing zero velocity midway between fluid and solid nodes. In **Poiseuille flow** (steady pressure-pushed flow between two flat stationary plates), exact Navier-Stokes predicts a smooth parabola peaking at centerline and hitting zero at both walls, which orange LBM dots match tightly.",
+      body: "On this `Ny = 24`-row channel, solid walls occupy `row 0` and `row 23`. **Halfway bounce-back** reverses particles hitting solid cells back along their incoming link, placing zero speed (`u = 0`) midway between solid and fluid nodes at **`y = 0.5`** and **`y = 22.5`**. Driven by uniform **Guo body forcing `F_x`** (mimicking a steady pressure drop), orange LBM speed dots converge right onto the white analytical **Poiseuille** parabola.",
       callout: "Checking orange LBM velocity dots against the white analytical parabola catches hidden wall-slip bugs immediately.",
       presetPatch: {
         mode: "lbm",
@@ -524,11 +603,11 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-vram-trap",
+      id: "intro-6-vram-trap",
       kicker: "3D Memory Scaling",
-      title: "The 3D Uniform-Voxel VRAM and y+ Wall-Unit Trap",
-      body: "LBM shines on massively parallel GPUs, yet faces a brutal geometric limit in 3D external aerodynamics. Standard D3Q19 LBM stores 19 populations per uniform cubic voxel of side Δx. Because cubes cannot flatten thin only near a wing surface, halving Δx multiplies cell count and GPU VRAM by 2³ = 8×. Inside a 24 GB GPU budget, uniform 3D voxels hit the memory wall far too coarse (y⁺ ≈ 300 to 560), whereas stretched FVM resolves y⁺ ≤ 1 in ~1.1 GB.",
-      callout: "Red bar: uniform 3D LBM memory explodes cubically as Δx shrinks; green bar: stretched body-fitted FVM stays compact.",
+      title: "The 3D Uniform-Cube VRAM and y⁺ Wall-Unit Trap",
+      body: "In 3D, **D3Q19** LBM stores `19` velocity directions (`1` rest + `6` face + `12` edge) totaling **`184 B/voxel`** across double buffers in GPU **VRAM** (video memory). Because uniform cubes cannot flatten near a wing, halving `Δx` multiplies cell count and VRAM by `2³ = 8×`, triggering an **OOM** (Out Of Memory) crash past the `24 GB` ceiling long before dimensionless wall height **`y⁺`** reaches `≤ 1` (**`Min 24GB y⁺`** stays above `300`), whereas green stretched FVM resolves `y⁺ ≤ 1` in `~1.1 GB`.",
+      callout: "Red bar: uniform 3D LBM memory explodes cubically as Δx shrinks; green bar: stretched FVM stays compact.",
       presetPatch: {
         mode: "vram_trap",
         tau: 0.62,
@@ -539,7 +618,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       },
       visibleLayers: ["vram_grid", "vram_meter"],
       focusHandles: [],
-      hudIndices: [0, 1, 3],
+      hudIndices: [0, 1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
@@ -655,7 +734,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       }
     },
     {
-      id: "xlb-24gb-trap",
+      id: "uniform-3d-vram-trap",
       label: "24 GB VRAM / y+ Trap",
       description: "Uniform 3D LBM hits 24 GB ceiling at y+ ≈ 300–560.",
       params: {
@@ -673,9 +752,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "fvm-telescoping",
       title: "Gauss Divergence & Exact Flux Telescoping",
       body:
-        "Start on a 4-cell mesh comparing Finite Volume (FVM) against Finite Difference (FDM). By Gauss's divergence theorem, the net flow leaving each cell equals the sum of fluxes crossing its faces. Because FVM evaluates one shared flux F_f on each interior wall (green exiting the left cell, orange entering the right cell), internal pairs cancel to zero (F_{L→R} + F_{R→L} = 0) no matter how badly you warp the grid. Drag the Skew Vertex off-center until Mean Skew ≥ 45% and watch FVM stay below 10⁻¹³ while chain-rule FDM drifts.",
+        "Start on the 4-cell mesh comparing FVM against chain-rule FDM. Because FVM evaluates one shared flux `F_f` on each interior wall (green out, orange in), internal pairs cancel identically (`F_{L→R} + F_{R→L} = 0`), leaving only the outer rim `∂Ω`. Watch the two bottom pills (`FVM Error` vs `FDM Drift`, and switch to Sandbox to inspect all 4 `Shared Face` walls): drag **Skew Vertex** off-center until `Mean Skew ≥ 45%` and verify FVM stays `< 10⁻¹³` while FDM drifts.",
       tryPrompt:
-        "Drag the **Skew Vertex** far off-center until Mean Skew ≥ 45% and watch FVM error stay `< 1e-13` while chain-rule FDM drifts.",
+        "Drag the **Skew Vertex** far off-center until Mean Skew ≥ 45% and watch the bottom `FVM Error` pill stay `< 1e-13` while `FDM Drift` grows.",
       presetPatch: {
         mode: "fvm_fdm",
         lbmChannel: "cylinder",
@@ -721,11 +800,11 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       title: "D2Q9 Lattice Boltzmann & Exact Weights",
       bridgePages: [
         {
-          id: "bridge-fvm-to-lbm",
+          id: "bridge-2a-d2q9-weights",
           kicker: "Concept Bridge",
-          title: "From Skewed Cell Fluxes to Particle Populations (D2Q9 LBM)",
-          body: "Step 1 conserved mass on warped quadrilaterals using shared-face fluxes. Lattice Boltzmann (LBM) avoids warped meshes completely by running on a regular square grid where each cell stores 9 particle populations f₀..f₈: rest (w₀ = 4/9), 4 compass neighbors (w₁..₄ = 1/9), and 4 diagonals (w₅..₈ = 1/36). Each update performs BGK collision (relaxing f_q toward local equilibrium f_q^eq over relaxation time τ) followed by exact streaming to neighboring cells. Units are dimensionless lattice units (lu), with speed of sound squared c_s² = 1/3 and viscosity ν = (τ − 0.5)/3.",
-          callout: "The gap ‖f − f^eq‖₂ measures non-equilibrium particle imbalance, which encodes physical viscous shear stress directly.",
+          title: "From Warped Fluxes to 9 Lattice Weights (D2Q9)",
+          body: "Step 1 conserved mass on warped quadrilaterals using shared face fluxes. **D2Q9 Lattice Boltzmann (LBM)** skips warped meshes by evolving `9` particle populations `f₀..f₈` on a uniform square grid: every tick alternates local collision with exact neighbor streaming. The rest (`w₀ = 4/9`), 4 compass (`w₁..₄ = 1/9`), and 4 diagonal (`w₅..₈ = 1/36`) weights sum to `1` with fourth-order rotational isotropy so flow never favors grid axes.",
+          callout: "Notice how 4/9 + 4(1/9) + 4(1/36) = 1 guarantees isotropic fluid inertia in all directions.",
           presetPatch: {
             mode: "lbm",
             lbmChannel: "cylinder",
@@ -739,12 +818,32 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           hudIndices: [2, 3],
           autoPlay: true,
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-2b-bgk-lu",
+          kicker: "Concept Bridge",
+          title: "BGK Relaxation τ, Lattice Viscosity ν, and Shear ‖f − f^eq‖₂",
+          body: "During collision, the **BGK** rule relaxes `f_q` toward equilibrium `f_q^eq` at timescale `τ` in dimensionless **lattice units (`lu`, `Δx = Δt = 1`)**, yielding sound speed squared `c_s² = 1/3` and kinematic viscosity `ν = c_s²(τ − 0.5) = (τ − 0.5)/3` (keeping `τ > 0.5` prevents negative-viscosity blowup). In the channel, `viridis` colors quiet speed while orange/blue patches show shedding vortices where shear `‖f − f^eq‖₂` spikes.",
+          callout: "Both the f₀..f₈ Probe and the Cylinder obstacle are draggable directly on the LBM canvas.",
+          presetPatch: {
+            mode: "lbm",
+            lbmChannel: "cylinder",
+            tau: 0.58,
+            uInlet: 0.105,
+            voxelMm: 1.8,
+            reynoldsExp: 6.5
+          },
+          visibleLayers: ["lbm_field", "lbm_stencil"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
       body:
-        "Above, watch alternating blue and orange Von Kármán vortices shed behind the cylinder; below, read the live 9-arrow D2Q9 stencil. Drag the f₀..f₈ Probe at least 4 cells into the wake (or adjust relaxation τ / inflow speed u₀ in lattice units) to inspect non-equilibrium shear stress ‖f − f^eq‖₂ spiking inside spinning eddies.",
+        "Watch alternating blue and orange Von Kármán vortices shed behind the cylinder above while reading the live 9-arrow D2Q9 stencil below. Drag the **f₀..f₈ Probe** at least 4 cells into the wake or reposition the **Cylinder** (or shift `τ` / `u₀` in `lu`) to inspect viscous shear `‖f − f^eq‖₂`, then answer the check.",
       tryPrompt:
-        "Drag the **f₀..f₈ Probe** into the cylinder wake (or adjust **τ** / **u₀**) to inspect non-equilibrium viscous shear `‖f − f^eq‖₂`.",
+        "Drag **f₀..f₈ Probe** into the wake or move the **Cylinder** (or shift `τ` / `u₀`), then answer the D2Q9 weights check.",
       presetPatch: {
         mode: "lbm",
         lbmChannel: "cylinder",
@@ -773,6 +872,20 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           return `Probe (${probe.ix},${probe.iy}) · Δ=${dist.toFixed(1)} cells · ||f−f^eq||₂=${probe.nonEqNorm.toExponential(1)}`;
         }
       },
+      microCheck: {
+        question:
+          "In the D2Q9 lattice Boltzmann stencil, what are the exact diagonal weights $w_{5..8}$ and kinematic viscosity $\\nu$?",
+        options: [
+          "$w_{5..8} = 1/36$ and $\\nu = \\frac{1}{3}(\\tau - 0.5)$",
+          "$w_{5..8} = 1/18$ and $\\nu = \\frac{1}{2}(\\tau - 0.5)$",
+          "$w_{5..8} = 1/9$ and $\\nu = \\tau / 3$",
+          "$w_{5..8} = 1/4$ and $\\nu = 0.5 - \\tau$"
+        ],
+        correctIndex: 0,
+        hint: "Check the weight readout in the bottom stencil panel: w₀ = 4/9, axial w₁₋₄ = 1/9, and all 9 weights must sum to 1.",
+        explanation:
+          "D2Q9 weights sum to $4/9 + 4(1/9) + 4(1/36) = 1$, giving $c_s^2 = 1/3$ and Chapman-Enskog viscosity $\\nu = c_s^2(\\tau - 0.5) = \\frac{1}{3}(\\tau - 0.5)$."
+      },
       whyExplanation:
         "In Lattice Boltzmann, macroscopic Navier-Stokes wakes emerge from local BGK collisions and neighbor streaming of nine particle populations. Inside the vortex street, the non-equilibrium gap ‖f − f^eq‖₂ directly encodes viscous shear stress without needing extra derivative stencils.",
       takeaway:
@@ -789,10 +902,32 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     {
       id: "poiseuille-validation",
       title: "Halfway Bounce-Back & Analytical Parity",
+      bridgePages: [
+        {
+          id: "bridge-wake-to-poiseuille",
+          kicker: "Concept Bridge",
+          title: "Testing Solid Walls in a Periodic Poiseuille Channel",
+          body: "Step 2 tested open cylinder wakes. Now remove the cylinder and validate solid no-slip walls inside a straight periodic channel (`Ny = 24` rows, where solid wall nodes sit on `row 0` and `row 23`) pushed by uniform **Guo body forcing `F_x`**. Reversing particles hitting solid links (**halfway bounce-back**) places the zero-speed wall `0.5 lu` off each solid center at `y = 0.5` and `y = Ny − 1.5 = 22.5`.",
+          callout: "Watch orange LBM speed dots hug the white analytical parabola all the way to both halfway wall edges.",
+          presetPatch: {
+            mode: "lbm",
+            lbmChannel: "poiseuille",
+            tau: 0.85,
+            uInlet: 0.08,
+            voxelMm: 1.8,
+            reynoldsExp: 6.5
+          },
+          visibleLayers: ["lbm_field", "lbm_stencil"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 2 demonstrated open wakes; next verify solid walls in a straight Poiseuille channel. Reversing particles back along links hitting solid cells (halfway bounce-back) puts the effective zero-velocity wall midway between fluid and solid nodes (y = 0.5 and Ny − 1.5). Watch the orange LBM dots converge onto the white analytical parabola u(y) = (F_x / 2ν)(y − y_bot)(y_top − y), adjust τ, and answer the check.",
+        "Inside this `Ny = 24` Poiseuille channel driven by uniform body force `F_x`, watch orange LBM velocity dots converge onto the white exact parabola `u(y) = (F_x / 2ν)(y − y_bot)(y_top − y)`. Adjust `τ` or drag **f₀..f₈ Probe** near `row 1` or `row 22` to see velocity approach zero halfway to the solid boundary, then answer the bounce-back check.",
       tryPrompt:
-        "Watch the orange LBM dots converge onto the white analytical parabola, adjust `τ`, and answer the concept check.",
+        "Watch the orange LBM dots converge onto the white analytical parabola, adjust `τ`, and answer the halfway bounce-back check.",
       presetPatch: {
         mode: "lbm",
         lbmChannel: "poiseuille",
@@ -810,17 +945,17 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "In the D2Q9 lattice Boltzmann stencil, what are the exact diagonal weights $w_{5..8}$ and kinematic viscosity $\\nu$?",
+          "With solid wall nodes on `row 0` and `row 23` ($N_y = 24$), where does halfway bounce-back place the effective no-slip ($u = 0$) boundaries?",
         options: [
-          "$w_{5..8} = 1/36$ and $\\nu = \\frac{1}{3}(\\tau - 0.5)$",
-          "$w_{5..8} = 1/18$ and $\\nu = \\frac{1}{2}(\\tau - 0.5)$",
-          "$w_{5..8} = 1/9$ and $\\nu = \\tau / 3$",
-          "$w_{5..8} = 1/4$ and $\\nu = 0.5 - \\tau$"
+          "At $y = 0.0$ and $y = 23.0$ directly on the solid node centers",
+          "At $y = 1.0$ and $y = 22.0$ directly on the outermost fluid centers",
+          "Midway between solid and fluid nodes at $y = 0.5$ and $y = N_y - 1.5 = 22.5$",
+          "At the channel centerline $y = 11.5$"
         ],
-        correctIndex: 0,
-        hint: "Check the weight readout in the bottom stencil panel: w₀ = 4/9, axial w₁₋₄ = 1/9, and all 9 weights must sum to 1.",
+        correctIndex: 2,
+        hint: "A particle travels 0.5 lattice units to hit the wall link and 0.5 lattice units back to its fluid node in one tick.",
         explanation:
-          "D2Q9 weights sum to $4/9 + 4(1/9) + 4(1/36) = 1$, giving $c_s^2 = 1/3$ and Chapman-Enskog viscosity $\\nu = c_s^2(\\tau - 0.5) = \\frac{1}{3}(\\tau - 0.5)$."
+          "Halfway bounce-back reverses incoming populations mid-link, placing zero velocity exactly $0.5$ cell widths off the solid nodes at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = N_y - 1.5 = 22.5$, giving second-order parity with the Poiseuille parabola [@kruger2017lbm]."
       },
       whyExplanation:
         "Reversing incoming particle populations along solid links puts the effective zero-speed wall exactly halfway between solid and fluid nodes, achieving second-order accuracy on straight channels. Landing squarely on the analytical Poiseuille parabola confirms the lattice collision and wall rules contain zero hidden slip.",
@@ -836,15 +971,15 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       }
     },
     {
-      id: "xlb-vram-yplus",
+      id: "uniform-vram-yplus",
       title: "The 3D Uniform-Grid VRAM & y+ Trap",
       bridgePages: [
         {
           id: "bridge-lbm-to-vram",
           kicker: "Concept Bridge",
           title: "Why Uniform 3D Cubes Hit a 24 GB GPU Wall Near Wings",
-          body: "Steps 2 and 3 showed how fast and exact uniform LBM is on simple 2D channels. Now ask what happens in 3D external flight aerodynamics around a full wing. A 3D D3Q19 lattice stores 19 populations (~184 bytes) per cube of width Δx. Because cubes cannot flatten thin only normal to the wall, halving Δx multiplies cell count and VRAM by 2³ = 8×. Shrink Voxel Δx toward the thin near-wall layer (y⁺ = (Δx/2)u_τ/ν) to compare the overflowing red bar against green stretched FVM (4.5M cells, y⁺ ≤ 1 in ~1.1 GB).",
-          callout: "The dashed red line marks a 24 GB GPU ceiling: uniform 3D LBM runs out of memory long before reaching y⁺ = 1.",
+          body: "Steps 2 and 3 showed how fast and exact uniform LBM is on simple 2D channels. In 3D aerodynamics, **D3Q19** LBM stores `19` directions (~`184 B/voxel`). Because cubes cannot flatten thin only normal to the wing, halving `Δx` multiplies cell count and VRAM by `2³ = 8×`. Below, compare the overflowing red/amber bar against the vertical black `24 GB` ceiling line and the compact green **stretched FVM** bar (`4.5M` cells, `y⁺ ≤ 1` in `~1.1 GB`).",
+          callout: "The vertical black bar marks 24 GB GPU memory: uniform 3D LBM runs out of memory long before reaching y⁺ = 1.",
           presetPatch: {
             mode: "vram_trap",
             lbmChannel: "cylinder",
@@ -861,7 +996,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "Drag Voxel Δx downward toward the solid wall (≤ 2.5 mm) to try capturing the boundary layer with uniform 3D cubes. Watch the red D3Q19 VRAM bar smash straight past the 24 GB dashed limit while y⁺ still sits far above the viscous sublayer.",
+        "Drag **Voxel Δx** downward toward the wall (`≤ 2.5 mm`) to try capturing the thin near-wall `y⁺` layer with uniform 3D cubes. Watch the red **Uniform 3D LBM** VRAM bar smash straight past the vertical black `24 GB` ceiling line (`OOM`) while `y⁺` remains trapped in the hundreds, unlike the green stretched FVM bar below it.",
       tryPrompt:
         "Drag **Voxel Δx** down toward the wall (≤ 2.5 mm) to try resolving the boundary layer and watch VRAM explode past 24 GB!",
       presetPatch: {
@@ -1173,18 +1308,15 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
   getHandles: (safe, state) => {
     const mode = String(state.params.mode ?? "fvm_fdm") as Lab16Mode;
     const outer = insetSafe(safe, 16);
+    const showAudit = hasLayer(state, "fvm_audit");
+    if (mode === "fvm_fdm") state.sim.fvmShowAudit = showAudit;
+    const { topBox } = getLab16Panels(outer, mode, showAudit);
+    const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
 
     if (mode === "fvm_fdm") {
-      const showAudit = hasLayer(state, "fvm_audit");
-      state.sim.fvmShowAudit = showAudit;
-      const topH = showAudit ? Math.floor((outer.h - 12) * 0.68) : outer.h;
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
-      const sq = Math.min(innerW * 0.72, innerH * (showAudit ? 0.9 : 0.82));
-      const ox = innerX + (innerW - sq) * 0.5;
-      const oy = innerY + (innerH - sq) * (showAudit ? 0.5 : 0.42);
+      const sq = Math.min(topInner.w * 0.72, topInner.h * (showAudit ? 0.88 : 0.80));
+      const ox = topInner.x + (topInner.w - sq) * 0.5;
+      const oy = topInner.y + (topInner.h - sq) * (showAudit ? 0.52 : 0.44);
 
       const res = evaluateFourCellFvmVsFdm(state.sim.vertexX, state.sim.vertexY);
       const face = res.internalFaces[state.sim.probeFaceIdx % 4];
@@ -1201,8 +1333,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         },
         {
           id: "faceProbe",
-          x: clamp(fmx, outer.x + 20, outer.x + outer.w - 20),
-          y: clamp(fmy, outer.y + 42, outer.y + topH - 18),
+          x: clamp(fmx, topInner.x + 12, topInner.x + topInner.w - 12),
+          y: clamp(fmy, topInner.y + 12, topInner.y + topInner.h - 12),
           radius: 7,
           label: "Shared Face"
         }
@@ -1211,19 +1343,14 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     }
 
     if (mode === "lbm") {
-      const topH = Math.floor((outer.h - 12) * 0.66);
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
-      const cellW = innerW / state.sim.lbm.nx;
-      const cellH = innerH / state.sim.lbm.ny;
+      const cellW = topInner.w / state.sim.lbm.nx;
+      const cellH = topInner.h / state.sim.lbm.ny;
 
       const handles: DragHandle[] = [
         {
           id: "lbmProbe",
-          x: innerX + (state.sim.lbmProbeX + 0.5) * cellW,
-          y: innerY + (state.sim.lbm.ny - 1 - state.sim.lbmProbeY + 0.5) * cellH,
+          x: topInner.x + (state.sim.lbmProbeX + 0.5) * cellW,
+          y: topInner.y + (state.sim.lbm.ny - 1 - state.sim.lbmProbeY + 0.5) * cellH,
           radius: 8,
           label: "f₀..f₈ Probe"
         }
@@ -1232,8 +1359,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       if (state.sim.lbm.mode === "cylinder") {
         handles.push({
           id: "cylinder",
-          x: innerX + (state.sim.lbm.cylX + 0.5) * cellW,
-          y: innerY + (state.sim.lbm.ny - 1 - state.sim.lbm.cylY + 0.5) * cellH,
+          x: topInner.x + (state.sim.lbm.cylX + 0.5) * cellW,
+          y: topInner.y + (state.sim.lbm.ny - 1 - state.sim.lbm.cylY + 0.5) * cellH,
           radius: 9,
           label: "Cylinder"
         });
@@ -1242,28 +1369,23 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     }
 
     // vram_trap mode
-    const topH = Math.floor((outer.h - 12) * 0.6);
-    const innerX = outer.x + 12;
-    const innerY = outer.y + 36;
-    const innerW = Math.max(60, outer.w - 24);
-    const innerH = Math.max(60, topH - 48);
-    const wallY = innerY + innerH - 18;
+    const wallY = topInner.y + topInner.h - 18;
     const voxMm = getEffectiveVoxelMm(state.sim, state.params);
     const t = clamp((voxMm - 0.2) / 5.8, 0, 1);
-    const px = lerp(10, Math.max(24, innerH - 36), t);
+    const px = lerp(10, Math.max(24, topInner.h - 36), t);
 
     const handles: DragHandle[] = [
       {
         id: "voxelHeight",
-        x: innerX + innerW * 0.3,
+        x: topInner.x + topInner.w * 0.3,
         y: wallY - px,
         radius: 9,
         label: "Voxel Δx"
       },
       {
         id: "wallGauge",
-        x: innerX + innerW * 0.72,
-        y: wallY - clamp(px * 0.5, 8, innerH - 42),
+        x: topInner.x + topInner.w * 0.72,
+        y: wallY - clamp(px * 0.5, 8, Math.max(12, topInner.h - 42)),
         radius: 7,
         label: "y+ Gauge"
       }
@@ -1273,34 +1395,20 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
   onDrag: (handleId, ctx, sim) => {
     const outer = insetSafe(ctx.safe, 16);
 
-    if (handleId === "vertex") {
+    if (handleId === "vertex" || handleId === "faceProbe") {
       const showAudit = sim.fvmShowAudit;
-      const topH = showAudit ? Math.floor((outer.h - 12) * 0.68) : outer.h;
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
-      const sq = Math.min(innerW * 0.72, innerH * (showAudit ? 0.9 : 0.82));
-      const ox = innerX + (innerW - sq) * 0.5;
-      const oy = innerY + (innerH - sq) * (showAudit ? 0.5 : 0.42);
-      sim.vertexX = clamp((ctx.x - ox) / sq, 0.18, 0.82);
-      sim.vertexY = clamp(1 - (ctx.y - oy) / sq, 0.18, 0.82);
-      return;
-    }
-
-    if (handleId === "faceProbe") {
-      const showAudit = sim.fvmShowAudit;
-      const topH = showAudit ? Math.floor((outer.h - 12) * 0.68) : outer.h;
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
-      const sq = Math.min(innerW * 0.72, innerH * (showAudit ? 0.9 : 0.82));
-      const ox = innerX + (innerW - sq) * 0.5;
-      const oy = innerY + (innerH - sq) * (showAudit ? 0.5 : 0.42);
+      const { topBox } = getLab16Panels(outer, "fvm_fdm", showAudit);
+      const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
+      const sq = Math.min(topInner.w * 0.72, topInner.h * (showAudit ? 0.88 : 0.80));
+      const ox = topInner.x + (topInner.w - sq) * 0.5;
+      const oy = topInner.y + (topInner.h - sq) * (showAudit ? 0.52 : 0.44);
+      if (handleId === "vertex") {
+        sim.vertexX = clamp((ctx.x - ox) / sq, 0.18, 0.82);
+        sim.vertexY = clamp(1 - (ctx.y - oy) / sq, 0.18, 0.82);
+        return;
+      }
       const fx = (ctx.x - ox) / sq;
       const fy = 1 - (ctx.y - oy) / sq;
-      // Pick closest shared face 0..3
       const dx = fx - sim.vertexX;
       const dy = fy - sim.vertexY;
       if (Math.abs(dy) >= Math.abs(dx)) {
@@ -1312,14 +1420,11 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     }
 
     if (handleId === "lbmProbe" || handleId === "cylinder") {
-      const topH = Math.floor((outer.h - 12) * 0.66);
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
-      const ix = clamp(((ctx.x - innerX) / innerW) * sim.lbm.nx - 0.5, 2, sim.lbm.nx - 3);
+      const { topBox } = getLab16Panels(outer, "lbm", true);
+      const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
+      const ix = clamp(((ctx.x - topInner.x) / topInner.w) * sim.lbm.nx - 0.5, 2, sim.lbm.nx - 3);
       const iy = clamp(
-        sim.lbm.ny - 1 - ((ctx.y - innerY) / innerH) * sim.lbm.ny + 0.5,
+        sim.lbm.ny - 1 - ((ctx.y - topInner.y) / topInner.h) * sim.lbm.ny + 0.5,
         2,
         sim.lbm.ny - 3
       );
@@ -1335,13 +1440,12 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     }
 
     if (handleId === "voxelHeight" || handleId === "wallGauge") {
-      const topH = Math.floor((outer.h - 12) * 0.6);
-      const innerY = outer.y + 36;
-      const innerH = Math.max(60, topH - 48);
-      const wallY = innerY + innerH - 18;
-      const maxPx = Math.max(24, innerH - 36);
+      const { topBox } = getLab16Panels(outer, "vram_trap", true);
+      const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
+      const wallY = topInner.y + topInner.h - 18;
+      const maxPx = Math.max(24, topInner.h - 36);
       const dist = wallY - ctx.y;
-      const t = clamp((dist - 10) / (maxPx - 10), 0, 1);
+      const t = clamp((dist - 10) / Math.max(1, maxPx - 10), 0, 1);
       sim.voxelMmOverride = 0.2 + t * 5.8;
     }
   },
@@ -1357,31 +1461,36 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     if (mode === "fvm_fdm") {
       const showAudit = hasLayer(state, "fvm_audit");
       state.sim.fvmShowAudit = showAudit;
-      const topH = showAudit ? Math.floor((outer.h - 12) * 0.68) : outer.h;
-      const botY = outer.y + topH + 12;
-      const botH = outer.h - topH - 12;
+      const { topBox, botBox } = getLab16Panels(outer, "fvm_fdm", showAudit);
 
       const res = evaluateFourCellFvmVsFdm(state.sim.vertexX, state.sim.vertexY);
       const topInner = drawPanelFrame(
         ctx,
-        outer.x,
-        outer.y,
-        outer.w,
-        topH,
-        "4-Cell Skewed Quad Mesh: Exact Gauss Flux Telescoping",
+        topBox.x,
+        topBox.y,
+        topBox.w,
+        topBox.h,
+        "4-Cell Skewed Quad: FVM vs FDM",
         `Vertex=(${res.vertex.x.toFixed(2)}, ${res.vertex.y.toFixed(2)}) · Skew=${Math.round(res.meanSkewness * 100)}%`,
         PALETTE.green
       );
 
-      const sq = Math.min(topInner.w * 0.72, topInner.h * (showAudit ? 0.9 : 0.82));
+      const sq = Math.min(topInner.w * 0.72, topInner.h * (showAudit ? 0.88 : 0.80));
       const ox = topInner.x + (topInner.w - sq) * 0.5;
-      const oy = topInner.y + (topInner.h - sq) * (showAudit ? 0.5 : 0.42);
+      const oy = topInner.y + (topInner.h - sq) * (showAudit ? 0.52 : 0.44);
       const toPx = (x: number, y: number): [number, number] => [ox + x * sq, oy + (1 - y) * sq];
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
       ctx.clip();
+
+      const topBounds = {
+        x: topInner.x + 2,
+        y: topInner.y + 2,
+        w: Math.max(40, topInner.w - 4),
+        h: Math.max(30, topInner.h - 4)
+      };
 
       // Draw 4 quad cells shaded by skewness
       for (let c = 0; c < 4; c++) {
@@ -1407,7 +1516,10 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         drawPillLabel(ctx, `C${c}: ${res.cellNetFluxFvm[c].toFixed(3)}`, cx, cy, {
           color: PALETTE.ink,
           border: PALETTE.line,
-          font: "600 9.5px ui-monospace, monospace"
+          font: topInner.w < 440 ? "600 8.5px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace",
+          padX: topInner.w < 440 ? 4 : 6,
+          padY: 2,
+          bounds: topBounds
         });
       }
 
@@ -1452,55 +1564,61 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         ctx,
         `Face ${activeFace.cellA}↔${activeFace.cellB}: +F=${activeFace.fluxAtoB.toFixed(4)}  −F=${activeFace.fluxBtoA.toFixed(4)}`,
         topInner.cx,
-        topInner.y + 13,
-        { color: PALETTE.purple, border: `${PALETTE.purple}66` }
+        topInner.y + 12,
+        {
+          color: PALETTE.purple,
+          border: `${PALETTE.purple}66`,
+          maxWidth: topBounds.w,
+          bounds: topBounds
+        }
       );
       if (!showAudit) {
-        drawPillLabel(
+        drawPillRow(
           ctx,
-          `FVM Error: ${res.fvmGlobalConservationError.toExponential(1)} (exact)`,
-          topInner.x + 10,
-          topInner.y + topInner.h - 15,
-          { align: "left", color: PALETTE.green, border: `${PALETTE.green}66` }
-        );
-        drawPillLabel(
-          ctx,
-          `FDM Drift: ${res.fdmGlobalConservationError.toExponential(2)}`,
-          topInner.x + topInner.w - 10,
-          topInner.y + topInner.h - 15,
-          {
-            align: "right",
-            color: res.fdmGlobalConservationError > 1e-4 ? PALETTE.red : PALETTE.blue,
-            border: `${res.fdmGlobalConservationError > 1e-4 ? PALETTE.red : PALETTE.blue}66`
-          }
+          [
+            {
+              text: `FVM Error: ${res.fvmGlobalConservationError.toExponential(1)} (exact)`,
+              color: PALETTE.green,
+              border: `${PALETTE.green}66`
+            },
+            {
+              text: `FDM Drift: ${res.fdmGlobalConservationError.toExponential(2)}`,
+              color: res.fdmGlobalConservationError > 1e-4 ? PALETTE.red : PALETTE.blue,
+              border: `${res.fdmGlobalConservationError > 1e-4 ? PALETTE.red : PALETTE.blue}66`
+            }
+          ],
+          topInner.x + 8,
+          topInner.y + topInner.h - (topInner.w < 430 ? 30 : 14),
+          Math.max(60, topInner.w - 16),
+          { align: "left", gapX: 6, rowH: 18 }
         );
       }
       ctx.restore();
 
       // Bottom summary panel comparing FVM vs FDM conservation residuals
-      if (showAudit) {
+      if (showAudit && botBox) {
         const botInner = drawPanelFrame(
           ctx,
-          outer.x,
-          botY,
-          outer.w,
-          botH,
-          "Global Conservation Audit: ∑ Cell Fluxes vs Boundary Integral",
+          botBox.x,
+          botBox.y,
+          botBox.w,
+          botBox.h,
+          "Global Conservation Audit: ∑ Cells vs ∂Ω",
           `Boundary Flux ∫F·n ds = ${res.boundaryFluxTotal.toFixed(4)}`,
           PALETTE.blue
         );
 
         const stackCards = botInner.w < 460;
         if (stackCards) {
-          const cardH = Math.max(44, (botInner.h - 12) * 0.5);
+          const cardH = Math.max(32, (botInner.h - 8) * 0.5);
           const cw = botInner.w;
-          const cy1 = botInner.y + 2;
-          const cy2 = cy1 + cardH + 8;
-          drawRoundedBox(ctx, botInner.x, cy1, cw, cardH, 10, {
+          const cy1 = botInner.y + 1;
+          const cy2 = cy1 + cardH + 6;
+          drawRoundedBox(ctx, botInner.x, cy1, cw, cardH, 8, {
             fill: "rgba(27, 175, 122, 0.08)",
             stroke: `${PALETTE.green}66`
           });
-          drawRoundedBox(ctx, botInner.x, cy2, cw, cardH, 10, {
+          drawRoundedBox(ctx, botInner.x, cy2, cw, cardH, 8, {
             fill:
               res.fdmGlobalConservationError > 1e-4
                 ? "rgba(227, 73, 72, 0.09)"
@@ -1512,28 +1630,29 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           ctx.save();
           ctx.textBaseline = "middle";
           ctx.textAlign = "left";
-          const mw = Math.max(80, cw - 24);
-          ctx.font = "700 10.5px Inter, sans-serif";
+          const mw = Math.max(80, cw - 20);
+          const tightCard = cardH < 40;
+          ctx.font = tightCard ? "700 9.5px Inter, sans-serif" : "700 10.5px Inter, sans-serif";
           ctx.fillStyle = PALETTE.green;
-          ctx.fillText("Conservative FVM (Telescoping)", botInner.x + 12, cy1 + 14, mw);
-          ctx.font = "600 9.5px ui-monospace, monospace";
+          ctx.fillText("Conservative FVM (Telescoping)", botInner.x + 10, cy1 + (tightCard ? 10 : 13), mw);
+          ctx.font = tightCard ? "600 9px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace";
           ctx.fillStyle = PALETTE.ink;
           ctx.fillText(
-            `∑ F_cell = ${res.fvmSumCellFluxes.toFixed(6)} · Err = ${res.fvmGlobalConservationError.toExponential(1)}`,
-            botInner.x + 12,
-            cy1 + 31,
+            `∑ F_cell = ${res.fvmSumCellFluxes.toFixed(5)} · Err = ${res.fvmGlobalConservationError.toExponential(1)}`,
+            botInner.x + 10,
+            cy1 + (tightCard ? 24 : 29),
             mw
           );
 
-          ctx.font = "700 10.5px Inter, sans-serif";
+          ctx.font = tightCard ? "700 9.5px Inter, sans-serif" : "700 10.5px Inter, sans-serif";
           ctx.fillStyle = res.fdmGlobalConservationError > 1e-4 ? PALETTE.red : PALETTE.blue;
-          ctx.fillText("Non-Conservative FDM (Chain-Rule)", botInner.x + 12, cy2 + 14, mw);
-          ctx.font = "600 9.5px ui-monospace, monospace";
+          ctx.fillText("Non-Conservative FDM (Chain-Rule)", botInner.x + 10, cy2 + (tightCard ? 10 : 13), mw);
+          ctx.font = tightCard ? "600 9px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace";
           ctx.fillStyle = PALETTE.ink;
           ctx.fillText(
-            `∑ J·div = ${res.fdmSumCellIntegrals.toFixed(6)} · Drift = ${res.fdmGlobalConservationError.toExponential(1)}`,
-            botInner.x + 12,
-            cy2 + 31,
+            `∑ J·div = ${res.fdmSumCellIntegrals.toFixed(5)} · Drift = ${res.fdmGlobalConservationError.toExponential(1)}`,
+            botInner.x + 10,
+            cy2 + (tightCard ? 24 : 29),
             mw
           );
           ctx.restore();
@@ -1596,7 +1715,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent: h.id === "vertex" ? PALETTE.orange : PALETTE.purple,
-          labelOffsetY: h.y < topInner.y + 34 ? 22 : -22
+          labelOffsetY: h.y < topInner.y + 34 ? 22 : -22,
+          bounds: topInner
         });
       }
       return;
@@ -1606,18 +1726,16 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     // MODE B: Live 48x24 D2Q9 Lattice Boltzmann BGK Solver
     // ========================================================================
     if (mode === "lbm") {
-      const topH = Math.floor((outer.h - 12) * 0.66);
-      const botY = outer.y + topH + 12;
-      const botH = outer.h - topH - 12;
+      const { topBox, botBox } = getLab16Panels(outer, "lbm", true);
       const lbm = state.sim.lbm;
 
       const topInner = drawPanelFrame(
         ctx,
-        outer.x,
-        outer.y,
-        outer.w,
-        topH,
-        `Live 48×24 D2Q9 BGK Solver: ${lbm.mode === "cylinder" ? "Cylinder Wake & Halfway Bounce-Back" : "Poiseuille Channel"}`,
+        topBox.x,
+        topBox.y,
+        topBox.w,
+        topBox.h,
+        `48×24 D2Q9 LBM: ${lbm.mode === "cylinder" ? "Cylinder Wake" : "Poiseuille Channel"}`,
         `Step ${lbm.stepCount} · τ=${lbm.tau.toFixed(2)} · ν=${(D2Q9_CS2 * (lbm.tau - 0.5)).toFixed(4)}`,
         PALETTE.blue
       );
@@ -1689,9 +1807,10 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           ctx.arc(px, py, 3, 0, Math.PI * 2);
           ctx.fill();
         }
-        drawPillLabel(ctx, "White: Analytical Parabola · Dots: LBM", xBase, topInner.y + 16, {
+        drawPillLabel(ctx, "White: Parabola · Dots: LBM", xBase, topInner.y + 14, {
           color: PALETTE.ink,
-          border: PALETTE.line
+          border: PALETTE.line,
+          bounds: { x: topInner.x + 2, y: topInner.y + 2, w: topInner.w - 4, h: topInner.h - 4 }
         });
       }
 
@@ -1699,62 +1818,64 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
 
       // Bottom panel: Live 9-population f0..f8 velocity star at draggable probe
       const probe = probeD2Q9Node(lbm, state.sim.lbmProbeX, state.sim.lbmProbeY);
+      const lbmBot = botBox!;
       const botInner = drawPanelFrame(
         ctx,
-        outer.x,
-        botY,
-        outer.w,
-        botH,
-        `9-Velocity D2Q9 Stencil @ Node (${probe.ix}, ${probe.iy})`,
+        lbmBot.x,
+        lbmBot.y,
+        lbmBot.w,
+        lbmBot.h,
+        `9-Velocity D2Q9 Stencil @ (${probe.ix}, ${probe.iy})`,
         `ρ=${probe.rho.toFixed(4)} · u=(${probe.ux.toFixed(3)}, ${probe.uy.toFixed(3)})`,
         PALETTE.purple
       );
 
-      const starCx = botInner.x + Math.min(82, botInner.w * 0.22);
-      const starCy = botInner.cy + 2;
-      const starR = Math.max(22, Math.min(botInner.h * 0.36, 38));
+      const starR = clamp(Math.min(botInner.h * 0.34, botInner.w * 0.11), 15, 36);
+      const starCx = botInner.x + starR * 1.45;
+      const starCy = botInner.cy;
 
       for (let q = 1; q < 9; q++) {
-        const lenScale = clamp(probe.f[q] / D2Q9_WEIGHTS[q], 0.4, 1.6);
+        const lenScale = clamp(probe.f[q] / D2Q9_WEIGHTS[q], 0.4, 1.5);
         const tx = starCx + D2Q9_CX[q] * starR * lenScale;
         const ty = starCy - D2Q9_CY[q] * starR * lenScale;
         drawArrow(ctx, starCx, starCy, tx, ty, {
           color: q <= 4 ? PALETTE.blue : PALETTE.orange,
-          lineWidth: 1.8,
+          lineWidth: 1.7,
           headLen: 5
         });
       }
       ctx.fillStyle = PALETTE.ink;
       ctx.beginPath();
-      ctx.arc(starCx, starCy, clamp(probe.f[0] * 14, 3, 8), 0, Math.PI * 2);
+      ctx.arc(starCx, starCy, clamp(probe.f[0] * 13, 3, 7), 0, Math.PI * 2);
       ctx.fill();
 
       // Right side text summary of exact weights + non-equilibrium norm
-      const infoX = starCx + starR + 20;
-      const infoW = Math.max(80, botInner.x + botInner.w - infoX - 8);
+      const infoX = starCx + starR * 1.65;
+      const infoW = Math.max(60, botInner.x + botInner.w - infoX - 6);
+      const infoFont = botInner.w < 430 ? "600 9px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
       ctx.save();
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.font = "600 10.5px ui-monospace, monospace";
+      ctx.font = infoFont;
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(
         `w₀=4/9 (${probe.f[0].toFixed(3)})  w₁₋₄=1/9  w₅₋₈=1/36`,
         infoX,
-        botInner.y + 18,
+        botInner.y + botInner.h * 0.22,
         infoW
       );
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
-        `c_s² = 1/3 · ν = c_s²(τ − 0.5) = ${(D2Q9_CS2 * (lbm.tau - 0.5)).toFixed(4)}`,
+        `c_s²=1/3 · ν=c_s²(τ−0.5)=${(D2Q9_CS2 * (lbm.tau - 0.5)).toFixed(4)}`,
         infoX,
-        botInner.y + 38,
+        botInner.y + botInner.h * 0.52,
         infoW
       );
       ctx.fillStyle = PALETTE.purple;
       ctx.fillText(
-        `‖f − f^eq‖₂ = ${probe.nonEqNorm.toExponential(2)} (viscous shear)`,
+        `‖f−f^eq‖₂=${probe.nonEqNorm.toExponential(2)} (shear)`,
         infoX,
-        botInner.y + 58,
+        botInner.y + botInner.h * 0.82,
         infoW
       );
       ctx.restore();
@@ -1764,18 +1885,17 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent: h.id === "cylinder" ? PALETTE.orange : PALETTE.purple,
-          labelOffsetY: h.y < topInner.y + 34 ? 22 : -22
+          labelOffsetY: h.y < topInner.y + 34 ? 22 : -22,
+          bounds: topInner
         });
       }
       return;
     }
 
     // ========================================================================
-    // MODE C: 3D LBM Uniform Voxel VRAM & y+ Trap (XLB vs Stretched FVM)
+    // MODE C: 3D LBM Uniform Voxel VRAM & y+ Trap (Uniform 3D LBM vs Stretched FVM)
     // ========================================================================
-    const topH = Math.floor((outer.h - 12) * 0.6);
-    const botY = outer.y + topH + 12;
-    const botH = outer.h - topH - 12;
+    const { topBox, botBox } = getLab16Panels(outer, "vram_trap", true);
 
     const reExp = clamp(Number(state.params.reynoldsExp ?? 6.5), 5.0, 7.2);
     const voxMm = getEffectiveVoxelMm(state.sim, state.params);
@@ -1786,11 +1906,11 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
 
     const topInner = drawPanelFrame(
       ctx,
-      outer.x,
-      outer.y,
-      outer.w,
-      topH,
-      "Uniform 3D Cartesian Voxels (XLB) vs Stretched Body-Fitted FVM",
+      topBox.x,
+      topBox.y,
+      topBox.w,
+      topBox.h,
+      "Uniform 3D LBM vs. Stretched FVM",
       `Δx=${voxMm.toFixed(2)}mm · Uniform y⁺=${Math.round(budget.yPlusUniform)}`,
       budget.fits24GbGpu ? PALETTE.amber : PALETTE.red
     );
@@ -1865,64 +1985,89 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       ctx,
       `Uniform LBM: y⁺=${Math.round(budget.yPlusUniform)}`,
       topInner.x + (splitX - topInner.x) * 0.5,
-      topInner.y + 14,
-      budget.fits24GbGpu ? PALETTE.amber : PALETTE.red
+      topInner.y + 13,
+      budget.fits24GbGpu ? PALETTE.amber : PALETTE.red,
+      {
+        maxWidth: Math.max(60, splitX - topInner.x - 10),
+        bounds: { x: topInner.x + 2, y: topInner.y + 2, w: Math.max(40, splitX - topInner.x - 4), h: topInner.h - 4 }
+      }
     );
     drawBadge(
       ctx,
       `Stretched FVM: y⁺=${budget.fvmYPlus.toFixed(2)}`,
       splitX + (topInner.x + topInner.w - splitX) * 0.5,
-      topInner.y + 14,
-      PALETTE.green
+      topInner.y + 13,
+      PALETTE.green,
+      {
+        maxWidth: Math.max(60, topInner.x + topInner.w - splitX - 10),
+        bounds: { x: splitX + 2, y: topInner.y + 2, w: Math.max(40, topInner.x + topInner.w - splitX - 4), h: topInner.h - 4 }
+      }
     );
     ctx.restore();
 
     // Bottom panel: 24 GB VRAM ceiling meter
+    const vramBot = botBox!;
     const botInner = drawPanelFrame(
       ctx,
-      outer.x,
-      botY,
-      outer.w,
-      botH,
-      "24 GB GPU Memory Ceiling (D3Q19 = 184 B/voxel)",
+      vramBot.x,
+      vramBot.y,
+      vramBot.w,
+      vramBot.h,
+      "24 GB GPU Ceiling (D3Q19 = 184 B/vox)",
       `${(budget.nVoxelsTotal / 1e6).toFixed(1)}M voxels`,
       budget.fits24GbGpu ? PALETTE.amber : PALETTE.red
     );
 
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
+    ctx.clip();
+
     const barMax = Math.max(40, budget.vramGbFp32 * 1.12);
-    const barW = botInner.w - 20;
+    const barW = Math.max(40, botInner.w - 20);
     const capPx = (24 / barMax) * barW;
     const usedPx = clamp((budget.vramGbFp32 / barMax) * barW, 4, barW);
     const fvmPx = clamp((budget.fvmVramGb / barMax) * barW, 4, barW);
 
-    drawRoundedBox(ctx, botInner.x + 10, botInner.y + 14, barW, 20, 6, {
+    const bar1Y = botInner.y + 16;
+    const bar1H = clamp(botInner.h * 0.22, 12, 18);
+    const bar2Y = bar1Y + bar1H + 8;
+    const bar2H = clamp(botInner.h * 0.16, 10, 14);
+
+    drawRoundedBox(ctx, botInner.x + 10, bar1Y, barW, bar1H, 6, {
       fill: PALETTE.soft,
       stroke: PALETTE.line
     });
-    drawRoundedBox(ctx, botInner.x + 10, botInner.y + 14, usedPx, 20, 6, {
+    drawRoundedBox(ctx, botInner.x + 10, bar1Y, usedPx, bar1H, 6, {
       fill: budget.fits24GbGpu ? PALETTE.amber : PALETTE.red
     });
     ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(botInner.x + 10 + capPx, botInner.y + 8);
-    ctx.lineTo(botInner.x + 10 + capPx, botInner.y + 42);
+    ctx.moveTo(botInner.x + 10 + capPx, bar1Y - 5);
+    ctx.lineTo(botInner.x + 10 + capPx, bar1Y + bar1H + 5);
     ctx.stroke();
 
-    drawRoundedBox(ctx, botInner.x + 10, botInner.y + 46, fvmPx, 14, 5, {
+    ctx.font = "700 9px ui-monospace, monospace";
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("24 GB", clamp(botInner.x + 13 + capPx, botInner.x + 10, botInner.x + barW - 24), bar1Y - 8);
+
+    drawRoundedBox(ctx, botInner.x + 10, bar2Y, fvmPx, bar2H, 5, {
       fill: PALETTE.green
     });
 
-    ctx.save();
-    ctx.font = "600 10px ui-monospace, monospace";
+    const summaryY = Math.min(botInner.y + botInner.h - 10, bar2Y + bar2H + 13);
+    ctx.font = botInner.w < 420 ? "600 9px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      `3D LBM = ${budget.vramGbFp32.toFixed(1)} GB (${budget.fits24GbGpu ? "fits, but y+ blind!" : "OOM > 24 GB!"}) · 24 GB forces y⁺ ≥ ${Math.round(budget.minFeasibleYPlusAt24Gb)}`,
+      `3D LBM = ${budget.vramGbFp32.toFixed(1)} GB (${budget.fits24GbGpu ? "y+ blind!" : "OOM > 24 GB!"}) · 24 GB forces y⁺ ≥ ${Math.round(budget.minFeasibleYPlusAt24Gb)}`,
       botInner.x + 10,
-      botInner.y + 74,
-      Math.max(80, botInner.w - 20)
+      summaryY,
+      Math.max(60, botInner.w - 20)
     );
     ctx.restore();
 
@@ -1931,7 +2076,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: budget.fits24GbGpu ? PALETTE.amber : PALETTE.red,
-        labelOffsetY: h.y < topInner.y + 34 ? 22 : -22
+        labelOffsetY: h.y < topInner.y + 34 ? 22 : -22,
+        bounds: topInner
       });
     }
   },

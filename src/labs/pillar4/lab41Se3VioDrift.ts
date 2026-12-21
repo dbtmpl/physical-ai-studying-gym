@@ -45,6 +45,8 @@ export interface Lab41Sim {
   droneTime: number;
   obstacle: VioObstacleBox;
   landmarks: Landmark3D[];
+  lastShowSensor: boolean;
+  lastInner?: SafeRect;
 }
 
 const WORLD_X_MIN = 0.2;
@@ -85,20 +87,43 @@ function sampleAtTime(simRes: VioSimulationResult, t: number) {
 }
 
 function computeArenaLayout(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(200, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
+  const w = Math.max(120, safe.w - pad * 2);
+  const h = Math.max(120, safe.h - pad * 2);
   return { x, y, w, h };
 }
 
-function makeWorldMapper(inner: SafeRect) {
-  // Reserve bottom strip height inside inner for the Virtual Camera Sensor Strip
-  const mapX = inner.x + 10;
-  const mapY = inner.y + 12;
-  const mapW = Math.max(140, inner.w - 20);
-  const mapH = Math.max(100, inner.h - 106);
+function approxArenaInner(arena: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = arena.h < 148;
+  const isNarrowW = arena.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const x = arena.x + pad;
+  const y = arena.y + headerH;
+  const w = Math.max(40, arena.w - pad * 2);
+  const h = Math.max(40, arena.h - headerH - pad);
+  return {
+    x,
+    y,
+    w,
+    h,
+    cx: x + w * 0.5,
+    cy: y + h * 0.5,
+    fullW: arena.w,
+    fullH: arena.h
+  };
+}
+
+function makeWorldMapper(inner: SafeRect, showSensor = true) {
+  const reserveBot = showSensor
+    ? clamp(Math.round(inner.h * 0.30), 62, 102)
+    : 28;
+  const mapX = inner.x + 8;
+  const mapY = inner.y + 8;
+  const mapW = Math.max(80, inner.w - 16);
+  const mapH = Math.max(48, inner.h - reserveBot - 12);
 
   const worldSpanX = WORLD_X_MAX - WORLD_X_MIN;
   const worldSpanY = WORLD_Y_MAX - WORLD_Y_MIN;
@@ -164,7 +189,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         viewBox: `0 0 ${w} ${h}`,
         style: { width: "100%", height: "auto", display: "block" }
       },
-      // Plot background
       React.createElement("rect", {
         x: padL,
         y: padT,
@@ -174,7 +198,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         fill: "#f8fafc",
         stroke: PALETTE.line
       }),
-      // Blackout shaded window
       React.createElement("rect", {
         x: bx1,
         y: padT,
@@ -182,7 +205,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         height: plotH,
         fill: "rgba(227, 73, 72, 0.12)"
       }),
-      // Horizontal gridline at half maxY
       React.createElement("line", {
         x1: padL,
         y1: padT + plotH * 0.5,
@@ -191,7 +213,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         stroke: PALETTE.line,
         strokeDasharray: "3 3"
       }),
-      // Linear reference O(t)
       React.createElement("polyline", {
         points: linPts,
         fill: "none",
@@ -199,7 +220,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         strokeWidth: 1.3,
         strokeDasharray: "4 3"
       }),
-      // Pure accel quadratic ½ b_a Δt²
       React.createElement("polyline", {
         points: accelPts,
         fill: "none",
@@ -207,7 +227,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         strokeWidth: 1.3,
         strokeDasharray: "2 2"
       }),
-      // Causal 2-sigma covariance envelope from P_{k+1} = F P_k F^T + Q
       React.createElement("polyline", {
         points: covPts,
         fill: "none",
@@ -215,14 +234,12 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         strokeWidth: 1.5,
         strokeDasharray: "5 2"
       }),
-      // Total IMU drift ½ b_a Δt² + ⅙ g b_g Δt³
       React.createElement("polyline", {
         points: quadPts,
         fill: "none",
         stroke: PALETTE.orange,
         strokeWidth: 2.2
       }),
-      // Current time cursor
       React.createElement("line", {
         x1: cx,
         y1: padT,
@@ -240,7 +257,6 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         stroke: "#ffffff",
         strokeWidth: 1.2
       }),
-      // Axis labels
       React.createElement(
         "text",
         { x: padL - 4, y: padT + 6, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end" },
@@ -429,31 +445,31 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
+      id: "intro-1-blindfold",
       kicker: "Kinematics & Sensors",
       title: "How Drones Keep Their Bearings When Cameras Go Dark",
-      body: "Walk blindfolded through a dark tunnel relying only on your inner ear and steps, and tiny pace errors bend your imagined path toward the wall. On screen, the dashed curve is the **true drone path**, while the colored curve is **visual-inertial odometry (`VIO`) pose belief** (fusing the bottom camera landmark strip with inertial `IMU` sensors) drifting across the red blackout zone toward `WALL`. The drone never teleports; its *belief* drifts.",
-      callout: "Watch the drone fly from crisp landmark tracking into a red visual blackout zone and recover afterward.",
+      body: "Walk blindfolded down a dark hallway counting paces, and tiny missteps bend your imagined path toward the wall. A quadrotor drone faces the same puzzle inside a dimly lit tunnel where cameras lose all visual features. On screen right now, the dashed gray line is the drone's **real physical flight path**, while the solid colored path is its **onboard position belief** curving off course inside the red blackout zone. The drone never teleports; its internal *belief* drifts.",
+      callout: "Dashed gray shows the true drone trajectory; solid red shows onboard position belief bending during camera blackout.",
       presetPatch: {
         imuBias: 0.24,
         gyroBias: 0.008,
         focalPx: 420,
         blackoutLen: 2.4,
-        conformalBrake: true,
+        conformalBrake: false,
         underestimatedQ: false
       },
-      visibleLayers: ["arena", "sensor", "blackout", "obstacle"],
+      visibleLayers: ["arena", "blackout"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 1],
       autoPlay: true,
       camera: { scale: 1.14, nx: 0.50, ny: 0.44 }
     },
     {
-      id: "intro-se3-pinhole",
-      kicker: "Camera Geometry",
-      title: "SE(3) Coordinate Frames and Pinhole Projection",
-      body: "Before fusing inertia, the drone maps 3D diamond landmarks into its moving camera frame via **`SE(3)`** (the group of rigid 3D moves: rotation `R` plus shift `t`). A **pinhole projection** casts straight sightlines through the lens center onto pixel `u = f · (x_c / z_c) + c_x` along the bottom sensor strip. Raising focal length `f` zooms in, narrowing the blue cone so outer landmarks slide off the strip.",
-      callout: "Longer focal length f magnifies center detail but drops peripheral landmarks that anchor yaw and drift.",
+      id: "intro-2-camera-strip",
+      kicker: "Visual Anchors",
+      title: "Camera Viewing Cones, Landmarks, and the Sensor Strip",
+      body: "In clear daylight, the drone stays anchored by tracking fixed 3D **landmarks** (the colored diamond markers `L1..L6` along the corridor). The blue dashed wedge in front of the drone is its camera's **field of view (`FOV`)**, and the bar at the bottom is its **1D pinhole camera sensor strip**. Every dot on that bottom strip shows where a straight sightline from a diamond hits the camera's pixel row.",
+      callout: "Only diamonds inside the blue FOV wedge appear as colored dots along the bottom pinhole sensor strip.",
       presetPatch: {
         imuBias: 0.1,
         gyroBias: 0.004,
@@ -466,19 +482,39 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       focusHandles: [],
       hudIndices: [4, 0],
       autoPlay: false,
+      camera: { scale: 1.14, nx: 0.50, ny: 0.54 }
+    },
+    {
+      id: "intro-3-se3-frame",
+      kicker: "Camera Geometry",
+      title: "SE(3) Coordinate Frames and Telephoto Anchor Loss",
+      body: "To predict which pixel each landmark hits, the drone transforms world points into its moving camera frame using **`SE(3)`** (rigid 3D rotation `R_cw` plus shift `t_cw`), giving camera coordinates `(x_c, z_c)` ahead of the lens. A pinhole lens then maps each ray to pixel `u = f (x_c / z_c) + c_x`, where `f` is **focal length** and `c_x` is image center. Zooming in (`f = 640 px`) magnifies center detail yet narrows the blue cone, dropping edge landmarks like `L5` off the strip.",
+      callout: "Higher focal length f narrows the viewing cone so peripheral landmarks exit the sensor strip sooner.",
+      presetPatch: {
+        imuBias: 0.1,
+        gyroBias: 0.004,
+        focalPx: 640,
+        blackoutLen: 1.0,
+        conformalBrake: false,
+        underestimatedQ: false
+      },
+      visibleLayers: ["arena", "sensor"],
+      focusHandles: [],
+      hudIndices: [4, 0],
+      autoPlay: false,
       camera: { scale: 1.16, nx: 0.52, ny: 0.56 }
     },
     {
-      id: "intro-imu-drift",
-      kicker: "Blackout Dead Reckoning",
-      title: "Why Accelerometer and Gyro Biases Grow Faster Every Second",
-      body: "Inside a visual blackout, the drone only integrates its IMU. Accelerometer bias b_a adds a constant fake push, so integrating twice to position bends error quadratically: 0.5 * b_a * Δt^2. Worse, tiny gyroscope bias b_g tilts the drone's estimated horizon, leaking Earth's gravity g into horizontal acceleration so error triples in time exponent as cubic drift: (1/6) * g * b_g * Δt^3. Doubling blackout length multiplies gravity-tilt drift by 8x.",
-      callout: "The red estimated trajectory bends steeply away from the dashed true path inside the shaded blackout corridor.",
+      id: "intro-4-imu-accel-gyro",
+      kicker: "Inertial Dead Reckoning",
+      title: "Accelerometer Bias and Quadratic Blackout Drift",
+      body: "Between camera frames, an **inertial measurement unit (`IMU`)** runs at 200 to 1000 Hz using two chips: an **accelerometer** (linear pushes) and a **gyroscope** (spin rate). Fusing camera frames with IMU motion is called **visual-inertial odometry (`VIO`)**. Inside a dark tunnel, the drone relies on pure **dead reckoning** from the IMU. Even a tiny constant accelerometer bias `b_a` acts like a phantom push: velocity drifts as `b_a · Δt`, and integrating speed into position bends error quadratically as `½ b_a Δt²` (doubling `Δt` quadruples drift).",
+      callout: "Doubling blackout duration Δt quadruples position drift caused by constant accelerometer bias bₐ.",
       presetPatch: {
         imuBias: 0.30,
-        gyroBias: 0.011,
+        gyroBias: 0.0,
         focalPx: 420,
-        blackoutLen: 2.8,
+        blackoutLen: 2.6,
         conformalBrake: false,
         underestimatedQ: false
       },
@@ -489,11 +525,31 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       camera: { scale: 1.12, nx: 0.52, ny: 0.44 }
     },
     {
-      id: "intro-visual-guide",
+      id: "intro-5-gravity-tilt",
+      kicker: "Gravity-Tilt Coupling",
+      title: "Why Tiny Gyroscope Bias Creates Cubic Drift",
+      body: "Gyroscope bias `b_g` is even deadlier because accelerometers cannot separate sideways acceleration from tilted gravity. A small spin offset `b_g` slowly tilts the drone's imagined horizon by angle `b_g · Δt`, leaking Earth's gravity (`g ≈ 9.81 m/s²`) horizontally as a growing fake acceleration (`g b_g Δt`). Integrating twice more produces **cubic position drift (`⅙ g b_g Δt³`)**, so doubling blackout time multiplies tilt error by **`8×`**.",
+      callout: "Compare pure accel drift (t²) against total drift with gyro gravity-tilt (t³): doubling Δt multiplies tilt error 8×.",
+      presetPatch: {
+        imuBias: 0.30,
+        gyroBias: 0.012,
+        focalPx: 420,
+        blackoutLen: 3.0,
+        conformalBrake: false,
+        underestimatedQ: false
+      },
+      visibleLayers: ["arena", "sensor", "blackout"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.52, ny: 0.44 }
+    },
+    {
+      id: "intro-6-eskf-nees",
       kicker: "Uncertainty & Safety",
-      title: "ESKF Covariance Bubbles and Conformal Hover Brakes",
-      body: "Without ground truth, an **Error-State Kalman Filter (`ESKF`)** tracks small pose errors around IMU motion to draw `2σ` bubbles from assumed noise `Q`. **`NEES`** (Normalized Estimation Error Squared: squared error divided by predicted variance) tests honesty; at 95% confidence in 2D, it stays below **`5.99`**. If `Q` is too small, drift escapes (`NEES > 5.99`). Inflating bubbles by a conformal quantile draws dashed blue rings that trigger a safe hover brake near `WALL`.",
-      callout: "Dashed blue conformal rings turn filter uncertainty into a distribution-free collision clearance shield.",
+      title: "ESKF 2σ Ellipses, NEES Honesty, and Conformal Hover Brakes",
+      body: "Without ground truth in flight, a 7-state **Error-State Kalman Filter (`ESKF`)** tracks small errors around IMU integration to grow **`2σ` ellipses** (95% uncertainty bubbles) from assumed noise `Q`. We audit filter honesty using **`NEES`** (Normalized Estimation Error Squared: true squared position error divided by predicted variance `P_pp`, distinct from sensor-residual `NIS`), which stays below `5.99` (the 2D 95% chi-squared ceiling) if `Q` is honest. Multiplying `σ_t` by a **split-conformal quantile `q_{1-α}`** draws dashed blue rings that trigger a safe hover brake before `WALL` impact.",
+      callout: "Dashed blue conformal tubes wrap calibrated 2σ bubbles to trigger an early hover brake clear of WALL.",
       presetPatch: {
         imuBias: 0.34,
         gyroBias: 0.012,
@@ -504,7 +560,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       },
       visibleLayers: ["arena", "sensor", "blackout", "covariance", "obstacle"],
       focusHandles: [],
-      hudIndices: [1, 3],
+      hudIndices: [2, 3, 5],
       autoPlay: true,
       camera: { scale: 1.10, nx: 0.54, ny: 0.50 }
     }
@@ -513,7 +569,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
     {
       id: "se3-frames",
       title: "SE(3) Camera Frames & Pinhole FOV",
-      body: "We begin our navigation arc in clear daylight before any camera blackout occurs. A rigid `SE(3)` frame transform maps each 3D diamond landmark into the drone's camera frame, and pinhole projection scales its angle by focal length `f` onto the bottom sensor strip. Raise `Focal Length (f)` past `640 px` to narrow the blue viewing cone and watch peripheral landmark `L5` exit the strip.",
+      body: "We begin in clear daylight before any visual blackout occurs. A rigid `SE(3)` transform maps each 3D diamond landmark into the drone's camera frame, and pinhole projection scales its angle by focal length `f` onto the bottom sensor strip. Raise **Focal Length (f)** past `640 px` to narrow the blue viewing cone and watch peripheral landmark `L5` drop off the strip.",
       tryPrompt:
         "Raise **Focal Length (f)** from `320 px` past `640 px` (or drag the **Drone** handle) until peripheral landmark `L5` exits the sensor strip.",
       presetPatch: {
@@ -546,7 +602,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       takeaway:
         "Rigid SE(3) transforms map 3D landmarks into the camera frame, where larger focal length narrows FOV and drops edge features.",
       whyExplanation:
-        "Zooming in with a longer focal length narrowed the camera's field of view and pushed outer landmarks off the image sensor. In real-world robotics, narrower lenses sacrifice peripheral visual anchors, making pose tracking much more fragile during fast turns.",
+        "Zooming in with a longer focal length narrowed the camera's field of view and pushed outer landmarks off the image sensor. In real-world navigation, narrower lenses sacrifice peripheral visual anchors, making pose tracking much more fragile during fast turns.",
       formalization: {
         label: "SE(3) Transform & Pinhole Projection",
         formula:
@@ -563,7 +619,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           id: "bridge-fov-to-blackout",
           kicker: "Concept Bridge",
           title: "What Happens When All Visual Landmarks Vanish?",
-          body: "Step 1 showed how camera landmarks pin position cleanly when visible. Now suppose dust, glare, or an unlit tunnel blocks every feature for several seconds. With zero camera measurements, the drone must double-integrate raw accelerometer readings (b_a produces 0.5 * b_a * Δt^2 error) and integrate gyroscope readings (b_g tilts gravity into (1/6) * g * b_g * Δt^3 horizontal error). Because time is squared and cubed, blind drift explodes far faster than linear pacing.",
+          body: "Step 1 showed how camera landmarks pin position cleanly when visible. Now suppose dust, glare, or an unlit tunnel blocks every feature for several seconds. With zero camera updates, the drone must double-integrate raw accelerometer readings (constant bias b_a creates ½ b_a Δt² drift) and integrate gyroscope readings (bias b_g tilts gravity g into ⅙ g b_g Δt³ horizontal error). Because time is squared and cubed, blind drift explodes far faster than linear pacing.",
           callout: "Doubling blackout duration Δt quadruples accel-bias error and multiplies gyro gravity-leak drift by 8x.",
           presetPatch: { imuBias: 0.28, gyroBias: 0.01, focalPx: 420, blackoutLen: 2.2, conformalBrake: false, underestimatedQ: false },
           visibleLayers: ["arena", "sensor", "blackout"],
@@ -573,7 +629,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.12, nx: 0.52, ny: 0.44 }
         }
       ],
-      body: "Now fly straight into the red shaded blackout corridor where landmark tracking drops out. Without visual corrections, double-integrating accelerometer bias `b_a` creates quadratic drift (`t²`) and gyroscope tilt `b_g` leaks gravity into cubic error (`t³`). Widen the blackout duration or raise biases until peak drift exceeds `1.20 m`.",
+      body: "Now fly straight into the red shaded blackout corridor where landmark tracking drops out. Without visual corrections, double-integrating accelerometer bias `b_a` creates quadratic drift (`t²`) and gyroscope tilt `b_g` leaks gravity into cubic error (`t³`). Widen **Blackout Duration (Δt)** or raise biases until **Peak Total Drift** exceeds `1.20 m`.",
       tryPrompt:
         "Widen **Blackout Duration (Δt)** to `≥ 3.2 s` or tune **IMU Accel Bias** / **Gyro Bias** until peak drift reaches `≥ 1.20 m`.",
       presetPatch: {
@@ -593,7 +649,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.52, ny: 0.42 },
       goal: {
-        prompt: "Widen blackout or raise biases until Peak Drift reaches ≥ 1.20 m",
+        prompt: "Widen blackout or raise biases until Peak Total Drift reaches ≥ 1.20 m",
         check: (sim, params) => runVioFromState(sim, params).peakDriftM >= 1.2,
         progressText: (sim, params) =>
           `Peak drift = ${runVioFromState(sim, params).peakDriftM.toFixed(2)} / 1.20 m`,
@@ -617,11 +673,24 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       title: "Causal 7×7 ESKF Covariance vs Overconfident Q",
       bridgePages: [
         {
-          id: "bridge-drift-to-eskf",
-          kicker: "Concept Bridge",
-          title: "Tracking Honest Uncertainty With ESKF and NEES",
-          body: "In flight, a drone does not know the dashed true trajectory, so it relies on its 7-state Error-State Kalman Filter (ESKF) to grow a 2σ uncertainty ellipse from process noise matrix Q during blackout and shrink it when landmarks reappear. To test whether those bubbles tell the truth, engineers check Normalized Innovation Squared / Normalized Estimation Error Squared (NEES): for 2D position at 95% confidence (chi-squared with 2 DOF), NEES must stay below 5.99.",
-          callout: "When assumed Q is too tiny, the filter stays falsely confident (NEES > 5.99) while true error escapes the 2σ ellipse.",
+          id: "bridge-drift-to-eskf-1",
+          kicker: "Concept Bridge (1 of 2)",
+          title: "Why Filters Track Uncertainty Without Ground Truth",
+          body: "In flight, a drone cannot see the dashed true path, so it tracks a 7-element error vector (position, velocity, and tilt/bias offsets) inside an Error-State Kalman Filter (ESKF). Each step propagates uncertainty matrix P using transition matrix F and assumed process noise Q via P_{k+1} = F P_k Fᵀ + Q, swelling the 2σ ellipses inside the blackout. Once landmarks reappear outside the tunnel, a Joseph-form Kalman measurement update contracts P again.",
+          callout: "Notice how 2σ bubbles grow steadily across the blackout tunnel and snap tight again as soon as landmarks return.",
+          presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.0, conformalBrake: false, underestimatedQ: false },
+          visibleLayers: ["arena", "sensor", "blackout", "covariance"],
+          focusHandles: [],
+          hudIndices: [5, 2],
+          autoPlay: false,
+          camera: { scale: 1.14, nx: 0.52, ny: 0.42 }
+        },
+        {
+          id: "bridge-drift-to-eskf-2",
+          kicker: "Concept Bridge (2 of 2)",
+          title: "Testing Filter Honesty With NEES (and Why It Differs From NIS)",
+          body: "How do engineers verify that predicted covariance P tells the truth? In offline bench tests with ground truth, we compute NEES (Normalized Estimation Error Squared): squared true state error δpᵀ P_pp⁻¹ δp, which differs from NIS (Normalized Innovation Squared, which tests live camera measurement residuals ν against S without needing ground truth). For 2D position at 95% confidence (chi-squared with 2 degrees of freedom), calibrated NEES stays below 5.99.",
+          callout: "NIS checks measurement surprise against S; NEES checks true state error δp against P_pp (95% bound = 5.99).",
           presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.0, conformalBrake: false, underestimatedQ: false },
           visibleLayers: ["arena", "sensor", "blackout", "covariance"],
           focusHandles: [],
@@ -630,9 +699,9 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.14, nx: 0.52, ny: 0.42 }
         }
       ],
-      body: "Seeing that runaway drift, we now check whether the filter knows how uncertain it really is. A causal Error-State Kalman Filter (`ESKF`) grows covariance ellipses using assumed process noise `Q`, shrinking them again when landmarks return. Toggle **Underestimated Q** to shrink those bubbles and watch `NEES` spike past the `95%` consistency limit (`5.99`).",
+      body: "Seeing that runaway drift, we now test whether the filter knows how uncertain it really is. A causal Error-State Kalman Filter (`ESKF`) grows `2σ` ellipses using assumed process noise `Q` and contracts them via Joseph-form visual updates once landmarks return. Toggle **Underestimated Q** to shrink `Q` and watch `NEES` spike past the `95%` consistency ceiling (`5.99`).",
       tryPrompt:
-        "Toggle **Underestimated Q** to **Overconfident (Small Q)**, compare the $2\\sigma$ ellipse against true drift, and answer the Concept Check.",
+        "Toggle **Underestimated Q** to **Overconfident (Small Q)**, compare the `2σ` ellipse against true drift, and answer the Concept Check.",
       presetPatch: {
         imuBias: 0.34,
         gyroBias: 0.012,
@@ -662,7 +731,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       },
       microCheck: {
         question:
-          "Why does underestimating process noise $Q$ break ESKF safety during a blackout?",
+          "Why does underestimating process noise Q break ESKF safety during a blackout?",
         options: [
           "It disables the pinhole camera focal length permanently.",
           "Its 2σ covariance envelope shrinks inside the true drift (NEES > 5.99), hiding real position error.",
@@ -677,7 +746,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       takeaway:
         "Underestimating ESKF process noise Q causes filter overconfidence (NEES > 5.99), letting true drift escape the 2σ bound.",
       whyExplanation:
-        "Shrinking the assumed process noise forced the filter to draw tight uncertainty bubbles even while the real drone drifted far outside them. In safety-critical robotics, an overconfident estimator hides genuine location error and tricks downstream planners into trusting a broken pose.",
+        "Shrinking process noise Q triggered NEES > 5.99 because the true drift escaped outside the overly tight 2σ bubbles, proving filter overconfidence. Only re-observing landmarks outside the tunnel triggers a Joseph-form Kalman update that legitimately shrinks P back down.",
       formalization: {
         label: "Causal 7×7 ESKF Propagation & NEES",
         formula:
@@ -689,7 +758,22 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
     {
       id: "conformal-tubes",
       title: "Conformal Safety Tubes & Safe Hover Brake",
-      body: "Even calibrated filter ellipses can miss rare finite-sample errors near a solid obstacle. Split-conformal calibration inflates each `2σ` bubble by an empirical quantile `q_{1-α}` into the dashed blue ring around the drone. Activate the safety brake so this wider tube touches the gray `WALL` box early and halts the flight before impact.",
+      bridgePages: [
+        {
+          id: "bridge-eskf-to-conformal",
+          kicker: "Concept Bridge",
+          title: "From Parametric Ellipses to Distribution-Free Safety Shields",
+          body: "Even a well-tuned ESKF assumes neat Gaussian noise, which real vibrations or sudden gusts can violate near a solid obstacle. Split-conformal calibration solves this empirically: on a held-out calibration flight log, we measure the multiplier q_{1-α} needed so fraction (1 − α) of true errors stay inside q_{1-α} · σ̂_t (at risk level α = 5%, 95% coverage). Wrapping those inflated dashed blue rings around the drone turns Tube Margin (minClearanceM) into a reliable collision monitor.",
+          callout: "When the inflated dashed blue conformal tube touches WALL, the controller triggers SAFE HOVER BRAKE early.",
+          presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.4, conformalBrake: false, underestimatedQ: false },
+          visibleLayers: ["arena", "sensor", "blackout", "covariance", "obstacle"],
+          focusHandles: [],
+          hudIndices: [0, 3, 2],
+          autoPlay: false,
+          camera: { scale: 1.14, nx: 0.56, ny: 0.40 }
+        }
+      ],
+      body: "Even calibrated filter ellipses can miss rare non-Gaussian errors near a solid obstacle. Split-conformal calibration inflates each `2σ` bubble by empirical quantile `q_{1-α}` into the dashed blue ring around the drone. Activate **Conformal Safety Tube Hover** so this wider tube touches `WALL` early and triggers a safe hover brake before impact.",
       tryPrompt:
         "Toggle **Conformal Safety Tube Hover** to **Active** so the inflated tube detects wall intrusion and triggers **SAFE HOVER BRAKE**.",
       presetPatch: {
@@ -855,7 +939,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "dd-edge-conformal",
       title: "Low-Power C++20/Rust Edge VIO & Tubes",
       category: "systems",
-      markdown: "Production drone/humanoid stacks run tightly coupled IMU pre-integration at 200–1000 Hz in memory-safe C++20/Rust threads alongside asynchronous 30 Hz keyframe optimization, wrapping covariance ellipses with weighted conformal quantiles for guaranteed collision avoidance under sensor shift.",
+      markdown: "Production drone/humanoid stacks run tightly coupled IMU pre-integration at 200 to 1000 Hz in memory-safe C++20/Rust threads alongside asynchronous 30 Hz keyframe optimization, wrapping covariance ellipses with weighted conformal quantiles for guaranteed collision avoidance under sensor shift.",
       formula: "\\mathbb{P}\\big(\\|\\mathbf{p}_{\\text{true}} - \\hat{\\mathbf{p}}\\| \\le q_{1-\\alpha}\\,\\hat{\\sigma}_t\\big) \\ge 1 - \\alpha",
       citations: ["tibshirani2019", "asyncvla2026"]
     }
@@ -873,7 +957,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       { id: "L4", pos: [7.6, -1.3, 0.1], color: PALETTE.orange },
       { id: "L5", pos: [9.1, 2.0, -0.3], color: PALETTE.blue },
       { id: "L6", pos: [10.6, -0.8, 0.2], color: PALETTE.purple }
-    ]
+    ],
+    lastShowSensor: true
   }),
   resetSim: (sim, params) => {
     sim.blackoutCenter = 5.1;
@@ -909,7 +994,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
         tone: cur.quadraticDriftM > 0.5 ? "red" : "blue"
       },
       {
-        label: "Peak ½bₐΔt²",
+        label: "Peak Total Drift",
         value: vio.peakDriftM.toFixed(2),
         unit: "m",
         tone: "orange"
@@ -935,17 +1020,15 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
   },
   getHandles: (safe, state): DragHandle[] => {
     const arena = computeArenaLayout(safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
-    const { toPx } = makeWorldMapper(inner);
+    const inner =
+      state.sim.lastInner &&
+      Math.abs(state.sim.lastInner.fullW - arena.w) < 2 &&
+      Math.abs(state.sim.lastInner.fullH - arena.h) < 2
+        ? state.sim.lastInner
+        : approxArenaInner(arena);
+    const showSensor = hasLayer(state, "sensor");
+    state.sim.lastShowSensor = showSensor;
+    const { toPx } = makeWorldMapper(inner, showSensor);
     const vio = runVioFromState(state.sim, state.params);
     const cur = sampleAtTime(vio, state.sim.droneTime);
 
@@ -970,7 +1053,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
             {
               id: "blackoutWidth",
               x: bex,
-              y: inner.y + 52,
+              y: inner.y + 48,
               radius: 7,
               label: `Δt=${(vio.blackoutEnd - vio.blackoutStart).toFixed(1)}s`
             }
@@ -988,17 +1071,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
   },
   onDrag: (handleId, ctx, sim) => {
     const arena = computeArenaLayout(ctx.safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
-    const { toWorldX } = makeWorldMapper(inner);
+    const inner = sim.lastInner ?? approxArenaInner(arena);
+    const { toWorldX } = makeWorldMapper(inner, sim.lastShowSensor);
     const wx = toWorldX(ctx.x);
     const tApprox = clamp((wx - 0.8) / 1.02, 0.2, 9.8);
 
@@ -1016,14 +1090,19 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
     const showBlackout = hasLayer(state, "blackout");
     const showCov = hasLayer(state, "covariance");
     const showObstacle = hasLayer(state, "obstacle");
+    state.sim.lastShowSensor = showSensor;
 
     const arena = computeArenaLayout(safe);
     const panelTitle = showBlackout
       ? "SE(3) Pinhole Projection & VIO Blackout Arena"
-      : "SE(3) Camera Frame & Pinhole FOV Projection";
+      : showSensor
+      ? "SE(3) Camera Frame & Pinhole FOV Projection"
+      : "Drone Trajectory & Blackout Drift";
     const panelSub = showBlackout
-      ? "p_c = R_cw p_w + t_cw · Δp = ½ bₐ Δt²"
-      : "p_c = R_cw p_w + t_cw · u = f(x_c/z_c) + c_x";
+      ? "p_c = R_cw p_w + t_cw · Δp = ½bₐΔt² + ⅙gb_gΔt³"
+      : showSensor
+      ? "p_c = R_cw p_w + t_cw · u = f(x_c/z_c) + c_x"
+      : "Dashed gray = real path · Solid = onboard belief";
     const inner = drawPanelFrame(
       ctx,
       arena.x,
@@ -1034,22 +1113,26 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       panelSub,
       PALETTE.green
     );
+    state.sim.lastInner = inner;
 
-    const { toPx, scale, mapRect } = makeWorldMapper(inner);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
+
+    const { toPx, scale, mapRect } = makeWorldMapper(inner, showSensor);
     const vio = runVioFromState(state.sim, state.params);
     const cur = sampleAtTime(vio, state.sim.droneTime);
     const focalPx = Number(state.params.focalPx ?? 420);
     const conformalBrake = Boolean(state.params.conformalBrake ?? true);
     const effectiveBlackout = showBlackout && cur.inBlackout;
 
-    // 1. Subtle map frame
     drawRoundedBox(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 8, {
       fill: "#fcfdff",
       stroke: PALETTE.line,
       lineWidth: 1
     });
 
-    // 2. Blackout Corridor Band
     if (showBlackout) {
       const bStartPos = evaluateFlightPath(vio.blackoutStart).pos;
       const bEndPos = evaluateFlightPath(vio.blackoutEnd).pos;
@@ -1070,7 +1153,6 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       ctx.restore();
     }
 
-    // 3. Obstacle Wall Box
     if (showObstacle) {
       const obs = state.sim.obstacle;
       const [ox1, oy1] = toPx(obs.xMin, obs.yMax);
@@ -1089,7 +1171,6 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       ctx.restore();
     }
 
-    // 4. Covariance 2σ Ellipses & Conformal Safety Tube along path (every 8 steps)
     if (showCov) {
       for (let i = 0; i < vio.samples.length; i += 8) {
         const s = vio.samples[i];
@@ -1122,7 +1203,6 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       }
     }
 
-    // 5. True Trajectory (slate dashed) & Estimated VIO Trajectory (color-coded)
     ctx.save();
     ctx.beginPath();
     vio.samples.forEach((s, i) => {
@@ -1153,7 +1233,6 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       }
     }
 
-    // 6. Camera Frustum Rays & SE(3) Landmark Projections (True Pose vs Estimated Pose)
     const camPose = se3FromCameraWorldPose([cur.truePos[0], cur.truePos[1], 0], cur.trueYaw);
     const estCamPose = se3FromCameraWorldPose([cur.estPos[0], cur.estPos[1], 0], cur.estYaw);
     const frustum = computeFrustumRays(cur.truePos[0], cur.truePos[1], cur.trueYaw, focalPx, 160, 4.0);
@@ -1161,7 +1240,6 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
     const [lxPx, lyPx] = toPx(frustum.leftEnd[0], frustum.leftEnd[1]);
     const [rxPx, ryPx] = toPx(frustum.rightEnd[0], frustum.rightEnd[1]);
 
-    // Draw estimated camera frustum in orange dashed when pose has drifted
     if (showBlackout && Math.hypot(cur.estPos[0] - cur.truePos[0], cur.estPos[1] - cur.truePos[1]) > 0.04) {
       const estFrustum = computeFrustumRays(cur.estPos[0], cur.estPos[1], cur.estYaw, focalPx, 160, 3.8);
       const [ecx, ecy] = toPx(cur.estPos[0], cur.estPos[1]);
@@ -1180,21 +1258,22 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       ctx.restore();
     }
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cxPx, cyPx);
-    ctx.lineTo(lxPx, lyPx);
-    ctx.lineTo(rxPx, ryPx);
-    ctx.closePath();
-    ctx.fillStyle = effectiveBlackout ? "rgba(227, 73, 72, 0.08)" : "rgba(42, 120, 214, 0.10)";
-    ctx.fill();
-    ctx.strokeStyle = effectiveBlackout ? PALETTE.red : PALETTE.blue;
-    ctx.lineWidth = 1.25;
-    ctx.setLineDash([4, 3]);
-    ctx.stroke();
-    ctx.restore();
+    if (showSensor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cxPx, cyPx);
+      ctx.lineTo(lxPx, lyPx);
+      ctx.lineTo(rxPx, ryPx);
+      ctx.closePath();
+      ctx.fillStyle = effectiveBlackout ? "rgba(227, 73, 72, 0.08)" : "rgba(42, 120, 214, 0.10)";
+      ctx.fill();
+      ctx.strokeStyle = effectiveBlackout ? PALETTE.red : PALETTE.blue;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Projected landmarks list for sensor strip (true projection + estimated reprojection)
     const projectedList: {
       id: string;
       uNorm: number;
@@ -1203,48 +1282,48 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       depth: number;
     }[] = [];
 
-    for (const lm of state.sim.landmarks) {
-      const [px, py] = toPx(lm.pos[0], lm.pos[1]);
-      const pCam = transformPointSE3(camPose, lm.pos);
-      const proj = projectPinhole(pCam, focalPx, 0, 0, 160);
-      const pEstCam = transformPointSE3(estCamPose, lm.pos);
-      const estProj = projectPinhole(pEstCam, focalPx, 0, 0, 160);
-      const visible = proj.inFront && proj.inFov && !effectiveBlackout;
+    if (showSensor) {
+      for (const lm of state.sim.landmarks) {
+        const [px, py] = toPx(lm.pos[0], lm.pos[1]);
+        const pCam = transformPointSE3(camPose, lm.pos);
+        const proj = projectPinhole(pCam, focalPx, 0, 0, 160);
+        const pEstCam = transformPointSE3(estCamPose, lm.pos);
+        const estProj = projectPinhole(pEstCam, focalPx, 0, 0, 160);
+        const visible = proj.inFront && proj.inFov && !effectiveBlackout;
 
-      if (proj.inFront && proj.inFov) {
-        projectedList.push({
-          id: lm.id,
-          uNorm: clamp(proj.u / 160, -1, 1),
-          estUNorm: showBlackout && estProj.inFront ? clamp(estProj.u / 160, -1.15, 1.15) : null,
-          color: lm.color,
-          depth: proj.depth
-        });
+        if (proj.inFront && proj.inFov) {
+          projectedList.push({
+            id: lm.id,
+            uNorm: clamp(proj.u / 160, -1, 1),
+            estUNorm: showBlackout && estProj.inFront ? clamp(estProj.u / 160, -1.15, 1.15) : null,
+            color: lm.color,
+            depth: proj.depth
+          });
+        }
+
+        if (visible) {
+          drawDashedLeader(ctx, cxPx, cyPx, px, py, lm.color);
+        }
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = visible ? lm.color : "#ffffff";
+        ctx.strokeStyle = lm.color;
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(-4.5, -4.5, 9, 9);
+        ctx.strokeRect(-4.5, -4.5, 9, 9);
+        ctx.restore();
+
+        ctx.save();
+        ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "center";
+        ctx.fillText(lm.id, px, py - 10);
+        ctx.restore();
       }
-
-      if (visible) {
-        drawDashedLeader(ctx, cxPx, cyPx, px, py, lm.color);
-      }
-
-      // Draw diamond landmark
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = visible ? lm.color : "#ffffff";
-      ctx.strokeStyle = lm.color;
-      ctx.lineWidth = 1.8;
-      ctx.fillRect(-4.5, -4.5, 9, 9);
-      ctx.strokeRect(-4.5, -4.5, 9, 9);
-      ctx.restore();
-
-      ctx.save();
-      ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = PALETTE.sub;
-      ctx.textAlign = "center";
-      ctx.fillText(lm.id, px, py - 10);
-      ctx.restore();
     }
 
-    // 7. Current Drone Pose & Estimated Pose + Brake Callout
     if (showObstacle) {
       const [exCur, eyCur] = toPx(cur.estPos[0], cur.estPos[1]);
       const rTubeCur = clamp(cur.safetyTubeM * scale, 4, 95);
@@ -1269,11 +1348,10 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       }
     }
 
-    // 8. Virtual Camera Sensor Strip (bottom inside inner, zero overlap with map)
-    const stripY = mapRect.y + mapRect.h + 12;
-    const stripH = Math.max(66, inner.y + inner.h - stripY - 4);
-    const stripW = Math.min(340, inner.w - 20);
-    const stripX = inner.x + inner.w - stripW - 8;
+    const stripY = mapRect.y + mapRect.h + 8;
+    const stripH = clamp(inner.y + inner.h - stripY - 2, 48, 86);
+    const stripW = Math.min(340, inner.w - 8);
+    const stripX = inner.x + inner.w - stripW - 4;
 
     if (showSensor) {
       drawRoundedBox(ctx, stripX, stripY, stripW, stripH, 10, {
@@ -1283,28 +1361,28 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       });
 
       ctx.save();
-      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = effectiveBlackout ? PALETTE.red : PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        effectiveBlackout ? "SENSOR STRIP · TRACKING LOST" : `PINHOLE SENSOR u = f(x_c/z_c) + c_x`,
+        effectiveBlackout ? "SENSOR STRIP · TRACKING LOST" : "PINHOLE SENSOR u = f(x_c/z_c) + c_x",
         stripX + 10,
-        stripY + 14
+        stripY + 12,
+        Math.max(60, stripW - 20)
       );
 
       const barX = stripX + 14;
-      const barW = stripW - 28;
-      const barY = stripY + stripH * 0.62;
+      const barW = Math.max(40, stripW - 28);
+      const barY = stripY + stripH * 0.64;
 
-      // Sensor axis
       ctx.strokeStyle = PALETTE.slate;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(barX, barY);
       ctx.lineTo(barX + barW, barY);
-      ctx.moveTo(barX + barW * 0.5, barY - 8);
-      ctx.lineTo(barX + barW * 0.5, barY + 8);
+      ctx.moveTo(barX + barW * 0.5, barY - 7);
+      ctx.lineTo(barX + barW * 0.5, barY + 7);
       ctx.stroke();
 
       if (effectiveBlackout) {
@@ -1319,7 +1397,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
         }
         drawPillLabel(ctx, "IMU DEAD RECKONING", stripX + stripW * 0.5, barY, {
           color: PALETTE.red,
-          border: PALETTE.red
+          border: PALETTE.red,
+          bounds: { x: stripX, y: stripY, w: stripW, h: stripH }
         });
       } else {
         for (const p of projectedList) {
@@ -1356,25 +1435,24 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           ctx.font = '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.fillStyle = PALETTE.ink;
           ctx.textAlign = "center";
-          ctx.fillText(p.id, px, barY - 12);
+          ctx.fillText(p.id, px, barY - 11);
         }
         if (projectedList.length === 0) {
           ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.fillStyle = PALETTE.mute;
           ctx.textAlign = "center";
-          ctx.fillText("No landmarks in FOV", barX + barW * 0.5, barY - 12);
+          ctx.fillText("No landmarks in FOV", barX + barW * 0.5, barY - 11);
         }
       }
       ctx.restore();
     }
 
-    // 9. Bottom-left legend badges (beside sensor strip, never overlapping)
     const statusText = showObstacle && vio.brakeTriggered
       ? "SAFE HOVER BRAKE"
       : showCov && vio.inconsistentSteps > 0
       ? "OVERCONFIDENT Q (NEES > 5.99)"
       : effectiveBlackout
-      ? "TRACKING LOST · ½ bₐ Δt²"
+      ? "TRACKING LOST · IMU DRIFT"
       : "VISUAL-INERTIAL LOCK";
     const statusColor = showObstacle && vio.brakeTriggered
       ? PALETTE.red
@@ -1391,12 +1469,19 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       ? `Peak Δp = ${vio.peakDriftM.toFixed(2)}m · NEES ${vio.peakNees.toFixed(1)}`
       : `Δp = ${cur.quadraticDriftM.toFixed(2)}m · Peak ${vio.peakDriftM.toFixed(2)}m`;
 
-    if (stripX - inner.x > 165) {
-      drawBadge(ctx, statusText, inner.x + 98, stripY + 18, statusColor);
-      drawPillLabel(ctx, subPill, inner.x + 98, stripY + 46, { color: PALETTE.sub });
+    if (!showSensor) {
+      drawBadge(ctx, `${statusText} · ${subPill}`, inner.cx, inner.y + inner.h - 11, statusColor, {
+        bounds: inner
+      });
+    } else if (stripX - inner.x > 165) {
+      drawBadge(ctx, statusText, inner.x + 98, stripY + 16, statusColor, { bounds: inner });
+      drawPillLabel(ctx, subPill, inner.x + 98, stripY + 42, { color: PALETTE.sub, bounds: inner });
+    } else {
+      drawBadge(ctx, statusText, mapRect.x + 84, mapRect.y + 12, statusColor, { bounds: mapRect });
     }
 
-    // 10. Handles
+    ctx.restore();
+
     const handles = lab41Se3VioDrift.getHandles!(safe, state);
     for (const h of handles) {
       const accent =
@@ -1409,7 +1494,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent,
-        labelOffsetY: h.id === "drone" ? 20 : -18
+        labelOffsetY: h.id === "drone" ? 20 : -18,
+        bounds: inner
       });
     }
   },

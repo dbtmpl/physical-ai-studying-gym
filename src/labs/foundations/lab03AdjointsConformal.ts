@@ -2,10 +2,12 @@ import React from "react";
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -98,18 +100,63 @@ interface CloudViewport {
 
 const SUB_DIGITS = ["₀", "₁", "₂", "₃", "₄", "₅"];
 
-function getConformalViewport(safe: SafeRect): CloudViewport {
-  const fx = safe.x + 16 + 12;
-  const fy = safe.y + 16 + 36;
-  const fw = Math.max(20, safe.w - 32 - 24);
-  const fh = Math.max(20, safe.h - 32 - 36 - 12);
-  const availW = Math.max(100, fw - 24);
-  const availH = Math.max(100, fh - 56);
+function getPanelInnerFromSafe(safe: SafeRect): SafeRect {
+  const outerPad = 16;
+  const pw = safe.w - outerPad * 2;
+  const ph = safe.h - outerPad * 2;
+  const isCompactH = ph < 148;
+  const isNarrowW = pw < 460;
+  const pad = isCompactH || isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 38 : 34;
+  const x = safe.x + outerPad + pad;
+  const y = safe.y + outerPad + headerH;
+  const w = Math.max(20, pw - pad * 2);
+  const h = Math.max(20, ph - headerH - pad);
+  return { x, y, w, h, cx: x + w * 0.5, cy: y + h * 0.5, fullW: pw, fullH: ph };
+}
+
+function getConformalPanels(frame: SafeRect, showCdfPanel: boolean): {
+  cloudFrame: SafeRect;
+  cdfFrame: SafeRect | null;
+} {
+  if (!showCdfPanel) {
+    return { cloudFrame: frame, cdfFrame: null };
+  }
+  const split = computeResponsiveTwoPanels(frame, true, true, {
+    pad: 4,
+    gap: 8,
+    leftFrac: 0.58,
+    topFrac: 0.58,
+    minSideBySideW: 460
+  });
+  return {
+    cloudFrame: {
+      ...split.left,
+      cx: split.left.x + split.left.w * 0.5,
+      cy: split.left.y + split.left.h * 0.5,
+      fullW: frame.fullW,
+      fullH: frame.fullH
+    },
+    cdfFrame: {
+      ...split.right,
+      cx: split.right.x + split.right.w * 0.5,
+      cy: split.right.y + split.right.h * 0.5,
+      fullW: frame.fullW,
+      fullH: frame.fullH
+    }
+  };
+}
+
+function getConformalViewport(cloudBox: { x: number; y: number; w: number; h: number }): CloudViewport {
+  const topReserve = 24;
+  const botReserve = 38;
+  const availW = Math.max(80, cloudBox.w - 16);
+  const availH = Math.max(64, cloudBox.h - topReserve - botReserve);
   const scale = Math.min(availW / CLOUD_W, availH / CLOUD_H);
   const w = CLOUD_W * scale;
   const h = CLOUD_H * scale;
-  const x0 = fx + (fw - w) * 0.5;
-  const y0 = fy + 8 + (fh - 52 - h) * 0.5;
+  const x0 = cloudBox.x + (cloudBox.w - w) * 0.5;
+  const y0 = cloudBox.y + topReserve + (availH - h) * 0.5;
   return { x0, y0, w, h, scale };
 }
 
@@ -127,46 +174,66 @@ function pxToCloud(vp: CloudViewport, px: number, py: number): Vec2 {
   };
 }
 
-function getAdjointNodeLayout(safe: SafeRect): {
+function getAdjointNodeLayout(
+  frame: SafeRect,
+  showBottomCards = true,
+  stackCards = false
+): {
   nodePositions: Vec2[];
   baseY: number;
   scaleY: number;
+  cardY: number;
+  cardH: number;
+  compactChain: boolean;
 } {
-  const fx = safe.x + 16 + 12;
-  const fy = safe.y + 16 + 36;
-  const fw = Math.max(20, safe.w - 32 - 24);
-  const fh = Math.max(20, safe.h - 32 - 36 - 12);
-  const topH = fh * 0.58;
-  const baseY = fy + topH * 0.72;
-  const scaleY = topH * 0.32;
-  const padX = Math.max(36, fw * 0.09);
-  const spanX = Math.max(80, fw - padX * 2);
+  const topPillReserve = 26;
+  const botH = !showBottomCards
+    ? 0
+    : stackCards
+    ? clamp(Math.floor(frame.h * 0.42), 92, 128)
+    : clamp(Math.floor(frame.h * 0.28), 58, 80);
+  const chainAreaH = Math.max(84, frame.h - topPillReserve - (showBottomCards ? botH + 8 : 6));
+  const compactChain = chainAreaH < 135;
+  const labelFooter = compactChain ? 44 : 56;
+  const barRoom = Math.max(36, chainAreaH - labelFooter);
+  const baseY = frame.y + topPillReserve + barRoom;
+  const scaleY = clamp(barRoom * 0.44, 16, 62);
+  const padX = Math.max(26, frame.w * 0.085);
+  const spanX = Math.max(80, frame.w - padX * 2);
   const nodePositions: Vec2[] = [];
   for (let i = 0; i < 6; i++) {
     nodePositions.push({
-      x: fx + padX + (i / 5) * spanX,
+      x: frame.x + padX + (i / 5) * spanX,
       y: baseY
     });
   }
-  return { nodePositions, baseY, scaleY };
+  const cardY = frame.y + frame.h - botH - 2;
+  return { nodePositions, baseY, scaleY, cardY, cardH: botH, compactChain };
 }
 
 function buildHandles(safe: SafeRect, state: LabRenderState<Lab03Sim>): DragHandle[] {
   const mode = String(state.params.mode ?? "adjoint");
+  const frame = getPanelInnerFromSafe(safe);
   if (mode === "conformal") {
-    const vp = getConformalViewport(safe);
+    const showCdf = hasLayer(state, "cdf_panel");
+    const { cloudFrame } = getConformalPanels(frame, showCdf);
+    const vp = getConformalViewport(cloudFrame);
     const pt = cloudToPx(vp, state.sim.testX, state.sim.testY);
     const all: DragHandle[] = [
       { id: "testPoint", x: pt.x, y: pt.y, radius: 9, label: "x_test" }
     ];
     return all.filter((h) => isHandleFocused(state, h.id));
   }
-  const layout = getAdjointNodeLayout(safe);
+  const showFdCost = hasLayer(state, "fd_cost");
+  const showRevolve = hasLayer(state, "revolve");
+  const showBottom = showFdCost || showRevolve;
+  const stackCards = showFdCost && showRevolve && frame.w < 500;
+  const layout = getAdjointNodeLayout(frame, showBottom, stackCards);
   const node = layout.nodePositions[state.sim.targetNodeIdx];
   const handleY = clamp(
     layout.baseY - state.sim.targetLoad * layout.scaleY,
-    safe.y + 58,
-    layout.baseY - 12
+    frame.y + 30,
+    layout.baseY - 10
   );
   const sub = SUB_DIGITS[state.sim.targetNodeIdx] ?? String(state.sim.targetNodeIdx);
   const all: DragHandle[] = [
@@ -481,9 +548,9 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "intro-1-hook",
       kicker: "Design Sensitivity & UQ",
-      title: "Two Big Questions: How to Improve Fast, and When to Trust",
-      body: "On screen, the 6 blue bars represent a coupled physical rod or wing chain and the bottom bars compare gradient solve counts. Suppose you are designing an aircraft wing with 1,000 adjustable surface knobs `θ` to minimize drag `J(u)`. How do you know which direction to turn all 1,000 knobs without running 1,001 separate airflow simulations? And once you deploy a fast neural surrogate trained on past runs, how do you build an honest safety alarm that knows when a new flight condition is too unfamiliar to trust?",
-      callout: "Adjoint gradients compute all sensitivities in 2 passes; conformal guardrails raise an alarm under distribution shift.",
+      title: "How Do You Tune 1,000 Wing Knobs Without 1,001 Runs?",
+      body: "Suppose you are shaping an aircraft wing with 1,000 adjustable surface knobs `θ` to minimize drag `J(u)`. How do you learn which way to turn all 1,000 knobs without re-running airflow 1,001 times? And later, once you deploy a fast neural surrogate, how do you build an honest alarm when a new flight test leaves past data? Right now on screen is a 6-station coupled physical wing/rod chain: blue bars show physical state `u₀..u₅` and orange ticks mark target loads `u*`.",
+      callout: "Adjoint gradients solve all 1,000 sensitivities in 2 passes; conformal guardrails later certify when a surrogate can be trusted.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 512,
@@ -492,18 +559,18 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         sigmaShift: 0.38,
         testShift: 0.0
       },
-      visibleLayers: ["chain", "adjoint_pulse"],
+      visibleLayers: ["chain"],
       focusHandles: [],
       hudIndices: [],
-      autoPlay: true,
+      autoPlay: false,
       camera: { scale: 1.12, nx: 0.50, ny: 0.44 }
     },
     {
       id: "intro-2-chain",
       kicker: "Visual Guide: Coupled Physics",
       title: "Reading the 6-Node Chain and Finite-Difference Wall",
-      body: "Think of the 6 blue bars as temperatures (or displacements) along 6 coupled stations in a physical rod or wing section `u₁..u₆`; orange markers show the desired target loads. **Sensitivity** means asking: 'If I nudge input knob `θᵢ` slightly, how much does final error `J` change?' Brute-force **Finite Differences** wiggle one knob at a time and re-solve the physics, so the red bottom bar grows linearly as `|θ| + 1` solves.",
-      callout: "Blue bars = physical states across 6 coupled nodes; red bar = brute-force Finite Difference solves (`|θ| + 1`).",
+      body: "In equilibrium `R(u, θ) = Au − b(θ) = 0`, matrix `A` couples neighboring stations `u₀..u₅`, while `b(θ)` is the force/shape input controlled by knobs `θ` (`R = 0` means physics is balanced). **Sensitivity** asks: if I nudge knob `θᵢ`, how much does total mismatch `J` change? Brute-force **Finite Differences** wiggle one knob at a time and re-solve the physics, so the red bottom Solve Cost bar climbs linearly as `|θ| + 1` solves.",
+      callout: "Blue bars = physical states `u₀..u₅` along 6 coupled stations; red bar = brute-force Finite Difference solves (`|θ| + 1`).",
       presetPatch: {
         mode: "adjoint",
         paramDim: 512,
@@ -521,9 +588,29 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "intro-3-adjoint",
       kicker: "Adjoint State Method",
-      title: "One Backward Wave Finds Every Gradient (Plus Revolve Memory)",
-      body: "Instead of nudging 1,000 inputs one by one, the **Adjoint Method** runs **one forward simulation** to compute the state `u`, then sends **one backward sensitivity signal `λ`** (green arrows) from the single scalar objective `J` back through the chain to every knob at once. That fixes compute cost at **2 solves**, no matter how large `|θ|` grows! For time-dependent simulations of `T` steps, **Revolve checkpointing** saves only `log₂(T)` snapshots so GPU memory stays tiny instead of storing every step.",
-      callout: "Green Adjoint bar stays fixed at 2 solves for any `|θ|`. Revolve keeps memory logarithmic in horizon `T`.",
+      title: "One Backward Wave Computes Every Sensitivity at Once",
+      body: "Instead of nudging 1,000 inputs individually, the **Adjoint Method** runs **one forward solve** for `u`, then sends **one backward sensitivity wave `λ`** (green arrows) from output objective `J` across all nodes at once (`λᵢ` answers how much `J` shifts if station `i`'s force balance is nudged by `+1`). Total compute stays fixed at **2 solves** (`O(1)` in `|θ|`), and **`|Adj − FD|`** near `1e-14` proves both methods compute the exact same slope.",
+      callout: "Green Adjoint bar stays fixed at 2 solves for any `|θ|`, matching Finite Differences to machine precision (`~1e-14`).",
+      presetPatch: {
+        mode: "adjoint",
+        paramDim: 1024,
+        horizonT: 180,
+        alpha: 0.1,
+        sigmaShift: 0.38,
+        testShift: 0.0
+      },
+      visibleLayers: ["chain", "adjoint_pulse", "fd_cost"],
+      focusHandles: [],
+      hudIndices: [0, 1, 4],
+      autoPlay: true,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "intro-4-roadmap",
+      kicker: "Lab Roadmap",
+      title: "Memory Checkpointing for Long Rollouts, Then Safety Bounds",
+      body: "Real simulations also unroll across `T` time steps: saving every step on an autodiff tape overflows GPU memory, so **Revolve checkpointing** (previewed bottom-right) keeps only `log₂(T)` snapshots. Steps 1 and 2 test parameter scaling and adjoint checkpointing; then Step 3 switches to **Conformal Uncertainty Quantification (UQ)** to certify when a fast surrogate's predictions are safe.",
+      callout: "Steps 1–2 master O(1) adjoint gradients and Revolve memory; Steps 3–4 build distribution-free Conformal UQ safety brakes.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 1024,
@@ -536,27 +623,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       focusHandles: [],
       hudIndices: [0, 2, 3],
       autoPlay: true,
-      camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
-    },
-    {
-      id: "intro-4-conformal",
-      kicker: "Uncertainty Quantification",
-      title: "Calibration Clouds and Out-of-Distribution (OOD) Safety Brakes",
-      body: "The second half of this lab switches from design gradients to **UQ (Uncertainty Quantification)**: proving how large a surrogate's error might be. Blue dots represent 120 past test runs where we already know the true physics error. **Conformal Prediction** sets a guaranteed safety margin `τ̂` that covers at least `1 − α` of new cases. When a new test point `x_test` slides far outside the blue cloud (**covariate shift / OOD**), nearby evidence evaporates, **Kish's Effective Sample Size (ESS)** collapses, and the guardrail turns red.",
-      callout: "When `ESS` drops below 30 or `τ̂_w` reaches `+∞`, the surrogate abstains and hands control to an exact solver.",
-      presetPatch: {
-        mode: "conformal",
-        paramDim: 512,
-        horizonT: 180,
-        alpha: 0.1,
-        sigmaShift: 0.32,
-        testShift: 0.96
-      },
-      visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner"],
-      focusHandles: [],
-      hudIndices: [0, 4],
-      autoPlay: false,
-      camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
+      camera: { scale: 1.02, nx: 0.50, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -662,7 +729,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "scaling-wall",
       title: "The Parameter Scaling Wall (O(|θ|))",
-      body: "Starting from the 6-node PDE chain in our visual guide, imagine optimizing a wing shape or CAD mesh with hundreds of design parameters |θ|. Finite differences estimate each sensitivity by nudging one parameter at a time and re-running the full solver. Compare the blue state bars above with the bottom red bar, which climbs linearly with |θ|.",
+      body: "Starting from the 6-node PDE chain `u₀..u₅` (kept at 6 nodes for visual clarity), imagine optimizing a real wing or CAD mesh with hundreds of design knobs `|θ|` modeled in the bottom Solve Cost card. Finite differences estimate each sensitivity by nudging one knob at a time and re-running the solver. Raise **Parameter Dim `|θ|`** past `1024` and watch the red Finite Difference bar explode while the green Adjoint bar stays at 2.",
       tryPrompt: "Raise Parameter Dim |θ| up to ≥ 1024 and watch Finite Difference solve cost explode.",
       presetPatch: {
         mode: "adjoint",
@@ -692,7 +759,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       takeaway:
         "Forward finite differences require one extra PDE solve for every single design parameter.",
       whyExplanation:
-        "Cranking up the parameter dimension made the Finite Difference solve bar skyrocket while the Adjoint bar stayed flat at two solves. Because real engineering meshes and inverse-design problems have thousands to millions of parameters, brute-force perturbations cannot scale.",
+        "We evaluated gradient solve counts across parameter dimension `|θ|`. Cranking `|θ|` up made the Finite Difference solve bar skyrocket as `|θ| + 1` while the Adjoint bar stayed flat at `2` solves, proving brute-force perturbations cannot scale to high-dimensional CAD meshes.",
       camera: { scale: 1.10, nx: 0.45, ny: 0.65 },
       formalization: {
         label: "Formalize FD Scaling vs Reverse Memory",
@@ -705,8 +772,31 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "adjoint-equation",
       title: "Adjoint Backward Pass & Revolve Memory",
-      body: "Step 1 showed that perturbing parameters individually hits a compute wall as |θ| grows. The adjoint method solves one backward sensitivity pass for **Lagrange multipliers λ** (weights measuring how strongly final error J reacts to a tiny push at each station) to get every gradient at once. For time rollouts, naive autodiff **Tape** stores every step like a full video (linear O(T) VRAM), whereas **Revolve** saves only log₂(T) keyframes and replays short gaps. Raise T ≥ 320 and compare both bars.",
-      tryPrompt: "Raise Rollout Horizon T ≥ 320, drag u*₄, and answer the concept check.",
+      bridgePages: [
+        {
+          id: "bridge-2a-revolve",
+          kicker: "Concept Bridge",
+          title: "Long Time Rollouts: AD Tape VRAM vs. Revolve Checkpointing",
+          body: "In Step 1, the adjoint method fixed solve count at `2`, yet time-dependent rollouts of `T` steps create a memory problem. **Automatic differentiation (`AD Tape`)** records every intermediate step on a memory tape inside GPU video memory (**`VRAM`**), growing linearly as `O(T)`. **Revolve** saves only `log₂(T)` keyframes (**`ckpt`**) and replays short gaps during the backward pass, trading a modest **`2.4×`** forward-recompute factor to shrink memory from `O(T)` down to `O(log₂ T)`.",
+          callout: "AD Tape = store all `T` steps in VRAM; Revolve = save `⌈log₂ T⌉` checkpoints (`ckpt`) with ~`2.4×` recompute.",
+          presetPatch: {
+            mode: "adjoint",
+            paramDim: 512,
+            horizonT: 320,
+            alpha: 0.1,
+            sigmaShift: 0.38,
+            testShift: 0.0
+          },
+          visibleLayers: ["chain", "adjoint_pulse", "fd_cost", "revolve"],
+          canvasStage: "adjoint-revolve",
+          focusHandles: ["targetLoad"],
+          hudIndices: [2, 3, 4],
+          autoPlay: false,
+          camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Now test both sensitivity and memory together. Raising **target load `u*₄`** increases mismatch at node 4, sending a backward **Lagrange multiplier `λ`** wave across coupled nodes `λ₀..λ₅` in one solve (`Aᵀλ = −∂J/∂u`, keeping `|Adj − FD| ~ 1e-14`). Meanwhile, raise **Rollout Horizon `T` ≥ 320** to watch orange `AD Tape` VRAM outgrow green `Revolve` memory.",
+      tryPrompt: "Raise Rollout Horizon T ≥ 320, drag u*₄ to watch λ₀..λ₅ update together, and answer the check.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 512,
@@ -723,7 +813,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Raise Rollout Horizon T ≥ 320 to compare O(T) Tape VRAM against O(log₂ T) Revolve.",
+        prompt: "Raise Rollout Horizon T ≥ 320 to compare O(T) AD Tape VRAM against O(log₂ T) Revolve.",
         check: (_sim, params) => Number(params.horizonT ?? 120) >= 320,
         progressText: (_sim, params) => {
           const T = Math.round(Number(params.horizonT ?? 120));
@@ -750,7 +840,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       takeaway:
         "One forward and one backward adjoint pass compute all |θ| gradients simultaneously with O(log₂ T) Revolve memory.",
       whyExplanation:
-        "Raising the rollout horizon showed that storing every intermediate state in naive autodiff blows up VRAM linearly, whereas Revolve checkpointing keeps memory logarithmic with a small recomputation trade-off. Meanwhile, dragging the target load confirmed that one backward pass recovers exact sensitivities for every node at once.",
+        "We solved the adjoint state equation `Aᵀλ = −∂J/∂u` alongside Revolve checkpointing across horizon `T`. Raising `T` showed naive AD Tape VRAM growing linearly while Revolve stayed logarithmic (`ckpt`), and dragging `u*₄` confirmed one backward `λ` wave updates every node's sensitivity with `|Adj − FD| ~ 1e-14`.",
       camera: { scale: 1.05, nx: 0.52, ny: 0.52 },
       formalization: {
         label: "Formalize the Adjoint State Equation",
@@ -765,11 +855,11 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       title: "Split Conformal Error Envelopes",
       bridgePages: [
         {
-          id: "bridge-adjoint-to-uq",
-          kicker: "Concept Bridge",
-          title: "From Fast Optimization to Honest Safety Bounds",
-          body: "Steps 1 and 2 showed how engineers optimize physical designs rapidly with adjoint gradients. Teams often replace slow PDE solves with a fast neural surrogate, so before trusting it we need an honest error bound with no Gaussian bell-curve assumption. **Split Conformal Prediction** holds out n = 120 real runs, measures each absolute error (`residual`), sorts them, and picks the **quantile** (sorted rank cutoff, e.g., the 114th smallest error for 95% coverage) as safety margin `τ̂_split` when future runs match calibration (**exchangeability**).",
-          callout: "Smaller miscoverage `α` means fewer allowed misses, pushing the error band `τ̂` outward into the tail of past residuals.",
+          id: "bridge-3a-uq-cloud",
+          kicker: "Concept Bridge 1 of 2",
+          title: "From Fast Optimization to Honest Safety Bounds (Calibration Cloud)",
+          body: "Steps 1 and 2 showed how engineers optimize physical designs rapidly with adjoint gradients. Teams often replace slow PDE solves with a fast neural surrogate, so before trusting it we need **UQ (Uncertainty Quantification)**: proving how large a prediction error could be without assuming Gaussian bell curves. On the canvas, each of the 120 blue dots is a past held-out calibration run where we know the surrogate's true error `s = |y − f̂(x)|` against the exact physics solver `y`.",
+          callout: "Conformal prediction calibrates safety margins directly from 120 past held-out residuals `s = |y − f̂(x)|`.",
           presetPatch: {
             mode: "conformal",
             paramDim: 512,
@@ -780,13 +870,34 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           },
           visibleLayers: ["cloud", "split_band"],
           canvasStage: "split-conformal",
-          focusHandles: [],
+          focusHandles: ["testPoint"],
           hudIndices: [0, 1],
           autoPlay: false,
-          camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-3b-sorted-cdf",
+          kicker: "Concept Bridge 2 of 2",
+          title: "Sorting Residuals Into a Finite-Sample Safety Margin (τ̂_split)",
+          body: "How does **Split Conformal Prediction** turn those 120 past errors into a guarantee? It sorts all residuals `s = |y − f̂(x)|` from smallest to largest in the **Sorted Residual CDF** chart (right/bottom) and draws a horizontal cutoff at target coverage `1 − α` (where `α` is the allowed miss rate, e.g., `α = 10%` gives `90%` coverage). Where the sorted gray curve crosses green `1 − α` sets the **quantile** safety margin **`τ̂_split`**, guaranteed whenever new runs match the calibration distribution (**exchangeability**, meaning test order does not matter).",
+          callout: "Smaller miscoverage `α` raises the `1 − α` target line, pushing safety margin `τ̂_split` into the upper tail of past errors.",
+          presetPatch: {
+            mode: "conformal",
+            paramDim: 512,
+            horizonT: 180,
+            alpha: 0.1,
+            sigmaShift: 0.38,
+            testShift: 0.0
+          },
+          visibleLayers: ["cloud", "split_band", "cdf_panel"],
+          canvasStage: "split-conformal",
+          focusHandles: ["testPoint"],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now switch to the two-panel Uncertainty Quantification view: the left plot shows 120 past blue calibration runs in 2D operating space plus draggable test point `x_test`, and the right plot sorts past residual errors to draw the safety margin `τ̂`. Each dot contributes equal weight when test inputs match training (**exchangeability**). Lower **Miscoverage `α`** from `10%` down to `5%` or less (demanding at least **95% guaranteed coverage**) and watch the gray `Split τ̂` bar widen to guard against rarer outlier errors.",
+      body: "On the canvas are the 120 blue calibration runs with draggable test point `x_test`, alongside the **Sorted Residual CDF** chart sorting all 120 true surrogate errors `s = |y − f̂(x)|`. Under **exchangeability**, every calibration dot receives equal weight. Lower **Miscoverage `α`** from `10%` down to `5%` or less (demanding **95% coverage**) and watch the green `1 − α` target rise so both `Split τ̂` and the CDF cutoff widen outward.",
       tryPrompt: "Tighten Miscoverage α ≤ 5% (95% coverage) to watch the Split Conformal band widen.",
       presetPatch: {
         mode: "conformal",
@@ -797,9 +908,9 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         testShift: 0.0
       },
       visibleControls: ["alpha"],
-      visibleLayers: ["cloud", "split_band"],
+      visibleLayers: ["cloud", "split_band", "cdf_panel"],
       canvasStage: "split-conformal",
-      focusHandles: [],
+      focusHandles: ["testPoint"],
       hudIndices: [0, 1, 4],
       usesClock: false,
       autoPlay: false,
@@ -816,8 +927,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       takeaway:
         "Split conformal guarantees finite-sample coverage under exchangeability by taking the (1 - α) residual quantile.",
       whyExplanation:
-        "Tightening the allowed miss rate pushed the error band further into the tail of past calibration residuals, guaranteeing fewer surprises on in-distribution cases. This gives fast neural surrogates a distribution-free safety margin without assuming Gaussian noise.",
-      camera: { scale: 1.12, nx: 0.50, ny: 0.48 },
+        "We computed the empirical `(1 − α)` quantile of 120 held-out calibration residuals. Lowering `α` raised the green `1 − α` line on the Sorted Residual CDF, pushing `τ̂_split` further into the upper tail so at least 95% of exchangeable test runs fall inside the certified error band with no Gaussian assumption.",
+      camera: { scale: 1.05, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Split Conformal Coverage",
         formula:
@@ -829,7 +940,30 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "weighted-conformal-ess",
       title: "Covariate Shift & +∞ Abstention Brake",
-      body: "Step 3's split bound assumed new test inputs match the calibration cloud. Under **covariate shift**, operating conditions drift outside the blue calibration cloud into unfamiliar territory. Weighted conformal prediction reweights past runs by closeness to `x_test`, shrinking **Effective Sample Size (ESS, the effective count of nearby neighbors)**. Drag `x_test` along the dashed arrow until ESS collapses and `τ̂_w` hits `+∞ ABSTAIN`.",
+      bridgePages: [
+        {
+          id: "bridge-4a-covariate-shift",
+          kicker: "Concept Bridge",
+          title: "Leaving the Cloud: Shift Kernel σ, Kish ESS & p_{n+1} Abstention",
+          body: "Step 3 assumed new test inputs match the calibration cloud (**exchangeability**). Under **covariate shift**, a new input `x_test` moves **out-of-distribution (OOD)** away from the 120 blue dots. Weighted conformal prediction weights each past dot by closeness controlled by **Shift Kernel `σ`** (smaller `σ` decays neighbor weights faster with distance). **Kish ESS** (`(∑w)² / ∑w²`) counts effective nearby runs supporting `x_test`: when one edge dot dominates, `ESS` drops near `1` (`ESS < 30` triggers the red brake), and if the reserved test mass **`p_{n+1}`** exceeds `α`, the weighted bound snaps to **`+∞ ABSTAIN`** so the system hands back to an exact solver.",
+          callout: "Watch distant blue dots shrink and fade as `x_test` leaves the cloud, collapsing Kish ESS and snapping `τ̂_w` to `+∞ ABSTAIN`.",
+          presetPatch: {
+            mode: "conformal",
+            paramDim: 512,
+            horizonT: 180,
+            alpha: 0.1,
+            sigmaShift: 0.32,
+            testShift: 0.65
+          },
+          visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner", "cdf_panel"],
+          canvasStage: "synthesis",
+          focusHandles: ["testPoint"],
+          hudIndices: [0, 2, 3, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Drag **`x_test`** outward along the dashed arrow (or raise **Test Shift `||x_test||`** and tune **Shift Kernel `σ`**). Watch distant blue calibration dots shrink and fade while only 1 to 2 nearest edge dots stay large, collapsing **Kish ESS** below `30` until **`p_{n+1} > α`** triggers **`+∞ ABSTAIN`**.",
       tryPrompt: "Push Test Shift ||x_test|| outward (or drag x_test) until +∞ ABSTAIN triggers.",
       presetPatch: {
         mode: "conformal",
@@ -840,7 +974,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         testShift: 0.15
       },
       visibleControls: ["testShift", "sigmaShift"],
-      visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner"],
+      visibleLayers: ["cloud", "split_band", "weighted_band", "ess_banner", "cdf_panel"],
       canvasStage: "synthesis",
       focusHandles: ["testPoint"],
       hudIndices: [0, 2, 3, 4],
@@ -860,7 +994,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       takeaway:
         "Under severe covariate shift, weighted conformal prediction collapses ESS and abstains rather than guessing unsafely.",
       whyExplanation:
-        "Pushing the test point outside the calibration cloud starved the likelihood weights until Effective Sample Size collapsed and the weighted band snapped to infinity. In safety-critical CFD and robotics, that abstention signal hands control back to an exact solver or safe fallback.",
+        "We evaluated likelihood-weighted conformal calibration under covariate shift. Moving `x_test` outside the calibration cloud starved neighbor weights (`σ`), collapsing Kish `ESS` until reserved test mass `p_{n+1}` exceeded `α` and forced `τ̂_w = +∞ ABSTAIN` so control safely hands back to an exact physics solver.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Weighted Conformal & Kish ESS",
@@ -1140,14 +1274,18 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
   },
   getHandles: buildHandles,
   onDrag(handleId, ctx: PointerCtx, sim) {
+    const frame = getPanelInnerFromSafe(ctx.safe);
     if (handleId === "testPoint") {
-      const vp = getConformalViewport(ctx.safe);
+      const showCdf = String(ctx.params.mode ?? "adjoint") === "conformal";
+      const { cloudFrame } = getConformalPanels(frame, showCdf);
+      const vp = getConformalViewport(cloudFrame);
       const c = pxToCloud(vp, ctx.x, ctx.y);
       sim.testX = c.x;
       sim.testY = c.y;
       ensureConformal(sim, ctx.params);
     } else if (handleId === "targetLoad") {
-      const layout = getAdjointNodeLayout(ctx.safe);
+      const stackCards = frame.w < 500;
+      const layout = getAdjointNodeLayout(frame, true, stackCards);
       const rawLoad = (layout.baseY - ctx.y) / layout.scaleY;
       sim.targetLoad = clamp(rawLoad, 0.2, 2.1);
       ensureAdjoint(sim);
@@ -1168,12 +1306,19 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         safe.y + 16,
         safe.w - 32,
         safe.h - 32,
-        "Coupled Linear PDE Chain R(u,θ) = Au − b(θ) = 0",
+        safe.w < 460
+          ? "6-Node PDE Chain R(u,θ) = 0"
+          : "Coupled Linear PDE Chain R(u,θ) = Au − b(θ) = 0",
         `|θ|=${paramDim} · T=${horizonT} · max|Adj−FD|=${adj.maxGradError.toExponential(1)}`,
         PALETTE.green
       );
 
-      const layout = getAdjointNodeLayout(safe);
+      const showAdjoint = hasLayer(state, "adjoint_pulse");
+      const showFdCost = hasLayer(state, "fd_cost");
+      const showRevolve = hasLayer(state, "revolve");
+      const showBottomCards = showFdCost || showRevolve;
+      const stackCards = showFdCost && showRevolve && frame.w < 500;
+      const layout = getAdjointNodeLayout(frame, showBottomCards, stackCards);
       const nodes = layout.nodePositions;
 
       ctx.save();
@@ -1189,20 +1334,19 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       ctx.lineTo(nodes[5].x + 16, layout.baseY);
       ctx.stroke();
 
-      const showAdjoint = hasLayer(state, "adjoint_pulse");
-      const showRevolve = hasLayer(state, "revolve");
-
       // Forward coupling edges (top blue) & backward adjoint edges (bottom green when revealed)
+      const fwdArrowY = layout.compactChain ? 10 : 14;
+      const bwdArrowY = layout.compactChain ? 20 : 28;
       for (let i = 0; i < 5; i++) {
         const a = nodes[i];
         const b = nodes[i + 1];
-        drawArrow(ctx, a.x + 16, a.y + 14, b.x - 16, b.y + 14, {
+        drawArrow(ctx, a.x + 14, a.y + fwdArrowY, b.x - 14, b.y + fwdArrowY, {
           color: "rgba(42, 120, 214, 0.55)",
           lineWidth: 1.6,
           headLen: 5.5
         });
         if (showAdjoint) {
-          drawArrow(ctx, b.x - 16, b.y + 28, a.x + 16, a.y + 28, {
+          drawArrow(ctx, b.x - 14, b.y + bwdArrowY, a.x + 14, a.y + bwdArrowY, {
             color: "rgba(27, 175, 122, 0.7)",
             lineWidth: 1.6,
             headLen: 5.5
@@ -1218,7 +1362,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         const fxPulse = nodes[fIdx].x + fFrac * (nodes[fIdx + 1].x - nodes[fIdx].x);
         ctx.fillStyle = PALETTE.blue;
         ctx.beginPath();
-        ctx.arc(fxPulse, layout.baseY + 14, 4.5, 0, Math.PI * 2);
+        ctx.arc(fxPulse, layout.baseY + fwdArrowY, 4.2, 0, Math.PI * 2);
         ctx.fill();
 
         if (showAdjoint) {
@@ -1228,13 +1372,15 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           const bxPulse = nodes[bIdx].x + bFrac * (nodes[bIdx + 1].x - nodes[bIdx].x);
           ctx.fillStyle = PALETTE.green;
           ctx.beginPath();
-          ctx.arc(bxPulse, layout.baseY + 28, 4.5, 0, Math.PI * 2);
+          ctx.arc(bxPulse, layout.baseY + bwdArrowY, 4.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
       // Draw each node state bar u_i, target u*_i, and sensitivity dJ/dtheta_i
       const maxBar = Math.max(2.0, state.sim.targetLoad);
+      const uLabelOffset = layout.compactChain ? (showAdjoint ? 30 : 24) : 42;
+      const lamStepY = layout.compactChain ? 10 : 12;
       for (let i = 0; i < 6; i++) {
         const pt = nodes[i];
         const uH = clamp((adj.u[i] / maxBar) * layout.scaleY * 1.4, 4, layout.scaleY * 1.6);
@@ -1245,7 +1391,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         );
 
         // State bar u_i
-        drawRoundedBox(ctx, pt.x - 12, layout.baseY - uH, 24, uH, 5, {
+        drawRoundedBox(ctx, pt.x - 11, layout.baseY - uH, 22, uH, 5, {
           fill: "rgba(42, 120, 214, 0.22)",
           stroke: PALETTE.blue,
           lineWidth: 1.5
@@ -1255,93 +1401,97 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         ctx.strokeStyle = PALETTE.orange;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(pt.x - 15, layout.baseY - tH);
-        ctx.lineTo(pt.x + 15, layout.baseY - tH);
+        ctx.moveTo(pt.x - 14, layout.baseY - tH);
+        ctx.lineTo(pt.x + 14, layout.baseY - tH);
         ctx.stroke();
 
-        // Node pill & adjoint sensitivity label (staggered on narrow widths)
-        const staggerY = frame.w < 360 && i % 2 === 1 ? 10 : 0;
+        // Node & adjoint sensitivity labels (staggered cleanly on narrow widths without touching cards)
+        const staggerY = frame.w < 380 && i % 2 === 1 ? (layout.compactChain ? 8 : 10) : 0;
         ctx.fillStyle = PALETTE.ink;
         ctx.font =
-          frame.w < 360
-            ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+          frame.w < 380
+            ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
             : '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = "center";
-        ctx.fillText(`u${i}=${adj.u[i].toFixed(2)}`, pt.x, layout.baseY + 42 + staggerY);
+        ctx.fillText(`u${i}=${adj.u[i].toFixed(2)}`, pt.x, layout.baseY + uLabelOffset + staggerY);
         if (showAdjoint) {
           ctx.fillStyle = PALETTE.green;
-          ctx.fillText(`λ${i}=${adj.lambda[i].toFixed(2)}`, pt.x, layout.baseY + 54 + staggerY);
+          ctx.fillText(`λ${i}=${adj.lambda[i].toFixed(2)}`, pt.x, layout.baseY + uLabelOffset + lamStepY + staggerY);
         }
       }
 
-      // Bottom comparison cards inside safe (stacked vertically on narrow widths)
-      const stackCards = showRevolve && frame.w < 500;
-      const cardY = layout.baseY + 76;
-      const totalBotH = Math.max(stackCards ? 116 : 58, frame.y + frame.h - cardY - 6);
-      const cardH = stackCards ? Math.max(54, (totalBotH - 8) * 0.5) : totalBotH;
-      const cardW = showRevolve && !stackCards ? (frame.w - 16) * 0.5 : frame.w - 8;
+      // Bottom comparison cards gated on fd_cost / revolve
+      if (showBottomCards) {
+        const cardY = layout.cardY;
+        const totalBotH = layout.cardH;
+        const cardH = stackCards ? Math.max(42, (totalBotH - 6) * 0.5) : totalBotH;
+        const bothCards = showFdCost && showRevolve;
+        const cardW = bothCards && !stackCards ? (frame.w - 16) * 0.5 : frame.w - 8;
 
-      drawRoundedBox(ctx, frame.x + 4, cardY, cardW, cardH, 10, {
-        fill: "#f8fafc",
-        stroke: PALETTE.line
-      });
-      const revX = stackCards ? frame.x + 4 : frame.x + 12 + cardW;
-      const revY = stackCards ? cardY + cardH + 8 : cardY;
-      if (showRevolve) {
-        drawRoundedBox(ctx, revX, revY, cardW, cardH, 10, {
-          fill: "#f8fafc",
-          stroke: PALETTE.line
-        });
-      }
+        if (showFdCost) {
+          drawRoundedBox(ctx, frame.x + 4, cardY, cardW, cardH, 10, {
+            fill: "#f8fafc",
+            stroke: PALETTE.line
+          });
+          ctx.textAlign = "left";
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = cardH < 52 ? '600 10px Inter, ui-sans-serif, sans-serif' : '600 11px Inter, ui-sans-serif, sans-serif';
+          ctx.fillText(`Solve Cost (|θ| = ${paramDim})`, frame.x + 12, cardY + (cardH < 52 ? 14 : 18));
 
-      // Left (or top) card: Solve count comparison
-      ctx.textAlign = "left";
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = '600 11px Inter, ui-sans-serif, sans-serif';
-      ctx.fillText(`Solve Cost (|θ| = ${paramDim})`, frame.x + 14, cardY + 18);
+          const barW = Math.max(32, cardW - 132);
+          const adjBarW = Math.max(6, (2 / scaling.fdSolves) * barW);
+          const barY1 = cardY + (cardH < 52 ? 21 : 28);
+          const barY2 = cardY + (cardH < 52 ? 32 : 42);
+          ctx.fillStyle = PALETTE.red;
+          ctx.fillRect(frame.x + 12, barY1, barW, 7);
+          ctx.fillStyle = PALETTE.green;
+          ctx.fillRect(frame.x + 12, barY2, adjBarW, 7);
+          ctx.font = '600 9.5px ui-monospace, monospace';
+          ctx.fillStyle = PALETTE.red;
+          ctx.fillText(`FD: ${scaling.fdSolves}`, frame.x + 18 + barW, barY1 + 7);
+          ctx.fillStyle = PALETTE.green;
+          ctx.fillText(`Adjoint: 2 (O(1))`, frame.x + 18 + adjBarW, barY2 + 7);
+        }
 
-      const barW = Math.max(36, cardW - 140);
-      const adjBarW = Math.max(6, (2 / scaling.fdSolves) * barW);
-      ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(frame.x + 14, cardY + 28, barW, 8);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(frame.x + 14, cardY + 42, adjBarW, 8);
-      ctx.font = '600 10px ui-monospace, monospace';
-      ctx.fillStyle = PALETTE.red;
-      ctx.fillText(`FD: ${scaling.fdSolves}`, frame.x + 20 + barW, cardY + 35);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillText(`Adjoint: 2 (O(1))`, frame.x + 20 + adjBarW, cardY + 49);
+        if (showRevolve) {
+          const revX = !showFdCost || stackCards ? frame.x + 4 : frame.x + 12 + cardW;
+          const revY = !showFdCost || !stackCards ? cardY : cardY + cardH + 6;
+          drawRoundedBox(ctx, revX, revY, cardW, cardH, 10, {
+            fill: "#f8fafc",
+            stroke: PALETTE.line
+          });
+          const rx = revX + 10;
+          ctx.textAlign = "left";
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = cardH < 52 ? '600 10px Inter, ui-sans-serif, sans-serif' : '600 11px Inter, ui-sans-serif, sans-serif';
+          ctx.fillText(
+            cardW < 230 ? `Revolve (T=${horizonT})` : `Revolve Checkpointing (T=${horizonT})`,
+            rx,
+            revY + (cardH < 52 ? 14 : 18)
+          );
 
-      if (showRevolve) {
-        // Right (or bottom) card: Revolve binomial checkpointing VRAM comparison O(T) vs O(log2 T)
-        const rx = revX + 10;
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = '600 11px Inter, ui-sans-serif, sans-serif';
-        ctx.fillText(
-          cardW < 230 ? `Revolve (T=${horizonT})` : `Revolve Checkpointing (T=${horizonT})`,
-          rx,
-          revY + 18
-        );
-
-        const maxMem = Math.max(30, scaling.adTapeVramMB);
-        const memBarW = Math.max(28, cardW - 166);
-        const adMemW = clamp((scaling.adTapeVramMB / maxMem) * memBarW, 8, memBarW);
-        const adjMemW = clamp((scaling.adjointVramMB / maxMem) * memBarW, 8, memBarW);
-        ctx.fillStyle = PALETTE.orange;
-        ctx.fillRect(rx, revY + 28, adMemW, 8);
-        ctx.fillStyle = PALETTE.green;
-        ctx.fillRect(rx, revY + 42, adjMemW, 8);
-        ctx.font = '600 9.5px ui-monospace, monospace';
-        ctx.fillStyle = PALETTE.orange;
-        ctx.fillText(`Tape O(T): ${scaling.adTapeVramMB.toFixed(0)}MB`, rx + adMemW + 6, revY + 35);
-        ctx.fillStyle = PALETTE.green;
-        ctx.fillText(
-          cardW < 280
-            ? `Rev ${scaling.revolveSnapshots}ckpt: ${scaling.adjointVramMB.toFixed(0)}MB`
-            : `Revolve ${scaling.revolveSnapshots}ckpt (${scaling.revolveRecomputeFactor.toFixed(1)}×): ${scaling.adjointVramMB.toFixed(0)}MB`,
-          rx + adjMemW + 6,
-          revY + 49
-        );
+          const maxMem = Math.max(30, scaling.adTapeVramMB);
+          const memBarW = Math.max(26, cardW - 160);
+          const adMemW = clamp((scaling.adTapeVramMB / maxMem) * memBarW, 8, memBarW);
+          const adjMemW = clamp((scaling.adjointVramMB / maxMem) * memBarW, 8, memBarW);
+          const rY1 = revY + (cardH < 52 ? 21 : 28);
+          const rY2 = revY + (cardH < 52 ? 32 : 42);
+          ctx.fillStyle = PALETTE.orange;
+          ctx.fillRect(rx, rY1, adMemW, 7);
+          ctx.fillStyle = PALETTE.green;
+          ctx.fillRect(rx, rY2, adjMemW, 7);
+          ctx.font = '600 9px ui-monospace, monospace';
+          ctx.fillStyle = PALETTE.orange;
+          ctx.fillText(`Tape O(T): ${scaling.adTapeVramMB.toFixed(0)}MB`, rx + adMemW + 6, rY1 + 7);
+          ctx.fillStyle = PALETTE.green;
+          ctx.fillText(
+            cardW < 290
+              ? `Rev ${scaling.revolveSnapshots}ckpt: ${scaling.adjointVramMB.toFixed(0)}MB`
+              : `Revolve ${scaling.revolveSnapshots}ckpt (${scaling.revolveRecomputeFactor.toFixed(1)}×): ${scaling.adjointVramMB.toFixed(0)}MB`,
+            rx + adjMemW + 6,
+            rY2 + 7
+          );
+        }
       }
 
       ctx.restore();
@@ -1349,17 +1499,17 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       drawPillLabel(
         ctx,
         showAdjoint
-          ? "Forward u →  |  ← Backward Adjoint λ (Exact)"
+          ? "Forward u →  |  ← Backward Adjoint λ"
           : frame.w < 420
-          ? "Forward u → (FD needs |θ|+1 solves)"
-          : "Forward PDE State u → (Perturbing each θ requires |θ|+1 solves)",
+          ? "Forward u → (6 coupled nodes)"
+          : "Forward PDE State u → (6 coupled stations)",
         frame.cx,
-        frame.y + 14,
+        frame.y + 12,
         {
           color: showAdjoint ? PALETTE.green : PALETTE.blue,
           border: showAdjoint ? PALETTE.green : PALETTE.blue,
           maxWidth: Math.max(120, frame.w - 16),
-          bounds: { x: frame.x, w: frame.w }
+          bounds: { x: frame.x, y: frame.y, w: frame.w, h: frame.h }
         }
       );
 
@@ -1368,7 +1518,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         drawDragHandle(ctx, h, {
           accent: PALETTE.orange,
           hovered: state.hoveredHandle === h.id,
-          active: state.activeHandle === h.id
+          active: state.activeHandle === h.id,
+          bounds: { x: frame.x, y: frame.y + 22, w: frame.w, h: Math.max(40, frame.h - 22) }
         });
       }
       return;
@@ -1382,12 +1533,16 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       safe.y + 16,
       safe.w - 32,
       safe.h - 32,
-      "Covariate-Shift Calibration Cloud: Split vs Weighted Conformal",
+      safe.w < 460
+        ? "Conformal UQ: Split vs. Weighted"
+        : "Covariate-Shift Calibration Cloud: Split vs Weighted Conformal",
       `N=${conf.nCal} · α=${Math.round(conf.alpha * 100)}% · ESS=${conf.ess.toFixed(1)}`,
       conf.fallbackTriggered || !Number.isFinite(conf.weightedQuantile) ? PALETTE.red : PALETTE.blue
     );
 
-    const vp = getConformalViewport(safe);
+    const showCdfPanel = hasLayer(state, "cdf_panel");
+    const { cloudFrame, cdfFrame } = getConformalPanels(frame, showCdfPanel);
+    const vp = getConformalViewport(cloudFrame);
 
     ctx.save();
     ctx.beginPath();
@@ -1409,12 +1564,12 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     const showWeighted = hasLayer(state, "weighted_band");
     const showEssBanner = hasLayer(state, "ess_banner");
 
-    // 2. Calibration points sized & tinted by likelihood ratio weight w(x_i) (uniform in split-only view)
+    // 2. Calibration points sized & tinted by likelihood ratio weight w(x_i)
     const maxW = Math.max(1e-6, ...conf.samples.map((s) => s.weight));
     for (const s of conf.samples) {
       const pt = cloudToPx(vp, s.x, s.y);
       const wNorm = showWeighted ? clamp(s.weight / maxW, 0, 1) : 0.65;
-      const rad = showWeighted ? 2.4 + wNorm * 5.8 : 4.4;
+      const rad = showWeighted ? 2.2 + wNorm * 5.2 : 4.0;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fillStyle =
@@ -1445,56 +1600,165 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     ctx.strokeRect(vp.x0, vp.y0, vp.w, vp.h);
     ctx.restore();
 
-    // Bottom Split vs Weighted error band comparison bar inside frame
-    const bandY = vp.y0 + vp.h + 10;
+    // Bottom Split vs Weighted error band comparison bar inside cloudFrame
+    const bandY = vp.y0 + vp.h + 8;
     const wqFinite = Number.isFinite(conf.weightedQuantile);
     const maxQ = Math.max(
       0.45,
       conf.splitQuantile,
       showWeighted && wqFinite ? conf.weightedQuantile : conf.splitQuantile * 1.4
     );
-    const barMaxW = Math.max(80, vp.w - 190);
+    const barMaxW = Math.max(50, vp.w - 155);
     const splitW = clamp((conf.splitQuantile / maxQ) * barMaxW, 8, barMaxW);
     const weightW = wqFinite ? clamp((conf.weightedQuantile / maxQ) * barMaxW, 8, barMaxW) : barMaxW;
 
     ctx.save();
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = "left";
     ctx.fillStyle = PALETTE.sub;
-    ctx.fillText("Split τ̂:", vp.x0, bandY + 9);
+    ctx.fillText("Split τ̂:", vp.x0, bandY + 8);
     ctx.fillStyle = PALETTE.slate;
-    ctx.fillRect(vp.x0 + 82, bandY + 1, splitW, 9);
-    ctx.fillText(conf.splitQuantile.toFixed(3), vp.x0 + 88 + splitW, bandY + 9);
+    ctx.fillRect(vp.x0 + 78, bandY + 1, splitW, 8);
+    ctx.fillText(conf.splitQuantile.toFixed(3), vp.x0 + 84 + splitW, bandY + 8);
 
     if (showWeighted) {
       ctx.fillStyle = !wqFinite || conf.fallbackTriggered ? PALETTE.red : PALETTE.blue;
-      ctx.fillText("Weighted τ̂_w:", vp.x0, bandY + 25);
-      ctx.fillRect(vp.x0 + 82, bandY + 17, weightW, 9);
+      ctx.fillText("Wtd τ̂_w:", vp.x0, bandY + 23);
+      ctx.fillRect(vp.x0 + 78, bandY + 16, weightW, 8);
       ctx.fillText(
         wqFinite ? conf.weightedQuantile.toFixed(3) : "+∞ ABSTAIN",
-        vp.x0 + 88 + weightW,
-        bandY + 25
+        vp.x0 + 84 + weightW,
+        bandY + 23
       );
     }
     ctx.restore();
+
+    // Compact Sorted Residual CDF sub-panel on canvas (right on desktop, bottom on mobile)
+    if (cdfFrame) {
+      const cdfInner = drawPanelFrame(
+        ctx,
+        cdfFrame.x,
+        cdfFrame.y,
+        cdfFrame.w,
+        cdfFrame.h,
+        "Sorted Residual CDF",
+        `Target 1−α = ${((1 - conf.alpha) * 100).toFixed(0)}%`,
+        PALETTE.blue
+      );
+      const padL = 26;
+      const padR = 10;
+      const padT = cdfInner.h < 100 ? 18 : 22;
+      const padB = 18;
+      const px0 = cdfInner.x + padL;
+      const py0 = cdfInner.y + padT;
+      const pw = Math.max(40, cdfInner.w - padL - padR);
+      const ph = Math.max(30, cdfInner.h - padT - padB);
+
+      drawPillRow(
+        ctx,
+        [
+          { text: "1−α", color: PALETTE.green, border: `${PALETTE.green}66` },
+          { text: `τ̂=${conf.splitQuantile.toFixed(2)}`, color: PALETTE.slate, border: PALETTE.line },
+          ...(showWeighted
+            ? [
+                {
+                  text: wqFinite ? `τ̂w=${conf.weightedQuantile.toFixed(2)}` : "τ̂w=+∞",
+                  color: wqFinite ? PALETTE.blue : PALETTE.red,
+                  border: wqFinite ? `${PALETTE.blue}66` : `${PALETTE.red}66`
+                }
+              ]
+            : [])
+        ],
+        cdfInner.x,
+        cdfInner.y + 1,
+        cdfInner.w,
+        { align: "left", rowH: 17 }
+      );
+
+      ctx.save();
+      drawRoundedBox(ctx, px0, py0, pw, ph, 6, { fill: "#f8fafc", stroke: PALETTE.line });
+
+      const maxS = Math.max(0.28, ...conf.cdfPoints.map((p) => p.s));
+      const targetY = py0 + (1 - (1 - conf.alpha)) * ph;
+
+      // Green 1 - alpha target line
+      ctx.beginPath();
+      ctx.setLineDash([4, 3]);
+      ctx.moveTo(px0, targetY);
+      ctx.lineTo(px0 + pw, targetY);
+      ctx.strokeStyle = PALETTE.green;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Split CDF (gray dashed)
+      ctx.beginPath();
+      conf.cdfPoints.forEach((p, idx) => {
+        const cx = px0 + (p.s / maxS) * pw;
+        const cy = py0 + (1 - p.splitCdf) * ph;
+        if (idx === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = showWeighted ? 1.5 : 2.2;
+      if (showWeighted) ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Vertical marker at tau_split
+      const splitX = px0 + clamp(conf.splitQuantile / maxS, 0, 1) * pw;
+      ctx.beginPath();
+      ctx.setLineDash([2, 2]);
+      ctx.moveTo(splitX, targetY);
+      ctx.lineTo(splitX, py0 + ph);
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Weighted CDF (solid blue/red)
+      if (showWeighted) {
+        ctx.beginPath();
+        conf.cdfPoints.forEach((p, idx) => {
+          const cx = px0 + (p.s / maxS) * pw;
+          const cy = py0 + (1 - p.weightedCdf) * ph;
+          if (idx === 0) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        });
+        ctx.strokeStyle = conf.fallbackTriggered || !wqFinite ? PALETTE.red : PALETTE.blue;
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      }
+
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "right";
+      ctx.fillText("1.0", px0 - 3, py0 + 6);
+      ctx.fillText("0.0", px0 - 3, py0 + ph);
+      ctx.textAlign = "center";
+      ctx.fillText("Residual s = |y − f̂(x)|", px0 + pw * 0.5, py0 + ph + 12);
+      ctx.restore();
+    }
 
     // OOD Brake Banner when ESS < 30 (or Exchangeable certification in Step 3)
     drawPillLabel(
       ctx,
       showEssBanner
         ? conf.fallbackTriggered
-          ? `ESS < 30: OOD FALLBACK BRAKE (ESS=${conf.ess.toFixed(1)})`
-          : `IN-DISTRIBUTION CERTIFIED (ESS=${conf.ess.toFixed(1)} ≥ 30)`
-        : `EXCHANGEABLE SPLIT CONFORMAL (${((1 - conf.alpha) * 100).toFixed(0)}% COVERAGE)`,
-      frame.cx,
-      vp.y0 + 16,
+          ? `ESS < 30: OOD BRAKE (${conf.ess.toFixed(1)})`
+          : `CERTIFIED (ESS=${conf.ess.toFixed(1)} ≥ 30)`
+        : `EXCHANGEABLE (${((1 - conf.alpha) * 100).toFixed(0)}% COV)`,
+      cloudFrame.cx,
+      cloudFrame.y + 12,
       {
         color: showEssBanner && conf.fallbackTriggered ? PALETTE.red : PALETTE.green,
         border: showEssBanner && conf.fallbackTriggered ? PALETTE.red : PALETTE.green,
         bg:
           showEssBanner && conf.fallbackTriggered
             ? "rgba(254, 242, 242, 0.96)"
-            : "rgba(255, 255, 255, 0.94)"
+            : "rgba(255, 255, 255, 0.94)",
+        maxWidth: Math.max(110, cloudFrame.w - 12),
+        bounds: { x: cloudFrame.x, y: cloudFrame.y, w: cloudFrame.w, h: cloudFrame.h }
       }
     );
 
@@ -1503,7 +1767,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       drawDragHandle(ctx, h, {
         accent: conf.fallbackTriggered ? PALETTE.red : PALETTE.blue,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        bounds: { x: cloudFrame.x, y: cloudFrame.y + 22, w: cloudFrame.w, h: Math.max(40, cloudFrame.h - 22) }
       });
     }
   }

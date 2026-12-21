@@ -1,6 +1,8 @@
 import React from "react";
 import {
   PALETTE,
+  clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawDragHandle,
   drawPanelFrame,
@@ -39,128 +41,74 @@ interface SplitLayout {
   rightPanel: SafeRect;
   rightInner: SafeRect;
   plotBox: { x: number; y: number; size: number };
+  stacked: boolean;
+  compact: boolean;
 }
 
 const lastShowAirfoilMap = new WeakMap<JacobianOptSim, boolean>();
 
 function computeLayout(safe: SafeRect, showAirfoil = true): SplitLayout {
-  const pad = 16;
-  const ix = safe.x + pad;
-  const iy = safe.y + pad;
-  const iw = Math.max(180, safe.w - pad * 2);
-  const ih = Math.max(180, safe.h - pad * 2);
+  const compact = safe.h < 500 || safe.w < 460;
+  const two = computeResponsiveTwoPanels(safe, showAirfoil, true, {
+    pad: compact ? 8 : 14,
+    gap: compact ? 8 : 12,
+    leftFrac: 0.43,
+    topFrac: safe.h < 420 ? 0.44 : 0.45,
+    minSideBySideW: 560
+  });
 
-  const stacked = showAirfoil && (safe.w < 560 || safe.w < safe.h * 0.95);
-  if (stacked) {
-    const gap = 10;
-    const topH = Math.max(96, Math.round((ih - gap) * 0.44));
-    const botH = Math.max(110, ih - topH - gap);
-    const leftPanel: SafeRect = {
+  const toRect = (b: { x: number; y: number; w: number; h: number }): SafeRect => ({
+    x: b.x,
+    y: b.y,
+    w: b.w,
+    h: b.h,
+    cx: b.x + b.w * 0.5,
+    cy: b.y + b.h * 0.5,
+    fullW: safe.fullW,
+    fullH: safe.fullH
+  });
+
+  const makeInner = (b: { x: number; y: number; w: number; h: number }): SafeRect => {
+    const fPad = b.w < 460 || b.h < 148 ? 8 : 12;
+    const hH = b.h < 148 ? 22 : b.w < 460 ? 32 : 34;
+    const ix = b.x + fPad;
+    const iy = b.y + hH;
+    const iw = Math.max(40, b.w - fPad * 2);
+    const ih = Math.max(36, b.h - hH - fPad);
+    return {
       x: ix,
       y: iy,
       w: iw,
-      h: topH,
+      h: ih,
       cx: ix + iw * 0.5,
-      cy: iy + topH * 0.5,
+      cy: iy + ih * 0.5,
       fullW: safe.fullW,
       fullH: safe.fullH
     };
-    const leftInner: SafeRect = {
-      x: ix + 12,
-      y: iy + 36,
-      w: Math.max(40, iw - 24),
-      h: Math.max(40, topH - 46),
-      cx: ix + iw * 0.5,
-      cy: iy + 36 + Math.max(40, topH - 46) * 0.5,
-      fullW: safe.fullW,
-      fullH: safe.fullH
-    };
-    const ry = iy + topH + gap;
-    const rightPanel: SafeRect = {
-      x: ix,
-      y: ry,
-      w: iw,
-      h: botH,
-      cx: ix + iw * 0.5,
-      cy: ry + botH * 0.5,
-      fullW: safe.fullW,
-      fullH: safe.fullH
-    };
-    const rightInner: SafeRect = {
-      x: ix + 12,
-      y: ry + 36,
-      w: Math.max(40, iw - 24),
-      h: Math.max(40, botH - 46),
-      cx: ix + iw * 0.5,
-      cy: ry + 36 + Math.max(40, botH - 46) * 0.5,
-      fullW: safe.fullW,
-      fullH: safe.fullH
-    };
-    const size = Math.max(60, Math.min(rightInner.w - 8, rightInner.h - 20));
-    return {
-      leftPanel,
-      leftInner,
-      rightPanel,
-      rightInner,
-      plotBox: { x: rightInner.cx - size * 0.5, y: rightInner.cy - size * 0.5 + 4, size }
-    };
-  }
-
-  const gap = showAirfoil ? Math.max(12, Math.round(iw * 0.03)) : 0;
-  const leftW = showAirfoil ? Math.round(iw * 0.42) : 0;
-  const rightW = iw - leftW - gap;
-
-  const leftPanel: SafeRect = {
-    x: ix,
-    y: iy,
-    w: leftW,
-    h: ih,
-    cx: ix + leftW * 0.5,
-    cy: iy + ih * 0.5,
-    fullW: safe.fullW,
-    fullH: safe.fullH
-  };
-  const leftInner: SafeRect = {
-    x: ix + 12,
-    y: iy + 36,
-    w: Math.max(40, leftW - 24),
-    h: Math.max(40, ih - 48),
-    cx: ix + leftW * 0.5,
-    cy: iy + 36 + Math.max(40, ih - 48) * 0.5,
-    fullW: safe.fullW,
-    fullH: safe.fullH
   };
 
-  const rx = ix + leftW + gap;
-  const rightPanel: SafeRect = {
-    x: rx,
-    y: iy,
-    w: rightW,
-    h: ih,
-    cx: rx + rightW * 0.5,
-    cy: iy + ih * 0.5,
-    fullW: safe.fullW,
-    fullH: safe.fullH
-  };
-  const rightInner: SafeRect = {
-    x: rx + 12,
-    y: iy + 36,
-    w: Math.max(40, rightW - 24),
-    h: Math.max(40, ih - 48),
-    cx: rx + rightW * 0.5,
-    cy: iy + 36 + Math.max(40, ih - 48) * 0.5,
-    fullW: safe.fullW,
-    fullH: safe.fullH
-  };
+  const leftPanel = toRect(two.left);
+  const rightPanel = toRect(two.right);
+  const leftInner = showAirfoil ? makeInner(two.left) : leftPanel;
+  const rightInner = makeInner(two.right);
 
-  const size = Math.min(rightInner.w - 8, rightInner.h - 24);
+  const legendReserve = compact ? 16 : 22;
+  const size = Math.max(48, Math.min(rightInner.w - 8, rightInner.h - legendReserve));
   const plotBox = {
     x: rightInner.cx - size * 0.5,
-    y: rightInner.cy - size * 0.5 + 4,
+    y: rightInner.y + Math.max(2, (rightInner.h - legendReserve - size) * 0.5),
     size
   };
 
-  return { leftPanel, leftInner, rightPanel, rightInner, plotBox };
+  return {
+    leftPanel,
+    leftInner,
+    rightPanel,
+    rightInner,
+    plotBox,
+    stacked: two.stacked,
+    compact
+  };
 }
 
 function getEffectiveSobolev(params: LabParams): number {
@@ -460,11 +408,29 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
   ],
   introPages: [
     {
-      id: "intro-1-r2-trap",
+      id: "intro-1-surrogate-airfoil",
       kicker: "Why Physical AI Cares",
+      title: "Gradient-Based Wing Design With Neural Surrogates",
+      body: "Running a full wind-tunnel or fluid-dynamics simulation takes hours per shape, so engineers train a **neural surrogate** `Ĵ(θ)` (a fast neural approximation replacing the expensive physics solver) to optimize wings quickly. On the left, two **Hicks-Henne shape bumps** `θ = (θ₁, θ₂)` nudge the mid-chord wing smoothly while keeping nose and tail fixed; on the right is the design cost landscape `J(θ₁, θ₂)` toward target `θ*`. To descend toward `θ*`, optimizers read the surrogate's **Jacobian** `∇Ĵ` (the vector of first partial derivatives mapping parameter tweaks `θ` to predicted cost changes).",
+      callout: "Left shows the live airfoil shaped by (θ₁, θ₂); right compares smooth true physics J(θ) against jagged surrogate contours Ĵ(θ).",
+      presetPatch: {
+        mode: "naive",
+        sobolevWeight: 0.0,
+        rippleFreq: 6,
+        trRadius: 0.22
+      },
+      visibleLayers: ["landscape", "airfoil"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-2-r2-trap",
+      kicker: "The R² Accuracy Trap",
       title: "Why High-Accuracy Surrogates (R² = 0.99) Spawn Jagged Wings",
-      body: "On screen is the 2D wing-design cost landscape `J(θ₁, θ₂)` over two **Hicks-Henne shape bumps** (smooth bell-shaped wing nudges shown on the next slide), comparing smooth blue true physics contours toward optimal star `θ*` against jagged orange neural surrogate contours `Ĵ(θ)`. Average **forward `R²`** (`1.0` = exact fit, `0.0` = flat mean) misses tiny ripples `ε sin(ωπθ)` whose slopes swing wildly (`‖∇Ĵ − ∇J‖ ~ εωπ`), an **adversarial optimizer artifact** that fools `Ĵ` while ruining real drag.",
-      callout: "Blue background shows smooth true objective J(θ); jagged orange contours expose tiny high-frequency surrogate ripples.",
+      body: "Look closely at the 2D landscape right now: smooth blue true physics contours surround optimal star `θ*`, while orange neural surrogate contours `Ĵ(θ)` wobble with tiny ripples `ε sin(ωπθ)`. Standard **forward `R²`** (`1.0` = exact fit, `0.0` = flat mean) averages squared value errors across the domain, so a tiny ripple `ε = 0.03` leaves `R² > 0.99`. Yet taking derivatives multiplies that amplitude by frequency `ωπ` (`‖∇Ĵ − ∇J‖ ~ εωπ`), creating an **adversarial optimizer artifact** that spins gradients off-course.",
+      callout: "Tiny high-frequency ripples barely change forward R² yet multiply slope errors by ωπ.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
@@ -478,11 +444,11 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-arrows-airfoil",
+      id: "intro-3-arrows",
       kicker: "Gradient Alignment",
-      title: "Linking Misaligned Slopes to Hicks-Henne Wing Ripples",
-      body: "Compare the green arrow (−∇J, true physics descent toward optimal star θ*) with the orange arrow (−∇Ĵ, surrogate descent). Their alignment is measured by cosine similarity cos(∇J, ∇Ĵ): +1 means identical direction, 0 means perpendicular, negative means uphill! On the left, Hicks-Henne bump parameters θ₁, θ₂ deform the wing profile smoothly while keeping ends pinned; misaligned surrogate arrows turn the wing red and corrugated.",
-      callout: "When cos(∇J, ∇Ĵ) plunges below 0.5, the orange surrogate arrow points off-course and wrinkles the wing.",
+      title: "Misaligned Arrows Turn Smooth Wings Into High-Drag Ripples",
+      body: "Compare the green true descent arrow (`−∇J`) against the orange surrogate arrow (`−∇Ĵ`) using **cosine similarity** `cos(∇J, ∇Ĵ) = (∇J · ∇Ĵ) / (‖∇J‖ ‖∇Ĵ‖)`: `+1` means identical direction, `0` perpendicular, and negative means pointing uphill! When `cos` drops below `0.5`, unconstrained optimization chases fake surrogate valleys and excites wavy red wing corrugations. In real airflow, corrugated surfaces trigger boundary-layer drag spikes, early flow separation, and unmachinable skins.",
+      callout: "When cos(∇J, ∇Ĵ) plunges below 0.5, the orange arrow steers into wavy, high-drag adversarial airfoils.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
@@ -496,11 +462,11 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-sobolev",
+      id: "intro-4-sobolev",
       kicker: "Derivative Supervision",
       title: "Fixing Ripples With Sobolev H¹, Shape-DINO, and GANO",
-      body: "The first fix supervises slopes directly during training, not just values. **Sobolev `H¹` loss** penalizes both value errors and first-derivative slope errors (`λ_Sob ‖∇_θ Ĵ − ∇_θ J‖₂²`, using true adjoint sensitivities when available), while 2026 operator methods like Shape-DINO and GANO align **Fréchet shape derivatives** (how the entire pressure field responds to a tiny smooth nudge anywhere along the wing). Flattening ripples snaps the orange arrow right onto green true physics.",
-      callout: "Supervising derivatives kills high-frequency surrogate ripples and keeps inverse-designed wings smooth.",
+      body: "To kill slope ripples at training time, **Sobolev `H¹` loss** pairs ordinary `L²` value error with first-derivative slope error (`λ_Sob ‖∇_θ Ĵ − ∇_θ J‖₂²`), trained against exact **adjoint sensitivities** (gradients computed in one reverse physics pass at roughly the cost of one forward simulation). Modern operator architectures go further: **Shape-DINO** (self-supervised 3D/B-Rep shape representations) and **GANO** (geometry-aware neural operators) supervise **Fréchet shape derivatives** (how the entire pressure field responds to a tiny smooth nudge anywhere on the wing).",
+      callout: "Supervising slopes alongside values flattens surrogate ripples and snaps the orange arrow onto green true physics.",
       presetPatch: {
         mode: "sobolev",
         sobolevWeight: 0.9,
@@ -514,11 +480,11 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-trmm",
+      id: "intro-5-trmm-cpc",
       kicker: "Runtime Guardrails",
       title: "Trust-Region Model Management (TRMM) and Conformal Shift",
-      body: "When exact derivative labels are scarce, runtime checks guarantee safe progress. **Trust-Region Model Management (TRMM)** keeps every surrogate step inside a dashed purple circle of radius `Δ_k` and checks actual-to-predicted gain `ρ_k = ΔJ_true / ΔĴ_pred`. Whenever `ρ_k < 0.2`, the move is rejected (red X), `Δ_k` shrinks, and a **Gaussian RBF residual** (a smooth bell-curve patch centered on the newly evaluated true point) bends `Ĵ` back toward reality, paired with conformal band `±q_CPC`.",
-      callout: "Green path accepts verified improvements; red X marks rejected steps that trigger local RBF surrogate repair.",
+      body: "When exact derivative labels are unavailable, **Trust-Region Model Management (TRMM)** bounds every candidate step `s_k` inside a dashed purple circle (`‖s_k‖ ≤ Δ_k`) and checks actual-to-predicted improvement `ρ_k = ΔJ_true / ΔĴ_pred`. If `ρ_k < η₁ = 0.2`, TRMM rejects the step (red `X`), shrinks `Δ_k`, and adds a **Radial Basis Function (RBF)** residual (a smooth bell-curve patch centered on the true evaluation). Meanwhile, **weighted conformal prediction `±q_CPC`** reweights past errors as **covariate shift** `‖θ − θ₀‖` grows out-of-distribution, widening the amber/purple error bar automatically.",
+      callout: "Green dots accept verified improvements; red X markers reject false surrogate valleys and fit local RBF repairs.",
       presetPatch: {
         mode: "trmm",
         sobolevWeight: 0.45,
@@ -580,7 +546,27 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "adversarial-geom",
       title: "Hicks-Henne Deformation & Adversarial Ripples",
-      body: "Step 1 rotated the gradient arrow on the landscape. Now link θ = (θ₁, θ₂) to a real airfoil via Hicks-Henne bumps, smooth basis curves pinned at nose and tail. Drag θ_k across the contour landscape: wherever misaligned orange arrows diverge from green true slopes, the left airfoil profile turns red and corrugated, then answer the Concept Check.",
+      bridgePages: [
+        {
+          id: "bridge-landscape-to-airfoil",
+          kicker: "Concept Bridge",
+          title: "Connecting Design Coordinates θ to a Live Airfoil Shape",
+          body: "In Step 1, you watched high-frequency ripples spin the surrogate gradient arrow `−∇Ĵ` on the 2D landscape. Now the left panel reveals the physical airfoil controlled by `θ = (θ₁, θ₂)` via **Hicks-Henne bump functions** `b_k(x)` (smooth bell curves peaking at chord positions `x_k` with sharpness `w`, keeping nose and tail pinned). Whenever misaligned surrogate gradients excite high-frequency bumps, the wing turns red and corrugated, causing flow separation and drag spikes.",
+          callout: "Green dashed outline marks target optimal wing θ*; blue or red solid outline shows your live surrogate-driven shape.",
+          presetPatch: {
+            mode: "naive",
+            sobolevWeight: 0.0,
+            rippleFreq: 10,
+            trRadius: 0.22
+          },
+          visibleLayers: ["landscape", "airfoil"],
+          focusHandles: [],
+          hudIndices: [1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Now link `θ = (θ₁, θ₂)` directly to the left airfoil panel. Drag `θ_k` across the contour landscape: wherever misaligned orange arrows diverge from green true slopes, the airfoil turns red and corrugated instead of converging smoothly toward the dashed green target `θ*`, then answer the Concept Check.",
       tryPrompt:
         "Drag θ_k across the contour landscape to see the airfoil ripple where cos(∇J, ∇Ĵ) breaks down, then answer the Concept Check.",
       presetPatch: {
@@ -618,14 +604,14 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         label: "Hicks-Henne Bump Parameterization",
         formula:
           "b_k(x) = \\left[\\sin\\!\\left(\\pi x^{\\ln(0.5)/\\ln x_k}\\right)\\right]^w, \\quad x \\in (0, 1)",
-        note: "Smooth bump bases keep leading and trailing edges fixed while letting misaligned surrogate gradients excite high-order mid-chord oscillations.",
+        note: "Here $x_k \\in (0, 1)$ sets the bump peak location along the chord and exponent $w$ controls bump sharpness; endpoints $x=0,1$ stay fixed while misaligned surrogate gradients excite mid-chord oscillations [@czarnecki2017].",
         citations: ["czarnecki2017"]
       }
     },
     {
       id: "sobolev-dino-gano",
       title: "Sobolev, Shape-DINO & GANO Gradient Alignment",
-      body: "To eliminate the corrugated airfoils from Step 2, Sobolev H¹ training [@czarnecki2017] and Fréchet operator losses (Shape-DINO [@shapedino2026], GANO [@gano2026]) supervise derivatives directly alongside values. Raise Sobolev / Fréchet Loss λ from 0.00 to ≥ 0.60 and watch the orange −∇Ĵ arrow snap onto green −∇J while the left wing smooths out.",
+      body: "To eliminate the corrugated airfoils from Step 2, Sobolev H¹ training [@czarnecki2017] and Fréchet operator losses (Shape-DINO [@shapedino2026], GANO [@gano2026]) supervise derivatives directly alongside values using true **adjoint sensitivities** (one reverse physics pass giving exact `∇_θ J` for all design variables). Raise **Sobolev / Fréchet Loss `λ`** from `0.00` to `≥ 0.60` and watch the orange `−∇Ĵ` arrow snap onto green `−∇J` while the wing smooths out.",
       tryPrompt:
         "Raise Sobolev / Fréchet Loss from 0.00 to ≥ 0.60 and watch the orange -∇Ĵ arrow snap onto the green -∇J arrow.",
       presetPatch: {
@@ -677,8 +663,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           id: "bridge-sobolev-to-trmm",
           kicker: "Concept Bridge",
           title: "Staying Safe When Exact Adjoint Labels Are Scarce",
-          body: "Step 3 fixed ripples at training time using derivative labels. What if exact adjoint gradients are unavailable or the optimizer drifts out-of-distribution? Trust-Region Model Management (TRMM) [@alexandrov1998] caps every move inside a dashed purple circle Δ_k and verifies actual improvement against predicted improvement: ρ_k = ΔJ_true / ΔĴ_pred. Whenever ρ_k < 0.2, the move is rejected (red X), Δ_k shrinks, and a local Gaussian RBF residual bends the surrogate back toward reality alongside conformal error band ±q_CPC.",
-          callout: "Green path accepts verified physics wins; red X marks rejected steps feeding the local RBF correction buffer.",
+          body: "Step 3 fixed ripples at training time using derivative labels. When exact adjoint gradients are unavailable or optimization pushes `θ_k` out-of-distribution, **Trust-Region Model Management (TRMM)** [@alexandrov1998] caps every candidate step `s_k` inside a dashed purple circle (`‖s_k‖ ≤ Δ_k`) and checks actual-to-predicted gain `ρ_k = ΔJ_true / ΔĴ_pred`. Whenever `ρ_k < η₁ = 0.2`, the move is rejected (red `X`), `Δ_k` shrinks, and a **Radial Basis Function (RBF)** residual (a smooth bell-curve patch centered on that newly evaluated true point) repairs `Ĵ` locally while weighted conformal band `±q_CPC` widens under covariate shift.",
+          callout: "Green dots accept verified physics wins; red X markers reject false steps and feed the local RBF repair buffer.",
           presetPatch: {
             mode: "trmm",
             sobolevWeight: 0.25,
@@ -692,9 +678,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Tune Initial Trust Radius Δ₀ (at least ±0.02 from 0.28) and watch TRMM execute ≥ 3 verified steps. Inspect ρ_k acceptance/rejection, the shrinking/growing purple circle Δ_k, the RBF residual count, and conformal band ±q_CPC.",
+      body: "Adjust **Initial Trust Radius `Δ₀`** (by at least `±0.02` away from `0.28`) and let TRMM run through `≥ 3` verified steps. Watch how `ρ_k < 0.2` triggers red `X` rejections that shrink `Δ_k` and add local **RBF** repairs, while the left panel's **conformal band `±q_CPC`** widens from purple into amber past `0.09` as shift `‖θ − θ₀‖` grows.",
       tryPrompt:
-        "Watch TRMM run (or tune Initial Trust Radius Δ₀ and press Play/Step) until ≥ 3 steps verify ρ_k and populate the RBF buffer.",
+        "Adjust Initial Trust Radius Δ₀ (away from 0.28 by ≥ 0.02) and let TRMM run through ≥ 3 verified steps.",
       presetPatch: {
         mode: "trmm",
         sobolevWeight: 0.25,
@@ -710,11 +696,11 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Tune Initial Trust Radius Δ₀ (or run TRMM) through ≥ 3 verified steps",
+        prompt: "Adjust Initial Trust Radius Δ₀ (by ≥ 0.02 from 0.28) and run TRMM through ≥ 3 verified steps",
         check: (sim, params) =>
           sim.iter >= 3 && Math.abs(Number(params.trRadius ?? 0.28) - 0.28) >= 0.02,
         progressText: (sim, params) =>
-          `Iter ${sim.iter}/3 · Δ₀=${Number(params.trRadius ?? 0.28).toFixed(2)} (adjust slider) · RBF=${sim.rbfCorrections.length}`,
+          `Iter ${sim.iter}/3 · Δ₀=${Number(params.trRadius ?? 0.28).toFixed(2)} (adjust ≥0.02) · RBF=${sim.rbfCorrections.length}`,
         insight:
           "Rejecting inaccurate surrogate steps shrinks Δ_k and fits a local RBF residual so the next step tracks true J(θ)."
       },
@@ -941,7 +927,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         L.leftPanel.y,
         L.leftPanel.w,
         L.leftPanel.h,
-        "Inverse-Designed Airfoil Profile",
+        L.leftPanel.w < 420 ? "Airfoil Profile" : "Inverse-Designed Airfoil Profile",
         isAdversarial ? "CORRUGATED" : "SMOOTH",
         isAdversarial ? PALETTE.red : PALETTE.blue
       );
@@ -951,10 +937,14 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       ctx.rect(L.leftInner.x, L.leftInner.y, L.leftInner.w, L.leftInner.h);
       ctx.clip();
 
+      const compactLeft = L.leftInner.h < 125;
+      const infoH = compactLeft ? Math.min(48, L.leftInner.h * 0.44) : Math.min(82, L.leftInner.h * 0.36);
+      const infoY = L.leftInner.y + L.leftInner.h - infoH - 2;
+      const afAreaH = Math.max(32, infoY - L.leftInner.y - 4);
       const afCx = L.leftInner.x + L.leftInner.w * 0.08;
       const afW = L.leftInner.w * 0.84;
-      const afCy = L.leftInner.y + L.leftInner.h * 0.36;
-      const afScaleY = L.leftInner.h * 0.52;
+      const afCy = L.leftInner.y + afAreaH * 0.56;
+      const afScaleY = Math.min(afAreaH * 1.1, L.leftInner.h * 0.48);
 
       // Target optimal silhouette theta*
       const optAf = generateAirfoilProfile(THETA_STAR.x, THETA_STAR.y, 0, rippleFreq, 56);
@@ -1005,9 +995,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       ctx.stroke();
 
       // Labels inside left panel (bottom card, non-overlapping)
-      const infoY = L.leftInner.y + L.leftInner.h * 0.64;
-      const infoH = L.leftInner.h * 0.34;
-      drawRoundedBox(ctx, L.leftInner.x + 2, infoY, L.leftInner.w - 4, infoH, 10, {
+      drawRoundedBox(ctx, L.leftInner.x + 2, infoY, L.leftInner.w - 4, infoH, 8, {
         fill: "#f8fafc",
         stroke: PALETTE.line
       });
@@ -1019,43 +1007,86 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         sim.theta.y - THETA_INIT.y
       );
 
-      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = PALETTE.ink;
-      ctx.textAlign = "left";
+      ctx.font = compactLeft
+        ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textBaseline = "middle";
-      ctx.fillText(
-        `θ_k = (${sim.theta.x.toFixed(2)}, ${sim.theta.y.toFixed(2)})`,
-        L.leftInner.x + 12,
-        infoY + 18
-      );
 
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillText(
-        `Target θ* = (${THETA_STAR.x.toFixed(2)}, ${THETA_STAR.y.toFixed(2)})`,
-        L.leftInner.x + 12,
-        infoY + 36
-      );
+      if (compactLeft) {
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          `θ=(${sim.theta.x.toFixed(2)},${sim.theta.y.toFixed(2)})  Shift ${shiftDist.toFixed(2)}`,
+          L.leftInner.x + 10,
+          infoY + 13,
+          L.leftInner.w * 0.62
+        );
+        ctx.fillStyle = qCpc > 0.09 ? PALETTE.amber : PALETTE.purple;
+        ctx.textAlign = "right";
+        ctx.fillText(
+          `CPC ±${qCpc.toFixed(2)}`,
+          L.leftInner.x + L.leftInner.w - 10,
+          infoY + 13
+        );
+      } else {
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          `θ_k=(${sim.theta.x.toFixed(2)},${sim.theta.y.toFixed(2)})`,
+          L.leftInner.x + 10,
+          infoY + 15,
+          L.leftInner.w * 0.52
+        );
+        ctx.fillStyle = PALETTE.green;
+        ctx.textAlign = "right";
+        ctx.fillText(
+          `θ*=(${THETA_STAR.x.toFixed(2)},${THETA_STAR.y.toFixed(2)})`,
+          L.leftInner.x + L.leftInner.w - 10,
+          infoY + 15,
+          L.leftInner.w * 0.44
+        );
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          `Shift ||θ−θ₀||=${shiftDist.toFixed(2)} · CPC ±${qCpc.toFixed(2)}`,
+          L.leftInner.x + 10,
+          infoY + 34,
+          L.leftInner.w - 20
+        );
+      }
 
-      // Conformal shift bar
-      ctx.fillStyle = PALETTE.sub;
-      ctx.fillText(
-        `Shift ||θ−θ₀||=${shiftDist.toFixed(2)}  CPC ±${qCpc.toFixed(2)}`,
-        L.leftInner.x + 12,
-        infoY + 56
-      );
-      const barX = L.leftInner.x + 12;
-      const barW = L.leftInner.w - 28;
-      const barY = infoY + infoH - 16;
-      drawRoundedBox(ctx, barX, barY, barW, 6, 3, { fill: "#e2e8f0" });
+      // Conformal shift bar with 0..0.16 scale and 0.09 warning tick
+      const barX = L.leftInner.x + 10;
+      const barW = Math.max(40, L.leftInner.w - 20);
+      const barY = infoY + infoH - (compactLeft ? 18 : 24);
+      drawRoundedBox(ctx, barX, barY, barW, 5, 2.5, { fill: "#e2e8f0" });
       drawRoundedBox(
         ctx,
         barX,
         barY,
         Math.min(barW, barW * (qCpc / 0.16)),
-        6,
-        3,
+        5,
+        2.5,
         { fill: qCpc > 0.09 ? PALETTE.amber : PALETTE.purple }
       );
+      const warnX = barX + barW * (0.09 / 0.16);
+      ctx.strokeStyle = PALETTE.amber;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(warnX, barY - 2);
+      ctx.lineTo(warnX, barY + 7);
+      ctx.stroke();
+
+      ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "left";
+      ctx.fillText("0", barX, barY + 12);
+      ctx.fillStyle = PALETTE.amber;
+      ctx.textAlign = "center";
+      ctx.fillText("0.09 warn", warnX, barY + 12);
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "right";
+      ctx.fillText("0.16", barX + barW, barY + 12);
       ctx.restore();
     }
 
@@ -1066,18 +1097,18 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       L.rightPanel.y,
       L.rightPanel.w,
       L.rightPanel.h,
-      "Design Landscape J(θ) vs Surrogate Ĵ(θ)",
+      L.rightPanel.w < 420 ? "Design J(θ) vs Surrogate Ĵ(θ)" : "Design Landscape J(θ) vs Surrogate Ĵ(θ)",
       mode.toUpperCase(),
       PALETTE.purple
     );
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(L.plotBox.x, L.plotBox.y, L.plotBox.size, L.plotBox.size);
+    ctx.rect(L.rightInner.x, L.rightInner.y, L.rightInner.w, L.rightInner.h);
     ctx.clip();
 
     // Background true J basin heatmap + orange surrogate iso-contours
-    const gn = 32;
+    const gn = L.compact ? 24 : 32;
     const cell = L.plotBox.size / gn;
     const jHatGrid = new Float32Array((gn + 1) * (gn + 1));
 
@@ -1115,7 +1146,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           : surrogateObjective(t1, t2, rippleFreq, effSob);
       }
     }
-    const levels = [0.35, 0.55, 0.85, 1.25, 1.75];
+    const levels = L.compact ? [0.4, 0.85, 1.5] : [0.35, 0.55, 0.85, 1.25, 1.75];
     ctx.beginPath();
     ctx.strokeStyle = "rgba(235, 104, 52, 0.42)";
     ctx.lineWidth = 1.1;
@@ -1153,15 +1184,18 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     ctx.lineWidth = 1.2;
     ctx.strokeRect(L.plotBox.x, L.plotBox.y, L.plotBox.size, L.plotBox.size);
 
+    const plotBounds = { x: L.plotBox.x, y: L.plotBox.y, w: L.plotBox.size, h: L.plotBox.size };
+
     // Optimum theta* marker
     const optScr = thetaToScreen(THETA_STAR, L);
     ctx.beginPath();
-    ctx.arc(optScr.x, optScr.y, 6, 0, Math.PI * 2);
+    ctx.arc(optScr.x, optScr.y, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = PALETTE.green;
     ctx.fill();
     drawPillLabel(ctx, "θ*", optScr.x + 18, optScr.y - 12, {
       color: PALETTE.green,
-      border: PALETTE.green + "55"
+      border: PALETTE.green + "55",
+      bounds: plotBounds
     });
 
     // Optimization trajectory trail
@@ -1204,10 +1238,11 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         ctx,
         `Δ=${sim.trRadius.toFixed(2)}`,
         curScr.x,
-        Math.max(L.plotBox.y + 14, curScr.y - rPx - 10),
+        Math.max(L.plotBox.y + 12, curScr.y - rPx - 10),
         {
           color: PALETTE.purple,
-          border: PALETTE.purple + "55"
+          border: PALETTE.purple + "55",
+          bounds: plotBounds
         }
       );
     }
@@ -1241,7 +1276,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           sim.rbfWeights
         ).grad
       : surrogateGradient(sim.theta.x, sim.theta.y, rippleFreq, effSob);
-    const arrowLen = Math.min(54, L.plotBox.size * 0.17);
+    const arrowLen = Math.min(48, L.plotBox.size * 0.19);
 
     const drawGradArrow = (g: Vec2, color: string, label: string, offsetSign: number) => {
       const n = Math.hypot(g.x, g.y) || 1;
@@ -1250,8 +1285,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       const dy = (g.y / n) * arrowLen;
       drawArrow(ctx, curScr.x, curScr.y, curScr.x + dx, curScr.y + dy, {
         color,
-        lineWidth: 2.4,
-        headLen: 8
+        lineWidth: 2.3,
+        headLen: 7.5
       });
       drawPillLabel(
         ctx,
@@ -1260,7 +1295,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         curScr.y + dy * 1.15 + offsetSign * 10,
         {
           color,
-          border: color + "55"
+          border: color + "55",
+          font: L.compact ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace' : undefined,
+          bounds: plotBounds
         }
       );
     };
@@ -1276,14 +1313,35 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           id: "theta",
           x: curScr.x,
           y: curScr.y,
-          radius: 8.5,
+          radius: L.compact ? 7.5 : 8.5,
           label: "θ_k"
         },
         {
           hovered: hoveredHandle === "theta",
           active: activeHandle === "theta",
           accent: PALETTE.purple,
-          labelOffsetY: 18
+          labelOffsetY: 18,
+          bounds: plotBounds
+        }
+      );
+    }
+
+    // Compact legend below plotBox (never overlapping curves)
+    const legendY = L.plotBox.y + L.plotBox.size + 10;
+    if (legendY + 6 <= L.rightInner.y + L.rightInner.h) {
+      drawPillLabel(
+        ctx,
+        mode === "trmm"
+          ? "Blue=True J · Orange=Ĵ · ✕=Rejected (ρ<0.2) RBF"
+          : "Blue=True J(θ) · Orange=Surrogate Ĵ(θ)",
+        L.rightInner.cx,
+        legendY,
+        {
+          font: '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          color: PALETTE.sub,
+          bg: "#f8fafc",
+          border: PALETTE.line,
+          bounds: L.rightInner
         }
       );
     }

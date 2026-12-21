@@ -53,7 +53,8 @@ export function computeSafeRect(
   rightOpen: boolean,
   mode: WorkspaceMode,
   bottomClearance = 116,
-  insets?: HudInsets
+  insets?: HudInsets,
+  allowBleed = false
 ): SafeRect {
   const isDesktopGuided = fullW >= 1280 && fullH >= 800;
   const guidedSide =
@@ -79,17 +80,19 @@ export function computeSafeRect(
     : fallbackRight;
   const topPad = insets
     ? mode === "guided" && isDesktopGuided
-      ? Math.max(214, Math.ceil(insets.top) + 10)
-      : Math.max(48, Math.ceil(insets.top) + 8)
+      ? allowBleed
+        ? 214
+        : Math.max(214, Math.ceil(insets.top) + 12)
+      : Math.max(48, Math.ceil(insets.top) + 6)
     : fallbackTop;
   const bottomPad = insets
     ? mode === "guided" && isDesktopGuided
       ? Math.max(bottomClearance + 10, Math.ceil(insets.bottom) + 10)
-      : Math.max(16, Math.ceil(insets.bottom) + 8)
+      : Math.max(16, Math.ceil(insets.bottom) + 6)
     : fallbackBottom;
 
   const minW = Math.min(180, Math.max(120, fullW - 32));
-  const minH = Math.min(180, Math.max(120, fullH - 24));
+  const minH = insets ? Math.min(110, Math.max(84, fullH - topPad - bottomPad)) : 160;
   const rawW = fullW - leftPad - rightPad;
   const rawH = fullH - topPad - bottomPad;
   const w = Math.max(minW, rawW);
@@ -99,10 +102,11 @@ export function computeSafeRect(
     rawW >= minW
       ? leftPad
       : clamp(leftPad, 16, Math.max(16, fullW - w - 16));
-  const y =
-    rawH >= minH
-      ? topPad
-      : clamp(topPad, 12, Math.max(12, fullH - h - 12));
+  const y = insets
+    ? topPad
+    : rawH >= minH
+    ? topPad
+    : clamp(topPad, 12, Math.max(12, fullH - h - 12));
 
   return {
     x,
@@ -133,9 +137,10 @@ function computeTargetCamera(
   }
   const pivotX = safe.x + clamp(camera.nx ?? 0.5, 0.1, 0.9) * safe.w;
   const pivotY = safe.y + clamp(camera.ny ?? 0.5, 0.1, 0.9) * safe.h;
+  const isDesktopGuided = safe.fullW >= 1280 && safe.fullH >= 800;
 
   if (camera.allowBleed) {
-    const s = clamp(camera.scale, 1.0, 1.85);
+    const s = clamp(camera.scale, 1.0, isDesktopGuided ? 1.85 : 1.3);
     return {
       scale: s,
       tx: safe.cx - pivotX * s,
@@ -143,13 +148,17 @@ function computeTargetCamera(
     };
   }
 
-  // Keep desktop 1440x900 guided behavior identical while avoiding 1.04x crush and vertical jumps on compact viewports
-  const isDesktopGuided = safe.fullW >= 1280 && safe.fullH >= 800;
+  // Keep desktop 1440x900 guided framing strictly below the prompt card and above the bottom dock
   if (isDesktopGuided) {
+    const desktopTop = Math.max(204, safe.y - 2);
+    const desktopBottom = Math.min(
+      safe.fullH - bottomClearance + 4,
+      safe.y + safe.h + 2
+    );
     const maxScaleX = Math.max(1.0, (safe.fullW - 40) / Math.max(1, safe.w));
     const maxScaleY = Math.max(
       1.0,
-      (safe.fullH - 204 - bottomClearance) / Math.max(1, safe.h)
+      (desktopBottom - desktopTop) / Math.max(1, safe.h)
     );
     const s = clamp(camera.scale, 1.0, Math.min(1.85, maxScaleX, maxScaleY));
     let tx = safe.cx - pivotX * s;
@@ -157,28 +166,29 @@ function computeTargetCamera(
     const minTx = 20 - safe.x * s;
     const maxTx = safe.fullW - 20 - (safe.x + safe.w) * s;
     tx = minTx <= maxTx ? clamp(tx, minTx, maxTx) : (minTx + maxTx) * 0.5;
-    const minTy = 204 - safe.y * s;
-    const maxTy = safe.fullH - bottomClearance + 4 - (safe.y + safe.h) * s;
+    const minTy = desktopTop - safe.y * s;
+    const maxTy = desktopBottom - (safe.y + safe.h) * s;
     ty = minTy <= maxTy ? clamp(ty, minTy, maxTy) : (minTy + maxTy) * 0.5;
     return { scale: s, tx, ty };
   }
 
-  const s = clamp(camera.scale, 1.0, 1.85);
+  const availLeft = Math.min(safe.x, 8);
+  const availRight = Math.max(safe.x + safe.w, safe.fullW - 8);
+  const availTop = Math.max(44, safe.y - 2);
+  const availBottom = Math.min(safe.fullH - 8, safe.y + safe.h + 2);
+  const maxScaleX = Math.max(1.0, (availRight - availLeft) / Math.max(1, safe.w));
+  const maxScaleY = Math.max(1.0, (availBottom - availTop) / Math.max(1, safe.h));
+  const s = clamp(camera.scale, 1.0, Math.min(1.85, maxScaleX, maxScaleY));
   let tx = safe.cx - pivotX * s;
   let ty = safe.cy - pivotY * s;
 
-  const boundLeft = Math.max(12, safe.x - 12);
-  const boundRight = Math.min(safe.fullW - 12, safe.x + safe.w + 12);
-  const boundTop = Math.max(44, safe.y - 8);
-  const boundBottom = Math.min(safe.fullH - 12, safe.y + safe.h + 8);
+  const minTx = availLeft - safe.x * s;
+  const maxTx = availRight - (safe.x + safe.w) * s;
+  tx = minTx <= maxTx ? clamp(tx, minTx, maxTx) : (minTx + maxTx) * 0.5;
 
-  const aTx = boundLeft - safe.x * s;
-  const bTx = boundRight - (safe.x + safe.w) * s;
-  tx = clamp(tx, Math.min(aTx, bTx), Math.max(aTx, bTx));
-
-  const aTy = boundTop - safe.y * s;
-  const bTy = boundBottom - (safe.y + safe.h) * s;
-  ty = clamp(ty, Math.min(aTy, bTy), Math.max(aTy, bTy));
+  const minTy = availTop - safe.y * s;
+  const maxTy = availBottom - (safe.y + safe.h) * s;
+  ty = minTy <= maxTy ? clamp(ty, minTy, maxTy) : (minTy + maxTy) * 0.5;
 
   return { scale: s, tx, ty };
 }
@@ -344,7 +354,15 @@ export function DraftingCanvas<S = any>({
       bottomClearance: bc,
       hudInsets: hi
     } = layoutRef.current;
-    return computeSafeRect(w, h, ro, m, bc, hi);
+    return computeSafeRect(
+      w,
+      h,
+      ro,
+      m,
+      bc,
+      hi,
+      Boolean(layoutRef.current.camera?.allowBleed)
+    );
   };
 
   // Expose zoomBy / resetZoom controls to parent workspace
@@ -483,7 +501,15 @@ export function DraftingCanvas<S = any>({
             hudInsets: hi,
             camera: camCfg
           } = layoutRef.current;
-          const safe = computeSafeRect(w, h, ro, m, bc, hi);
+          const safe = computeSafeRect(
+            w,
+            h,
+            ro,
+            m,
+            bc,
+            hi,
+            Boolean(camCfg?.allowBleed)
+          );
           const baseTarget = computeTargetCamera(safe, m, camCfg, bc);
 
           // Update camera target only when not overridden by user and not dragging a handle

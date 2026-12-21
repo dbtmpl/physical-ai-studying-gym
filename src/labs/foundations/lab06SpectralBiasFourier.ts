@@ -2,9 +2,11 @@ import React from "react";
 import {
   PALETTE,
   clamp,
+  drawArrow,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -92,12 +94,30 @@ function ensureResult(sim: Lab06Sim, params: LabParams): SpectralMlpResult {
 
 interface Lab06Layout {
   topFrame: { x: number; y: number; w: number; h: number };
-  topPlot: { x: number; y: number; w: number; h: number; yMin: number; yMax: number };
+  topPlot: { x: number; y: number; w: number; h: number; yMin: number; yMax: number; legendY: number };
   botLeftFrame: { x: number; y: number; w: number; h: number };
   fftPlot: { x: number; y: number; w: number; h: number };
   sigmaRail: { x: number; y: number; w: number };
   botRightFrame: { x: number; y: number; w: number; h: number };
   vanePlot: { x: number; y: number; w: number; h: number; yMin: number; yMax: number };
+}
+
+function getPanelFrameInner(box: { x: number; y: number; w: number; h: number }): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+} {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH || isNarrowW ? (isCompactH ? 8 : 10) : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 38 : 34;
+  return {
+    x: box.x + pad,
+    y: box.y + headerH,
+    w: Math.max(20, box.w - pad * 2),
+    h: Math.max(20, box.h - headerH - pad)
+  };
 }
 
 function getLayerFlags(state: { mode?: "guided" | "sandbox"; visibleLayers?: string[] }): LayerFlags {
@@ -108,39 +128,44 @@ function getLayerFlags(state: { mode?: "guided" | "sandbox"; visibleLayers?: str
   };
 }
 
-function computeLayout(safe: SafeRect, layers: LayerFlags): Lab06Layout {
-  const pad = 16;
+function computeLayout(safe: SafeRect, layers: LayerFlags, topLegendRows = 1): Lab06Layout {
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x0 = safe.x + pad;
   const y0 = safe.y + pad;
-  const w = Math.max(220, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
-  const gap = 12;
+  const w = Math.max(200, safe.w - pad * 2);
+  const h = Math.max(150, safe.h - pad * 2);
+  const gap = safe.h < 340 ? 8 : 12;
 
   const onlyCurve = layers.curve && !layers.fft && !layers.vane;
   const curveAndFft = layers.curve && layers.fft && !layers.vane;
   const onlyVane = !layers.curve && !layers.fft && layers.vane;
   const stackThree = layers.curve && layers.fft && layers.vane && (safe.w < 560 || safe.w < safe.h * 0.95);
 
-  // Full-width top curve when alone
   const topH = onlyCurve
     ? h
     : stackThree
-    ? Math.max(104, Math.round((h - gap * 2) * 0.38))
+    ? Math.max(96, Math.round((h - gap * 2) * 0.38))
     : curveAndFft
     ? Math.round((h - gap) * 0.56)
     : Math.round((h - gap) * 0.52);
   const botH = stackThree
-    ? Math.max(88, Math.round((h - topH - gap * 2) * 0.5))
-    : Math.max(120, h - topH - gap);
+    ? Math.max(82, Math.round((h - topH - gap * 2) * 0.5))
+    : Math.max(110, h - topH - gap);
 
   const topFrame = { x: x0, y: y0, w, h: topH };
+  const topInner = getPanelFrameInner(topFrame);
+  const legendBand = topLegendRows > 1 ? 38 : 22;
+  const topBoxY = topInner.y + 2;
+  const topBoxH = Math.max(36, topInner.h - 18);
+  const clampedLegendBand = Math.min(legendBand, Math.max(16, topBoxH * 0.36));
   const topPlot = {
-    x: topFrame.x + 44,
-    y: topFrame.y + 44,
-    w: Math.max(100, topFrame.w - 60),
-    h: Math.max(48, topFrame.h - 68),
+    x: topInner.x + 28,
+    y: topBoxY + clampedLegendBand,
+    w: Math.max(80, topInner.w - 36),
+    h: Math.max(26, topBoxH - clampedLegendBand),
     yMin: -1.35,
-    yMax: 1.35
+    yMax: 1.35,
+    legendY: topBoxY + 2
   };
 
   const botY = curveAndFft || layers.curve ? topFrame.y + topFrame.h + gap : y0;
@@ -156,26 +181,28 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): Lab06Layout {
   const botRightFrame = onlyVane
     ? { x: x0, y: y0, w, h }
     : stackThree
-    ? { x: x0, y: botY + botH + gap, w, h: Math.max(84, h - topH - botH - gap * 2) }
+    ? { x: x0, y: botY + botH + gap, w, h: Math.max(80, h - topH - botH - gap * 2) }
     : { x: x0 + leftW + gap, y: botY, w: rightW, h: botH };
 
+  const blInner = getPanelFrameInner(botLeftFrame);
   const fftPlot = {
-    x: botLeftFrame.x + 42,
-    y: botLeftFrame.y + 44,
-    w: Math.max(90, botLeftFrame.w - 58),
-    h: Math.max(44, botLeftFrame.h - 98)
+    x: blInner.x + 28,
+    y: blInner.y + 2,
+    w: Math.max(70, blInner.w - 34),
+    h: Math.max(28, blInner.h - 42)
   };
   const sigmaRail = {
-    x: fftPlot.x + 30,
-    y: botLeftFrame.y + botLeftFrame.h - 20,
-    w: Math.max(60, fftPlot.w - 42)
+    x: fftPlot.x + 24,
+    y: botLeftFrame.y + botLeftFrame.h - 15,
+    w: Math.max(50, fftPlot.w - 32)
   };
 
+  const brInner = getPanelFrameInner(botRightFrame);
   const vanePlot = {
-    x: botRightFrame.x + (onlyVane ? 28 : 20),
-    y: botRightFrame.y + (onlyVane ? 50 : 44),
-    w: Math.max(90, botRightFrame.w - (onlyVane ? 56 : 36)),
-    h: Math.max(60, botRightFrame.h - (onlyVane ? 114 : 84)),
+    x: brInner.x + (onlyVane ? 10 : 4),
+    y: brInner.y + 4,
+    w: Math.max(80, brInner.w - (onlyVane ? 20 : 8)),
+    h: Math.max(48, brInner.h - (onlyVane ? 36 : 30)),
     yMin: -0.45,
     yMax: 0.45
   };
@@ -212,7 +239,9 @@ function mapVaneY(p: Lab06Layout["vanePlot"], y: number): number {
 function buildHandles(safe: SafeRect, state: LabRenderState<Lab06Sim>): DragHandle[] {
   const layers = getLayerFlags(state);
   state.sim.activeLayers = layers;
-  const layout = computeLayout(safe, layers);
+  const view = getCompareView(state.params);
+  const topLegendRows = view === "both" && safe.w < 460 ? 2 : 1;
+  const layout = computeLayout(safe, layers, topLegendRows);
   const { topPlot, sigmaRail, vanePlot } = layout;
 
   const out: DragHandle[] = [];
@@ -395,9 +424,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "intro-1-setup",
       kicker: "Problem Setup",
-      title: "Fitting a Sharp Shock With a Coordinate Neural Network",
-      body: "On this graph, `x ∈ [0, 1]` runs along a 1D shock tube and `y(x)` plots a physical profile like pressure. The dashed black curve is truth: flat, jumping sharply at `x = 0.38` (a supersonic shock or thin wall layer), then rippling smoothly (a wake). The 64 gray dots are sample measurements, and a live **coordinate MLP** (a small neural network mapping position `x` to predicted value `ŷ(x)`) learns them via **Adam gradient descent** (iterative weight updates).",
-      callout: "Orange Plain ReLU learns the broad overall slope quickly, yet glides right across the sharp x = 0.38 shock.",
+      title: "Why Neural PDE Surrogates Blur Sharp Pressure Shocks",
+      body: "Fast neural surrogates must predict sharp pressure shocks and wakes without blurring them or overfitting noisy CAD meshes. On this 1D shock-tube profile (`x ∈ [0, 1]`), the dashed black curve is truth: flat, jumping sharply at `x = 0.38`, then rippling smoothly in a wake. A live 24-unit **coordinate MLP** (neural network mapping position `x` to `ŷ(x)`) learns 64 sample dots via **Adam** gradient updates; **`ReLU Test MSE`** measures its squared error against dense clean truth.",
+      callout: "Orange Plain ReLU learns the broad slope quickly, yet blurs straight across the sharp x = 0.38 shock.",
       presetPatch: {
         archView: "relu",
         rffSigma: 5.5,
@@ -408,16 +437,36 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       visibleLayers: ["curve"],
       focusHandles: [],
-      hudIndices: [],
+      hudIndices: [0],
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.44, ny: 0.48 }
     },
     {
       id: "intro-2-spectral-bias",
       kicker: "Frequency Bias",
-      title: "Spectral Bias and the FFT Error Spectrum",
-      body: "Why does a standard ReLU network blur cliffs even after hundreds of epochs? Its **Neural Tangent Kernel (NTK)** governs how weight nudges bend the output curve: each ripple frequency `k` learns at speed `λ_k ~ 1/k²`, so a sharp `k = 10` cliff trains **100× slower** than a broad `k = 1` arch! Below, the **Fast Fourier Transform (FFT)** splits error `|ê_k|` from broad shapes (left, `k = 1`) to fine jumps (right, `k = 16`) on a log scale (`10⁻⁴` to `10⁻¹`).",
-      callout: "Tall orange bars on the right side of the FFT chart prove plain ReLU struggles specifically with steep high-k features.",
+      title: "Reading the FFT Error Spectrum (Why Cliffs Stay Blurry)",
+      body: "Think of gradient descent as sculpting a curve out of smooth waves from broad (`k = 1`) to tiny (`k = 16`). For a plain ReLU network, its **Neural Tangent Kernel (`NTK`)** shrinks error in mode `k` like `exp(−λ_k t)`, where `λ_k ~ 1/k²`: a sharp `k = 10` shock shrinks **100× slower** than a broad `k = 1` slope! Below, the **FFT Error Spectrum** splits the prediction error `ŷ(x) − y_true(x)` by wavenumber `k` on a `log₁₀` scale (`10⁻⁴` tiny to `10⁻¹` large), proving tall orange bars stay stuck on the right.",
+      callout: "Tall orange bars on the right side of the FFT chart prove plain ReLU struggles specifically with steep high-k jumps.",
+      presetPatch: {
+        archView: "relu",
+        rffSigma: 5.5,
+        cadJitter: 0.0,
+        trainEpochs: 240,
+        vaneCamber: 0.12,
+        useGeoConditioning: false
+      },
+      visibleLayers: ["curve", "fft"],
+      focusHandles: [],
+      hudIndices: [0],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
+    },
+    {
+      id: "intro-3-rff-preview",
+      kicker: "Fourier Features",
+      title: "Fixing Blurry Cliffs With Sine/Cosine Inputs (RFF)",
+      body: "**Random Fourier Features (`RFF`)** cure spectral bias by lifting `x` into fixed sine and cosine waves scaled by bandwidth `σ`: `[cos(2πσBx), sin(2πσBx)]`. At moderate `σ = 5.5`, blue RFF flattens the NTK learning speed across wavenumbers so the blue curve snaps onto the `x = 0.38` shock and wake ripples while blue FFT bars drop dramatically.",
+      callout: "Blue RFF resolves both the steep x = 0.38 shock and the wake ripples without changing the MLP optimizer.",
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -428,16 +477,16 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       visibleLayers: ["curve", "fft"],
       focusHandles: [],
-      hudIndices: [0, 1, 2],
+      hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
     },
     {
-      id: "intro-3-rff-ringing",
-      kicker: "Bandwidth Tradeoff",
-      title: "Fourier Features vs the Jitter Ringing Trap",
-      body: "Random Fourier Features (RFF) cure spectral bias by mapping `x` onto sine and cosine waves scaled by bandwidth `σ`: `[cos(2πσBx), sin(2πσBx)]`. At moderate `σ ≈ 5.5`, the blue curve hugs the shock. Real CAD geometries carry slight sample jitter `δ` (gray dots): push `σ` too high and the curve wiggles wildly between dots (**neural overfitting / Runge-Gibbs ringing**, never real pressure ripples!), spiking **Sobolev slope error `||∇e||`** (derivative mismatch `|dŷ/dx − dy/dx|`).",
-      callout: "Excessive σ fits noise between gray sample dots, causing clean test error and derivative error ||∇e|| to spike.",
+      id: "intro-4-roadmap",
+      kicker: "Lab Roadmap",
+      title: "Two Traps Beyond Blurry Shocks: Noise Ringing and Symmetric Shapes",
+      body: "High bandwidth `σ` also carries a hidden trap: when real CAD points include tiny measurement jitter `δ`, cranking `σ = 16` makes the blue curve wiggle wildly between sample dots (**overfitting / Runge-Gibbs ringing**, spiking slope error `||∇e||`). Steps 1–3 master ReLU spectral bias, RFF bandwidth `σ`, and CAD jitter; then Step 4 switches to a **2-vane channel** where identical local coordinates collide unless geometry context breaks symmetry.",
+      callout: "Steps 1–3 explore 1D spectral bias and noise ringing; Step 4 tackles geometric non-uniqueness on a 2-vane channel.",
       presetPatch: {
         archView: "both",
         rffSigma: 16.0,
@@ -450,27 +499,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       focusHandles: [],
       hudIndices: [0, 1, 3],
       autoPlay: false,
-      camera: { scale: 1.06, nx: 0.50, ny: 0.54 }
-    },
-    {
-      id: "intro-4-vane",
-      kicker: "Geometry Conditioning",
-      title: "Why Two Symmetric Blade Faces Confuse Local Inputs",
-      body: "A second failure mode hits even when frequency resolution is perfect. Picture fluid flowing through a channel between two curved turbine vanes. The upper orange face experiences high pressure (positive pressure coefficient Cp > 0, labeled P₊), while the lower blue face experiences low suction (Cp < 0, labeled P₋). If a network only sees local (x, y, sdf) where sdf is shortest distance to the wall, both faces send nearly identical inputs, forcing one wrong compromised prediction until global geometry and surface normals break the tie.",
-      callout: "Without outward surface normals and global shape context, a local MLP averages opposite loads into one bad value.",
-      presetPatch: {
-        archView: "both",
-        rffSigma: 5.5,
-        cadJitter: 0.0,
-        trainEpochs: 240,
-        vaneCamber: 0.16,
-        useGeoConditioning: false
-      },
-      visibleLayers: ["vane"],
-      focusHandles: [],
-      hudIndices: [4],
-      autoPlay: false,
-      camera: { scale: 1.14, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
     }
   ],
   defaultParams: {
@@ -580,8 +609,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "ntk-spectral-bias",
       title: "Plain ReLU Spectral Bias on Shocks",
-      body: "In our intro, we set up a 1D physical profile on x ∈ [0, 1] with a sudden cliff at x = 0.38 followed by small wake ripples. Spectral bias means gradient descent learns smooth low-frequency shapes quickly while high-frequency jumps lag far behind, because a ReLU network's Neural Tangent Kernel eigenvalues decay rapidly with wavenumber k (λ_k ~ k⁻²). Train past 280 Adam Epochs (full passes over all 64 sample points) and inspect whether Plain ReLU ever sharpens the orange cliff.",
-      tryPrompt: "Raise Adam Epochs from 60 to 300+ to check whether plain ReLU ever sharpens the x=0.38 shock.",
+      body: "Test this hypothesis: can more training time alone cure Plain ReLU spectral bias on the `x = 0.38` shock? Because a ReLU network's **Neural Tangent Kernel (`NTK`)** eigenvalues decay as `λ_k ~ k⁻²` (`e^{-λ_k t}` error decay), `k = 10` features converge roughly `100×` slower than `k = 1`. Drag the purple `probeX` line to inspect live `(x, y_true, ŷ)` values right at the cliff, and push **Adam Epochs** past `280` to see whether orange ReLU ever snaps sharp.",
+      tryPrompt: "Raise Adam Epochs from 60 to 280+ and inspect live (x, y_true, ReLU) at x = 0.38.",
       presetPatch: {
         archView: "relu",
         rffSigma: 5.5,
@@ -594,7 +623,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       visibleLayers: ["curve"],
       canvasStage: "spectral-curve",
       focusHandles: ["probeX"],
-      hudIndices: [0, 2, 3],
+      hudIndices: [0],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
@@ -608,7 +637,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Plain ReLU MLPs suffer NTK spectral bias, smoothing steep shocks even after hundreds of training epochs.",
       whyExplanation:
-        "Training past 280 epochs still left the orange ReLU curve gliding smoothly across the steep shock instead of sharpening it. Because a ReLU network's Neural Tangent Kernel eigenvalues decay rapidly with frequency (λ_k ~ k⁻²), gradient descent fits broad trends quickly and stalls on sharp physical discontinuities.",
+        "We trained a Plain ReLU coordinate MLP from 60 past 280 Adam epochs. Even with extra epochs, orange ReLU stayed smooth across `x = 0.38` because its NTK eigenvalues decay as `k⁻²`, starving high-wavenumber shock modes.",
       camera: { scale: 1.12, nx: 0.45, ny: 0.48 },
       formalization: {
         label: "Formalize: NTK Eigenvalue Decay",
@@ -620,8 +649,31 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "random-fourier-features",
       title: "Random Fourier Features & Bandwidth σ",
-      body: "Step 1 showed that raw position x stalls a ReLU MLP on steep discontinuities. Random Fourier Features (RFF) fix this by lifting x into sine and cosine waves scaled by bandwidth σ: [cos(2πσBx), sin(2πσBx)], letting gradient descent fit steep modes directly. Below the curve, the FFT Error Spectrum splits squared error by spatial wavenumber from broad curves (k = 1) to fine ripples (k = 16). Drag the σ handle rightward past 4.0 and watch blue high-k error bars plunge.",
-      tryPrompt: "Drag the σ handle along the bottom rail from 1.0 up to 5.5–8.0 and watch high-k FFT bars drop.",
+      bridgePages: [
+        {
+          id: "bridge-2a-rff-lifting",
+          kicker: "Concept Bridge",
+          title: "Lifting Coordinates With Random Fourier Features (RFF)",
+          body: "In Step 1, Plain ReLU stalled on the `x = 0.38` shock even after 280 epochs. **Random Fourier Features (`RFF`)** fix this by mapping `x` through a fixed random frequency matrix **`B`** drawn once and scaled by bandwidth knob **`σ`**: `[cos(2πσBx), sin(2πσBx)]`. Dragging the bottom **`σ` rail** sets the highest ripple frequency the MLP can easily fit; below, the **FFT Error Spectrum** splits `|ê_k|` across `k = 1..16` on a `log₁₀` scale.",
+          callout: "Raise `σ` from `1.0` toward `5.5` and watch the blue `k ≥ 5` FFT bars plunge as RFF snaps onto the shock.",
+          presetPatch: {
+            archView: "both",
+            rffSigma: 1.0,
+            cadJitter: 0.0,
+            trainEpochs: 240,
+            vaneCamber: 0.12,
+            useGeoConditioning: false
+          },
+          visibleLayers: ["curve", "fft"],
+          canvasStage: "rff-fft",
+          focusHandles: ["sigmaScale"],
+          hudIndices: [0, 1, 2],
+          autoPlay: false,
+          camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
+        }
+      ],
+      body: "Drag the **`σ` handle** along the bottom rail from `1.0` past `4.0` (try `5.5–8.0`) and watch blue **`k ≥ 5` FFT bars** plunge below orange ReLU as the blue curve resolves the shock and wake ripples.",
+      tryPrompt: "Drag the σ handle along the bottom rail from 1.0 up to 5.5–8.0 and watch blue k ≥ 5 FFT bars drop.",
       presetPatch: {
         archView: "both",
         rffSigma: 1.0,
@@ -665,7 +717,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Lifting coordinates via Random Fourier Features tunes NTK bandwidth directly through σ to resolve shocks.",
       whyExplanation:
-        "Raising Fourier bandwidth σ broadened the network's kernel spectrum so high-wavenumber error bars dropped and the blue curve snapped onto the shock and wake ripples. This trigonometric input mapping is a foundational building block for neural PDE surrogates and implicit 3D geometry fields.",
+        "We lifted `x` into Random Fourier Features and raised bandwidth `σ` from `1.0` to `4.0+`. Flattening the NTK spectrum across `k ≥ 5` dropped high-wavenumber error bars and snapped the blue curve onto both the shock and wake ripples.",
       camera: { scale: 1.04, nx: 0.50, ny: 0.54 },
       formalization: {
         label: "Formalize: Shift-Invariant Fourier NTK",
@@ -678,7 +730,30 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "jitter-ringing-trap",
       title: "Over-Tuned Bandwidth: High σ + CAD Sample Jitter",
-      body: "Step 2 proved higher Fourier bandwidth σ sharpens shocks, so why not crank σ to the maximum? Real engineering meshes exported from CAD (computer-aided design) carry small sample jitter δ, plotted here as gray training dots shifted slightly off the true curve. With overly high σ, the network wiggles wildly between adjacent dots (a purely neural overfitting / Runge-Gibbs ringing artifact, not real physical ripples): training MSE stays tiny while unseen Test MSE and Sobolev slope error ||∇e|| explode. Push σ ≥ 14 to see ringing firsthand.",
+      bridgePages: [
+        {
+          id: "bridge-3a-cad-sobolev",
+          kicker: "Concept Bridge",
+          title: "CAD Sample Jitter, Train-vs-Test Gap & Sobolev Slope Error",
+          body: "Step 2 showed higher `σ` resolves shocks, so why not crank `σ` to the maximum? Real **CAD** (computer-aided design) meshes carry small measurement/mesh **jitter `δ`**, shifting the 64 gray training dots slightly off the clean curve. **`Train MSE`** measures error on those noisy dots, while **`Test MSE`** measures error on dense clean unseen points along the true curve. When `σ` is too high, wild **Runge-Gibbs ringing** fits noise between dots (`Test MSE > Train MSE`), spiking **`Slope ||∇e||`** (average derivative mismatch `|dŷ/dx − dy/dx|`, vital for heat flux and wall shear stress!).",
+          callout: "Watch the Inspector training curve and `Slope ||∇e||`: overfitting jitter drops Train MSE while Test MSE reverses higher.",
+          presetPatch: {
+            archView: "both",
+            rffSigma: 5.5,
+            cadJitter: 0.06,
+            trainEpochs: 280,
+            vaneCamber: 0.12,
+            useGeoConditioning: false
+          },
+          visibleLayers: ["curve", "fft"],
+          canvasStage: "jitter-ringing",
+          focusHandles: ["sigmaScale"],
+          hudIndices: [1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.06, nx: 0.48, ny: 0.52 }
+        }
+      ],
+      body: "Now test that overfitting trap directly. With **CAD Sample Jitter `δ = 0.06`** active (gray dots shifted off truth), push **`σ` ≥ 14** and watch **Runge-Gibbs ringing** erupt between dots, making clean `Test MSE` climb above `Train MSE` (see Inspector) and spiking **Sobolev `Slope ||∇e||`**.",
       tryPrompt: "Push σ ≥ 14 under CAD Jitter δ ≥ 0.05 to trigger jitter ringing, then inspect the slope error.",
       presetPatch: {
         archView: "both",
@@ -696,6 +771,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
+      showInspectorInGuided: true,
       goal: {
         prompt: "Push σ ≥ 14 with CAD Jitter δ ≥ 0.05 to trigger jitter ringing (Test MSE > Train MSE).",
         check: (sim, params) => {
@@ -727,7 +803,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Over-tuned Fourier bandwidth σ under CAD jitter causes overfitting ringing, inflating derivative error between samples.",
       whyExplanation:
-        "Cranking Fourier bandwidth too high on noisy CAD coordinates let the network memorize point-to-point jitter, sending clean test error and spatial derivative error ||∇e|| soaring even when training loss looked tiny. Production PDE surrogates therefore pair moderate bandwidth or spectral mode truncation with Sobolev derivative regularization.",
+        "We tested high RFF bandwidth `σ ≥ 14` on jittered CAD samples (`δ = 0.06`). Fitting noise between adjacent dots drove `Train MSE` down while reversing clean `Test MSE > Train MSE` and spiking Sobolev slope error `||∇e||`, showing why surrogates pair moderate `σ` with derivative regularization.",
       camera: { scale: 1.06, nx: 0.48, ny: 0.52 },
       formalization: {
         label: "Formalize: Sobolev Derivative Regularization",
@@ -742,11 +818,11 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "2-Vane Non-Uniqueness vs Geo Conditioning",
       bridgePages: [
         {
-          id: "bridge-local-to-global",
-          kicker: "Concept Bridge",
-          title: "Beyond Bandwidth: When Identical Inputs Break Any MLP",
-          body: "Steps 1 to 3 focused on 1D frequency resolution: resolving sharp shocks without ringing on noisy CAD points. Step 4 reveals a completely different failure mode called non-uniqueness. Picture two curved turbine vanes forming a channel, where camber κ controls how strongly each blade bends and x_c marks chord position along the blade (0 = nose, 1 = tail). The orange pressure face (P₊, high pressure coefficient Cp > 0) and blue suction face (P₋, low Cp < 0) share identical local (x, y, sdf) inputs where sdf is distance to the wall. No Fourier frequency can separate identical inputs; the network needs surface normals n_Γ and global shape context.",
-          callout: "When two opposite faces feed the same (x, y, sdf) tuple, a local-only MLP is forced to predict one bad compromise for both.",
+          id: "bridge-4a-two-vane-channel",
+          kicker: "Concept Bridge 1 of 2",
+          title: "Meet the 2-Vane Channel: Pressure P₊ vs. Suction P₋",
+          body: "Steps 1 to 3 fixed 1D frequency resolution. Now switch to a 2D fluid channel between two curved turbine blades (controlled by blade bend **camber `κ`** and chord position **`x_c`** from `0` nose to `1` tail). Incoming flow enters left-to-right: the upper orange wall feels positive pressure (**`Cp > 0`**, dimensionless pressure coefficient **`P₊`**), while the lower blue wall feels negative suction (**`Cp < 0`**, **`P₋`**). Local feature **`sdf`** measures only shortest distance to the nearest wall, with no sign telling which face it sits on.",
+          callout: "Orange `P₊` has positive pressure (`Cp > 0`); blue `P₋` has negative suction (`Cp < 0`), yet both sit at equal wall distance `sdf`.",
           presetPatch: {
             archView: "both",
             rffSigma: 5.5,
@@ -756,14 +832,34 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
             useGeoConditioning: false
           },
           visibleLayers: ["vane"],
-          focusHandles: [],
+          focusHandles: ["vaneProbe"],
+          hudIndices: [4],
+          autoPlay: false,
+          camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-4b-normals-uniqueness",
+          kicker: "Concept Bridge 2 of 2",
+          title: "Why Identical (x, y, sdf) Forces Collapse (and Normals n_Γ Fix It)",
+          body: "Why can't even infinite Fourier bandwidth `σ` separate `P₊` from `P₋` here? Because a deterministic function can return only **one** output for a given input tuple! Since opposite points across the symmetric channel feed identical `(x, y, sdf)` values, a local MLP outputs their average for both faces. Supplying **outward surface normals `n_Γ`** (unit arrows perpendicular to each blade wall into the flow, drawn when Geo Conditioning is ON) plus global shape tokens (**GeoTransolver**) restores a unique one-to-one mapping.",
+          callout: "Toggle Global Geo / Normal Cond. ON to draw outward normals `n_Γ` and separate `P₊` from `P₋` across the whole blade chord.",
+          presetPatch: {
+            archView: "both",
+            rffSigma: 5.5,
+            cadJitter: 0.0,
+            trainEpochs: 240,
+            vaneCamber: 0.16,
+            useGeoConditioning: true
+          },
+          visibleLayers: ["vane"],
+          focusHandles: ["vaneProbe"],
           hudIndices: [4],
           autoPlay: false,
           camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Drag the probe chord handle x_c along the curved 2-vane channel and read both live badges: orange P₊ wants positive pressure Cp, while blue P₋ wants negative suction Cp. With Global Geo / Normal Conditioning turned OFF, the local-only MLP outputs the exact same compromised number for both faces. Toggle it ON to supply outward surface normal vectors n_Γ and global geometry context so both pressure profiles snap cleanly to their true curves.",
-      tryPrompt: "Drag x_c along the 2-vane channel and toggle Global Geo / Normal Conditioning on.",
+      body: "Drag **`x_c`** along the blade chord (`0` nose to `1` tail) to test whether identical-input collapse happens at one spot or everywhere along the blades (`P₊` vs `P₋` pills). Then toggle **Global Geo / Normal Cond.** ON to inject outward surface normals **`n_Γ`** and global geometry context, dropping `2-Vane Cp Err` below `0.05`.",
+      tryPrompt: "Drag x_c along the 2-vane channel and toggle Global Geo / Normal Cond. on.",
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -781,7 +877,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Enable Global Geo / Normal Conditioning to break symmetry and drop 2-Vane Cp error below 0.05.",
+        prompt: "Enable Global Geo / Normal Cond. to break symmetry and drop 2-Vane Cp Err below 0.05.",
         check: (sim, params) =>
           Boolean(params.useGeoConditioning) && ensureResult(sim, params).vane.geoMlpError < 0.05,
         progressText: (sim, params) => {
@@ -792,7 +888,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       takeaway: "Identical local (x, y, sdf) inputs collapse pressure and suction faces unless global geometry or normals break symmetry.",
       whyExplanation:
-        "Turning on global geometry and normal conditioning gave the network the directional context needed to distinguish the upper pressure face from the lower suction face, slashing pressure error immediately. Even infinite Fourier bandwidth cannot fix an ill-posed mapping where two distinct physical states share identical local inputs.",
+        "We evaluated a local `(x, y, sdf)` MLP vs. geometry-conditioned prediction along the 2-vane channel. Turning on outward surface normals `n_Γ` and global camber context broke the input collision between upper pressure `P₊` and lower suction `P₋`, slashing `2-Vane Cp Err` below `0.05`.",
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Geometry-Conditioned Neural Operators",
@@ -1005,12 +1101,12 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         tone: ringing ? "red" : res.rff.testMse < res.relu.testMse ? "green" : "blue"
       },
       {
-        label: "High-k MSE (≥5)",
+        label: "High-k MSE",
         value: `${res.rff.highKMse.toExponential(1)} vs ${res.relu.highKMse.toExponential(1)}`,
         tone: res.rff.highKMse < res.relu.highKMse ? "green" : "amber"
       },
       {
-        label: "Sobolev ||∇e||",
+        label: "Slope ||∇e||",
         value: res.rff.sobolevGradErr.toFixed(2),
         tone: ringing ? "red" : "purple"
       },
@@ -1023,7 +1119,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
   },
   getHandles: buildHandles,
   onDrag(handleId, ctx: PointerCtx, sim) {
-    const layout = computeLayout(ctx.safe, sim.activeLayers);
+    const view = getCompareView(ctx.params);
+    const topLegendRows = view === "both" && ctx.safe.w < 460 ? 2 : 1;
+    const layout = computeLayout(ctx.safe, sim.activeLayers, topLegendRows);
     if (handleId === "probeX") {
       sim.probeX = clamp((ctx.x - layout.topPlot.x) / layout.topPlot.w, 0.04, 0.96);
     } else if (handleId === "sigmaScale") {
@@ -1041,7 +1139,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     const useGeo = Boolean(state.params.useGeoConditioning ?? false);
     const layers = getLayerFlags(state);
     state.sim.activeLayers = layers;
-    const layout = computeLayout(safe, layers);
+    const topLegendRows = view === "both" && safe.w < 460 ? 2 : 1;
+    const layout = computeLayout(safe, layers, topLegendRows);
 
     // 1. Top / Full Panel: 1D Shock + Wake Fitting
     if (layers.curve) {
@@ -1052,16 +1151,20 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         layout.topFrame.w,
         layout.topFrame.h,
         view === "relu"
-          ? "Plain ReLU Coordinate MLP: Boundary-Layer Shock & Wake (N=64 Adam)"
+          ? "Plain ReLU MLP: Shock & Wake (N=64 Adam)"
+          : safe.w < 460
+          ? "24-Unit MLP: ReLU vs Fourier RFF"
           : "Live 24-Unit Coordinate MLP: Boundary-Layer Shock & Wake Fitting (N=64 Adam)",
         view === "relu"
-          ? `Epochs=${Math.round(Number(state.params.trainEpochs ?? 240))} · ReLU Test MSE=${res.relu.testMse.toExponential(1)}`
-          : `σ=${state.sim.rffSigma.toFixed(1)} · δ_jitter=${cadJitter.toFixed(2)} · RFF/ReLU=${(res.rff.testMse / Math.max(1e-7, res.relu.testMse)).toFixed(2)}×`,
+          ? `Epochs=${Math.round(Number(state.params.trainEpochs ?? 240))} · ReLU MSE=${res.relu.testMse.toExponential(1)}`
+          : `σ=${state.sim.rffSigma.toFixed(1)} · δ=${cadJitter.toFixed(2)} · RFF/ReLU=${(res.rff.testMse / Math.max(1e-7, res.relu.testMse)).toFixed(2)}×`,
         PALETTE.blue
       );
 
       const tp = layout.topPlot;
-      drawRoundedBox(ctx, tp.x, tp.y, tp.w, tp.h, 8, {
+      const outerTopY = tp.legendY - 2;
+      const outerTopH = tp.y + tp.h - outerTopY;
+      drawRoundedBox(ctx, tp.x, outerTopY, tp.w, outerTopH, 8, {
         fill: "#f8fafc",
         stroke: PALETTE.line
       });
@@ -1072,12 +1175,12 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       for (const yTick of [-1, 0, 1]) {
-        ctx.fillText(yTick.toFixed(0), tp.x - 6, mapTopY(tp, yTick));
+        ctx.fillText(yTick.toFixed(0), tp.x - 5, mapTopY(tp, yTick));
       }
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       for (const xTick of [0, 0.25, 0.5, 0.75, 1.0]) {
-        ctx.fillText(xTick.toFixed(2), mapTopX(tp, xTick), tp.y + tp.h + 4);
+        ctx.fillText(xTick.toFixed(2), mapTopX(tp, xTick), tp.y + tp.h + 3);
       }
 
       ctx.beginPath();
@@ -1100,8 +1203,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         ctx.strokeStyle = "rgba(235, 104, 52, 0.28)";
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
-        ctx.moveTo(shockX, tp.y + 24);
-        ctx.lineTo(shockX, tp.y + tp.h - 14);
+        ctx.moveTo(shockX, tp.y + 8);
+        ctx.lineTo(shockX, tp.y + tp.h - 10);
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -1155,55 +1258,63 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       ctx.stroke();
       ctx.restore();
 
-      // Legend pills spaced cleanly inside topPlot
-      const lx = tp.x + tp.w - 8;
-      if (tp.w < 320) {
-        drawPillLabel(ctx, "── Exact", lx, tp.y + 11, {
-          color: PALETTE.ink,
-          align: "right"
-        });
-        if (view === "relu" || view === "both") {
-          drawPillLabel(ctx, "── ReLU", lx, tp.y + 30, {
-            color: PALETTE.orange,
-            border: PALETTE.orange + "66",
-            align: "right"
-          });
-        }
-        if (view !== "relu") {
-          drawPillLabel(ctx, `── RFF σ=${state.sim.rffSigma.toFixed(1)}`, lx, tp.y + (view === "both" ? 49 : 30), {
-            color: PALETTE.blue,
-            border: PALETTE.blue + "66",
-            align: "right"
-          });
-        }
-      } else if (view === "relu") {
-        drawPillLabel(ctx, "── Exact Shock+Wake", lx - 96, tp.y + 13, {
-          color: PALETTE.ink,
-          align: "right"
-        });
-        drawPillLabel(ctx, "── Plain ReLU", lx, tp.y + 13, {
+      // Live (x, y_true, y_hat) readout next to probeX
+      if (isHandleFocused(state, "probeX")) {
+        const sampleDense = (xs: number[], ys: number[], qx: number) => {
+          const idx = clamp(Math.round(qx * (xs.length - 1)), 0, xs.length - 1);
+          return ys[idx];
+        };
+        const yTrueP = targetShockFunction(state.sim.probeX);
+        const yReluP = sampleDense(res.relu.xDense, res.relu.yPredDense, state.sim.probeX);
+        const yRffP = sampleDense(res.rff.xDense, res.rff.yPredDense, state.sim.probeX);
+        const probeText =
+          view === "relu"
+            ? `x=${state.sim.probeX.toFixed(2)} y=${yTrueP.toFixed(2)} ŷ=${yReluP.toFixed(2)}`
+            : view === "rff"
+            ? `x=${state.sim.probeX.toFixed(2)} y=${yTrueP.toFixed(2)} ŷ=${yRffP.toFixed(2)}`
+            : tp.w < 300
+            ? `y=${yTrueP.toFixed(2)} ReLU=${yReluP.toFixed(2)} RFF=${yRffP.toFixed(2)}`
+            : `x=${state.sim.probeX.toFixed(2)} · y=${yTrueP.toFixed(2)} · ReLU=${yReluP.toFixed(2)} · RFF=${yRffP.toFixed(2)}`;
+        const placeLeft = probePx > tp.x + tp.w * 0.55;
+        drawPillLabel(
+          ctx,
+          probeText,
+          placeLeft ? probePx - 8 : probePx + 8,
+          tp.y + tp.h - 13,
+          {
+            align: placeLeft ? "right" : "left",
+            color: PALETTE.purple,
+            border: `${PALETTE.purple}66`,
+            font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+            maxWidth: Math.max(96, tp.w - 10),
+            bounds: { x: tp.x, y: tp.y, w: tp.w, h: tp.h }
+          }
+        );
+      }
+
+      // Reserved-band legend pills via drawPillRow (never collide on tp.w < 320)
+      const curvePills: { text: string; color?: string; border?: string }[] = [
+        { text: tp.w < 320 ? "── Exact" : "── Exact Shock+Wake", color: PALETTE.ink }
+      ];
+      if (view === "relu" || view === "both") {
+        curvePills.push({
+          text: tp.w < 320 ? "── ReLU" : "── Plain ReLU",
           color: PALETTE.orange,
-          border: PALETTE.orange + "66",
-          align: "right"
-        });
-      } else {
-        drawPillLabel(ctx, "── Exact Shock", lx - 196, tp.y + 13, {
-          color: PALETTE.ink,
-          align: "right"
-        });
-        if (view === "both") {
-          drawPillLabel(ctx, "── Plain ReLU", lx - 102, tp.y + 13, {
-            color: PALETTE.orange,
-            border: PALETTE.orange + "66",
-            align: "right"
-          });
-        }
-        drawPillLabel(ctx, `── RFF (σ=${state.sim.rffSigma.toFixed(1)})`, lx, tp.y + 13, {
-          color: PALETTE.blue,
-          border: PALETTE.blue + "66",
-          align: "right"
+          border: PALETTE.orange + "66"
         });
       }
+      if (view !== "relu") {
+        curvePills.push({
+          text: `── RFF σ=${state.sim.rffSigma.toFixed(1)}`,
+          color: PALETTE.blue,
+          border: PALETTE.blue + "66"
+        });
+      }
+      drawPillRow(ctx, curvePills, tp.x + 4, tp.legendY, Math.max(60, tp.w - 8), {
+        align: "right",
+        rowH: 18,
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+      });
     }
 
     // 2. FFT Wavenumber Error Spectrum + Sigma Rail
@@ -1220,7 +1331,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         "FFT Error Spectrum |ê_k| (k = 1..16)",
         ringing
           ? `Jitter Ringing! ||∇e||=${res.rff.sobolevGradErr.toFixed(1)}`
-          : "NTK Spectral Bias (Orange) vs RFF Bandwidth (Blue)",
+          : "ReLU (Orange) vs RFF (Blue)",
         ringing ? PALETTE.red : PALETTE.orange
       );
       const fp = layout.fftPlot;
@@ -1231,7 +1342,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
 
       const nBars = 16;
       const gW = fp.w / nBars;
-      const bW = Math.max(3, gW * 0.34);
+      const bW = Math.max(2.5, gW * 0.34);
       const logBot = -4.2;
       const logTop = -0.3;
       const barH = (v: number) => {
@@ -1246,20 +1357,20 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         ctx.fillStyle = PALETTE.orange;
         ctx.fillRect(gx, fp.y + fp.h - hRelu, bW, hRelu);
         ctx.fillStyle = PALETTE.blue;
-        ctx.fillRect(gx + bW + 1.5, fp.y + fp.h - hRff, bW, hRff);
+        ctx.fillRect(gx + bW + 1.2, fp.y + fp.h - hRff, bW, hRff);
       }
 
       ctx.save();
-      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.mute;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText("10⁻¹", fp.x - 4, fp.y + 10);
-      ctx.fillText("10⁻⁴", fp.x - 4, fp.y + fp.h - 4);
+      ctx.fillText("10⁻¹", fp.x - 3, fp.y + 8);
+      ctx.fillText("10⁻⁴", fp.x - 3, fp.y + fp.h - 3);
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       for (const kt of [1, 4, 8, 12, 16]) {
-        ctx.fillText(`k=${kt}`, fp.x + (kt - 0.5) * gW, fp.y + fp.h + 4);
+        ctx.fillText(`k=${kt}`, fp.x + (kt - 0.5) * gW, fp.y + fp.h + 3);
       }
 
       // Sigma interactive rail
@@ -1289,7 +1400,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         layout.botRightFrame.w,
         layout.botRightFrame.h,
         isFullVane
-          ? "2-Vane Channel Non-Uniqueness: Identical (x, y, sdf) vs Global Geometry Conditioning"
+          ? "2-Vane Channel Non-Uniqueness: Identical (x, y, sdf) vs Geo Conditioning"
           : "2-Vane Non-Uniqueness: Local vs Geo",
         useGeo ? "Geo + Normal Cond. ON" : "Local (x, y, sdf) Collapse",
         useGeo ? PALETTE.green : PALETTE.red
@@ -1304,6 +1415,24 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       ctx.beginPath();
       ctx.rect(vp.x, vp.y, vp.w, vp.h);
       ctx.clip();
+
+      // Incoming flow arrows (left -> right through channel)
+      for (const fy of [-0.05, 0.0, 0.05]) {
+        const ax0 = vp.x + 8;
+        const ax1 = vp.x + Math.min(34, vp.w * 0.11);
+        const ay = mapVaneY(vp, fy);
+        drawArrow(ctx, ax0, ay, ax1, ay, {
+          color: "rgba(42, 120, 214, 0.45)",
+          lineWidth: 1.4,
+          headLen: 4.5
+        });
+      }
+      if (vp.w > 220) {
+        ctx.font = '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.blue;
+        ctx.textAlign = "left";
+        ctx.fillText("Flow →", vp.x + 8, mapVaneY(vp, 0.095));
+      }
 
       const drawAirfoil = (
         upper: { x: number; y: number }[],
@@ -1353,6 +1482,62 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Outward surface normal vectors n_Γ when Geo Conditioning is ON
+      if (useGeo) {
+        const idxN = clamp(Math.round(vane.probeX * (vane.upperVaneLower.length - 1)), 1, vane.upperVaneLower.length - 2);
+        const uPrev = vane.upperVaneLower[idxN - 1];
+        const uNext = vane.upperVaneLower[idxN + 1];
+        const utx = (uNext.x - uPrev.x) * vp.w;
+        const uty = -(uNext.y - uPrev.y) * (vp.h / (vp.yMax - vp.yMin));
+        const uLen = Math.max(1e-6, Math.hypot(utx, uty));
+        // Outward normal from upper vane lower wall points downward into channel
+        let unx = -uty / uLen;
+        let uny = utx / uLen;
+        if (uny < 0) {
+          unx = -unx;
+          uny = -uny;
+        }
+        const upPt = vane.upperVaneLower[idxN];
+        const upPx = { x: mapVaneX(vp, upPt.x), y: mapVaneY(vp, upPt.y) };
+        const nArrowLen = clamp(vp.h * 0.14, 16, 28);
+        drawArrow(ctx, upPx.x, upPx.y, upPx.x + unx * nArrowLen, upPx.y + uny * nArrowLen, {
+          color: PALETTE.green,
+          lineWidth: 2.0,
+          headLen: 5.5
+        });
+
+        const lPrev = vane.lowerVaneUpper[idxN - 1];
+        const lNext = vane.lowerVaneUpper[idxN + 1];
+        const ltx = (lNext.x - lPrev.x) * vp.w;
+        const lty = -(lNext.y - lPrev.y) * (vp.h / (vp.yMax - vp.yMin));
+        const lLen = Math.max(1e-6, Math.hypot(ltx, lty));
+        // Outward normal from lower vane upper wall points upward into channel
+        let lnx = lytSign(lty, ltx).nx;
+        let lny = lytSign(lty, ltx).ny;
+        function lytSign(dy: number, dx: number) {
+          let nx = -dy / lLen;
+          let ny = dx / lLen;
+          if (ny > 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+          return { nx, ny };
+        }
+        const loPt = vane.lowerVaneUpper[idxN];
+        const loPx = { x: mapVaneX(vp, loPt.x), y: mapVaneY(vp, loPt.y) };
+        drawArrow(ctx, loPx.x, loPx.y, loPx.x + lnx * nArrowLen, loPx.y + lny * nArrowLen, {
+          color: PALETTE.green,
+          lineWidth: 2.0,
+          headLen: 5.5
+        });
+
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.green;
+        ctx.textAlign = "left";
+        ctx.fillText("n_Γ", upPx.x + unx * nArrowLen + 4, upPx.y + uny * nArrowLen);
+        ctx.fillText("n_Γ", loPx.x + lnx * nArrowLen + 4, loPx.y + lny * nArrowLen);
+      }
+
       ctx.fillStyle = PALETTE.orange;
       ctx.beginPath();
       ctx.arc(pPlus.x, pPlus.y, 4.8, 0, Math.PI * 2);
@@ -1365,41 +1550,66 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       if (isFullVane) {
         const predP = useGeo ? vane.cpGeoPressurePred : vane.cpMlpLocalOnly;
         const predS = useGeo ? vane.cpGeoSuctionPred : vane.cpMlpLocalOnly;
-        const labelX = clamp(pPlus.x + 14, vp.x + 12, vp.x + vp.w - 190);
+        const pillBounds = { x: vp.x, y: vp.y, w: vp.w, h: vp.h };
+        const placeLeft = pPlus.x > vp.x + vp.w * 0.56;
+        const labelX = placeLeft ? pPlus.x - 12 : pPlus.x + 12;
+        const align: CanvasTextAlign = placeLeft ? "right" : "left";
         drawPillLabel(
           ctx,
-          `P₊ Pressure: True +${vane.cpPressureTrue.toFixed(2)} · Pred ${predP >= 0 ? "+" : ""}${predP.toFixed(2)}`,
+          vp.w < 340
+            ? `P₊ +${vane.cpPressureTrue.toFixed(2)} · ŷ=${predP >= 0 ? "+" : ""}${predP.toFixed(2)}`
+            : `P₊ Pressure: True +${vane.cpPressureTrue.toFixed(2)} · Pred ${predP >= 0 ? "+" : ""}${predP.toFixed(2)}`,
           labelX,
-          pPlus.y - 16,
-          { align: "left", color: PALETTE.orange, border: `${PALETTE.orange}66` }
+          Math.max(vp.y + 14, pPlus.y - 16),
+          {
+            align,
+            color: PALETTE.orange,
+            border: `${PALETTE.orange}66`,
+            maxWidth: Math.max(110, vp.w - 12),
+            bounds: pillBounds
+          }
         );
         drawPillLabel(
           ctx,
-          `P₋ Suction: True ${vane.cpSuctionTrue.toFixed(2)} · Pred ${predS >= 0 ? "+" : ""}${predS.toFixed(2)}`,
+          vp.w < 340
+            ? `P₋ ${vane.cpSuctionTrue.toFixed(2)} · ŷ=${predS >= 0 ? "+" : ""}${predS.toFixed(2)}`
+            : `P₋ Suction: True ${vane.cpSuctionTrue.toFixed(2)} · Pred ${predS >= 0 ? "+" : ""}${predS.toFixed(2)}`,
           labelX,
-          pMinus.y + 18,
-          { align: "left", color: PALETTE.blue, border: `${PALETTE.blue}66` }
+          Math.min(vp.y + vp.h - 14, pMinus.y + 18),
+          {
+            align,
+            color: PALETTE.blue,
+            border: `${PALETTE.blue}66`,
+            maxWidth: Math.max(110, vp.w - 12),
+            bounds: pillBounds
+          }
         );
       }
       ctx.restore();
 
       const summaryText = useGeo
-        ? `Geo+Normal Pred: +${vane.cpGeoPressurePred.toFixed(2)} / ${vane.cpGeoSuctionPred.toFixed(2)} (err=${vane.geoMlpError.toFixed(3)})`
+        ? vp.w < 340
+          ? `Geo+Normal: +${vane.cpGeoPressurePred.toFixed(2)}/${vane.cpGeoSuctionPred.toFixed(2)} (err=${vane.geoMlpError.toFixed(2)})`
+          : `Geo+Normal Pred: +${vane.cpGeoPressurePred.toFixed(2)} / ${vane.cpGeoSuctionPred.toFixed(2)} (err=${vane.geoMlpError.toFixed(3)})`
+        : vp.w < 340
+        ? `Local MLP → ${vane.cpMlpLocalOnly.toFixed(2)} BOTH! (err=${vane.localMlpError.toFixed(2)})`
         : `Local MLP(x,y,sdf) → ${vane.cpMlpLocalOnly.toFixed(2)} for BOTH! (err=${vane.localMlpError.toFixed(3)})`;
       drawPillLabel(
         ctx,
         summaryText,
         vp.x + vp.w * 0.5,
-        layout.botRightFrame.y + layout.botRightFrame.h - (isFullVane ? 24 : 16),
+        layout.botRightFrame.y + layout.botRightFrame.h - (isFullVane ? 18 : 13),
         {
           color: useGeo ? PALETTE.green : PALETTE.red,
           border: (useGeo ? PALETTE.green : PALETTE.red) + "66",
-          font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          maxWidth: Math.max(120, layout.botRightFrame.w - 16),
+          bounds: { x: layout.botRightFrame.x, y: layout.botRightFrame.y, w: layout.botRightFrame.w, h: layout.botRightFrame.h }
         }
       );
     }
 
-    // Handles
+    // Handles with bounds clamping
     const handles = buildHandles(safe, state);
     for (const h of handles) {
       const focused = isHandleFocused(state, h.id);
@@ -1411,10 +1621,17 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           : useGeo
           ? PALETTE.green
           : PALETTE.red;
+      const hBounds =
+        h.id === "probeX"
+          ? layout.topPlot
+          : h.id === "sigmaScale"
+          ? layout.botLeftFrame
+          : layout.botRightFrame;
       drawDragHandle(ctx, h, {
         accent: focused ? accent : PALETTE.mute,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        bounds: hBounds
       });
     }
   },

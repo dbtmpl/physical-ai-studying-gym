@@ -1,12 +1,14 @@
 import React from "react";
 import {
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDashedLeader,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -61,41 +63,39 @@ export interface Lab31Sim {
   lastShowSecondary: boolean;
 }
 
-function getPatchGeometry(safe: SafeRect, showSecondary = true) {
-  const pad = 16;
-  const ax = safe.x + pad;
-  const ay = safe.y + pad;
-  const aw = Math.max(240, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
+function formatRegime(r: SignoriniState["regime"]): string {
+  return r === "LIFT_OFF" ? "Lift-Off" : r === "STICK" ? "Stick" : "Slip";
+}
 
-  const twoCol = showSecondary && aw >= 520;
-  const stacked = showSecondary && !twoCol;
-  const topH = stacked ? Math.max(120, Math.round(ah * 0.54)) : ah;
-  const leftW = twoCol ? Math.round(aw * 0.62) : aw;
-  const rightW = twoCol ? aw - leftW - 12 : aw;
-  const rightX = twoCol ? ax + leftW + 12 : ax;
-  const rightY = stacked ? ay + topH + 10 : ay;
-  const rightH = stacked ? Math.max(96, ah - topH - 10) : ah;
+function getPatchGeometry(safe: SafeRect, showSecondary = true) {
+  const layout = computeResponsiveTwoPanels(safe, true, showSecondary, {
+    pad: 14,
+    gap: 10,
+    leftFrac: 0.6,
+    topFrac: 0.52,
+    minSideBySideW: 520
+  });
+  const left = layout.left;
+  const right = layout.right;
+  const stacked = layout.stacked;
+  const twoCol = showSecondary && !stacked;
+
+  const headerReserve = left.h < 148 ? 24 : left.w < 460 ? 34 : 36;
+  const badgeReserve = left.w < 320 ? 64 : 52;
+  const bodyTop = left.y + headerReserve + badgeReserve;
+  const bodyH = Math.max(48, left.y + left.h - bodyTop - 8);
   const patchCenter = {
-    x: ax + leftW * 0.5,
-    y: ay + 36 + (topH - 36) * 0.56
+    x: left.x + left.w * 0.5,
+    y: bodyTop + bodyH * 0.5
   };
-  const halfSize = clamp(Math.min(leftW, topH - 60) * 0.23, 30, 86);
-  const rotRadius = halfSize * 1.62;
+  const halfSize = clamp(Math.min(left.w - 32, bodyH) * 0.24, 20, 82);
+  const rotRadius = halfSize * 1.56;
 
   return {
-    ax,
-    ay,
-    aw,
-    ah,
+    left,
+    right,
     twoCol,
     stacked,
-    topH,
-    leftW,
-    rightX,
-    rightY,
-    rightW,
-    rightH,
     patchCenter,
     halfSize,
     rotRadius
@@ -103,17 +103,17 @@ function getPatchGeometry(safe: SafeRect, showSecondary = true) {
 }
 
 function getContactGeometry(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const ax = safe.x + pad;
   const ay = safe.y + pad;
-  const aw = Math.max(240, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
+  const aw = Math.max(80, safe.w - pad * 2);
+  const ah = Math.max(80, safe.h - pad * 2);
 
-  const groundY = ay + ah * 0.67;
-  const blockW = clamp(aw * 0.2, 86, 132);
-  const blockH = clamp(ah * 0.17, 56, 82);
-  const centerX = ax + aw * 0.48;
-  const forceScale = clamp(Math.min(aw, ah) * 0.00125, 0.45, 0.95);
+  const groundY = ay + ah * (safe.w < 480 ? 0.72 : 0.67);
+  const blockW = clamp(aw * 0.2, 72, 132);
+  const blockH = clamp(ah * 0.16, 46, 82);
+  const centerX = ax + aw * 0.5;
+  const forceScale = clamp(Math.min(aw, ah) * 0.00115, 0.38, 0.92);
 
   return { ax, ay, aw, ah, groundY, blockW, blockH, centerX, forceScale };
 }
@@ -215,9 +215,9 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
             fill: PALETTE.ink,
             fontFamily: "ui-monospace, monospace"
           },
-          "Signorini L-Curve: 0 <= g _|_ lam_n >= 0"
+          "Signorini L-Curve: 0 ≤ g ⊥ λ_n ≥ 0"
         ),
-        // L-shaped complementarity manifold (g = 0 axis and lam_n = 0 axis)
+        // L-shaped complementarity manifold (g = 0 axis and λ_n = 0 axis)
         h("line", {
           x1: ox,
           y1: oy,
@@ -239,12 +239,12 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
         h(
           "text",
           { x: ox - 6, y: oy - 72, textAnchor: "end", fontSize: 9, fill: PALETTE.sub },
-          "lam_n"
+          "λ_n"
         ),
         h(
           "text",
           { x: ox + 204, y: oy + 15, textAnchor: "end", fontSize: 9, fill: PALETTE.sub },
-          "gap g >= 0"
+          "gap g ≥ 0"
         ),
         h("circle", {
           cx: px,
@@ -257,14 +257,14 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
         h(
           "text",
           {
-            x: Math.min(px + 10, W - 92),
+            x: Math.min(px + 10, W - 96),
             y: Math.max(32, py - 6),
             fontSize: 9.5,
             fontWeight: 700,
             fill: regColor,
             fontFamily: "ui-monospace, monospace"
           },
-          `${c.regime} (g*lam_n=0)`
+          `${formatRegime(c.regime)} (g·λ_n=0)`
         )
       ),
       h(
@@ -281,7 +281,7 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
         h(
           "div",
           { style: { display: "flex", justifyContent: "space-between" } },
-          h("span", null, `Friction Cone |lam_t| <= ${mu.toFixed(2)} lam_n`),
+          h("span", null, `Friction Cone |λ_t| ≤ ${mu.toFixed(2)} λ_n`),
           h(
             "b",
             { style: { color: c.regime === "SLIP" ? PALETTE.orange : PALETTE.ink } },
@@ -310,7 +310,7 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
         h(
           "div",
           { style: { display: "flex", justifyContent: "space-between", marginTop: 2 } },
-          h("span", null, "Explicit CFL Ratio dt / dt_cfl"),
+          h("span", null, "Explicit CFL Ratio Δt / Δt_cfl"),
           h(
             "b",
             { style: { color: dtRatio > 1 ? PALETTE.red : PALETTE.green } },
@@ -320,7 +320,7 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
         h(
           "div",
           { style: { display: "flex", justifyContent: "space-between" } },
-          h("span", null, "3-Node Wave Bar ||u||_inf"),
+          h("span", null, "3-Node Wave Bar ‖u‖_∞"),
           h(
             "b",
             {
@@ -336,7 +336,7 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
     );
   }
 
-  // Continuum Hysteresis Loop SVG: continuous ln(lambda_1) vs axial stress
+  // Continuum Hysteresis Loop SVG: continuous ln(λ₁) vs axial stress
   const cState = evalCurrentContinuum(sim, params);
   const W = 276;
   const H = 142;
@@ -401,12 +401,12 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
       h(
         "text",
         { x: 18, y: 14, fontSize: 9.5, fontWeight: 700, fill: PALETTE.ink },
-        "Axial Stress vs ln(lambda_1)"
+        "Axial Stress vs ln(λ₁) True Strain"
       ),
       h(
         "text",
         { x: W - 16, y: yYieldTop - 3, textAnchor: "end", fontSize: 8.5, fill: PALETTE.orange },
-        `+sigma_y (${sigmaY} MPa)`
+        `+σ_y (${sigmaY} MPa)`
       ),
       pathD
         ? h("path", {
@@ -476,7 +476,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
   title: "Deformation, von Mises Yield & Hard Contact",
   shortTitle: "Plasticity & Contact",
   subtitle:
-    "Finite strain invariance E vs linearized strain, J2 radial return F = F_e F_p, Signorini-Coulomb cones, and explicit CFL wave limits.",
+    "Finite strain invariance E vs linearized strain ε_lin, J₂ radial return F = F_e F_p, Signorini-Coulomb cones, and explicit CFL wave limits.",
   tags: ["Physics Theory", "Foundational"],
   previewKind: "deform",
   controlsSummary:
@@ -488,8 +488,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-1-hook",
       kicker: "Continuum Mechanics",
       title: "Separating Rigid Spin, True Stretch, and Permanent Denting",
-      body: "Imagine turning a square rubber eraser 45° on a desk without squeezing it, then bending a steel bracket until it stays dented. On screen is a blue `4×4` deformable block inside its dashed gray rest square alongside live strain readouts. Mechanics solvers must separate rigid spin (zero true stress!) from real stretch, detect permanent yielding, and block colliding surfaces from overlapping.",
-      callout: "Spinning a solid rigidly creates zero real stretch; bending past the material yield limit leaves lasting deformation.",
+      body: "Imagine turning a square rubber eraser 45° on a desk without squeezing it, then bending a steel bracket until it stays dented. On screen is a blue `4×4` deformable block inside its dashed gray rest square (`X` = rest coordinates, `x` = deformed coordinates), mapped by deformation gradient `F = dx/dX` and area ratio `J = det(F)` (`1.0` unchanged, `< 1` compressed, `> 1` expanded). Real solids must tell zero-stress rigid rotation apart from genuine stretch.",
+      callout: "Spinning a solid rigidly keeps J = 1.00 and creates zero real stretch; bending past yield leaves permanent deformation.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 48,
@@ -499,16 +499,35 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       },
       visibleLayers: ["patch"],
       focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.48, ny: 0.52 }
+    },
+    {
+      id: "intro-2-strain-invariance",
+      kicker: "Geometric Strain",
+      title: "Why Finite Strain E Cancels Spin While Linear Strain Fails",
+      body: "How do we measure true stretch geometrically? Green-Lagrange finite strain `E = ½(FᵀF - I)` compares squared edge lengths after deformation against rest lengths (`‖F dX‖² - ‖dX‖²`). Because pure rotation `F = R` preserves every edge length (`RᵀR = I`), `E` stays identically zero at any angle! Linearized strain `ε_lin = ½(F + Fᵀ) - I` drops quadratic turning terms, creating a **numerical approximation artifact** whose Frobenius size `‖ε_lin‖_F` (root sum of squared entries) falsely balloons.",
+      callout: "When the block rotates rigidly, ‖E‖ = 0.000 identically while linearized ‖ε_lin‖ invents phantom compression.",
+      presetPatch: {
+        mode: "continuum",
+        sigmaY: 48,
+        mu: 0.45,
+        dtRatio: 0.6,
+        showGhost: false
+      },
+      visibleLayers: ["patch"],
+      focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.08, nx: 0.48, ny: 0.52 }
     },
     {
-      id: "intro-2-yield-guide",
-      kicker: "Visual Guide",
-      title: "Reading the Deformed Grid, F = F_e F_p, and the Yield Ellipse",
-      body: "On the left, the dashed gray square is the unstressed block, while the solid grid tracks current shape via deformation gradient `F` (a matrix mapping rest edges to deformed edges). Total deformation splits into reversible spring stretch times permanent dent (`F = F_e F_p`). On the right, the purple ellipse is the von Mises yield limit `σ_y`: inside it, `F_e` springs back. Crossing it triggers **J2 radial return** (scaling trial stress back onto the ellipse), locking permanent plastic dent `F_p` (orange fill, purple ghost).",
-      callout: "Staying inside the purple ellipse means reversible elastic stretch; crossing it leaves a permanent plastic dent F_p.",
+      id: "intro-3-plasticity",
+      kicker: "Elastoplasticity",
+      title: "Reversible Spring Stretch vs Permanent Plastic Dent (F = F_e F_p)",
+      body: "When a bracket is bent hard, total deformation splits into reversible elastic stretch `F_e` (governed by Neo-Hookean strain energy `Ψ(F_e)`) times permanent plastic dent `F_p` (`F = F_e F_p`). On the right panel, principal stresses `(σ₁, σ₂)` measure tension or compression along the block's two perpendicular stretch axes. Pure pressure squeezing steel equally along both axes (`σ₁ = σ₂`) stretches the ellipse along its 45° diagonal, while shear distortion pushes outward across the purple **von Mises yield ellipse** (`σ₁² - σ₁σ₂ + σ₂² = σ_y²`).",
+      callout: "Inside the purple ellipse, elasticity F_e springs back; crossing its boundary locks permanent dent F_p.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 38,
@@ -518,16 +537,35 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       },
       visibleLayers: ["patch", "yieldEllipse"],
       focusHandles: [],
-      hudIndices: [2, 3],
+      hudIndices: [3, 4],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.65, ny: 0.48 }
+      camera: { scale: 1.06, nx: 0.56, ny: 0.5 }
     },
     {
-      id: "intro-3-contact-cone",
+      id: "intro-4-radial-return",
+      kicker: "Return Mapping",
+      title: "Deviatoric Distortion, J₂ Radial Return, and Volume-Preserving Slip",
+      body: "Deep ocean water squeezes steel uniformly without bending it because plastic flow reacts only to **deviatoric stress** `s` (stress minus uniform pressure). Its intensity is tracked by the second deviatoric invariant `J₂ = ½ s:s` (`σ_vM = √(3 J₂)`). If a tentative elastic **trial stress** overshoots `σ_y`, **J₂ radial return** scales `s` straight back onto the yield ellipse and shifts `F_p` while enforcing `det(F_p) = 1` (plastic crystal slip preserves volume). Open the **Inspector** anytime to watch true strain `ln(λ₁)` and click **Unload (F = R)** to remove elastic stretch while keeping rotation and permanent dent.",
+      callout: "J₂ radial return pulls trial stress back onto the ellipse while keeping plastic slip volume-preserving (det F_p = 1).",
+      presetPatch: {
+        mode: "continuum",
+        sigmaY: 35,
+        mu: 0.45,
+        dtRatio: 0.65,
+        showGhost: true
+      },
+      visibleLayers: ["patch", "yieldEllipse"],
+      focusHandles: [],
+      hudIndices: [3, 4, 2],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.54, ny: 0.5 }
+    },
+    {
+      id: "intro-5-contact-cone",
       kicker: "Surface Interfaces",
       title: "Hard Contact: Non-Penetration and the Coulomb Friction Cone",
-      body: "Switch to the steel block resting on a rigid floor. Two laws govern solid contact: **Signorini complementarity** enforces non-penetration (`g ≥ 0`), no adhesive glue (`λ_n ≥ 0`), and `g · λ_n = 0` (force acts only when gap is closed). **Coulomb friction** caps sideways grip `|λ_t| ≤ μ · λ_n`. The shaded triangle beneath the block draws that friction cone: green reaction arrows inside stay stuck, while orange arrows pinned to the cone wall break free and slip.",
-      callout: "Green arrows inside the shaded wedge stay locked in static grip; orange arrows touching the cone wall break free and slide.",
+      body: "Switch to the steel block resting on a rigid floor. Two laws govern solid interfaces: **Signorini complementarity** enforces non-negative clearance gap (`g ≥ 0`), non-adhesive upward normal push (`λ_n ≥ 0`), and `g · λ_n = 0` (the L-curve in the Inspector: push acts only when `g = 0`). **Coulomb friction** caps sideways grip `|λ_t| ≤ μ · λ_n` (with friction `μ` near `0.1` on ice, `0.4` on steel, `0.9` on rubber). The shaded wedge below the floor maps the **floor reaction cone** with the reaction arrow pointing upward from the floor onto the block: green stays stuck, orange hits the cone wall and slips.",
+      callout: "Green upward reaction arrows inside the shaded cone stay stuck; orange arrows pinned to the cone wall break free and slip.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -542,11 +580,11 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       camera: { scale: 1.14, nx: 0.48, ny: 0.56 }
     },
     {
-      id: "intro-4-cfl-speed",
+      id: "intro-6-cfl-speed",
       kicker: "Wave Speed & Time",
       title: "Acoustic Wave Speed and the Explicit CFL Ceiling",
-      body: "Hammering real steel launches an actual sound wave at `c_wave = √(E/ρ)` (~5,170 m/s). Explicit time steppers update nodes using only immediate neighbors, so the **CFL limit** forbids stepping past one element per wave transit (`Δt_cfl = Δx / c_wave`). Stepping above `1.0x` causes a **purely numerical blowup** (the real steel bar stays intact!). Implicit **LCP** (Linear Complementarity Problem) solvers solve coupled contact equations together to step safely larger.",
-      callout: "Keep dt / dt_cfl below 1.00x in explicit solvers, or switch to implicit Newton/LCP equations to step safely farther.",
+      body: "Hammering real steel launches a sound wave at `c_wave = √(E/ρ)` (`√(210 GPa / 7850 kg/m³) ≈ 5,170 m/s`), taking just `0.97 μs` to cross a `5 mm` element. Explicit central-difference steppers (`u_{n+1} = 2u_n - u_{n-1} + Δt² a_n`) update each node from immediate neighbors, so the **CFL limit** forbids `Δt > Δx / c_wave`. Exceeding `1.00x` triggers a **purely numerical blowup** (as in explicit `OpenRadioss` if unguarded), whereas implicit **LCP** (Linear Complementarity Problem) solvers like `MJWarp` couple all contacts together to step safely larger.",
+      callout: "Keep Δt / Δt_cfl below 1.00x in explicit central difference, or use implicit LCP solves to step safely farther.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -581,7 +619,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       kind: "slider",
       key: "sigmaY",
-      label: "von Mises Yield sigma_y",
+      label: "von Mises Yield σ_y",
       min: 15,
       max: 120,
       step: 5,
@@ -591,7 +629,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       kind: "slider",
       key: "mu",
-      label: "Friction Coeff mu",
+      label: "Friction Coeff μ",
       min: 0.05,
       max: 0.9,
       step: 0.05,
@@ -600,7 +638,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       kind: "slider",
       key: "dtRatio",
-      label: "Explicit Step dt / dt_cfl",
+      label: "Explicit Step Δt / Δt_cfl",
       min: 0.2,
       max: 1.6,
       step: 0.05,
@@ -619,26 +657,26 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
   presets: [
     {
       id: "pure-rotation",
-      label: "Pure Rotation (45 deg)",
-      description: "||E|| = 0.000 exactly while linearized ||eps_lin|| falsely explodes.",
+      label: "Pure Rotation (45°)",
+      description: "‖E‖ = 0.000 exactly while linearized ‖ε_lin‖ falsely explodes.",
       params: { mode: "continuum", sigmaY: 48, dtRatio: 0.6 }
     },
     {
       id: "plastic-dent",
       label: "Plastic Yield Dent",
-      description: "Large shear + stretch exceeding sigma_y leaves permanent F_p.",
+      description: "Large shear + stretch exceeding σ_y leaves permanent F_p.",
       params: { mode: "continuum", sigmaY: 35, dtRatio: 0.65, showGhost: true }
     },
     {
       id: "contact-slip",
-      label: "Signorini Stick -> Slip",
-      description: "Push laterally outside the Coulomb cone |lam_t| <= mu * lam_n.",
+      label: "Signorini Stick → Slip",
+      description: "Push laterally outside the Coulomb cone |λ_t| ≤ μ · λ_n.",
       params: { mode: "contact", mu: 0.4, dtRatio: 0.7 }
     },
     {
       id: "cfl-blowup",
       label: "CFL Limit Exceeded",
-      description: "Explicit step dt > dx / c_wave triggers high-frequency instability.",
+      description: "Explicit step Δt > Δx / c_wave triggers high-frequency instability.",
       params: { mode: "contact", mu: 0.45, dtRatio: 1.35 }
     }
   ],
@@ -755,10 +793,10 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       const regTone =
         s.regime === "LIFT_OFF" ? "blue" : s.regime === "STICK" ? "green" : "orange";
       return [
-        { label: "Regime", value: s.regime, tone: regTone },
+        { label: "Regime", value: formatRegime(s.regime), tone: regTone },
         { label: "Gap g", value: (s.gap * 1000).toFixed(1), unit: "mm", tone: "blue" },
-        { label: "Normal lam_n", value: s.lambdaN.toFixed(1), unit: "N", tone: "ink" },
-        { label: "g * lam_n", value: s.complementarity.toFixed(3), tone: "green" },
+        { label: "Normal λ_n", value: s.lambdaN.toFixed(1), unit: "N", tone: "ink" },
+        { label: "g · λ_n", value: s.complementarity.toFixed(3), tone: "green" },
         {
           label: "CFL Ratio",
           value: `${Number(params.dtRatio ?? 0.65).toFixed(2)}x`,
@@ -770,12 +808,12 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     const c = evalCurrentContinuum(sim, params);
     return [
       {
-        label: "||E|| Green-Lagrange",
+        label: "‖E‖ Strain",
         value: c.normE.toFixed(3),
         tone: c.normE < 1e-4 ? "green" : "blue"
       },
       {
-        label: "||eps_lin|| Linear",
+        label: "‖ε_lin‖ Linear",
         value: c.normEpsLin.toFixed(3),
         tone: c.normEpsLin > 0.08 && c.normE < 1e-4 ? "red" : "ink"
       },
@@ -787,7 +825,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         tone: c.yielded ? "orange" : "ink"
       },
       {
-        label: "Plastic ||E_p||",
+        label: "Plastic ‖E_p‖",
         value: c.plasticStrainEq.toFixed(3),
         tone: c.plasticStrainEq > 0.005 ? "orange" : "green"
       }
@@ -798,8 +836,11 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     if (mode === "contact") {
       const g = getContactGeometry(safe);
       const s = evalCurrentContact(state.sim, state.params);
-      const liftPx = Math.min(48, s.gap * 170);
-      const blockCy = g.groundY - g.blockH * 0.5 - liftPx;
+      const showCfl = hasLayer(state, "cfl");
+      const groundY =
+        showCfl && g.aw < 500 ? g.ay + g.ah * 0.78 : g.groundY;
+      const liftPx = Math.min(44, s.gap * 160);
+      const blockCy = groundY - g.blockH * 0.5 - liftPx;
       const tipX = clamp(
         g.centerX + state.sim.appliedFx * g.forceScale,
         g.ax + 24,
@@ -808,7 +849,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       const tipY = clamp(
         blockCy - state.sim.appliedFy * g.forceScale,
         g.ay + 42,
-        g.groundY - 12
+        groundY - 12
       );
       return [
         {
@@ -818,7 +859,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           radius: 9,
           label: `F=(${state.sim.appliedFx.toFixed(0)}, ${state.sim.appliedFy.toFixed(0)}) N`
         }
-      ];
+      ].filter((hd) => isHandleFocused(state, hd.id));
     }
 
     const showSecondary = hasLayer(state, "yieldEllipse") || hasLayer(state, "cfl");
@@ -831,23 +872,23 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       angleRad: state.sim.angleRad
     });
     const [dx, dy] = mat2Vec(F, g.halfSize, -g.halfSize);
-    const cornerX = clamp(g.patchCenter.x + dx, g.ax + 20, g.ax + g.leftW - 20);
-    const cornerY = clamp(g.patchCenter.y + dy, g.ay + 44, g.ay + g.ah - 20);
+    const cornerX = clamp(g.patchCenter.x + dx, g.left.x + 20, g.left.x + g.left.w - 20);
+    const cornerY = clamp(g.patchCenter.y + dy, g.left.y + 42, g.left.y + g.left.h - 18);
 
     const rotX = clamp(
       g.patchCenter.x + Math.cos(state.sim.angleRad - Math.PI * 0.5) * g.rotRadius,
-      g.ax + 20,
-      g.ax + g.leftW - 20
+      g.left.x + 20,
+      g.left.x + g.left.w - 20
     );
     const rotY = clamp(
       g.patchCenter.y + Math.sin(state.sim.angleRad - Math.PI * 0.5) * g.rotRadius,
-      g.ay + 44,
-      g.ay + g.ah - 20
+      g.left.y + 42,
+      g.left.y + g.left.h - 18
     );
 
     const allHandles: DragHandle[] = [
       { id: "deform", x: cornerX, y: cornerY, radius: 8.5, label: "Drag Corner (F)" },
-      { id: "rotate", x: rotX, y: rotY, radius: 8.5, label: "Rotate theta" }
+      { id: "rotate", x: rotX, y: rotY, radius: 8.5, label: "Rotate θ" }
     ];
     return allHandles.filter((hd) => isHandleFocused(state, hd.id));
   },
@@ -856,8 +897,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     if (mode === "contact" && handleId === "force_tip") {
       const g = getContactGeometry(ctx.safe);
       const s = evalCurrentContact(sim, ctx.params);
-      const liftPx = Math.min(48, s.gap * 170);
-      const blockCy = g.groundY - g.blockH * 0.5 - liftPx;
+      const groundY = g.aw < 500 ? g.ay + g.ah * 0.78 : g.groundY;
+      const liftPx = Math.min(44, s.gap * 160);
+      const blockCy = groundY - g.blockH * 0.5 - liftPx;
       sim.appliedFx = clamp((ctx.x - g.centerX) / g.forceScale, -160, 160);
       sim.appliedFy = clamp((blockCy - ctx.y) / g.forceScale, -110, 165);
       return;
@@ -919,7 +961,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         g.aw,
         g.ah,
         "Signorini-Coulomb Contact & Friction Cone",
-        `mu = ${mu.toFixed(2)} · W = ${state.sim.weightN.toFixed(0)} N`,
+        `μ = ${mu.toFixed(2)} · W = ${state.sim.weightN.toFixed(0)} N`,
         PALETTE.orange
       );
 
@@ -928,12 +970,14 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       ctx.rect(inner.x, inner.y, inner.w, inner.h);
       ctx.clip();
 
+      const groundY = showCfl && g.aw < 500 ? g.ay + g.ah * 0.78 : g.groundY;
+
       // Rigid steel plane + sliding tick marks
       ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(inner.x, g.groundY, inner.w, inner.y + inner.h - g.groundY);
+      ctx.fillRect(inner.x, groundY, inner.w, inner.y + inner.h - groundY);
       ctx.beginPath();
-      ctx.moveTo(inner.x, g.groundY);
-      ctx.lineTo(inner.x + inner.w, g.groundY);
+      ctx.moveTo(inner.x, groundY);
+      ctx.lineTo(inner.x + inner.w, groundY);
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 2.2;
       ctx.stroke();
@@ -943,25 +987,26 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       const offset = ((state.sim.slipOffset % 24) + 24) % 24;
       for (let hx = inner.x - 24 + offset; hx < inner.x + inner.w + 24; hx += 24) {
         ctx.beginPath();
-        ctx.moveTo(hx, g.groundY);
-        ctx.lineTo(hx - 12, g.groundY + 14);
+        ctx.moveTo(hx, groundY);
+        ctx.lineTo(hx - 12, groundY + 14);
         ctx.stroke();
       }
 
       // Block position driven by Signorini gap & 3-node wave bar
-      const liftPx = Math.min(48, s.gap * 170) + (s.regime === "LIFT_OFF" ? 0 : waveLiftPx);
+      const liftPx = Math.min(44, s.gap * 160) + (s.regime === "LIFT_OFF" ? 0 : waveLiftPx);
       const bx = g.centerX - g.blockW * 0.5 + waveShakeX;
-      const by = g.groundY - g.blockH - liftPx;
+      const by = groundY - g.blockH - liftPx;
       const blockCy = by + g.blockH * 0.5;
 
-      // Friction cone drawn directly under contact patch when in contact
+      // Friction cone drawn under contact patch; reaction arrow points UPWARD from floor onto block
       if (s.lambdaN > 0) {
-        const coneH = clamp(s.lambdaN * 0.65, 36, 95);
+        const availBelow = Math.max(28, inner.y + inner.h - groundY - 22);
+        const coneH = clamp(s.lambdaN * 0.6, 28, Math.min(90, availBelow));
         const coneHalfW = coneH * mu;
         ctx.beginPath();
-        ctx.moveTo(g.centerX, g.groundY);
-        ctx.lineTo(g.centerX - coneHalfW, g.groundY + coneH);
-        ctx.lineTo(g.centerX + coneHalfW, g.groundY + coneH);
+        ctx.moveTo(g.centerX, groundY);
+        ctx.lineTo(g.centerX - coneHalfW, groundY + coneH);
+        ctx.lineTo(g.centerX + coneHalfW, groundY + coneH);
         ctx.closePath();
         ctx.fillStyle = s.regime === "SLIP" ? "rgba(235,104,52,0.16)" : "rgba(27,175,122,0.14)";
         ctx.fill();
@@ -971,33 +1016,34 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Reaction force vector inside cone (pointing down into cone for clarity of |lam_t| <= mu lam_n)
-        const rTipX = g.centerX - s.lambdaT * (coneH / Math.max(1, s.lambdaN));
-        const rTipY = g.groundY + coneH;
-        drawArrow(ctx, g.centerX, g.groundY, rTipX, rTipY, {
+        // Floor reaction force vector (lambda_t, lambda_n) pointing upward onto block
+        const rTailX = g.centerX - s.lambdaT * (coneH / Math.max(1, s.lambdaN));
+        const rTailY = groundY + coneH;
+        drawArrow(ctx, rTailX, rTailY, g.centerX, groundY, {
           color: s.regime === "SLIP" ? PALETTE.orange : PALETTE.green,
           lineWidth: 2.3
         });
 
         drawPillLabel(
           ctx,
-          `Friction Cone |lam_t| <= ${(mu * s.lambdaN).toFixed(0)} N`,
+          `Reaction Cone |λ_t| ≤ ${(mu * s.lambdaN).toFixed(0)} N (→ block)`,
           g.centerX,
-          Math.min(inner.y + inner.h - 14, g.groundY + coneH + 14),
+          Math.min(inner.y + inner.h - 11, groundY + coneH + 12),
           {
             color: s.regime === "SLIP" ? PALETTE.orange : PALETTE.green,
-            border: s.regime === "SLIP" ? PALETTE.orange : PALETTE.green
+            border: s.regime === "SLIP" ? PALETTE.orange : PALETTE.green,
+            bounds: inner
           }
         );
       } else {
         // Gap dimension callout in LIFT_OFF
-        drawDashedLeader(ctx, g.centerX, g.groundY, g.centerX, by + g.blockH, PALETTE.blue);
+        drawDashedLeader(ctx, g.centerX, groundY, g.centerX, by + g.blockH, PALETTE.blue);
         drawPillLabel(
           ctx,
-          `Gap g = ${(s.gap * 1000).toFixed(1)} mm (lam_n = 0)`,
+          `Gap g = ${(s.gap * 1000).toFixed(1)} mm (λ_n = 0)`,
           g.centerX,
-          (g.groundY + by + g.blockH) * 0.5,
-          { color: PALETTE.blue, border: PALETTE.blue }
+          (groundY + by + g.blockH) * 0.5,
+          { color: PALETTE.blue, border: PALETTE.blue, bounds: inner }
         );
       }
 
@@ -1008,6 +1054,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           : s.regime === "STICK"
           ? PALETTE.green
           : PALETTE.orange;
+      const regLabel = formatRegime(s.regime);
 
       drawRoundedBox(ctx, bx, by, g.blockW, g.blockH, 8, {
         fill: "#ffffff",
@@ -1015,10 +1062,11 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         lineWidth: 2.2,
         shadow: true
       });
-      drawPillLabel(ctx, s.regime, g.centerX, blockCy, {
+      drawPillLabel(ctx, regLabel, g.centerX, blockCy, {
         color: regColor,
         border: `${regColor}66`,
-        bg: `${regColor}12`
+        bg: `${regColor}12`,
+        bounds: inner
       });
 
       // Applied force arrow from block center to drag handle
@@ -1030,32 +1078,45 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       const tipY = clamp(
         blockCy - state.sim.appliedFy * g.forceScale,
         g.ay + 42,
-        g.groundY - 12
+        groundY - 12
       );
       drawArrow(ctx, g.centerX, blockCy, tipX, tipY, {
         color: PALETTE.ink,
         lineWidth: 2.2
       });
 
-      // Top-left regime & complementarity badge
-      drawRoundedBox(ctx, inner.x + 8, inner.y + 8, 224, 54, 10, {
+      // Top-left regime & complementarity badge (responsive width for narrow screens)
+      const narrowContact = inner.w < 490;
+      const badgeW = narrowContact ? inner.w - 12 : Math.min(232, inner.w * 0.46);
+      const badgeH = narrowContact ? 46 : 54;
+      const badgeX = inner.x + (narrowContact ? 6 : 8);
+      const badgeY = inner.y + 6;
+      drawRoundedBox(ctx, badgeX, badgeY, badgeW, badgeH, 10, {
         fill: "rgba(255,255,255,0.94)",
         stroke: PALETTE.line
       });
-      drawBadge(ctx, `Regime: ${s.regime}`, inner.x + 76, inner.y + 24, regColor);
+      drawBadge(ctx, `Regime: ${regLabel}`, badgeX + badgeW * 0.5, badgeY + 15, regColor, {
+        bounds: { x: badgeX + 4, y: badgeY, w: badgeW - 8, h: badgeH }
+      });
       drawPillLabel(
         ctx,
-        `g*lam_n = ${s.complementarity.toFixed(3)} · lam_t = ${s.lambdaT.toFixed(0)} N`,
-        inner.x + 120,
-        inner.y + 46,
-        { color: PALETTE.sub, border: PALETTE.line }
+        `g·λ_n = ${s.complementarity.toFixed(3)} · λ_t = ${s.lambdaT.toFixed(0)} N`,
+        badgeX + badgeW * 0.5,
+        badgeY + (narrowContact ? 35 : 40),
+        {
+          color: PALETTE.sub,
+          border: PALETTE.line,
+          bounds: { x: badgeX + 4, y: badgeY, w: badgeW - 8, h: badgeH }
+        }
       );
 
       // Top-right explicit CFL warning bar + 3-node wave bar visualizer
       if (showCfl) {
-        const cflW = Math.min(244, inner.w * 0.44);
-        const cflX = inner.x + inner.w - cflW - 8;
-        drawRoundedBox(ctx, cflX, inner.y + 8, cflW, 80, 10, {
+        const cflW = narrowContact ? inner.w - 12 : Math.min(244, inner.w * 0.45);
+        const cflX = narrowContact ? inner.x + 6 : inner.x + inner.w - cflW - 8;
+        const cflY = narrowContact ? badgeY + badgeH + 6 : inner.y + 6;
+        const cflH = narrowContact ? 68 : 80;
+        drawRoundedBox(ctx, cflX, cflY, cflW, cflH, 10, {
           fill: cfl.stable ? "rgba(255,255,255,0.94)" : "rgba(227,73,72,0.08)",
           stroke: cfl.stable ? PALETTE.line : PALETTE.red
         });
@@ -1063,14 +1124,15 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           ctx,
           cfl.stable ? `CFL Stable (${dtRatio.toFixed(2)}x)` : `CFL VIOLATED (${dtRatio.toFixed(2)}x)!`,
           cflX + cflW * 0.5,
-          inner.y + 23,
+          cflY + 15,
           {
             color: cfl.stable ? PALETTE.green : PALETTE.red,
-            border: cfl.stable ? PALETTE.green : PALETTE.red
+            border: cfl.stable ? PALETTE.green : PALETTE.red,
+            bounds: { x: cflX + 4, y: cflY, w: cflW - 8, h: cflH }
           }
         );
         // Draw 3-node explicit central-difference elastic wave bar nodes u0, u1, u2
-        const barY = inner.y + 49;
+        const barY = cflY + (narrowContact ? 36 : 43);
         const nodeXs = [cflX + 26, cflX + cflW * 0.5, cflX + cflW - 26];
         const nodePts = bar.uCurr.map((u, idx) => [
           clamp(nodeXs[idx] + clamp(u * 120000, -14, 14), cflX + 10, cflX + cflW - 10),
@@ -1091,10 +1153,14 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         }
         drawPillLabel(
           ctx,
-          `||u||_inf = ${formatWaveAmp(bar.amplitudeM)} (c=${cfl.cWave.toFixed(0)}m/s)`,
+          `‖u‖_∞ = ${formatWaveAmp(bar.amplitudeM)} (c=${cfl.cWave.toFixed(0)} m/s)`,
           cflX + cflW * 0.5,
-          inner.y + 73,
-          { color: cfl.stable ? PALETTE.sub : PALETTE.red, border: cfl.stable ? PALETTE.line : PALETTE.red }
+          cflY + cflH - 12,
+          {
+            color: cfl.stable ? PALETTE.sub : PALETTE.red,
+            border: cfl.stable ? PALETTE.line : PALETTE.red,
+            bounds: { x: cflX + 4, y: cflY, w: cflW - 8, h: cflH }
+          }
         );
       }
 
@@ -1105,7 +1171,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         drawDragHandle(ctx, hd, {
           hovered: state.hoveredHandle === hd.id,
           active: state.activeHandle === hd.id,
-          accent: PALETTE.ink
+          accent: PALETTE.ink,
+          bounds: inner
         });
       }
       return;
@@ -1123,12 +1190,12 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
 
     const leftInner = drawPanelFrame(
       ctx,
-      g.ax,
-      g.ay,
-      g.leftW,
-      g.ah,
+      g.left.x,
+      g.left.y,
+      g.left.w,
+      g.left.h,
       "2D Material Patch: F = dx/dX = F_e F_p",
-      `J = ${cState.J.toFixed(2)} · sigma_vm = ${cState.vonMises.toFixed(1)} MPa`,
+      `J = ${cState.J.toFixed(2)} · σ_vM = ${cState.vonMises.toFixed(1)} MPa`,
       PALETTE.orange
     );
 
@@ -1227,61 +1294,59 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     ctx.setLineDash([]);
 
     // Strain invariance side-by-side comparison badge card (top-left inside left panel)
-    const cardW = Math.min(leftInner.w - 16, 360);
-    drawRoundedBox(ctx, leftInner.x + 8, leftInner.y + 6, cardW, 52, 10, {
-      fill: "rgba(255,255,255,0.95)",
-      stroke: PALETTE.line
-    });
+    const cardW = Math.min(leftInner.w - 12, 360);
+    const cardX = leftInner.x + 6;
+    const cardY = leftInner.y + 4;
     const pureRotLike = cState.normE < 1e-4 && cState.normEpsLin > 0.05;
-    drawPillLabel(
-      ctx,
-      `||E|| = ${cState.normE.toFixed(3)} ${cState.normE < 1e-4 ? "(INVARIANT)" : ""}`,
-      leftInner.x + 16,
-      leftInner.y + 22,
+    const strainPills = [
       {
-        align: "left",
+        text: `‖E‖ = ${cState.normE.toFixed(3)} ${cState.normE < 1e-4 ? "(INVARIANT)" : ""}`,
         color: cState.normE < 1e-4 ? PALETTE.green : PALETTE.blue,
         border: cState.normE < 1e-4 ? PALETTE.green : PALETTE.blue
-      }
-    );
-    drawPillLabel(
-      ctx,
-      `||eps_lin|| = ${cState.normEpsLin.toFixed(3)} ${pureRotLike ? "(FALSE!)" : ""}`,
-      leftInner.x + cardW,
-      leftInner.y + 22,
+      },
       {
-        align: "right",
+        text: `‖ε_lin‖ = ${cState.normEpsLin.toFixed(3)} ${pureRotLike ? "(FALSE!)" : ""}`,
         color: pureRotLike ? PALETTE.red : PALETTE.sub,
         border: pureRotLike ? PALETTE.red : PALETTE.line
       }
-    );
+    ];
+    const rowUsedH = drawPillRow(ctx, strainPills, cardX + 6, cardY + 13, Math.max(80, cardW - 12), {
+      align: "left",
+      rowH: 20
+    });
+    const psiY = cardY + 14 + rowUsedH;
     drawPillLabel(
       ctx,
-      `Psi(F_e) = ${cState.psi.toFixed(2)} MPa · Plastic ||E_p|| = ${cState.plasticStrainEq.toFixed(3)}`,
-      leftInner.x + 16,
-      leftInner.y + 44,
-      { align: "left", color: PALETTE.sub, border: PALETTE.line }
+      `Ψ(F_e) = ${cState.psi.toFixed(2)} MPa · Plastic ‖E_p‖ = ${cState.plasticStrainEq.toFixed(3)}`,
+      cardX + 6,
+      psiY,
+      {
+        align: "left",
+        color: PALETTE.sub,
+        border: PALETTE.line,
+        bounds: leftInner
+      }
     );
 
     ctx.restore();
 
-    // Right/bottom panel: von Mises Yield Ellipse in (sigma1, sigma2) + CFL Bar
+    // Right/bottom panel: von Mises Yield Ellipse in (σ₁, σ₂) + CFL Bar
     if (g.twoCol || g.stacked) {
-      const panelY = g.rightY;
-      const panelH = g.rightH;
-      const topH = showCfl && showYield ? Math.round(panelH * (g.stacked ? 0.62 : 0.68)) : panelH;
+      const panelY = g.right.y;
+      const panelH = g.right.h;
+      const topH = showCfl && showYield ? Math.round(panelH * (g.stacked ? 0.58 : 0.68)) : panelH;
       const botY = showYield ? panelY + topH + 8 : panelY;
-      const botH = showYield ? Math.max(44, panelH - topH - 8) : panelH;
+      const botH = showYield ? Math.max(46, panelH - topH - 8) : panelH;
 
       if (showYield) {
         const vmInner = drawPanelFrame(
           ctx,
-          g.rightX,
+          g.right.x,
           panelY,
-          g.rightW,
+          g.right.w,
           topH,
           "von Mises Yield Ellipse",
-          "(sigma_1, sigma_2) space",
+          "(σ₁, σ₂) space",
           PALETTE.purple
         );
 
@@ -1290,7 +1355,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         ctx.rect(vmInner.x, vmInner.y, vmInner.w, vmInner.h);
         ctx.clip();
 
-        const scale = clamp((Math.min(vmInner.w, vmInner.h) * 0.34) / Math.max(20, sigmaY), 0.4, 2.2);
+        const scale = clamp((Math.min(vmInner.w, vmInner.h) * 0.34) / Math.max(20, sigmaY), 0.35, 2.2);
         // Axes
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 1;
@@ -1300,6 +1365,15 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         ctx.moveTo(vmInner.cx, vmInner.y + 10);
         ctx.lineTo(vmInner.cx, vmInner.y + vmInner.h - 10);
         ctx.stroke();
+
+        ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("σ₁", vmInner.x + vmInner.w - 10, vmInner.cy - 3);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText("σ₂", vmInner.cx + 4, vmInner.y + 8);
 
         // Exact von Mises ellipse: s1^2 - s1*s2 + s2^2 = sigmaY^2
         ctx.beginPath();
@@ -1337,10 +1411,11 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           ctx,
           cState.yielded ? "YIELDED (Radial Return)" : "ELASTIC INTERIOR",
           vmInner.cx,
-          vmInner.y + vmInner.h - 12,
+          vmInner.y + vmInner.h - 11,
           {
             color: cState.yielded ? PALETTE.orange : PALETTE.blue,
-            border: cState.yielded ? PALETTE.orange : PALETTE.blue
+            border: cState.yielded ? PALETTE.orange : PALETTE.blue,
+            bounds: vmInner
           }
         );
         ctx.restore();
@@ -1350,15 +1425,15 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       if (showCfl) {
         const cflInner = drawPanelFrame(
           ctx,
-          g.rightX,
+          g.right.x,
           botY,
-          g.rightW,
+          g.right.w,
           botH,
           "Explicit CFL Wave Limit",
-          `dt / dt_cfl = ${dtRatio.toFixed(2)}x`,
+          `Δt / Δt_cfl = ${dtRatio.toFixed(2)}x`,
           cfl.stable ? PALETTE.green : PALETTE.red
         );
-        const barW = cflInner.w - 16;
+        const barW = Math.max(40, cflInner.w - 16);
         const barX = cflInner.x + 8;
         const barY = cflInner.cy - 6;
         drawRoundedBox(ctx, barX, barY, barW, 12, 6, { fill: PALETTE.soft, stroke: PALETTE.line });
@@ -1378,13 +1453,14 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         drawPillLabel(
           ctx,
           cfl.stable
-            ? `STABLE: dt_cfl = ${(cfl.dtCfl * 1e6).toFixed(2)} us`
-            : `BLOW-UP: dt > dx / c_wave!`,
+            ? `STABLE: Δt_cfl = ${(cfl.dtCfl * 1e6).toFixed(2)} μs`
+            : `BLOW-UP: Δt > Δx / c_wave!`,
           cflInner.cx,
-          cflInner.y + cflInner.h - 12,
+          cflInner.y + cflInner.h - 11,
           {
             color: cfl.stable ? PALETTE.green : PALETTE.red,
-            border: cfl.stable ? PALETTE.green : PALETTE.red
+            border: cfl.stable ? PALETTE.green : PALETTE.red,
+            bounds: cflInner
           }
         );
       }
@@ -1396,7 +1472,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       drawDragHandle(ctx, hd, {
         hovered: state.hoveredHandle === hd.id,
         active: state.activeHandle === hd.id,
-        accent: hd.id === "rotate" ? PALETTE.purple : PALETTE.orange
+        accent: hd.id === "rotate" ? PALETTE.purple : PALETTE.orange,
+        bounds: leftInner
       });
     }
   },
@@ -1405,9 +1482,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "finite-strain",
       title: "Finite Strain F & Rotational Invariance",
-      body: "We begin this mechanics arc by separating true stretch from pure rigid rotation. Spinning a real steel block in empty space creates **zero physical stretch or stress**. Green-Lagrange finite strain `E` cancels rotations identically, whereas nonzero `||eps_lin||` is a **small-angle math approximation artifact** that makes naive linear-FEA parts inflate artificially when turned. Spin the blue grid inside its dashed gray rest outline and compare both readouts.",
+      body: "We begin this mechanics arc by separating true stretch from pure rigid rotation. Spinning a real steel block in empty space creates **zero physical stretch or stress**. Green-Lagrange finite strain `E = ½(FᵀF - I)` cancels rotations identically, whereas nonzero `‖ε_lin‖` is a **small-angle math approximation artifact** that makes naive linear-FEA parts inflate artificially when turned. Spin the blue grid inside its dashed gray rest outline and compare both readouts.",
       tryPrompt:
-        "Drag **Rotate theta** past 45 degrees without stretching and compare the Green-Lagrange norm vs linearized strain.",
+        "Drag **Rotate θ** past 45° without stretching and compare the Green-Lagrange norm vs linearized strain.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 48,
@@ -1423,7 +1500,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Rotate the block to at least 45 deg while keeping Green-Lagrange ||E|| < 0.04",
+        prompt: "Rotate the block to at least 45° while keeping Green-Lagrange ‖E‖ < 0.04",
         check: (sim, params) => {
           const c = evalCurrentContinuum(sim, params);
           return Math.abs(sim.angleRad) >= Math.PI / 4 - 0.04 && c.normE < 0.04;
@@ -1431,10 +1508,10 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         progressText: (sim, params) => {
           const c = evalCurrentContinuum(sim, params);
           const deg = Math.abs((sim.angleRad * 180) / Math.PI);
-          return `theta = ${deg.toFixed(0)} deg / 45 deg · ||E|| = ${c.normE.toFixed(3)} · ||eps_lin|| = ${c.normEpsLin.toFixed(3)}`;
+          return `θ = ${deg.toFixed(0)}° / 45° · ‖E‖ = ${c.normE.toFixed(3)} · ‖ε_lin‖ = ${c.normEpsLin.toFixed(3)}`;
         },
         insight:
-          "Because F = R satisfies R^T R = I, finite Green-Lagrange strain E stays zero under any rigid rotation."
+          "Because F = R satisfies RᵀR = I, finite Green-Lagrange strain E stays zero under any rigid rotation."
       },
       takeaway:
         "Green-Lagrange finite strain E cancels rigid rotations identically, whereas linearized strain invents fake compression.",
@@ -1452,9 +1529,30 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "von-mises",
       title: "von Mises Yield & Permanent Denting",
-      body: "Now that true stretch is isolated from rotation, we ask when metal stops springing back. Von Mises yield is the distortion limit where ductile steel shifts from reversible elasticity to permanent plastic flow. Drag the corner handle on the grid until the dot exits the purple yield ellipse, turning the patch orange and leaving a purple dashed dent.",
+      bridgePages: [
+        {
+          id: "bridge-strain-to-yield",
+          kicker: "Concept Bridge",
+          title: "Opening the von Mises Yield Ellipse in (σ₁, σ₂) Space",
+          body: "Step 1 isolated true stretch `E` from rigid spin. Now the right panel opens the **von Mises yield ellipse** plotted in principal stresses `(σ₁, σ₂)` (normal tensions along the block's two stretch axes). Stretching pushes the stress dot outward: if trial deviatoric distortion `s` crosses yield strength `σ_y`, J₂ radial return scales `s` back onto the ellipse while keeping plastic slip volume-preserving (`det F_p = 1`). After yielding, open the Inspector and click **Unload (F = R)** to remove elastic stretch and verify that the purple dent `F_p` remains.",
+          callout: "Watch the stress dot in (σ₁, σ₂) exit the purple ellipse, then click Unload (F = R) in the Inspector to prove the dent stays.",
+          presetPatch: {
+            mode: "continuum",
+            sigmaY: 40,
+            mu: 0.45,
+            dtRatio: 0.65,
+            showGhost: true
+          },
+          visibleLayers: ["patch", "yieldEllipse"],
+          focusHandles: [],
+          hudIndices: [3, 4, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Now that true stretch is isolated from rotation, we ask when metal stops springing back. Von Mises yield is the distortion limit where ductile steel shifts from reversible elasticity to permanent plastic flow. Drag the corner handle outward until the dot exits the purple yield ellipse, turning the patch orange and leaving a purple dashed dent `F_p`, then test **Unload (F = R)** in the Inspector.",
       tryPrompt:
-        "Drag **Drag Corner (F)** outward (or lower **sigma_y**) until the patch yields orange and accumulates permanent plastic flow.",
+        "Drag **Drag Corner (F)** outward (or lower **σ_y**) until permanent plastic strain ‖E_p‖ ≥ 0.04, then try **Unload (F = R)** in the Inspector.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 40,
@@ -1470,22 +1568,22 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Exceed von Mises yield so permanent plastic strain ||E_p|| >= 0.04",
+        prompt: "Exceed von Mises yield so permanent plastic strain ‖E_p‖ ≥ 0.04",
         check: (sim, params) => evalCurrentContinuum(sim, params).plasticStrainEq >= 0.04,
         progressText: (sim, params) => {
           const c = evalCurrentContinuum(sim, params);
-          return `Plastic ||E_p|| = ${c.plasticStrainEq.toFixed(3)} / 0.040 · sigma_vm = ${c.vonMises.toFixed(1)} MPa`;
+          return `Plastic ‖E_p‖ = ${c.plasticStrainEq.toFixed(3)} / 0.040 · σ_vM = ${c.vonMises.toFixed(1)} MPa`;
         },
         insight:
           "Radial return projects trial stress back onto the von Mises surface and updates F_p, locking in a permanent dent."
       },
       takeaway:
-        "Multiplicative elastoplasticity F = F_e F_p records permanent yielding via J2 radial return whenever stress hits the yield surface.",
+        "Multiplicative elastoplasticity F = F_e F_p records permanent yielding via J₂ radial return whenever stress hits the yield surface.",
       whyExplanation:
         "Pushing the stress state outside the yield ellipse permanently shifted the stress-free reference shape, proving that plastic deformation depends on load history rather than current stretch alone. Nonlinear structural solvers track this plastic state F_p so unloading leaves realistic permanent dents instead of snapping back like rubber.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
-        label: "Formalize Multiplicative J2 Return Mapping",
+        label: "Formalize Multiplicative J₂ Return Mapping",
         formula:
           "F = F_e F_p, \\qquad f(\\boldsymbol{\\sigma}) = \\sqrt{\\tfrac{3}{2}}\\|\\mathbf{s}\\|_F - \\sigma_y \\le 0",
         note: "When trial deviatoric stress exceeds $\\sigma_y$, radial return scales $\\mathbf{s}$ back onto the yield cylinder while keeping plastic flow isochoric ($\\det F_p = 1$) [@simo1998].",
@@ -1500,8 +1598,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           id: "bridge-yield-to-contact",
           kicker: "Concept Bridge",
           title: "From Internal Metal Yielding to Boundary Surface Contact",
-          body: "Steps 1 and 2 tracked stress inside a single continuous block (Green-Lagrange strain E and von Mises plastic yield F = F_e F_p). Real parts also bump into floors, presses, and barriers where forces switch sharply between open air, static stick, and sliding slip. Signorini complementarity enforces non-negative gap g >= 0 and non-adhesive normal force λ_n >= 0 (with g · λ_n = 0), while Coulomb friction traps sideways reaction |λ_t| <= μ · λ_n inside the shaded wedge beneath the block.",
-          callout: "When sideways push exceeds μ · λ_n, the reaction arrow pins to the cone edge and the block accelerates sideways.",
+          body: "Steps 1 and 2 tracked stress inside a single continuous block (`E` and `F = F_e F_p`). Real parts also bump into floors, presses, and barriers where forces switch sharply between open air, static stick, and sliding slip. Signorini complementarity enforces non-negative gap `g ≥ 0` and non-adhesive upward normal push `λ_n ≥ 0` (`g · λ_n = 0`), while Coulomb friction traps sideways grip `|λ_t| ≤ μ · λ_n` inside the shaded reaction cone whose arrow points upward from the floor onto the block.",
+          callout: "When sideways push exceeds μ · λ_n, the upward reaction arrow pins to the cone wall and the block accelerates sideways.",
           presetPatch: { mode: "contact", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: true },
           visibleLayers: ["contact"],
           focusHandles: [],
@@ -1510,9 +1608,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           camera: { scale: 1.12, nx: 0.48, ny: 0.56 }
         }
       ],
-      body: "Moving from internal stress to surface interfaces, we now test how solids push and grip without overlapping. Signorini-Coulomb contact forbids interpenetration or tension while capping sideways friction at `μ · λ_n`. Drag the black force arrow on the block until the reaction hits the shaded friction cone wall and turns orange to slip.",
+      body: "Moving from internal stress to surface interfaces, we now test how solids push and grip without overlapping. Signorini-Coulomb contact forbids interpenetration or tension while capping sideways friction at `μ · λ_n`. Drag the black applied-force arrow on the block until the upward floor reaction arrow hits the shaded friction cone wall and turns orange to slip.",
       tryPrompt:
-        "Drag the **Force Tip** sideways (or lower **mu**) to break static stick and push the reaction onto the Coulomb cone boundary.",
+        "Drag the **Force Tip** sideways (or lower **μ**) to break static stick and push the reaction onto the Coulomb cone boundary.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -1528,14 +1626,14 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push tangential force past mu * lambda_n to trigger SLIP",
+        prompt: "Push tangential force past μ · λ_n to trigger Slip",
         check: (sim, params) => evalCurrentContact(sim, params).regime === "SLIP",
         progressText: (sim, params) => {
           const s = evalCurrentContact(sim, params);
-          return `Regime: ${s.regime} · Cone use ${(s.coneRatio * 100).toFixed(0)}%`;
+          return `Regime: ${formatRegime(s.regime)} · Cone use ${(s.coneRatio * 100).toFixed(0)}%`;
         },
         insight:
-          "Once |F_x| exceeds mu * lambda_n, tangential force saturates on the cone boundary and the block accelerates sideways."
+          "Once |F_x| exceeds μ · λ_n, tangential force saturates on the cone boundary and the block accelerates sideways."
       },
       takeaway:
         "Hard contact pairs unilateral non-penetration complementarity with a Coulomb friction cone bounding tangential grip.",
@@ -1546,7 +1644,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         label: "Formalize Signorini-Coulomb Complementarity",
         formula:
           "0 \\le g \\perp \\lambda_n \\ge 0, \\qquad |\\lambda_t| \\le \\mu\\,\\lambda_n",
-        note: "Complementarity $g\\cdot\\lambda_n = 0$ forbids both overlap and adhesive tension, while Coulomb friction switches sharply between STICK and SLIP [@acary2008].",
+        note: "Complementarity $g\\cdot\\lambda_n = 0$ forbids both overlap and adhesive tension, while Coulomb friction switches sharply between Stick and Slip [@acary2008].",
         citations: ["acary2008"]
       }
     },
@@ -1558,7 +1656,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           id: "bridge-contact-to-cfl",
           kicker: "Concept Bridge",
           title: "Why Sound Waves Dictate Your Solver Timestep",
-          body: "Contact laws tell you the forces at a single instant, but advancing a whole mesh forward in time creates a strict speed limit. An explicit integrator updates each node strictly from its immediate neighbors' previous state. Therefore a stress wave traveling at acoustic speed c_wave = sqrt(E / ρ) cannot jump past one mesh element Δx in a single timestep Δt. Crossing Δt / Δt_cfl > 1.0 causes numerical energy to explode exponentially, which is why explicit steel crash codes need sub-microsecond steps whereas implicit Newton/LCP solvers solve coupled equations to stay stable.",
+          body: "Contact laws tell you the forces at a single instant, but advancing a whole mesh forward in time creates a strict speed limit. An explicit central-difference integrator updates each node strictly from its immediate neighbors' previous state. Therefore a stress wave traveling at acoustic speed `c_wave = √(E / ρ)` cannot jump past one mesh element `Δx` in a single timestep `Δt`. Crossing `Δt / Δt_cfl > 1.0` causes numerical energy to explode exponentially, which is why explicit steel crash codes need sub-microsecond steps whereas implicit Newton/LCP solvers solve coupled equations to stay stable.",
           callout: "Stiff steel (high E, modest ρ) sends elastic waves at ~5,170 m/s, shrinking explicit Δt_cfl below 1 microsecond on 5 mm meshes.",
           presetPatch: { mode: "contact", sigmaY: 48, mu: 0.5, dtRatio: 0.85, showGhost: true },
           visibleLayers: ["contact", "cfl"],
@@ -1568,9 +1666,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Contact laws give instantaneous forces, yet advancing a stiff mesh in time hits a strict stability ceiling. The Courant-Friedrichs-Lewy (CFL) limit requires each explicit timestep to stay shorter than the acoustic wave transit time across one element (`Δt_cfl = Δx / sqrt(E/ρ)`). Slide the step ratio past `1.00x` and watch the three-node bar in the top-right card turn red and explode.",
+      body: "Contact laws give instantaneous forces, yet advancing a stiff mesh in time hits a strict stability ceiling. The Courant-Friedrichs-Lewy (CFL) limit requires each explicit timestep to stay shorter than the acoustic wave transit time across one element (`Δt_cfl = Δx / √(E/ρ)`). Slide the step ratio past `1.00x` and watch the three-node bar in the CFL card turn red and explode.",
       tryPrompt:
-        "Slide **Explicit Step dt / dt_cfl** above 1.00x to watch the 3-node bar blow up, then answer the Concept Check.",
+        "Slide **Explicit Step Δt / Δt_cfl** above 1.00x to watch the 3-node bar blow up, then answer the Concept Check.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -1586,15 +1684,15 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Explicit Step dt / dt_cfl above 1.05x to trigger the 3-node wave bar blow-up",
+        prompt: "Push Explicit Step Δt / Δt_cfl above 1.05x to trigger the 3-node wave bar blow-up",
         check: (sim, params) =>
           Number(params.dtRatio ?? 0.85) > 1.05 && sim.waveBar.amplitudeM > 5e-4,
         progressText: (sim, params) => {
           const r = Number(params.dtRatio ?? 0.85);
-          return `dt / dt_cfl = ${r.toFixed(2)}x · ||u||_inf = ${formatWaveAmp(sim.waveBar.amplitudeM)}`;
+          return `Δt / Δt_cfl = ${r.toFixed(2)}x · ‖u‖_∞ = ${formatWaveAmp(sim.waveBar.amplitudeM)}`;
         },
         insight:
-          "When dt exceeds dx / c_wave, central difference amplifies the highest mesh frequency exponentially."
+          "When Δt exceeds Δx / c_wave, central difference amplifies the highest mesh frequency exponentially."
       },
       microCheck: {
         question:
@@ -1606,9 +1704,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           "Steel density drops to zero above 100 Hz"
         ],
         correctIndex: 1,
-        hint: "Check the CFL card formula in the top right: acoustic wave speed c = sqrt(E / rho) sets dt_cfl = dx / c.",
+        hint: "Check the CFL card formula: acoustic wave speed c = √(E / ρ) sets Δt_cfl = Δx / c.",
         explanation:
-          "In stiff steel (E = 210 GPa), longitudinal waves travel near 5170 m/s, forcing explicit central difference steps below dx / c_wave while implicit Newton/LCP solvers step larger [@todorov2012mujoco; @warp2022]."
+          "In stiff steel (E = 210 GPa), longitudinal waves travel near 5,170 m/s, forcing explicit central difference steps below Δx / c_wave while implicit Newton/LCP solvers step larger [@todorov2012mujoco; @warp2022]."
       },
       takeaway:
         "Explicit elastodynamics is speed-limited by the acoustic CFL wave transit time across the smallest element, unlike implicit Newton solvers.",
@@ -1630,17 +1728,17 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       kicker: "Concept Check",
       title: "Pure Rotation Under Finite vs Linearized Strain",
       question:
-        "When a square block rotates rigidly by 60 degrees with zero stretching (F = R), how do Green-Lagrange finite strain E and linearized strain eps_lin behave?",
+        "When a square block rotates rigidly by 60° with zero stretching (F = R), how do Green-Lagrange finite strain E and linearized strain ε_lin behave?",
       options: [
-        "Both E and eps_lin grow equally with angle theta.",
-        "E stays identically zero because R^T R = I, while eps_lin falsely predicts compression.",
-        "E explodes toward infinity while eps_lin stays zero.",
+        "Both E and ε_lin grow equally with angle θ.",
+        "E stays identically zero because RᵀR = I, while ε_lin falsely predicts compression.",
+        "E explodes toward infinity while ε_lin stays zero.",
         "Both become negative because rotation shrinks material volume."
       ],
       correctIndex: 1,
-      hint: "Evaluate E = 0.5 * (F^T F - I) when F is an orthogonal rotation matrix R satisfying R^T R = I.",
+      hint: "Evaluate E = ½(FᵀF - I) when F is an orthogonal rotation matrix R satisfying RᵀR = I.",
       explanation:
-        "Green-Lagrange strain depends on F^T F, which cancels rigid rotations identically, whereas linearized strain 0.5*(F+F^T)-I ignores quadratic terms and invents phantom compression.",
+        "Green-Lagrange strain depends on FᵀF, which cancels rigid rotations identically, whereas linearized strain ½(F + Fᵀ) - I ignores quadratic terms and invents phantom compression.",
       presetPatch: { mode: "continuum", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: false },
       visibleLayers: ["patch"],
       camera: { scale: 1.1, nx: 0.48, ny: 0.52 }
@@ -1670,12 +1768,12 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       kicker: "Concept Check",
       title: "Signorini Non-Penetration Complementarity",
       question:
-        "What physical situation does the Signorini complementarity rule 0 <= g, 0 <= λ_n, and g * λ_n = 0 enforce at a floor interface?",
+        "What physical situation does the Signorini complementarity rule 0 ≤ g, 0 ≤ λ_n, and g · λ_n = 0 enforce at a floor interface?",
       options: [
         "Surfaces must always stay glued together with tensile force.",
         "Normal force λ_n grows proportionally to how far the block sinks below the floor.",
         "Friction coefficient μ must equal 1.0 for every contact pair.",
-        "No interpenetration (g >= 0), no adhesive pulling (λ_n >= 0), and contact force acts only when the gap is closed (g = 0)."
+        "No interpenetration (g ≥ 0), no adhesive pulling (λ_n ≥ 0), and contact force acts only when the gap is closed (g = 0)."
       ],
       correctIndex: 3,
       hint: "Check the three conditions individually: gap sign, normal force sign, and their product being zero.",
@@ -1698,9 +1796,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         "Only above 100 N, independent of surface roughness μ."
       ],
       correctIndex: 0,
-      hint: "Plug λ_n = 100 N and μ = 0.40 directly into the friction cone inequality |λ_t| <= μ · λ_n.",
+      hint: "Plug λ_n = 100 N and μ = 0.40 directly into the friction cone inequality |λ_t| ≤ μ · λ_n.",
       explanation:
-        "Static friction can resist horizontal pushes up to μ · λ_n = 0.40 * 100 = 40 N; beyond that, the reaction pins to the cone edge and the block slips.",
+        "Static friction can resist horizontal pushes up to μ · λ_n = 0.40 × 100 = 40 N; beyond that, the reaction pins to the cone edge and the block slips.",
       presetPatch: { mode: "contact", sigmaY: 48, mu: 0.4, dtRatio: 0.65, showGhost: true },
       visibleLayers: ["contact"],
       camera: { scale: 1.14, nx: 0.48, ny: 0.56 }
@@ -1713,12 +1811,12 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         "If an engineer halves the smallest finite-element size Δx on a steel mesh while keeping Young's modulus E and density ρ fixed, what happens to the explicit CFL stability limit Δt_cfl?",
       options: [
         "It doubles because smaller elements vibrate more slowly.",
-        "It cuts in half because Δt_cfl = Δx / sqrt(E / ρ) scales linearly with Δx.",
+        "It cuts in half because Δt_cfl = Δx / √(E / ρ) scales linearly with Δx.",
         "It stays unchanged because sound speed depends only on total part mass.",
         "It drops by a factor of four because wave speed doubles."
       ],
       correctIndex: 1,
-      hint: "Examine how Δx enters Δt_cfl = Δx / c_wave when c_wave = sqrt(E / ρ) stays constant.",
+      hint: "Examine how Δx enters Δt_cfl = Δx / c_wave when c_wave = √(E / ρ) stays constant.",
       explanation:
         "Because steel wave speed c_wave stays constant, halving element length Δx cuts wave transit time across a single cell in half, doubling the required explicit step count.",
       presetPatch: { mode: "contact", sigmaY: 48, mu: 0.5, dtRatio: 0.85, showGhost: true },
@@ -1732,7 +1830,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       title: "Continuum Mechanics & Return Mapping",
       category: "theory",
       markdown:
-        "Finite-strain elastoplasticity decomposes $F = F_e F_p$ [@simo1998]. Hyperelastic stress derives from Neo-Hookean energy $\\Psi(F_e)$ on the elastic intermediate configuration, while J2 radial return scales the deviatoric trial stress $\\mathbf{s}^{\\text{trial}}$ back to $\\sqrt{\\frac{3}{2}}\\|\\mathbf{s}\\| = \\sigma_y$ and enforces isochoric plastic flow $\\det(F_p) = 1$.",
+        "Finite-strain elastoplasticity decomposes $F = F_e F_p$ [@simo1998]. Hyperelastic stress derives from Neo-Hookean energy $\\Psi(F_e)$ on the elastic intermediate configuration, while J₂ radial return scales the deviatoric trial stress $\\mathbf{s}^{\\text{trial}}$ back to $\\sqrt{\\frac{3}{2}}\\|\\mathbf{s}\\|_F = \\sigma_y$ and enforces isochoric plastic flow $\\det(F_p) = 1$.",
       formula:
         "E = \\tfrac{1}{2}(F^T F - I), \\quad F = F_e F_p, \\quad f(\\boldsymbol{\\sigma}) = \\sqrt{\\tfrac{3}{2}}\\|\\mathbf{s}\\|_F - \\sigma_y \\le 0",
       citations: ["simo1998"]

@@ -11,6 +11,7 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDragHandle,
@@ -98,41 +99,58 @@ function getLayout(
   safe: SafeRect,
   state?: { mode?: "guided" | "sandbox"; visibleLayers?: string[] }
 ) {
-  const pad = 16;
-  const innerX = safe.x + pad + 12;
-  const innerY = safe.y + pad + 36;
-  const innerW = Math.max(180, safe.w - pad * 2 - 24);
-  const innerH = Math.max(180, safe.h - pad * 2 - 48);
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
+  const headerH = safe.h < 180 ? 22 : 34;
+  const innerPad = safe.h < 180 || safe.w < 460 ? 10 : 12;
+  const innerX = safe.x + pad + innerPad;
+  const innerY = safe.y + pad + headerH;
+  const innerW = Math.max(140, safe.w - pad * 2 - innerPad * 2);
+  const innerH = Math.max(120, safe.h - pad * 2 - headerH - innerPad);
+  const innerRect: SafeRect = {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: safe.w - pad * 2,
+    fullH: safe.h - pad * 2
+  };
 
   const showHertz = state ? hasLayer(state, "hertz") : true;
   const showRace = state ? hasLayer(state, "race") : true;
   const layoutMode: "gelsight" | "two" | "full" =
     !showHertz && !showRace ? "gelsight" : !showRace ? "two" : "full";
-  const stacked = safe.w < 580 || safe.w < safe.h * 0.95;
+  const stacked = safe.w < 560 || safe.w < safe.h * 0.95;
 
   if (layoutMode === "gelsight") {
-    const gap = stacked ? 12 : 22;
+    const gap = stacked ? 10 : 20;
+    const maxPadH = Math.max(72, innerH - 46);
     const padSize = stacked
-      ? clamp(Math.min(innerW * 0.56, innerH - 64), 120, 220)
-      : clamp(Math.min(innerW * 0.58, innerH - 72), 150, 320);
+      ? clamp(Math.min(innerW * 0.54, maxPadH), 84, 210)
+      : clamp(Math.min(innerW * 0.56, innerH - 64), 140, 310);
     const gaugeW = stacked
-      ? Math.max(92, innerW - padSize - gap)
+      ? Math.max(84, innerW - padSize - gap)
       : clamp(innerW * 0.24, 118, 178);
     const totalW = padSize + gap + gaugeW;
     const groupX = innerX + Math.max(0, (innerW - totalW) * 0.5);
     const padX = groupX;
-    const padY = innerY + Math.max(24, (innerH - padSize - 32) * 0.5);
+    const padY = innerY + Math.max(20, (innerH - padSize - 24) * 0.5);
     const fnGaugeX = padX + padSize + gap;
     const fnTrackX = fnGaugeX + gaugeW * 0.5;
-    const fnTrackTop = padY + 34;
-    const fnTrackBot = padY + padSize - 26;
+    const fnTrackTop = padY + 32;
+    const fnTrackBot = padY + padSize - 24;
 
     return {
+      pad,
       layoutMode,
+      stacked,
+      sideInfoPad: false,
       innerX,
       innerY,
       innerW,
       innerH,
+      gelBox: { x: padX - 6, y: innerY, w: padSize + 12, h: innerH },
       leftW: padSize,
       padSize,
       padX,
@@ -144,6 +162,7 @@ function getLayout(
       fnTrackBot,
       rightX: fnGaugeX,
       rightW: gaugeW,
+      hertzY: innerY,
       topH: innerH,
       botY: innerY + innerH,
       botH: 0,
@@ -158,32 +177,57 @@ function getLayout(
   }
 
   if (stacked) {
-    const gap = 10;
-    const padFrac = layoutMode === "two" ? 0.44 : 0.34;
-    const leftH = Math.max(92, Math.floor(innerH * padFrac));
-    const padSize = clamp(Math.min(innerW * 0.44, leftH - 22), 78, 170);
-    const padX = innerX + (innerW - padSize) * 0.5;
-    const padY = innerY + Math.max(12, (leftH - padSize) * 0.5);
-    const remH = Math.max(96, innerH - leftH - gap);
-    const topH = layoutMode === "two" ? remH : Math.max(58, Math.floor((remH - gap) * 0.52));
-    const hertzY = innerY + leftH + gap;
-    const botY = hertzY + topH + gap;
-    const botH = layoutMode === "two" ? 0 : Math.max(58, remH - topH - gap);
-    const forceOriginX = innerX + innerW * 0.5;
-    const forceOriginY = hertzY + topH * 0.52;
-    const barX = innerX + 94;
-    const barW = Math.max(60, innerW - 110);
-    const rowGap = clamp((Math.max(botH, 68) - 22) / 3, 18, 32);
-    const gelSightBarY = botY + 18;
+    const gap = 8;
+    const twoSplit = computeResponsiveTwoPanels(innerRect, true, true, {
+      pad: 0,
+      gap,
+      topFrac: layoutMode === "two" ? 0.48 : 0.34,
+      minSideBySideW: 99999
+    });
+    const gelBox = twoSplit.left;
+    const rightArea = twoSplit.right;
+    const sideInfoPad = gelBox.w > gelBox.h * 1.35;
+    const padSize = sideInfoPad
+      ? clamp(Math.min(gelBox.h - 12, gelBox.w * 0.44), 60, 150)
+      : clamp(Math.min(gelBox.w * 0.46, gelBox.h - 38), 64, 165);
+    const padX = sideInfoPad
+      ? gelBox.x + 8
+      : gelBox.x + (gelBox.w - padSize) * 0.5;
+    const padY = sideInfoPad
+      ? gelBox.y + (gelBox.h - padSize) * 0.5
+      : gelBox.y + Math.max(18, (gelBox.h - padSize) * 0.5);
+
+    const rightSub = computeResponsiveTwoPanels(
+      { ...rightArea, cx: rightArea.x + rightArea.w * 0.5, cy: rightArea.y + rightArea.h * 0.5, fullW: rightArea.w, fullH: rightArea.h },
+      true,
+      layoutMode === "full",
+      { pad: 0, gap, topFrac: 0.50, minSideBySideW: 99999 }
+    );
+    const hertzBox = rightSub.left;
+    const raceBox = rightSub.right;
+
+    const forceOriginX = hertzBox.x + hertzBox.w * 0.5;
+    const forceOriginY = hertzBox.y + hertzBox.h * 0.54;
+    const barLabelW = innerW < 340 ? 68 : 88;
+    const barX = raceBox.x + barLabelW;
+    const barW = Math.max(54, raceBox.w - barLabelW - 10);
+    const rowStart = raceBox.y + 22;
+    const availRaceH = Math.max(48, raceBox.h - 24);
+    const rowGap = clamp(availRaceH / 3, 16, 28);
+    const gelSightBarY = rowStart;
     const stictionBarY = gelSightBarY + rowGap;
     const rgbBarY = stictionBarY + rowGap;
 
     return {
+      pad,
       layoutMode,
+      stacked,
+      sideInfoPad,
       innerX,
       innerY,
       innerW,
       innerH,
+      gelBox,
       leftW: innerW,
       padSize,
       padX,
@@ -191,13 +235,14 @@ function getLayout(
       fnGaugeX: innerX,
       gaugeW: innerW,
       fnTrackX: forceOriginX,
-      fnTrackTop: hertzY + 18,
+      fnTrackTop: hertzBox.y + 18,
       fnTrackBot: forceOriginY - 6,
-      rightX: innerX,
-      rightW: innerW,
-      topH,
-      botY,
-      botH,
+      rightX: hertzBox.x,
+      rightW: hertzBox.w,
+      hertzY: hertzBox.y,
+      topH: hertzBox.h,
+      botY: raceBox.y,
+      botH: raceBox.h,
       forceOriginX,
       forceOriginY,
       barX,
@@ -208,49 +253,63 @@ function getLayout(
     };
   }
 
-  const leftW = Math.max(150, innerW * 0.45);
-  const padSize = clamp(Math.min(leftW - 14, innerH - 72), 120, 290);
-  const padX = innerX + (leftW - padSize) * 0.5;
-  const padY = innerY + Math.max(24, (innerH - padSize - 32) * 0.5);
+  const cols = computeResponsiveTwoPanels(innerRect, true, true, {
+    pad: 0,
+    gap: 12,
+    leftFrac: 0.45,
+    minSideBySideW: 400
+  });
+  const gelBox = cols.left;
+  const rightArea = cols.right;
 
-  const rightX = innerX + leftW + 14;
-  const rightW = Math.max(150, innerW - leftW - 14);
-  const topH = layoutMode === "two" ? innerH : Math.max(110, innerH * 0.52);
-  const botY = innerY + topH + 12;
-  const botH = layoutMode === "two" ? 0 : Math.max(90, innerH - topH - 12);
+  const padSize = clamp(Math.min(gelBox.w - 14, gelBox.h - 68), 110, 290);
+  const padX = gelBox.x + (gelBox.w - padSize) * 0.5;
+  const padY = gelBox.y + Math.max(22, (gelBox.h - padSize - 26) * 0.5);
 
-  // Force handle anchor inside top-right Hertz cross-section box
-  const forceOriginX = rightX + rightW * 0.5;
-  const forceOriginY = innerY + (layoutMode === "two" ? topH * 0.54 : topH * 0.42);
+  const rightSub = computeResponsiveTwoPanels(
+    { ...rightArea, cx: rightArea.x + rightArea.w * 0.5, cy: rightArea.y + rightArea.h * 0.5, fullW: rightArea.w, fullH: rightArea.h },
+    true,
+    layoutMode === "full",
+    { pad: 0, gap: 12, topFrac: 0.52, minSideBySideW: 99999 }
+  );
+  const hertzBox = rightSub.left;
+  const raceBox = rightSub.right;
 
-  // Stiction threshold bar geometry inside bottom-right box
-  const barX = rightX + 94;
-  const barW = Math.max(60, rightW - 110);
-  const rowGap = clamp((Math.max(botH, 90) - 36) / 3, 28, 42);
-  const gelSightBarY = botY + 28;
+  const forceOriginX = hertzBox.x + hertzBox.w * 0.5;
+  const forceOriginY = hertzBox.y + (layoutMode === "two" ? hertzBox.h * 0.54 : hertzBox.h * 0.44);
+
+  const barX = raceBox.x + 92;
+  const barW = Math.max(60, raceBox.w - 106);
+  const rowGap = clamp((Math.max(raceBox.h, 80) - 34) / 3, 24, 42);
+  const gelSightBarY = raceBox.y + 26;
   const stictionBarY = gelSightBarY + rowGap;
   const rgbBarY = stictionBarY + rowGap;
 
   return {
+    pad,
     layoutMode,
+    stacked,
+    sideInfoPad: false,
     innerX,
     innerY,
     innerW,
     innerH,
-    leftW,
+    gelBox,
+    leftW: gelBox.w,
     padSize,
     padX,
     padY,
-    fnGaugeX: rightX,
-    gaugeW: rightW,
+    fnGaugeX: hertzBox.x,
+    gaugeW: hertzBox.w,
     fnTrackX: forceOriginX,
-    fnTrackTop: innerY + 26,
+    fnTrackTop: hertzBox.y + 24,
     fnTrackBot: forceOriginY - 8,
-    rightX,
-    rightW,
-    topH,
-    botY,
-    botH,
+    rightX: hertzBox.x,
+    rightW: hertzBox.w,
+    hertzY: hertzBox.y,
+    topH: hertzBox.h,
+    botY: raceBox.y,
+    botH: raceBox.h,
     forceOriginX,
     forceOriginY,
     barX,
@@ -587,31 +646,31 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-wet-glass",
       kicker: "Contact & Tactile Physics",
-      title: "Why Robot Fingers Feel Slip Before Cameras See Anything Drop",
-      body: "Lift a heavy wet glass and your fingertips feel the outer edge creep before the glass actually slips down: that outer **micro-slip is real-world contact physics**. On screen is a **GelSight** soft silicone fingertip pad lit by three colored RGB LEDs with a grid of surface marker dots beside the normal squeeze bar `F_n`, letting robots feel incipient slip warnings even when wrist cameras are blocked.",
-      callout: "Detecting micro-slip along the outer rim warns a robot well before an object drops.",
+      title: "Why Robot Fingers Need Skin When Cameras Get Blocked",
+      body: "Lift a wet drinking glass and your fingertips feel tiny micro-skids along the edge long before the glass actually slips: that outer **micro-slip is real contact physics**. On robots, wrist cameras are often blocked by the mug or gripper fingers themselves. On screen is a **GelSight / DIGIT** soft silicone fingertip pad dotted with painted tracking markers next to a normal squeeze gauge `F_n`.",
+      callout: "Optical fingertip skin senses contact and rim micro-slip directly at the finger even when cameras are blocked.",
       presetPatch: {
         normalForceN: 6.0,
-        tangentialForceN: 0.2,
+        tangentialForceN: 0.0,
         frictionMu: 0.45,
         elastomerModulusKpa: 420,
         stictionTorqueNm: 1.6,
-        autoRamp: true
+        autoRamp: false
       },
       visibleLayers: ["gelsight"],
       focusHandles: [],
-      hudIndices: [0],
-      autoPlay: true,
-      camera: { scale: 1.12, nx: 0.44, ny: 0.50 }
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.46, ny: 0.50 }
     },
     {
-      id: "intro-2-hertz",
-      kicker: "Elastomer Mechanics",
-      title: "Hertzian Contact Patches and RGB Photometric Stereo",
-      body: "Pressing a curved object onto silicone (**modulus `E*`**, effective combined softness) with force `F_n` forms a circular dimple of radius `a = (3 F_n R / (4 E*))^(1/3)`. Inside GelSight and DIGIT, **RGB photometric stereo** places three colored LEDs 120° apart so light angles turn surface slope directly into RGB shading read by a tiny camera as crisp 3D depth.",
-      callout: "Squeezing harder or softening the elastomer widens the circular Hertzian patch and its RGB-shaded dimple.",
+      id: "intro-2-photometric-stereo",
+      kicker: "Optical Tactile Sensing",
+      title: "Turning 120° Colored LEDs Into 3D Dimple Shape",
+      body: "How does a tiny camera inside a sealed silicone finger measure 3D indentation? Inside GelSight and DIGIT, **RGB photometric stereo** places Red, Green, and Blue LEDs `120°` apart sideways around the clear elastomer. Pressing an object forms a dimple whose tilted slopes catch different LED colors, so pixel RGB intensities convert directly into 3D **indentation depth `δ`** and contact **patch radius `a`**.",
+      callout: "Directional 120° RGB lighting encodes surface slopes directly as pixel color to reconstruct 3D contact depth δ.",
       presetPatch: {
         normalForceN: 7.5,
         tangentialForceN: 0.0,
@@ -624,14 +683,34 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       focusHandles: [],
       hudIndices: [1, 3],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.46, ny: 0.50 }
+      camera: { scale: 1.08, nx: 0.46, ny: 0.50 }
     },
     {
-      id: "intro-3-visual",
+      id: "intro-3-hertz-patch",
+      kicker: "Hertzian Mechanics",
+      title: "How Squeeze Force F_n and Gel Softness E* Size the Patch",
+      body: "When a curved object of radius `R` presses with normal force `F_n` into soft rubber (**effective modulus `E*`** in kilopascals `kPa`: low `E*` feels like marshmallow, high `E*` like firm tire rubber), **Hertzian contact** creates a circular dimple of radius `a = (3 F_n R / (4 E*))^(1/3)` and peak center pressure `p₀` (`kPa`). Softening `E*` or squeezing harder widens the dashed white circle.",
+      callout: "Contact radius scales as the cube root (F_n / E*)^(1/3), widening the dimple as gel softens or load rises.",
+      presetPatch: {
+        normalForceN: 6.0,
+        tangentialForceN: 0.0,
+        frictionMu: 0.45,
+        elastomerModulusKpa: 250,
+        stictionTorqueNm: 1.6,
+        autoRamp: false
+      },
+      visibleLayers: ["gelsight"],
+      focusHandles: [],
+      hudIndices: [1, 3],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.46, ny: 0.50 }
+    },
+    {
+      id: "intro-4-pressure-and-rim-slip",
       kicker: "Partial Slip Warning",
-      title: "Reading the Pressure Bell and Amber Micro-Slip Ring",
-      body: "Look at the blue Hertz pressure dome on the right: contact pressure peaks at the center (r = 0) and drops all the way to zero at the edge (r = a). When sideways shear F_t pulls on the object, local grip μ p(r) breaks first at the weak rim! Green center dots remain stuck inside stick radius c while amber outer dots creep and lag, forming a visible Cattaneo-Mindlin partial-slip annulus.",
-      callout: "Amber dots lag inside the outer ring (c < r <= a) long before gross sliding (|F_t| >= μ F_n) drops the object.",
+      title: "Reading Pressure p(r), Shear Traction q(r), and Rim Micro-Slip",
+      body: "Now look at the right plot: the blue dome **`p(r)`** shows normal pressure peaking at center `r = 0` and dropping to `0` at rim `r = a`. When sideways pull **`F_t`** arrives, the purple curve **`q(r)`** plots local sideways shear stress: it rises inside the green **stick core** (radius `c`) and hits the friction ceiling `μ p(r)` across the outer amber **partial-slip annulus** (`c < r <= a`), yielding slip-ring fraction **`1 - (c/a)²`** long before drop!",
+      callout: "Because p(r) drops to zero at r = a, shear traction q(r) hits μ p(r) at the rim first while the center sticks.",
       presetPatch: {
         normalForceN: 6.0,
         tangentialForceN: 1.6,
@@ -644,14 +723,14 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       focusHandles: [],
       hudIndices: [0, 2],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-stiction",
-      kicker: "Sensor Race",
-      title: "Why Gearbox Stiction Blinds Motor Current on Delicate Grasps",
-      body: "Compact **harmonic-drive** robot gearboxes exhibit **Stribeck stiction `τ_s`** (extra breakaway stick friction). On a delicate `2 N` grasp, fingertip shear torque `τ_load = r_arm · F_t` stays buried beneath that dashed orange deadband, blinding motor current `I_m` at zero. GelSight spots the real **Cattaneo-Mindlin** rim micro-slip at `12%` area and triggers a reflex squeeze before occluded RGB sees the drop.",
-      callout: "Compare all three bars in the bottom-right race: GelSight warns early, Motor I_m hides in stiction, and RGB sees drop too late.",
+      id: "intro-5-stiction-blindness",
+      kicker: "Gearbox Deadband",
+      title: "Why Harmonic-Drive Stribeck Stiction Blinds Motor Current",
+      body: "Why not just measure fingertip pull from arm motor current `I_m`? Robot joints use high-ratio **harmonic-drive gearboxes** with **Stribeck stiction `τ_s`** (extra breakaway stick friction from rest, like shoving a heavy sofa before it slides). On a delicate `2 N` grasp, fingertip torque `τ_load = r_arm · F_t` (lever arm `r_arm` times shear) hides below `τ_s`, leaving `I_m` blind at zero while GelSight warns immediately.",
+      callout: "Gearbox stiction τ_s masks small fingertip shear torques, blinding motor current on fragile grasps.",
       presetPatch: {
         normalForceN: 2.0,
         tangentialForceN: 0.7,
@@ -664,7 +743,27 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       focusHandles: [],
       hudIndices: [4, 5],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.54, ny: 0.52 }
+      camera: { scale: 1.04, nx: 0.52, ny: 0.52 }
+    },
+    {
+      id: "intro-6-sensor-race",
+      kicker: "3-Way Sensor Race",
+      title: "Tactile Lead Time Before Gross Slip and Object Drop",
+      body: "Watch the bottom-right three-bar race as shear ramps toward `μ F_n`: **GelSight** triggers early at `12%` partial-slip ring area, **Motor `I_m`** wakes only above `τ_s`, and **Occluded RGB** reacts only after `>1.5 mm` gross drop. **Tactile Lead** (`% pre-drop` in the HUD) measures that safety margin across **traction utilization `F_t / (μ F_n)`** (fraction of max grip used before `1.0` gross slip).",
+      callout: "GelSight detects rim micro-slip early across F_t / (μ F_n), giving controllers vital lead time before gross drop.",
+      presetPatch: {
+        normalForceN: 5.0,
+        tangentialForceN: 0.2,
+        frictionMu: 0.45,
+        elastomerModulusKpa: 420,
+        stictionTorqueNm: 1.6,
+        autoRamp: true
+      },
+      visibleLayers: ["gelsight", "hertz", "race"],
+      focusHandles: [],
+      hudIndices: [0, 4, 5],
+      autoPlay: true,
+      camera: { scale: 1.04, nx: 0.52, ny: 0.52 }
     }
   ],
   steps: [
@@ -723,8 +822,8 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           id: "bridge-hertz-to-slip",
           kicker: "Concept Bridge",
           title: "Why Slip Starts at the Rim Long Before the Whole Object Drops",
-          body: "Step 1 pressed straight down, producing a dome-shaped pressure distribution p(r) that peaks in the middle and drops to zero at r = a. Now pull sideways with tangential shear F_t! Because local grip μ p(r) disappears at the outer rim r = a, micro-slip always starts around the perimeter and marches inward, shrinking the green stick core radius c = a(1 − |F_t|/(μ F_n))^(1/3).",
-          callout: "Drag sideways shear next to grow the amber outer micro-slip ring while the center stays locked.",
+          body: "Step 1 pressed straight down, producing a dome-shaped pressure distribution p(r) that peaks in the middle and drops to zero at r = a. Now pull sideways with tangential shear F_t! The purple curve q(r) plots local sideways shear stress: because local grip μ p(r) disappears at the outer rim r = a, q(r) saturates at μ p(r) around the perimeter first and marches inward, shrinking stick core c = a(1 − |F_t|/(μ F_n))^(1/3).",
+          callout: "Drag sideways shear next to watch q(r) saturate at the rim and grow the amber micro-slip ring.",
           presetPatch: { normalForceN: 6.0, tangentialForceN: 0.9, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
           visibleLayers: ["gelsight", "hertz"],
           focusHandles: [],
@@ -733,7 +832,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "With the contact patch established, we apply sideways shear `F_t` to see where sliding starts. Because Hertzian normal pressure `p(r)` drops to zero at the edge `r = a`, friction breaks at the rim first and forms a Cattaneo-Mindlin partial-slip annulus. Drag the force arrow right until the amber outer ring covers `>= 35%` around the green stick core.",
+      body: "With the contact patch established, we apply sideways shear `F_t` to see where sliding starts. Because Hertzian normal pressure `p(r)` drops to zero at the edge `r = a`, the purple shear traction `q(r)` saturates at `μ p(r)` on the rim first, forming a Cattaneo-Mindlin partial-slip annulus. Drag the force arrow right until the amber outer ring covers `>= 35%` around the green stick core.",
       tryPrompt:
         "Raise **Tangential Shear** $F_t$ (or lower **Friction** $\\mu$) until the amber outer slip ring covers $\\ge 35\\%$ while the green stick core $c > 0$ remains intact.",
       presetPatch: {
@@ -869,7 +968,22 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
     {
       id: "tactile-vla-control",
       title: "Gross Slip & Tactile Safety Reflex",
-      body: "Partial-slip physics and gearbox blindness explain why tactile-VLA policies like **FACT** fuse fingertip feedback into fast squeeze reflexes. Once shear hits `μ F_n`, the green stick core vanishes into gross slip before occluded RGB sees the drop. Run **Auto Shear Ramp** to race all three bars and watch GelSight fire at `12%` slip-ring area.",
+      bridgePages: [
+        {
+          id: "bridge-stiction-to-reflex",
+          kicker: "Concept Bridge",
+          title: "Closing the Tactile Reflex Loop Before Gross Slip",
+          body: "Step 3 showed why joint motor current misses delicate slip inside gearbox stiction. A visuotactile controller (like FACT from Lab 5.1) closes a fast feedback loop directly on fingertip skin: as soon as the partial-slip annulus hits f_ring = 1 - (c/a)² >= 12%, the gripper commands extra normal squeeze ΔF_n > 0 to expand μ F_n before gross sliding drops the object.",
+          callout: "Toggle Auto Shear Ramp ON and press Play next to race all three sensors up to gross slip.",
+          presetPatch: { normalForceN: 5.0, tangentialForceN: 0.2, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
+          visibleLayers: ["gelsight", "hertz", "race"],
+          focusHandles: [],
+          hudIndices: [0, 4, 5],
+          autoPlay: false,
+          camera: { scale: 1.04, nx: 0.52, ny: 0.52 }
+        }
+      ],
+      body: "Partial-slip physics and gearbox blindness explain why tactile-VLA policies like **FACT** fuse fingertip feedback into fast squeeze reflexes (`ΔF_n > 0` when `f_ring >= 12%`). Once shear hits `μ F_n`, the green stick core vanishes into gross slip before occluded RGB sees the drop. Run **Auto Shear Ramp** to race all three bars across traction utilization `F_t / (μ F_n)`.",
       tryPrompt:
         "Toggle **Auto Shear Ramp** ON and press **Play** (or drag $F_t \\ge \\mu F_n$) to trigger gross slip and watch the full sensor race.",
       presetPatch: {
@@ -1029,7 +1143,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       title: "3-Color Photometric Stereo in GelSight & DIGIT",
       category: "architecture",
       markdown:
-        "Both **GelSight** [@yuan2017gelsight] and **DIGIT** [@lambeta2020digit] embed a camera behind a reflective elastomer illuminated by three azimuthally separated LEDs ($0^\\circ, 120^\\circ, 240^\\circ$). Each pixel's RGB vector $(I_R, I_G, I_B)$ inverts directly to surface gradient $(\\partial z/\\partial x, \\partial z/\\partial y)$, while printed surface dot arrays track tangential shear displacement.",
+        "Both **GelSight** [@yuan2017gelsight] and **DIGIT** [@lambeta2020digit] embed a camera behind a reflective elastomer illuminated by three azimuthally separated LEDs ($0^\\circ, 120^\\circ, 240^\\circ$), where $\\rho_k$ is surface reflectance and $\\mathbf{n} \\cdot \\mathbf{l}_k$ projects the surface normal onto LED direction $k$. Each pixel's RGB vector $(I_R, I_G, I_B)$ inverts directly to surface gradient $(\\partial z/\\partial x, \\partial z/\\partial y)$, while printed surface dot arrays track tangential shear displacement.",
       formula:
         "I_k(x,y) = \\rho_k\\,\\max\\!\\big(0,\\; \\mathbf{n}(x,y)\\cdot \\mathbf{l}_k\\big), \\qquad k \\in \\{R, G, B\\}",
       citations: ["yuan2017gelsight", "lambeta2020digit"]
@@ -1039,7 +1153,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       title: "Stribeck Gearbox Stiction vs Tactile Force Policies",
       category: "systems",
       markdown:
-        "Joint current estimation suffers from a static Stribeck breakaway threshold $\\tau_s$ that masks small fingertip forces ($r_{\\text{arm}} F_t < \\tau_s$). Combining fingertip visuotactile slip observers with force/impedance policies [@hogan1985; @fact2026] closes the control loop directly at the contact interface.",
+        "Joint current estimation suffers from a static Stribeck breakaway threshold $\\tau_s$ (above Coulomb sliding friction $\\tau_c$, decaying over Stribeck speed scale $\\omega_s$ plus viscous drag $b\\omega$) that masks small fingertip forces ($r_{\\text{arm}} F_t < \\tau_s$). Combining fingertip visuotactile slip observers with force/impedance policies [@hogan1985; @fact2026] closes the control loop directly at the contact interface.",
       formula:
         "\\tau_f(\\omega) = \\tau_c + (\\tau_s - \\tau_c)e^{-(\\omega/\\omega_s)^2} + b\\omega, \\qquad F_{t,\\text{warn}} \\ll \\mu F_n",
       citations: ["hogan1985", "fact2026"]
@@ -1138,20 +1252,20 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       const fyPx = layout.fnTrackBot - tFn * Math.max(20, layout.fnTrackBot - layout.fnTrackTop);
       candidates.push({
         id: "force-handle",
-        x: clamp(layout.fnTrackX, safe.x + 20, safe.x + safe.w - 20),
-        y: clamp(fyPx, safe.y + 20, safe.y + safe.h - 20),
+        x: clamp(layout.fnTrackX, layout.innerX + 16, layout.innerX + layout.innerW - 16),
+        y: clamp(fyPx, layout.innerY + 16, layout.innerY + layout.innerH - 16),
         radius: 8,
         label: `F_n=${fn.toFixed(1)} N`
       });
     } else {
-      const fxPx = clamp(layout.forceOriginX + ft * 16, layout.rightX + 20, layout.rightX + layout.rightW - 20);
-      const fyPx = clamp(layout.forceOriginY - fn * 3.8, layout.innerY + 26, layout.forceOriginY - 8);
+      const fxPx = clamp(layout.forceOriginX + ft * (layout.rightW < 340 ? 11 : 16), layout.rightX + 18, layout.rightX + layout.rightW - 18);
+      const fyPx = clamp(layout.forceOriginY - fn * (layout.topH < 120 ? 2.2 : 3.6), layout.hertzY + 20, layout.forceOriginY - 6);
       candidates.push({
         id: "force-handle",
         x: fxPx,
         y: fyPx,
         radius: 8,
-        label: `F_n=${fn.toFixed(1)}N · F_t=${ft.toFixed(1)}N`
+        label: layout.rightW < 340 ? `F_n=${fn.toFixed(1)} F_t=${ft.toFixed(1)}` : `F_n=${fn.toFixed(1)}N · F_t=${ft.toFixed(1)}N`
       });
     }
 
@@ -1165,7 +1279,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       candidates.push({
         id: "stiction-handle",
         x: sticX,
-        y: layout.stictionBarY + 9,
+        y: layout.stictionBarY + 8,
         radius: 7,
         label: `τ_s=${stictionNm.toFixed(1)} N·m`
       });
@@ -1185,8 +1299,10 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       visibleLayers: sim.layoutMode === "two" ? ["gelsight", "hertz"] : ["gelsight", "hertz", "race"]
     });
     if (handleId === "force-handle") {
-      const nextFt = clamp((ctx.x - layout.forceOriginX) / 16, 0, 10.0);
-      const nextFn = clamp((layout.forceOriginY - ctx.y) / 3.8, 1.0, 15.0);
+      const ftScale = layout.rightW < 340 ? 11 : 16;
+      const fnScale = layout.topH < 120 ? 2.2 : 3.6;
+      const nextFt = clamp((ctx.x - layout.forceOriginX) / ftScale, 0, 10.0);
+      const nextFn = clamp((layout.forceOriginY - ctx.y) / fnScale, 1.0, 15.0);
       sim.ft = Math.round(nextFt * 20) / 20;
       sim.fn = Math.round(nextFn * 2) / 2;
     } else if (handleId === "stiction-handle") {
@@ -1207,7 +1323,6 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
     state.sim.fnTrackTop = layout.fnTrackTop;
     state.sim.fnTrackBot = layout.fnTrackBot;
 
-    const pad = 16;
     const frameTitle =
       layout.layoutMode === "gelsight"
         ? "GelSight / DIGIT 120° RGB Stereo & Hertz Contact Patch"
@@ -1221,18 +1336,19 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           ? `Stick c/a = ${(cm.stickRatio * 100).toFixed(0)}% · Slip Ring = ${(cm.slipRingAreaFraction * 100).toFixed(0)}%`
           : "Hertz + Partial-Slip Annulus vs Stribeck Stiction";
 
-    drawPanelFrame(
+    const inner = drawPanelFrame(
       ctx,
-      safe.x + pad,
-      safe.y + pad,
-      safe.w - pad * 2,
-      safe.h - pad * 2,
+      safe.x + layout.pad,
+      safe.y + layout.pad,
+      safe.w - layout.pad * 2,
+      safe.h - layout.pad * 2,
       frameTitle,
       frameSub,
       PALETTE.purple
     );
+    const innerBounds = { x: inner.x + 2, y: inner.y + 2, w: Math.max(60, inner.w - 4), h: Math.max(60, inner.h - 4) };
 
-    // 1. Left: 3-Directional RGB Photometric-Stereo GelSight/DIGIT Pad + 8x8 Shear Markers
+    // 1. Left/Top: 3-Directional RGB Photometric-Stereo GelSight/DIGIT Pad + 8x8 Shear Markers
     if (showGel) {
       const cacheKey = `${fn.toFixed(2)}_${Math.round(modulusPa)}`;
       let grid = state.sim.cachedGrid;
@@ -1245,7 +1361,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         grid = { ...grid, markers: fresh.markers };
       }
 
-      drawRoundedBox(ctx, layout.padX - 6, layout.padY - 6, layout.padSize + 12, layout.padSize + 12, 12, {
+      drawRoundedBox(ctx, layout.padX - 4, layout.padY - 4, layout.padSize + 8, layout.padSize + 8, 10, {
         fill: "#0f172a",
         stroke: PALETTE.slate,
         lineWidth: 1.5
@@ -1302,7 +1418,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         const vx = m.dxMm * mmToPx * 2.2;
         const vy = m.dyMm * mmToPx * 2.2;
         ctx.beginPath();
-        ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+        ctx.arc(mx, my, 1.6, 0, Math.PI * 2);
         ctx.fillStyle = m.inSlipRing
           ? "#fbbf24"
           : m.inStickCore
@@ -1312,48 +1428,75 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         if (Math.hypot(vx, vy) > 1.5) {
           drawArrow(ctx, mx, my, mx + vx, my + vy, {
             color: m.inSlipRing ? "#f59e0b" : "#e2e8f0",
-            lineWidth: 1.3,
-            headLen: 4.5
+            lineWidth: 1.2,
+            headLen: 4
           });
         }
       }
       ctx.restore();
 
-      drawPillLabel(ctx, "GelSight / DIGIT 120° RGB Stereo", padCx, layout.padY - 16, {
-        color: PALETTE.ink,
-        border: PALETTE.line
-      });
-      drawPillLabel(
-        ctx,
-        showHertz
-          ? `a=${hertz.contactRadiusMm.toFixed(2)}mm · c=${cm.stickRadiusMm.toFixed(2)}mm · Slip ${(cm.slipRingAreaFraction * 100).toFixed(0)}%`
-          : `Contact Patch a = ${hertz.contactRadiusMm.toFixed(2)} mm · Depth δ = ${hertz.indentationDepthMm.toFixed(2)} mm`,
-        padCx,
-        layout.padY + layout.padSize + 19,
-        {
-          color: showHertz
-            ? cm.grossSlip
-              ? PALETTE.red
-              : cm.incipientSlip
-                ? PALETTE.amber
-                : PALETTE.green
-            : PALETTE.blue,
-          border: showHertz && cm.grossSlip ? PALETTE.red : PALETTE.line
-        }
-      );
+      const infoLabel = showHertz
+        ? `a=${hertz.contactRadiusMm.toFixed(1)} c=${cm.stickRadiusMm.toFixed(1)} · Slip ${(cm.slipRingAreaFraction * 100).toFixed(0)}%`
+        : `a=${hertz.contactRadiusMm.toFixed(2)}mm · δ=${hertz.indentationDepthMm.toFixed(2)}mm`;
+      const infoColor = showHertz
+        ? cm.grossSlip
+          ? PALETTE.red
+          : cm.incipientSlip
+            ? PALETTE.amber
+            : PALETTE.green
+        : PALETTE.blue;
+
+      if (layout.sideInfoPad) {
+        const infoX = layout.padX + layout.padSize + 14;
+        const infoW = Math.max(80, layout.gelBox.x + layout.gelBox.w - infoX - 4);
+        const infoBounds = { x: infoX, y: layout.gelBox.y, w: infoW, h: layout.gelBox.h };
+        drawPillLabel(ctx, "GelSight 120° RGB", infoX + infoW * 0.5, layout.padY + 14, {
+          color: PALETTE.ink,
+          border: PALETTE.line,
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: infoBounds
+        });
+        drawPillLabel(ctx, infoLabel, infoX + infoW * 0.5, layout.padY + 38, {
+          color: infoColor,
+          border: showHertz && cm.grossSlip ? PALETTE.red : PALETTE.line,
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: infoBounds
+        });
+        drawPillLabel(ctx, `p₀=${hertz.peakPressureKpa.toFixed(0)}kPa · E*=${(modulusPa / 1000).toFixed(0)}kPa`, infoX + infoW * 0.5, layout.padY + 62, {
+          color: PALETTE.sub,
+          border: PALETTE.line,
+          font: '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: infoBounds
+        });
+      } else {
+        drawPillLabel(ctx, layout.stacked ? "GelSight 120° RGB" : "GelSight / DIGIT 120° RGB Stereo", padCx, layout.padY - 14, {
+          color: PALETTE.ink,
+          border: PALETTE.line,
+          font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: layout.gelBox
+        });
+        drawPillLabel(ctx, infoLabel, padCx, layout.padY + layout.padSize + 16, {
+          color: infoColor,
+          border: showHertz && cm.grossSlip ? PALETTE.red : PALETTE.line,
+          font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: layout.gelBox
+        });
+      }
 
       // Spacious vertical Normal Load gauge when GelSight-only is focused (Step 1)
       if (layout.layoutMode === "gelsight") {
-        drawRoundedBox(ctx, layout.fnGaugeX, layout.padY - 6, layout.gaugeW, layout.padSize + 12, 12, {
+        drawRoundedBox(ctx, layout.fnGaugeX, layout.padY - 4, layout.gaugeW, layout.padSize + 8, 12, {
           fill: "#f8fafc",
           stroke: PALETTE.line,
           lineWidth: 1.2
         });
         ctx.save();
-        ctx.font = '600 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
+        ctx.font = layout.stacked
+          ? '600 9.5px Inter, ui-sans-serif, system-ui, sans-serif'
+          : '600 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "center";
-        ctx.fillText("Normal Squeeze F_n", layout.fnTrackX, layout.padY + 14);
+        ctx.fillText(layout.stacked ? "Squeeze F_n" : "Normal Squeeze F_n", layout.fnTrackX, layout.padY + 14, Math.max(40, layout.gaugeW - 8));
 
         ctx.beginPath();
         ctx.moveTo(layout.fnTrackX, layout.fnTrackTop);
@@ -1372,30 +1515,38 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         ctx.lineWidth = 6;
         ctx.stroke();
 
-        ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.sub;
-        ctx.fillText(`E*=${(modulusPa / 1000).toFixed(0)} kPa`, layout.fnTrackX, layout.padY + layout.padSize - 4);
+        ctx.fillText(`E*=${(modulusPa / 1000).toFixed(0)} kPa`, layout.fnTrackX, layout.padY + layout.padSize - 4, Math.max(40, layout.gaugeW - 8));
         ctx.restore();
       }
     }
 
-    // 2. Top-Right: Hertzian Pressure p(r) & Cattaneo-Mindlin Shear q(r) Cross-Section
+    // 2. Top-Right (or Middle on Mobile): Hertzian Pressure p(r) & Cattaneo-Mindlin Shear q(r) Cross-Section
     if (showHertz) {
-      drawRoundedBox(ctx, layout.rightX, layout.innerY, layout.rightW, layout.topH, 10, {
+      drawRoundedBox(ctx, layout.rightX, layout.hertzY, layout.rightW, layout.topH, 10, {
         fill: "#f8fafc",
         stroke: PALETTE.line,
         lineWidth: 1.2
       });
       ctx.save();
-      ctx.font = '600 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
+      ctx.font = layout.topH < 120
+        ? '600 9.5px Inter, ui-sans-serif, system-ui, sans-serif'
+        : '600 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
-      ctx.fillText("Hertz p(r) & Cattaneo-Mindlin Shear q(r)", layout.rightX + 10, layout.innerY + 16);
+      ctx.fillText(
+        layout.rightW < 300 ? "Hertz p(r) & Shear q(r)" : "Hertz p(r) & Cattaneo-Mindlin Shear q(r)",
+        layout.rightX + 10,
+        layout.hertzY + 14,
+        Math.max(60, layout.rightW - 20)
+      );
 
-      const baseLineY = layout.innerY + layout.topH - 22;
+      const baseLineY = layout.hertzY + layout.topH - 18;
       const plotHalfW = layout.rightW * 0.4;
       const rMaxMm = 9.0;
-      const pScale = clamp((layout.layoutMode === "two" ? 130 : 74) / Math.max(hertz.peakPressureKpa, 80), 0.12, 1.15);
+      const maxCurveH = Math.max(24, layout.topH - 42);
+      const pScale = clamp(maxCurveH / Math.max(hertz.peakPressureKpa, 80), 0.08, 1.15);
 
       ctx.beginPath();
       ctx.moveTo(layout.forceOriginX - plotHalfW, baseLineY);
@@ -1432,35 +1583,35 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       ctx.stroke();
 
       const fxPx = clamp(
-        layout.forceOriginX + ft * 16,
-        layout.rightX + 20,
-        layout.rightX + layout.rightW - 20
+        layout.forceOriginX + ft * (layout.rightW < 340 ? 11 : 16),
+        layout.rightX + 18,
+        layout.rightX + layout.rightW - 18
       );
       const fyPx = clamp(
-        layout.forceOriginY - fn * 3.8,
-        layout.innerY + 26,
-        layout.forceOriginY - 8
+        layout.forceOriginY - fn * (layout.topH < 120 ? 2.2 : 3.6),
+        layout.hertzY + 20,
+        layout.forceOriginY - 6
       );
       drawArrow(ctx, fxPx, fyPx, layout.forceOriginX, baseLineY - 2, {
         color: cm.grossSlip ? PALETTE.red : PALETTE.blue,
         lineWidth: 2.2,
-        headLen: 8
+        headLen: 7
       });
-      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.blue;
       ctx.textAlign = "left";
-      ctx.fillText(`p₀=${hertz.peakPressureKpa.toFixed(0)}kPa`, layout.rightX + 10, baseLineY + 13);
+      ctx.fillText(`p₀=${hertz.peakPressureKpa.toFixed(0)}kPa`, layout.rightX + 10, baseLineY + 11);
       ctx.fillStyle = PALETTE.purple;
       ctx.textAlign = "right";
       ctx.fillText(
-        `μF_n=${(mu * fn).toFixed(2)}N`,
+        `q(r) ≤ μF_n=${(mu * fn).toFixed(2)}N`,
         layout.rightX + layout.rightW - 10,
-        baseLineY + 13
+        baseLineY + 11
       );
       ctx.restore();
     }
 
-    // 3. Bottom-Right: 3-Way Sensor Race (GelSight vs Motor Current Stribeck Deadband vs RGB)
+    // 3. Bottom-Right (or Bottom on Mobile): 3-Way Sensor Race (GelSight vs Motor Current Stribeck Deadband vs RGB)
     if (showRace) {
       drawRoundedBox(ctx, layout.rightX, layout.botY, layout.rightW, layout.botH, 10, {
         fill: "#ffffff",
@@ -1468,11 +1619,14 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         lineWidth: 1.2
       });
       ctx.save();
-      ctx.font = '600 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
+      ctx.font = layout.botH < 100
+        ? '600 9.5px Inter, ui-sans-serif, system-ui, sans-serif'
+        : '600 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
-      ctx.fillText("Sensor Detection Race", layout.rightX + 10, layout.botY + 16);
+      ctx.fillText("Sensor Detection Race", layout.rightX + 10, layout.botY + 13);
 
+      const barH = layout.botH < 95 ? 14 : 18;
       const rows = [
         {
           name: "GelSight",
@@ -1499,19 +1653,21 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       ];
 
       for (const r of rows) {
-        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = layout.rightW < 340
+          ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+          : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
-        ctx.fillText(r.name, layout.rightX + 10, r.y + 11);
+        ctx.fillText(r.name, layout.rightX + 8, r.y + barH * 0.65);
 
-        drawRoundedBox(ctx, layout.barX, r.y, layout.barW, 18, 5, {
+        drawRoundedBox(ctx, layout.barX, r.y, layout.barW, barH, 4, {
           fill: PALETTE.soft,
           stroke: PALETTE.line,
           lineWidth: 1
         });
         if (r.showStiction) {
           const deadW = clamp((stictionNm / 3.2) * layout.barW, 4, layout.barW);
-          drawRoundedBox(ctx, layout.barX, r.y, deadW, 18, 5, {
+          drawRoundedBox(ctx, layout.barX, r.y, deadW, barH, 4, {
             fill: "rgba(235, 104, 52, 0.16)",
             stroke: PALETTE.orange,
             lineWidth: 1,
@@ -1519,24 +1675,25 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           });
         }
         const fillW = Math.max(4, r.frac * layout.barW);
-        drawRoundedBox(ctx, layout.barX, r.y, fillW, 18, 5, {
+        drawRoundedBox(ctx, layout.barX, r.y, fillW, barH, 4, {
           fill: `${r.color}33`,
           stroke: r.color,
           lineWidth: 1.3
         });
-        ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = r.color === PALETTE.mute ? PALETTE.sub : r.color;
         ctx.textAlign = "right";
-        ctx.fillText(r.status, layout.barX + layout.barW - 5, r.y + 12);
+        ctx.fillText(r.status, layout.barX + layout.barW - 5, r.y + barH * 0.65, Math.max(30, layout.barW - 10));
       }
 
       if (cm.grossSlip) {
         drawBadge(
           ctx,
-          `OBJECT DROPPING (${mod.objectDropMm.toFixed(1)} mm)`,
-          layout.rightX + layout.rightW - 94,
-          layout.botY + 15,
-          PALETTE.red
+          `DROP (${mod.objectDropMm.toFixed(1)}mm)`,
+          layout.rightX + layout.rightW - 60,
+          layout.botY + 13,
+          PALETTE.red,
+          { bounds: { x: layout.rightX, y: layout.botY, w: layout.rightW, h: layout.botH } }
         );
       }
       ctx.restore();
@@ -1547,15 +1704,16 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
     for (const h of handles) {
       const labelOffsetY =
         h.id === "stiction-handle"
-          ? -22
+          ? -18
           : layout.layoutMode === "gelsight" && h.y < layout.fnTrackTop + 28
-            ? 22
+            ? 20
             : -18;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: h.id === "force-handle" ? PALETTE.blue : PALETTE.orange,
-        labelOffsetY
+        labelOffsetY,
+        bounds: innerBounds
       });
     }
   },

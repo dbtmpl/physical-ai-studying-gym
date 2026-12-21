@@ -2595,7 +2595,7 @@ body:has(.pe-workspace) {
   left: 50%;
   transform: translateX(-50%);
   width: min(760px, calc(100vw - 48px));
-  max-height: min(30dvh, 260px);
+  max-height: min(32dvh, 270px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -3291,7 +3291,7 @@ body:has(.pe-workspace) {
 
   .pe-prompt-card {
     padding: 8px 12px 9px;
-    max-height: min(37dvh, 310px);
+    max-height: min(34dvh, 275px);
   }
 
   .pe-prompt-meta {

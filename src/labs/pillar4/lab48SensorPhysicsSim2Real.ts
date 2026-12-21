@@ -2,11 +2,12 @@ import React from "react";
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDragHandle,
   drawPanelFrame,
-  drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -50,6 +51,8 @@ export interface Lab48Sim {
     right: { x: number; y: number; w: number; h: number };
     showLeft: boolean;
     showRight: boolean;
+    li?: SafeRect;
+    ri?: SafeRect;
   };
 }
 
@@ -92,50 +95,28 @@ function syncFromParams(sim: Lab48Sim, params: LabParams) {
 }
 
 function computeTwoPanelLayout(safe: SafeRect, showLeft = true, showRight = true) {
-  const pad = 16;
-  const gap = 12;
-  const x = safe.x + pad;
-  const y = safe.y + pad;
-  const w = Math.max(180, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
-
-  if (showLeft && !showRight) {
-    const full = { x, y, w, h };
-    return { left: full, right: full, showLeft, showRight };
-  }
-  if (!showLeft && showRight) {
-    const full = { x, y, w, h };
-    return { left: full, right: full, showLeft, showRight };
-  }
-
-  const stacked = safe.w < 580 || safe.w < safe.h * 0.95;
-  if (stacked) {
-    const topH = Math.max(100, Math.floor((h - gap) * 0.52));
-    const botH = Math.max(96, h - gap - topH);
-    return {
-      left: { x, y, w, h: topH },
-      right: { x, y: y + topH + gap, w, h: botH },
-      showLeft,
-      showRight
-    };
-  }
-
-  const leftW = Math.floor((w - gap) * 0.52);
-  const rightW = w - gap - leftW;
+  const res = computeResponsiveTwoPanels(safe, showLeft, showRight, {
+    leftFrac: 0.52,
+    topFrac: 0.52,
+    minSideBySideW: 580
+  });
   return {
-    left: { x, y, w: leftW, h },
-    right: { x: x + leftW + gap, y, w: rightW, h },
+    left: res.left,
+    right: res.right,
     showLeft,
     showRight
   };
 }
 
 function computePanelInner(panel: { x: number; y: number; w: number; h: number }): SafeRect {
-  const pad = 12;
+  const isCompactH = panel.h < 148;
+  const isNarrowW = panel.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
   const innerX = panel.x + pad;
-  const innerY = panel.y + 36;
+  const innerY = panel.y + headerH;
   const innerW = Math.max(20, panel.w - pad * 2);
-  const innerH = Math.max(20, panel.h - 36 - pad);
+  const innerH = Math.max(20, panel.h - headerH - pad);
   return {
     x: innerX,
     y: innerY,
@@ -150,19 +131,19 @@ function computePanelInner(panel: { x: number; y: number; w: number; h: number }
 
 function heatmapBounds(ri: SafeRect) {
   return {
-    hx: ri.x + 34,
-    hy: ri.y + 18,
-    hw: Math.max(80, ri.w - 50),
-    hh: Math.max(80, ri.h - 62)
+    hx: ri.x + 42,
+    hy: ri.y + 16,
+    hw: Math.max(52, ri.w - 88),
+    hh: Math.max(40, ri.h - 40)
   };
 }
 
 function paramPlaneBounds(ri: SafeRect) {
   return {
-    px: ri.x + 38,
-    py: ri.y + 20,
-    pw: Math.max(80, ri.w - 54),
-    ph: Math.max(80, ri.h - 66)
+    px: ri.x + 42,
+    py: ri.y + 18,
+    pw: Math.max(52, ri.w - 56),
+    ph: Math.max(40, ri.h - 46)
   };
 }
 
@@ -499,42 +480,68 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
-      kicker: "Camera & Depth Physics",
-      title: "Why Real Cameras and Depth Rigs Deviate From Ideal Geometry",
-      body: "Ideal pinhole simulators snap every pixel at once with exact depth. On screen, the left view shows vertical pillars skewed orange as a **CMOS rolling shutter** reads rows sequentially during fast camera yaw, while the right heatmap maps stereo depth error from **disparity `d = fB / z`** (pixel shift between two lenses spaced `B` apart). These skew, `z²/(fB)` noise, and mount tilts are **real-world hardware phenomena**.",
-      callout: "Compare bent rolling-shutter pillars on the left against quadratic stereo depth uncertainty on the right.",
+      id: "intro-1-rolling-shutter",
+      kicker: "CMOS Shutter Physics",
+      title: "Why Spinning CMOS Cameras Bend Straight Corridor Pillars",
+      body: "An ideal **global shutter** camera freezes every pixel at the exact same instant (the straight dashed gray pillars). Real low-cost **CMOS** phone and robot cameras instead use a **rolling shutter**: an electronic sweep scans pixels row by row from top to bottom over **readout time `t_read`** (the green scanline bar). Whenever the camera turns fast at yaw rate `ω_y`, lower rows expose at a rotated `SE(3)` pose (`T(v) = T_0 exp((v/H) t_read ξ^)`), bending vertical walls diagonally orange.",
+      callout: "Orange skewed pillars are a real CMOS row-scan phenomenon; setting t_read = 0 ms recovers the global-shutter reference.",
       presetPatch: {
         mode: "sensors",
         yawRateRadS: 2.2,
         readoutTimeMs: 30,
-        stereoDepthZ: 7.0,
+        stereoDepthZ: 6.5,
         stereoBaselineB: 0.12,
-        pitchErrDeg: 2.4,
-        yawErrDeg: 1.8,
+        pitchErrDeg: 0,
+        yawErrDeg: 0,
         trueInvMass: 0.65,
         trueDamping: 0.55,
         forgettingFactor: 0.985,
         measNoise: 0.02,
         focusPolicy: "rls_sysid"
       },
-      visibleLayers: ["shutter", "stereo"],
+      visibleLayers: ["shutter"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 3],
       autoPlay: true,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-visual-guide-sensors",
-      kicker: "Optical & Mount Artifacts",
-      title: "Reading Rolling Scanlines and Stereo Uncertainty Heatmaps",
-      body: "Inside the dark camera view, dashed gray lines show upright global-shutter pillars while solid orange curves show how sequential row readout time t_read skews vertical lines during yaw rate ω_y. The red floor arrow tracks ground-target shift from mounting pitch error Δθ. On the right, stereo error σ_z = (z² / (fB)) σ_d brightens rapidly at far range z and narrow baseline B.",
-      callout: "Doubling range z quadruples stereo depth uncertainty σ_z; wider camera baselines B shrink it linearly.",
+      id: "intro-2-stereo-triangulation",
+      kicker: "Stereo Triangulation",
+      title: "Why Stereo Depth Uncertainty Explodes as z² / (fB)",
+      body: "Now switch to the **stereo depth heatmap**. A stereo camera pairs two lenses spaced **baseline `B`** apart: closer objects jump farther in pixels (**disparity `d = fB / z`**). Because distance `z = fB / d` divides by disparity, tiny sub-pixel matching jitter `σ_d` inflates depth noise quadratically: **`σ_z = (z² / (fB)) σ_d`**. The **viridis** heatmap colors depth error from dark purple (accurate) to bright yellow (noisy), while the white curve plots `σ_z` (`0..50 cm` on the right axis) across range `z` for your active `B`.",
+      callout: "Doubling distance z quadruples depth error σ_z; widening camera baseline B shrinks it linearly.",
       presetPatch: {
         mode: "sensors",
-        yawRateRadS: 2.4,
-        readoutTimeMs: 32,
-        stereoDepthZ: 8.5,
+        yawRateRadS: 1.8,
+        readoutTimeMs: 28,
+        stereoDepthZ: 7.5,
+        stereoBaselineB: 0.12,
+        pitchErrDeg: 0,
+        yawErrDeg: 0,
+        trueInvMass: 0.65,
+        trueDamping: 0.55,
+        forgettingFactor: 0.985,
+        measNoise: 0.02,
+        focusPolicy: "rls_sysid"
+      },
+      visibleLayers: ["stereo"],
+      focusHandles: [],
+      hudIndices: [1],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-3-extrinsics",
+      kicker: "Camera Calibration",
+      title: "Intrinsics vs Extrinsic Mount Tilts on Grazing Rays",
+      body: "Even with a perfect lens, engineers separate **intrinsics** (internal focal length `f` and pixel center) from **extrinsics** (how the camera is bolted onto the robot body: pitch tilt `Δθ` and yaw twist `Δψ`). Look at the blue true floor point versus the red arrow inside the dark corridor view: a small `2°` to `3°` pitch tilt swings shallow **grazing rays** across the floor by decimeters, planting systematic bias into obstacle maps.",
+      callout: "Tiny extrinsic mount tilts shift shallow ground rays far farther than steep downward rays.",
+      presetPatch: {
+        mode: "sensors",
+        yawRateRadS: 2.2,
+        readoutTimeMs: 30,
+        stereoDepthZ: 8.0,
         stereoBaselineB: 0.10,
         pitchErrDeg: 3.0,
         yawErrDeg: 2.4,
@@ -546,16 +553,42 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       },
       visibleLayers: ["shutter", "stereo"],
       focusHandles: [],
-      hudIndices: [1, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: true,
-      camera: { scale: 1.14, nx: 0.72, ny: 0.48 }
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-open-loop",
+      id: "intro-4-open-vs-closed",
       kicker: "Sim-to-Real Gap",
       title: "Why Open-Loop Replay Hides Closed-Loop Crashes",
-      body: "Testing a controller on recorded logs (**open-loop replay**) hides trouble because errors reset every frame. On a heavier real robot (`θ* ≠ θ_prior`), errors feed back into actions. **Domain Randomization (`DR`)** hedges by training across randomized mass/friction ranges: narrow DR oscillates wildly under mismatch, while overly wide DR plays safe and lags sluggishly.",
-      callout: "Offline log metrics hide feedback instabilities that only show up during real closed-loop control.",
+      body: "Now move from camera geometry to **physical dynamics mismatch**. Our robot **plant** (the physical body driven by motor command `u` and speed `v`) obeys Newton's law with drag: `v̇ = θ₁ u − θ₂ v`, where `θ₁ = 1/m` (inverse mass) and `θ₂ = c/m` (damping). Evaluating a controller on recorded logs (**open-loop replay**, gray dashed) is like judging a driver by watching yesterday's video: errors reset every frame, hiding real crashes when closed-loop feedback acts on a heavier robot (`θ* ≠ θ_prior`).",
+      callout: "Open-loop replay reports illusory near-zero RMSE because logged frames reset errors every tick.",
+      presetPatch: {
+        mode: "sysid",
+        yawRateRadS: 1.8,
+        readoutTimeMs: 28,
+        stereoDepthZ: 6.5,
+        stereoBaselineB: 0.12,
+        pitchErrDeg: 2.2,
+        yawErrDeg: 1.8,
+        trueInvMass: 0.65,
+        trueDamping: 0.55,
+        forgettingFactor: 0.985,
+        measNoise: 0.02,
+        focusPolicy: "open_loop_replay"
+      },
+      visibleLayers: ["trajectories"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-5-domain-rand",
+      kicker: "Domain Randomization",
+      title: "Why Narrow DR Oscillates and Wide DR Lags Behind",
+      body: "**Domain Randomization (`DR`)** hedges against unknown hardware by training one fixed controller across randomized simulated masses and damping around prior `θ_prior`. Look at the red **Narrow DR** curve: tuned tightly to a lighter simulated robot, it over-steers and oscillates wildly on the heavier physical plant. Widening the training range (**Wide DR**, amber) stabilizes motion yet forces one sluggish compromise across all payloads.",
+      callout: "Fixed randomization faces a sharp tradeoff: Narrow DR rings violently under mismatch, while Wide DR lags behind.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -572,16 +605,16 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       },
       visibleLayers: ["trajectories"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [1, 2],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-visual-guide-sysid",
+      id: "intro-6-rls-sysid",
       kicker: "Adaptive Control",
-      title: "Closing the Gap With Live Recursive Least-Squares SysID",
-      body: "Instead of guessing one fixed range forever, **Recursive Least-Squares (`RLS`)** estimates true mass and damping `θ̂_k` live from motion residuals every tick. Its **forgetting factor `λ`** (`0.985` fades old ticks after ~67 steps) lets the green path on the right plane spiral quickly from the wrong red prior straight onto `θ*`, tracking crisply without wide-DR lag.",
-      callout: "Online RLS SysID adapts to true physical mass and damping in milliseconds without conservative wide-DR lag.",
+      title: "Closing the Gap Online With Recursive Least-Squares SysID",
+      body: "Instead of compromising with one fixed gain, **online System Identification (`RLS`)** watches real acceleration residuals tick by tick and updates `θ̂_k = [1/m, c/m]` recursively without storing old logs. A **forgetting factor `λ`** (`0.985` gives an effective memory window of `1 / (1 − λ) ≈ 67` steps) discounts stale data so payload shifts track rapidly. On the right plane (`θ₁ = 1/m` horizontal, `θ₂ = c/m` vertical), the green spiral races from the red `θ_prior` onto purple `θ*`, cutting tracking **RMSE** below wide DR.",
+      callout: "RLS adapts parameters online in ~67 ticks, locking the green trajectory cleanly onto the dashed black reference.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -598,7 +631,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       },
       visibleLayers: ["trajectories", "paramPlane"],
       focusHandles: [],
-      hudIndices: [2, 3],
+      hudIndices: [3, 4],
       autoPlay: true,
       camera: { scale: 1.06, nx: 0.50, ny: 0.48 }
     }
@@ -607,7 +640,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
     {
       id: "step-rolling-shutter",
       title: "SE(3) Rolling-Shutter Pillar Skew",
-      body: "We start our sensor-physics arc inside a single CMOS camera viewing straight corridor pillars. Unlike a global shutter freezing the whole frame at once, a rolling shutter scans rows top to bottom as the green sweep line moves down. Raise Yaw Rate to 1.8+ rad/s so later scanlines expose at a rotated SE(3) pose, skewing verticals orange.",
+      body: "We begin inside a CMOS camera viewing straight corridor pillars. Unlike a global shutter freezing the whole frame at once, a rolling shutter scans rows sequentially along the green sweep line, advancing each row's `SE(3)` pose via twist `ξ` (`T(v) = T_0 exp((v/H) t_read ξ^)`, just like Lab `4.4`). Raise **Camera Yaw Rate (ω_y)** past `1.8 rad/s` to skew verticals orange, then test `t_read = 0 ms`.",
       tryPrompt:
         "Raise **Camera Yaw Rate (ω_y)** to `1.8+ rad/s` (or drag the **ω** handle) to bend the pillars, then test `t_read = 0 ms`.",
       presetPatch: {
@@ -673,8 +706,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           id: "bridge-shutter-to-stereo",
           kicker: "Concept Bridge",
           title: "From Temporal Readout Skew to Geometric Depth & Mount Error",
-          body: "Step 1 isolated time-dependent bending inside a single moving camera. Next, two geometric errors affect even frozen cameras: stereo triangulation maps disparity d = fB / z to range z, so differentiating gives depth error σ_z = (z² / (fB)) σ_d that grows with the square of distance! Meanwhile, a small mounting pitch offset Δθ rotates grazing ground rays sharply across the floor, shifting perceived target positions by decimeters.",
-          callout: "Wider baseline B reduces far-range depth noise linearly; precise extrinsic calibration eliminates systematic ground bias.",
+          body: "Step 1 isolated time-dependent bending inside a single moving camera. Next, two geometric errors affect even frozen rigs: stereo triangulation maps disparity d = fB / z to range z, so matching noise σ_d gives depth error σ_z = (z² / (fB)) σ_d (the white 0..50 cm curve overlaid on the right viridis heatmap). Meanwhile, extrinsic mount tilts (pitch Δθ and yaw Δψ) swing shallow grazing floor rays by decimeters along the red arrow.",
+          callout: "Wider baseline B reduces far-range depth noise linearly; zeroing Δθ and Δψ removes systematic ground bias.",
           presetPatch: {
             mode: "sensors",
             yawRateRadS: 1.8,
@@ -697,7 +730,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Beyond motion skew in one image, depth perception brings two further geometric sensitivities. Stereo triangulation turns sub-pixel matching jitter `σ_d` into depth error growing quadratically with range `z`, while mounting pitch tilt `Δθ` shifts ground targets along the red arrow. Drag **Stereo Probe** across the heatmap, widen **Baseline B >= 0.24 m**, and zero pitch bias.",
+      body: "On the right heatmap, the white curve reads `σ_z (0..50 cm)` on the right axis while the viridis colors map `(z, B)` uncertainty. On the left camera floor, extrinsic pitch `Δθ` and yaw `Δψ` shift the target along the red arrow. Drag **Stereo Probe**, widen **Baseline B >= 0.24 m**, and zero **Extrinsic Pitch Error**.",
       tryPrompt:
         "Drag **Stereo Probe** across the `(z, B)` heatmap, then widen **Stereo Baseline (B)** to `0.24+ m` and zero **Extrinsic Pitch Error**.",
       presetPatch: {
@@ -714,7 +747,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         measNoise: 0.02,
         focusPolicy: "rls_sysid"
       },
-      visibleControls: ["stereoBaselineB", "pitchErrDeg"],
+      visibleControls: ["stereoBaselineB", "pitchErrDeg", "yawErrDeg"],
       visibleLayers: ["shutter", "stereo"],
       canvasStage: "stereo-extrinsics",
       focusHandles: ["stereoProbe"],
@@ -767,8 +800,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           id: "bridge-sensors-to-sysid",
           kicker: "Concept Bridge",
           title: "From Static Sensor Errors to Closed-Loop Dynamics Mismatch",
-          body: "Steps 1 and 2 examined camera errors before control begins. Now step into the feedback loop itself: when a policy is replayed open-loop against logged frames, tracking errors never feed back into future states, creating a false sense of accuracy. Put that same policy onto a heavier real robot with different mass and damping (θ* ≠ θ_prior): Narrow Domain Randomization (DR) over-steers and oscillates, while Wide DR plays it overly safe and lags behind.",
-          callout: "Switch away from Open Replay to see feedback errors compound across Narrow DR and Wide DR.",
+          body: "Steps 1 and 2 examined camera errors before control begins. Now step into the feedback loop for a physical plant v̇ = θ₁ u − θ₂ v (motor input u, velocity v, inverse mass θ₁ = 1/m, damping θ₂ = c/m). Under open-loop replay against logged frames, tracking errors never feed back into future ticks, creating an illusory near-zero RMSE. On a heavier real robot (θ* ≠ θ_prior), Narrow DR oscillates while Wide DR lags behind.",
+          callout: "Switch away from Open Replay to see closed-loop feedback errors compound across Narrow DR and Wide DR.",
           presetPatch: {
             mode: "sysid",
             yawRateRadS: 1.8,
@@ -791,7 +824,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now see how physical and sensor mismatches combine when policies move from offline logs into closed-loop control. Open-loop replay looks accurate because errors never feed back, whereas a heavier real plant (`θ* = [0.65, 0.55]`) causes **Narrow DR** to oscillate and **Wide DR** to lag. Switch **Highlighted Policy** to Narrow or Wide DR to inspect the closed-loop gap.",
+      body: "Now see how plant mismatches (`v̇ = θ₁ u − θ₂ v`) expose open-loop validation illusions. Open-loop replay looks crisp because errors reset every step, whereas on a heavier real robot (`θ* = [0.65, 0.55]`), **Narrow DR** oscillates and **Wide DR** lags in tracking **RMSE**. Switch **Highlighted Policy** to Narrow or Wide DR to inspect the closed-loop gap.",
       tryPrompt:
         "Switch **Highlighted Policy** from **Open Replay** to **Narrow DR** or **Wide DR** to inspect true closed-loop tracking.",
       presetPatch: {
@@ -847,9 +880,38 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
     {
       id: "step-rls-online-sysid",
       title: "Live Recursive Least-Squares Online SysID",
-      body: "Instead of trading speed for wide domain randomization, a controller can identify true physical dynamics online. Recursive Least-Squares (`RLS`) updates its inverse-mass and damping estimate `θ̂_k` at every tick from live residuals, spiraling along the green path on the right plane from the red prior toward `θ*`. Enable **RLS SysID** and drag `θ*` to watch both tracking and estimates lock on.",
+      bridgePages: [
+        {
+          id: "bridge-dr-to-rls",
+          kicker: "Concept Bridge",
+          title: "From Fixed Randomization to Live One-Tick Parameter Updates",
+          body: "Rather than settling for sluggish Wide DR, Recursive Least-Squares (RLS) learns the true plant parameters θ* on the fly. At each tick k, it packs the known command and speed into regressor vector φ_k = [u_k, −v_k]ᵀ, reads measured acceleration y_k, computes gain K_k from parameter uncertainty matrix P_{k-1} and forgetting factor λ, and nudges θ̂_k toward θ* along the green spiral on the right (1/m, c/m) plane.",
+          callout: "Watch the green spiral race from the wrong red prior θ₀ straight onto your draggable θ* target.",
+          presetPatch: {
+            mode: "sysid",
+            yawRateRadS: 1.8,
+            readoutTimeMs: 28,
+            stereoDepthZ: 6.5,
+            stereoBaselineB: 0.12,
+            pitchErrDeg: 2.2,
+            yawErrDeg: 1.8,
+            trueInvMass: 0.65,
+            trueDamping: 0.55,
+            forgettingFactor: 0.985,
+            measNoise: 0.02,
+            focusPolicy: "wide_dr"
+          },
+          visibleLayers: ["trajectories", "paramPlane"],
+          canvasStage: "sysid-rls",
+          focusHandles: [],
+          hudIndices: [2, 3, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Instead of trading agility for wide domain randomization, Recursive Least-Squares (`RLS`) identifies true mass and damping `θ̂_k` at every tick from live residuals, spiraling along the green path on the right `(1/m, c/m)` plane toward `θ*`. Enable **RLS SysID** and drag **θ* (True)** to watch both tracking and estimates lock on.",
       tryPrompt:
-        "Switch **Highlighted Policy** to **RLS SysID**, tune **RLS Forgetting Factor (λ)**, and drag **θ* (True)** to watch $\\hat{\\theta}_k$ track it.",
+        "Switch **Highlighted Policy** to **RLS SysID**, tune **RLS Forgetting Factor (λ)**, and drag **θ* (True)** to watch `θ̂_k` track it.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -902,7 +964,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       formalization: {
         label: "Formalize: Recursive Least-Squares (RLS) Update",
         formula: "K_k = \\frac{P_{k-1}\\phi_k}{\\lambda + \\phi_k^\\top P_{k-1}\\phi_k}, \\qquad \\hat{\\theta}_k = \\hat{\\theta}_{k-1} + K_k(y_k - \\phi_k^\\top \\hat{\\theta}_{k-1})",
-        note: "Exponential forgetting $\\lambda \\in (0, 1]$ adapts $\\hat{\\theta}_k$ rapidly to physical plant shifts [@phystwin2025; @barfoot2017].",
+        note: "Exponential forgetting $\\lambda \\in (0, 1]$ gives effective window $1/(1-\\lambda) \\approx 67$ ticks at $\\lambda=0.985$, adapting $\\hat{\\theta}_k$ rapidly to physical shifts [@phystwin2025; @barfoot2017].",
         citations: ["phystwin2025", "barfoot2017"]
       }
     }
@@ -1150,22 +1212,33 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
     syncFromParams(state.sim, state.params);
     const mode = String(state.params.mode ?? "sensors") as Lab48Mode;
 
-    if (mode === "sensors") {
-      const showLeft = hasLayer(state, "shutter");
-      const showRight = hasLayer(state, "stereo");
-      const layout = computeTwoPanelLayout(safe, showLeft, showRight);
-      state.sim.lastLayout = layout;
-      const li = computePanelInner(layout.left);
-      const ri = computePanelInner(layout.right);
-      const out: DragHandle[] = [];
+    const showLeft = mode === "sensors" ? hasLayer(state, "shutter") : hasLayer(state, "trajectories");
+    const showRight = mode === "sensors" ? hasLayer(state, "stereo") : hasLayer(state, "paramPlane");
+    const layout = computeTwoPanelLayout(safe, showLeft, showRight);
+    const prev = state.sim.lastLayout;
+    const li =
+      prev?.li &&
+      Math.abs(prev.li.fullW - layout.left.w) < 2 &&
+      Math.abs(prev.li.fullH - layout.left.h) < 2
+        ? prev.li
+        : computePanelInner(layout.left);
+    const ri =
+      prev?.ri &&
+      Math.abs(prev.ri.fullW - layout.right.w) < 2 &&
+      Math.abs(prev.ri.fullH - layout.right.h) < 2
+        ? prev.ri
+        : computePanelInner(layout.right);
+    state.sim.lastLayout = { ...layout, li, ri };
 
+    if (mode === "sensors") {
+      const out: DragHandle[] = [];
       if (showLeft) {
-        const yRailX0 = li.x + 24;
-        const yRailX1 = li.x + li.w - 24;
-        const yRailY = li.y + li.h - 36;
+        const yRailX0 = li.x + 20;
+        const yRailX1 = li.x + li.w - 20;
+        const yRailY = li.y + li.h - 32;
         const yawFrac = clamp((state.sim.yawRateRadS + 3.0) / 6.0, 0, 1);
 
-        const rRailY = li.y + li.h - 14;
+        const rRailY = li.y + li.h - 10;
         const readFrac = clamp(state.sim.readoutTimeMs / 40, 0, 1);
 
         if (isHandleFocused(state, "yawRate")) {
@@ -1204,19 +1277,11 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       return out;
     }
 
-    // Mode B: sysid
-    const showLeft = hasLayer(state, "trajectories");
-    const showRight = hasLayer(state, "paramPlane");
-    const layout = computeTwoPanelLayout(safe, showLeft, showRight);
-    state.sim.lastLayout = layout;
-    const li = computePanelInner(layout.left);
-    const ri = computePanelInner(layout.right);
     const out: DragHandle[] = [];
-
     if (showLeft && isHandleFocused(state, "forgetting")) {
-      const lRailX0 = li.x + 28;
-      const lRailX1 = li.x + li.w - 24;
-      const lRailY = li.y + li.h - 18;
+      const lRailX0 = li.x + 24;
+      const lRailX1 = li.x + li.w - 20;
+      const lRailY = li.y + li.h - 12;
       const lamFrac = clamp((state.sim.forgettingFactor - 0.9) / 0.1, 0, 1);
       out.push({
         id: "forgetting",
@@ -1244,17 +1309,17 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
   },
   onDrag: (handleId, ctx, sim) => {
     const layout = sim.lastLayout ?? computeTwoPanelLayout(ctx.safe, true, true);
-    const li = computePanelInner(layout.left);
-    const ri = computePanelInner(layout.right);
+    const li = sim.lastLayout?.li ?? computePanelInner(layout.left);
+    const ri = sim.lastLayout?.ri ?? computePanelInner(layout.right);
 
     if (handleId === "yawRate") {
-      const yRailX0 = li.x + 24;
-      const yRailX1 = li.x + li.w - 24;
+      const yRailX0 = li.x + 20;
+      const yRailX1 = li.x + li.w - 20;
       const frac = clamp((ctx.x - yRailX0) / Math.max(20, yRailX1 - yRailX0), 0, 1);
       sim.yawRateRadS = -3.0 + Math.round(frac * 60) * 0.1;
     } else if (handleId === "readoutMs") {
-      const yRailX0 = li.x + 24;
-      const yRailX1 = li.x + li.w - 24;
+      const yRailX0 = li.x + 20;
+      const yRailX1 = li.x + li.w - 20;
       const frac = clamp((ctx.x - yRailX0) / Math.max(20, yRailX1 - yRailX0), 0, 1);
       sim.readoutTimeMs = Math.round(frac * 40);
     } else if (handleId === "stereoProbe") {
@@ -1264,8 +1329,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       sim.stereoDepthZ = 1.0 + Math.round(zFrac * 22) * 0.5;
       sim.stereoBaselineB = 0.05 + Math.round(bFrac * 30) * 0.01;
     } else if (handleId === "forgetting") {
-      const lRailX0 = li.x + 28;
-      const lRailX1 = li.x + li.w - 24;
+      const lRailX0 = li.x + 24;
+      const lRailX1 = li.x + li.w - 20;
       const frac = clamp((ctx.x - lRailX0) / Math.max(20, lRailX1 - lRailX0), 0, 1);
       sim.forgettingFactor = 0.9 + Math.round(frac * 20) * 0.005;
     } else if (handleId === "truePlant") {
@@ -1279,14 +1344,14 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
   draw: (ctx, safe, state) => {
     syncFromParams(state.sim, state.params);
     const mode = String(state.params.mode ?? "sensors") as Lab48Mode;
+    const showLeft = mode === "sensors" ? hasLayer(state, "shutter") : hasLayer(state, "trajectories");
+    const showRight = mode === "sensors" ? hasLayer(state, "stereo") : hasLayer(state, "paramPlane");
+    const layout = computeTwoPanelLayout(safe, showLeft, showRight);
+    const { left, right } = layout;
+    let liBox: SafeRect | undefined;
+    let riBox: SafeRect | undefined;
 
     if (mode === "sensors") {
-      const showLeft = hasLayer(state, "shutter");
-      const showRight = hasLayer(state, "stereo");
-      const layout = computeTwoPanelLayout(safe, showLeft, showRight);
-      state.sim.lastLayout = layout;
-      const { left, right } = layout;
-
       const rs = simulateRollingShutterCorridor({
         yawRateRadS: state.sim.yawRateRadS,
         readoutTimeMs: state.sim.readoutTimeMs
@@ -1298,7 +1363,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
 
       if (showLeft) {
         const showSensorRails = isHandleFocused(state, "yawRate") || isHandleFocused(state, "readoutMs");
-        // Left Panel: Rolling-Shutter Corridor + Extrinsic Phantom Offset Inset
         const li = drawPanelFrame(
           ctx,
           left.x,
@@ -1309,10 +1373,16 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           `Shear ${rs.maxShearPx.toFixed(1)} px`,
           PALETTE.green
         );
+        liBox = li;
 
-        const camW = li.w - 16;
-        const camH = Math.max(100, li.h - (showSensorRails ? 68 : 16));
-        const camX = li.x + 8;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(li.x, li.y, li.w, li.h);
+        ctx.clip();
+
+        const camW = Math.max(40, li.w - 12);
+        const camH = Math.max(44, li.h - (showSensorRails ? 56 : 8));
+        const camX = li.x + 6;
         const camY = li.y + 4;
 
         drawRoundedBox(ctx, camX, camY, camW, camH, 8, {
@@ -1321,7 +1391,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           lineWidth: 1.4
         });
 
-        // Animated scanline sweep bar
         const scanFrac = state.playing ? (state.time * 0.7) % 1 : 0.48;
         const scanY = camY + scanFrac * camH;
         ctx.save();
@@ -1332,7 +1401,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.lineTo(camX + camW - 4, scanY);
         ctx.stroke();
 
-        // Horizon & vanishing lines
         const toCamPx = (u: number, v: number): [number, number] => [
           camX + (u / 640) * camW,
           camY + (v / 480) * camH
@@ -1344,9 +1412,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.lineTo(camX + camW - 8, camY + camH * 0.5);
         ctx.stroke();
 
-        // Corridor pillars: dashed Global Shutter vs solid Rolling Shutter curve
         for (const pillar of rs.pillars) {
-          // Global shutter reference
           ctx.beginPath();
           pillar.samples.forEach((s, idx) => {
             const [px, py] = toCamPx(s.uGlobal, s.v);
@@ -1359,7 +1425,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           ctx.stroke();
           ctx.setLineDash([]);
 
-          // Rolling shutter sheared pillar
           ctx.beginPath();
           pillar.samples.forEach((s, idx) => {
             const [px, py] = toCamPx(s.uShutter, s.v);
@@ -1371,7 +1436,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           ctx.stroke();
         }
 
-        // Ground-plane phantom extrinsic target projection inside camera floor (only when stereo/extrinsics visible or nonzero)
         if (showRight || ext.phantomErrorM > 0.03) {
           const [gNomX, gNomY] = toCamPx(320, 405);
           const [gMisX, gMisY] = toCamPx(
@@ -1402,42 +1466,42 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
             ctx,
             `Extrinsic Shift: ${ext.phantomErrorM.toFixed(2)} m`,
             camX + camW - 72,
-            camY + 14,
-            ext.phantomErrorM > 0.35 ? PALETTE.red : PALETTE.blue
+            camY + 13,
+            ext.phantomErrorM > 0.35 ? PALETTE.red : PALETTE.blue,
+            { bounds: { x: camX, y: camY, w: camW, h: camH } }
           );
         } else {
           drawBadge(
             ctx,
             rs.maxShearPx < 0.5 ? "Global Shutter (0 px shear)" : `Rolling Shear: ${rs.maxShearPx.toFixed(1)} px`,
             camX + camW - 92,
-            camY + 14,
-            rs.maxShearPx > 12 ? PALETTE.orange : PALETTE.green
+            camY + 13,
+            rs.maxShearPx > 12 ? PALETTE.orange : PALETTE.green,
+            { bounds: { x: camX, y: camY, w: camW, h: camH } }
           );
         }
 
         if (showSensorRails) {
-          const yRailX0 = li.x + 24;
-          const yRailX1 = li.x + li.w - 24;
-          ctx.save();
+          const yRailX0 = li.x + 20;
+          const yRailX1 = li.x + li.w - 20;
           ctx.strokeStyle = PALETTE.line;
           ctx.lineWidth = 3.5;
           ctx.lineCap = "round";
           ctx.beginPath();
           if (isHandleFocused(state, "yawRate")) {
-            ctx.moveTo(yRailX0, li.y + li.h - 36);
-            ctx.lineTo(yRailX1, li.y + li.h - 36);
+            ctx.moveTo(yRailX0, li.y + li.h - 32);
+            ctx.lineTo(yRailX1, li.y + li.h - 32);
           }
           if (isHandleFocused(state, "readoutMs")) {
-            ctx.moveTo(yRailX0, li.y + li.h - 14);
-            ctx.lineTo(yRailX1, li.y + li.h - 14);
+            ctx.moveTo(yRailX0, li.y + li.h - 10);
+            ctx.lineTo(yRailX1, li.y + li.h - 10);
           }
           ctx.stroke();
-          ctx.restore();
         }
+        ctx.restore();
       }
 
       if (showRight) {
-        // Right Panel: Stereo Depth Uncertainty Heatmap sigma_z = (z^2 / fB) sigma_d
         const sigmaZ = computeStereoDepthUncertainty(
           state.sim.stereoDepthZ,
           state.sim.stereoBaselineB
@@ -1452,6 +1516,12 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           `σ_z=${(sigmaZ * 100).toFixed(1)} cm @ z=${state.sim.stereoDepthZ.toFixed(1)} m`,
           PALETTE.blue
         );
+        riBox = ri;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ri.x, ri.y, ri.w, ri.h);
+        ctx.clip();
 
         const hb = heatmapBounds(ri);
         const cols = 22;
@@ -1459,7 +1529,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         const cellW = hb.hw / cols;
         const cellH = hb.hh / rowsN;
 
-        ctx.save();
         for (let r = 0; r < rowsN; r++) {
           const bFrac = 1 - (r + 0.5) / rowsN;
           const B = 0.05 + bFrac * 0.3;
@@ -1478,7 +1547,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           }
         }
 
-        // Overlay current z^2 curve for selected baseline B
+        // White z^2 curve for selected baseline B (plotted against right-hand 0..50 cm axis)
         ctx.beginPath();
         for (let c = 0; c <= 30; c++) {
           const zFrac = c / 30;
@@ -1493,24 +1562,28 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        // Axis labels
-        ctx.font = '600 9.5px ui-monospace, monospace';
+        // Left axis (Baseline B) & bottom axis (Depth z)
+        ctx.font = '600 9px ui-monospace, monospace';
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "center";
-        ctx.fillText("Depth z (1 → 12 m)", hb.hx + hb.hw * 0.5, hb.hy + hb.hh + 15);
+        ctx.fillText("Depth z (1 → 12 m)", hb.hx + hb.hw * 0.5, hb.hy + hb.hh + 14);
+        ctx.textAlign = "right";
+        ctx.fillText("B=0.35m", hb.hx - 4, hb.hy + 8);
+        ctx.fillText("B=0.05m", hb.hx - 4, hb.hy + hb.hh - 2);
+
+        // Right-hand white curve secondary axis (σ_z 0..50 cm for active B)
+        const rxAxis = hb.hx + hb.hw + 4;
         ctx.textAlign = "left";
-        ctx.fillText("B=0.35m", ri.x + 2, hb.hy + 8);
-        ctx.fillText("B=0.05m", ri.x + 2, hb.hy + hb.hh - 4);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = '700 8.5px ui-monospace, monospace';
+        ctx.fillText("σ_z 50cm", rxAxis, hb.hy + 8, Math.max(24, ri.x + ri.w - rxAxis));
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = '600 8.5px ui-monospace, monospace';
+        ctx.fillText("25cm", rxAxis, hb.hy + hb.hh * 0.5 + 3);
+        ctx.fillText("0 cm", rxAxis, hb.hy + hb.hh - 2);
         ctx.restore();
       }
     } else {
-      // Mode B: Open-Loop Replay vs Closed-Loop DR & Live RLS Online SysID
-      const showLeft = hasLayer(state, "trajectories");
-      const showRight = hasLayer(state, "paramPlane");
-      const layout = computeTwoPanelLayout(safe, showLeft, showRight);
-      state.sim.lastLayout = layout;
-      const { left, right } = layout;
-
       const cl = runSim2RealClosedLoop({
         trueInvMass: state.sim.trueInvMass,
         trueDamping: state.sim.trueDamping,
@@ -1531,14 +1604,34 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           `RLS RMSE ${cl.rmseRlsSysId.toFixed(3)} m vs Narrow DR ${cl.rmseNarrowDr.toFixed(2)} m`,
           PALETTE.green
         );
-
-        const gx = li.x + 30;
-        const gy = li.y + 24;
-        const gw = li.w - 44;
-        const ch = li.h - (showForgetRail ? 68 : 34);
-        const yRange = 2.2;
+        liBox = li;
 
         ctx.save();
+        ctx.beginPath();
+        ctx.rect(li.x, li.y, li.w, li.h);
+        ctx.clip();
+
+        const pillsH = drawPillRow(
+          ctx,
+          [
+            { text: "-- Ref", color: PALETTE.ink, border: PALETTE.line },
+            { text: "Narrow DR", color: PALETTE.red, border: PALETTE.red + "55" },
+            { text: "Wide DR", color: PALETTE.amber, border: PALETTE.amber + "55" },
+            { text: "RLS SysID", color: PALETTE.green, border: PALETTE.green + "55" }
+          ],
+          li.x,
+          li.y + 10,
+          li.w,
+          { align: "center", rowH: 19, gapX: 5 }
+        );
+
+        const railBandH = showForgetRail ? 28 : 6;
+        const gx = li.x + 24;
+        const gy = li.y + pillsH + 8;
+        const gw = Math.max(40, li.w - 34);
+        const ch = Math.max(36, li.y + li.h - gy - railBandH - 4);
+        const yRange = 2.2;
+
         ctx.strokeStyle = PALETTE.soft;
         ctx.lineWidth = 1;
         for (let g = 0; g <= 4; g++) {
@@ -1586,7 +1679,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         plotSeries((p) => p.yWideDr, PALETTE.amber, focus === "wide_dr" ? 3.0 : 1.6);
         plotSeries((p) => p.yRlsSysId, PALETTE.green, focus === "rls_sysid" ? 3.2 : 1.8);
 
-        // Animated live cursor
         const cursorFrac = (state.time * 0.25) % 1;
         const curIdx = Math.min(cl.trace.length - 1, Math.floor(cursorFrac * cl.trace.length));
         const curPt = cl.trace[curIdx];
@@ -1603,27 +1695,11 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.beginPath();
         ctx.arc(curX, dotY, 4.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-
-        drawPillLabel(ctx, "-- Ref", li.x + 32, li.y + 8, { color: PALETTE.ink });
-        drawPillLabel(ctx, "Narrow DR", li.x + 98, li.y + 8, {
-          color: PALETTE.red,
-          border: PALETTE.red + "55"
-        });
-        drawPillLabel(ctx, "Wide DR", li.x + 172, li.y + 8, {
-          color: PALETTE.amber,
-          border: PALETTE.amber + "55"
-        });
-        drawPillLabel(ctx, "RLS SysID", li.x + li.w - 44, li.y + 8, {
-          color: PALETTE.green,
-          border: PALETTE.green + "55"
-        });
 
         if (showForgetRail) {
-          const lRailX0 = li.x + 28;
-          const lRailX1 = li.x + li.w - 24;
-          const lRailY = li.y + li.h - 18;
-          ctx.save();
+          const lRailX0 = li.x + 24;
+          const lRailX1 = li.x + li.w - 20;
+          const lRailY = li.y + li.h - 12;
           ctx.strokeStyle = PALETTE.line;
           ctx.lineWidth = 4;
           ctx.lineCap = "round";
@@ -1631,12 +1707,11 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           ctx.moveTo(lRailX0, lRailY);
           ctx.lineTo(lRailX1, lRailY);
           ctx.stroke();
-          ctx.restore();
         }
+        ctx.restore();
       }
 
       if (showRight) {
-        // Right Panel: RLS Parameter Convergence in (1/m, c/m) Space
         const ri = drawPanelFrame(
           ctx,
           right.x,
@@ -1647,6 +1722,12 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           `|Δθ|=${cl.finalParamError.toFixed(3)}`,
           PALETTE.purple
         );
+        riBox = ri;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ri.x, ri.y, ri.w, ri.h);
+        ctx.clip();
 
         const pb = paramPlaneBounds(ri);
         const toParamPx = (th0: number, th1: number): [number, number] => [
@@ -1654,7 +1735,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           pb.py + (1 - clamp((th1 - 0.1) / 1.2, 0, 1)) * pb.ph
         ];
 
-        ctx.save();
         ctx.strokeStyle = PALETTE.soft;
         ctx.lineWidth = 1;
         for (let g = 0; g <= 4; g++) {
@@ -1674,7 +1754,6 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.lineTo(pb.px + pb.pw, pb.py + pb.ph);
         ctx.stroke();
 
-        // Plot RLS trajectory in parameter space
         ctx.beginPath();
         cl.trace.forEach((pt, idx) => {
           const [x, y] = toParamPx(pt.thetaHat0, pt.thetaHat1);
@@ -1685,14 +1764,12 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.lineWidth = 2.4;
         ctx.stroke();
 
-        // Prior dot
         const [p0x, p0y] = toParamPx(cl.thetaPrior[0], cl.thetaPrior[1]);
         ctx.fillStyle = PALETTE.red;
         ctx.beginPath();
         ctx.arc(p0x, p0y, 5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Final RLS estimate ring
         const [f0x, f0y] = toParamPx(cl.finalThetaHat[0], cl.finalThetaHat[1]);
         ctx.strokeStyle = PALETTE.green;
         ctx.lineWidth = 2.2;
@@ -1700,25 +1777,40 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.arc(f0x, f0y, 7, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.font = '600 9.5px ui-monospace, monospace';
+        ctx.font = '600 9px ui-monospace, monospace';
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "center";
-        ctx.fillText("θ₁ = 1/m (Inv. Mass)", pb.px + pb.pw * 0.5, pb.py + pb.ph + 16);
+        ctx.fillText("θ₁ = 1/m (Inv. Mass)", pb.px + pb.pw * 0.5, pb.py + pb.ph + 14);
+
+        // Missing y-axis label θ₂ = c/m (Damping)
+        ctx.save();
+        ctx.translate(ri.x + 12, pb.py + pb.ph * 0.5);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("θ₂ = c/m (Damping)", 0, 0, Math.max(40, pb.ph));
         ctx.restore();
 
-        drawBadge(ctx, "θ₀ Prior", p0x, p0y + 15, PALETTE.red);
-        drawBadge(ctx, "θ̂_final", f0x, f0y - 16, PALETTE.green);
+        drawBadge(ctx, "θ₀ Prior", p0x, p0y + 15, PALETTE.red, { bounds: ri });
+        drawBadge(ctx, "θ̂_final", f0x, f0y - 16, PALETTE.green, { bounds: ri });
+        ctx.restore();
       }
     }
 
-    // Draw Drag Handles
+    state.sim.lastLayout = { ...layout, li: liBox, ri: riBox };
+
     const handles = lab48SensorPhysicsSim2Real.getHandles!(safe, state);
     for (const h of handles) {
+      const hBounds =
+        h.id === "yawRate" || h.id === "readoutMs" || h.id === "forgetting"
+          ? liBox ?? left
+          : riBox ?? right;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: h.id === "truePlant" ? PALETTE.purple : PALETTE.blue,
-        labelOffsetY: h.id === "yawRate" ? -16 : h.id === "readoutMs" ? -15 : -18
+        labelOffsetY: h.id === "yawRate" ? -15 : h.id === "readoutMs" ? -14 : -16,
+        bounds: hBounds
       });
     }
   },

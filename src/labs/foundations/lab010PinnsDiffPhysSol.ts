@@ -7,7 +7,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
-  drawRoundedBox,
+  drawPillRow,
   isHandleFocused,
   viridis
 } from "../../components/canvasPrimitives";
@@ -31,13 +31,19 @@ import type {
 export interface Lab010Sim {
   probeTimeIdx: number;
   shiftXc: number;
+  lastParamShiftXc?: number;
   pinnRes: BurgersPinnResult;
   solRes: SolBurgersResult;
   lastKey: string;
 }
 
 function ensureSim010(sim: Lab010Sim, params: LabParams): void {
-  const shift = clamp(Number(params.shiftXc ?? sim.shiftXc), -0.4, 0.4);
+  const paramShift = params.shiftXc !== undefined ? clamp(Number(params.shiftXc), -0.4, 0.4) : undefined;
+  if (paramShift !== undefined && paramShift !== sim.lastParamShiftXc) {
+    sim.shiftXc = paramShift;
+    sim.lastParamShiftXc = paramShift;
+  }
+  const shift = clamp(sim.shiftXc, -0.4, 0.4);
   sim.shiftXc = shift;
   const alphaBc = clamp(Number(params.alphaBc ?? 1.0), 0.1, 4.0);
   const alphaPde = clamp(Number(params.alphaPde ?? 1.0), 0.05, 4.0);
@@ -104,9 +110,10 @@ function drawHeatmap(
     }
   }
   const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, title, `${subtitle} · max |R| = ${peak.toFixed(3)}`, accent);
-  const padL = 38;
-  const padB = 26;
-  const padT = 8;
+  const narrow = inner.w < 340;
+  const padL = narrow ? 30 : 38;
+  const padB = 24;
+  const padT = narrow ? 14 : 8;
   const padR = 10;
   const pw = Math.max(40, inner.w - padL - padR);
   const ph = Math.max(40, inner.h - padB - padT);
@@ -165,10 +172,11 @@ function drawProfilePlot(
   accent: string
 ) {
   const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, title, subtitle, accent);
-  const padL = 36;
-  const padR = 12;
-  const padT = 18;
-  const padB = 26;
+  const narrow = inner.w < 340;
+  const padL = narrow ? 30 : 36;
+  const padR = 10;
+  const padT = 22;
+  const padB = 24;
   const pw = Math.max(40, inner.w - padL - padR);
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
@@ -206,19 +214,24 @@ function drawProfilePlot(
     ctx.restore();
   }
 
-  // Inline legend row
-  let lx = px0 + 6;
-  ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  for (const c of curves) {
-    ctx.fillStyle = c.color;
-    ctx.fillRect(lx, py0 - 11, 10, 3);
-    ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(c.label, lx + 14, py0 - 9.5);
-    lx += ctx.measureText(c.label).width + 26;
-    if (lx > px0 + pw - 60) break;
-  }
+  // Inline legend row (responsive pill row so labels never clip on mobile)
+  drawPillRow(
+    ctx,
+    curves.map((c) => ({ text: c.label, color: c.color, border: `${c.color}55` })),
+    px0,
+    py0 - 19,
+    pw,
+    {
+      align: "left",
+      font: narrow
+        ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+        : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+      gapX: 4,
+      rowH: 17,
+      padX: 5,
+      padY: 1.5
+    }
+  );
 
   ctx.fillStyle = PALETTE.sub;
   ctx.textAlign = "center";
@@ -237,7 +250,8 @@ function drawErrorGrowthPlot(
   coarseErr: number[],
   predErr: number[],
   probeT: number,
-  solMode: string
+  solMode: string,
+  reductionRatio: number
 ) {
   const inner = drawPanelFrame(
     ctx,
@@ -246,13 +260,14 @@ function drawErrorGrowthPlot(
     box.w,
     box.h,
     "Autoregressive Error vs. Time Step",
-    solMode.toUpperCase(),
+    `${solMode.toUpperCase()} · ${reductionRatio.toFixed(2)}× vs coarse`,
     PALETTE.blue
   );
-  const padL = 38;
-  const padR = 12;
-  const padT = 18;
-  const padB = 26;
+  const narrow = inner.w < 340;
+  const padL = narrow ? 32 : 38;
+  const padR = 10;
+  const padT = 22;
+  const padB = 24;
   const pw = Math.max(40, inner.w - padL - padR);
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
@@ -293,16 +308,25 @@ function drawErrorGrowthPlot(
   ctx.stroke();
   ctx.restore();
 
-  drawPillLabel(ctx, `Coarse (orange) vs. ${solMode.toUpperCase()}`, px0 + pw * 0.5, py0 - 9, {
-    color: PALETTE.ink,
-    font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace"
-  });
+  drawPillLabel(
+    ctx,
+    narrow ? `Coarse vs ${solMode.toUpperCase()} (${reductionRatio.toFixed(2)}×)` : `Coarse (orange) vs. ${solMode.toUpperCase()} (${reductionRatio.toFixed(2)}× ↓)`,
+    px0 + pw * 0.5,
+    py0 - 10,
+    {
+      color: PALETTE.ink,
+      font: narrow
+        ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+        : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+      bounds: inner
+    }
+  );
   ctx.fillStyle = PALETTE.sub;
-  ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
-  ctx.fillText("t = 0", px0 + 12, py0 + ph + 15);
-  ctx.fillText("rollout step t", px0 + pw * 0.5, py0 + ph + 15);
-  ctx.fillText(`t = ${n}`, px0 + pw - 14, py0 + ph + 15);
+  ctx.fillText("t = 0", px0 + 12, py0 + ph + 14);
+  ctx.fillText("rollout step t", px0 + pw * 0.5, py0 + ph + 14);
+  ctx.fillText(`t = ${n}`, px0 + pw - 14, py0 + ph + 14);
   ctx.textAlign = "right";
   ctx.fillText(maxE.toFixed(2), px0 - 5, py0 + 6);
   ctx.fillText("0.00", px0 - 5, py0 + ph);
@@ -327,19 +351,19 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       id: "intro-1-wave-blur",
       kicker: "PDE Integration Choices",
       title: "Why Coarse Waves Smear Out Before Shock Time",
-      body: "Imagine pushing a sharp crest of water down a narrow trough: steep fronts run faster than shallow water behind them, sharpening into a steep wave governed by the **1D viscous Burgers equation**. On screen right now, the dashed black line shows the **fine reference simulation** (`N = 96` cells), while the orange line shows a cheap **coarse solver** (`N = 24` cells). Coarse finite-difference cells add artificial numerical diffusion that smears the sharp peak down flat.",
-      callout: "Orange is artificial coarse-grid smearing, not physical viscosity: the fine black curve solves the same fluid.",
+      body: "Imagine pushing a sharp crest of water down a narrow trough: the wave evolves under the **1D viscous Burgers equation** (`∂u/∂t + u ∂u/∂x − ν ∂²u/∂x² = 0`), combining time change (`∂u/∂t`), nonlinear steepening where taller water runs faster (`u ∂u/∂x`), and physical friction smoothing (`−ν ∂²u/∂x²`). On screen right now, dashed black shows the **fine reference simulation** (`N = 96` cells) while orange shows a cheap **coarse solver** (`N = 24` cells). Coarse cells add artificial numerical diffusion (**truncation error**) that flattens the sharp peak.",
+      callout: "Only Fine N=96 and Coarse N=24 are shown here: orange peak loss is numerical coarse-grid smearing, not physical viscosity.",
       presetPatch: { solMode: "sol", unrollK: 1, shiftXc: 0, alphaBc: 1.0, alphaPde: 1.0, pinnIters: 100, pinnVariant: "autodiff" },
-      canvasStage: "sol",
-      hudIndices: [2, 3],
-      camera: { scale: 1.06, nx: 0.5, ny: 0.5 }
+      canvasStage: "coarse-only",
+      hudIndices: [2],
+      camera: { scale: 1.04, nx: 0.5, ny: 0.5 }
     },
     {
       id: "intro-2-pinn-collocation",
       kicker: "Soft Constraints",
-      title: "Physics-Informed Networks Penalize PDE Residuals",
-      body: "One way to add physics to deep learning is a **Physics-Informed Neural Network (PINN)**: a smooth neural field `u_θ(x, t)` trained at scattered space-time points without any numerical grid solver. The heatmap on the left colors the absolute PDE residual `|∂u/∂t + u ∂u/∂x − ν ∂²u/∂x²|` across space `x` (horizontal) and time `t` (vertical). Bright yellow spots show where the network still breaks the Burgers law because constraints are only *soft penalties*.",
-      callout: "A PINN minimizes two competing losses at once: initial/boundary match (BC/IC) and interior PDE residual.",
+      title: "Approach 1: Soft Physics Penalties (PINNs)",
+      body: "One way to inject physics into deep learning is a **Physics-Informed Neural Network (`PINN`)**: a neural field `u_θ(x, t)` trained at scattered space-time test dots (**collocation** points) weighted by `α_PDE`, plus pinned wall boundaries (`BC` at `x = ±1`) and starting wave (`IC` at `t = 0`) weighted by `α_BC`. The left heatmap colors PDE residual `|R(x, t)|` (bright yellow = broken physics), while the **white horizontal dashed line** picks the time slice plotted on the right. Notice `cos(g_BC, g_PDE)`: `+1` means both losses align, while `< 0` means a **tug-of-war**.",
+      callout: "A PINN minimizes two competing soft losses at once: BC/IC fit and interior Burgers PDE residual.",
       presetPatch: { alphaBc: 1.0, alphaPde: 1.0, pinnIters: 40, shiftXc: 0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       hudIndices: [0, 1],
@@ -348,9 +372,9 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "intro-3-pinn-shift",
       kicker: "Generalization Limit",
-      title: "A Single-Instance PINN Breaks When Waves Shift",
-      body: "Because a standard PINN bakes one initial wave and boundary straight into its weights `θ`, moving the starting bump sideways by `shift x_c = +0.35 m` leaves the already-trained network predicting the *old* wave in the wrong spot! On the right profile chart, green (un-retrained PINN) diverges sharply from dashed black (the true shifted wave). Changing boundary conditions forces a standard PINN to retrain from scratch.",
-      callout: "Single-instance optimization cost is a key tradeoff: soft collocation fits one trajectory fast, not a family of flows.",
+      title: "The Catch: Single-Instance PINNs Break When Waves Shift",
+      body: "Because a standard PINN bakes one specific starting wave and boundary straight into its weights `θ`, moving the starting pulse sideways by `shift x_c = +0.35 m` pushes the wave **Out-of-Distribution (`OOD`)** relative to what the network memorized! On the right profile chart, green (un-retrained PINN stuck at `x_c = 0`) splits sharply away from dashed black (the true shifted wave). Changing initial conditions forces a standard PINN to retrain from scratch.",
+      callout: "Notice the red OOD badge: soft collocation fits one trajectory fast, not a whole family of shifted flows.",
       presetPatch: { alphaBc: 1.0, alphaPde: 1.0, pinnIters: 120, shiftXc: 0.35, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       hudIndices: [0, 1],
@@ -359,9 +383,9 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "intro-4-sol-loop",
       kicker: "Differentiable Physics",
-      title: "Solver-in-the-Loop Fixes Coarse Errors Inside the Loop",
-      body: "**Differentiable Physics (DP)** keeps the fast coarse solver (`P_s`) running and sends exact **reverse-mode Vector-Jacobian Product (VJP)** gradients backward through each time step. **Solver-in-the-Loop (SOL)** places a tiny neural corrector `C_θ` directly *inside* the loop (`s_{t+1} = P_s(s_t + C_θ(s_t))`) and trains it across `K` unrolled steps. On the right plot, unrolled green `SOL` tracks the sharp shifted wave while coarse orange smears away.",
-      callout: "Keeping the physics solver inside the loop lets a tiny 3-parameter stencil generalize cleanly across shifted waves.",
+      title: "Approach 2: Keeping the Coarse Solver Inside the Loop (SOL)",
+      body: "**Differentiable Physics (`DP`)** keeps the coarse Burgers stepper `P_s` inside the forward pass and sends exact **reverse-mode Vector-Jacobian Product (`VJP`)** gradients backward through time. **Solver-in-the-Loop (`SOL`)** places a tiny `3`-parameter stencil corrector `C_θ` inside each coarse step (`s_{t+1} = P_s(s_t + C_θ(s_t))`) and unrolls `K` steps during training. On the right plot (`Autoregressive Error vs. Time Step`), green `SOL` keeps error far below coarse orange (check the Reduction ratio) even on shifted waves.",
+      callout: "Keeping P_s inside the loop lets C_θ cancel coarse truncation error cleanly across shifted initial waves.",
       presetPatch: { solMode: "sol", unrollK: 8, shiftXc: 0.35 },
       canvasStage: "sol",
       hudIndices: [2, 3],
@@ -475,12 +499,14 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "step-1-pinn-balance",
       title: "Balance Competing PINN Loss Weights",
-      body: "On the left heatmap, bright yellow shows large **Burgers PDE residual error**, while the right panel slices the wave at the white dashed time line. Remember `u = 0` everywhere trivially satisfies `∂u/∂t + u ∂u/∂x − ν ∂²u/∂x² = 0`! Right now `α_PDE = 3.6` dominates `α_BC = 0.1`, pulling the green PINN curve toward flat zero (a classic **optimization gradient pathology**, not physical wave damping). Raise `α_BC` and lower `α_PDE` until both boundary error and trajectory error drop.",
-      tryPrompt: "Raise α_BC >= 1.2 and lower α_PDE <= 1.2 so the PINN fits both the initial bump and PDE residual.",
+      body: "Both panels show our attempt to fit one Burgers wave using soft penalties: the left heatmap colors PDE violation `|R(x, t)|`, and the right plot slices the wave at the white dashed `Time t` line (drag that handle vertically to watch the wave steepen). Notice the right subtitle `cos(g_BC, g_PDE)`: negative values signal a **gradient tug-of-war**, pulling weights in opposite directions! Because flat `u = 0` everywhere trivially satisfies the Burgers equation (`0 + 0 − 0 = 0`), setting `α_PDE = 3.6` vs `α_BC = 0.1` crushes the green PINN flat to zero. Raise `α_BC ≥ 1.2` and lower `α_PDE ≤ 1.2` (and compare `Autodiff` Variant 2, exact derivatives of a continuous field `u_θ(x, t)`, vs `FD Stencil` Variant 1, finite differences on a fixed grid).",
+      tryPrompt: "Raise α_BC >= 1.2 and lower α_PDE <= 1.2 (and drag Time t vertically) until BC error and MAE drop.",
       presetPatch: { alphaBc: 0.1, alphaPde: 3.6, pinnIters: 110, shiftXc: 0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
+      focusHandles: ["time-slice"],
       hudIndices: [0, 1],
       visibleControls: ["alphaBc", "alphaPde", "pinnIters", "pinnVariant"],
+      showInspectorInGuided: true,
       goal: {
         prompt: "Balance weights so BC/IC error < 0.08 and trajectory MAE < 0.12",
         check: (sim, p) => {
@@ -489,26 +515,27 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         },
         progressText: (sim, p) => {
           ensureSim010(sim, p);
-          return `BC=${sim.pinnRes.bcError.toFixed(3)}, MAE=${sim.pinnRes.trajMae.toFixed(3)}`;
+          return `BC=${sim.pinnRes.bcError.toFixed(3)}, MAE=${sim.pinnRes.trajMae.toFixed(3)}, cos=${sim.pinnRes.gradCosine.toFixed(2)}`;
         }
       },
       whyExplanation:
-        "Because every PDE has trivial solutions such as `u = 0`, an oversized PDE residual weight pushes the network down to flat zero and starves the initial-condition gradients. Balanced weights let boundary anchors and interior physics descend together, shrinking both BC error and the residual heatmap.",
+        "Because every homogeneous PDE has trivial solutions such as `u = 0`, an oversized PDE residual weight creates a gradient tug-of-war (negative cos(g_BC, g_PDE)) that crushes the wave flat. Balanced weights let boundary anchors and interior physics descend together, shrinking both BC error and the residual heatmap.",
       takeaway: "Soft PINN penalties must balance BC/IC anchors against PDE residuals to avoid collapsing toward trivial flat solutions.",
       formalization: {
         label: "PINN Multi-Objective Soft Loss",
         formula: "\\mathcal{L}_{\\text{PINN}}(\\theta) = \\alpha_{\\text{BC}} \\|u_\\theta - u_0\\|_{\\Gamma}^2 + \\alpha_{\\text{PDE}} \\|\\partial_t u_\\theta + u_\\theta \\partial_x u_\\theta - \\nu \\partial_{xx} u_\\theta\\|_{\\Omega}^2",
-        note: "Compares Variant 2 (autodiff derivatives) against Variant 1 (fixed-grid finite-difference stencils).",
+        note: "Compares Variant 2 (mesh-free autodiff coordinate MLP) against Variant 1 (fixed-grid finite-difference stencils).",
         citations: ["raissi2019pinn", "thuerey2021pbdl"]
       }
     },
     {
       id: "step-2-pinn-generalization",
       title: "Test Single-Instance Generalization Under IC Shift",
-      body: "In Step 1, you tuned weights until the PINN matched the wave centered at `x_c = 0.00 m`. Now test what happens when an engineer asks for a slightly different scenario: a pulse shifted to the right. Standard PINNs encode one specific `(IC, BC)` pair directly inside their weights `θ`, so they never learn a reusable transition operator. Shift the initial wave handle `x_c` to at least `+0.25 m` and watch the un-retrained green PINN split apart from the black reference wave.",
-      tryPrompt: "Move Shift Wave IC (x_c) to >= +0.25 m to expose single-instance PINN mismatch.",
+      body: "In Step 1, you tuned weights until the PINN matched the wave centered at `x_c = 0.00 m`. Now test a core hypothesis: did the tuned PINN learn a general Burgers physics operator, or did it memorize one curve at `x_c = 0`? Standard PINNs bake one `(IC, BC)` pair straight into weights `θ`. Move the **Shift Wave IC (`x_c`)** slider to at least `+0.25 m` and watch the un-retrained green PINN split apart from the black reference wave.",
+      tryPrompt: "Move the Shift Wave IC (x_c) slider to >= +0.25 m to test single-instance PINN generalization.",
       presetPatch: { alphaBc: 1.4, alphaPde: 0.9, pinnIters: 120, shiftXc: 0.0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
+      focusHandles: ["time-slice"],
       hudIndices: [0, 1],
       visibleControls: ["shiftXc", "pinnVariant"],
       goal: {
@@ -538,15 +565,21 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       bridgePages: [
         {
           id: "bridge-010-sol",
+          kicker: "Concept Bridge",
           title: "From Space-Time Collocation to Unrolled Solvers",
-          body: "Steps 1 and 2 worked on a single space-time neural field `u_θ(x, t)`. Now we switch representation to a **time-stepping solver loop**: the left plot tracks the wave profile at the white time slice, and the right plot measures accumulated Mean Absolute Error (MAE) over `24` steps. **NON** replaces the solver entirely, **PRE** trains a corrector offline on clean single steps, and **SOL** trains inside the unrolled coarse solver.",
-          callout: "Watch how errors stack up step by step along the right curve rather than in a single snapshot."
+          body: "Steps 1 and 2 worked on a single space-time neural field `u_θ(x, t)`. Now we switch to a **time-stepping solver loop** starting on Step 2's shifted wave (`x_c = +0.25 m`): the left plot compares `Fine N=96` (dashed black), `Coarse N=24` (orange), and the active model, while the right plot tracks **Mean Absolute Error (`MAE`)** (`avg |u_pred − u_ref|` against `Fine N=96`) across `24` **autoregressive** steps (each step's output becomes the next step's input). **`NON`** replaces the physics solver entirely; **`PRE`** trains a corrector offline on clean `K=1` pairs; **`SOL`** trains inside `K` unrolled solver steps.",
+          callout: "Watch the right error curve grow step by step when a model feeds its own small errors back into step t+1.",
+          presetPatch: { solMode: "non", unrollK: 1, shiftXc: 0.25 },
+          canvasStage: "sol",
+          hudIndices: [2, 3],
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Right now **NON** (pure autoregressive stencil without any physical advection operator) drops the moving crest backward and grows large error over `24` steps. Switch **Corrector Mode** to **PRE** (`K = 1` offline supervised correction) and check the right error curve: even with a real coarse solver inside the loop, training on only clean 1-step pairs ignores how small errors feed back into step `t+2, t+3, ...`, causing **autoregressive distribution shift**.",
-      tryPrompt: "Switch Corrector Mode to PRE (K=1 Offline) to compare against NON on the 24-step rollout curve.",
+      body: "Starting on Step 2's shifted wave (`x_c = +0.25 m`), red **`NON`** (pure neural rollout with no physical advection solver) drops the crest behind and climbs steeply in MAE over `24` steps. Switch **Corrector Mode** to **`PRE`** (`K = 1` offline supervised correction) and compare the red curve against orange `Coarse`: keeping the coarse solver inside the forward loop helps carry the wave, yet training only on clean single steps still ignores how small errors feed into steps `t+2, t+3, ...` (**autoregressive distribution shift**).",
+      tryPrompt: "Switch Corrector Mode to PRE (K=1 Offline) to compare against NON and Coarse on the 24-step rollout curve.",
       presetPatch: { solMode: "non", unrollK: 1, shiftXc: 0.25 },
       canvasStage: "sol",
+      focusHandles: ["wave-shift"],
       hudIndices: [2, 3],
       visibleControls: ["solMode", "shiftXc"],
       goal: {
@@ -567,10 +600,24 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "step-4-sol-unroll",
       title: "Cure Drift With K-Step Unrolled SOL Training",
-      body: "In Step 3, `PRE` trained blindly on clean ground-truth states. Now switch to **SOL (Unrolled)** and drag **Unroll Horizon (`K`)** upward to `8` or higher. During training, our simulator runs `K` real coarse Burgers steps in sequence and pushes exact **reverse-mode VJP adjoint gradients** backward through the solver into `C_θ`. Exposing the corrector to its own multi-step drift teaches it to counter numerical smearing even when the wave starts shifted at `x_c = +0.25 m`.",
-      tryPrompt: "Switch to SOL (Unrolled) and set Unroll Horizon K >= 8 to cut rollout error below coarse orange.",
+      bridgePages: [
+        {
+          id: "bridge-010-unroll",
+          kicker: "Concept Bridge 4A",
+          title: "Reverse-Mode VJP Unrolling & Implicit Solver Adjoints",
+          body: "In Step 3, `PRE` trained only on clean ground-truth states (`K = 1`), so its own small step-1 errors grew unchecked at `t = 15`. Unrolling **`SOL`** through `K` sequential solver steps pushes exact **reverse-mode `VJP`** gradients backward through `P_s` into `C_θ`, teaching the corrector to stabilize its own rollout feedback. For implicit linear solves inside fluid simulators (such as **Conjugate Gradient (`CG`)** Poisson pressure projection), differentiable solvers avoid backpropagating through 50 internal CG iterations: because the Poisson operator is symmetric self-adjoint, the **Implicit Function Theorem** solves a single linear adjoint system directly.",
+          callout: "Unrolling teaches C_θ to cancel coarse-grid truncation error, while implicit adjoints keep backward passes fast.",
+          presetPatch: { solMode: "pre", unrollK: 1, shiftXc: 0.25 },
+          canvasStage: "sol",
+          hudIndices: [2, 3],
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Now switch **Corrector Mode** to **`SOL (Unrolled)`** and raise **Unroll Horizon (`K`)** to `8` or higher. Exposing `C_θ` to its own multi-step feedback teaches it to cancel coarse-grid truncation error cleanly. Drag the **`Shift x_c`** handle (or slider) to test how the green `SOL` curve stays locked onto the black shifted reference wave while orange `Coarse` smears down.",
+      tryPrompt: "Switch to SOL (Unrolled), set Unroll Horizon K >= 8, and drag Shift x_c to test shifted generalization.",
       presetPatch: { solMode: "pre", unrollK: 1, shiftXc: 0.25 },
       canvasStage: "sol",
+      focusHandles: ["wave-shift"],
       hudIndices: [2, 3],
       visibleControls: ["solMode", "unrollK", "shiftXc"],
       goal: {
@@ -585,12 +632,12 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         }
       },
       whyExplanation:
-        "Unrolling `K >= 8` differentiable solver steps forces gradients to penalize errors that compound over time rather than only single-step mismatch. Because the learned local stencil only cancels coarse-grid truncation error, it immediately transfers to the shifted wave `x_c = +0.25 m` without retraining.",
+        "Unrolling `K >= 8` differentiable solver steps forces gradients to penalize errors that compound over time rather than only single-step mismatch. Because the learned local stencil only cancels coarse-grid truncation error, it immediately transfers to shifted waves without retraining.",
       takeaway: "K-step differentiable unrolling exposes neural correctors to their own rollout errors, curing distribution shift and generalizing to shifted waves.",
       formalization: {
         label: "Multi-Step Unrolled VJP Objective",
         formula: "\\frac{\\partial \\mathcal{L}}{\\partial \\theta} = \\sum_{t=1}^{K} \\frac{\\partial \\mathcal{L}_t}{\\partial \\mathbf{s}_t} \\left(\\prod_{j=t}^{1} \\frac{\\partial \\mathcal{P}_s}{\\partial \\tilde{\\mathbf{s}}_{j-1}}\\right) \\frac{\\partial \\mathcal{C}_\\theta}{\\partial \\theta}",
-        note: "Implicit linear solves (such as Poisson pressure projection) reuse their self-adjoint operator via the Implicit Function Theorem instead of backpropagating internal solver iterations.",
+        note: "Implicit linear solves (such as Poisson pressure projection via Conjugate Gradient) reuse their self-adjoint operator via the Implicit Function Theorem instead of backpropagating internal solver iterations.",
         citations: ["um2020sol", "tompson2017"]
       },
       microCheck: {
@@ -622,7 +669,10 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       correctIndex: 1,
       hint: "Ask whether the constant function u(x, t) = 0 gives zero PDE residual.",
       explanation:
-        "If u = 0 everywhere, then ∂u/∂t, u ∂u/∂x, and ν ∂²u/∂x² are all zero, yielding zero PDE residual. Over-weighting α_PDE relative to α_BC lets gradient descent drop toward this trivial flat state instead of fitting the wave."
+        "If u = 0 everywhere, then ∂u/∂t, u ∂u/∂x, and ν ∂²u/∂x² are all zero, yielding zero PDE residual. Over-weighting α_PDE relative to α_BC lets gradient descent drop toward this trivial flat state instead of fitting the wave.",
+      presetPatch: { alphaBc: 0.1, alphaPde: 3.6, pinnIters: 110, shiftXc: 0, pinnVariant: "autodiff" },
+      canvasStage: "pinn",
+      hudIndices: [0, 1]
     },
     {
       id: "lab010-q2",
@@ -637,7 +687,10 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       correctIndex: 2,
       hint: "Compare how spatial derivatives ∂u/∂x and ∂²u/∂x² are computed in a U-Net versus an MLP u_θ(x, t).",
       explanation:
-        "Variant 1 applies fixed finite-difference stencils over grid outputs (fast, resolution-bound), whereas Variant 2 uses automatic differentiation on a continuous neural field u_θ(x, t) (mesh-free, slower for high-order derivatives)."
+        "Variant 1 applies fixed finite-difference stencils over grid outputs (fast, resolution-bound), whereas Variant 2 uses automatic differentiation on a continuous neural field u_θ(x, t) (mesh-free, slower for high-order derivatives).",
+      presetPatch: { alphaBc: 1.4, alphaPde: 0.9, pinnIters: 110, shiftXc: 0, pinnVariant: "stencil" },
+      canvasStage: "pinn",
+      hudIndices: [0, 1]
     },
     {
       id: "lab010-q3",
@@ -652,7 +705,10 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       correctIndex: 1,
       hint: "Both solvers run with the exact same physical viscosity ν = 0.012.",
       explanation:
-        "Both grids model the identical physical viscosity ν. The extra damping on the coarse grid is a numerical truncation artifact from larger cell spacing Δx and stronger Lax-Friedrichs stabilization."
+        "Both grids model the identical physical viscosity ν. The extra damping on the coarse grid is a numerical truncation artifact from larger cell spacing Δx and stronger Lax-Friedrichs stabilization.",
+      presetPatch: { solMode: "sol", unrollK: 1, shiftXc: 0 },
+      canvasStage: "coarse-only",
+      hudIndices: [2]
     },
     {
       id: "lab010-q4",
@@ -667,7 +723,10 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       correctIndex: 2,
       hint: "Think about memory cost and whether the pressure inverse operator Δ⁻¹ is equal to its own transpose.",
       explanation:
-        "Unrolling 50 CG iterations wastes memory and accumulates rounding drift. Using the Implicit Function Theorem, the backward pass simply reuses the linear solver once on the adjoint residual because Δ is symmetric self-adjoint."
+        "Unrolling 50 CG iterations wastes memory and accumulates rounding drift. Using the Implicit Function Theorem, the backward pass simply reuses the linear solver once on the adjoint residual because Δ is symmetric self-adjoint.",
+      presetPatch: { solMode: "sol", unrollK: 8, shiftXc: 0.25 },
+      canvasStage: "sol",
+      hudIndices: [2, 3]
     },
     {
       id: "lab010-q5",
@@ -682,7 +741,10 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       correctIndex: 0,
       hint: "Compare what function each model learns: u(x, t) directly vs. a residual correction inside P_s.",
       explanation:
-        "The PINN memorized one fixed solution surface centered at x_c = 0. The SOL corrector only estimates local discretization error relative to the coarse solver, so shifting the wave simply shifts the inputs and predictions together."
+        "The PINN memorized one fixed solution surface centered at x_c = 0. The SOL corrector only estimates local discretization error relative to the coarse solver, so shifting the wave simply shifts the inputs and predictions together.",
+      presetPatch: { solMode: "sol", unrollK: 8, shiftXc: 0.35 },
+      canvasStage: "sol",
+      hudIndices: [2, 3]
     }
   ],
   diveDeeper: [
@@ -727,30 +789,44 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     ];
   },
   getHandles(safe, state): DragHandle[] {
-    const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.5 });
     const stage = String(state.canvasStage ?? "pinn");
+    const panels = computeResponsiveTwoPanels(safe, true, stage !== "coarse-only", {
+      pad: 14,
+      gap: 12,
+      leftFrac: 0.5
+    });
+    const inner = drawPanelFrameRect(panels.left);
+    const narrow = inner.w < 340;
+    const padL = narrow ? 30 : 38;
+    const padT = narrow ? 14 : 8;
+    if (stage === "coarse-only") {
+      return [];
+    }
     if (stage === "sol") {
-      const inner = drawPanelFrameRect(panels.left);
-      const pw = Math.max(40, inner.w - 48);
-      const px = inner.x + 36 + ((clamp(state.sim.shiftXc, -0.4, 0.4) + 1) * 0.5) * pw;
-      const py = inner.y + 18 + Math.max(40, inner.h - 44) * 0.48;
+      const pw = Math.max(40, inner.w - (narrow ? 30 : 36) - 10);
+      const px = inner.x + (narrow ? 30 : 36) + ((clamp(state.sim.shiftXc, -0.4, 0.4) + 1) * 0.5) * pw;
+      const py = inner.y + 22 + Math.max(40, inner.h - 46) * 0.48;
       return [{ id: "wave-shift", x: px, y: py, radius: 11, label: "Shift x_c" }];
     }
-    const inner = drawPanelFrameRect(panels.left);
-    const ph = Math.max(40, inner.h - 34);
-    const py = inner.y + 8 + ((state.sim.pinnRes.nt - 1 - state.sim.probeTimeIdx) / (state.sim.pinnRes.nt - 1)) * ph;
-    return [{ id: "time-slice", x: inner.x + 38 + Math.max(40, inner.w - 48) * 0.72, y: py, radius: 11, label: "Time t" }];
+    const ph = Math.max(40, inner.h - padT - 24);
+    const py = inner.y + padT + ((state.sim.pinnRes.nt - 1 - state.sim.probeTimeIdx) / (state.sim.pinnRes.nt - 1)) * ph;
+    return [{ id: "time-slice", x: inner.x + padL + Math.max(40, inner.w - padL - 10) * 0.72, y: py, radius: 11, label: "Time t" }];
   },
   onDrag(handleId, ctx: PointerCtx, sim: Lab010Sim) {
+    const stage = ctx.params ? undefined : undefined;
+    void stage;
     const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.5 });
     const inner = drawPanelFrameRect(panels.left);
+    const narrow = inner.w < 340;
     if (handleId === "time-slice") {
-      const ph = Math.max(40, inner.h - 34);
-      const frac = 1 - clamp((ctx.y - (inner.y + 8)) / ph, 0, 1);
+      const padT = narrow ? 14 : 8;
+      const ph = Math.max(40, inner.h - padT - 24);
+      const frac = 1 - clamp((ctx.y - (inner.y + padT)) / ph, 0, 1);
       sim.probeTimeIdx = Math.round(frac * (sim.pinnRes.nt - 1));
     } else if (handleId === "wave-shift") {
-      const pw = Math.max(40, inner.w - 48);
-      const xWorld = ((ctx.x - (inner.x + 36)) / pw) * 2 - 1;
+      const padL = narrow ? 30 : 36;
+      const pw = Math.max(40, inner.w - padL - 10);
+      const xWorld = ((ctx.x - (inner.x + padL)) / pw) * 2 - 1;
       sim.shiftXc = clamp(Math.round(xWorld * 20) / 20, -0.4, 0.4);
       sim.lastKey = "";
     }
@@ -758,8 +834,30 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
   draw(ctx, safe, state: LabRenderState<Lab010Sim>) {
     ensureSim010(state.sim, state.params);
     const stage = String(state.canvasStage ?? (state.mode === "sandbox" ? "sol" : "pinn"));
-    const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.5 });
+    const panels = computeResponsiveTwoPanels(safe, true, stage !== "coarse-only", {
+      pad: 14,
+      gap: 12,
+      leftFrac: 0.5
+    });
     const tIdx = clamp(state.sim.probeTimeIdx, 0, state.sim.pinnRes.nt - 1);
+    const leftBounds = drawPanelFrameRect(panels.left);
+
+    if (stage === "coarse-only") {
+      const sIdx = Math.min(state.sim.solRes.nSteps, Math.max(0, tIdx));
+      drawProfilePlot(
+        ctx,
+        toSafeRect(panels.left, safe),
+        state.sim.solRes.xGrid,
+        [
+          { values: state.sim.solRes.uRef[sIdx], color: PALETTE.ink, label: "Fine N=96", dash: [5, 4], width: 2.2 },
+          { values: state.sim.solRes.uCoarse[sIdx], color: PALETTE.orange, label: "Coarse N=24", width: 2.4 }
+        ],
+        `1D Burgers Wave at Step ${sIdx} / ${state.sim.solRes.nSteps}`,
+        "Fine N=96 vs Coarse N=24",
+        PALETTE.orange
+      );
+      return;
+    }
 
     if (stage === "pinn") {
       drawHeatmap(
@@ -788,7 +886,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         drawDragHandle(ctx, h, {
           active: state.activeHandle === h.id,
           hovered: state.hoveredHandle === h.id,
-          accent: isHandleFocused(state, h.id) ? PALETTE.purple : PALETTE.blue
+          accent: isHandleFocused(state, h.id) ? PALETTE.purple : PALETTE.blue,
+          bounds: leftBounds
         });
       }
       if (panels.left.h >= 210) {
@@ -797,7 +896,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
           state.sim.shiftXc >= 0.2 ? "Un-retrained PINN OOD!" : "Drag white line in time",
           panels.left.x + panels.left.w * 0.52,
           panels.left.y + panels.left.h - 46,
-          state.sim.shiftXc >= 0.2 ? PALETTE.red : PALETTE.purple
+          state.sim.shiftXc >= 0.2 ? PALETTE.red : PALETTE.purple,
+          { bounds: leftBounds }
         );
       }
     } else {
@@ -827,37 +927,35 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         state.sim.solRes.coarseMaeByStep,
         state.sim.solRes.predMaeByStep,
         sIdx,
-        sMode
+        sMode,
+        state.sim.solRes.maeReductionRatio
       );
-      drawRoundedBox(ctx, panels.right.x + 20, panels.right.y + 42, 162, 24, 6, {
-        fill: "rgba(255,255,255,0.92)",
-        stroke: PALETTE.line
-      });
-      ctx.save();
-      ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillStyle = sMode === "sol" ? PALETTE.green : PALETTE.red;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(
-        `Reduction: ${state.sim.solRes.maeReductionRatio.toFixed(2)}x vs coarse`,
-        panels.right.x + 28,
-        panels.right.y + 54
-      );
-      ctx.restore();
+      const handles = this.getHandles?.(safe, state) ?? [];
+      for (const h of handles) {
+        drawDragHandle(ctx, h, {
+          active: state.activeHandle === h.id,
+          hovered: state.hoveredHandle === h.id,
+          accent: isHandleFocused(state, h.id) ? PALETTE.purple : PALETTE.blue,
+          bounds: leftBounds
+        });
+      }
     }
   },
   Inspector: Lab010Inspector
 };
 
 function drawPanelFrameRect(box: { x: number; y: number; w: number; h: number }): SafeRect {
-  const pad = 12;
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH || isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 38 : 34;
   return {
     x: box.x + pad,
-    y: box.y + 36,
+    y: box.y + headerH,
     w: Math.max(20, box.w - pad * 2),
-    h: Math.max(20, box.h - 36 - pad),
+    h: Math.max(20, box.h - headerH - pad),
     cx: box.x + box.w * 0.5,
-    cy: box.y + 36 + Math.max(20, box.h - 36 - pad) * 0.5,
+    cy: box.y + headerH + Math.max(20, box.h - headerH - pad) * 0.5,
     fullW: box.w,
     fullH: box.h
   };

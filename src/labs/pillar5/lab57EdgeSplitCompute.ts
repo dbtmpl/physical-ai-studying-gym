@@ -11,6 +11,7 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawBadge,
   drawDragHandle,
   drawPanelFrame,
@@ -74,58 +75,75 @@ function syncLab57Params(sim: Lab57Sim, params: LabParams): void {
 }
 
 function computeInnerGeom(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(240, safe.w - pad * 2);
-  const h = Math.max(220, safe.h - pad * 2);
-  const innerX = x + 12;
-  const innerY = y + 36;
-  const innerW = Math.max(200, w - 24);
-  const innerH = Math.max(170, h - 48);
-  return { x, y, w, h, innerX, innerY, innerW, innerH };
+  const w = Math.max(140, safe.w - pad * 2);
+  const h = Math.max(120, safe.h - pad * 2);
+  const headerH = h < 148 ? 22 : 34;
+  const innerPad = h < 148 || w < 460 ? 10 : 12;
+  const innerX = x + innerPad;
+  const innerY = y + headerH;
+  const innerW = Math.max(100, w - innerPad * 2);
+  const innerH = Math.max(80, h - headerH - innerPad);
+  const innerRect: SafeRect = {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: w,
+    fullH: h
+  };
+  return { x, y, w, h, innerX, innerY, innerW, innerH, innerRect };
+}
+
+function computeRoofAndQuantBoxes(
+  g: ReturnType<typeof computeInnerGeom>,
+  showRoof: boolean,
+  showQuant: boolean
+) {
+  const split = computeResponsiveTwoPanels(g.innerRect, showRoof, showQuant, {
+    pad: 0,
+    gap: 10,
+    topFrac: 0.54,
+    minSideBySideW: 99999
+  });
+  return { roofBox: split.left, quantBox: split.right };
 }
 
 function computeQuantLayout(
-  g: { innerX: number; innerY: number; innerW: number; innerH: number },
-  showRoof: boolean
+  quantBox: { x: number; y: number; w: number; h: number }
 ) {
-  const topH = showRoof ? g.innerH * 0.56 : 0;
-  const botY = showRoof ? g.innerY + topH + 14 : g.innerY;
-  const botH = showRoof ? g.innerH - topH - 14 : g.innerH;
-  const stacked = g.innerW < 480;
-  if (stacked) {
-    const hY = botY + 22;
-    const hH = Math.max(28, botH * 0.46 - 20);
-    const qTop = botY + botH * 0.50;
-    const qPlotY = qTop + 20;
-    const qPlotH = Math.max(28, botY + botH - qPlotY - 12);
-    return {
-      botY,
-      botH,
-      hX: g.innerX + 12,
-      hW: g.innerW - 24,
-      hY,
-      hH,
-      qTitleY: qTop + 8,
-      qPlotX: g.innerX + 12,
-      qPlotW: g.innerW - 24,
-      qPlotY,
-      qPlotH
-    };
-  }
+  const sub = computeResponsiveTwoPanels(
+    {
+      ...quantBox,
+      cx: quantBox.x + quantBox.w * 0.5,
+      cy: quantBox.y + quantBox.h * 0.5,
+      fullW: quantBox.w,
+      fullH: quantBox.h
+    },
+    true,
+    true,
+    { pad: 0, gap: 10, leftFrac: 0.42, topFrac: 0.48, minSideBySideW: 480 }
+  );
+  const left = sub.left;
+  const right = sub.right;
   return {
-    botY,
-    botH,
-    hX: g.innerX + 14,
-    hW: g.innerW * 0.38,
-    hY: botY + 26,
-    hH: botH - 40,
-    qTitleY: botY + 14,
-    qPlotX: g.innerX + g.innerW * 0.46,
-    qPlotW: g.innerW * 0.50,
-    qPlotY: botY + 26,
-    qPlotH: botH - 46
+    stacked: sub.stacked,
+    botY: quantBox.y,
+    botH: quantBox.h,
+    hTitleY: left.y + 11,
+    hX: left.x + 8,
+    hW: Math.max(40, left.w - 16),
+    hY: left.y + 22,
+    hH: Math.max(20, left.h - 28),
+    qTitleY: right.y + 11,
+    qPlotX: right.x + 10,
+    qPlotW: Math.max(40, right.w - 20),
+    qPlotY: right.y + 22,
+    qPlotH: Math.max(20, right.h - 30)
   };
 }
 
@@ -479,55 +497,55 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-edge-challenge",
       kicker: "Edge Deployment",
-      title: "Why Robot Brains Need an Onboard Reflex During Wi-Fi Blackouts",
-      body: "Imagine balancing a broomstick on your palm while relying on a helper over Wi-Fi who suddenly freezes for `200 ms`: before guidance returns, the stick falls. On screen right now is a live `100 Hz` balancing inverted pendulum crossing an amber Wi-Fi and garbage-collection blackout band. Splitting slow semantic planning from a deterministic onboard reflex (`AsyncVLA`) keeps robots upright through wireless dropouts.",
-      callout: "Split-compute AsyncVLA keeps local balance rock-solid even when high-level wireless guidance drops out.",
-      presetPatch: {
-        view: "control",
-        hardwareId: "orin_nano_super",
-        precision: "INT8",
-        modelParamsB: 3.0,
-        vlaCacheReuse: 50,
-        clipAlpha: DEFAULT_KL_ALPHA,
-        controlMode: "async_vla",
-        dropoutMs: 200
-      },
-      visibleLayers: ["control"],
-      focusHandles: [],
-      hudIndices: [3],
-      autoPlay: true,
-      camera: { scale: 1.10, nx: 0.50, ny: 0.44 }
-    },
-    {
-      id: "intro-2-roofline",
-      kicker: "Hardware Roofline",
-      title: "Reading the Edge Roofline and DRAM Bandwidth Wall",
-      body: "On a log-log Roofline chart, speed `P_att = min(P_peak, I · BW_mem)` hits either the sloped **`LPDDR5` memory wall** (`GB/s`) or flat compute ceiling (`TFLOPS`). Because one robot runs **batch size 1** (one frame at a time), it spends most of its time fetching model weights from DRAM instead of doing math. Moving fewer bytes per tick lifts control `Hz` immediately.",
-      callout: "Single-batch robot control is memory-bandwidth bound: higher GB/s silicon or smaller weights push control Hz straight up.",
+      title: "Why Running a 3B VLA Onboard Hits the DRAM Bandwidth Wall",
+      body: "To run a 3-billion-parameter Vision-Language-Action (`VLA`) policy at `50+ Hz` directly on an onboard Jetson computer (**Xavier NX**, **Orin Nano Super**, or **Thor**) without fragile cloud Wi-Fi round-trips, every control tick must stream all weights through memory. At **batch size 1** (one robot, one live frame), the GPU spends far more time hauling model weights from `LPDDR5` **DRAM** (`GB/s`) than multiplying them (`TFLOPS`).",
+      callout: "Single-batch robot inference is memory-bandwidth bound: DRAM GB/s limits control rate before math speed does.",
       presetPatch: {
         view: "roofline",
-        hardwareId: "orin_nano_super",
-        precision: "INT8",
+        hardwareId: "xavier_nx",
+        precision: "FP16",
         modelParamsB: 3.0,
-        vlaCacheReuse: 50,
+        vlaCacheReuse: 0,
         clipAlpha: DEFAULT_KL_ALPHA,
         controlMode: "async_vla",
         dropoutMs: 200
       },
       visibleLayers: ["roofline"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-compression",
+      id: "intro-2-roofline-axes",
+      kicker: "Hardware Roofline",
+      title: "Reading Arithmetic Intensity I, Ridge Point I*, and OOM",
+      body: "On this **log-log Roofline** chart, horizontal axis **arithmetic intensity `I`** (`OP/B`) measures math operations performed per byte fetched from DRAM, and vertical axis `P_att = min(P_peak, I · BW_mem)` shows attainable speed. The sloped left wall is the memory limit, the flat roof is peak compute, and their corner is **ridge point `I* = P_peak / BW_mem`**. **`OOM`** means weights exceed onboard RAM; on Xavier NX (`Volta SM72`), **`10.5 FP16 TFLOPS = 21 INT8 TOPS`** because 8-bit integer ops run at double rate.",
+      callout: "Stay below ridge point I* and only wider DRAM bandwidth or smaller weights lift control Hz.",
+      presetPatch: {
+        view: "roofline",
+        hardwareId: "orin_nano_super",
+        precision: "INT8",
+        modelParamsB: 3.0,
+        vlaCacheReuse: 0,
+        clipAlpha: DEFAULT_KL_ALPHA,
+        controlMode: "async_vla",
+        dropoutMs: 200
+      },
+      visibleLayers: ["roofline"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-bitvla-cache",
       kicker: "Compression Tools",
-      title: "BitVLA Ternary Weights and VLA-Cache Token Reuse",
-      body: "Two edge tricks lift single-batch VLAs upward on the Roofline together. **BitVLA** packs weights to **`1.58-bit` ternary** values (`{−1, 0, +1}`, cutting DRAM traffic ~5× vs `INT8`). **VLA-Cache** reuses unchanged static background image patches across frames, trimming **prefill FLOPs** (compute encoding input visual tokens) without losing focus on moving objects.",
-      callout: "Shrinking weight bytes and reusing static tokens lift both memory and prefill bottlenecks together.",
+      title: "BitVLA 1.58-Bit Ternary Weights and VLA-Cache Token Reuse",
+      body: "Software compression shrinks memory traffic without swapping boards. Standard weights cost `FP16 = 2 bytes`, `INT8 = 1 byte`, and `FP4 = 0.5 bytes`; **`BitVLA`** packs ternary weights `{-1, 0, +1}` into **`log₂(3) ≈ 1.58 bits ≈ 0.2 bytes`** (~5× smaller than `INT8`!). Meanwhile, **`VLA-Cache`** reuses static background image patches (`r` fraction), trimming **prefill FLOPs** (encoding visual tokens `N_vis` alongside action tokens `N_act` and KV-cache bytes `B_KV`).",
+      callout: "BitVLA shrinks weight bytes ~5× while VLA-Cache trims prefill FLOPs to push Orin past 50 Hz.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -545,11 +563,11 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-quant",
-      kicker: "Precision Guide",
-      title: "Rescuing 98.8% of Activations From Rare Outliers",
-      body: "In this 512-sample activation histogram, `98.8%` of values cluster near zero while 6 rare outliers stretch out far right. Naive **`INT8` quantization** (mapping floats onto 255 integer levels) wastes slots on empty air! Sliding purple **`α`** inward via **KL-Entropy calibration** (matching the core histogram best) clips 6 outliers, shrinking step `Δ` > 3× and lifting **`SQNR`** (signal-to-noise ratio in `dB`) by > 5 dB.",
-      callout: "Tightening clip threshold α packs 8-bit integer levels around the dense activation core for cleaner motor precision.",
+      id: "intro-4-int8-outliers",
+      kicker: "INT8 Quantization",
+      title: "How 6 Rare Outliers Ruin Min-Max INT8 Scaling",
+      body: "Now inspect the 512-sample activation histogram (`sqrt` bar height scaling keeps tiny rare bars visible beside the peak). **`INT8` quantization** maps continuous floats onto 255 integer buckets spaced by step **`Δ = (α_max - α_min) / 255`**. Because 506 values (`98.8%` dense core) sit near zero while 6 extreme red outliers spike far right, naive Min-Max stretches `Δ` across empty space and coarsens motor precision.",
+      callout: "Six rare outlier channels stretch the Min-Max INT8 step Δ wide across empty space.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -560,11 +578,55 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         controlMode: "async_vla",
         dropoutMs: 200
       },
-      visibleLayers: ["roofline", "quant"],
+      visibleLayers: ["quant"],
       focusHandles: [],
       hudIndices: [3],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.64 }
+      camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "intro-5-kl-sqnr",
+      kicker: "Entropy Calibration",
+      title: "KL-Entropy Calibration (IInt8EntropyCalibrator2) and Core SQNR",
+      body: "Compilers like TensorRT (`IInt8EntropyCalibrator2`) solve outliers via **KL-Entropy calibration**: slide clip threshold `α` inward to minimize `D_KL(P_α || Q_α)` (matching the true float distribution shape best). Clipping just 6 rare bars shrinks step `Δ` over `3×` and lifts dense-core **`SQNR`** (Signal-to-Quantization-Noise Ratio in `dB`, where every `+6 dB` halves rounding error) by over `5 dB`!",
+      callout: "KL-Entropy clipping packs 255 integer buckets around the 98.8% core for >5 dB cleaner motor precision.",
+      presetPatch: {
+        view: "roofline",
+        hardwareId: "orin_nano_super",
+        precision: "INT8",
+        modelParamsB: 3.0,
+        vlaCacheReuse: 50,
+        clipAlpha: DEFAULT_KL_ALPHA,
+        controlMode: "async_vla",
+        dropoutMs: 200
+      },
+      visibleLayers: ["quant"],
+      focusHandles: [],
+      hudIndices: [3, 2],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "intro-6-asyncvla-reflex",
+      kicker: "Real-Time Determinism",
+      title: "Broomstick Over Wi-Fi: 4 Pendulums and AsyncVLA Watchdogs",
+      body: "Imagine balancing a broomstick over a `200 ms` Wi-Fi blackout: **Python GC** (unpredictable garbage-collection pauses) and **Unbuffered Remote** loops freeze and topple! Compare all **four side-by-side pendulums** (`Py GC`, `Remote`, `AsyncVLA`, `Active`): **AsyncVLA split-compute** sends slow targets `θ_VLM` asynchronously to a **zero-allocation `100 Hz`** (strict `10 ms` tick, pre-allocated C++20/Rust buffers) onboard reflex `u = -K_p(θ - θ_VLM) - K_d θ̇`, backed by a **hardware watchdog** that safely damps/holds if remote updates time out.",
+      callout: "Split-compute AsyncVLA keeps local 100 Hz balance upright right across 200 ms wireless dropouts.",
+      presetPatch: {
+        view: "control",
+        hardwareId: "orin_nano_super",
+        precision: "INT8",
+        modelParamsB: 3.0,
+        vlaCacheReuse: 50,
+        clipAlpha: DEFAULT_KL_ALPHA,
+        controlMode: "async_vla",
+        dropoutMs: 200
+      },
+      visibleLayers: ["control"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2, 3],
+      autoPlay: true,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.48 }
     }
   ],
   steps: [
@@ -619,7 +681,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         label: "Roofline Attainable Throughput & Ridge Point",
         formula:
           "P_{\\text{att}} = \\min\\!\\left(P_{\\text{peak}},\\; I \\cdot BW_{\\text{mem}}\\right), \\qquad I^* = \\frac{P_{\\text{peak}}}{BW_{\\text{mem}}}",
-        note: "Xavier NX ($10.5\\,\\text{FP16 TFLOPS}$, $51.2\\,\\text{GB/s}$) hits its compute cap at $I^*=205$, whereas Orin ($102\\,\\text{GB/s}$) and Thor ($273\\,\\text{GB/s}$) become DRAM bandwidth-bound [@williams2009roofline].",
+        note: "Xavier NX (Volta SM72, legacy JetPack 5.1.8 EOL; $10.5\\,\\text{FP16 TFLOPS} = 21\\,\\text{INT8 TOPS}$, $51.2\\,\\text{GB/s}$) hits its compute cap at $I^*=205$, whereas Orin ($102\\,\\text{GB/s}$) and Thor ($273\\,\\text{GB/s}$) remain DRAM bandwidth-bound [@williams2009roofline].",
         citations: ["williams2009roofline"]
       }
     },
@@ -687,7 +749,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         label: "Effective Intensity with BitVLA & VLA-Cache",
         formula:
           "I = \\frac{2 N_{\\text{params}}\\big(N_{\\text{vis}}(1-r) + N_{\\text{act}}\\big)}{N_{\\text{params}}\\cdot\\frac{b}{8} + B_{\\text{KV}}}",
-        note: "VLA-Cache [@vlacache2025] reuses static visual tokens by fraction $r$, while BitVLA [@bitvla2025] compresses weights down to $b = 1.58\\,\\text{bits}$.",
+        note: "VLA-Cache [@vlacache2025] reuses static visual tokens $N_{\\text{vis}}$ by fraction $r$ (alongside $N_{\\text{act}}$ action tokens and KV-cache traffic $B_{\\text{KV}}$), while BitVLA [@bitvla2025] compresses ternary weights down to $b = \\log_2(3) \\approx 1.58\\,\\text{bits}$.",
         citations: ["vlacache2025", "bitvla2025"]
       }
     },
@@ -699,7 +761,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           id: "bridge-compress-to-quant",
           kicker: "Concept Bridge",
           title: "Calibrating INT8 Activations Around Heavy-Tailed Outliers",
-          body: "Step 2 shrank memory bytes per weight. Careless INT8 activation quantization, however, can ruin fine motor actions: 6 extreme outlier channels out of 512 stretch Min-Max step size Δ = (max - min) / 255 wide across empty space! KL-Entropy calibration chooses a tighter clip threshold α* minimizing D_KL(P_α || Q_α), sacrificing rare tail bars so 255 levels pack densely across the 98.8% core.",
+          body: "Step 2 shrank memory bytes per weight. Careless INT8 activation quantization, however, can ruin fine motor actions: 6 extreme outlier channels out of 512 stretch Min-Max step size Δ = (max - min) / 255 wide across empty space (note the histogram uses square-root height scaling so tiny outlier bars remain visible). KL-Entropy calibration, implemented in TensorRT's IInt8EntropyCalibrator2, chooses a tighter clip threshold α* minimizing D_KL(P_α || Q_α) so 255 levels pack densely across the 98.8% core.",
           callout: "Drag Clip α down into [3.2, 7.0] next to recover over 5 dB of dense-core signal-to-quantization-noise ratio.",
           presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: 14.0, controlMode: "async_vla", dropoutMs: 200 },
           visibleLayers: ["quant"],
@@ -709,7 +771,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
         }
       ],
-      body: "Compressing weights accelerates memory bandwidth, yet quantizing transformer activations carelessly can wreck fine motor precision. Heavy-tailed activations pack `98.8%` of values near zero while six rare outlier bars stretch Min-Max range and coarsen step size `Δ`. Drag purple **Clip α** inward (`3.2 <= α <= 7.0`) to clip those red outliers and boost core `SQNR`.",
+      body: "Compressing weights accelerates memory bandwidth, yet quantizing transformer activations carelessly can wreck fine motor precision. Heavy-tailed activations pack `98.8%` of values near zero while six rare outlier bars stretch Min-Max range and coarsen step size `Δ`. Drag purple **Clip α** inward (`3.2 <= α <= 7.0`, matching TensorRT `IInt8EntropyCalibrator2`) to clip those red outliers and boost core `SQNR`.",
       tryPrompt:
         "Drag **Clip α** down from $18.0$ into the KL-optimal zone ($3.2 \\le \\alpha \\le 7.0$) to boost core SQNR, then answer the Concept Check.",
       presetPatch: {
@@ -774,8 +836,8 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           id: "bridge-quant-to-async",
           kicker: "Concept Bridge",
           title: "Decoupling Semantic Latency From Deterministic Real-Time Reflexes",
-          body: "Fast average throughput is not enough when controlling an unstable robot like a balancing inverted pendulum: tilt angle grows exponentially during a single 200 ms Python garbage-collection pause or Wi-Fi dropout! AsyncVLA split-compute keeps semantic planning offboard or asynchronous, while a zero-allocation deterministic 100 Hz onboard reflex stabilizes θ continuously right across wireless blackouts.",
-          callout: "Switch Python GC -> AsyncVLA Split next to keep the balancing pendulum upright across the amber dropout band.",
+          body: "Fast average throughput is not enough when controlling an unstable robot like a balancing inverted pendulum: tilt angle grows exponentially (~ e^(ω₀ τ_stall)) during a single 200 ms Python garbage-collection pause or Wi-Fi dropout! Watch all four side-by-side pendulums (Python GC, Unbuffered Remote, AsyncVLA, and your Active Loop): AsyncVLA runs a zero-allocation deterministic 100 Hz onboard reflex alongside a hardware watchdog timeout so θ stays upright across wireless blackouts.",
+          callout: "Switch Python GC -> AsyncVLA Split next to keep the Active pendulum upright across the amber dropout band.",
           presetPatch: { view: "control", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "python_gc", dropoutMs: 200 },
           visibleLayers: ["control"],
           focusHandles: [],
@@ -784,7 +846,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Even a fast quantized model topples a balancing robot if garbage-collection pauses or Wi-Fi blackouts freeze the loop. **AsyncVLA** split-compute decouples slow semantic reasoning from a zero-allocation `100 Hz` onboard reflex that stabilizes locally. Switch **100 Hz Runtime** to **AsyncVLA Split** to keep the green pendulum upright across the amber dropout band.",
+      body: "Even a fast quantized model topples a balancing robot if garbage-collection pauses or Wi-Fi blackouts hold stale commands `u_held(t - δ)`. Compare all four side-by-side pendulums (`Py GC`, `Remote`, `AsyncVLA`, and `Active`): **AsyncVLA** decouples slow semantic targets from a zero-allocation `100 Hz` onboard reflex and hardware watchdog. Switch **100 Hz Runtime** to **AsyncVLA Split** to stabilize the purple Active pendulum.",
       tryPrompt:
         "Switch **100 Hz Runtime** from **Python GC** to **AsyncVLA Split** and test **Wi-Fi Dropout** width up to $300\\text{ ms}$.",
       presetPatch: {
@@ -836,7 +898,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         label: "Split-Compute 100 Hz Reflex Stabilization",
         formula:
           "\\ddot{\\theta} = \\frac{g}{L}\\sin\\theta - \\zeta\\omega_0\\dot{\\theta} + u_{\\text{held}}(t - \\delta), \\qquad u_{\\text{AsyncVLA}} = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}",
-        note: "Unstable inverted-pendulum modes grow exponentially during stalls; AsyncVLA [@asyncvla2026] holds a zero-alloc $100\\,\\text{Hz}$ local reflex across $200\\,\\text{ms}$ dropouts.",
+        note: "Unstable inverted-pendulum modes grow exponentially ($e^{\\omega_0 \\tau_{\\text{stall}}}$) when stale held control $u_{\\text{held}}(t - \\delta)$ outlasts natural damping $\\zeta\\omega_0$; AsyncVLA [@asyncvla2026] holds a zero-alloc $100\\,\\text{Hz}$ local reflex across $200\\,\\text{ms}$ dropouts, backed by a hardware watchdog timeout.",
         citations: ["asyncvla2026"]
       }
     }
@@ -969,7 +1031,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       title: "Zero-Alloc 100 Hz Loops & AsyncVLA Split-Compute",
       category: "architecture",
       markdown:
-        "Unstable inverted-pendulum modes grow as $e^{\\omega_0 \\tau_{\\text{stall}}}$ during Python GC pauses or Wi-Fi blackouts. **AsyncVLA** [@asyncvla2026] decouples slow semantic VLM inference from a deterministic zero-allocation onboard $100\\,\\text{Hz}$ reflex loop (e.g. C++20 / `copper-rs`).",
+        "Unstable inverted-pendulum modes grow as $e^{\\omega_0 \\tau_{\\text{stall}}}$ during Python GC pauses or Wi-Fi blackouts. **AsyncVLA** [@asyncvla2026] decouples slow semantic VLM inference from a deterministic zero-allocation onboard $100\\,\\text{Hz}$ reflex loop (e.g. C++20 or deterministic Rust robotics runtimes like `copper-rs`).",
       formula:
         "\\ddot{\\theta} = \\frac{g}{L}\\sin\\theta - \\zeta\\omega_0\\dot{\\theta} + u_{\\text{held}}(t - \\delta_{\\text{jitter}}), \\qquad u_{\\text{AsyncVLA}} = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}",
       citations: ["asyncvla2026"]
@@ -1079,17 +1141,19 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     if (view === "roofline") {
       const showRoof = hasLayer(state, "roofline");
       const showQuant = hasLayer(state, "quant");
-      const topH = showRoof && showQuant ? g.innerH * 0.56 : showRoof ? g.innerH : 0;
+      const { roofBox, quantBox } = computeRoofAndQuantBoxes(g, showRoof, showQuant);
       const quant = evaluateActivationQuantizationSweep(sim.clipAlpha);
 
       const candidates: DragHandle[] = [];
 
       if (showRoof) {
-        const pX = g.innerX + 46;
-        const pW = g.innerW - 76;
+        const padL = roofBox.w < 380 ? 28 : 44;
+        const padR = roofBox.w < 380 ? 18 : 28;
+        const pX = roofBox.x + padL;
+        const pW = Math.max(60, roofBox.w - padL - padR);
         const mNorm = clamp((sim.modelParamsB - 0.5) / 13.5, 0, 1);
         const paramHandleX = pX + mNorm * pW;
-        const paramHandleY = g.innerY + topH - 18;
+        const paramHandleY = roofBox.y + roofBox.h - 14;
         candidates.push({
           id: "modelParams",
           x: paramHandleX,
@@ -1098,10 +1162,10 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           label: `${sim.modelParamsB.toFixed(1)}B Params`
         });
 
-        const cX = g.innerX + g.innerW * 0.56;
-        const cW = g.innerW * 0.40;
+        const cX = roofBox.x + roofBox.w * 0.56;
+        const cW = Math.max(40, roofBox.w * 0.38);
         const cacheHandleX = cX + clamp(sim.vlaCacheReuse / 0.8, 0, 1) * cW;
-        const cacheHandleY = g.innerY + 24;
+        const cacheHandleY = roofBox.y + 20;
         candidates.push({
           id: "cacheReuse",
           x: cacheHandleX,
@@ -1112,7 +1176,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       }
 
       if (showQuant) {
-        const ql = computeQuantLayout(g, showRoof);
+        const ql = computeQuantLayout(quantBox);
         const alphaNorm = clamp(
           (sim.clipAlpha - 0.8) / Math.max(0.5, quant.calibration.minMaxAlpha - 0.8),
           0,
@@ -1132,17 +1196,25 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     }
 
     // Control View: Dropout width handle + initial tilt handle
-    const topH = g.innerH * 0.40;
-    const pendCx = g.innerX + g.innerW * 0.78;
-    const pendPivotY = g.innerY + topH - 18;
-    const rodLen = Math.max(48, topH - 36);
+    const ctrlPanels = computeResponsiveTwoPanels(g.innerRect, true, true, {
+      pad: 0,
+      gap: 10,
+      topFrac: 0.42,
+      minSideBySideW: 99999
+    });
+    const topBox = ctrlPanels.left;
+    const botBox = ctrlPanels.right;
+
+    const compactPend = topBox.w < 500;
+    const labelReserve = compactPend ? 42 : 24;
+    const pendCx = topBox.x + topBox.w * 0.82;
+    const pendPivotY = topBox.y + topBox.h - 20;
+    const rodLen = clamp(pendPivotY - (topBox.y + labelReserve + 10), 22, 68);
     const bobX = pendCx + Math.sin(sim.theta0) * rodLen;
     const bobY = pendPivotY - Math.cos(sim.theta0) * rodLen;
 
-    const botY = g.innerY + topH + 14;
-    const botH = g.innerH - topH - 14;
-    const tX = g.innerX + 42;
-    const tW = g.innerW - 64;
+    const tX = botBox.x + (botBox.w < 380 ? 22 : 40);
+    const tW = Math.max(60, botBox.w - (botBox.w < 380 ? 34 : 60));
     const dropEndSec = 1.3 + sim.dropoutMs / 1000;
     const dropX = tX + clamp(dropEndSec / 3.6, 0.36, 0.6) * tW;
 
@@ -1157,9 +1229,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       {
         id: "dropoutMs",
         x: dropX,
-        y: botY + botH - 18,
+        y: botBox.y + botBox.h - 14,
         radius: 8,
-        label: `Dropout ${sim.dropoutMs.toFixed(0)}ms`
+        label: `Drop ${sim.dropoutMs.toFixed(0)}ms`
       }
     ].filter((h) => isHandleFocused(state, h.id));
   },
@@ -1167,31 +1239,47 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     const g = computeInnerGeom(ctx.safe);
 
     if (handleId === "modelParams") {
-      const pX = g.innerX + 46;
-      const pW = g.innerW - 76;
+      const padL = g.innerW < 380 ? 28 : 44;
+      const padR = g.innerW < 380 ? 18 : 28;
+      const pX = g.innerX + padL;
+      const pW = Math.max(60, g.innerW - padL - padR);
       const t = clamp((ctx.x - pX) / pW, 0, 1);
       sim.modelParamsB = Number((0.5 + t * 13.5).toFixed(1));
     } else if (handleId === "cacheReuse") {
       const cX = g.innerX + g.innerW * 0.56;
-      const cW = g.innerW * 0.40;
+      const cW = Math.max(40, g.innerW * 0.38);
       const t = clamp((ctx.x - cX) / cW, 0, 1);
       sim.vlaCacheReuse = Number((t * 0.8).toFixed(2));
     } else if (handleId === "clipAlpha") {
       const quant = evaluateActivationQuantizationSweep(sim.clipAlpha);
-      const ql = computeQuantLayout(g, true);
+      const { quantBox } = computeRoofAndQuantBoxes(g, false, true);
+      const ql = computeQuantLayout(quantBox);
       const t = clamp((ctx.x - ql.qPlotX) / Math.max(20, ql.qPlotW), 0, 1);
       sim.clipAlpha = Number(
         (0.8 + t * Math.max(0.5, quant.calibration.minMaxAlpha - 0.8)).toFixed(2)
       );
     } else if (handleId === "theta0") {
-      const topH = g.innerH * 0.40;
-      const pendCx = g.innerX + g.innerW * 0.78;
-      const pendPivotY = g.innerY + topH - 18;
+      const ctrlPanels = computeResponsiveTwoPanels(g.innerRect, true, true, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.42,
+        minSideBySideW: 99999
+      });
+      const topBox = ctrlPanels.left;
+      const pendCx = topBox.x + topBox.w * 0.82;
+      const pendPivotY = topBox.y + topBox.h - 20;
       const ang = Math.atan2(ctx.x - pendCx, pendPivotY - ctx.y);
       sim.theta0 = clamp(ang, -0.35, 0.35);
     } else if (handleId === "dropoutMs") {
-      const tX = g.innerX + 42;
-      const tW = g.innerW - 64;
+      const ctrlPanels = computeResponsiveTwoPanels(g.innerRect, true, true, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.42,
+        minSideBySideW: 99999
+      });
+      const botBox = ctrlPanels.right;
+      const tX = botBox.x + (botBox.w < 380 ? 22 : 40);
+      const tW = Math.max(60, botBox.w - (botBox.w < 380 ? 34 : 60));
       const sec = ((ctx.x - tX) / tW) * 3.6;
       sim.dropoutMs = Math.round(clamp((sec - 1.3) * 1000, 0, 400) / 10) * 10;
     }
@@ -1228,7 +1316,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           ? `α=${sim.clipAlpha.toFixed(2)} · Core SQNR=${quant.userCoreSqnrDb.toFixed(1)} dB (${quant.userQuant.clippedCount} clipped)`
           : `${activeRoof.spec.name} (${activeRoof.spec.arch}) · ${precision} · ${activeRoof.maxControlHz.toFixed(0)} Hz`;
 
-      drawPanelFrame(
+      const inner = drawPanelFrame(
         ctx,
         g.x,
         g.y,
@@ -1238,20 +1326,23 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         frameSub,
         activeRoof.spec.color
       );
+      const innerBounds = { x: inner.x + 2, y: inner.y + 2, w: Math.max(60, inner.w - 4), h: Math.max(60, inner.h - 4) };
+      const { roofBox, quantBox } = computeRoofAndQuantBoxes(g, showRoof, showQuant);
 
       // TOP: Log-Log Roofline Plot
-      const topH = showRoof && showQuant ? g.innerH * 0.56 : showRoof ? g.innerH : 0;
       if (showRoof) {
-        drawRoundedBox(ctx, g.innerX, g.innerY, g.innerW, topH, 10, {
+        drawRoundedBox(ctx, roofBox.x, roofBox.y, roofBox.w, roofBox.h, 10, {
           fill: "#f8fafc",
           stroke: PALETTE.line,
           lineWidth: 1.2
         });
 
-        const plotX = g.innerX + 46;
-        const plotW = g.innerW - 76;
-        const plotY = g.innerY + 38;
-        const plotH = topH - 72;
+        const padL = roofBox.w < 380 ? 28 : 44;
+        const padR = roofBox.w < 380 ? 18 : 28;
+        const plotX = roofBox.x + padL;
+        const plotW = Math.max(60, roofBox.w - padL - padR);
+        const plotY = roofBox.y + 32;
+        const plotH = Math.max(40, roofBox.h - 60);
 
         const logIMin = 0.0; // 1 OP/B
         const logIMax = 4.2; // ~15848 OP/B
@@ -1292,11 +1383,13 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           ctx.stroke();
           ctx.restore();
 
-          // Label ceiling at right
-          drawPillLabel(ctx, `${ev.spec.shortName} (${ev.peakTops.toFixed(0)}T)`, toRX(iEnd) - 4, toRY(ev.peakTops), {
+          // Label ceiling at right (bounded strictly inside roofBox)
+          drawPillLabel(ctx, `${ev.spec.shortName} (${ev.peakTops.toFixed(0)}T)`, toRX(iEnd) - 2, toRY(ev.peakTops), {
             align: "right",
             color: ev.spec.color,
-            border: isActive ? ev.spec.color : PALETTE.line
+            border: isActive ? ev.spec.color : PALETTE.line,
+            font: roofBox.w < 380 ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace' : '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+            bounds: roofBox
           });
 
           // Workload operating dot on active hardware
@@ -1315,20 +1408,21 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
             drawBadge(
               ctx,
               `${ev.bottleneck} · I=${ev.arithmeticIntensity.toFixed(0)} OP/B`,
-              clamp(wx, plotX + 85, plotX + plotW - 90),
-              clamp(wy - 18, plotY + 10, plotY + plotH - 12),
-              ev.spec.color
+              wx,
+              wy - 16,
+              ev.spec.color,
+              { bounds: roofBox }
             );
           }
         }
 
         // VLA-Cache slider track at top-right of Roofline box (shown when focused or sandbox)
         if (isHandleFocused(state, "cacheReuse")) {
-          const cX = g.innerX + g.innerW * 0.56;
-          const cW = g.innerW * 0.40;
+          const cX = roofBox.x + roofBox.w * 0.56;
+          const cW = Math.max(40, roofBox.w * 0.38);
           ctx.beginPath();
-          ctx.moveTo(cX, g.innerY + 24);
-          ctx.lineTo(cX + cW, g.innerY + 24);
+          ctx.moveTo(cX, roofBox.y + 20);
+          ctx.lineTo(cX + cW, roofBox.y + 20);
           ctx.strokeStyle = PALETTE.line;
           ctx.lineWidth = 4;
           ctx.lineCap = "round";
@@ -1337,8 +1431,8 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
 
         // Model size slider track at bottom of Roofline box
         ctx.beginPath();
-        ctx.moveTo(plotX, g.innerY + topH - 18);
-        ctx.lineTo(plotX + plotW, g.innerY + topH - 18);
+        ctx.moveTo(plotX, roofBox.y + roofBox.h - 14);
+        ctx.lineTo(plotX + plotW, roofBox.y + roofBox.h - 14);
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 4;
         ctx.stroke();
@@ -1346,19 +1440,24 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
 
       // BOTTOM: 512-Sample Heavy-Tailed Histogram + INT8 SQNR(alpha) Curve
       if (showQuant) {
-        const ql = computeQuantLayout(g, showRoof);
-        const { botY, botH, hX, hW, hY, hH, qTitleY, qPlotX, qPlotW, qPlotY, qPlotH } = ql;
-        drawRoundedBox(ctx, g.innerX, botY, g.innerW, botH, 10, {
+        const ql = computeQuantLayout(quantBox);
+        const { botY, botH, hTitleY, hX, hW, hY, hH, qTitleY, qPlotX, qPlotW, qPlotY, qPlotH } = ql;
+        drawRoundedBox(ctx, quantBox.x, botY, quantBox.w, botH, 10, {
           fill: "#ffffff",
           stroke: PALETTE.line,
           lineWidth: 1.2
         });
 
         // Histogram + Clip α boundary (left on wide, top on mobile)
-        ctx.font = '700 10px Inter, ui-sans-serif, sans-serif';
+        ctx.font = hW < 260 ? '700 9px Inter, ui-sans-serif, sans-serif' : '700 10px Inter, ui-sans-serif, sans-serif';
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
-        ctx.fillText("512-Sample Heavy-Tail Activations |x|", hX, botY + 13, hW);
+        ctx.fillText(
+          hW < 260 ? "512-Sample |x| (√height)" : "512-Sample Heavy-Tail |x| (√height)",
+          hX,
+          hTitleY,
+          hW
+        );
 
         const bins = quant.calibration.histogram;
         const maxBin = Math.max(1, ...bins);
@@ -1385,10 +1484,12 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         ctx.stroke();
 
         // SQNR(α) curve comparing Min-Max vs KL-Opt (right on wide, bottom on mobile)
-        ctx.font = '700 10px Inter, ui-sans-serif, sans-serif';
+        ctx.font = qPlotW < 260 ? '700 9px Inter, ui-sans-serif, sans-serif' : '700 10px Inter, ui-sans-serif, sans-serif';
         ctx.fillStyle = PALETTE.ink;
         ctx.fillText(
-          `Core SQNR(α): KL=${quant.klCoreSqnrDb.toFixed(1)}dB vs MinMax=${quant.minMaxCoreSqnrDb.toFixed(1)}dB`,
+          qPlotW < 280
+            ? `SQNR: KL=${quant.klCoreSqnrDb.toFixed(1)}dB vs MM=${quant.minMaxCoreSqnrDb.toFixed(1)}`
+            : `Core SQNR(α): KL=${quant.klCoreSqnrDb.toFixed(1)}dB vs MinMax=${quant.minMaxCoreSqnrDb.toFixed(1)}dB`,
           qPlotX,
           qTitleY,
           qPlotW
@@ -1432,11 +1533,28 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           ) *
             qPlotW;
         const klY = qPlotY + qPlotH - clamp((quant.klCoreSqnrDb - 15) / 30, 0.03, 0.97) * qPlotH;
-        const klBadgeX = clamp(klX - 18, qPlotX + 54, Math.max(qPlotX + 54, qPlotX + qPlotW - 54));
-        drawPillLabel(ctx, `KL Opt α*=${quant.calibration.optimalAlpha.toFixed(1)}`, klBadgeX, clamp(klY - 18, qPlotY + 10, Math.max(qPlotY + 10, qPlotY + qPlotH - 16)), {
-          color: PALETTE.green,
-          border: `${PALETTE.green}66`,
-          bounds: { x: qPlotX, w: qPlotW }
+        drawPillLabel(
+          ctx,
+          `KL Opt α*=${quant.calibration.optimalAlpha.toFixed(1)}`,
+          klX - 14,
+          klY - 14,
+          {
+            color: PALETTE.green,
+            border: `${PALETTE.green}66`,
+            font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+            bounds: { x: qPlotX, y: qPlotY, w: qPlotW, h: qPlotH }
+          }
+        );
+      }
+
+      const handles = this.getHandles!(safe, state);
+      for (const h of handles) {
+        drawDragHandle(ctx, h, {
+          hovered: state.hoveredHandle === h.id,
+          active: state.activeHandle === h.id,
+          accent: h.id === "clipAlpha" ? PALETTE.green : PALETTE.blue,
+          labelOffsetY: h.id === "clipAlpha" ? 20 : undefined,
+          bounds: innerBounds
         });
       }
     } else {
@@ -1447,7 +1565,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         theta0: sim.theta0
       });
 
-      drawPanelFrame(
+      const inner = drawPanelFrame(
         ctx,
         g.x,
         g.y,
@@ -1457,9 +1575,18 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         `Dropout ${sim.dropoutMs.toFixed(0)} ms · t=${sim.animCursorSec.toFixed(2)}s`,
         PALETTE.green
       );
+      const innerBounds = { x: inner.x + 2, y: inner.y + 2, w: Math.max(60, inner.w - 4), h: Math.max(60, inner.h - 4) };
 
-      const topH = g.innerH * 0.40;
-      drawRoundedBox(ctx, g.innerX, g.innerY, g.innerW, topH, 10, {
+      const ctrlPanels = computeResponsiveTwoPanels(g.innerRect, true, true, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.42,
+        minSideBySideW: 99999
+      });
+      const topBox = ctrlPanels.left;
+      const botBox = ctrlPanels.right;
+
+      drawRoundedBox(ctx, topBox.x, topBox.y, topBox.w, topBox.h, 10, {
         fill: "#f8fafc",
         stroke: PALETTE.line,
         lineWidth: 1.2
@@ -1474,8 +1601,12 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       const inDrop =
         sim.animCursorSec >= ctrl.dropoutStartSec && sim.animCursorSec <= ctrl.dropoutEndSec;
 
-      // Left 62% of top box: Architecture split-compute status & comparison pendulums
-      const compactPend = g.innerW < 520;
+      // 4 side-by-side comparison pendulums with reserved top pill zone & bottom dropout badge
+      const compactPend = topBox.w < 500;
+      const labelReserve = compactPend ? 42 : 24;
+      const pivotY = topBox.y + topBox.h - 20;
+      const rodLen = clamp(pivotY - (topBox.y + labelReserve + 10), 22, 68);
+
       const drawPend = (
         cx: number,
         theta: number,
@@ -1484,8 +1615,6 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         fell: boolean,
         labelRow = 0
       ) => {
-        const pivotY = g.innerY + topH * 0.72;
-        const rodLen = Math.min(72, topH * 0.50);
         const bobX = cx + Math.sin(theta) * rodLen;
         const bobY = pivotY - Math.cos(theta) * rodLen;
 
@@ -1493,12 +1622,12 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(cx - 24, pivotY);
-        ctx.lineTo(cx + 24, pivotY);
+        ctx.moveTo(cx - 18, pivotY);
+        ctx.lineTo(cx + 18, pivotY);
         ctx.stroke();
 
         ctx.strokeStyle = fell ? PALETTE.red : color;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(cx, pivotY);
@@ -1507,19 +1636,20 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
 
         ctx.fillStyle = fell ? PALETTE.red : color;
         ctx.beginPath();
-        ctx.arc(bobX, bobY, 8, 0, Math.PI * 2);
+        ctx.arc(bobX, bobY, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        drawPillLabel(ctx, label, cx, g.innerY + (compactPend ? 12 + labelRow * 18 : 14), {
+        drawPillLabel(ctx, label, cx, topBox.y + (compactPend ? 11 + labelRow * 18 : 13), {
           color,
           border: `${color}55`,
-          bounds: { x: g.innerX, w: g.innerW }
+          font: compactPend ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace' : '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: topBox
         });
       };
 
       drawPend(
-        g.innerX + g.innerW * 0.16,
+        topBox.x + topBox.w * 0.15,
         ctrl.pythonGc.thetas[sampleIdx],
         compactPend ? "Py GC" : "Python GC",
         PALETTE.red,
@@ -1527,7 +1657,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         0
       );
       drawPend(
-        g.innerX + g.innerW * 0.38,
+        topBox.x + topBox.w * 0.37,
         ctrl.unbufferedRemote.thetas[sampleIdx],
         compactPend ? "Remote" : "Unbuffered Remote",
         PALETTE.orange,
@@ -1535,7 +1665,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         1
       );
       drawPend(
-        g.innerX + g.innerW * 0.60,
+        topBox.x + topBox.w * 0.60,
         ctrl.asyncVla.thetas[sampleIdx],
         compactPend ? "AsyncVLA" : "AsyncVLA 100Hz",
         PALETTE.green,
@@ -1543,7 +1673,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         0
       );
       drawPend(
-        g.innerX + g.innerW * 0.80,
+        topBox.x + topBox.w * 0.82,
         ctrl.active.thetas[sampleIdx],
         compactPend ? "Active" : "Active Loop",
         PALETTE.purple,
@@ -1555,28 +1685,26 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         drawBadge(
           ctx,
           compactPend ? "WI-FI DROP: REFLEX HOLDING" : "WI-FI DROPOUT ACTIVE: ONBOARD REFLEX HOLDING",
-          g.innerX + g.innerW * 0.48,
-          g.innerY + topH - 14,
+          topBox.x + topBox.w * 0.5,
+          topBox.y + topBox.h - 10,
           PALETTE.amber,
-          { maxWidth: Math.max(120, g.innerW - 12), bounds: { x: g.innerX, w: g.innerW } }
+          { maxWidth: Math.max(120, topBox.w - 12), bounds: topBox }
         );
       }
 
       // Bottom: RK4 Angle Trajectory Plot theta(t)
-      const botY = g.innerY + topH + 14;
-      const botH = g.innerH - topH - 14;
-      drawRoundedBox(ctx, g.innerX, botY, g.innerW, botH, 10, {
+      drawRoundedBox(ctx, botBox.x, botBox.y, botBox.w, botBox.h, 10, {
         fill: "#ffffff",
         stroke: PALETTE.line,
         lineWidth: 1.2
       });
 
-      const tX = g.innerX + 42;
-      const tW = g.innerW - 64;
-      const tY = botY + 20;
-      const tH = botH - 44;
+      const tX = botBox.x + (botBox.w < 380 ? 22 : 40);
+      const tW = Math.max(60, botBox.w - (botBox.w < 380 ? 34 : 60));
+      const tY = botBox.y + 16;
+      const tH = Math.max(40, botBox.h - 36);
       const midY = tY + tH * 0.5;
-      const yScale = tH * 0.46; // maps +-1.0 rad
+      const yScale = tH * 0.44; // maps +-1.0 rad
       const toPX = (t: number) => tX + (t / 3.6) * tW;
       const toPY = (th: number) => midY - clamp(th, -1.0, 1.0) * yScale;
 
@@ -1589,8 +1717,10 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         lineWidth: 1.2,
         dash: [4, 3]
       });
-      drawPillLabel(ctx, `Wi-Fi Dropout (${sim.dropoutMs.toFixed(0)}ms)`, (dX1 + dX2) * 0.5, tY + 12, {
-        color: PALETTE.amber
+      drawPillLabel(ctx, `Dropout (${sim.dropoutMs.toFixed(0)}ms)`, (dX1 + dX2) * 0.5, tY + 11, {
+        color: PALETTE.amber,
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+        bounds: botBox
       });
 
       // Zero axis
@@ -1636,43 +1766,36 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         ctx,
         tightLegend ? "Py GC" : "Python GC (Fails)",
         tightLegend ? tX + tW * 0.16 : tX + 64,
-        tY + tH - 12,
+        tY + tH - 11,
         PALETTE.red,
-        { bounds: { x: tX, w: tW } }
+        { bounds: botBox }
       );
       drawBadge(
         ctx,
         tightLegend ? "Remote" : "Unbuffered Remote",
         tightLegend ? tX + tW * 0.48 : tX + 188,
-        tY + tH - 12,
+        tY + tH - 11,
         PALETTE.orange,
-        { bounds: { x: tX, w: tW } }
+        { bounds: botBox }
       );
       drawBadge(
         ctx,
         tightLegend ? "AsyncVLA" : "AsyncVLA 100Hz Reflex",
         tightLegend ? tX + tW * 0.82 : tX + tW - 84,
-        tY + tH - 12,
+        tY + tH - 11,
         PALETTE.green,
-        { bounds: { x: tX, w: tW } }
+        { bounds: botBox }
       );
-    }
 
-    const handles = this.getHandles!(safe, state);
-    for (const h of handles) {
-      drawDragHandle(ctx, h, {
-        hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id,
-        accent:
-          h.id === "clipAlpha"
-            ? PALETTE.green
-            : h.id === "dropoutMs"
-            ? PALETTE.amber
-            : h.id === "theta0"
-            ? PALETTE.purple
-            : PALETTE.blue,
-        labelOffsetY: h.id === "clipAlpha" ? 22 : undefined
-      });
+      const handles = this.getHandles!(safe, state);
+      for (const h of handles) {
+        drawDragHandle(ctx, h, {
+          hovered: state.hoveredHandle === h.id,
+          active: state.activeHandle === h.id,
+          accent: h.id === "dropoutMs" ? PALETTE.amber : PALETTE.purple,
+          bounds: innerBounds
+        });
+      }
     }
   }
 };

@@ -7,6 +7,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
@@ -30,6 +31,7 @@ import type {
 
 export interface Lab011Sim {
   rotDeg: number;
+  lastParamRotDeg?: number;
   toyPaths: Toy3SpacePaths;
   heatRes: HeatSipResult;
   higRes: HigToyRunResult;
@@ -38,7 +40,12 @@ export interface Lab011Sim {
 
 function ensureSim011(sim: Lab011Sim, params: LabParams): void {
   const lam = clamp(Number(params.anisotropy ?? 3.2), 0.5, 6.0);
-  const rotDeg = clamp(Number(params.rotDeg ?? sim.rotDeg), -60, 60);
+  const paramRot = params.rotDeg !== undefined ? clamp(Number(params.rotDeg), -60, 60) : undefined;
+  if (paramRot !== undefined && paramRot !== sim.lastParamRotDeg) {
+    sim.rotDeg = paramRot;
+    sim.lastParamRotDeg = paramRot;
+  }
+  const rotDeg = clamp(sim.rotDeg, -60, 60);
   sim.rotDeg = rotDeg;
   const nuT = clamp(Number(params.nuT ?? 0.045), 0.01, 0.09);
   const sigmaNoise = clamp(Number(params.sigmaNoise ?? 0.08), 0.0, 0.25);
@@ -96,17 +103,77 @@ function toSafeRect(box: { x: number; y: number; w: number; h: number }, root: S
   return { x: box.x, y: box.y, w: box.w, h: box.h, cx: box.x + box.w * 0.5, cy: box.y + box.h * 0.5, fullW: root.fullW, fullH: root.fullH };
 }
 
+function formatMode011(raw: string): string {
+  switch (raw) {
+    case "gd":
+      return "GD (2× Blur)";
+    case "naive_inv":
+      return "Naive Inv";
+    case "sip_bayes":
+      return "Bayes SIP";
+    case "adam":
+      return "Adam";
+    case "gn":
+      return "Gauss-Newton";
+    case "hig_clamp":
+      return "HIG Clamp";
+    case "hig_truncate":
+      return "HIG Trunc";
+    default:
+      return raw;
+  }
+}
+
+function computeToy3PlotGeo(box: { x: number; y: number; w: number; h: number }) {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH || isNarrowW ? 10 : 12;
+  const hdrH = isCompactH ? 22 : isNarrowW ? 38 : 34;
+  const innerX = box.x + pad;
+  const innerY = box.y + hdrH;
+  const innerW = Math.max(20, box.w - pad * 2);
+  const innerH = Math.max(20, box.h - hdrH - pad);
+  const legendH = innerW < 340 ? 28 : 24;
+  const botReserve = innerH >= 150 ? 18 : 6;
+  const side = Math.max(60, Math.min(innerW - 24, innerH - legendH - botReserve - 12));
+  const cx = innerX + innerW * 0.5;
+  const cy = innerY + legendH + Math.max(20, innerH - legendH - botReserve) * 0.5;
+  return { innerX, innerY, innerW, innerH, legendH, side, cx, cy };
+}
+
 function draw3SpacePanel(ctx: CanvasRenderingContext2D, box: SafeRect, paths: Toy3SpacePaths, lam: number, rotDeg: number) {
   const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Ravine Descent: y = [λ u₀, u₁²]", `λ=${lam.toFixed(1)}, φ=${rotDeg.toFixed(0)}°`, PALETTE.blue);
-  const pad = 26;
-  const side = Math.max(80, Math.min(inner.w - pad * 2, inner.h - pad * 2));
-  const cx = inner.x + inner.w * 0.5;
-  const cy = inner.y + inner.h * 0.5 + 4;
+  const geo = computeToy3PlotGeo(box);
+  const { side, cx, cy } = geo;
   const range = 3.0;
   const toX = (x: number) => cx + (x / range) * (side * 0.5);
   const toY = (y: number) => cy - (y / range) * (side * 0.5);
 
-  // Subtle loss contours aligned with rotDeg
+  // Legend row placed strictly in reserved top band above trajectory plot
+  drawPillRow(
+    ctx,
+    [
+      { text: "PG", color: PALETTE.green, border: `${PALETTE.green}55` },
+      { text: "GN", color: PALETTE.purple, border: `${PALETTE.purple}55` },
+      { text: "Adam", color: PALETTE.amber, border: `${PALETTE.amber}55` },
+      { text: "GD", color: PALETTE.red, border: `${PALETTE.red}55` }
+    ],
+    inner.x,
+    inner.y + 2,
+    inner.w,
+    {
+      align: "center",
+      font: inner.w < 340
+        ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+        : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+      gapX: 4,
+      rowH: 18,
+      padX: 6,
+      padY: 1.5
+    }
+  );
+
+  // Subtle local loss contours aligned with rotDeg
   const phi = (rotDeg * Math.PI) / 180;
   for (const r of [0.35, 0.75, 1.25, 1.9, 2.6]) {
     ctx.save();
@@ -171,10 +238,6 @@ function draw3SpacePanel(ctx: CanvasRenderingContext2D, box: SafeRect, paths: To
   ctx.textAlign = "left";
   ctx.fillText("x*", tx + 8, ty + 3);
   ctx.restore();
-
-  drawPillLabel(ctx, "PG (green) vs GD (red) vs Adam (amber)", cx, inner.y + 8, {
-    font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace"
-  });
 }
 
 function drawDistanceBars(ctx: CanvasRenderingContext2D, box: SafeRect, paths: Toy3SpacePaths) {
@@ -185,12 +248,13 @@ function drawDistanceBars(ctx: CanvasRenderingContext2D, box: SafeRect, paths: T
     { label: "GN", val: paths.finalDist.gn, color: PALETTE.purple },
     { label: "PG", val: paths.finalDist.pg, color: PALETTE.green }
   ];
+  const narrow = inner.w < 320;
   const maxV = Math.max(0.5, ...items.map((d) => d.val)) * 1.15;
-  const padL = 56;
-  const padR = 54;
+  const padL = narrow ? 42 : 56;
+  const padR = narrow ? 42 : 54;
   const pw = Math.max(40, inner.w - padL - padR);
-  const rowH = Math.min(48, Math.max(26, (inner.h - 32) / items.length));
-  const y0 = inner.y + 18;
+  const rowH = Math.min(46, Math.max(14, (inner.h - 16) / items.length));
+  const y0 = inner.y + Math.max(6, (inner.h - rowH * items.length) * 0.5);
   items.forEach((it, idx) => {
     const y = y0 + idx * rowH;
     const bw = (it.val / maxV) * pw;
@@ -198,22 +262,23 @@ function drawDistanceBars(ctx: CanvasRenderingContext2D, box: SafeRect, paths: T
     ctx.fillRect(inner.x + padL, y, pw, rowH * 0.56);
     ctx.fillStyle = it.color;
     ctx.fillRect(inner.x + padL, y, bw, rowH * 0.56);
-    ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = narrow ? "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.fillText(it.label, inner.x + padL - 8, y + rowH * 0.28);
+    ctx.fillText(it.label, inner.x + padL - 6, y + rowH * 0.28);
     ctx.textAlign = "left";
-    ctx.fillText(it.val.toFixed(3), inner.x + padL + pw + 8, y + rowH * 0.28);
+    ctx.fillText(it.val.toFixed(3), inner.x + padL + pw + 6, y + rowH * 0.28);
   });
 }
 
 function drawHeatPanel(ctx: CanvasRenderingContext2D, box: SafeRect, heat: HeatSipResult, mode: string) {
-  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "1D Inverse Heat Conduction", mode.toUpperCase(), PALETTE.blue);
-  const padL = 32;
-  const padR = 12;
-  const padT = 18;
-  const padB = 26;
+  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "1D Inverse Heat Conduction", formatMode011(mode), PALETTE.blue);
+  const narrow = inner.w < 340;
+  const padL = narrow ? 24 : 32;
+  const padR = 10;
+  const padT = 22;
+  const padB = 24;
   const pw = Math.max(40, inner.w - padL - padR);
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
@@ -238,13 +303,22 @@ function drawHeatPanel(ctx: CanvasRenderingContext2D, box: SafeRect, heat: HeatS
   plot(heat.xTrue, PALETTE.ink, [5, 4]);
   plot(heat.yObs, PALETTE.mute);
   plot(heat.recon, mode === "sip_bayes" ? PALETTE.green : mode === "naive_inv" ? PALETTE.red : PALETTE.orange);
-  drawPillLabel(ctx, "True (dash) · Obs (gray) · Recon (color)", px0 + pw * 0.5, py0 - 9, {
-    font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace"
-  });
+  drawPillLabel(
+    ctx,
+    narrow ? "True (dash) · Obs · Recon" : "True (dash) · Obs (gray) · Recon (color)",
+    px0 + pw * 0.5,
+    py0 - 10,
+    {
+      font: narrow
+        ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+        : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+      bounds: inner
+    }
+  );
   ctx.fillStyle = PALETTE.sub;
-  ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = narrow ? "600 9px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
-  ctx.fillText("periodic space s ∈ [0, 2π]", px0 + pw * 0.5, py0 + ph + 15);
+  ctx.fillText("periodic space s ∈ [0, 2π]", px0 + pw * 0.5, py0 + ph + 14);
 }
 
 function drawSpectrumAndHigLoss(
@@ -256,10 +330,11 @@ function drawSpectrumAndHigLoss(
 ) {
   if (stage === "heat") {
     const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Fourier Mode Spectrum |c_k|", "High-k Damping vs. Blowup", PALETTE.purple);
-    const padL = 36;
-    const padR = 12;
+    const narrow = inner.w < 340;
+    const padL = narrow ? 28 : 36;
+    const padR = 10;
     const padT = 18;
-    const padB = 26;
+    const padB = 24;
     const pw = Math.max(40, inner.w - padL - padR);
     const ph = Math.max(40, inner.h - padT - padB);
     const px0 = inner.x + padL;
@@ -285,10 +360,18 @@ function drawSpectrumAndHigLoss(
     };
     plot(heat.trueSpec, PALETTE.ink, [4, 4]);
     plot(heat.reconSpec, PALETTE.purple);
+    drawPillLabel(ctx, "True (dash) vs Recon (purple)", px0 + pw * 0.5, py0 - 9, {
+      font: narrow ? "600 8.5px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace",
+      bounds: inner
+    });
     ctx.fillStyle = PALETTE.sub;
-    ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = narrow ? "600 8.8px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("wavenumber k (high k → sharper edges)", px0 + pw * 0.5, py0 + ph + 15);
+    ctx.fillText(
+      narrow ? "wavenumber k (high k → sharp)" : "wavenumber k (high k → sharper edges)",
+      px0 + pw * 0.5,
+      py0 + ph + 14
+    );
     return;
   }
 
@@ -303,10 +386,11 @@ function drawSpectrumAndHigLoss(
     `Saturated: ${(hig.saturationFraction * 100).toFixed(0)}%`,
     hig.saturationFraction > 0.35 ? PALETTE.red : PALETTE.green
   );
-  const padL = 22;
-  const padR = 16;
-  const padT = 18;
-  const padB = 26;
+  const narrow = inner.w < 340;
+  const padL = narrow ? 14 : 22;
+  const padR = narrow ? 12 : 16;
+  const padT = 14;
+  const padB = 24;
   const pw = Math.max(40, inner.w - padL - padR);
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
@@ -317,24 +401,25 @@ function drawSpectrumAndHigLoss(
     const bh = (cnt / maxB) * ph;
     const isEdge = idx === 0 || idx === hig.activationBins.length - 1;
     ctx.fillStyle = isEdge ? PALETTE.red : PALETTE.blue;
-    ctx.fillRect(px0 + idx * bw + 2, py0 + ph - bh, bw - 4, bh);
+    ctx.fillRect(px0 + idx * bw + 2, py0 + ph - bh, Math.max(2, bw - 4), bh);
   });
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
   ctx.fillStyle = PALETTE.sub;
-  ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = narrow ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
-  ctx.fillText("-1 (sat)", px0 + 22, py0 + ph + 15);
-  ctx.fillText("0 (healthy)", px0 + pw * 0.5, py0 + ph + 15);
-  ctx.fillText("+1 (sat)", px0 + pw - 22, py0 + ph + 15);
+  ctx.fillText("-1 (sat)", px0 + 22, py0 + ph + 14);
+  ctx.fillText("0 (healthy)", px0 + pw * 0.5, py0 + ph + 14);
+  ctx.fillText("+1 (sat)", px0 + pw - 22, py0 + ph + 14);
 }
 
 function drawHigLossPanel(ctx: CanvasRenderingContext2D, box: SafeRect, hig: HigToyRunResult, method: string) {
-  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Ill-Conditioned Fit Loss (log₁₀)", method.toUpperCase(), PALETTE.blue);
-  const padL = 40;
-  const padR = 14;
-  const padT = 18;
-  const padB = 26;
+  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Ill-Conditioned Fit Loss (log₁₀)", formatMode011(method), PALETTE.blue);
+  const narrow = inner.w < 340;
+  const padL = narrow ? 34 : 40;
+  const padR = 12;
+  const padT = 16;
+  const padB = 24;
   const pw = Math.max(40, inner.w - padL - padR);
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
@@ -357,9 +442,9 @@ function drawHigLossPanel(ctx: CanvasRenderingContext2D, box: SafeRect, hig: Hig
   ctx.stroke();
   ctx.restore();
   ctx.fillStyle = PALETTE.sub;
-  ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = narrow ? "600 9px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
-  ctx.fillText("iteration step (0 → 23)", px0 + pw * 0.5, py0 + ph + 15);
+  ctx.fillText("iteration step (0 → 23)", px0 + pw * 0.5, py0 + ph + 14);
   ctx.textAlign = "right";
   ctx.fillText(`1e${Math.round(maxL)}`, px0 - 4, py0 + 8);
   ctx.fillText(`1e${Math.round(minL)}`, px0 - 4, py0 + ph);
@@ -381,47 +466,47 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-ravine",
-      kicker: "Stiff Optimization",
-      title: "Why Gradient Descent Zig-Zags Down Narrow Valleys",
-      body: "Walking straight downhill inside a narrow steep canyon makes you bounce from wall to wall instead of marching along the floor. On screen right now, the left plot draws loss contours for the nonlinear map `y = [λ u₀, u₁²]` rotated by angle `φ`. Red **Gradient Descent (`GD`)** multiplies errors by `Jᵀ` (making steep axes even steeper), stalling far from the origin, while green **Physics Gradients (`PG`)** take a Newton step in `y`-space and march straight to the goal.",
-      callout: "GD multiplies by singular value σ (amplifying stiff modes); Gauss-Newton divides by σ; HIG divides by √σ.",
-      presetPatch: { anisotropy: 3.4, rotDeg: 28 },
+      id: "intro-1-problem-3spaces",
+      kicker: "Stiff Inverse Physics",
+      title: "The Stiff Inverse-Physics Problem and Three Spaces",
+      body: "Suppose you want to recover unknown initial conditions `x` (say, a sharp temperature pulse on a metal rod) and train neural network weights `θ` so a simulator matches target measurements `y*`. Every Physics AI training problem links **three spaces**: **parameter space `θ`** (neural weights), **physical state space `x`** (inputs fed into the solver), and **target output space `y`** (measurements matched to `y*`). When one physical mode changes `y` wildly (`λ = 3.4`) while another barely moves it, local loss contours form a narrow ravine (illustrated here): red **Gradient Descent (`GD`)** bounces across walls and stalls, while green **Physics Gradients (`PG`)** step toward `y*` and invert back to `x*`.",
+      callout: "Three spaces (θ → x → y): red GD stalls in steep ravines while green PG inverts directly in output space.",
+      presetPatch: { anisotropy: 3.4, rotDeg: 0 },
       canvasStage: "toy3",
       hudIndices: [0],
       camera: { scale: 1.05, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-2-heat-double-blur",
+      id: "intro-2-rotation-adam",
+      kicker: "Coupled Coordinates",
+      title: "Why Rotation Breaks Both GD and Diagonal Adam",
+      body: "Now rotate the ravine by `φ = 36°` so the stiff and flat directions couple diagonally. **Jacobian `J`** links tiny input nudges to output nudges; `GD` multiplies errors by `Jᵀ` (making steep axes steeper!). **Adam** divides by axis-aligned variance only, so it cannot align with rotated valleys and stalls (amber dashed). Purple **Gauss-Newton (`GN`)** uses full `J⁻¹` to jump straight toward `x*` on smooth noise-free problems, as shown on the right bar chart **Final Distance to Target After 16 Steps**.",
+      callout: "Notice all four curves (GD red, Adam amber, GN purple, PG green): rotation defeats diagonal Adam.",
+      presetPatch: { anisotropy: 3.8, rotDeg: 36 },
+      canvasStage: "toy3",
+      hudIndices: [0],
+      camera: { scale: 1.05, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-3-heat-preview",
       kicker: "Inverse PDE Conditioning",
-      title: "Backpropagating Through Heat Blurs Twice",
-      body: "Running heat diffusion forward smooths a sharp bar of heat by multiplying Fourier mode `k` by `exp(−νT k²)`. Standard backpropagation multiplies by the *same* forward transpose operator a second time (`exp(−2νT k²)`), erasing sharp corners! Conversely, dividing blindly by `exp(−νT k²)` multiplies tiny sensor noise into huge spikes. The left plot shows true sharp bars (black dashed) versus noisy blurred readings (gray) and the active recovery curve.",
-      callout: "Unregularized inversion explodes high-k sensor noise; naive GD erases true sharp edges.",
+      title: "Real PDE Example: Why Backprop Through Heat Blurs Twice",
+      body: "See the same stiffness in a real PDE: **1D inverse heat conduction**. Forward diffusion smooths sharp corners (`True`, dashed black) by shrinking Fourier mode `k` by `exp(−νT k²)` into noisy observations (`Obs`, gray). Because linear heat diffusion is symmetric (`Aᵀ = A`), standard backpropagation multiplies by `exp(−νT k²)` a *second* time (`exp(−2νT k²)`), wiping out sharp edges twice on the orange `Recon` curve and the right log spectrum `|c_k|` (`k` = sharpness wavenumber).",
+      callout: "Standard backprop blurs sharp high-k thermal edges twice, while naive division explodes high-k sensor noise.",
       presetPatch: { nuT: 0.045, sigmaNoise: 0.09, heatMode: "gd" },
       canvasStage: "heat",
       hudIndices: [1],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-3-sip-bayes",
-      kicker: "Bayesian Damping",
-      title: "SIP Combines Inverse Physics With Frequency Damping",
-      body: "**Scale-Invariant Physics (`SIP`)** computes a Newton step in output space `Δy = y* − y`, passes it through a **Bayesian-damped inverse physics solver** to form target `x̃ = x + Δx_PG`, and trains the neural network using a simple `stop_gradient` proxy loss `½||x − x̃||²`. Notice on the right spectrum plot how green `SIP` preserves middle-to-high wavenumbers `k` cleanly without magnifying noise into jagged artifacts.",
-      callout: "SIP separates physical inversion (solver step) from neural weight updates (standard Adam on proxy loss).",
+      id: "intro-4-roadmap",
+      kicker: "Two Remedies",
+      title: "Two Fixes: Inverse Solver (SIP) vs. General Half-Inverse (HIG)",
+      body: "How do we train across stiff physics without blowing up noise? In Step 2, **Scale-Invariant Physics (`SIP`)** pairs a Newton step in `y` with a **Bayesian-damped inverse solver `P⁻¹`** (green `Recon` here) when an analytical or numerical inverse exists. In Steps 3 and 4, when no hand-built `P⁻¹` is available, **Half-Inverse Gradients (`HIG`)** compute a **Singular Value Decomposition (`SVD`)** of the joint Jacobian to achieve scale invariance safely.",
+      callout: "Roadmap: Step 1 explores the 3-space ravine; Step 2 cures heat inversion with SIP; Steps 3-4 generalize via HIG.",
       presetPatch: { nuT: 0.045, sigmaNoise: 0.09, heatMode: "sip_bayes" },
       canvasStage: "heat",
       hudIndices: [1],
-      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
-    },
-    {
-      id: "intro-4-hig-svd",
-      kicker: "General Half-Inverse",
-      title: "Half-Inverse Gradients Bridge GD and Gauss-Newton",
-      body: "What if you have no hand-built inverse solver? **Half-Inverse Gradients (`HIG`)** concatenate the mini-batch Jacobian `J = ∂y/∂θ`, compute its **Singular Value Decomposition (`J = U Σ Vᵀ`)**, and apply the half-inverse **`V Σ⁻¹/² Uᵀ`**. The right histogram shows `tanh` neuron activations: when tiny noise singular values are **truncated to zero**, neurons stay healthy in the center; if they are **clamped to `τ`**, huge `1/√τ` updates slam neurons into red saturation edges.",
-      callout: "Exponent −1/2 gives scale invariance across physics and neural layers without blowing up noisy modes.",
-      presetPatch: { condLambda: 0.05, tau: 0.04, higMethod: "hig_truncate" },
-      canvasStage: "hig",
-      hudIndices: [2, 3],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
   ],
@@ -493,10 +578,11 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
     {
       id: "step-1-ravine-anisotropy",
       title: "Stretch & Rotate the Stiff Ravine",
-      body: "On the left plot, contours curve tightly along the steep axis and stretch far along the flat axis. Remember **Adam** only scales coordinates along the horizontal and vertical axes independently (a diagonal preconditioner). Drag **Scale Factor `λ` up to `>= 4.0`** (or rotate `φ` past `30°`) and watch how `GD` (red) and diagonal `Adam` (amber) stall far away on the right bar chart while green **PG** lands close to zero.",
-      tryPrompt: "Increase Scale Factor λ >= 4.0 and verify PG finishes at least 3× closer than GD.",
+      body: "On the left plot, local contours stretch into a steep valley whose aspect ratio grows as `λ²`. Remember `GD` (red) multiplies by `Jᵀ` (singular values `σ` push steep walls harder while starving flat modes), and `Adam` (amber dashed) only scales coordinates along horizontal/vertical axes. Drag **Scale Factor `λ ≥ 4.0`** and drag the purple **`Angle φ`** handle past `30°` to test whether diagonal Adam survives rotated coupling, while watching green **`PG`** land near `x*` on the right bar chart.",
+      tryPrompt: "Increase Scale Factor λ >= 4.0 and drag Angle φ to verify PG finishes at least 3× closer than GD.",
       presetPatch: { anisotropy: 1.4, rotDeg: 28 },
       canvasStage: "toy3",
+      focusHandles: ["rot-handle"],
       hudIndices: [0],
       visibleControls: ["anisotropy", "rotDeg"],
       goal: {
@@ -511,7 +597,7 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
         }
       },
       whyExplanation:
-        "Raising λ stretches the ravine aspect ratio as λ². Because GD operates in transposed-gradient space (Jᵀ) rather than inverted parameter space, a single scalar learning rate cannot move quickly along the flat direction without exploding across the steep wall.",
+        "Raising λ stretches the ravine aspect ratio as λ². Because GD operates in transposed-gradient space (Jᵀ) rather than inverted parameter space, a single scalar learning rate cannot move quickly along the flat direction without exploding across the steep wall, and rotation φ defeats diagonal Adam.",
       takeaway: "First-order GD inverts scale sensitivity, starving flat physical modes while oscillating across stiff directions.",
       formalization: {
         label: "Physics Gradient (PG) Update",
@@ -525,16 +611,33 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       title: "Tame High-Frequency Noise in Inverse Heat Conduction",
       bridgePages: [
         {
-          id: "bridge-011-heat",
-          title: "From 2D Ravines to PDE Frequency Modes",
-          body: "Step 1 showed two coupled parameters; a real PDE field has dozens of coupled Fourier modes `k`. Each wavenumber acts like its own axis with eigenvalue `exp(−νT k²)`: low `k` changes slowly, while high `k` (sharp edges) decays exponentially fast. The right chart plots mode amplitude `|c_k|` on a log scale.",
-          callout: "Notice how sensor noise sits flat across high k while true physical signal falls off steeply."
+          id: "bridge-011-heat-a",
+          kicker: "Concept Bridge 2A",
+          title: "Reading the Heat Spectrum: Double Blur vs. Naive Blowup",
+          body: "Step 1 tested two coupled parameters; a PDE field has dozens of coupled Fourier modes `k` with forward damping `exp(−νT k²)`. On the right log-scale spectrum `|c_k|`, **GD** applies `exp(−2νT k²)`, crushing high-`k` sharp corners into the flat orange curve. Conversely, dividing blindly by `exp(−νT k²)` (**Naive Inverse**) amplifies flat high-`k` sensor noise into wild jagged spikes.",
+          callout: "Notice how true physical signal falls off with k while white sensor noise stays flat across high wavenumbers.",
+          presetPatch: { heatMode: "gd", nuT: 0.048, sigmaNoise: 0.12 },
+          canvasStage: "heat",
+          hudIndices: [1],
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        },
+        {
+          id: "bridge-011-heat-b",
+          kicker: "Concept Bridge 2B",
+          title: "Wiener-Damped SIP and stop_gradient Proxy Loss",
+          body: "**Scale-Invariant Physics (`SIP`)** computes a target step `x̃ = x + Δx_PG` using a **Bayesian / Wiener SNR filter** `a / (a² + σ²/p_k)`: where true signal beats noise (`a² >> σ²/p_k`), it inverts cleanly (`≈ 1/a`); where noise dominates (`a² << σ²/p_k`), it damps smoothly toward `0`. A neural network then trains with standard Adam on a simple **`stop_gradient` proxy loss** `½ ||x(θ) − stop_grad(x̃)||²`, decoupling solver inversion from network backprop.",
+          callout: "Decoupling solver inversion from Adam via stop_gradient avoids double-blurring through the PDE.",
+          presetPatch: { heatMode: "naive_inv", nuT: 0.048, sigmaNoise: 0.12 },
+          canvasStage: "heat",
+          hudIndices: [1],
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Right now **Naive Inverse** divides every noisy mode by `exp(−νT k²)`, turning tiny sensor errors at `k > 10` into gigantic wild spikes (a classic **ill-posed inversion artifact**, not real heat!). Switch **Heat Inverse Method** to **Bayes SIP** to apply Wiener frequency damping so sharp step edges return without exploding noise.",
-      tryPrompt: "Switch Heat Inverse Method to Bayes SIP and observe MSE drop well below Naive Inverse.",
+      body: "Right now **Naive Inv** divides every noisy mode by `exp(−νT k²)`, turning tiny sensor errors at `k > 10` into gigantic spikes (an **ill-posed inversion artifact**, not physical heat). Toggle `GD (2× Blur)`, `Naive Inv`, and **`Bayes SIP`**, and test `Sensor Noise σ = 0` vs `σ ≥ 0.08` to see Wiener damping recover sharp edges without exploding noise.",
+      tryPrompt: "Compare GD vs Naive Inv, then switch to Bayes SIP (with σ >= 0.08) until MSE drops < 0.08.",
       presetPatch: { heatMode: "naive_inv", nuT: 0.048, sigmaNoise: 0.12 },
       canvasStage: "heat",
+      focusHandles: [],
       hudIndices: [1],
       visibleControls: ["heatMode", "sigmaNoise"],
       goal: {
@@ -545,11 +648,11 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
         },
         progressText: (sim, p) => {
           ensureSim011(sim, p);
-          return `Mode=${String(p.heatMode)}, MSE=${sim.heatRes.mse.toFixed(3)}`;
+          return `Mode=${formatMode011(String(p.heatMode))}, MSE=${sim.heatRes.mse.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "Bayesian frequency damping multiplies each mode by `a / (a² + σ²/p_k)`. Where signal dominates noise (`a² >> σ²/p_k`), it recovers the exact inverse `1/a`; where noise dominates (`a² << σ²/p_k`), it smoothly damps toward zero.",
+        "Bayesian Wiener frequency damping multiplies each mode by `a / (a² + σ²/p_k)`. Where signal dominates noise (`a² >> σ²/p_k`), it recovers the exact inverse `1/a`; where noise dominates (`a² << σ²/p_k`), it smoothly damps toward zero instead of blowing up.",
       takeaway: "Bayesian-damped SIP recovers sharp low-to-mid frequencies without blowing up high-frequency sensor noise.",
       formalization: {
         label: "Wiener-Damped Inverse Heat Kernel",
@@ -563,16 +666,33 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       title: "Truncate Small Singular Values Instead of Clamping",
       bridgePages: [
         {
-          id: "bridge-011-hig",
-          title: "Jointly Inverting Neural Net + Physics via SVD",
-          body: "SIP needed an analytical inverse solver `P⁻¹`. **Half-Inverse Gradients (`HIG`)** remove that requirement by running a **Singular Value Decomposition (`J = U Σ Vᵀ`)** directly on the concatenated mini-batch Jacobian `dy/dθ`. The left chart tracks training loss (`log₁₀`), and the right histogram checks whether `tanh` neurons pile up at the dead saturation walls `±1`.",
-          callout: "Pay close attention to the red edge bars at -1 and +1 when clamping is active."
+          id: "bridge-011-hig-a",
+          kicker: "Concept Bridge 3A",
+          title: "No Inverse Solver P⁻¹? SVD and Exponent −1/2",
+          body: "Step 2 needed a hand-built inverse solver `P⁻¹`. **Half-Inverse Gradients (`HIG`)** drop that requirement by computing the **Singular Value Decomposition (`J = U Σ Vᵀ`)** of the joint Jacobian `J = ∂y/∂θ`, where `U` holds output directions, `V` holds parameter directions, and `Σ` lists stretch singular values `σᵢ`. Multiplying by `V Σ⁻¹/² Uᵀ` applies exponent **`−1/2`**, landing halfway between `GD` (exponent `+1`) and aggressive `Gauss-Newton` (exponent `−1`). The left chart plots `log₁₀` training loss.",
+          callout: "Exponent −1/2 balances slow and fast physical modes without Gauss-Newton's full −1 noise explosion.",
+          presetPatch: { higMethod: "gn", tau: 0.04, condLambda: 0.05 },
+          canvasStage: "hig",
+          hudIndices: [2, 3],
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        },
+        {
+          id: "bridge-011-hig-b",
+          kicker: "Concept Bridge 3B",
+          title: "Clamping vs. Truncating Tiny Singular Values (and tanh Death)",
+          body: "How should `HIG` handle tiny singular values `σᵢ < τ`? **Clamping** `σ < τ` up to `τ = 0.001` yields multiplier `1/√0.001 ≈ 31.6`, blasting noisy modes into huge weight jumps that pin `tanh` neurons at the **red `±1` saturation bars** on the right histogram, where slope `tanh' = 1 − tanh² ≈ 0` kills learning! **Truncating** sets `σ < τ` to `0`, discarding noise safely.",
+          callout: "Watch the red bars at -1 and +1 on the right histogram when clamping is active.",
+          presetPatch: { higMethod: "hig_clamp", tau: 0.004, condLambda: 0.05 },
+          canvasStage: "hig",
+          hudIndices: [2, 3],
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Clamping tiny singular values to `τ` instead of zeroing them looks harmless at first, yet `1/√τ` turns uninformative noise vectors into massive parameter jumps! Right now **HIG Clamp** slams updates into the red `±1` `tanh` saturation walls. Switch **Batch Update Rule** to **HIG Trunc** and raise **`τ >= 0.03`** to zero out unreliable modes and restore smooth convergence.",
+      body: "Right now **HIG Clamp** (`τ = 0.004`) blows up tiny singular values by `1/√τ`, slamming weights so `tanh` neurons pile up in the red `±1` dead saturation walls (`1 − tanh² ≈ 0`). Switch **Batch Update Rule** to **`HIG Trunc`** and raise **`τ ≥ 0.03`** to zero out unreliable modes and watch the loss drop while activations recenter.",
       tryPrompt: "Switch Batch Update Rule to HIG Trunc with τ >= 0.03.",
       presetPatch: { higMethod: "hig_clamp", tau: 0.004, condLambda: 0.05 },
       canvasStage: "hig",
+      focusHandles: [],
       hudIndices: [2, 3],
       visibleControls: ["higMethod", "tau", "condLambda"],
       goal: {
@@ -587,28 +707,29 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
         }
       },
       whyExplanation:
-        "Small singular values sit in directions dominated by rounding or Jacobian noise. Truncation discards those directions cleanly (`0`), whereas clamping keeps them alive while inflating their amplitude by `1/√τ`, destroying step direction and saturating activations.",
+        "Small singular values sit in directions dominated by rounding or Jacobian noise. Truncation sets those directions cleanly to 0, whereas clamping keeps them alive while inflating their amplitude by 1/√τ, destroying step direction and pinning tanh neurons into ±1 saturation walls.",
       takeaway: "In HIG, singular values below τ must always be set to zero (truncated), never clamped to τ.",
       formalization: {
         label: "Truncated Half-Inverse Gradient",
         formula: "\\Delta \\theta_{\\text{HIG}} = -\\eta\\, V \\Sigma^{-1/2}_{\\tau} U^T \\left(\\frac{\\partial \\mathcal{L}}{\\partial y}\\right)^T, \\quad (\\Sigma^{-1/2}_{\\tau})_{ii} = \\begin{cases} \\sigma_i^{-1/2} & \\sigma_i \\ge \\tau \\\\ 0 & \\sigma_i < \\tau \\end{cases}",
-        note: "Exponent −1/2 sits halfway between GD (0 / Jᵀ) and full Gauss-Newton (−1 / J⁻¹), keeping small physical modes alive without blowup.",
+        note: "Exponent −1/2 sits halfway between GD (+1 on Σ / Jᵀ) and full Gauss-Newton (−1 / J⁻¹), keeping small physical modes alive without blowup.",
         citations: ["schnell2022hig"]
       }
     },
     {
       id: "step-4-hig-vs-adam-gn",
       title: "Compare HIG Against Adam & Gauss-Newton Under λ = 0.02",
-      body: "In Step 3, truncating small singular values stabilized `HIG`. Now test harsher ill-conditioning (`λ_y = 0.02`, a `50:1` output-scale mismatch common in coupled PDE solvers). Compare **Adam**, **Gauss-Newton**, and **HIG Trunc** directly: Gauss-Newton inverts tiny singular values at power `−1` (aggressive spikes), Adam ignores off-diagonal coupling across mini-batch rows, and `HIG Trunc` keeps the loss descending cleanly.",
+      body: "In Step 3, truncating small singular values stabilized `HIG`. Now test harsher ill-conditioning (`Output Scale λ_y ≤ 0.03`, representing a `50:1` mismatch between coupled physical units like meters vs Pascals). Compare **Adam** (averages conflicting per-sample gradients blindly), **Gauss-Newton** (power `−1` spikes), and **`HIG Trunc`**: concatenating mini-batch Jacobian rows resolves cross-sample coupling cleanly, at the runtime cost of a per-step `SVD`.",
       tryPrompt: "Lower Output Scale λ_y <= 0.03 and run HIG Trunc to verify steady convergence under ill-conditioning.",
       presetPatch: { higMethod: "adam", tau: 0.04, condLambda: 0.05 },
       canvasStage: "hig",
+      focusHandles: [],
       hudIndices: [2, 3],
       visibleControls: ["higMethod", "condLambda", "tau"],
       goal: {
         prompt: "Set λ_y <= 0.03 with HIG Trunc active",
         check: (_sim, p) => Number(p.condLambda) <= 0.03 && String(p.higMethod) === "hig_truncate",
-        progressText: (_sim, p) => `λ_y=${Number(p.condLambda).toFixed(2)}, ${String(p.higMethod)}`
+        progressText: (_sim, p) => `λ_y=${Number(p.condLambda).toFixed(2)}, ${formatMode011(String(p.higMethod))}`
       },
       whyExplanation:
         "Even with a 50× scale gap, the concatenated mini-batch Jacobian lets HIG balance both outputs jointly across samples rather than averaging conflicting gradient directions like Adam.",
@@ -648,7 +769,10 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       correctIndex: 0,
       hint: "One scalar number multiplies both the flat direction and the steep direction equally.",
       explanation:
-        "GD scales sensitivities proportional to σ² relative to the target optimum. A single step size η cannot simultaneously stay stable across the steep λ-scaled wall and make progress down the shallow direction."
+        "GD scales sensitivities proportional to σ² relative to the target optimum. A single step size η cannot simultaneously stay stable across the steep λ-scaled wall and make progress down the shallow direction.",
+      presetPatch: { anisotropy: 4.5, rotDeg: 0 },
+      canvasStage: "toy3",
+      hudIndices: [0]
     },
     {
       id: "lab011-q2",
@@ -663,7 +787,10 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       correctIndex: 1,
       hint: "Check which entries of JᵀJ Adam actually stores.",
       explanation:
-        "Adam keeps only element-wise squared gradients (the diagonal). When physical variables rotate or couple off the coordinate axes, a diagonal scaling cannot align with the valley floor."
+        "Adam keeps only element-wise squared gradients (the diagonal). When physical variables rotate or couple off the coordinate axes, a diagonal scaling cannot align with the valley floor.",
+      presetPatch: { anisotropy: 4.5, rotDeg: 36 },
+      canvasStage: "toy3",
+      hudIndices: [0]
     },
     {
       id: "lab011-q3",
@@ -678,7 +805,10 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       correctIndex: 2,
       hint: "The forward linear operator of heat diffusion is symmetric self-adjoint.",
       explanation:
-        "Because the heat operator is symmetric, its transpose in backprop applies exp(−νT k²) a second time. High wavenumbers get doubly crushed, preventing gradient descent from restoring sharp thermal corners."
+        "Because the heat operator is symmetric, its transpose in backprop applies exp(−νT k²) a second time. High wavenumbers get doubly crushed, preventing gradient descent from restoring sharp thermal corners.",
+      presetPatch: { heatMode: "gd", nuT: 0.048, sigmaNoise: 0.09 },
+      canvasStage: "heat",
+      hudIndices: [1]
     },
     {
       id: "lab011-q4",
@@ -693,7 +823,10 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       correctIndex: 0,
       hint: "Ask which method assumes you can write P⁻¹(y + Δy) explicitly.",
       explanation:
-        "SIP relies on a domain-specific or Bayesian-damped inverse solver to compute Δx_PG, which then feeds a cheap Adam proxy loss. HIG skips the inverse solver and jointly inverts NN + physics using an expensive SVD on the concatenated mini-batch Jacobian."
+        "SIP relies on a domain-specific or Bayesian-damped inverse solver to compute Δx_PG, which then feeds a cheap Adam proxy loss. HIG skips the inverse solver and jointly inverts NN + physics using an expensive SVD on the concatenated mini-batch Jacobian.",
+      presetPatch: { heatMode: "sip_bayes", nuT: 0.048, sigmaNoise: 0.12 },
+      canvasStage: "heat",
+      hudIndices: [1]
     },
     {
       id: "lab011-q5",
@@ -708,7 +841,10 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       correctIndex: 2,
       hint: "Compare GD (σ), no-scale projection (1), HIG (σ^(−1/2)), and full inverse GN (σ^(−1)).",
       explanation:
-        "HIG applies V Σ^(−1/2) Uᵀ, softening the extreme inversion of Gauss-Newton (−1) while counteracting the scale-inversion bias of GD (+1). Combined with zero-truncation below τ, it stabilizes stiff coupled physics training."
+        "HIG applies V Σ^(−1/2) Uᵀ, softening the extreme inversion of Gauss-Newton (−1) while counteracting the scale-inversion bias of GD (+1). Combined with zero-truncation below τ, it stabilizes stiff coupled physics training.",
+      presetPatch: { higMethod: "hig_truncate", tau: 0.04, condLambda: 0.03 },
+      canvasStage: "hig",
+      hudIndices: [2, 3]
     }
   ],
   diveDeeper: [
@@ -754,21 +890,18 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
   },
   getHandles(safe, state): DragHandle[] {
     const stage = String(state.canvasStage ?? "toy3");
+    if (stage !== "toy3") return [];
     const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
-    if (stage === "toy3") {
-      const inner = { x: panels.left.x + 12, y: panels.left.y + 36, w: panels.left.w - 24, h: panels.left.h - 48 };
-      const r = Math.max(40, Math.min(inner.w, inner.h) * 0.35);
-      const rad = (state.sim.rotDeg * Math.PI) / 180;
-      return [{ id: "rot-handle", x: inner.x + inner.w * 0.5 + Math.cos(-rad) * r, y: inner.y + inner.h * 0.5 + 4 + Math.sin(-rad) * r, radius: 11, label: "Angle φ" }];
-    }
-    return [{ id: "tau-probe", x: panels.right.x + panels.right.w * 0.5, y: panels.right.y + panels.right.h * 0.45, radius: 10, label: "Inspect" }];
+    const geo = computeToy3PlotGeo(panels.left);
+    const r = Math.max(32, geo.side * 0.42);
+    const rad = (state.sim.rotDeg * Math.PI) / 180;
+    return [{ id: "rot-handle", x: geo.cx + Math.cos(-rad) * r, y: geo.cy + Math.sin(-rad) * r, radius: 11, label: "Angle φ" }];
   },
   onDrag(handleId, ctx: PointerCtx, sim: Lab011Sim) {
     if (handleId === "rot-handle") {
       const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
-      const cx = panels.left.x + panels.left.w * 0.5;
-      const cy = panels.left.y + 36 + (panels.left.h - 48) * 0.5 + 4;
-      const ang = (-Math.atan2(ctx.y - cy, ctx.x - cx) * 180) / Math.PI;
+      const geo = computeToy3PlotGeo(panels.left);
+      const ang = (-Math.atan2(ctx.y - geo.cy, ctx.x - geo.cx) * 180) / Math.PI;
       sim.rotDeg = clamp(Math.round(ang / 2) * 2, -60, 60);
       sim.lastKey = "";
     }
@@ -781,15 +914,24 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
     if (stage === "toy3") {
       draw3SpacePanel(ctx, toSafeRect(panels.left, safe), state.sim.toyPaths, Number(state.params.anisotropy ?? 3.2), state.sim.rotDeg);
       drawDistanceBars(ctx, toSafeRect(panels.right, safe), state.sim.toyPaths);
+      const geo = computeToy3PlotGeo(panels.left);
       for (const h of this.getHandles?.(safe, state) ?? []) {
         drawDragHandle(ctx, h, {
           active: state.activeHandle === h.id,
           hovered: state.hoveredHandle === h.id,
-          accent: isHandleFocused(state, h.id) ? PALETTE.purple : PALETTE.blue
+          accent: isHandleFocused(state, h.id) ? PALETTE.purple : PALETTE.blue,
+          bounds: { x: geo.innerX, y: geo.innerY + geo.legendH, w: geo.innerW, h: Math.max(40, geo.innerH - geo.legendH) }
         });
       }
-      if (panels.left.h >= 210) {
-        drawBadge(ctx, "Drag angle handle to rotate ravine", panels.left.x + panels.left.w * 0.5, panels.left.y + panels.left.h - 24, PALETTE.purple);
+      if (panels.left.h >= 240 && geo.innerH >= 160) {
+        drawBadge(
+          ctx,
+          "Drag angle handle to rotate ravine",
+          geo.cx,
+          geo.innerY + geo.innerH - 10,
+          PALETTE.purple,
+          { bounds: { x: geo.innerX, y: geo.innerY, w: geo.innerW, h: geo.innerH } }
+        );
       }
     } else if (stage === "heat") {
       drawHeatPanel(ctx, toSafeRect(panels.left, safe), state.sim.heatRes, String(state.params.heatMode ?? "sip_bayes"));

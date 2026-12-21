@@ -1,0 +1,442 @@
+import { describe, expect, it } from "vitest";
+import { computeSafeRect } from "../../components/DraftingCanvas";
+import { ALL_LABS } from "../registry";
+import type { LabRenderState, SafeRect } from "../../types/lab";
+import { buildLessonPages } from "../../utils/lessonPages";
+
+interface TextBoxRecord {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  fontSize: number;
+  rotated: boolean;
+}
+
+interface CtxTransform {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+const RAW_ENUM_RE = /^[a-z]{3,}_[a-z]{3,}(?:_[a-z0-9]+)*$/;
+
+function parseFontSizePx(font: string): number {
+  const m = font.match(/(\d+(?:\.\d+)?)px/);
+  return m ? parseFloat(m[1]) : 11;
+}
+
+function estimateTextWidth(text: string, font: string): number {
+  const fs = parseFontSizePx(font);
+  const isMono = /mono|menlo|courier|consolas/i.test(font);
+  const charFactor = isMono ? 0.61 : 0.54;
+  return text.length * fs * charFactor;
+}
+
+function multiplyTransform(m1: CtxTransform, m2: CtxTransform): CtxTransform {
+  return {
+    a: m1.a * m2.a + m1.c * m2.b,
+    b: m1.b * m2.a + m1.d * m2.b,
+    c: m1.a * m2.c + m1.c * m2.d,
+    d: m1.b * m2.c + m1.d * m2.d,
+    e: m1.a * m2.e + m1.c * m2.f + m1.e,
+    f: m1.b * m2.e + m1.d * m2.f + m1.f
+  };
+}
+
+function createRecordingCtx(canvasW: number, canvasH: number) {
+  const texts: TextBoxRecord[] = [];
+  const badCoords: string[] = [];
+  const rawEnums: string[] = [];
+  const stack: { t: CtxTransform; font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline }[] = [];
+
+  let t: CtxTransform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  let font = "11px Inter, sans-serif";
+  let textAlign: CanvasTextAlign = "left";
+  let textBaseline: CanvasTextBaseline = "alphabetic";
+
+  const checkFinite = (label: string, vals: number[]) => {
+    for (const v of vals) {
+      if (!Number.isFinite(v)) {
+        badCoords.push(`${label}:${v}`);
+        return;
+      }
+    }
+  };
+
+  const applyPt = (x: number, y: number) => ({
+    x: t.a * x + t.c * y + t.e,
+    y: t.b * x + t.d * y + t.f
+  });
+
+  const recordText = (text: string, x: number, y: number) => {
+    checkFinite("fillText", [x, y]);
+    const str = String(text ?? "");
+    const trimmed = str.trim();
+    if (!trimmed) return;
+    if (RAW_ENUM_RE.test(trimmed)) {
+      rawEnums.push(trimmed);
+    }
+    const fs = parseFontSizePx(font);
+    const w = estimateTextWidth(str, font);
+    let lx = x;
+    if (textAlign === "center") lx = x - w * 0.5;
+    else if (textAlign === "right" || textAlign === "end") lx = x - w;
+    let ly = y - fs * 0.8;
+    if (textBaseline === "middle") ly = y - fs * 0.5;
+    else if (textBaseline === "top" || textBaseline === "hanging") ly = y;
+    else if (textBaseline === "bottom") ly = y - fs;
+
+    const p0 = applyPt(lx, ly);
+    const p1 = applyPt(lx + w, ly + fs);
+    const rotated = Math.abs(t.b) > 1e-3 || Math.abs(t.c) > 1e-3;
+    texts.push({
+      text: trimmed,
+      x0: Math.min(p0.x, p1.x),
+      y0: Math.min(p0.y, p1.y),
+      x1: Math.max(p0.x, p1.x),
+      y1: Math.max(p0.y, p1.y),
+      fontSize: fs,
+      rotated
+    });
+  };
+
+  const gradient = { addColorStop: () => {} };
+
+  const ctx: Record<string, any> = {
+    canvas: { width: canvasW, height: canvasH },
+    get font() {
+      return font;
+    },
+    set font(v: string) {
+      font = v;
+    },
+    get textAlign() {
+      return textAlign;
+    },
+    set textAlign(v: CanvasTextAlign) {
+      textAlign = v;
+    },
+    get textBaseline() {
+      return textBaseline;
+    },
+    set textBaseline(v: CanvasTextBaseline) {
+      textBaseline = v;
+    },
+    fillStyle: "#000",
+    strokeStyle: "#000",
+    lineWidth: 1,
+    lineCap: "butt",
+    lineJoin: "miter",
+    globalAlpha: 1,
+    shadowColor: "transparent",
+    shadowBlur: 0,
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
+    save() {
+      stack.push({ t: { ...t }, font, textAlign, textBaseline });
+    },
+    restore() {
+      const prev = stack.pop();
+      if (prev) {
+        t = prev.t;
+        font = prev.font;
+        textAlign = prev.textAlign;
+        textBaseline = prev.textBaseline;
+      }
+    },
+    translate(dx: number, dy: number) {
+      checkFinite("translate", [dx, dy]);
+      t = multiplyTransform(t, { a: 1, b: 0, c: 0, d: 1, e: dx, f: dy });
+    },
+    rotate(rad: number) {
+      checkFinite("rotate", [rad]);
+      const c = Math.cos(rad);
+      const s = Math.sin(rad);
+      t = multiplyTransform(t, { a: c, b: s, c: -s, d: c, e: 0, f: 0 });
+    },
+    scale(sx: number, sy: number) {
+      checkFinite("scale", [sx, sy]);
+      t = multiplyTransform(t, { a: sx, b: 0, c: 0, d: sy, e: 0, f: 0 });
+    },
+    setTransform(a: number, b: number, c: number, d: number, e: number, f: number) {
+      t = { a, b, c, d, e, f };
+    },
+    resetTransform() {
+      t = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    },
+    beginPath() {},
+    closePath() {},
+    moveTo(x: number, y: number) {
+      checkFinite("moveTo", [x, y]);
+    },
+    lineTo(x: number, y: number) {
+      checkFinite("lineTo", [x, y]);
+    },
+    bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number) {
+      checkFinite("bezier", [a, b, c, d, e, f]);
+    },
+    quadraticCurveTo(a: number, b: number, c: number, d: number) {
+      checkFinite("quad", [a, b, c, d]);
+    },
+    arc(x: number, y: number, r: number) {
+      checkFinite("arc", [x, y, r]);
+    },
+    arcTo(x1: number, y1: number, x2: number, y2: number, r: number) {
+      checkFinite("arcTo", [x1, y1, x2, y2, r]);
+    },
+    ellipse(x: number, y: number, rx: number, ry: number) {
+      checkFinite("ellipse", [x, y, rx, ry]);
+    },
+    rect(x: number, y: number, w: number, h: number) {
+      checkFinite("rect", [x, y, w, h]);
+    },
+    roundRect(x: number, y: number, w: number, h: number) {
+      checkFinite("roundRect", [x, y, w, h]);
+    },
+    fill() {},
+    stroke() {},
+    clip() {},
+    fillRect(x: number, y: number, w: number, h: number) {
+      checkFinite("fillRect", [x, y, w, h]);
+    },
+    strokeRect(x: number, y: number, w: number, h: number) {
+      checkFinite("strokeRect", [x, y, w, h]);
+    },
+    clearRect() {},
+    setLineDash() {},
+    getLineDash() {
+      return [];
+    },
+    fillText(text: string, x: number, y: number) {
+      recordText(text, x, y);
+    },
+    strokeText() {},
+    measureText(text: string) {
+      return { width: estimateTextWidth(String(text ?? ""), font) };
+    },
+    createLinearGradient() {
+      return gradient;
+    },
+    createRadialGradient() {
+      return gradient;
+    },
+    createPattern() {
+      return null;
+    },
+    drawImage() {},
+    getImageData() {
+      return { data: new Uint8ClampedArray(4), width: 1, height: 1 };
+    },
+    putImageData() {}
+  };
+
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, texts, badCoords, rawEnums };
+}
+
+function findSevereOverlaps(texts: TextBoxRecord[]): string[] {
+  const hits: string[] = [];
+  const items = texts.filter((t) => !t.rotated && t.text.length >= 2 && t.y1 - t.y0 >= 6 && t.x1 - t.x0 >= 8);
+  for (let i = 0; i < items.length; i++) {
+    const a = items[i];
+    for (let j = i + 1; j < items.length; j++) {
+      const b = items[j];
+      if (a.text === b.text) continue;
+      const ix0 = Math.max(a.x0, b.x0);
+      const iy0 = Math.max(a.y0, b.y0);
+      const ix1 = Math.min(a.x1, b.x1);
+      const iy1 = Math.min(a.y1, b.y1);
+      const iw = ix1 - ix0;
+      const ih = iy1 - iy0;
+      if (iw > 3 && ih > 3) {
+        const minArea = Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (b.x1 - b.x0) * (b.y1 - b.y0));
+        if ((iw * ih) / Math.max(1, minArea) > 0.25) {
+          hits.push(`"${a.text}" <-> "${b.text}"`);
+        }
+      }
+    }
+  }
+  return hits;
+}
+
+describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => {
+  const viewports: { name: string; w: number; h: number; safe: SafeRect }[] = [
+    {
+      name: "desktop-1440",
+      w: 1440,
+      h: 900,
+      safe: computeSafeRect(1440, 900, false, "guided", 164)
+    },
+    {
+      name: "mobile-390-guided",
+      w: 390,
+      h: 844,
+      safe: computeSafeRect(390, 844, false, "guided", 164, {
+        top: 240,
+        right: 0,
+        bottom: 170,
+        left: 0
+      })
+    },
+    {
+      name: "phone-375-compact",
+      w: 375,
+      h: 667,
+      safe: computeSafeRect(375, 667, false, "guided", 164, {
+        top: 220,
+        right: 0,
+        bottom: 165,
+        left: 0
+      })
+    }
+  ];
+
+  it("produces zero NaN/Infinity coordinates and zero raw snake_case enum strings across all 51 labs and viewports", () => {
+    const coordErrors: string[] = [];
+    const enumErrors: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      const pages = buildLessonPages(lab);
+      const simCache = new Map<string, any>();
+      for (const vp of viewports) {
+        for (const page of pages) {
+          const patch =
+            page.kind === "intro" ? page.intro.presetPatch ?? {} : page.step.presetPatch ?? {};
+          const params = { ...lab.defaultParams, ...patch };
+          const cacheKey = JSON.stringify(params);
+          let sim = simCache.get(cacheKey);
+          if (!sim) {
+            sim = lab.initSim(params);
+            simCache.set(cacheKey, sim);
+          }
+          const state: LabRenderState = {
+            sim,
+            params,
+            stepIndex: page.stepIndex,
+            time: 0.4,
+            dt: 0.016,
+            playing: false,
+            hoveredHandle: null,
+            activeHandle: null,
+            mode: "guided",
+            visibleLayers:
+              page.kind === "intro" ? page.intro.visibleLayers : page.step.visibleLayers,
+            canvasStage:
+              page.kind === "intro" ? page.intro.canvasStage : page.step.canvasStage,
+            focusHandles:
+              page.kind === "intro"
+                ? page.intro.focusHandles ?? []
+                : page.kind === "manipulate"
+                ? page.step.focusHandles
+                : []
+          };
+
+          const rec = createRecordingCtx(vp.w, vp.h);
+          lab.draw(rec.ctx, vp.safe, state);
+          if (rec.badCoords.length > 0) {
+            coordErrors.push(`${lab.code}/${page.id}/${vp.name}: ${rec.badCoords.slice(0, 3).join(",")}`);
+          }
+          if (rec.rawEnums.length > 0) {
+            enumErrors.push(`${lab.code}/${page.id}/${vp.name}: ${rec.rawEnums.slice(0, 3).join(",")}`);
+          }
+          if (lab.getHandles) {
+            for (const h of lab.getHandles(vp.safe, state)) {
+              if (!Number.isFinite(h.x) || !Number.isFinite(h.y)) {
+                coordErrors.push(`${lab.code}/${page.id}/${vp.name}: handle ${h.id} NaN`);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect(coordErrors, `Non-finite canvas coords:\n${coordErrors.join("\n")}`).toEqual([]);
+    expect(enumErrors, `Raw snake_case enum strings drawn on canvas:\n${enumErrors.join("\n")}`).toEqual([]);
+  }, 25_000);
+
+  it("checks mobile regression invariants on Labs 0.4, 4.4, and 4.6", () => {
+    const mobileSafe = computeSafeRect(390, 844, false, "guided", 164, {
+      top: 240,
+      right: 0,
+      bottom: 170,
+      left: 0
+    });
+
+    // Lab 0.4 with 2D Poisson Slice enabled on 390x844 mobile must actually render "2D Poisson Slice"
+    const lab04 = ALL_LABS.find((l) => l.code === "0.4")!;
+    const p04 = { ...lab04.defaultParams, archetype: "elliptic", show2DSlice: true };
+    const s04 = lab04.initSim(p04);
+    const r04 = createRecordingCtx(390, 844);
+    lab04.draw(r04.ctx, mobileSafe, {
+      sim: s04,
+      params: p04,
+      stepIndex: 0,
+      time: 0,
+      dt: 0.016,
+      playing: false,
+      hoveredHandle: null,
+      activeHandle: null,
+      mode: "guided",
+      visibleLayers: ["pde"],
+      focusHandles: []
+    });
+    expect(
+      r04.texts.some((t) => /2D Poisson Slice/i.test(t.text)),
+      "Lab 0.4 must render 2D Poisson Slice label on 390x844 mobile"
+    ).toBe(true);
+    expect(findSevereOverlaps(r04.texts), "Lab 0.4 mobile text overlaps").toEqual([]);
+
+    // Lab 4.4 full synthesis on 390x844 mobile must have zero severe text overlap
+    const lab44 = ALL_LABS.find((l) => l.code === "4.4")!;
+    const p44 = { ...lab44.defaultParams, pitchDeg: 35, shortestArc: true, slerpT: 0.5, alignIter: 5 };
+    const s44 = lab44.initSim(p44);
+    const r44 = createRecordingCtx(390, 844);
+    lab44.draw(r44.ctx, mobileSafe, {
+      sim: s44,
+      params: p44,
+      stepIndex: 3,
+      time: 0,
+      dt: 0.016,
+      playing: false,
+      hoveredHandle: null,
+      activeHandle: null,
+      mode: "guided",
+      visibleLayers: ["gimbal", "slerp", "align"],
+      focusHandles: []
+    });
+    expect(findSevereOverlaps(r44.texts), "Lab 4.4 mobile synthesis text overlaps").toEqual([]);
+
+    // Lab 4.6 3-panel synthesis on 390x844 mobile quiz view must render all 3 panels inside safe bounds with zero severe text overlap
+    const mobileQuizSafe = computeSafeRect(390, 844, false, "guided", 244, {
+      top: 230,
+      right: 0,
+      bottom: 310,
+      left: 0
+    });
+    const lab46 = ALL_LABS.find((l) => l.code === "4.6")!;
+    const p46 = { ...lab46.defaultParams };
+    const s46 = lab46.initSim(p46);
+    const r46 = createRecordingCtx(390, 844);
+    lab46.draw(r46.ctx, mobileQuizSafe, {
+      sim: s46,
+      params: p46,
+      stepIndex: 3,
+      time: 0,
+      dt: 0.016,
+      playing: false,
+      hoveredHandle: null,
+      activeHandle: null,
+      mode: "guided",
+      visibleLayers: ["tsdf", "nerf", "4dgs"],
+      focusHandles: []
+    });
+    expect(r46.texts.some((t) => /TSDF/i.test(t.text)), "Lab 4.6 (a) TSDF rendered on mobile").toBe(true);
+    expect(r46.texts.some((t) => /NeRF/i.test(t.text)), "Lab 4.6 (b) NeRF rendered on mobile").toBe(true);
+    expect(r46.texts.some((t) => /4DGS/i.test(t.text)), "Lab 4.6 (c) 4DGS rendered on mobile").toBe(true);
+    expect(findSevereOverlaps(r46.texts), "Lab 4.6 mobile 3-panel text overlaps").toEqual([]);
+  });
+});

@@ -2,11 +2,12 @@ import React from "react";
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDragHandle,
   drawPanelFrame,
-  drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -17,7 +18,6 @@ import {
   mat3Vec,
   quatFromAxisAngle,
   quatSlerp,
-  rodriguesExp,
   runSe3PointCloudAlignment,
   type Mat3,
   type Quat,
@@ -41,7 +41,7 @@ export interface Lab44Sim {
   lastParamAlignIter: number;
   /** Cached alignment run for default target twist */
   alignment: ReturnType<typeof runSe3PointCloudAlignment>;
-  /** Exact track bounds from last getHandles/draw pass so onDrag matches full-width vs split layout */
+  /** Exact track bounds from last getHandles/draw pass so onDrag matches layout */
   trackGeom: {
     pitchX0: number;
     pitchW: number;
@@ -49,6 +49,8 @@ export interface Lab44Sim {
     slerpW: number;
     iterX0: number;
     iterW: number;
+    leftInner?: SafeRect;
+    rightInner?: SafeRect;
   };
 }
 
@@ -70,43 +72,148 @@ function syncSimFromParams(sim: Lab44Sim, params: LabParams) {
   }
 }
 
-function computeLayout(safe: SafeRect, showGimbal = true, showAlign = true) {
-  const pad = 16;
-  const gap = 12;
-  const x = safe.x + pad;
-  const y = safe.y + pad;
-  const w = Math.max(180, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
-  if (showGimbal && !showAlign) {
-    return {
-      left: { x, y, w, h },
-      right: { x, y, w, h }
-    };
-  }
-  if (!showGimbal && showAlign) {
-    return {
-      left: { x, y, w, h },
-      right: { x, y, w, h }
-    };
-  }
-  if (safe.w < 580 || safe.w < safe.h * 0.95) {
-    const topH = Math.max(100, Math.floor((h - gap) * 0.5));
-    const botH = Math.max(100, h - gap - topH);
-    return {
-      left: { x, y, w, h: topH },
-      right: { x, y: y + topH + gap, w, h: botH }
-    };
-  }
-  const leftW = Math.floor((w - gap) * 0.5);
-  const rightW = w - gap - leftW;
+function approxPanelInner(box: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const innerX = box.x + pad;
+  const innerY = box.y + headerH;
+  const innerW = Math.max(20, box.w - pad * 2);
+  const innerH = Math.max(20, box.h - headerH - pad);
   return {
-    left: { x, y, w: leftW, h },
-    right: { x: x + leftW + gap, y, w: rightW, h }
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: box.w,
+    fullH: box.h
   };
 }
 
+function computeLeftGimbalGeom(lInner: SafeRect, showSlerp: boolean) {
+  const horizontalCompact = showSlerp && lInner.h < 165 && lInner.w >= 240;
+  if (horizontalCompact) {
+    const leftColW = Math.round(lInner.w * 0.46);
+    const topBadgeH = 20;
+    const gCx = lInner.x + leftColW * 0.5;
+    const availH = Math.max(28, lInner.h - topBadgeH);
+    const gCy = lInner.y + topBadgeH + availH * 0.5;
+    const gScale = clamp(Math.min(leftColW * 0.36, availH * 0.44), 16, 56);
+    const omitPitchTrack = true;
+    const slerpBoxX = lInner.x + leftColW + 6;
+    const slerpBoxW = Math.max(90, lInner.w - leftColW - 8);
+    const slerpBoxH = Math.max(54, lInner.h - 4);
+    const slerpBoxY = lInner.y + (lInner.h - slerpBoxH) * 0.5;
+    const arcR = 13;
+    const diagW = arcR * 2 + 24;
+    const arcCx = slerpBoxX + slerpBoxW - arcR - 13;
+    const arcCy = slerpBoxY + slerpBoxH * 0.52;
+    const leftAreaW = Math.max(44, slerpBoxW - diagW - 6);
+    const slerpX0 = slerpBoxX + 7;
+    const slerpW = Math.max(32, leftAreaW - 10);
+    const slerpTrackY = slerpBoxY + slerpBoxH - 11;
+    const trackX0 = lInner.x + 6;
+    const trackW = Math.max(40, leftColW - 12);
+    const pitchTrackY = lInner.y + lInner.h - 8;
+
+    return {
+      horizontalCompact: true,
+      leftColW,
+      badgeCx: gCx,
+      slerpBandH: slerpBoxH,
+      omitPitchTrack,
+      pitchTrackH: 0,
+      topBadgeH,
+      availH,
+      gCx,
+      gCy,
+      gScale,
+      trackX0,
+      trackW,
+      pitchTrackY,
+      slerpBoxX,
+      slerpBoxW,
+      slerpBoxY,
+      slerpBoxH,
+      arcR,
+      arcCx,
+      arcCy,
+      leftAreaW,
+      slerpX0,
+      slerpW,
+      slerpTrackY
+    };
+  }
+
+  const slerpBandH = showSlerp ? (lInner.h < 220 ? 58 : 76) : 0;
+  const omitPitchTrack = lInner.h < 180 && showSlerp;
+  const pitchTrackH = omitPitchTrack ? 0 : 26;
+  const topBadgeH = 24;
+  const availH = Math.max(40, lInner.h - topBadgeH - slerpBandH - pitchTrackH);
+  const gCx = lInner.cx;
+  const gCy = lInner.y + topBadgeH + availH * 0.5;
+  const gScale = clamp(Math.min(lInner.w * 0.28, availH * 0.44), 22, 118);
+
+  const trackX0 = lInner.x + 6;
+  const trackW = Math.max(40, lInner.w - 12);
+  const pitchTrackY = lInner.y + lInner.h - slerpBandH - 8;
+
+  const slerpBoxX = lInner.x + 2;
+  const slerpBoxW = Math.max(60, lInner.w - 4);
+  const slerpBoxY = lInner.y + lInner.h - slerpBandH;
+  const slerpBoxH = Math.max(44, slerpBandH - 2);
+  const arcR = slerpBoxH < 64 ? 14 : 20;
+  const diagW = arcR * 2 + 28;
+  const arcCx = slerpBoxX + slerpBoxW - arcR - 14;
+  const arcCy = slerpBoxY + slerpBoxH * 0.5;
+
+  const leftAreaW = Math.max(40, slerpBoxW - diagW - 10);
+  const slerpX0 = slerpBoxX + 8;
+  const slerpW = Math.max(36, leftAreaW - 12);
+  const slerpTrackY = slerpBoxY + slerpBoxH - 13;
+
+  return {
+    horizontalCompact: false,
+    leftColW: lInner.w,
+    badgeCx: lInner.cx,
+    slerpBandH,
+    omitPitchTrack,
+    pitchTrackH,
+    topBadgeH,
+    availH,
+    gCx,
+    gCy,
+    gScale,
+    trackX0,
+    trackW,
+    pitchTrackY,
+    slerpBoxX,
+    slerpBoxW,
+    slerpBoxY,
+    slerpBoxH,
+    arcR,
+    arcCx,
+    arcCy,
+    leftAreaW,
+    slerpX0,
+    slerpW,
+    slerpTrackY
+  };
+}
+
+function computeRightAlignGeom(rInner: SafeRect) {
+  const compactR = rInner.h < 160;
+  const iterBandH = compactR ? 23 : 30;
+  const iterTrackY = rInner.y + rInner.h - (compactR ? 8 : 11);
+  const rTrackX0 = rInner.x + 6;
+  const rTrackW = Math.max(40, rInner.w - 12);
+  return { iterBandH, iterTrackY, rTrackX0, rTrackW };
+}
+
 function projectIso(p: Vec3, cx: number, cy: number, scale: number): [number, number] {
-  // Clean isometric projection: +x right-down, +y left-down, +z up
   const sx = (p[0] - p[1]) * 0.866;
   const sy = (p[0] + p[1]) * 0.38 - p[2] * 0.88;
   return [cx + sx * scale, cy + sy * scale];
@@ -366,33 +473,53 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
+      id: "intro-1-why-rotations",
       kicker: "3D Rotation Geometry",
-      title: "Why Rigid Bodies and 3D Cameras Need Manifold Rotations",
-      body: "Hold a phone flat and try two orders: pitch 90° forward then roll 90° right ends completely differently from roll 90° right then pitch 90° forward! 3D rotations are **non-commutative** and live on the curved group **`SO(3)`** (`3×3` matrices with `RᵀR = I, det R = +1`). On screen, nested gimbal rings sit beside a 3D wireframe alignment view showing why angle triplets lock up and flat matrix steps shear solids.",
-      callout: "Compare nested Euler gimbal rings on the left against rigid 3D point-cloud alignment on the right.",
+      title: "Why 3D Orientations Do Not Behave Like Flat Numbers",
+      body: "Keeping a drone camera level, steering a robot wrist into a socket, pointing a spacecraft star tracker, and tumbling boxes in a 3D physics engine all depend on rotating rigid objects cleanly. Try a quick desk test with your phone held flat: pitch 90° forward then roll 90° right, then reset and reverse the order (roll right first, pitch forward second). You land in two completely different orientations, meaning 3D rotations are **non-commutative** (order matters). Valid rigid rotations form **`SO(3)`**, the curved family of `3×3` matrices `R` that preserve lengths and right angles (`RᵀR = I`, `det R = +1`).",
+      callout: "On screen now is one 3D orientation frame carried inside three nested hinge rings.",
       presetPatch: {
-        pitchDeg: 35,
-        rollDeg: 25,
+        pitchDeg: 0,
+        rollDeg: 0,
+        yawDeg: 0,
+        shortestArc: true,
+        slerpT: 0.5,
+        alignIter: 5
+      },
+      visibleLayers: ["gimbal"],
+      focusHandles: [],
+      hudIndices: [0],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-2-euler-gimbals",
+      kicker: "Euler Angles",
+      title: "Nested Gimbal Rings and Intrinsic ZYX Order",
+      body: "To turn an object in 3D, engineers naturally start with three intuitive **Euler angles**: **yaw `ψ`** (the outer blue ring turning left or right), **pitch `θ`** (the middle amber ring tipping the nose up or down), and **roll `φ`** (the inner green ring banking the wings). Think of the rings as mechanical hinges mounted inside one another like a camera stabilizer. Turning the outer blue yaw ring carries the amber pitch hinge along with it, and tilting pitch carries the green roll hinge. Applying yaw, then pitch, then roll around each moved ring is called **intrinsic `ZYX`** order.",
+      callout: "Blue yaw carries amber pitch, which carries green roll and the red-green-blue body axes.",
+      presetPatch: {
+        pitchDeg: 25,
+        rollDeg: 20,
         yawDeg: 40,
         shortestArc: true,
         slerpT: 0.5,
         alignIter: 5
       },
-      visibleLayers: ["gimbal", "align"],
+      visibleLayers: ["gimbal"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 5],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-gimbal",
-      kicker: "Euler Singularities",
-      title: "Intrinsic ZYX Rings and Pitch ±90° Gimbal Lock",
-      body: "The three nested rings apply **intrinsic `ZYX` rotations**: yaw (`ψ`), then pitch (`θ`) around the moved axis, then roll (`φ`). The **Euler-rate Jacobian `E`** links angle speeds to body spin. At `θ = ±90°`, roll aligns onto yaw and `det E = cos θ` hits zero: a **3-angle coordinate singularity** (a real aircraft or wrist never physically jams in 3D space!).",
-      callout: "At θ = ±90°, Euler angles lose an entire independent degree of rotational control.",
+      id: "intro-3-gimbal-lock",
+      kicker: "Coordinate Singularity",
+      title: "Pitch ±90° Gimbal Lock: Mechanical Collapse and Software Failure",
+      body: "Tilt the middle amber pitch ring straight up toward `θ = +90°`, and watch the inner green roll ring swing until it lies flat against the outer blue yaw ring. Both rings now spin the body axes around the exact same vertical line, so turning roll and turning yaw produce the same motion and one steering axis vanishes (**gimbal lock**). A real drone or wrist never physically jams in 3D space, yet its control software does: gyroscopes measure body spin `ω_b`, and converting `ω_b` into angle speeds requires inverting the **Euler-rate Jacobian `E`**. Because `det E = cos θ`, hitting `θ = ±90°` forces software to divide by zero (`κ(E) -> ∞`).",
+      callout: "Gimbal lock is a coordinate singularity in software (det E = cos 90° = 0), not a physical jam.",
       presetPatch: {
-        pitchDeg: 86,
+        pitchDeg: 88,
         rollDeg: 20,
         yawDeg: 45,
         shortestArc: true,
@@ -406,11 +533,31 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       camera: { scale: 1.16, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-quaternion",
-      kicker: "Quaternion Hypersphere",
-      title: "Unit Quaternions, Double-Cover, and Shortest-Arc SLERP",
-      body: "Unit quaternions (4D vectors with `||q|| = 1` on the 4D unit sphere **`S³`**) never suffer gimbal lock. Because `q` and `−q` represent the exact same 3D orientation (a 2-to-1 double cover), naive Spherical Linear Interpolation (SLERP) spins `>180°` when `q₀ · q₁ < 0`. Flipping one sign snaps it onto the direct purple **geodesic** (shortest curve on `S³`).",
-      callout: "Checking q₀ · q₁ >= 0 keeps interpolated robot wrist motion smooth along the shortest rotation arc.",
+      id: "intro-4-quaternions-double-cover",
+      kicker: "Unit Quaternions",
+      title: "Why Four Numbers With Half-Angles Eliminate Poles",
+      body: "Just as longitude and latitude pinch at Earth's North Pole (2 numbers on a sphere), 3 Euler angles pinch at `θ = ±90°`. Robotics removes poles by storing orientations as **unit quaternions**: four numbers `q = (cos(α/2), sin(α/2) n̂)` with length `||q|| = 1` on the 4D unit sphere **`S³`**, where `n̂` is the spin axis and `α` is the turn angle. Using the half-angle `α/2` creates one signature twist: spinning a full `360°` returns the body to the same physical pose, yet adds `180°` to `α/2`, flipping every sign to **`−q`**. Because `q` and `−q` represent the exact same 3D orientation, quaternions form a **2-to-1 double cover**.",
+      callout: "Adding a 4th coordinate on S³ removes gimbal lock while pairing every pose with opposite signs q and −q.",
+      presetPatch: {
+        pitchDeg: 35,
+        rollDeg: 25,
+        yawDeg: 40,
+        shortestArc: true,
+        slerpT: 0.25,
+        alignIter: 5
+      },
+      visibleLayers: ["gimbal", "slerp"],
+      focusHandles: [],
+      hudIndices: [1],
+      autoPlay: false,
+      camera: { scale: 1.10, nx: 0.50, ny: 0.56 }
+    },
+    {
+      id: "intro-5-slerp-geodesic",
+      kicker: "Quaternion Geodesics",
+      title: "Constant-Speed SLERP and the Opposite-Sign Detour",
+      body: "When a robot wrist or camera transitions smoothly from start pose `q₀` to goal pose `q₁`, **SLERP** (Spherical Linear Interpolation) moves at constant angular speed along a **geodesic**, the shortest curved route across `S³` (like a great-circle flight path over Earth). Look at the `S³` cross-section circle inside the bottom box: `q₁` and `−q₁` sit on opposite sides of the sphere for the exact same goal orientation. When the dot product `q₀ · q₁ < 0`, naive SLERP follows the orange long arc around the back side (`>180°` whipping). Negating `q₁ -> −q₁` snaps onto the direct purple `<180°` geodesic.",
+      callout: "Watch the S³ circle: orange traces the >180° detour around the sphere, while purple takes the direct arc.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 25,
@@ -426,31 +573,51 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       camera: { scale: 1.10, nx: 0.50, ny: 0.56 }
     },
     {
-      id: "intro-visual-guide",
-      kicker: "Lie-Algebra Optimization",
-      title: "Rigid se(3) Tangent Updates vs Euclidean Matrix Shear",
-      body: "To align a 3D wireframe onto dashed gray targets, flat gradient descent edits a `3×3` matrix as 9 loose numbers and leaves `SO(3)`: the **sheared orange wireframe (`||MᵀM − I|| > 0`) is an off-manifold math artifact**. Gauss-Newton takes a 6-DoF twist step `δξ` in the flat **tangent space `se(3)`** and wraps it back via **Rodrigues' `exp(δξ^)`** (the exact formula keeping rotations rigid).",
-      callout: "Keeping updates on the curved SE(3) manifold preserves exact lengths and right angles to machine precision.",
+      id: "intro-6-alignment-shear",
+      kicker: "Pose Alignment",
+      title: "Matching 6 Landmark Corners: Why Flat Matrix GD Shears",
+      body: "Now switch to a second 3D problem: a camera or scanner tracks 6 known corners on a rigid box (the dashed gray target wireframe) and must solve for the best rigid 3D pose `(R, t)` in **`SE(3)`** (rotation plus position shift). We score mismatch with **RMS error** (average corner gap in meters). If flat gradient descent treats the `3×3` matrix `R` as 9 independent numbers (`R⁹`), subtracting a flat update violates `RᵀR = I` (measured by `||MᵀM − I|| > 0`). That off-manifold drift visibly **shears and squashes the orange wireframe** like rubber.",
+      callout: "Nonzero ||MᵀM − I|| means the orange matrix left SO(3) and distorted a rigid solid.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 25,
         yawDeg: 40,
         shortestArc: true,
         slerpT: 0.5,
-        alignIter: 2
+        alignIter: 1
+      },
+      visibleLayers: ["align"],
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: false,
+      camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-7-se3-rodrigues",
+      kicker: "Lie-Algebra Updates",
+      title: "6-DoF Tangent Twists se(3) and Rodrigues' Exponential Map",
+      body: "Instead of editing 9 constrained matrix entries directly, Lie-algebra optimization describes a small rigid nudge as 6 unconstrained numbers `δξ`: 3 small spin angles `φ` plus 3 small shifts `ρ`, called a **twist** in the flat **tangent space `se(3)`**. **Rodrigues' exponential map `exp(δξ^)`** (where `^` / `[φ]_×` packs 3 angles into a skew-symmetric cross-product matrix, using a **Taylor series** near `θ -> 0` so `sin θ / θ` never divides by zero) wraps that nudge cleanly back onto `SE(3)`. Multiplying `T <- exp(δξ^) T` lets **Gauss-Newton** snap the green wireframe onto the target in ~5 steps with `||RᵀR − I|| ≈ 10⁻¹³`.",
+      callout: "Green se(3) Gauss-Newton converges in ~5 rigid steps while preserving machine-precision orthogonality.",
+      presetPatch: {
+        pitchDeg: 35,
+        rollDeg: 25,
+        yawDeg: 40,
+        shortestArc: true,
+        slerpT: 0.5,
+        alignIter: 4
       },
       visibleLayers: ["align"],
       focusHandles: [],
       hudIndices: [2, 3, 4],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+      camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
     }
   ],
   steps: [
     {
       id: "euler-gimbal-lock",
       title: "ZYX Euler Gimbal Lock (det E = cos θ)",
-      body: "We start our rotation arc with intrinsic `ZYX` Euler angles, drawn as three nested rings spinning a body frame. As middle pitch `θ` approaches `90°`, the Euler-rate Jacobian loses rank and `det E = cos θ` collapses toward zero. Drag **Pitch Angle (θ)** past `85°` to watch the inner roll ring fold onto the outer yaw ring.",
+      body: "We start with intrinsic `ZYX` Euler angles, drawn as three nested rings spinning the body axes. As middle pitch `θ` approaches `90°`, the green roll ring folds onto the blue yaw ring, and the Euler-rate Jacobian `E` loses rank (`det E = cos θ -> 0`). Drag **Pitch Angle (θ)** past `85°` to watch this coordinate singularity unfold.",
       tryPrompt:
         "Push **Pitch Angle (θ)** to `≥ 85°` (via slider or canvas handle) until the rings lock and `det E → 0`.",
       presetPatch: {
@@ -489,7 +656,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Euler angles suffer gimbal lock at θ = ±90° where det E = cos θ collapses to zero.",
       whyExplanation:
-        "Pushing pitch to 85 degrees or higher forced the inner roll ring onto the exact same plane as the outer yaw ring, collapsing the Jacobian determinant toward zero. In flight controllers and robot arms, hitting gimbal lock makes angular velocities explode and loses an independent axis of control.",
+        "Pushing pitch past 85 degrees tilted the inner green roll ring flat onto the outer blue yaw ring, collapsing det E = cos θ toward zero. While the physical drone never mechanically jams, flight software trying to invert E divides by cos θ ≈ 0, causing condition number κ(E) and commanded angle speeds to blow up.",
       formalization: {
         label: "ZYX Euler-Rate Jacobian",
         formula:
@@ -503,22 +670,35 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       title: "Quaternion Double-Cover & Shortest-Arc SLERP",
       bridgePages: [
         {
-          id: "bridge-euler-to-quat",
-          kicker: "Concept Bridge",
-          title: "Eliminating Gimbal Lock With 4D Unit Quaternions",
-          body: "Step 1 exposed Euler angles collapsing whenever pitch hits ±90°. Lifting orientation onto a 4D unit quaternion q on hypersphere S³ removes every coordinate singularity. One quirk remains: antipodal pairs q and -q describe the exact same physical pose (a 2-to-1 double cover). Always checking q₀ · q₁ < 0 and negating q₁ forces SLERP along the shortest geodesic arc under 180°.",
-          callout: "Without the dot-product sign check, a robot wrist smoothly takes a pointless >180° spin around the back of the circle.",
-          presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: false, slerpT: 0.45, alignIter: 5 },
+          id: "bridge-euler-to-quat-1",
+          kicker: "Concept Bridge (1 of 2)",
+          title: "Why 4 Numbers With Half-Angles Remove Gimbal Lock",
+          body: "Step 1 showed 3 Euler angles pinching at θ = ±90° because software must invert det E = cos θ. Lifting orientation onto a 4D unit quaternion q = (cos(α/2), sin(α/2) n̂) on the hypersphere S³ (mathematically the group SU(2)) eliminates every pole singularity. Because rotating by +360° shifts the half-angle α/2 by 180°, opposite pairs q and −q always encode the exact same 3D orientation (a 2-to-1 double cover).",
+          callout: "Every 3D pose corresponds to two antipodal twin points q and −q on the 4D sphere S³.",
+          presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: false, slerpT: 0.25, alignIter: 5 },
           visibleLayers: ["gimbal", "slerp"],
           focusHandles: [],
           hudIndices: [1, 0],
           autoPlay: false,
           camera: { scale: 1.12, nx: 0.50, ny: 0.56 }
+        },
+        {
+          id: "bridge-quat-to-slerp",
+          kicker: "Concept Bridge (2 of 2)",
+          title: "Constant-Speed SLERP and the Hemisphere Sign Check",
+          body: "Spherical Linear Interpolation (SLERP) moves a robot wrist at constant angular speed along a great-circle geodesic across S³ from q₀ to goal q₁. If q₀ · q₁ < 0, the dot product warns that q₁ sits in the far hemisphere, so naive SLERP follows the orange >180° detour around the back of the sphere shown on the bottom-right diagram. Flipping q₁ to −q₁ leaves the physical goal untouched while snapping onto the short purple arc.",
+          callout: "Always check q₀ · q₁ < 0 before interpolating so SLERP takes the direct <180° geodesic.",
+          presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: false, slerpT: 0.45, alignIter: 5 },
+          visibleLayers: ["gimbal", "slerp"],
+          focusHandles: [],
+          hudIndices: [1, 0],
+          autoPlay: true,
+          camera: { scale: 1.12, nx: 0.50, ny: 0.56 }
         }
       ],
-      body: "To escape gimbal lock, 3D kinematics uses unit quaternions on the 4D hypersphere `S³`. Because antipodal pairs `q` and `−q` represent the exact same orientation, naive interpolation spins the long way around (`>180°`). Toggle **Shortest-Arc** on to negate `q₁` when `q₀ · q₁ < 0` and snap to the direct purple geodesic.",
+      body: "Unit quaternions on `S³` escape gimbal lock, and the bottom box visualizes `SLERP` across the `S³` cross-section circle. Currently `q₀ · q₁ < 0` sends the trajectory along the orange `>180°` long detour. Toggle **SLERP Shortest-Arc** on to negate `q₁` and snap onto the direct purple `<180°` geodesic, then scrub **t** from `0` to `1`.",
       tryPrompt:
-        "Toggle **SLERP Shortest-Arc** to **Shortest** and scrub **SLERP Parameter (t)** to snap onto the short geodesic.",
+        "Toggle **SLERP Shortest-Arc** to **Shortest** and scrub **SLERP Parameter (t)** to inspect the short purple geodesic.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 25,
@@ -549,7 +729,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Unit quaternions double-cover SO(3), requiring a sign flip when q₀ · q₁ < 0 to ensure shortest-arc SLERP.",
       whyExplanation:
-        "Turning on shortest-arc checking flipped the antipodal quaternion sign so spherical interpolation took the direct geodesic path instead of spinning more than 180 degrees around the long way. Smooth robot motion planning depends on this hemisphere check so joints never whip backward unexpectedly.",
+        "Turning on shortest-arc checking flipped the antipodal quaternion sign so spherical interpolation followed the direct purple geodesic on S³ instead of spinning more than 180 degrees around the back side. Smooth robot motion planning relies on this hemisphere check so joints never whip backward unexpectedly.",
       formalization: {
         label: "SU(2) Double Cover & SLERP Geodesic",
         formula:
@@ -565,9 +745,9 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
         {
           id: "bridge-slerp-to-lie",
           kicker: "Concept Bridge",
-          title: "Optimizing Rigid 3D Poses Inside the se(3) Tangent Space",
-          body: "Interpolating between two poses uses SLERP; fitting an unknown 3D pose to matched points requires iterative optimization. A flat Euclidean gradient step adds ΔM directly to a 3x3 matrix, breaking orthogonality (RᵀR ≠ I) and visibly shearing the wireframe. Lie algebra solves this by taking a tiny 6-vector twist step δξ (3 rotation + 3 translation) in tangent space se(3) and multiplying by exp(δξ^), guaranteed by Rodrigues' formula to stay strictly rigid.",
-          callout: "Watch orthogonality error ||MᵀM − I|| blow up on the orange Euclidean wireframe while green se(3) stays near 10⁻¹³.",
+          title: "From Two-Pose Interpolation to Iterative 3D Alignment",
+          body: "SLERP blends between two known orientations, whereas aligning a camera or LiDAR scan onto 6 noisy 3D landmark points requires iterative optimization over SE(3). Flat Euclidean gradient descent updates the 3×3 rotation matrix with additive steps M − η∇L, breaking orthogonality (RᵀR ≠ I) unless you run an expensive SVD projection cleanup after every step. Instead, damped Gauss-Newton solves (JᵀJ + λI)δξ = −Jᵀe for a tiny 6-DoF twist step δξ in tangent space se(3) and wraps it rigidly via T ← exp(δξ^) T.",
+          callout: "Watch orthogonality error ||MᵀM − I|| grow on the orange Euclidean wireframe while green se(3) stays near 10⁻¹³.",
           presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 1 },
           visibleLayers: ["align"],
           focusHandles: [],
@@ -576,7 +756,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "Now move from interpolating two orientations to fitting a full 3D pose from 6 point correspondences. Treating a rotation matrix as nine flat Euclidean numbers lets gradient steps leave `SO(3)`, visibly shearing the orange wireframe out of shape. Step `k` from `0` to `>= 5` to compare that distortion against green Gauss-Newton updates in the 6D `se(3)` tangent space.",
+      body: "Now compare two optimizers aligning a 6-corner box onto the dashed gray landmarks. Flat gradient descent edits `3×3` matrix entries as 9 loose numbers (`R⁹`), leaving `SO(3)` and visibly shearing the orange wireframe. Step **Alignment Iteration (k)** from `0` to `>= 5` to watch green `se(3)` Gauss-Newton snap rigidly onto the target.",
       tryPrompt:
         "Step **Alignment Iteration (k)** from `0` to `≥ 5`, compare the orange sheared wireframe vs green rigid fit, and answer the Concept Check.",
       presetPatch: {
@@ -611,7 +791,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       },
       microCheck: {
         question:
-          "Why does Euclidean gradient descent in $\\mathbb{R}^9$ visibly shear the 6-point wireframe?",
+          "Why does Euclidean gradient descent in 9-number matrix space (R⁹) visibly shear the 6-point wireframe?",
         options: [
           "Because R⁹ is a flat space where additive steps leave the curved SO(3) manifold (RᵀR ≠ I).",
           "Because Rodrigues' exponential formula divides by zero at iteration k = 5.",
@@ -626,7 +806,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Left-perturbation Gauss-Newton on se(3) preserves exact orthogonality while converging in ~5 iterations without SVD projection.",
       whyExplanation:
-        "Stepping through the alignment iterations proved that optimizing in tangent twist coordinates keeps the wireframe completely rigid while snapping onto the target in five steps. By contrast, flat Euclidean updates leave the rotation manifold and visibly shear the object.",
+        "Stepping through the alignment iterations solved the 6-point registration problem using tangent-space twists, keeping the green wireframe strictly rigid while converging in five steps. By contrast, flat Euclidean updates leave the rotation manifold and visibly shear the object.",
       formalization: {
         label: "Rodrigues Exp & se(3) Gauss-Newton",
         formula:
@@ -638,7 +818,22 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "so3-synthesis",
       title: "Full Lie-Group Kinematics Synthesis",
-      body: "Bring all three geometric views together to see how state-estimation pipelines combine them in practice. Global poses live safely on unit quaternions or `SO(3)` matrices to avoid Euler singularities, while local optimizer steps happen in tangent twist coordinates `se(3)`. Drive the left gimbal rings into lock while keeping `SLERP` geodesic and the right wireframe strictly rigid.",
+      bridgePages: [
+        {
+          id: "bridge-lie-to-synthesis",
+          kicker: "Concept Bridge",
+          title: "Putting All Three Representations Inside One Robotics Stack",
+          body: "In real SLAM, drones, and robot arms, these three views form one cohesive pipeline. Euler angles stay only as human-facing readouts, because unit quaternions store global orientation without poles, SLERP blends smooth trajectories between waypoints, and se(3) tangent twists optimize sensor alignments with zero shear. Putting both panels side by side shows why each representation owns its job.",
+          callout: "Even when the left Euler gimbal locks at θ ≥ 85°, SLERP and se(3) optimization stay completely smooth.",
+          presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 5 },
+          visibleLayers: ["gimbal", "slerp", "align"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Bring both panels together to test the full kinematics stack simultaneously. Drive the left Euler gimbals into lock past `85°` while keeping **Shortest-Arc SLERP** active (`<180°` geodesic) and the right `se(3)` alignment converged (`k >= 5`). Notice how manifold representations remain completely immune to Euler coordinate singularities.",
       tryPrompt:
         "Drive **Pitch Angle (θ)** into gimbal lock (`≥ 85°`) while keeping **Shortest-Arc SLERP** active and **k ≥ 5**.",
       presetPatch: {
@@ -673,7 +868,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Robotics stacks avoid Euler singularities by using unit quaternions for interpolation and se(3) Lie algebra for optimization.",
       whyExplanation:
-        "Seeing Euler rings lock up while quaternion interpolation and tangent-space alignment stayed completely smooth shows why modern SLAM and manipulation stacks separate global manifold state from local tangent updates. This structure guarantees singularity-free tracking and exact rigid-body geometry.",
+        "Driving the Euler gimbals into lock while quaternion interpolation and tangent-space alignment stayed completely smooth shows why modern SLAM and manipulation pipelines separate global manifold state from local tangent updates. This architecture guarantees singularity-free tracking and exact rigid-body geometry.",
       formalization: {
         label: "Manifold-Safe State Estimation & Control",
         formula:
@@ -891,38 +1086,43 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     const showGimbal = hasLayer(state, "gimbal");
     const showSlerp = hasLayer(state, "slerp");
     const showAlign = hasLayer(state, "align");
-    const { left, right } = computeLayout(safe, showGimbal, showAlign);
+    const { left, right } = computeResponsiveTwoPanels(safe, showGimbal, showAlign, {
+      leftFrac: 0.5,
+      topFrac: 0.5,
+      minSideBySideW: 580
+    });
 
-    const lInnerX = left.x + 14;
-    const lInnerW = Math.max(40, left.w - 28);
-    const pitchTrackY = showSlerp ? left.y + left.h - 108 : left.y + left.h - 32;
+    const lInner = state.sim.trackGeom.leftInner &&
+      Math.abs(state.sim.trackGeom.leftInner.fullW - left.w) < 2 &&
+      Math.abs(state.sim.trackGeom.leftInner.fullH - left.h) < 2
+      ? state.sim.trackGeom.leftInner
+      : approxPanelInner(left);
+    const rInner = state.sim.trackGeom.rightInner &&
+      Math.abs(state.sim.trackGeom.rightInner.fullW - right.w) < 2 &&
+      Math.abs(state.sim.trackGeom.rightInner.fullH - right.h) < 2
+      ? state.sim.trackGeom.rightInner
+      : approxPanelInner(right);
+
+    const lGeom = computeLeftGimbalGeom(lInner, showSlerp);
+    const rGeom = computeRightAlignGeom(rInner);
+
     const pitchFrac = (state.sim.pitchDeg + 90) / 180;
-
-    const slerpX0 = lInnerX + 6;
-    const slerpW = Math.max(40, lInnerW - 12);
-    const slerpTrackY = left.y + left.h - 32;
-    const slerpX = slerpX0 + clamp(state.sim.slerpT, 0, 1) * slerpW;
-
-    const rInnerX = right.x + 16;
-    const rInnerW = Math.max(40, right.w - 32);
-    const iterTrackY = right.y + right.h - 32;
+    const slerpX = lGeom.slerpX0 + clamp(state.sim.slerpT, 0, 1) * lGeom.slerpW;
     const iterFrac = clamp(state.sim.alignIter, 0, 12) / 12;
 
-    state.sim.trackGeom = {
-      pitchX0: lInnerX,
-      pitchW: lInnerW,
-      slerpX0,
-      slerpW,
-      iterX0: rInnerX,
-      iterW: rInnerW
-    };
+    state.sim.trackGeom.pitchX0 = lGeom.trackX0;
+    state.sim.trackGeom.pitchW = lGeom.trackW;
+    state.sim.trackGeom.slerpX0 = lGeom.slerpX0;
+    state.sim.trackGeom.slerpW = lGeom.slerpW;
+    state.sim.trackGeom.iterX0 = rGeom.rTrackX0;
+    state.sim.trackGeom.iterW = rGeom.rTrackW;
 
     const candidates: DragHandle[] = [];
-    if (showGimbal) {
+    if (showGimbal && !lGeom.omitPitchTrack) {
       candidates.push({
         id: "gimbalPitch",
-        x: lInnerX + clamp(pitchFrac, 0, 1) * lInnerW,
-        y: pitchTrackY,
+        x: lGeom.trackX0 + clamp(pitchFrac, 0, 1) * lGeom.trackW,
+        y: lGeom.pitchTrackY,
         radius: 8,
         label: `θ=${state.sim.pitchDeg.toFixed(0)}°`
       });
@@ -931,7 +1131,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       candidates.push({
         id: "slerpT",
         x: slerpX,
-        y: slerpTrackY,
+        y: lGeom.slerpTrackY,
         radius: 8,
         label: `t=${state.sim.slerpT.toFixed(2)}`
       });
@@ -939,10 +1139,10 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     if (showAlign) {
       candidates.push({
         id: "alignIter",
-        x: rInnerX + iterFrac * rInnerW,
-        y: iterTrackY,
+        x: rGeom.rTrackX0 + iterFrac * rGeom.rTrackW,
+        y: rGeom.iterTrackY,
         radius: 8,
-        label: `k=${Math.round(state.sim.alignIter)}`
+        label: `k=${Math.round(state.sim.alignIter)}/12`
       });
     }
     return candidates.filter((h) => isHandleFocused(state, h.id));
@@ -953,7 +1153,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       const frac = clamp((ctx.x - g.pitchX0) / Math.max(40, g.pitchW), 0, 1);
       sim.pitchDeg = Math.round(-90 + frac * 180);
     } else if (handleId === "slerpT") {
-      sim.slerpT = clamp((ctx.x - g.slerpX0) / Math.max(40, g.slerpW), 0, 1);
+      sim.slerpT = clamp((ctx.x - g.slerpX0) / Math.max(36, g.slerpW), 0, 1);
     } else if (handleId === "alignIter") {
       const frac = clamp((ctx.x - g.iterX0) / Math.max(40, g.iterW), 0, 1);
       sim.alignIter = Math.round(frac * 12);
@@ -964,15 +1164,20 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     const showGimbal = hasLayer(state, "gimbal");
     const showSlerp = hasLayer(state, "slerp");
     const showAlign = hasLayer(state, "align");
-    const { left, right } = computeLayout(safe, showGimbal, showAlign);
+    const { left, right } = computeResponsiveTwoPanels(safe, showGimbal, showAlign, {
+      leftFrac: 0.5,
+      topFrac: 0.5,
+      minSideBySideW: 580
+    });
     const rollRad = (Number(state.params.rollDeg ?? 25) * Math.PI) / 180;
     const pitchRad = (state.sim.pitchDeg * Math.PI) / 180;
     const yawRad = (Number(state.params.yawDeg ?? 40) * Math.PI) / 180;
     const shortestArc = Boolean(state.params.shortestArc ?? true);
 
-    // ------------------------------------------------------------------------
+    let lInnerBox: SafeRect | undefined;
+    let rInnerBox: SafeRect | undefined;
+
     // LEFT PANEL: 3D Isometric Gimbal (+ SLERP Hemisphere Arc when revealed)
-    // ------------------------------------------------------------------------
     if (showGimbal) {
       const lInner = drawPanelFrame(
         ctx,
@@ -984,17 +1189,17 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
         showSlerp ? "det E = cos θ · S³ double cover" : "ω_b = E(φ,θ)[φ̇, θ̇, ψ̇]ᵀ · det E = cos θ",
         PALETTE.blue
       );
+      lInnerBox = lInner;
+      state.sim.trackGeom.leftInner = lInner;
 
       const jac = eulerZyxJacobian(rollRad, pitchRad);
       const gimbalLocked = Math.abs(jac.det) < 0.14;
+      const g = computeLeftGimbalGeom(lInner, showSlerp);
 
-      const gCx = lInner.cx;
-      const gCy = showSlerp
-        ? lInner.y + Math.max(76, (lInner.h - 130) * 0.46)
-        : lInner.y + Math.max(88, (lInner.h - 56) * 0.48);
-      const gScale = showSlerp
-        ? clamp(Math.min(lInner.w * 0.28, (lInner.h - 135) * 0.48), 42, 108)
-        : clamp(Math.min(lInner.w * 0.24, (lInner.h - 68) * 0.45), 52, 128);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(lInner.x, lInner.y, lInner.w, lInner.h);
+      ctx.clip();
 
       const draw3dRing = (
         R: Mat3,
@@ -1014,7 +1219,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           else if (normalAxis === "y") local = [Math.cos(a) * radius, 0, Math.sin(a) * radius];
           else local = [0, Math.cos(a) * radius, Math.sin(a) * radius];
           const world = mat3Vec(R, local);
-          const [px, py] = projectIso(world, gCx, gCy, gScale);
+          const [px, py] = projectIso(world, g.gCx, g.gCy, g.gScale);
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
@@ -1033,103 +1238,170 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       draw3dRing(Rzy, "y", 0.84, PALETTE.amber, 2.2);
       draw3dRing(Rzyx, "x", 0.68, gimbalLocked ? PALETTE.red : PALETTE.green, gimbalLocked ? 2.8 : 2.2);
 
-      const axes: { v: Vec3; color: string; lbl: string }[] = [
-        { v: [0.58, 0, 0], color: PALETTE.red, lbl: "x" },
-        { v: [0, 0.58, 0], color: PALETTE.green, lbl: "y" },
-        { v: [0, 0, 0.58], color: PALETTE.blue, lbl: "z" }
+      const axes: { v: Vec3; color: string }[] = [
+        { v: [0.58, 0, 0], color: PALETTE.red },
+        { v: [0, 0.58, 0], color: PALETTE.green },
+        { v: [0, 0, 0.58], color: PALETTE.blue }
       ];
       for (const ax of axes) {
         const tip = mat3Vec(Rzyx, ax.v);
-        const [tx, ty] = projectIso(tip, gCx, gCy, gScale);
-        drawArrow(ctx, gCx, gCy, tx, ty, { color: ax.color, lineWidth: 2.1, headLen: 6 });
+        const [tx, ty] = projectIso(tip, g.gCx, g.gCy, g.gScale);
+        drawArrow(ctx, g.gCx, g.gCy, tx, ty, { color: ax.color, lineWidth: 2.1, headLen: 6 });
       }
 
       drawBadge(
         ctx,
         gimbalLocked
-          ? `GIMBAL LOCK! det E = ${jac.det.toFixed(3)}`
+          ? g.horizontalCompact
+            ? `LOCK! det E=${jac.det.toFixed(2)}`
+            : `GIMBAL LOCK! det E = ${jac.det.toFixed(3)}`
+          : g.horizontalCompact
+          ? `det E=${jac.det.toFixed(2)}`
           : `det E = ${jac.det.toFixed(3)} · κ = ${jac.condNumber > 99 ? ">99" : jac.condNumber.toFixed(1)}`,
-        lInner.cx,
-        lInner.y + 12,
-        gimbalLocked ? PALETTE.red : PALETTE.blue
+        g.badgeCx,
+        lInner.y + 10,
+        gimbalLocked ? PALETTE.red : PALETTE.blue,
+        {
+          bounds: {
+            x: lInner.x,
+            y: lInner.y,
+            w: g.horizontalCompact ? g.leftColW : lInner.w,
+            h: lInner.h
+          }
+        }
       );
 
-      // Pitch slider track on canvas
-      const pitchTrackY = showSlerp ? left.y + left.h - 108 : left.y + left.h - 32;
-      const trackX0 = left.x + 14;
-      const trackW = Math.max(40, left.w - 28);
-      ctx.save();
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 4;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(trackX0, pitchTrackY);
-      ctx.lineTo(trackX0 + trackW, pitchTrackY);
-      ctx.stroke();
-      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = PALETTE.sub;
-      ctx.textAlign = "left";
-      ctx.fillText("Pitch θ (−90°..+90°)", trackX0, pitchTrackY - 14);
-      ctx.restore();
+      // Pitch slider track on canvas (omitted on compact mobile when SLERP box is shown)
+      if (!g.omitPitchTrack) {
+        ctx.save();
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(g.trackX0, g.pitchTrackY);
+        ctx.lineTo(g.trackX0 + g.trackW, g.pitchTrackY);
+        ctx.stroke();
+        ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "left";
+        ctx.fillText("Pitch θ (−90°..+90°)", g.trackX0, g.pitchTrackY - 12);
+        ctx.restore();
+      }
 
-      // SLERP Hemisphere visualization box at bottom of left panel
+      // SLERP Hemisphere visualization box + Always-Visible S³ Great-Circle Diagram
       if (showSlerp) {
-        const slerpBoxY = left.y + left.h - 86;
-        const slerpBoxH = 74;
-        drawRoundedBox(ctx, trackX0 - 2, slerpBoxY, trackW + 4, slerpBoxH, 8, {
+        drawRoundedBox(ctx, g.slerpBoxX, g.slerpBoxY, g.slerpBoxW, g.slerpBoxH, 8, {
           fill: "#f8fafc",
           stroke: PALETTE.line,
           lineWidth: 1
         });
 
         const slerp = computeSlerpState(state.sim.slerpT, shortestArc);
+        const isLong = slerp.pathAngleDeg > 180;
+        const activeColor = isLong ? PALETTE.orange : PALETTE.purple;
+
         ctx.save();
         ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillStyle = slerp.pathAngleDeg > 180 ? PALETTE.orange : PALETTE.purple;
+        ctx.fillStyle = activeColor;
         ctx.textAlign = "left";
-        ctx.fillText(
-          slerp.flipped
-            ? `SLERP Shortest-Arc (q₁ flipped · ${slerp.pathAngleDeg.toFixed(0)}°)`
-            : `SLERP ${shortestArc ? "Geodesic" : "Long Double-Cover"} (${slerp.pathAngleDeg.toFixed(0)}°)`,
-          trackX0 + 8,
-          slerpBoxY + 14
-        );
+        const slerpTitle = g.leftAreaW < 185
+          ? (isLong ? `SLERP >180° (${slerp.pathAngleDeg.toFixed(0)}°)` : `SLERP <180° (${slerp.pathAngleDeg.toFixed(0)}°)`)
+          : slerp.flipped
+          ? `SLERP Shortest-Arc (q₁ flipped · ${slerp.pathAngleDeg.toFixed(0)}°)`
+          : `SLERP ${shortestArc ? "Geodesic" : "Long Double-Cover"} (${slerp.pathAngleDeg.toFixed(0)}°)`;
+        ctx.fillText(slerpTitle, g.slerpX0, g.slerpBoxY + 13, Math.max(40, g.leftAreaW - 8));
 
-        const slerpTrackY = left.y + left.h - 32;
-        ctx.strokeStyle = slerp.pathAngleDeg > 180 ? PALETTE.orange : PALETTE.purple;
+        ctx.strokeStyle = activeColor;
         ctx.lineWidth = 3;
+        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.moveTo(trackX0 + 6, slerpTrackY);
-        ctx.lineTo(trackX0 + trackW - 6, slerpTrackY);
+        ctx.moveTo(g.slerpX0, g.slerpTrackY);
+        ctx.lineTo(g.slerpX0 + g.slerpW, g.slerpTrackY);
         ctx.stroke();
 
-        // Compact S³ great-circle indicator on top-right of SLERP box when full-width
-        if (!showAlign && trackW > 240) {
-          const arcCx = trackX0 + trackW - 44;
-          const arcCy = slerpBoxY + 28;
-          const arcR = 16;
-          ctx.beginPath();
-          ctx.arc(arcCx, arcCy, arcR, 0, Math.PI * 2);
-          ctx.strokeStyle = PALETTE.line;
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
+        // Compact 2D cross-section of S³ showing q₀, q₁, −q₁, short vs long arcs
+        const a0 = -Math.PI * 0.78;
+        const aShort = -Math.PI * 0.22;
+        const aLong = aShort + Math.PI;
+        const p0x = g.arcCx + Math.cos(a0) * g.arcR;
+        const p0y = g.arcCy + Math.sin(a0) * g.arcR;
+        const pSx = g.arcCx + Math.cos(aShort) * g.arcR;
+        const pSy = g.arcCy + Math.sin(aShort) * g.arcR;
+        const pLx = g.arcCx + Math.cos(aLong) * g.arcR;
+        const pLy = g.arcCy + Math.sin(aLong) * g.arcR;
 
-          // Highlight active path arc (short < 180° vs long > 240° detour)
-          const a0 = -Math.PI * 0.78;
-          const span = (slerp.pathAngleDeg * Math.PI) / 180;
+        // S³ circle
+        ctx.beginPath();
+        ctx.arc(g.arcCx, g.arcCy, g.arcR, 0, Math.PI * 2);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Antipodal axis q₁ <-> −q₁
+        ctx.save();
+        ctx.setLineDash([2, 2]);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.7)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pSx, pSy);
+        ctx.lineTo(pLx, pLy);
+        ctx.stroke();
+        ctx.restore();
+
+        // Background dashed short (<180° purple) and long (>180° orange) guide arcs
+        ctx.save();
+        ctx.setLineDash([2.5, 2]);
+        ctx.beginPath();
+        ctx.arc(g.arcCx, g.arcCy, g.arcR, a0, aShort, false);
+        ctx.strokeStyle = "rgba(98, 80, 214, 0.35)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(g.arcCx, g.arcCy, g.arcR, a0, aLong, true);
+        ctx.strokeStyle = "rgba(235, 104, 52, 0.35)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        // Active path arc + moving q(t) marker
+        const tVal = clamp(state.sim.slerpT, 0, 1);
+        const aCur = isLong
+          ? a0 - (Math.PI * 2 - (aShort - a0) - Math.PI) * tVal
+          : a0 + (aShort - a0) * tVal;
+        ctx.beginPath();
+        ctx.arc(g.arcCx, g.arcCy, g.arcR, a0, aCur, isLong);
+        ctx.strokeStyle = activeColor;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        const qtX = g.arcCx + Math.cos(aCur) * g.arcR;
+        const qtY = g.arcCy + Math.sin(aCur) * g.arcR;
+        ctx.fillStyle = activeColor;
+        ctx.beginPath();
+        ctx.arc(qtX, qtY, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Endpoint dots & labels (q₀, −q₁, q₁)
+        const drawNode = (px: number, py: number, color: string, label: string, dx: number, dy: number) => {
+          ctx.fillStyle = color;
           ctx.beginPath();
-          ctx.arc(arcCx, arcCy, arcR, a0, a0 + (slerp.pathAngleDeg > 180 ? -span : span), slerp.pathAngleDeg > 180);
-          ctx.strokeStyle = slerp.pathAngleDeg > 180 ? PALETTE.orange : PALETTE.purple;
-          ctx.lineWidth = 2.4;
-          ctx.stroke();
-        }
+          ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = '600 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = dx < 0 ? "right" : "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, px + dx, py + dy);
+        };
+        drawNode(p0x, p0y, PALETTE.blue, "q₀", -4, -3);
+        drawNode(pSx, pSy, PALETTE.purple, "−q₁", 4, -3);
+        drawNode(pLx, pLy, PALETTE.orange, "q₁", 4, 3);
         ctx.restore();
       }
+      ctx.restore();
     }
 
-    // ------------------------------------------------------------------------
     // RIGHT PANEL: 6-Point SE(3) Alignment (Euclidean GD vs se(3) GN)
-    // ------------------------------------------------------------------------
     if (showAlign) {
       const rInner = drawPanelFrame(
         ctx,
@@ -1138,18 +1410,66 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
         right.w,
         right.h,
         "6-Pt 3D Alignment: Euc GD vs se(3) GN",
-        "T ← exp(δξ^) T",
+        "T ← exp(δξ^)T · cos θ≈1",
         PALETTE.green
       );
+      rInnerBox = rInner;
+      state.sim.trackGeom.rightInner = rInner;
 
       const iter = clamp(Math.round(state.sim.alignIter), 0, state.sim.alignment.lieGnHistory.length - 1);
       const eucState = state.sim.alignment.euclideanHistory[iter];
       const lieState = state.sim.alignment.lieGnHistory[iter];
       const tgtPts = state.sim.alignment.targetPoints;
+      const rg = computeRightAlignGeom(rInner);
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rInner.x, rInner.y, rInner.w, rInner.h);
+      ctx.clip();
+
+      const pillsH = drawPillRow(
+        ctx,
+        [
+          {
+            text: `Euc GD ||MᵀM−I||=${eucState.orthoErr.toFixed(2)}`,
+            color: PALETTE.orange,
+            border: PALETTE.orange + "66"
+          },
+          {
+            text: `se(3) GN RMS=${lieState.rmsErr.toFixed(3)}m`,
+            color: PALETTE.green,
+            border: PALETTE.green + "66"
+          }
+        ],
+        rInner.x,
+        rInner.y + 10,
+        rInner.w,
+        { align: "center", rowH: 20, gapX: 6 }
+      );
+
+      // Compact wireframe legend row (omitted on very short stacked mobile panels)
+      const showLegendRow = rInner.h >= 140;
+      const legendY = rInner.y + pillsH + 8;
+      const legendH = showLegendRow ? 14 : 0;
+      if (showLegendRow) {
+        ctx.save();
+        ctx.font = '600 8.8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = PALETTE.sub;
+        const legendText =
+          rInner.w < 250
+            ? "Gray=Target · Orange=Euc · Green=se(3)"
+            : "Gray dash=Target · Orange=Euc GD · Green=se(3) GN";
+        ctx.fillText(legendText, rInner.cx, legendY + 4, Math.max(40, rInner.w - 8));
+        ctx.restore();
+      }
+
+      const topUsed = pillsH + (showLegendRow ? 8 + legendH : 6);
+      const availAlignH = Math.max(24, rInner.h - topUsed - rg.iterBandH);
       const aCx = rInner.cx;
-      const aCy = rInner.y + Math.max(82, (rInner.h - 90) * 0.48);
-      const aScale = clamp(Math.min(rInner.w * 0.22, (rInner.h - 92) * 0.36), 34, 102);
+      const aCy = rInner.y + topUsed + availAlignH * 0.5;
+      const aScale = clamp(Math.min(rInner.w * 0.21, availAlignH * 0.40), 13, 102);
 
       const edges: [number, number][] = [
         [0, 1],
@@ -1195,43 +1515,15 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       drawWireframe(eucState.transformedPoints, PALETTE.orange, 2.0, [3, 2], 3.0);
       drawWireframe(lieState.transformedPoints, PALETTE.green, 2.4, undefined, 3.6);
 
-      drawPillLabel(
-        ctx,
-        `Euc GD ||MᵀM−I||=${eucState.orthoErr.toFixed(2)}`,
-        rInner.x + rInner.w * 0.28,
-        rInner.y + 12,
-        { color: PALETTE.orange, border: PALETTE.orange + "66" }
-      );
-      drawPillLabel(
-        ctx,
-        `se(3) GN RMS=${lieState.rmsErr.toFixed(3)}m`,
-        rInner.x + rInner.w * 0.75,
-        rInner.y + 12,
-        { color: PALETTE.green, border: PALETTE.green + "66" }
-      );
-
-      const rotEx = rodriguesExp([0.0001, 0, 0]);
-      const expTrace = ((rotEx[0][0] + rotEx[1][1] + rotEx[2][2] - 1) * 0.5).toFixed(6);
-
-      const iterTrackY = right.y + right.h - 32;
-      const rTrackX0 = right.x + 16;
-      const rTrackW = Math.max(40, right.w - 32);
       ctx.save();
-      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = PALETTE.sub;
-      ctx.textAlign = "left";
-      ctx.fillText(
-        `GN Step k=${iter}/12 · Taylor cos θ≈${expTrace}`,
-        rTrackX0,
-        iterTrackY - 36
-      );
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 4;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(rTrackX0, iterTrackY);
-      ctx.lineTo(rTrackX0 + rTrackW, iterTrackY);
+      ctx.moveTo(rg.rTrackX0, rg.iterTrackY);
+      ctx.lineTo(rg.rTrackX0 + rg.rTrackW, rg.iterTrackY);
       ctx.stroke();
+      ctx.restore();
       ctx.restore();
     }
 
@@ -1244,11 +1536,13 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           : h.id === "slerpT"
           ? PALETTE.purple
           : PALETTE.green;
+      const hBounds = h.id === "alignIter" ? rInnerBox ?? right : lInnerBox ?? left;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent,
-        labelOffsetY: -17
+        labelOffsetY: -17,
+        bounds: hBounds
       });
     }
   },

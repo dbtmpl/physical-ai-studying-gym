@@ -75,6 +75,30 @@ const Lab110Inspector: React.FC<LabInspectorProps<Lab110Sim>> = ({ sim, params }
   );
 };
 
+function tankInnerRect(box: { x: number; y: number; w: number; h: number }) {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  return {
+    x: box.x + pad,
+    y: box.y + headerH,
+    w: Math.max(20, box.w - pad * 2),
+    h: Math.max(20, box.h - headerH - pad)
+  };
+}
+
+function tankSquareGeom(box: { x: number; y: number; w: number; h: number }, showRadius: boolean) {
+  const inner = tankInnerRect(box);
+  const topReserve = showRadius && inner.h >= 140 ? 16 : 2;
+  const botReserve = showRadius ? 20 : 4;
+  const availH = Math.max(70, inner.h - topReserve - botReserve);
+  const side = Math.max(76, Math.min(inner.w - 16, availH));
+  const x0 = inner.x + (inner.w - side) * 0.5;
+  const y0 = inner.y + topReserve + (availH - side) * 0.5;
+  return { inner, side, x0, y0 };
+}
+
 function drawTankPanel(
   ctx: CanvasRenderingContext2D,
   box: SafeRect,
@@ -85,6 +109,8 @@ function drawTankPanel(
   const solver = String(params.solver ?? "dfsph");
   const mode = String(params.convMode ?? "unconstrained");
   const radius = clamp(Number(params.radius ?? 0.22), 0.1, 0.34);
+  const solverLabel = solver === "dfsph" ? "DFSPH" : "Soft EOS";
+  const modeLabel = mode === "antisymmetric" ? "Antisymmetric" : "Unconstrained";
   const inner = drawPanelFrame(
     ctx,
     box.x,
@@ -92,13 +118,10 @@ function drawTankPanel(
     box.w,
     box.h,
     "2D Lagrangian Particle Tank",
-    `${solver.toUpperCase()} · ${mode}`,
+    showRadius ? `${solverLabel} · ${modeLabel}` : solverLabel,
     PALETTE.blue
   );
-  const pad = 16;
-  const side = Math.max(100, Math.min(inner.w - pad * 2, inner.h - pad * 2));
-  const x0 = inner.x + (inner.w - side) * 0.5;
-  const y0 = inner.y + (inner.h - side) * 0.5;
+  const { side, x0, y0 } = tankSquareGeom(box, showRadius);
   const toX = (x: number) => x0 + x * side;
   const toY = (y: number) => y0 + (1 - y) * side;
 
@@ -110,7 +133,7 @@ function drawTankPanel(
   for (const b of sim.tank.boundary) {
     ctx.fillStyle = "#475569";
     ctx.beginPath();
-    ctx.arc(toX(b.x), toY(b.y), 4.0, 0, Math.PI * 2);
+    ctx.arc(toX(b.x), toY(b.y), 3.8, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -137,31 +160,35 @@ function drawTankPanel(
     const isInBall = showRadius && Math.hypot(p.x - sim.probeX, p.y - sim.probeY) < radius;
     ctx.fillStyle = isInBall ? PALETTE.orange : divergingColor(clamp(dRatio, -1, 1), 0.92);
     ctx.beginPath();
-    ctx.arc(toX(p.x), toY(p.y), 5.6, 0, Math.PI * 2);
+    ctx.arc(toX(p.x), toY(p.y), 5.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "rgba(15,23,42,0.35)";
     ctx.lineWidth = 0.8;
     ctx.stroke();
   }
 
-  // Net phantom momentum drift arrow (shown only during CConv stage so Step 1 has zero orphan symbols)
+  // Net phantom momentum drift arrow & cleanly separated bottom pill below tank bounds
   if (showRadius) {
     const res = sim.cconvRes;
     if (res.netMomentumErr > 1e-4) {
       const ax = clamp(res.netFx * 42, -52, 52);
       const ay = clamp(-res.netFy * 42, -52, 52);
-      drawArrow(ctx, x0 + side * 0.5, y0 + side * 0.24, x0 + side * 0.5 + ax, y0 + side * 0.24 + ay, {
+      drawArrow(ctx, x0 + side * 0.5, y0 + side * 0.28, x0 + side * 0.5 + ax, y0 + side * 0.28 + ay, {
         color: PALETTE.red,
         lineWidth: 2.5
       });
-      drawPillLabel(ctx, `Drift ||ΣF||=${res.netMomentumErr.toFixed(2)}`, x0 + side * 0.5, y0 + side * 0.17, {
+      drawPillLabel(ctx, `Drift ||ΣF||=${res.netMomentumErr.toFixed(2)}`, inner.cx, y0 + side + 10, {
         color: PALETTE.red,
-        font: "600 10px ui-monospace, SFMono-Regular, Menlo, monospace"
+        border: `${PALETTE.red}55`,
+        font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+        bounds: inner
       });
     } else {
-      drawPillLabel(ctx, "ΣF = 0 (Conserved!)", x0 + side * 0.5, y0 + side * 0.17, {
+      drawPillLabel(ctx, "ΣF = 0 (Conserved!)", inner.cx, y0 + side + 10, {
         color: PALETTE.green,
-        font: "600 10px ui-monospace, SFMono-Regular, Menlo, monospace"
+        border: `${PALETTE.green}55`,
+        font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+        bounds: inner
       });
     }
   }
@@ -188,9 +215,12 @@ function drawCconvKernelPanel(
   const eff = sim.kernel.map((row, r) =>
     row.map((val, c) => (mode === "antisymmetric" ? 0.5 * (val - sim.kernel[3 - r][3 - c]) : val))
   );
-  const kSide = Math.max(96, Math.min(inner.w - 38, inner.h - 92));
-  const kx = inner.x + (inner.w - kSide) * 0.5;
-  const ky = inner.y + 12;
+  const sideBySide = inner.h < 155 && inner.w >= 210;
+  const kSide = sideBySide
+    ? Math.max(58, Math.min(inner.w * 0.44, inner.h - 14))
+    : Math.max(68, Math.min(inner.w - 32, inner.h - 82));
+  const kx = sideBySide ? inner.x + 8 : inner.x + (inner.w - kSide) * 0.5;
+  const ky = sideBySide ? inner.y + (inner.h - kSide) * 0.5 : inner.y + 8;
   const cell = kSide / 4;
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
@@ -198,7 +228,9 @@ function drawCconvKernelPanel(
       ctx.fillStyle = divergingColor(clamp(v / 0.45, -1, 1), 0.9);
       ctx.fillRect(kx + c * cell, ky + r * cell, cell - 1, cell - 1);
       ctx.fillStyle = Math.abs(v) > 0.2 ? "#fff" : PALETTE.ink;
-      ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.font = kSide < 84
+        ? "600 7.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+        : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(v.toFixed(2), kx + c * cell + cell * 0.5, ky + r * cell + cell * 0.5);
@@ -218,7 +250,7 @@ function drawCconvKernelPanel(
       const py = ky + (1 - (v + 1) * 0.5) * kSide;
       ctx.fillStyle = PALETTE.ink;
       ctx.beginPath();
-      ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+      ctx.arc(px, py, kSide < 84 ? 2.4 : 3.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 1;
@@ -226,12 +258,14 @@ function drawCconvKernelPanel(
     }
   }
 
-  // Cubic radial window graph a(r) = (1 - r²/R²)³ at bottom
-  const gx = inner.x + 28;
-  const gw = Math.max(80, inner.w - 44);
-  const gh = Math.max(36, Math.min(54, inner.h - kSide - 42));
-  const gy = ky + kSide + 20;
-  if (gh >= 30) {
+  // Cubic radial window graph a(r) = (1 - r²/R²)³
+  const gx = sideBySide ? kx + kSide + 14 : inner.x + 22;
+  const gw = sideBySide ? Math.max(50, inner.x + inner.w - gx - 6) : Math.max(80, inner.w - 40);
+  const gh = sideBySide
+    ? Math.max(28, kSide - 18)
+    : Math.max(28, Math.min(54, inner.h - kSide - 34));
+  const gy = sideBySide ? ky + 4 : ky + kSide + 12;
+  if (gh >= 24 && gw >= 40) {
     ctx.strokeStyle = "#cbd5e1";
     ctx.strokeRect(gx, gy, gw, gh);
     ctx.strokeStyle = PALETTE.blue;
@@ -247,9 +281,16 @@ function drawCconvKernelPanel(
     }
     ctx.stroke();
     ctx.fillStyle = PALETTE.sub;
-    ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = sideBySide
+      ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace"
+      : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "center";
-    ctx.fillText(`a(r) = (1 − r²/R²)³   (R = ${radius.toFixed(2)})`, gx + gw * 0.5, gy + gh + 12);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(
+      sideBySide ? `a(r)=(1−r²/R²)³ R=${radius.toFixed(2)}` : `a(r) = (1 − r²/R²)³   (R = ${radius.toFixed(2)})`,
+      gx + gw * 0.5,
+      gy + gh + 12
+    );
   }
 }
 
@@ -271,9 +312,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "intro-1-particles",
       kicker: "Meshless Fluids",
-      title: "Why Splashing Liquids Break Rigid Grids",
-      body: "Pouring honey or slamming a wave against a wall tears free surfaces into droplets that fixed grids blur away unless resolution grows huge. **Lagrangian particle methods** move directly *with* the fluid: each colored circle on screen is a water packet carrying position, velocity, and local density `ρ`, surrounded by dark gray **solid boundary wall particles** holding it inside the tank.",
-      callout: "Colors measure local compression: blue marks loose droplets, red marks tightly squished packets.",
+      title: "Why Splashing Liquids Break Fixed Eulerian Grids",
+      body: "Labs 1.1 through 1.9 used **Eulerian** fixed grids watching fluid flow past stationary cells. When pouring honey or releasing a **dam break** (a raised water column collapsing against a wall), droplets scatter everywhere and blur on fixed cells. **Lagrangian particle methods** ride directly *with* the water: each colored dot is a fluid packet carrying velocity and density `ρ` (relative to target **rest density `ρ₀`**), bounded by stationary dark gray **wall boundary particles**.",
+      callout: "Colors measure local compression: blue marks loose droplets, red marks squished fluid packets.",
       presetPatch: { solver: "compressible", convMode: "unconstrained", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
       hudIndices: [0, 1],
@@ -283,9 +324,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "intro-2-dfsph",
       kicker: "Incompressible Particles",
-      title: "DFSPH Stops Springy Clumping & Density Drift",
-      body: "A simple compressible spring pushes particles apart *after* they already overlap, letting the column bob and compress like gelatin (an **artificial solver compressibility artifact**). **Divergence-Free Smoothed Particle Hydrodynamics (`DFSPH`)** enforces both constant rest density and zero velocity divergence iteratively before moving particles, keeping real liquid volume steady.",
-      callout: "Watch the density error metric drop when switching from Compressible EOS to DFSPH.",
+      title: "Soft EOS Springs vs. DFSPH Dual Projection",
+      body: "A simple **Equation of State (`EOS`)** (such as Tait EOS) turns particle overlap into a spring pressure `p(ρ)` *after* particles already squish together, letting the column bob like gelatin (an **artificial solver compressibility artifact**). **Divergence-Free Smoothed Particle Hydrodynamics (`DFSPH`)** runs two iterative projections (constant density and divergence-free velocity), keeping **Div Proxy** (average rate neighbors rush together) and volume drift near zero.",
+      callout: "Watch Density Err and Div Proxy drop sharply when switching from Soft EOS to DFSPH.",
       presetPatch: { solver: "dfsph", convMode: "antisymmetric", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
       hudIndices: [0, 1],
@@ -295,22 +336,36 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "intro-3-cconv",
       kicker: "Point-Cloud Convolutions",
-      title: "Continuous Convolutions Map Balls to 4×4 Grids",
-      body: "Standard CNNs need rigid pixel neighbors (`left`, `right`, `up`, `down`), which do not exist in a swirling particle cloud. **Continuous Convolutions (`CConv`)** collect every neighbor inside a dashed **ball of radius `R`**, weight it by smooth cubic falloff `a(r) = (1 − r²/R²)³` (bottom curve), and warp the disk oddly onto a **`4×4` trainable grid** (right panel, black dots).",
-      callout: "Smooth falloff guarantees zero pop-in jerk as a particle slides smoothly across radius R.",
+      title: "Continuous Convolutions: Support Ball & Smooth Window",
+      body: "Standard **CNNs** require rigid pixel neighbors (`left`, `right`, `up`, `down`), which do not exist in swirling particle clouds. **Continuous Convolutions (`CConv`)** gather the `k` neighbors inside a dashed **ball of radius `R`** (`O(N·k)` cost, colored orange on screen) and weight each by the smooth cubic window `a(r) = (1 − r²/R²)³` (bottom-right curve) so particles enter and leave smoothly with zero pop-in jerk.",
+      callout: "Raising R gathers more neighbors smoothly along a(r), which vanishes gently to zero at r = R.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 1.0, restState: false },
       canvasStage: "cconv",
+      hudIndices: [0, 2],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-momentum",
+      id: "intro-4-odd-map",
+      kicker: "Ball-to-Cube Kernel",
+      title: "Odd Ball-to-Cube Map Λ & Trainable 4×4 Kernel",
+      body: "How does `CConv` run a regular filter on scattered orange neighbors? It applies an **odd sign-preserving map `Λ(−d) = −Λ(d)`** (flipping relative offset `d = x_j − x_i` flips the output sign) to warp the circular ball onto the square **`4×4` trainable kernel** on the right. Black dots mark where each orange neighbor lands for bilinear/trilinear lookup; blue cells hold negative learned weights and red/orange cells hold positive weights.",
+      callout: "With R = 0.28, watch more black neighbor dots populate the 4×4 kernel cells.",
+      presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.28, gravity: 1.0, restState: false },
+      canvasStage: "cconv",
+      hudIndices: [2, 3],
+      autoPlay: true,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-5-momentum",
       kicker: "Newton's Third Law",
-      title: "Why Resting Water Drifts Without Antisymmetry",
-      body: "Real resting water never accelerates sideways on its own because every internal push obeys **Newton's 3rd law (`F_ij = −F_ji`)**. An **unconstrained** learned `CConv` kernel has asymmetric opposite cells (`G(−d) ≠ −G(d)`), creating a phantom red net force arrow (`||ΣF|| > 0`, a **neural-symmetry artifact**). **Antisymmetric `CConv`** enforces `G[3−r][3−c] = −G[r][c]` with constant pair normalization so `ΣF = 0` to machine precision.",
-      callout: "Guaranteeing symmetry inside the architecture removes phantom sideways drift permanently.",
+      title: "Pair Normalization a_N(i) & Antisymmetric Kernels",
+      body: "An isolated zero-G puddle must exert zero net force on itself (`F_ij = −F_ji`). Unconstrained kernels violate `G(−d) = −G(d)`, AND dividing by each particle's local neighbor sum **`a_N(i) = Σ_j a(r_ij)`** breaks symmetry whenever crowding differs (`a_N(i) ≠ a_N(j)`), spawning the red phantom drift arrow `||ΣF|| > 0` (a **neural artifact**). **Antisymmetric `CConv`** locks opposite `4×4` indices (`G[3−r][3−c] = −G[r][c]`) with odd `Λ` and constant pair scaling so `ΣF = 0`.",
+      callout: "Even a symmetric kernel drifts if unequal crowding a_N(i) ≠ a_N(j) breaks pair cancellation.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 0.0, restState: true },
       canvasStage: "cconv",
+      hudIndices: [2, 3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     }
@@ -369,10 +424,11 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "step-1-dfsph",
       title: "Switch Soft EOS to Divergence-Free SPH (DFSPH)",
-      body: "On screen, the fluid column slumps under gravity and strikes the right wall. With **Soft EOS**, particles squish noticeably together (orange/red compression artifact) before weak spring pressure bounces them back. Switch **Particle Pressure Solver** to **DFSPH** to enforce tighter density and divergence control.",
-      tryPrompt: "Switch Particle Pressure Solver to DFSPH and compare Density Error in the HUD.",
+      body: "On screen, the dam-break water column slumps under gravity and strikes the right wall. With **Soft EOS**, particles squish noticeably together (orange/red compression artifact) before weak spring pressure bounces them back. Switch **Particle Pressure Solver** to **DFSPH** to tighten both Density Err and Div Proxy.",
+      tryPrompt: "Switch Particle Pressure Solver to DFSPH and compare Density Error and Div Proxy in the HUD.",
       presetPatch: { solver: "compressible", convMode: "unconstrained", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
+      focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: true,
       visibleControls: ["solver", "gravity"],
@@ -387,7 +443,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       formalization: {
         label: "SPH Density Estimate",
         formula: "\\rho_i = \\sum_{j} m_j\\, W(\\|x_i - x_j\\|, R) + \\sum_{b \\in \\text{wall}} m_b\\, W(\\|x_i - x_b\\|, R)",
-        note: "Boundary particles prevent density deficits near solid walls.",
+        note: "Here W(||x_i − x_j||, R) is the smoothing kernel, m_j is fluid particle mass, and m_b is stationary wall particle mass preventing density deficits near walls.",
         citations: ["bender2015dfsph"]
       }
     },
@@ -397,15 +453,20 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       bridgePages: [
         {
           id: "bridge-110-cconv",
+          kicker: "Concept Bridge",
           title: "From Physics Particles to Continuous Convolutions",
-          body: "Step 1 showed real SPH forces. Now look at the right panel: a **Continuous Convolution (`CConv`)** learns fluid updates directly on irregular clouds. Dragging the dashed ball circle on the left maps every orange neighbor inside `R` through the odd disk-to-square warp `Λ` onto black dots inside the `4×4` kernel grid.",
-          callout: "Notice how a(r) drops smoothly to zero at radius R so particles leave the neighborhood without jumping."
+          body: "Step 1 simulated real SPH pressure forces. Now look at the right panel: a **Continuous Convolution (`CConv`)** learns fluid updates directly on irregular particle clouds (`O(N·k)` for `k` neighbors). Dragging the dashed ball on the left maps every orange neighbor inside `R` through the **odd sign-preserving map `Λ(−d) = −Λ(d)`** onto **black dots** inside the **`4×4` kernel grid** (blue = negative weights, red/orange = positive weights).",
+          callout: "Notice how a(r) drops smoothly to zero at radius R so particles leave the neighborhood without jumping.",
+          presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 1.0, restState: false },
+          canvasStage: "cconv",
+          hudIndices: [2, 3]
         }
       ],
-      body: "Drag the **Search Radius `R` slider up to `>= 0.26`** (or drag the probe dot deeper into the droplet cluster) so more orange neighbors appear inside the dashed ball and map as black dots onto the `4×4` kernel on the right.",
-      tryPrompt: "Increase Search Radius R >= 0.26 so the kernel integrates a fuller local neighborhood.",
+      body: "Raise **Search Radius `R >= 0.26`** so more orange neighbors fall inside the dashed ball and remap as black dots onto the `4×4` kernel on the right; also drag **Probe R** across the droplet cluster to inspect live bilinear neighbor weights.",
+      tryPrompt: "Raise Search Radius R >= 0.26 (and optionally drag Probe R) so the kernel integrates a fuller local neighborhood.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.14, gravity: 1.0, restState: false },
       canvasStage: "cconv",
+      focusHandles: ["ball-probe"],
       autoPlay: true,
       visibleControls: ["radius"],
       goal: {
@@ -426,7 +487,19 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "step-3-phantom-drift",
       title: "Expose Artificial Phantom Drift in Zero-G",
-      body: "Set **Zero-G Resting Audit** on (`Resting`): with gravity turned off, an isolated liquid puddle should exert **zero net force** on itself (`ΣF = 0`). Look at the red arrow floating above the tank! Because the unconstrained `4×4` kernel violates `G(−d) = −G(d)` and divides by each particle's asymmetric neighbor sum `a_N`, it generates a **non-zero phantom sideways force** out of thin air.",
+      bridgePages: [
+        {
+          id: "bridge-110-momentum-audit",
+          kicker: "Concept Bridge",
+          title: "The Zero-G Resting Puddle Test & Pair Normalization a_N(i)",
+          body: "Next we put `CConv` through a strict physics audit: turning **gravity off (`Zero-G`)** leaves an isolated fluid puddle suspended in mid-tank. By Newton's 3rd law (`F_ij = −F_ji`), an isolated puddle can never accelerate itself. Yet even if weights match, dividing particle `i` by its own local neighbor sum **`a_N(i) = Σ_j a(r_ij)`** breaks cancellation whenever particle `i` and `j` have different neighbor crowding (`a_N(i) ≠ a_N(j)`).",
+          callout: "Toggle Zero-G Resting Audit ON in the next step to reveal the phantom red net force arrow ||ΣF|| > 0.",
+          presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 0.0, restState: false },
+          canvasStage: "cconv",
+          hudIndices: [2, 3]
+        }
+      ],
+      body: "Set **Zero-G Resting Audit** on (`Resting`): with gravity turned off, the isolated puddle suspended in mid-tank should exert **zero net force** (`ΣF = 0`). Look at the red arrow and `Drift ||ΣF||` pill below the tank! Because the unconstrained `4×4` kernel violates `G(−d) = −G(d)` and divides by asymmetric neighbor sum `a_N(i)`, it generates a **phantom sideways force** out of thin air.",
       tryPrompt: "Toggle Zero-G Resting Audit to Resting with Unconstrained CConv active to verify ||ΣF|| > 0.05.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 0.0, restState: false },
       canvasStage: "cconv",
@@ -637,41 +710,45 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
   },
   getHandles(safe, state): DragHandle[] {
     const stage = String(state.canvasStage ?? "cconv");
-    const panels = computeResponsiveTwoPanels(safe, true, stage === "cconv", { pad: 14, gap: 12, leftFrac: 0.56 });
-    const inner = { x: panels.left.x + 12, y: panels.left.y + 36, w: panels.left.w - 24, h: panels.left.h - 48 };
-    const side = Math.max(100, Math.min(inner.w - 32, inner.h - 32));
-    const x0 = inner.x + (inner.w - side) * 0.5;
-    const y0 = inner.y + (inner.h - side) * 0.5;
+    if (stage === "tank") return [];
+    const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 12, gap: 10, leftFrac: 0.56 });
+    const { side, x0, y0 } = tankSquareGeom(panels.left, true);
     return [{ id: "ball-probe", x: x0 + state.sim.probeX * side, y: y0 + (1 - state.sim.probeY) * side, radius: 11, label: "Probe R" }];
   },
   onDrag(handleId, ctx: PointerCtx, sim: Lab110Sim) {
     if (handleId === "ball-probe") {
-      const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.56 });
-      const inner = { x: panels.left.x + 12, y: panels.left.y + 36, w: panels.left.w - 24, h: panels.left.h - 48 };
-      const side = Math.max(100, Math.min(inner.w - 32, inner.h - 32));
-      const x0 = inner.x + (inner.w - side) * 0.5;
-      const y0 = inner.y + (inner.h - side) * 0.5;
+      const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 12, gap: 10, leftFrac: 0.56 });
+      const { side, x0, y0 } = tankSquareGeom(panels.left, true);
       sim.probeX = clamp((ctx.x - x0) / side, 0.08, 0.92);
       sim.probeY = clamp(1 - (ctx.y - y0) / side, 0.08, 0.85);
     }
   },
   draw(ctx, safe, state: LabRenderState<Lab110Sim>) {
     refreshCconv(state.sim, state.params);
-    const stage = String(state.canvasStage ?? (state.mode === "sandbox" ? "cconv" : "cconv"));
+    const stage = String(state.canvasStage ?? "cconv");
     const showRight = stage === "cconv";
-    const panels = computeResponsiveTwoPanels(safe, true, showRight, { pad: 14, gap: 12, leftFrac: 0.56 });
+    const panels = computeResponsiveTwoPanels(safe, true, showRight, { pad: 12, gap: 10, leftFrac: 0.56 });
     drawTankPanel(ctx, toSafeRect(panels.left, safe), state.sim, state.params, showRight);
     if (showRight) {
       drawCconvKernelPanel(ctx, toSafeRect(panels.right, safe), state.sim, state.params);
     }
-    for (const h of this.getHandles?.(safe, state) ?? []) {
+    const handles = this.getHandles?.(safe, state) ?? [];
+    for (const h of handles) {
       drawDragHandle(ctx, h, {
         active: state.activeHandle === h.id,
         hovered: state.hoveredHandle === h.id,
-        accent: isHandleFocused(state, h.id) ? PALETTE.orange : PALETTE.blue
+        accent: isHandleFocused(state, h.id) ? PALETTE.orange : PALETTE.blue,
+        bounds: tankInnerRect(panels.left)
       });
     }
-    drawBadge(ctx, "Drag Probe R over droplets", panels.left.x + panels.left.w * 0.5, panels.left.y + panels.left.h - 20, PALETTE.blue);
+    if (showRight) {
+      const innerLeft = tankInnerRect(panels.left);
+      if (innerLeft.h >= 135) {
+        drawBadge(ctx, "Drag Probe R over droplets", innerLeft.x + innerLeft.w * 0.5, innerLeft.y + 8, PALETTE.blue, {
+          bounds: innerLeft
+        });
+      }
+    }
   },
   Inspector: Lab110Inspector
 };

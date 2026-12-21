@@ -11,6 +11,7 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawDashedLeader,
   drawDragHandle,
@@ -136,10 +137,25 @@ function regimeLabel(regime: Quasi1DNozzleResult["regime"]): { text: string; col
   }
 }
 
-function splitPanels(outer: SafeRect) {
-  const topH = Math.floor((outer.h - 12) * 0.48);
-  const botY = outer.y + topH + 12;
-  const botH = outer.h - topH - 12;
+function splitPanels(
+  outer: SafeRect,
+  showBottom = true,
+  isTripleStacked = false
+): {
+  topBox: { x: number; y: number; w: number; h: number };
+  botBox: { x: number; y: number; w: number; h: number } | null;
+} {
+  if (!showBottom) {
+    return {
+      topBox: { x: outer.x, y: outer.y, w: outer.w, h: outer.h },
+      botBox: null
+    };
+  }
+  const gap = outer.w < 460 ? 8 : 12;
+  const topFrac = isTripleStacked ? 0.36 : 0.48;
+  const topH = Math.max(92, Math.floor((outer.h - gap) * topFrac));
+  const botY = outer.y + topH + gap;
+  const botH = Math.max(84, outer.h - topH - gap);
   return {
     topBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
     botBox: { x: outer.x, y: botY, w: outer.w, h: botH }
@@ -147,11 +163,14 @@ function splitPanels(outer: SafeRect) {
 }
 
 function innerFromPanel(box: { x: number; y: number; w: number; h: number }, fullW: number, fullH: number): SafeRect {
-  const pad = 12;
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
   const ix = box.x + pad;
-  const iy = box.y + 36;
+  const iy = box.y + headerH;
   const iw = Math.max(40, box.w - pad * 2);
-  const ih = Math.max(40, box.h - 36 - pad);
+  const ih = Math.max(36, box.h - headerH - pad);
   return { x: ix, y: iy, w: iw, h: ih, cx: ix + iw * 0.5, cy: iy + ih * 0.5, fullW, fullH };
 }
 
@@ -199,11 +218,11 @@ const Lab15Inspector: React.FC<LabInspectorProps<TurbomachineryChokingSim>> = ({
 
   const kpiCells: [string, string][] = [
     ["Q (ṁ)", `${kpis.Q.toFixed(3)} kg/s`],
-    ["power", `${kpis.power.toFixed(1)} kW`],
+    ["Power", `${kpis.power.toFixed(1)} kW`],
     ["Pr (p₀₁/pₑ)", `${kpis.Pr.toFixed(2)}`],
     ["Tr (T₀₁/Tₑ)", `${kpis.Tr.toFixed(2)}`],
-    ["eth_is", `${(kpis.eth_is * 100).toFixed(1)}%`],
-    ["angle_out", `${kpis.angle_out.toFixed(1)}°`]
+    ["η_is", `${(kpis.eth_is * 100).toFixed(1)}%`],
+    ["α₂ (out)", `${kpis.angle_out.toFixed(1)}°`]
   ];
 
   return React.createElement(
@@ -360,12 +379,12 @@ function drawChokedPlateauPanel(
   ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
   ctx.clip();
 
-  const padL = 48;
-  const padR = 20;
-  const padT = 16;
-  const padB = 24;
-  const pw = botInner.w - padL - padR;
-  const ph = botInner.h - padT - padB;
+  const padL = 44;
+  const padR = 16;
+  const padT = 24;
+  const padB = 22;
+  const pw = Math.max(40, botInner.w - padL - padR);
+  const ph = Math.max(24, botInner.h - padT - padB);
   const xOfPb = (r: number) => botInner.x + padL + ((1.0 - clamp(r, 0.05, 1.0)) / 0.95) * pw;
   const yOfMdot = (m: number) =>
     botInner.y + padT + ph - (m / Math.max(1e-4, nozzle.mDotChoked * 1.12)) * ph;
@@ -411,18 +430,38 @@ function drawChokedPlateauPanel(
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  drawPillLabel(ctx, `Choked Plateau ṁ_max = ${nozzle.mDotChoked.toFixed(3)} kg/s`, critX + 12, botInner.y + padT + 14, {
-    align: "left",
-    color: PALETTE.orange,
-    border: PALETTE.orange
-  });
+  // Positioned cleanly in top margin above plot & critX line
+  drawPillLabel(
+    ctx,
+    `Choked Plateau ṁ_max = ${nozzle.mDotChoked.toFixed(3)} kg/s`,
+    botInner.x + botInner.w - 6,
+    botInner.y + 10,
+    {
+      align: "right",
+      color: PALETTE.orange,
+      border: PALETTE.orange,
+      font: "600 9.5px ui-monospace, monospace",
+      padX: 6,
+      padY: 2,
+      bounds: { x: botInner.x + 2, y: botInner.y + 2, w: Math.max(40, botInner.w - 4), h: Math.max(20, botInner.h - 4) }
+    }
+  );
 
-  ctx.font = "500 10px ui-monospace, monospace";
+  // Y-axis ticks for ṁ
+  ctx.font = "500 9px ui-monospace, monospace";
   ctx.fillStyle = PALETTE.sub;
+  ctx.textAlign = "right";
+  ctx.fillText("0", botInner.x + padL - 6, botInner.y + padT + ph + 3);
+  ctx.fillText(`${nozzle.mDotChoked.toFixed(2)}`, botInner.x + padL - 6, yOfMdot(nozzle.mDotChoked) + 3);
+
+  ctx.font = "500 9.5px ui-monospace, monospace";
   ctx.textAlign = "center";
   for (const r of [0.95, 0.7, 0.45, 0.2, 0.05]) {
-    ctx.fillText(r.toFixed(2), xOfPb(r), botInner.y + botInner.h - 6);
+    ctx.fillText(r.toFixed(2), xOfPb(r), botInner.y + botInner.h - 5);
   }
+  ctx.textAlign = "left";
+  ctx.fillStyle = PALETTE.mute;
+  ctx.fillText("pb/p₀₁ ↓", botInner.x + 4, botInner.y + botInner.h - 5);
   ctx.restore();
 }
 
@@ -442,50 +481,76 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-nozzle",
+      id: "intro-1-jet-flow",
       kicker: "Turbomachinery Physics",
-      title: "Converging-Diverging Nozzles and Choking",
-      body: "On screen, the top view cuts through a converging-diverging jet nozzle (blue = subsonic, orange = supersonic gas) while the chart plots mass flow `ṁ` (kg/s) against exit back-pressure ratio `pb/p₀₁`. Engines feed hot pressurized gas (stagnation pressure `p₀₁` and total temperature `T₀₁`, measured if brought gently to rest) through the narrowest waist (throat `A*`) toward outlet `Ae`. Lowering `pb/p₀₁` raises flow only until the throat hits Mach 1 (choked): past that limit, pressure drops cannot travel upstream, locking flow onto the flat orange plateau `ṁ_max`.",
-      callout: "Blue shading shows subsonic flow; once the throat hits Ma = 1, mass flow locks onto the flat plateau.",
+      title: "How Nozzles Squeeze Flow and Why Shocks Waste Fuel",
+      body: "Inside a jet engine or rocket nozzle, pressurized hot gas (reservoir **stagnation pressure `p₀₁`** and **total temperature `T₀₁`**, the values reached if gas slows gently to rest) rushes through a narrow waist (**throat `A*`**) toward wider exit **`Ae`**. Engineers must answer two physical questions: what maximum mass flow `ṁ` can squeeze through that fixed throat, and how standing shock waves waste pressure before the gas hits spinning rotor blades. On screen right now is a clean cut through the nozzle duct (blue = subsonic flow).",
+      callout: "Gas accelerates toward the dashed narrow throat A* and then expands into the widening exit cone Ae.",
       presetPatch: { mode: "nozzle", pbRatio: 0.97, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
+      visibleLayers: ["nozzle"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.48, ny: 0.48 }
+    },
+    {
+      id: "intro-2-choked-plateau",
+      kicker: "Sonic Choking",
+      title: "Why Lowering Back-Pressure Hits a Choked Plateau",
+      body: "Below the nozzle, the curve plots mass flow `ṁ` (kg/s) against outside **back-pressure ratio `pb/p₀₁`** (note the **reversed horizontal axis**: `pb/p₀₁` drops rightward from `1.0` to `0.05` as suction increases!). Lowering `pb/p₀₁` pulls more gas only until the throat hits `Ma = 1` at critical pressure **`pb₁`** (vertical orange dashed line). Past `pb₁`, pressure drops cannot swim upstream against sonic gas, locking flow flat on the orange **choked plateau `ṁ_max`**.",
+      callout: "Watch the reversed axis (1.0 → 0.05 rightward): past pb₁, lowering back-pressure adds zero extra mass flow.",
+      presetPatch: { mode: "nozzle", pbRatio: 0.72, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "plateau"],
       focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: true,
-      camera: { scale: 1.12, nx: 0.48, ny: 0.34 }
+      camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-2-axial",
+      id: "intro-3-axial-regimes",
       kicker: "Shock Placement",
-      title: "Reading Axial Mach Jumps and Standing Shocks",
-      body: "After choking, gas expands supersonically (orange shading, Ma > 1) past the throat. If exit back-pressure pb/p₀₁ sits too high for smooth supersonic exit, a standing normal shock forms inside the widening diverger. On the bottom-left plot, the orange Mach curve Ma(x) drops abruptly across the dashed sonic line (Ma = 1) while green static pressure ratio p/p₀₁ leaps up. At very low pb, flow leaves supersonically with external over- or under-expanded oblique waves.",
-      callout: "Notice orange Ma(x) plunges from supersonic Ma₁ to subsonic Ma₂ at the exact glowing shock bar x/L.",
+      title: "Axial Mach Jumps, Shocks, and Nozzle Exit Regimes",
+      body: "High `pb` keeps flow subsonic (**Subsonic Venturi**). Once choked, orange supersonic gas (`Ma > 1`) expands past the throat. If `pb` stays above the smooth exit pressure `p_e`, a standing **normal shock** forms inside the duct so subsonic recovery matches `p_e = pb`; the bottom chart shows orange **`Ma(x)`** (`0..2.8`) plunge across `Ma = 1` while green **`p/p₀₁`** (`0..1.0`) jumps up. Lower `pb` gives external **Over-Expanded** oblique shocks, exact **Design Isentropic** (`p_e = pb`), or flaring **Under-Expanded** fans.",
+      callout: "Orange Ma(x) plunges from supersonic Ma₁ to subsonic Ma₂ right at the glowing normal shock bar x/L.",
       presetPatch: { mode: "nozzle", pbRatio: 0.64, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "axial"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0, 2],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-mollier",
+      id: "intro-4-mollier",
       kicker: "Second Law",
-      title: "Entropy Loss on the Mollier (h, s) Diagram",
-      body: "An insulated nozzle conserves total energy (`h₀ = c_p T₀`), yet real shocks destroy usable pressure. On the bottom-right **Mollier diagram**, **static enthalpy `h = c_p T`** (internal heat energy per kg; it drops as heat turns into speed!) plots vertically against **specific entropy `s`** (lost pressure-work potential). Ideal shock-free expansion drops straight down (`Δs = 0`); a **real normal shock** drops `p₀₂ < p₀₁` and kicks purple rightward by `Δs = −R ln(p₀₂ / p₀₁) > 0`.",
-      callout: "A straight vertical drop means zero wasted energy; rightward shifts measure irreversible shock loss Δs.",
+      title: "Measuring Shock Waste on the Mollier (h, s) Diagram",
+      body: "An **adiabatic** (insulated, zero heat added) nozzle keeps total enthalpy `h₀ = c_p T₀` constant, with specific heat `c_p ≈ 1005 J/(kg·K)` and gas constant `R ≈ 287 J/(kg·K)`. On the bottom-right **Mollier diagram**, static **enthalpy `h = c_p T`** (internal heat energy dropping into speed) plots vertically against **entropy `s`** (`J/(kg·K)`, wasted pressure work), with the **purple dot** tracking axial **Probe `x/L`**. Smooth **isentropic** (reversible) flow drops straight down (`Δs = 0`); a real shock kicks right by `Δs = −R ln(p₀₂/p₀₁) > 0`.",
+      callout: "Follow the purple dot along Probe x/L: vertical drop is ideal isentropic expansion; rightward shift is shock waste Δs.",
       presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "axial", "mollier"],
       focusHandles: [],
-      hudIndices: [3],
+      hudIndices: [2, 3],
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-euler",
+      id: "intro-5-euler-triangles",
       kicker: "Turbine Stage",
-      title: "VKI-LS59 Velocity Triangles and 6 Engineering KPIs",
-      body: "Just as falling rain looks slanted from a moving train, fast gas leaving stationary **stator** vanes (`V`) meets **rotor** blades spinning sideways at `U` from relative velocity `W = V − U` (**velocity triangle `V = W + U`**). By Euler's equation, shaft power equals `ṁ U (V_θ1 − V_θ2)`. On this **VKI-LS59** benchmark, engineers track 6 KPIs: mass flow `Q`, power, pressure/temp ratios `Pr`/`Tr`, **isentropic efficiency `η_is`** (real ÷ ideal frictionless power), and exit angle `α₂`.",
-      callout: "Changing rotor speed U reshapes both inlet and outlet triangles, coupling torque, power, and efficiency.",
+      title: "Euler Velocity Triangles: Stator to Spinning Rotor",
+      body: "Just as falling rain looks slanted from a moving train, gas exiting stationary **stator** vanes (station `1`, angle `α₁`) with absolute velocity **`V`** meets **rotor** blades spinning sideways at **`U`** (`U` arrow right) with relative velocity **`W = V − U`** (**velocity triangle `V = W + U`**), then leaves at station `2` (`α₂`). Reference arrows show downward axial flow **`V_x`** (through the row) and sideways tangential swirl **`V_θ`** (around the wheel).",
+      callout: "Riding on the spinning rotor turns absolute gas vector V into blade-relative vector W via V = W + U.",
+      presetPatch: { mode: "euler", pbRatio: 0.52, exitAreaRatio: 1.9, t01K: 950, bladeSpeedU: 280 },
+      visibleLayers: ["euler"],
+      focusHandles: [],
+      hudIndices: [1, 4],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.42 }
+    },
+    {
+      id: "intro-6-vki-kpis",
+      kicker: "Stage Performance",
+      title: "Euler Shaft Power and the 6 VKI-LS59 KPIs",
+      body: "By Euler's turbomachinery equation, shaft power comes directly from turning tangential swirl across the rotor: `Power = ṁ U (V_θ1 − V_θ2)`. Comparing real work `(h₀₁ − h₀₂)` to ideal constant-entropy drop `(h₀₁ − h₀₂,is)` gives **isentropic efficiency `η_is`**. On this **VKI-LS59** turbine cascade, engineers audit all **6 KPIs** together: mass flow `Q`, `Power`, pressure/temperature ratios `Pr`/`Tr`, efficiency `η_is`, and exit angle `α₂`.",
+      callout: "Changing rotor speed U or back-pressure reshapes the triangles and shifts all six VKI-LS59 KPIs simultaneously.",
       presetPatch: { mode: "euler", pbRatio: 0.52, exitAreaRatio: 1.9, t01K: 950, bladeSpeedU: 280 },
       visibleLayers: ["euler", "plateau"],
       focusHandles: [],
@@ -581,9 +646,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "area-mach-choking",
       title: "Why Lowering Pressure Stops Increasing Flow",
       body:
-        "In our intro, we defined stagnation inlet conditions (p₀₁, T₀₁), throat area A*, and exit back-pressure ratio pb/p₀₁. Lowering pb/p₀₁ pulls more gas through the dashed throat only until throat speed reaches Mach 1 (choked). Once the throat hits sound speed, further downstream pressure drops cannot travel upstream, locking mass flow ṁ onto the flat orange plateau ṁ_max. Drag the Back-Pressure handle down to ≤ 0.72 to observe choking lock in.",
+        "In our intro, we defined stagnation conditions `(p₀₁, T₀₁)`, throat area `A*`, gas heat-capacity ratio `γ = 1.4` (for air), and exit back-pressure `pb/p₀₁`. Watch the reversed x-axis (`1.0 → 0.05` rightward) and vertical dashed `pb₁` line: lowering `pb/p₀₁` raises `ṁ` only until the throat hits `Ma = 1`. Past `pb₁`, pressure drops cannot travel upstream, locking mass flow onto `ṁ_max`. Drag **Back-Pressure** on the right nozzle track down to `≤ 0.72`.",
       tryPrompt:
-        "Drag the **Back-Pressure Handle** (or slider) down to `≤ 0.72` and watch the promoted curve lock onto the choked plateau.",
+        "Drag the **Back-Pressure Handle** (or slider) down to `≤ 0.72` and watch the dot lock onto the flat choked plateau.",
       presetPatch: { mode: "nozzle", pbRatio: 0.97, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["pbRatio"],
       visibleLayers: ["nozzle", "plateau"],
@@ -620,10 +685,25 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     {
       id: "normal-shock-location",
       title: "Marching the Normal Shock Downstream",
+      bridgePages: [
+        {
+          id: "bridge-plateau-to-axial",
+          kicker: "Concept Bridge",
+          title: "Switching From Mass-Flow Plateau to Axial Ma(x) & p/p₀₁",
+          body: "Step 1 proved mass flow locks flat once `pb/p₀₁` drops past `pb₁`. To see what happens inside the widening diverger next, the bottom chart swaps the plateau curve for **Axial Mach `Ma(x)`** (orange curve, left axis `0..2.8`) and **pressure ratio `p/p₀₁`** (green curve, right axis `0..1.0`) from inlet to exit. Adjusting `Ae/A*` widens the exit so supersonic gas speeds up further before snapping through a stronger shock (`pb₂` marks when the shock reaches the exit lip).",
+          callout: "Drag the right-side vertical pb track downward (or widen Ae/A*) to sweep the glowing shock bar downstream.",
+          presetPatch: { mode: "nozzle", pbRatio: 0.74, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
+          visibleLayers: ["nozzle", "axial"],
+          focusHandles: [],
+          hudIndices: [0, 2, 1],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 1 locked mass flow at the sonic throat. Inside the widening diverging section, supersonic gas accelerates past Mach 1 (orange shading). When exit back-pressure pb/p₀₁ is too high for smooth supersonic exit, a standing normal shock forms inside the duct so post-shock subsonic diffusion reaches p_e = p_b. Below, orange Ma(x) plunges across the dashed sonic line while green p/p₀₁ jumps upward. Lower pb/p₀₁ to march the shock past x/L ≥ 0.85 or out the exit.",
+        "Step 1 locked mass flow at the sonic throat. Inside the widening diverger, supersonic gas speeds past `Ma = 1` (orange shading). When `pb/p₀₁` stays above `pb₂`, a standing normal shock jumps `Ma(x)` (orange) down across `Ma = 1` and `p/p₀₁` (green) up so exit pressure reaches `p_e = pb`. Lower `pb/p₀₁` on the right vertical track to `≤ 0.52` (or adjust `Ae/A*`) to march the shock past `x/L ≥ 0.85` or out the exit.",
       tryPrompt:
-        "Lower `pb/p₀₁` to `≤ 0.45` (or adjust `Ae/A*`) to march the orange normal shock past `x/L ≥ 0.85` and out the exit.",
+        "Lower `pb/p₀₁` to `≤ 0.52` (or adjust `Ae/A*`) to march the orange normal shock past `x/L ≥ 0.85` or out the exit.",
       presetPatch: { mode: "nozzle", pbRatio: 0.74, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["pbRatio", "exitAreaRatio"],
       visibleLayers: ["nozzle", "axial"],
@@ -633,7 +713,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Push `pb/p₀₁` low enough (`≤ 0.52`) to march the shock past `x/L ≥ 0.85` or out of the nozzle.",
+        prompt: "Lower `pb/p₀₁` to `≤ 0.52` (or adjust `Ae/A*`) to march the shock past `x/L ≥ 0.85` or out of the nozzle.",
         check: (sim, params) => {
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
           return (nozzle.xShock !== null && nozzle.xShock >= 0.85) || (nozzle.choked && nozzle.xShock === null);
@@ -677,9 +757,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         }
       ],
       body:
-        "Start at pb/p₀₁ = 0.60 where a standing shock drives Δs > 100 J/(kg·K) rightward on the purple Mollier curve. Lower Back-Pressure Ratio below 0.46 to sweep the shock cleanly out the exit and watch Δs collapse down to 0.0 J/(kg·K) as expansion becomes vertical and reversible.",
+        "Start at `pb/p₀₁ = 0.60` where a standing shock drives `Δs > 100 J/(kg·K)` rightward on the purple Mollier curve. Drag the purple **Probe `x/L`** across the shock bar to watch the purple dot drop vertically then jump right, then lower **Back-Pressure Ratio** below `0.46` to sweep the shock out the exit (`Δs = 0.0`).",
       tryPrompt:
-        "Lower `pb/p₀₁` below `0.46` to clear the shock and watch `Δs` collapse from `> 100` to `0.0 J/kgK` on the Mollier plot.",
+        "Drag **Probe `x/L`** across the shock bar, then lower `pb/p₀₁` below `0.46` to collapse `Δs` to `0.0 J/kgK` on the Mollier plot.",
       presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["pbRatio", "t01K"],
       visibleLayers: ["nozzle", "axial", "mollier"],
@@ -774,7 +854,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         formula:
           "\\mathbf{V} = \\mathbf{W} + \\mathbf{U}, \\qquad \\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2}), \\qquad \\eta_{is} = \\frac{h_{01} - h_{02}}{h_{01} - h_{02,is}}",
         note:
-          "Neural surrogates like `GeoTransolver` on VKI-LS59 blades are audited on 6 integrated KPIs: `Q`, `power`, `Pr`, `Tr`, `eth_is`, and `angle_out` [@dixon2014turbo; @geotransolver2025].",
+          "VKI-LS59 turbine cascades are audited on 6 integrated KPIs: `Q`, `power`, `Pr`, `Tr`, `η_is` (field `eth_is`), and `α₂` (`angle_out`) [@dixon2014turbo; @geotransolver2025].",
         citations: ["dixon2014turbo", "geotransolver2025"]
       }
     }
@@ -858,13 +938,13 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     },
     {
       id: "lab15-q5-euler-work",
-      title: "Why Six KPIs Matter Beyond Field RMSE",
+      title: "Why Six KPIs Matter Beyond Local Field Accuracy",
       question:
-        "According to Euler's turbomachinery equation Power = ṁ U (V_θ1 − V_θ2), why can a turbine stage model with low local pressure RMSE still mispredict shaft power badly?",
+        "According to Euler's turbomachinery equation Power = ṁ U (V_θ1 − V_θ2), why can a turbine-blade simulation with small local surface pressure error still mispredict shaft power badly?",
       options: [
         "Because shaft power depends only on inlet temperature T₀₁ and ignores flow speed",
         "Because tiny errors in exit flow angle α₂ or mass flow Q shift tangential whirl turning (V_θ1 − V_θ2) and integrated power directly",
-        "Because pressure RMSE always equals zero inside choked nozzles",
+        "Because surface pressure error always equals zero inside choked nozzles",
         "Because Euler's equation only applies to stationary wind-tunnel plates"
       ],
       correctIndex: 1,
@@ -899,12 +979,12 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     },
     {
       id: "vki-ls59-surrogates",
-      title: "VKI-LS59 Turbomachinery KPIs for Neural Surrogates",
+      title: "VKI-LS59 Turbomachinery KPIs for CFD & Surrogates",
       category: "systems",
       formula:
         "\\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2}), \\qquad \\eta_{is} = \\frac{h_{01} - h_{02}}{h_{01} - h_{02,is}}",
       markdown:
-        "Evaluating neural CFD surrogates like `GeoTransolver` [@geotransolver2025] on field RMSE alone can mask catastrophic errors in integrated engineering quantities. Tracking the 6 **VKI-LS59** KPIs (`Q`, `power`, `Pr`, `Tr`, `eth_is`, `angle_out`) ensures conservation of mass, Euler work, and exit flow turning.",
+        "Evaluating CFD solvers or surrogates like `GeoTransolver` [@geotransolver2025] on local pressure error alone can mask big errors in integrated engineering quantities. Tracking all 6 **VKI-LS59** KPIs (`Q`, `power`, `Pr`, `Tr`, `η_is` stored as `eth_is`, and `α₂` stored as `angle_out`) ensures conservation of mass, Euler work, and exit turning.",
       citations: ["dixon2014turbo", "geotransolver2025"]
     }
   ],
@@ -954,28 +1034,34 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
   },
   getHandles: (safe, state) => {
     const outer = insetSafe(safe, 16);
-    const { topBox, botBox } = splitPanels(outer);
+    const mode = String(state.params.mode ?? "nozzle");
+    const showAxial = hasLayer(state, "axial");
+    const showMollier = hasLayer(state, "mollier");
+    const showPlateau = hasLayer(state, "plateau") && (mode === "euler" || !showAxial);
+    const showBottom = mode === "euler" ? showPlateau : showPlateau || showAxial;
+    const isTripleStacked = mode === "nozzle" && showAxial && showMollier && outer.w < 520;
+    const { topBox, botBox } = splitPanels(outer, showBottom, isTripleStacked);
     const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
     const { nozzle, kpis } = getThermoState(state.sim, state.params);
-    const mode = String(state.params.mode ?? "nozzle");
 
     if (mode === "euler") {
-      const botInner = innerFromPanel(botBox, outer.fullW, outer.fullH);
-      const padL = 48;
-      const padR = 20;
-      const padT = 16;
-      const padB = 24;
-      const pw = botInner.w - padL - padR;
-      const ph = botInner.h - padT - padB;
+      const botInner = botBox ? innerFromPanel(botBox, outer.fullW, outer.fullH) : topInner;
+      const padL = 44;
+      const padR = 16;
+      const padT = 24;
+      const padB = 22;
+      const pw = Math.max(40, botInner.w - padL - padR);
+      const ph = Math.max(24, botInner.h - padT - padB);
       const px = botInner.x + padL + ((1.0 - clamp(nozzle.pbRatio, 0.05, 1.0)) / 0.95) * pw;
       const py = botInner.y + padT + ph - (nozzle.mDot / Math.max(1e-4, nozzle.mDotChoked * 1.12)) * ph;
 
       const tri = kpis.inletTriangle;
-      const cx = topInner.x + topInner.w * 0.27;
-      const topY = topInner.y + 6;
-      const scale = Math.min(topInner.h * 0.48, 96) / Math.max(250, tri.Vx, Math.abs(tri.Vtheta), tri.U);
+      const cx = topInner.x + topInner.w * 0.28;
+      const topY = topInner.y + 4;
+      const maxTriH = Math.max(36, topInner.h - 46);
+      const scale = Math.min(maxTriH * 0.85, topInner.w * 0.28, 92) / Math.max(250, tri.Vx, Math.abs(tri.Vtheta), tri.U);
       const ox = cx - tri.Vtheta * scale * 0.35;
-      const oy = topY + 24;
+      const oy = topY + 20;
       const vxEndX = ox + tri.Vtheta * scale;
       const vxEndY = oy + tri.Vx * scale;
       const wEndX = vxEndX - tri.U * scale;
@@ -984,17 +1070,21 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         {
           id: "bladeU",
           x: clamp(wEndX, topInner.x + 14, topInner.x + topInner.w - 14),
-          y: clamp(vxEndY, topInner.y + 14, topInner.y + topInner.h - 22),
+          y: clamp(vxEndY, topInner.y + 14, topInner.y + topInner.h - 20),
           radius: 8,
           label: `U=${Math.round(tri.U)} m/s`
         },
-        {
-          id: "pb",
-          x: clamp(px, botInner.x + padL, botInner.x + padL + pw),
-          y: clamp(py, botInner.y + padT, botInner.y + padT + ph),
-          radius: 8,
-          label: `pb/p₀₁=${nozzle.pbRatio.toFixed(2)}`
-        }
+        ...(botBox
+          ? [
+              {
+                id: "pb",
+                x: clamp(px, botInner.x + padL, botInner.x + padL + pw),
+                y: clamp(py, botInner.y + padT, botInner.y + padT + ph),
+                radius: 8,
+                label: `pb/p₀₁=${nozzle.pbRatio.toFixed(2)}`
+              }
+            ]
+          : [])
       ];
       return state.mode === "guided"
         ? eulerHandles.filter((h) => isHandleFocused(state, h.id))
@@ -1041,15 +1131,15 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
   },
   onDrag: (handleId, ctx, sim) => {
     const outer = insetSafe(ctx.safe, 16);
-    const { topBox, botBox } = splitPanels(outer);
+    const { topBox, botBox } = splitPanels(outer, true, false);
     const mode = String(ctx.params.mode ?? "nozzle");
 
     if (mode === "euler") {
-      if (handleId === "pb") {
+      if (handleId === "pb" && botBox) {
         const botInner = innerFromPanel(botBox, outer.fullW, outer.fullH);
-        const padL = 48;
-        const padR = 20;
-        const pw = botInner.w - padL - padR;
+        const padL = 44;
+        const padR = 16;
+        const pw = Math.max(40, botInner.w - padL - padR);
         const frac = clamp((ctx.x - (botInner.x + padL)) / pw, 0, 1);
         sim.pbOverride = clamp(1.0 - frac * 0.95, 0.05, 0.96);
         return;
@@ -1058,8 +1148,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
         const { kpis } = getThermoState(sim, ctx.params);
         const tri = kpis.inletTriangle;
-        const cx = topInner.x + topInner.w * 0.27;
-        const scale = Math.min(topInner.h * 0.48, 96) / Math.max(250, tri.Vx, Math.abs(tri.Vtheta), tri.U);
+        const cx = topInner.x + topInner.w * 0.28;
+        const maxTriH = Math.max(36, topInner.h - 46);
+        const scale = Math.min(maxTriH * 0.85, topInner.w * 0.28, 92) / Math.max(250, tri.Vx, Math.abs(tri.Vtheta), tri.U);
         const ox = cx - tri.Vtheta * scale * 0.35;
         const vxEndX = ox + tri.Vtheta * scale;
         const uPx = vxEndX - ctx.x;
@@ -1090,11 +1181,17 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
   },
   draw: (ctx, safe, state) => {
     const outer = insetSafe(safe, 16);
-    const { topBox, botBox } = splitPanels(outer);
     const { nozzle, kpis } = getThermoState(state.sim, state.params);
     const reg = regimeLabel(nozzle.regime);
     const mode = String(state.params.mode ?? "nozzle");
     const t01K = clamp(Number(state.params.t01K ?? 900), 450, 1400);
+
+    const showAxial = hasLayer(state, "axial");
+    const showMollier = hasLayer(state, "mollier");
+    const showPlateau = hasLayer(state, "plateau") && (mode === "euler" || !showAxial);
+    const showBottom = mode === "euler" ? showPlateau : showPlateau || showAxial;
+    const isTripleStacked = mode === "nozzle" && showAxial && showMollier && outer.w < 520;
+    const { topBox, botBox } = splitPanels(outer, showBottom, isTripleStacked);
 
     if (mode === "euler") {
       // ======================================================================
@@ -1106,7 +1203,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         topBox.y,
         topBox.w,
         topBox.h,
-        "VKI-LS59 Euler Turbomachinery Velocity Triangles (V = W + U)",
+        "VKI-LS59 Euler Velocity Triangles (V = W + U)",
         `Q=${kpis.Q.toFixed(3)} kg/s · Power=${kpis.power.toFixed(1)} kW · η_is=${(kpis.eth_is * 100).toFixed(1)}%`,
         PALETTE.purple
       );
@@ -1116,15 +1213,25 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
       ctx.clip();
 
+      const topBounds = {
+        x: topInner.x + 2,
+        y: topInner.y + 2,
+        w: Math.max(40, topInner.w - 4),
+        h: Math.max(30, topInner.h - 4)
+      };
+
+      const maxTriH = Math.max(36, topInner.h - 46);
+      const compactTri = topInner.w < 440;
       const drawTriangle = (
         cx: number,
         topY: number,
         title: string,
         tri: VkiLs59Kpis["inletTriangle"],
-        accent: string
+        accent: string,
+        showAxesGuide: boolean
       ) => {
-        const scale = Math.min(topInner.h * 0.48, 96) / Math.max(250, tri.Vx, Math.abs(tri.Vtheta), tri.U);
-        const ax = topY + 24;
+        const scale = Math.min(maxTriH * 0.85, topInner.w * 0.28, 92) / Math.max(250, tri.Vx, Math.abs(tri.Vtheta), tri.U);
+        const ax = topY + 20;
         const ox = cx - tri.Vtheta * scale * 0.35;
         const oy = ax;
 
@@ -1133,38 +1240,74 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         const wEndX = vxEndX - tri.U * scale;
         const wEndY = vxEndY;
 
-        drawPillLabel(ctx, title, cx, topY + 8, { color: accent, border: `${accent}55` });
+        if (showAxesGuide) {
+          // Axial Vx (down) and Blade motion U (right) orientation guide
+          const gx = topInner.x + 12;
+          const gy = oy;
+          const gLen = clamp(tri.Vx * scale * 0.65, 22, 46);
+          ctx.save();
+          ctx.strokeStyle = PALETTE.mute;
+          ctx.setLineDash([3, 2]);
+          drawArrow(ctx, gx, gy, gx, gy + gLen, { color: PALETTE.mute, lineWidth: 1.4, headLen: 5 });
+          drawArrow(ctx, gx, gy, gx + gLen * 0.85, gy, { color: PALETTE.mute, lineWidth: 1.4, headLen: 5 });
+          ctx.restore();
+          ctx.font = "600 8.5px ui-monospace, monospace";
+          ctx.fillStyle = PALETTE.sub;
+          ctx.textAlign = "left";
+          ctx.fillText("Vx↓", gx + 3, gy + gLen - 2);
+          ctx.fillText("U→", gx + gLen * 0.85 + 2, gy + 3);
+        }
+
+        drawPillLabel(ctx, title, cx, topY + 8, {
+          color: accent,
+          border: `${accent}55`,
+          font: compactTri ? "600 9px ui-monospace, monospace" : "600 10px ui-monospace, monospace",
+          padX: compactTri ? 5 : 7,
+          padY: 2,
+          bounds: topBounds
+        });
         drawArrow(ctx, ox, oy, vxEndX, vxEndY, { color: PALETTE.blue, lineWidth: 2.3 });
         drawArrow(ctx, ox, oy, wEndX, wEndY, { color: PALETTE.orange, lineWidth: 2.1 });
         drawArrow(ctx, wEndX, wEndY, vxEndX, vxEndY, { color: PALETTE.green, lineWidth: 2.1 });
 
-        drawPillLabel(ctx, `V=${Math.round(tri.V)}`, 0.5 * (ox + vxEndX) + 18, 0.5 * (oy + vxEndY) - 6, {
+        const lblOpts = {
+          font: compactTri ? "600 8.8px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace",
+          padX: compactTri ? 4 : 6,
+          padY: 2,
+          bounds: topBounds
+        };
+        drawPillLabel(ctx, `V=${Math.round(tri.V)}`, 0.5 * (ox + vxEndX) + (compactTri ? 12 : 18), 0.5 * (oy + vxEndY) - 6, {
           color: PALETTE.blue,
-          border: PALETTE.line
+          border: PALETTE.line,
+          ...lblOpts
         });
-        drawPillLabel(ctx, `W=${Math.round(tri.W)}`, 0.5 * (ox + wEndX) - 22, 0.5 * (oy + wEndY) + 6, {
+        drawPillLabel(ctx, `W=${Math.round(tri.W)}`, 0.5 * (ox + wEndX) - (compactTri ? 14 : 22), 0.5 * (oy + wEndY) + 6, {
           color: PALETTE.orange,
-          border: PALETTE.line
+          border: PALETTE.line,
+          ...lblOpts
         });
-        drawPillLabel(ctx, `U=${Math.round(tri.U)}`, 0.5 * (wEndX + vxEndX), vxEndY + 14, {
+        drawPillLabel(ctx, `U=${Math.round(tri.U)}`, 0.5 * (wEndX + vxEndX), vxEndY + 13, {
           color: PALETTE.green,
-          border: PALETTE.line
+          border: PALETTE.line,
+          ...lblOpts
         });
       };
 
       drawTriangle(
-        topInner.x + topInner.w * 0.27,
-        topInner.y + 6,
-        `Stator Exit (α₁=${kpis.inletTriangle.alphaDeg.toFixed(0)}°)`,
+        topInner.x + topInner.w * 0.28,
+        topInner.y + 4,
+        compactTri ? `Stator α₁=${kpis.inletTriangle.alphaDeg.toFixed(0)}°` : `Stator Exit (α₁=${kpis.inletTriangle.alphaDeg.toFixed(0)}°)`,
         kpis.inletTriangle,
-        PALETTE.blue
+        PALETTE.blue,
+        true
       );
       drawTriangle(
-        topInner.x + topInner.w * 0.72,
-        topInner.y + 6,
-        `Rotor Exit (α₂=${kpis.angle_out.toFixed(1)}°)`,
+        topInner.x + topInner.w * 0.74,
+        topInner.y + 4,
+        compactTri ? `Rotor α₂=${kpis.angle_out.toFixed(1)}°` : `Rotor Exit (α₂=${kpis.angle_out.toFixed(1)}°)`,
         kpis.outletTriangle,
-        PALETTE.purple
+        PALETTE.purple,
+        false
       );
 
       if (topInner.w < 500) {
@@ -1173,34 +1316,37 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
           `Q=${kpis.Q.toFixed(2)}kg/s · P=${kpis.power.toFixed(0)}kW · Pr=${kpis.Pr.toFixed(2)}`,
           topInner.cx,
           topInner.y + topInner.h - 24,
-          { color: PALETTE.ink, border: PALETTE.line, bounds: { x: topInner.x + 4, w: topInner.w - 8 } }
+          { color: PALETTE.ink, border: PALETTE.line, font: "600 9px ui-monospace, monospace", padY: 2, bounds: topBounds }
         );
         drawPillLabel(
           ctx,
           `Tr=${kpis.Tr.toFixed(2)} · η_is=${(kpis.eth_is * 100).toFixed(1)}% · α₂=${kpis.angle_out.toFixed(1)}°`,
           topInner.cx,
           topInner.y + topInner.h - 8,
-          { color: PALETTE.ink, border: PALETTE.line, bounds: { x: topInner.x + 4, w: topInner.w - 8 } }
+          { color: PALETTE.ink, border: PALETTE.line, font: "600 9px ui-monospace, monospace", padY: 2, bounds: topBounds }
         );
       } else {
         const kpiStrip = `KPIs: Q=${kpis.Q.toFixed(2)}kg/s · Power=${kpis.power.toFixed(0)}kW · Pr=${kpis.Pr.toFixed(2)} · Tr=${kpis.Tr.toFixed(2)} · η_is=${(kpis.eth_is * 100).toFixed(1)}% · α₂=${kpis.angle_out.toFixed(1)}°`;
         drawPillLabel(ctx, kpiStrip, topInner.cx, topInner.y + topInner.h - 10, {
           color: PALETTE.ink,
           border: PALETTE.line,
-          bounds: { x: topInner.x + 4, w: topInner.w - 8 }
+          bounds: topBounds
         });
       }
 
       ctx.restore();
 
-      drawChokedPlateauPanel(ctx, botBox, nozzle, kpis, t01K, reg.color, true);
+      if (botBox) {
+        drawChokedPlateauPanel(ctx, botBox, nozzle, kpis, t01K, reg.color, true);
+      }
 
       const handles = lab15TurbomachineryChoking.getHandles!(safe, state);
       for (const h of handles) {
         drawDragHandle(ctx, h, {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
-          accent: h.id === "bladeU" ? PALETTE.green : reg.color
+          accent: h.id === "bladeU" ? PALETTE.green : reg.color,
+          bounds: h.id === "bladeU" ? topInner : botBox ? innerFromPanel(botBox, outer.fullW, outer.fullH) : topInner
         });
       }
       return;
@@ -1209,17 +1355,13 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     // ========================================================================
     // MODE A: QUASI-1D CONVERGING-DIVERGING NOZZLE + PROGRESSIVE BOTTOM PANELS
     // ========================================================================
-    const showAxial = hasLayer(state, "axial");
-    const showMollier = hasLayer(state, "mollier");
-    const showPlateau = hasLayer(state, "plateau") && !showAxial;
-
     const topInner = drawPanelFrame(
       ctx,
       topBox.x,
       topBox.y,
       topBox.w,
       topBox.h,
-      "Quasi-1D Converging-Diverging Nozzle: Area-Mach & Normal Shock",
+      "Quasi-1D Converging-Diverging Nozzle",
       `${reg.text} · pb/p₀₁=${nozzle.pbRatio.toFixed(2)}`,
       reg.color
     );
@@ -1314,9 +1456,10 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     ctx.lineTo(throatX, topInner.cy + throatH);
     ctx.stroke();
     ctx.setLineDash([]);
-    drawPillLabel(ctx, nozzle.choked ? "Throat Ma=1" : "Throat", throatX, topInner.y + 14, {
+    drawPillLabel(ctx, nozzle.choked ? "Throat Ma=1" : "Throat", throatX, topInner.y + 12, {
       color: nozzle.choked ? PALETTE.orange : PALETTE.blue,
-      border: PALETTE.line
+      border: PALETTE.line,
+      bounds: { x: topInner.x + 2, y: topInner.y + 2, w: topInner.w - 4, h: topInner.h - 4 }
     });
 
     // Normal shock wave inside diverger OR exit oblique waves
@@ -1372,6 +1515,10 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     ctx.moveTo(pbX, topInner.y + 14);
     ctx.lineTo(pbX, topInner.y + topInner.h - 14);
     ctx.stroke();
+    ctx.font = "600 8.5px ui-monospace, monospace";
+    ctx.fillStyle = PALETTE.mute;
+    ctx.textAlign = "center";
+    ctx.fillText("pb", pbX, topInner.y + 9);
 
     // Probe vertical dashed line + readout
     const pIdx = clamp(Math.round(state.sim.probeNx * (nozzle.nx.length - 1)), 0, nozzle.nx.length - 1);
@@ -1382,7 +1529,12 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       `Ma=${nozzle.mach[pIdx].toFixed(2)} · p/p₀₁=${nozzle.pOverP01[pIdx].toFixed(2)}`,
       nozX0 + 8,
       topInner.y + topInner.h - 14,
-      { align: "left", color: PALETTE.purple, border: `${PALETTE.purple}55` }
+      {
+        align: "left",
+        color: PALETTE.purple,
+        border: `${PALETTE.purple}55`,
+        bounds: { x: topInner.x + 2, y: topInner.y + 2, w: topInner.w - 4, h: topInner.h - 4 }
+      }
     );
 
     ctx.restore();
@@ -1390,15 +1542,27 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     // ========================================================================
     // BOTTOM PANEL(S): Step 1 Plateau OR Step 2 Axial OR Step 3/Sandbox Split
     // ========================================================================
-    if (showPlateau) {
+    if (botBox && showPlateau) {
       drawChokedPlateauPanel(ctx, botBox, nozzle, kpis, t01K, reg.color, false);
-    } else if (showAxial) {
-      const stackBot = showMollier && botBox.w < 520;
-      const leftBox = showMollier
-        ? stackBot
-          ? { x: botBox.x, y: botBox.y, w: botBox.w, h: Math.floor((botBox.h - 10) * 0.56) }
-          : { x: botBox.x, y: botBox.y, w: Math.floor((botBox.w - 12) * 0.5), h: botBox.h }
-        : botBox;
+    } else if (botBox && showAxial) {
+      const botSafe: SafeRect = {
+        x: botBox.x,
+        y: botBox.y,
+        w: botBox.w,
+        h: botBox.h,
+        cx: botBox.x + botBox.w * 0.5,
+        cy: botBox.y + botBox.h * 0.5,
+        fullW: outer.fullW,
+        fullH: outer.fullH
+      };
+      const botPanels = computeResponsiveTwoPanels(botSafe, true, showMollier, {
+        pad: 0,
+        gap: botBox.w < 460 ? 8 : 12,
+        leftFrac: 0.5,
+        topFrac: 0.52,
+        minSideBySideW: 520
+      });
+      const leftBox = botPanels.left;
       const leftInner = drawPanelFrame(
         ctx,
         leftBox.x,
@@ -1415,12 +1579,12 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       ctx.rect(leftInner.x, leftInner.y, leftInner.w, leftInner.h);
       ctx.clip();
 
-      const lpL = 32;
-      const lpR = 12;
-      const lpT = 12;
-      const lpB = 20;
-      const lpw = leftInner.w - lpL - lpR;
-      const lph = leftInner.h - lpT - lpB;
+      const lpL = 30;
+      const lpR = 28;
+      const lpT = 22;
+      const lpB = 18;
+      const lpw = Math.max(40, leftInner.w - lpL - lpR);
+      const lph = Math.max(24, leftInner.h - lpT - lpB);
       const lxOf = (nx: number) => leftInner.x + lpL + nx * lpw;
       const lyOfM = (m: number) => leftInner.y + lpT + (1 - clamp(m, 0, 2.8) / 2.8) * lph;
       const lyOfP = (p: number) => leftInner.y + lpT + (1 - clamp(p, 0, 1)) * lph;
@@ -1456,22 +1620,52 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       ctx.lineWidth = 2.3;
       ctx.stroke();
 
-      drawPillLabel(ctx, "Ma(x)", leftInner.x + lpL + 6, leftInner.y + lpT + 8, {
+      // Y-axis ticks (left = Ma 0..2.8, right = p/p01 0..1.0) & X-axis ticks
+      ctx.font = "500 9px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.orange;
+      ctx.textAlign = "right";
+      for (const mv of [0, 1, 2, 2.8]) {
+        ctx.fillText(mv === 2.8 ? "2.8" : mv.toFixed(0), leftInner.x + lpL - 4, lyOfM(mv) + 3);
+      }
+      ctx.fillStyle = PALETTE.green;
+      ctx.textAlign = "left";
+      for (const pv of [0.0, 0.5, 1.0]) {
+        ctx.fillText(pv.toFixed(1), leftInner.x + lpL + lpw + 4, lyOfP(pv) + 3);
+      }
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "center";
+      for (const xt of [0, 0.4, 1.0]) {
+        ctx.fillText(xt === 0.4 ? "A*" : xt.toFixed(1), lxOf(xt), leftInner.y + leftInner.h - 4);
+      }
+
+      const leftBounds = {
+        x: leftInner.x + 2,
+        y: leftInner.y + 2,
+        w: Math.max(40, leftInner.w - 4),
+        h: Math.max(20, leftInner.h - 4)
+      };
+      drawPillLabel(ctx, "Ma(x) [0..2.8]", leftInner.x + lpL, leftInner.y + 10, {
         align: "left",
         color: PALETTE.orange,
-        border: `${PALETTE.orange}55`
+        border: `${PALETTE.orange}55`,
+        font: "600 9px ui-monospace, monospace",
+        padX: 5,
+        padY: 2,
+        bounds: leftBounds
       });
-      drawPillLabel(ctx, "p/p₀₁", leftInner.x + lpL + lpw - 4, leftInner.y + lpT + 8, {
+      drawPillLabel(ctx, "p/p₀₁ [0..1]", leftInner.x + lpL + lpw, leftInner.y + 10, {
         align: "right",
         color: PALETTE.green,
-        border: `${PALETTE.green}55`
+        border: `${PALETTE.green}55`,
+        font: "600 9px ui-monospace, monospace",
+        padX: 5,
+        padY: 2,
+        bounds: leftBounds
       });
       ctx.restore();
 
       if (showMollier) {
-        const rightBox = stackBot
-          ? { x: botBox.x, y: botBox.y + leftBox.h + 10, w: botBox.w, h: botBox.h - leftBox.h - 10 }
-          : { x: botBox.x + leftBox.w + 12, y: botBox.y, w: botBox.w - leftBox.w - 12, h: botBox.h };
+        const rightBox = botPanels.right;
         const rightInner = drawPanelFrame(
           ctx,
           rightBox.x,
@@ -1488,12 +1682,12 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         ctx.rect(rightInner.x, rightInner.y, rightInner.w, rightInner.h);
         ctx.clip();
 
-        const rpL = 40;
+        const rpL = 44;
         const rpR = 14;
-        const rpT = 14;
-        const rpB = 20;
-        const rpw = rightInner.w - rpL - rpR;
-        const rph = rightInner.h - rpT - rpB;
+        const rpT = 22;
+        const rpB = 18;
+        const rpw = Math.max(40, rightInner.w - rpL - rpR);
+        const rph = Math.max(24, rightInner.h - rpT - rpB);
 
         const sMax = Math.max(80, nozzle.deltaS * 1.35);
         const hMin = nozzle.h0Jkg * 0.42;
@@ -1531,17 +1725,40 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        drawPillLabel(ctx, `h₀ = ${(nozzle.h0Jkg / 1000).toFixed(0)} kJ/kg`, rightInner.x + rpL + rpw - 4, yH0 + 11, {
+        // Y-axis ticks for static enthalpy h (kJ/kg)
+        ctx.font = "500 9px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        for (const hf of [0.45, 0.72, 1.0]) {
+          const hVal = nozzle.h0Jkg * hf;
+          ctx.fillText(`${Math.round(hVal / 1000)}`, rightInner.x + rpL - 5, ryOfH(hVal) + 3);
+        }
+        ctx.fillStyle = PALETTE.purple;
+        ctx.textAlign = "left";
+        ctx.fillText("h (kJ/kg)", rightInner.x + 4, rightInner.y + 10);
+
+        const rightBounds = {
+          x: rightInner.x + 2,
+          y: rightInner.y + 2,
+          w: Math.max(40, rightInner.w - 4),
+          h: Math.max(20, rightInner.h - 4)
+        };
+        drawPillLabel(ctx, `h₀ = ${(nozzle.h0Jkg / 1000).toFixed(0)} kJ/kg`, rightInner.x + rpL + rpw, rightInner.y + 10, {
           align: "right",
           color: PALETTE.slate,
-          border: PALETTE.line
+          border: PALETTE.line,
+          font: "600 9px ui-monospace, monospace",
+          padX: 5,
+          padY: 2,
+          bounds: rightBounds
         });
 
         ctx.font = "500 9.5px ui-monospace, monospace";
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "center";
-        ctx.fillText("s = 0", rxOfS(0), rightInner.y + rightInner.h - 5);
-        ctx.fillText(`${Math.round(sMax)} J/kgK`, rightInner.x + rpL + rpw - 18, rightInner.y + rightInner.h - 5);
+        ctx.fillText("s = 0", rxOfS(0), rightInner.y + rightInner.h - 4);
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(sMax)} J/kgK`, rightInner.x + rpL + rpw, rightInner.y + rightInner.h - 4);
         ctx.restore();
       }
     }
@@ -1557,7 +1774,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent,
-        labelOffsetY: flipBelow ? 22 : -22
+        labelOffsetY: flipBelow ? 22 : -22,
+        bounds: topInner
       });
     }
   },

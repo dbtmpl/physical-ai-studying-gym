@@ -1,12 +1,13 @@
 import React from "react";
 import {
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
-  drawDashedLeader,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -39,19 +40,18 @@ const STEEL_NU = 0.3;
 const STEEL_RHO = 7850;
 
 function getLab35Geometry(safe: SafeRect, showRight = true) {
-  const pad = 16;
-  const ax = safe.x + pad;
-  const ay = safe.y + pad;
-  const aw = Math.max(260, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
-  const twoCol = showRight && aw >= 520;
-  const leftW = showRight ? (twoCol ? Math.round(aw * 0.45) : aw) : aw;
-  const rightX = twoCol ? ax + leftW + 12 : ax;
-  const rightW = twoCol ? aw - leftW - 12 : aw;
-  const topH = showRight ? (twoCol ? ah : Math.round(ah * 0.49)) : ah;
-  const botY = twoCol ? ay : ay + topH + 10;
-  const botH = twoCol ? ah : ah - topH - 10;
-  return { ax, ay, aw, ah, twoCol, leftW, rightX, rightW, topH, botY, botH };
+  const layout = computeResponsiveTwoPanels(safe, true, showRight, {
+    pad: 14,
+    gap: 10,
+    leftFrac: 0.45,
+    topFrac: 0.49,
+    minSideBySideW: 520
+  });
+  return {
+    left: layout.left,
+    right: layout.right,
+    stacked: layout.stacked
+  };
 }
 
 function evalBuckling(params: LabParams) {
@@ -177,7 +177,7 @@ const Lab35Inspector: React.FC<LabInspectorProps<Lab35Sim>> = ({ params }) => {
       h(
         "text",
         { x: barX, y: 69, fontSize: 9.5, fontWeight: 600, fill: PALETTE.orange },
-        `Bending D ~ t^3 : ${dScale.toFixed(3)}x (${(buck.bendingRigidityD / 1000).toFixed(1)} N*m)`
+        `Bending D ~ t³ : ${dScale.toFixed(3)}x (${(buck.bendingRigidityD / 1000).toFixed(1)} N·m)`
       ),
       h("rect", {
         x: barX,
@@ -201,12 +201,12 @@ const Lab35Inspector: React.FC<LabInspectorProps<Lab35Sim>> = ({ params }) => {
         {
           x: barX,
           y: 106,
-          fontSize: 9.5,
+          fontSize: 9.2,
           fill: PALETTE.sub,
           fontFamily: "ui-monospace, monospace"
         },
         mode === "crush"
-          ? `M_p=${crush.plasticMomentMp.toFixed(1)} N · H=${crush.foldHalfWavelengthH.toFixed(1)} mm`
+          ? `M_p=${crush.plasticMomentMp.toFixed(1)} N·mm/mm · H=${crush.foldHalfWavelengthH.toFixed(1)} mm`
           : `P_cr=${buck.eulerPcrKn.toFixed(2)} kN · w=${buck.southwellDeflectionMm.toFixed(2)} mm`
       ),
       h(
@@ -234,11 +234,11 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
   title: "Shell Buckling & Plastic Hinge Super-Folding",
   shortTitle: "Buckling & Plastic Hinges",
   subtitle:
-    "Membrane (t) vs bending (t^3) shell scaling, Euler-Southwell imperfect bifurcation, and Wierzbicki-Abramowicz square crush-can hinges.",
+    "Membrane (t) vs bending (t³) shell scaling, Euler-Southwell imperfect bifurcation, and Wierzbicki-Abramowicz square crush-can hinges.",
   tags: ["Physics Theory", "Foundational", "2026 Frontier"],
   previewKind: "buckling",
   controlsSummary:
-    "Drag the platen or stroke marker in Crush-Can mode; drag imperfection e_0 or axial load P/P_cr in Buckling mode.",
+    "Drag the platen or stroke marker in Crush-Can mode; drag imperfection e₀ or axial load P/P_cr in Buckling mode.",
   landmarkPapers: ["wierzbicki1983", "hughes2000fem", "simo1998", "crashtral2026", "carcrashnet2026"],
   hasTransport: true,
   introPages: [
@@ -246,8 +246,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       id: "intro-1-hook",
       kicker: "Structural Mechanics",
       title: "Why Thin Metal Folds Like an Accordion to Absorb Impact",
-      body: "On screen, the left panel shows a hollow square steel crash tube folding under a descending rigid plate, while the right panel traces its live orange sawtooth crush-force curve around blue dashed mean force `P_m`. Front automotive crash rails crumple in tidy accordion folds rather than snapping sideways like a soda straw, converting impact kinetic energy steadily into plastic bending work to protect occupants.",
-      callout: "Watch the steel tube collapse into stacked plastic hinge lobes under the descending rigid plate.",
+      body: "On screen, the left panel shows a hollow square steel crash tube folding under a descending rigid plate, while the right panel traces its orange force-stroke curve with a green shaded area showing **absorbed impact work** (`∫ F(s) ds`) around a blue dashed average crushing force. Front car crash rails crumple in tidy accordion lobes rather than snapping sideways like a soda straw, absorbing impact energy steadily to protect passengers.",
+      callout: "Watch the steel tube collapse into stacked plastic hinge lobes while the green shaded area accumulates absorbed crash work.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -259,16 +259,16 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       },
       visibleLayers: ["crushTube", "forceCurve"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 4],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.28, ny: 0.5 }
     },
     {
-      id: "intro-2-scaling-guide",
+      id: "intro-2-scaling",
       kicker: "Thin-Shell Physics",
-      title: "Why Membrane Stiffness Scales as t and Bending as t^3",
-      body: "Flat paper resists tearing (membrane stretching) yet curls easily between two fingers. In **Kirchhoff-Love shell theory** (assuming thin slices stay perpendicular as the wall bends), stretching rigidity `C` scales as thickness `t`, while bending rigidity `D` scales as `t³`. Halving thickness cuts stretching resistance 2× yet collapses bending resistance 8×, making thin panels fold rather than squash flat.",
-      callout: "Because D / C = t^2 / 12 shrinks quadratically, thin metal panels always prefer folding over pure compression.",
+      title: "Why Membrane Stiffness Scales as t and Bending as t³",
+      body: "Flat paper resists tearing yet curls easily between two fingers. For steel (`E = 210 GPa` stiffness, `ν = 0.30` Poisson bulge), stretching membrane rigidity `C = E t / (1 - ν²)` (in `kN/mm`) scales as thickness `t`, while bending rigidity `D = E t³ / (12(1 - ν²))` (in `N·m` = `N·mm²/mm`) comes from integrating `∫ z² dz = t³/12` across the wall thickness: outer skins carry far more bending leverage than the center line! Because `D/C = t²/12` shrinks quadratically, thin sheets choose **inextensional folding** (curling like paper without stretching).",
+      callout: "Halving wall thickness t cuts stretching resistance 2× yet collapses bending resistance 8×, driving thin walls to fold.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.0,
@@ -285,11 +285,11 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-3-buckling-guide",
+      id: "intro-3-buckling",
       kicker: "Column Stability",
-      title: "How Tiny Imperfections Trigger Early Sideways Buckling",
-      body: "An ideally straight ruler snaps sideways at the sharp Euler critical load `P_cr = π² E I / L²`, a **bifurcation** (sudden fork where it picks left or right). Real columns always have a tiny bow `e_0` (1 to 2 mm, dashed curve). As load `P` nears `P_cr`, Southwell's hyperbola `w(P) = e_0 / (P_cr/P − 1)` amplifies that bow steeply sideways, collapsing the column before ideal `P_cr`.",
-      callout: "Even tiny initial bows e_0 bend the sharp buckling threshold into smooth, early runaway deflection.",
+      title: "Pinned Columns, Euler Buckling, and Initial Imperfection e₀",
+      body: "An ideally straight column of length `L` and cross-section moment of inertia `I` supported on **pinned-pinned** ends (the two slate circles let ends rotate freely) stays vertical until load reaches `P_cr = π² E I / L²`, a sharp **bifurcation** (fork between left and right). Real columns always start with a tiny crooked bow `e₀` (dashed gray curve). As load `P` nears `P_cr`, Southwell's hyperbola `w(P) = e₀ / (P_cr/P − 1)` amplifies total sideways bend `e₀ + w(P)` (solid orange curve), collapsing the column early.",
+      callout: "Pinned ends allow free end rotation; tiny initial bows e₀ bend the sharp Euler fork into smooth early runaway deflection.",
       presetPatch: {
         mode: "buckling",
         thicknessMm: 1.5,
@@ -306,11 +306,11 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-folding-energy",
-      kicker: "Energy Absorption",
-      title: "Plastic Hinges, Mean Force P_m, and SEA",
-      body: "Each orange dot marks a plastic hinge line where steel yields under bending, using **flow stress `σ_0`** (average stress during plastic folding). Balancing hinge moment `M_p = 0.25 σ_0 t²` against corner stretching sets fold half-wavelength `H`. Each new lobe folding and locking sparks a peak and valley on the orange sawtooth force curve oscillating around `P_m`; dividing absorbed energy by mass gives `SEA` (kJ/kg).",
-      callout: "Higher flow stress σ_0 and thicker walls raise SEA per kilogram, anchoring analytical checks on crash simulations.",
+      id: "intro-4-hinges",
+      kicker: "Plastic Folding",
+      title: "Plastic Hinge Moment M_p and Toroidal Corner Stretching",
+      body: "In a square crush tube of width `b`, orange dots mark **plastic hinge** lines where steel yields at **flow stress `σ₀`** (average plastic stress during folding). Across thickness `t`, the outer half pulls at `+σ₀` and the inner half pushes at `−σ₀`, two force blocks `σ₀(t/2)` separated by lever arm `t/2`, giving hinge moment **`M_p = ¼ σ₀ t²`** in **`N·mm/mm`** (moment per millimeter of crease width!). Short folds bend too many hinges, while long folds stretch too much metal around the 90° **toroidal corners**; minimizing total work locks fold half-wavelength `H = 0.99 b^(2/3) t^(1/3)`.",
+      callout: "Balancing plastic hinge bending M_p = ¼ σ₀ t² against 90° corner stretching uniquely fixes fold spacing H.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -318,11 +318,32 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         sigmaYMpa: 300,
         imperfectionMm: 1.2,
         loadFrac: 0.6,
-        strokeFrac: 0.68
+        strokeFrac: 0.65
+      },
+      visibleLayers: ["crushTube"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.05, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-5-pm-sea",
+      kicker: "Crashworthiness",
+      title: "Mean Crush Force P_m and Specific Energy Absorption (SEA)",
+      body: "Each forming accordion lobe creates a sawtooth peak and valley on the orange force-stroke curve oscillating around **mean crush force `P_m = 13.06 σ₀ t^(5/3) b^(1/3)`** (blue dashed line). The green shaded area under the curve equals absorbed crash energy `∫ F(s) ds`, and dividing by crushed wall mass gives **Specific Energy Absorption `SEA = P_m / (4 ρ b t)`** in `kJ/kg`. Engineers maximize `SEA` to protect occupants while keeping car structures lightweight.",
+      callout: "Higher flow stress σ₀ and stockier t/b ratios raise SEA (kJ/kg), providing an exact analytical benchmark for crash FEA.",
+      presetPatch: {
+        mode: "crush",
+        thicknessMm: 1.5,
+        widthMm: 60,
+        sigmaYMpa: 300,
+        imperfectionMm: 1.2,
+        loadFrac: 0.6,
+        strokeFrac: 0.72
       },
       visibleLayers: ["crushTube", "forceCurve"],
       focusHandles: [],
-      hudIndices: [2, 3, 4],
+      hudIndices: [0, 3, 4],
       autoPlay: false,
       camera: { scale: 1.02, nx: 0.5, ny: 0.5 }
     }
@@ -368,7 +389,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       kind: "slider",
       key: "sigmaYMpa",
-      label: "Flow Stress sigma_0",
+      label: "Flow Stress σ₀",
       min: 150,
       max: 600,
       step: 10,
@@ -378,7 +399,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       kind: "slider",
       key: "imperfectionMm",
-      label: "Initial Imperfection e_0",
+      label: "Initial Imperfection e₀",
       min: 0.2,
       max: 6.0,
       step: 0.2,
@@ -411,7 +432,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "steel-rail",
       label: "Mild Steel Crush Rail (t=1.5)",
-      description: "Progressive Wierzbicki accordion folding at P_m ~ 30 kN and H ~ 17.4 mm.",
+      description: "Progressive Wierzbicki accordion folding at P_m ≈ 30 kN and H ≈ 17.4 mm.",
       params: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -425,7 +446,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "thin-gauge",
       label: "Thin-Gauge High-Strength (t=0.8)",
-      description: "D ~ t^3 drops sharply when halving t, shortening fold wavelength H and raising SEA.",
+      description: "D ~ t³ drops sharply when halving t, shortening fold wavelength H and raising SEA.",
       params: {
         mode: "crush",
         thicknessMm: 0.8,
@@ -439,7 +460,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "euler-near-crit",
       label: "Near-Critical Euler (0.90 P_cr)",
-      description: "Southwell curve w(P) = e_0/(P_cr/P - 1) blows up steeply near bifurcation.",
+      description: "Southwell curve w(P) = e₀/(P_cr/P - 1) blows up steeply near bifurcation.",
       params: {
         mode: "buckling",
         thicknessMm: 1.5,
@@ -452,7 +473,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     },
     {
       id: "imperfect-column",
-      label: "Large Imperfection (e_0=4.2mm)",
+      label: "Large Imperfection (e₀=4.2mm)",
       description: "Initial geometric imperfection triggers premature lateral bending well below P_cr.",
       params: {
         mode: "buckling",
@@ -508,7 +529,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         {
           label: "Bending D",
           value: (buck.bendingRigidityD / 1000).toFixed(1),
-          unit: "N*m",
+          unit: "N·m",
           tone: "purple"
         },
         {
@@ -521,7 +542,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
 
     return [
       { label: "Mean Force P_m", value: crush.meanCrushForceKn.toFixed(2), unit: "kN", tone: "blue" },
-      { label: "Hinge Moment M_p", value: crush.plasticMomentMp.toFixed(1), unit: "N", tone: "orange" },
+      { label: "Hinge Moment M_p", value: crush.plasticMomentMp.toFixed(1), unit: "N·mm/mm", tone: "orange" },
       { label: "Half-Wave H", value: crush.foldHalfWavelengthH.toFixed(1), unit: "mm", tone: "purple" },
       { label: "SEA", value: crush.seaKjPerKg.toFixed(1), unit: "kJ/kg", tone: "green" },
       { label: "Absorbed Energy", value: crush.absorbedEnergyKj.toFixed(2), unit: "kJ", tone: "ink" }
@@ -538,14 +559,15 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       const e0 = Number(state.params.imperfectionMm ?? 1.2);
       const loadFrac = Number(state.params.loadFrac ?? 0.6);
 
+      const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
       const leftInner = {
-        x: g.ax + 12,
-        y: g.ay + 36,
-        w: g.leftW - 24,
-        h: g.topH - 48
+        x: g.left.x + 12,
+        y: g.left.y + lHeaderH,
+        w: Math.max(40, g.left.w - 24),
+        h: Math.max(40, g.left.h - lHeaderH - 12)
       };
       const colX = leftInner.x + leftInner.w * 0.44;
-      const colBotY = leftInner.y + leftInner.h - 22;
+      const colBotY = leftInner.y + leftInner.h - 28;
       const colTopY = leftInner.y + 30;
       const midY = 0.5 * (colTopY + colBotY);
       const dispScale = clamp(leftInner.w * 0.02, 2.0, 5.0);
@@ -555,16 +577,17 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         leftInner.x + leftInner.w - 22
       );
 
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12)
       };
       const px0 = rightInner.x + 42;
-      const pw = Math.max(60, rightInner.w - 60);
+      const pw = Math.max(50, rightInner.w - 60);
       const py0 = rightInner.y + 18;
-      const ph = Math.max(60, rightInner.h - 46);
+      const ph = Math.max(40, rightInner.h - 46);
       const maxW = Math.max(12, e0 * 14);
       const pX = px0 + clamp(loadFrac, 0.05, 0.95) * pw;
       const pY = py0 + ph * (1 - clamp(buck.southwellDeflectionMm / maxW, 0, 1));
@@ -575,7 +598,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           x: e0X,
           y: midY,
           radius: 8,
-          label: `e0 = ${e0.toFixed(1)} mm`
+          label: `e₀ = ${e0.toFixed(1)} mm`
         }
       ];
       if (showRight) {
@@ -596,33 +619,35 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     const g = getLab35Geometry(safe, showRight);
     const crush = evalCrush(state.params);
     const strokeFrac = Number(state.params.strokeFrac ?? 0.58);
+    const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
     const leftInner = {
-      x: g.ax + 12,
-      y: g.ay + 36,
-      w: g.leftW - 24,
-      h: g.topH - 48
+      x: g.left.x + 12,
+      y: g.left.y + lHeaderH,
+      w: Math.max(40, g.left.w - 24),
+      h: Math.max(40, g.left.h - lHeaderH - 12)
     };
     const showCard = hasLayer(state, "scalingCard") || !showRight;
     const stackScalingCard = !showRight && showCard && leftInner.w <= 460;
     const baseY = stackScalingCard
-      ? leftInner.y + leftInner.h - 144
-      : leftInner.y + leftInner.h - 22;
+      ? leftInner.y + leftInner.h - 134
+      : leftInner.y + leftInner.h - 32;
     const tubePxH = stackScalingCard
-      ? Math.max(76, baseY - leftInner.y - 34)
-      : Math.max(90, leftInner.h - 62);
+      ? Math.max(58, baseY - leftInner.y - 32)
+      : Math.max(70, leftInner.h - 72);
     const maxStrokePx = tubePxH * 0.72;
     const platenY = baseY - (tubePxH - strokeFrac * maxStrokePx);
 
+    const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
     const rightInner = {
-      x: g.rightX + 12,
-      y: g.botY + 36,
-      w: g.rightW - 24,
-      h: g.botH - 48
+      x: g.right.x + 12,
+      y: g.right.y + rHeaderH,
+      w: Math.max(40, g.right.w - 24),
+      h: Math.max(40, g.right.h - rHeaderH - 12)
     };
     const px0 = rightInner.x + 44;
-    const pw = Math.max(60, rightInner.w - 60);
+    const pw = Math.max(50, rightInner.w - 60);
     const py0 = rightInner.y + 18;
-    const ph = Math.max(60, rightInner.h - 46);
+    const ph = Math.max(40, rightInner.h - 46);
     const maxF = Math.max(10, crush.meanCrushForceKn * 1.65);
 
     const tubeCx =
@@ -654,33 +679,34 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     const g = getLab35Geometry(ctx.safe, sim.lastShowRight);
 
     if (handleId === "imperfection_e0") {
-      const leftInnerX = g.ax + 12;
-      const leftInnerW = g.leftW - 24;
+      const leftInnerX = g.left.x + 12;
+      const leftInnerW = Math.max(40, g.left.w - 24);
       const colX = leftInnerX + leftInnerW * 0.44;
       const dispScale = clamp(leftInnerW * 0.02, 2.0, 5.0);
       const rawE0 = (ctx.x - colX) / (dispScale * 2.5);
       ctx.params.imperfectionMm = clamp(Math.round(rawE0 * 5) / 5, 0.2, 6.0);
     } else if (handleId === "load_p") {
-      const rightInnerX = g.rightX + 12;
-      const rightInnerW = g.rightW - 24;
+      const rightInnerX = g.right.x + 12;
+      const rightInnerW = Math.max(40, g.right.w - 24);
       const px0 = rightInnerX + 42;
-      const pw = Math.max(60, rightInnerW - 60);
+      const pw = Math.max(50, rightInnerW - 60);
       const frac = clamp((ctx.x - px0) / pw, 0.05, 0.95);
       ctx.params.loadFrac = Math.round(frac * 50) / 50;
     } else if (handleId === "crush_platen") {
-      const leftInnerY = g.ay + 36;
-      const leftInnerH = g.topH - 48;
-      const baseY = leftInnerY + leftInnerH - 22;
-      const tubePxH = Math.max(90, leftInnerH - 62);
+      const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
+      const leftInnerY = g.left.y + lHeaderH;
+      const leftInnerH = Math.max(40, g.left.h - lHeaderH - 12);
+      const baseY = leftInnerY + leftInnerH - 32;
+      const tubePxH = Math.max(70, leftInnerH - 72);
       const maxStrokePx = tubePxH * 0.72;
       const topUndefY = baseY - tubePxH;
       const frac = clamp((ctx.y + 8 - topUndefY) / maxStrokePx, 0.05, 0.95);
       ctx.params.strokeFrac = Math.round(frac * 50) / 50;
     } else if (handleId === "stroke_cursor") {
-      const rightInnerX = g.rightX + 12;
-      const rightInnerW = g.rightW - 24;
+      const rightInnerX = g.right.x + 12;
+      const rightInnerW = Math.max(40, g.right.w - 24);
       const px0 = rightInnerX + 44;
-      const pw = Math.max(60, rightInnerW - 60);
+      const pw = Math.max(50, rightInnerW - 60);
       const frac = clamp((ctx.x - px0) / pw, 0.05, 0.95);
       ctx.params.strokeFrac = Math.round(frac * 50) / 50;
     }
@@ -698,10 +724,10 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
 
       const leftInner = drawPanelFrame(
         ctx,
-        g.ax,
-        g.ay,
-        g.leftW,
-        g.topH,
+        g.left.x,
+        g.left.y,
+        g.left.w,
+        g.left.h,
         "Imperfect Euler Column (L = 320 mm)",
         `P_cr = ${buck.eulerPcrKn.toFixed(2)} kN`,
         PALETTE.blue
@@ -713,7 +739,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.clip();
 
       const colX = leftInner.x + leftInner.w * 0.44;
-      const colBotY = leftInner.y + leftInner.h - 22;
+      const colBotY = leftInner.y + leftInner.h - 28;
       const colTopY = leftInner.y + 30;
       const dispScale = clamp(leftInner.w * 0.02, 2.0, 5.0);
 
@@ -775,26 +801,31 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         lineWidth: 2.2
       });
 
-      drawPillLabel(
+      drawPillRow(
         ctx,
-        `w(P) = ${buck.southwellDeflectionMm.toFixed(2)} mm`,
-        leftInner.cx,
-        leftInner.y + leftInner.h - 10,
-        {
-          color: loadFrac > 0.85 ? PALETTE.red : PALETTE.orange,
-          border: loadFrac > 0.85 ? PALETTE.red : PALETTE.orange
-        }
+        [
+          { text: "Dash: Bow e₀", color: PALETTE.sub, border: PALETTE.line },
+          {
+            text: `Solid: e₀+w(P) (${buck.southwellDeflectionMm.toFixed(1)} mm)`,
+            color: loadFrac > 0.85 ? PALETTE.red : PALETTE.orange,
+            border: loadFrac > 0.85 ? PALETTE.red : PALETTE.orange
+          }
+        ],
+        leftInner.x + 6,
+        leftInner.y + leftInner.h - 19,
+        leftInner.w - 12,
+        { align: "center", rowH: 18 }
       );
       ctx.restore();
 
       // Right Panel: Euler-Southwell Bifurcation Curve
       const rightInner = drawPanelFrame(
         ctx,
-        g.rightX,
-        g.botY,
-        g.rightW,
-        g.botH,
-        "Euler-Southwell Curve: w(P) = e_0 / (P_cr/P - 1)",
+        g.right.x,
+        g.right.y,
+        g.right.w,
+        g.right.h,
+        "Euler-Southwell Curve: w(P) = e₀ / (P_cr/P - 1)",
         `P/P_cr = ${(loadFrac * 100).toFixed(0)}%`,
         PALETTE.purple
       );
@@ -805,9 +836,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.clip();
 
       const px0 = rightInner.x + 42;
-      const pw = Math.max(60, rightInner.w - 60);
+      const pw = Math.max(50, rightInner.w - 60);
       const py0 = rightInner.y + 18;
-      const ph = Math.max(60, rightInner.h - 46);
+      const ph = Math.max(40, rightInner.h - 46);
       const maxW = Math.max(12, e0 * 14);
 
       ctx.strokeStyle = PALETTE.slate;
@@ -840,20 +871,29 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      ctx.font = '600 9.5px ui-monospace, monospace';
+      ctx.font = '600 9px ui-monospace, monospace';
       ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "left";
+      ctx.fillText("w(P) mm", px0 + 4, py0 + 8);
+      ctx.textAlign = "right";
+      ctx.fillText(maxW.toFixed(0), px0 - 5, py0 + 8);
+      ctx.fillText("0", px0 - 5, py0 + ph + 3);
       ctx.textAlign = "center";
-      ctx.fillText("0", px0, py0 + ph + 14);
-      ctx.fillText("0.5 P_cr", px0 + pw * 0.5, py0 + ph + 14);
+      ctx.fillText("0", px0 + 6, py0 + ph + 13);
+      if (rightInner.w >= 300) {
+        ctx.fillText("0.5 P_cr", px0 + pw * 0.5, py0 + ph + 13);
+      }
       ctx.fillStyle = PALETTE.red;
-      ctx.fillText("P_cr", px0 + pw, py0 + ph + 14);
+      ctx.textAlign = "right";
+      ctx.fillText("P_cr", px0 + pw, py0 + ph + 13);
 
       drawBadge(
         ctx,
-        `D/C = t^2/12 = ${buck.rigidityRatioDoverC.toFixed(3)} mm^2`,
+        `D/C = t²/12 = ${buck.rigidityRatioDoverC.toFixed(3)} mm²`,
         px0 + pw * 0.48,
-        py0 + 14,
-        PALETTE.purple
+        py0 + 18,
+        PALETTE.purple,
+        { bounds: rightInner }
       );
       ctx.restore();
 
@@ -862,7 +902,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
         drawDragHandle(ctx, hd, {
           hovered: state.hoveredHandle === hd.id,
           active: state.activeHandle === hd.id,
-          accent: hd.id === "load_p" ? PALETTE.red : PALETTE.orange
+          accent: hd.id === "load_p" ? PALETTE.red : PALETTE.orange,
+          bounds: hd.id === "load_p" ? rightInner : leftInner
         });
       }
       return;
@@ -881,11 +922,11 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
 
     const leftInner = drawPanelFrame(
       ctx,
-      g.ax,
-      g.ay,
-      g.leftW,
-      g.topH,
-      showForceCurve ? "Wierzbicki Square Crush-Can Folding" : "Thin-Shell Rigidity Scaling (t vs t^3) & Folding",
+      g.left.x,
+      g.left.y,
+      g.left.w,
+      g.left.h,
+      showForceCurve ? "Wierzbicki Square Crush-Can Folding" : "Thin-Shell Rigidity Scaling (t vs t³) & Folding",
       `t = ${t.toFixed(1)} mm · H = ${crush.foldHalfWavelengthH.toFixed(1)} mm`,
       PALETTE.orange
     );
@@ -897,11 +938,11 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
 
     const stackScalingCard = !showForceCurve && showScalingCard && leftInner.w <= 460;
     const baseY = stackScalingCard
-      ? leftInner.y + leftInner.h - 144
-      : leftInner.y + leftInner.h - 22;
+      ? leftInner.y + leftInner.h - 134
+      : leftInner.y + leftInner.h - 32;
     const tubePxH = stackScalingCard
-      ? Math.max(76, baseY - leftInner.y - 34)
-      : Math.max(90, leftInner.h - 62);
+      ? Math.max(58, baseY - leftInner.y - 32)
+      : Math.max(70, leftInner.h - 72);
     const maxStrokePx = tubePxH * 0.72;
     const curStrokePx = strokeFrac * maxStrokePx;
     const platenY = baseY - (tubePxH - curStrokePx);
@@ -1033,7 +1074,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       });
 
       ctx.fillStyle = PALETTE.orange;
-      ctx.fillText(`Bending D ~ t^3 : ${dScale.toFixed(3)}x`, cardX + 12, cardY + (stackScalingCard ? 66 : 90), mw);
+      ctx.fillText(`Bending D ~ t³ : ${dScale.toFixed(3)}x`, cardX + 12, cardY + (stackScalingCard ? 66 : 90), mw);
       drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 72 : 98), barW, stackScalingCard ? 10 : 12, 5, { fill: PALETTE.soft, stroke: PALETTE.line });
       drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 72 : 98), clamp((dScale / 2.0) * barW, 4, barW), stackScalingCard ? 10 : 12, 5, {
         fill: PALETTE.orange
@@ -1041,10 +1082,24 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
 
       drawPillLabel(
         ctx,
-        `D/C = t^2/12 = ${(t * t / 12).toFixed(3)} mm^2`,
+        `D/C = t²/12 = ${(t * t / 12).toFixed(3)} mm²`,
         cardX + cardW * 0.5,
         cardY + (stackScalingCard ? 104 : 132),
         { color: PALETTE.purple, border: PALETTE.purple, bounds: { x: cardX + 4, w: cardW - 8 } }
+      );
+    }
+
+    if (!stackScalingCard) {
+      drawPillRow(
+        ctx,
+        [
+          { text: "Orange Dot: Hinge M_p", color: PALETTE.orange, border: PALETTE.orange },
+          { text: "Dash: Undeformed", color: PALETTE.sub, border: PALETTE.line }
+        ],
+        leftInner.x + 6,
+        leftInner.y + leftInner.h - 19,
+        leftInner.w - 12,
+        { align: "center", rowH: 18 }
       );
     }
 
@@ -1054,10 +1109,10 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     if (showForceCurve) {
       const rightInner = drawPanelFrame(
         ctx,
-        g.rightX,
-        g.botY,
-        g.rightW,
-        g.botH,
+        g.right.x,
+        g.right.y,
+        g.right.w,
+        g.right.h,
         "Crush Force-Stroke & Mean P_m",
         `P_m = ${crush.meanCrushForceKn.toFixed(1)} kN · SEA = ${crush.seaKjPerKg.toFixed(1)} kJ/kg`,
         PALETTE.green
@@ -1069,9 +1124,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.clip();
 
       const px0 = rightInner.x + 44;
-      const pw = Math.max(60, rightInner.w - 60);
+      const pw = Math.max(50, rightInner.w - 60);
       const py0 = rightInner.y + 18;
-      const ph = Math.max(60, rightInner.h - 46);
+      const ph = Math.max(40, rightInner.h - 46);
       const maxS = TUBE_LENGTH_MM * 0.72;
       const maxF = Math.max(10, crush.meanCrushForceKn * 1.65);
 
@@ -1122,21 +1177,31 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      ctx.font = '600 9.5px ui-monospace, monospace';
+      ctx.font = '600 9px ui-monospace, monospace';
       ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "left";
+      ctx.fillText("F (kN)", px0 + 4, py0 + 8);
       ctx.textAlign = "right";
       ctx.fillText(crush.meanCrushForceKn.toFixed(0), px0 - 5, yPm + 3);
       ctx.fillText("0", px0 - 5, py0 + ph + 3);
       ctx.textAlign = "center";
-      ctx.fillText("0 mm", px0 + 10, py0 + ph + 14);
-      ctx.fillText(`${maxS.toFixed(0)} mm`, px0 + pw - 10, py0 + ph + 14);
+      ctx.fillText("0 mm", px0 + 12, py0 + ph + 13);
+      if (rightInner.w >= 300) {
+        ctx.fillText(`${(maxS * 0.5).toFixed(0)}`, px0 + pw * 0.5, py0 + ph + 13);
+      }
+      ctx.textAlign = "right";
+      ctx.fillText(`${maxS.toFixed(0)} mm`, px0 + pw, py0 + ph + 13);
 
-      drawBadge(
+      drawPillRow(
         ctx,
-        `P_m = ${crush.meanCrushForceKn.toFixed(1)} kN`,
-        px0 + pw - 56,
-        yPm - 13,
-        PALETTE.blue
+        [
+          { text: `P_m = ${crush.meanCrushForceKn.toFixed(1)} kN`, color: PALETTE.blue, border: PALETTE.blue },
+          { text: "Green Area: Work", color: PALETTE.green, border: PALETTE.green }
+        ],
+        px0,
+        py0 + 10,
+        pw,
+        { align: "right", rowH: 18 }
       );
 
       ctx.restore();
@@ -1147,7 +1212,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       drawDragHandle(ctx, hd, {
         hovered: state.hoveredHandle === hd.id,
         active: state.activeHandle === hd.id,
-        accent: PALETTE.orange
+        accent: PALETTE.orange,
+        bounds: hd.id === "crush_platen" ? leftInner : g.right
       });
     }
   },
@@ -1155,10 +1221,10 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
   steps: [
     {
       id: "membrane-vs-bending",
-      title: "Thin-Shell Membrane (t) vs Bending (t^3)",
-      body: "We open this thin-shell arc by comparing how metal walls resist stretching versus curving. Membrane rigidity resists in-plane pull and scales linearly with thickness t, while bending rigidity resists flexing and scales as t cubed. Halve wall thickness to 1.0 mm and watch the orange bending bar on the right card collapse eightfold.",
+      title: "Thin-Shell Membrane (t) vs Bending (t³)",
+      body: "We open this thin-shell arc by comparing how metal walls resist stretching versus curving. Membrane rigidity `C = E t / (1 - ν²)` (in `kN/mm`) resists in-plane pull and scales linearly with thickness `t`, while bending rigidity `D = E t³ / (12(1 - ν²))` (in `N·m` = `N·mm²/mm`) comes from `∫ z² dz` across thickness and scales as `t³`. Halve wall thickness to `1.0 mm` and watch the orange bending bar collapse eightfold.",
       tryPrompt:
-        "Reduce **Wall Thickness t** from 2.0 mm down to <= 1.0 mm and compare the blue C ~ t and orange D ~ t^3 bars.",
+        "Reduce **Wall Thickness t** from 2.0 mm down to ≤ 1.0 mm and compare the blue C ~ t and orange D ~ t³ bars.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 2.0,
@@ -1176,7 +1242,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Reduce Wall Thickness t <= 1.0 mm so bending rigidity D drops <= 0.125x",
+        prompt: "Reduce Wall Thickness t ≤ 1.0 mm so bending rigidity D drops ≤ 0.125x",
         check: (_sim, params) => Number(params.thicknessMm ?? 2.0) <= 1.0,
         progressText: (_sim, params) => {
           const tNow = Number(params.thicknessMm ?? 2.0);
@@ -1184,10 +1250,10 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           return `t = ${tNow.toFixed(1)} / 1.0 mm · C = ${(tNow / 2.0).toFixed(2)}x · D = ${dRatio.toFixed(3)}x`;
         },
         insight:
-          "Because D/C = t^2/12 shrinks quadratically, thin panels buckle and fold instead of carrying compressive membrane strain."
+          "Because D/C = t²/12 shrinks quadratically, thin panels buckle and fold instead of carrying compressive membrane strain."
       },
       takeaway:
-        "Shell bending stiffness scales as t^3 while membrane stiffness scales as t, driving thin rails toward local inextensional folding.",
+        "Shell bending stiffness scales as t³ while membrane stiffness scales as t, driving thin rails toward local inextensional folding.",
       whyExplanation:
         "Halving the wall thickness dropped bending rigidity eightfold while membrane stiffness only halved, proving why thin automotive shells buckle into folds rather than compressing uniformly. This cubic bending gap governs shell stability and sets the characteristic wavelength of every crease.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
@@ -1207,8 +1273,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           id: "bridge-scaling-to-buckling",
           kicker: "Concept Bridge",
           title: "How Weak Bending Turns Compression Into Sideways Snap",
-          body: "Step 1 showed that thin walls resist bending far more weakly than stretching (D ~ t^3 vs C ~ t). When you push down on the ends of a slender column, an ideal straight strut stays vertical until load P hits Euler's critical limit P_cr = pi^2 E I / L^2. Real columns always start with a tiny initial crookedness e_0 (dashed curve), turning that sharp fork into Southwell's smooth hyperbola w(P) = e_0 / (P_cr / P - 1), which diverges rapidly as P approaches P_cr.",
-          callout: "Small manufacturing bows e_0 remove ideal bifurcation and trigger large sideways deflection before P ever reaches P_cr.",
+          body: "Step 1 showed that thin walls resist bending far more weakly than stretching (`D ~ t³` vs `C ~ t`). Now push down on a **pinned-pinned** slender column (the two slate pin circles allow free end rotation): an ideal straight strut stays vertical until load `P` hits Euler's critical limit `P_cr = π² E I / L²`. Real columns always start with a tiny crookedness `e₀` (dashed gray curve), turning that sharp fork into Southwell's smooth hyperbola `w(P) = e₀ / (P_cr/P - 1)` for total sideways shape `e₀ + w(P)` (solid orange curve).",
+          callout: "Small manufacturing bows e₀ remove ideal bifurcation and trigger large sideways deflection before P ever reaches P_cr.",
           presetPatch: { mode: "buckling", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.65, strokeFrac: 0.58 },
           visibleLayers: ["bucklingCol", "southwellCurve"],
           focusHandles: [],
@@ -1217,9 +1283,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Because thin walls bend far more easily than they squash, slender columns under compression risk sudden sideways collapse. Euler-Southwell buckling shows how a tiny initial bow `e_0` amplifies hyperbolically as load `P` nears `P_cr`. Drag the load handle past `85%` on the right curve and watch the orange column bow sharply away from its dashed outline.",
+      body: "Because thin walls bend far more easily than they squash, slender columns under compression risk sudden sideways collapse. Euler-Southwell buckling shows how a tiny initial bow `e₀` (dashed gray) amplifies into `e₀ + w(P)` (solid orange) as load `P` nears `P_cr`. Drag the load handle past `85%` on the right curve and watch the orange column bow sharply away from its dashed outline.",
       tryPrompt:
-        "Drag **P / P_cr** to >= 85% (or raise **Initial Imperfection e_0**) to observe hyperbolic Southwell lateral growth.",
+        "Drag **P / P_cr** to ≥ 85% (or raise **Initial Imperfection e₀**) to observe hyperbolic Southwell lateral growth.",
       presetPatch: {
         mode: "buckling",
         thicknessMm: 1.5,
@@ -1237,7 +1303,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Axial Load P / P_cr >= 85% (or Southwell deflection w(P) >= 5.5 mm)",
+        prompt: "Push Axial Load P / P_cr ≥ 85% (or Southwell deflection w(P) ≥ 5.5 mm)",
         check: (_sim, params) =>
           Number(params.loadFrac ?? 0.45) >= 0.85 || evalBuckling(params).southwellDeflectionMm >= 5.5,
         progressText: (_sim, params) => {
@@ -1248,7 +1314,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           "Geometric imperfection eliminates sharp bifurcation and triggers rapid lateral runaway well before P reaches P_cr."
       },
       takeaway:
-        "Initial imperfections amplify along Southwell's hyperbola w(P) = e_0 / (P_cr/P - 1), collapsing slender columns before ideal Euler buckling.",
+        "Initial imperfections amplify along Southwell's hyperbola w(P) = e₀ / (P_cr/P - 1), collapsing slender columns before ideal Euler buckling.",
       whyExplanation:
         "Pushing axial load near Euler's critical threshold amplified a tiny initial bow into huge sideways deflection along Southwell's hyperbola. Real structural frames and trusses fail early because of small geometric imperfections, making imperfection knockdown factors essential in structural design.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
@@ -1268,7 +1334,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           id: "bridge-buckling-to-folding",
           kicker: "Concept Bridge",
           title: "Turning Elastic Buckling Into Controlled Accordion Collapse",
-          body: "Sideways Euler buckling absorbs very little energy because a column folds once and gives up. In a hollow square crash can, corner edges constrain each wall to fold inward and outward in repeating lobes instead. Balancing plastic hinge bending work (moment M_p = 0.25 * σ_0 * t^2) against extensional corner stretching uniquely sets the fold half-wavelength H = 0.99 * b^(2/3) * t^(1/3), producing a steady sawtooth resistance curve.",
+          body: "Sideways Euler buckling absorbs very little energy because a column folds once and gives up. In a hollow square crash can, corner edges force each wall to fold inward and outward in repeating lobes instead. Balancing plastic hinge bending work (moment `M_p = ¼ σ₀ t²` in `N·mm/mm`) against **toroidal corner stretching** (stretching steel around each 90° moving corner knuckle) uniquely fixes fold half-wavelength `H = 0.99 b^(2/3) t^(1/3)`.",
           callout: "Controlled progressive folding forces steel to yield repeatedly over the full crush stroke instead of snapping once.",
           presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.4 },
           visibleLayers: ["crushTube", "forceCurve"],
@@ -1278,7 +1344,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Instead of letting a rail snap sideways like a column, crash engineers trigger controlled accordion folding. Each orange dot is a plastic hinge line where steel yields in bending so lobes repeat at half-wavelength `H`. Drag the top platen down past `65%` stroke to stack hinge lobes on the tube and trace the orange sawtooth force peaks on the right.",
+      body: "Instead of letting a rail snap sideways like a column, crash engineers trigger controlled accordion folding. Each orange dot is a plastic hinge line (`M_p = ¼ σ₀ t²`) where steel yields in bending while 90° corners stretch toroidally, fixing fold half-wavelength `H`. Drag the top platen down past `65%` stroke to stack hinge lobes on the tube and trace the green absorbed-work area on the right.",
       tryPrompt:
         "Drag the **Stroke** platen downward past 65% (or press **Play**) to form multiple plastic hinge lobes.",
       presetPatch: {
@@ -1298,7 +1364,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Compress the crush-can to at least 65% stroke to generate >= 4 progressive folds",
+        prompt: "Compress the crush-can to at least 65% stroke to generate ≥ 4 progressive folds",
         check: (_sim, params) => Number(params.strokeFrac ?? 0.15) >= 0.65,
         progressText: (_sim, params) => {
           const c = evalCrush(params);
@@ -1321,11 +1387,11 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       }
     },
     {
-      id: "neural-crash-surrogates",
+      id: "crush-force-sea",
       title: "Mean Crush Force P_m & Specific Energy Absorption",
-      body: "Those sawtooth force peaks oscillate around a steady mean force `P_m = 13.06 * σ_0 * t^(5/3) * b^(1/3)`, whose area underneath measures total energy absorbed. Specific Energy Absorption (`SEA`) divides that absorbed crash work by tube mass, telling engineers how efficiently a rail protects passengers per kilogram. Raise flow stress `σ_0` and wall thickness `t` to push `SEA` past `18 kJ/kg`.",
+      body: "Those sawtooth force peaks oscillate around a steady mean force `P_m = 13.06 σ₀ t^(5/3) b^(1/3)`, whose green shaded area underneath measures total energy absorbed. Specific Energy Absorption (`SEA`) divides that absorbed crash work by tube mass, telling engineers how efficiently a rail protects passengers per kilogram. Raise flow stress `σ₀` and wall thickness `t` to push `SEA` past `18 kJ/kg`.",
       tryPrompt:
-        "Raise **Flow Stress sigma_0** and **Wall Thickness t** until SEA >= 18.0 kJ/kg, then answer the Concept Check.",
+        "Raise **Flow Stress σ₀** and **Wall Thickness t** until SEA ≥ 18.0 kJ/kg, then answer the Concept Check.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -1343,31 +1409,31 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Raise sigma_0 and/or thickness t until Specific Energy Absorption SEA >= 18.0 kJ/kg",
+        prompt: "Raise σ₀ and/or thickness t until Specific Energy Absorption SEA ≥ 18.0 kJ/kg",
         check: (_sim, params) => evalCrush(params).seaKjPerKg >= 18.0,
         progressText: (_sim, params) => {
           const c = evalCrush(params);
           return `SEA = ${c.seaKjPerKg.toFixed(1)} / 18.0 kJ/kg · P_m = ${c.meanCrushForceKn.toFixed(1)} kN`;
         },
         insight:
-          "Higher flow stress sigma_0 and stockier t/b ratios raise specific energy absorption per unit mass."
+          "Higher flow stress σ₀ and stockier t/b ratios raise specific energy absorption per unit mass."
       },
       microCheck: {
         question:
           "According to Wierzbicki-Abramowicz super-folding theory, if you double wall thickness t while keeping width b and flow stress fixed, by what factor does mean crushing force P_m increase?",
         options: [
-          "2^1 = 2.00x",
-          "2^(5/3) ~ 3.17x",
-          "2^2 = 4.00x",
-          "2^3 = 8.00x"
+          "2¹ = 2.00×",
+          "2^(5/3) ≈ 3.17×",
+          "2² = 4.00×",
+          "2³ = 8.00×"
         ],
         correctIndex: 1,
-        hint: "Combine hinge moment M_p ~ t^2 with fold wavelength H ~ t^(1/3) inside P_m = 13.06 * sigma_0 * t^(5/3) * b^(1/3).",
+        hint: "Combine hinge moment M_p ~ t² with fold wavelength H ~ t^(1/3) inside P_m = 13.06 σ₀ t^(5/3) b^(1/3).",
         explanation:
-          "Mean crushing force scales as t^(5/3) * b^(1/3) because hinge bending energy scales with t^2 while fold wavelength H scales with t^(1/3), giving 2^(5/3) ~ 3.17x [@wierzbicki1983]."
+          "Mean crushing force scales as t^(5/3) b^(1/3) because hinge bending energy scales with t² while fold wavelength H scales with t^(1/3), giving 2^(5/3) ≈ 3.17× [@wierzbicki1983]."
       },
       takeaway:
-        "Mean crush force scales as t^(5/3) b^(1/3), providing an exact analytical energy-absorption check for neural crash surrogates.",
+        "Mean crush force scales as t^(5/3) b^(1/3), providing an exact analytical energy-absorption benchmark for structural and neural crash models.",
       whyExplanation:
         "Raising flow stress and wall thickness boosted Specific Energy Absorption by increasing the mean crushing force faster than added steel mass. These exact Wierzbicki scaling laws anchor lightweight automotive crashworthiness design, balancing peak deceleration against structural mass.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },

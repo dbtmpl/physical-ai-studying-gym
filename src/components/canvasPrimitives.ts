@@ -80,6 +80,75 @@ export interface ResponsiveTwoPanels {
   stacked: boolean;
 }
 
+const CANVAS_ENUM_LABELS: Record<string, string> = {
+  teacher_forced: "Teacher-Forced (M=1)",
+  unrolled_ut: "Unrolled (ut)",
+  training_noise: "Training Noise",
+  koopman_rom: "Koopman ROM",
+  acdm_diffusion: "ACDM Diffusion",
+  vanilla_mse_gnn: "MSE GNN",
+  node_indep_gmm: "Indep. GMM",
+  vgae_latent: "VGAE Latent",
+  ddpm_dgn: "DDPM DGN",
+  flow_ldgn: "Flow LDGN",
+  fvm_fdm: "FVM vs. FDM",
+  vram_trap: "3D VRAM Wall",
+  muscl_tvd: "MUSCL-TVD",
+  nut_sgd: "SA Eddy Viscosity",
+  erwin_abupt: "Erwin & AB-UPT",
+  cad_jitter: "CAD Jitter",
+  tie_break: "Equidistant Ties",
+  fm_raw: "Flow Matching",
+  hig_clamp: "HIG Clamp",
+  hig_trunc: "HIG Truncate",
+  sip_bayes: "Bayes SIP",
+  naive_inv: "Naive Inverse",
+  open_loop_replay: "Open-Loop Replay",
+  narrow_dr: "Narrow DR",
+  wide_dr: "Wide DR",
+  rls_sysid: "RLS Online SysID",
+  stopgrad_ema: "Stop-Grad + EMA",
+  naive_mse: "Naive MSE",
+  async_vla: "AsyncVLA",
+  euclidean_knn: "Euclidean k-NN",
+  elem_plus_tangent: "Mesh-Adjacency BFS",
+  FixedMesh_POD: "Fixed-Mesh POD",
+  spatial_gan: "Spatial GAN",
+  tempo_gan: "tempoGAN",
+  bl_grid: "Boundary-Layer Grid",
+  nut_hist: "νₜ Histogram",
+  eth_is: "η_is",
+  ekf_state_covariance: "EKF Covariance",
+  vio_drift_ekf: "VIO Drift EKF"
+};
+
+export function humanizeCanvasLabel(raw: string): string {
+  if (!raw) return raw;
+  const trimmed = raw.trim();
+  if (trimmed in CANVAS_ENUM_LABELS) return CANVAS_ENUM_LABELS[trimmed];
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(trimmed)) {
+    return trimmed
+      .split("_")
+      .map((part) => {
+        if (/^(fdm|fvm|lbm|cfd|cad|gan|gnn|dgn|ldgn|vgae|gmm|ddpm|acdm|ppo|mpc|mppi|lqr|pid|ekf|slam|vio|nerf|tsdf|sdf|simp|smdp|pinn|sol|hig|sip|rom|sde|ode|mse|mae|rmse|psd|lsim|rff|fft|dst|cfl|tvd|muscl|bgk|dns|les|rans|sgs|vram|oom|gpu|sram|hbm|aoti|vla|vlm|wam|rtc|act|dit|jepa|ema|ssl|knn|bfs|pbd|xpbd|ipc|kkt|dls|ik|svd|pod|dr|rls|int8|fp16|fp4|kv|kl|ot|bc|rl|bptt|sbptt|dp|op|cfe|sg|ut|tn|nn|nfe)$/i.test(part)) {
+          return part.toUpperCase();
+        }
+        return part.charAt(0).toUpperCase() + part.slice(1);
+      })
+      .join(" ");
+  }
+  return raw.replace(/\b([a-z0-9]+(?:_[a-z0-9]+)+)\b/g, (tok) =>
+    tok in CANVAS_ENUM_LABELS ? CANVAS_ENUM_LABELS[tok] : tok
+  );
+}
+
+export interface ResponsiveThreePanels {
+  a: PanelBox;
+  b: PanelBox;
+  c: PanelBox;
+  layout: "single" | "two-col" | "two-row" | "three-col" | "two-top-one-bot" | "three-row";
+}
+
 export function computeResponsiveTwoPanels(
   safe: SafeRect,
   showLeft: boolean,
@@ -92,16 +161,19 @@ export function computeResponsiveTwoPanels(
     minSideBySideW?: number;
   } = {}
 ): ResponsiveTwoPanels {
-  const pad = opts.pad ?? 16;
-  const gap = opts.gap ?? 12;
+  const pad =
+    safe.w < 460 || safe.h < 340
+      ? Math.min(opts.pad ?? 14, 8)
+      : opts.pad ?? 16;
+  const gap = safe.h < 340 ? Math.min(opts.gap ?? 10, 8) : opts.gap ?? 12;
   const leftFrac = opts.leftFrac ?? 0.52;
   const topFrac = opts.topFrac ?? 0.52;
   const minSideBySideW = opts.minSideBySideW ?? 580;
 
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(120, safe.w - pad * 2);
-  const h = Math.max(120, safe.h - pad * 2);
+  const w = Math.max(80, safe.w - pad * 2);
+  const h = Math.max(80, safe.h - pad * 2);
 
   if (showLeft && !showRight) {
     return {
@@ -120,8 +192,9 @@ export function computeResponsiveTwoPanels(
 
   const stacked = safe.w < minSideBySideW || safe.w < safe.h * 0.95;
   if (stacked) {
-    const topH = Math.max(110, Math.floor((h - gap) * topFrac));
-    const botH = Math.max(110, h - gap - topH);
+    const availH = Math.max(40, h - gap);
+    const topH = Math.floor(availH * topFrac);
+    const botH = Math.max(20, availH - topH);
     return {
       left: { x, y, w, h: topH },
       right: { x, y: y + topH + gap, w, h: botH },
@@ -129,13 +202,123 @@ export function computeResponsiveTwoPanels(
     };
   }
 
-  const leftW = Math.floor((w - gap) * leftFrac);
-  const rightW = w - gap - leftW;
+  const availW = Math.max(40, w - gap);
+  const leftW = Math.floor(availW * leftFrac);
+  const rightW = Math.max(20, availW - leftW);
   return {
     left: { x, y, w: leftW, h },
     right: { x: x + leftW + gap, y, w: rightW, h },
     stacked: false
   };
+}
+
+export function computeResponsiveThreePanels(
+  safe: SafeRect,
+  showA: boolean,
+  showB: boolean,
+  showC: boolean,
+  opts: { pad?: number; gap?: number; topFrac?: number } = {}
+): ResponsiveThreePanels {
+  const pad =
+    safe.w < 460 || safe.h < 340
+      ? Math.min(opts.pad ?? 14, 8)
+      : opts.pad ?? 16;
+  const gap = safe.h < 340 ? Math.min(opts.gap ?? 10, 8) : opts.gap ?? 10;
+  const topFrac = opts.topFrac ?? 0.5;
+  const x = safe.x + pad;
+  const y = safe.y + pad;
+  const w = Math.max(80, safe.w - pad * 2);
+  const h = Math.max(80, safe.h - pad * 2);
+  const full: PanelBox = { x, y, w, h };
+  const empty: PanelBox = { x, y, w: 0, h: 0 };
+
+  const count = (showA ? 1 : 0) + (showB ? 1 : 0) + (showC ? 1 : 0);
+  if (count <= 1) {
+    return {
+      a: showA ? full : empty,
+      b: showB ? full : empty,
+      c: showC ? full : empty,
+      layout: "single"
+    };
+  }
+
+  if (count === 2) {
+    const two = computeResponsiveTwoPanels(safe, true, true, {
+      pad,
+      gap,
+      leftFrac: 0.5,
+      topFrac
+    });
+    const first = two.left;
+    const second = two.right;
+    return {
+      a: showA ? first : empty,
+      b: showB ? (showA ? second : first) : empty,
+      c: showC ? second : empty,
+      layout: two.stacked ? "two-row" : "two-col"
+    };
+  }
+
+  // On compact viewports (tablet portrait OR short mobile view like quiz open), use 2-top + 1-bottom so no panel crushes below readability
+  if (safe.w < 780 && (safe.w >= 520 || safe.h < 380)) {
+    const availH = Math.max(40, h - gap);
+    const topH = Math.floor(availH * topFrac);
+    const botH = Math.max(20, availH - topH);
+    const availW = Math.max(40, w - gap);
+    const colW = Math.floor(availW * 0.5);
+    return {
+      a: { x, y, w: colW, h: topH },
+      b: { x: x + colW + gap, y, w: availW - colW, h: topH },
+      c: { x, y: y + topH + gap, w, h: botH },
+      layout: "two-top-one-bot"
+    };
+  }
+
+  if (safe.w < 520) {
+    const availH = Math.max(60, h - gap * 2);
+    const rowH = Math.floor(availH / 3);
+    const lastH = Math.max(20, availH - rowH * 2);
+    return {
+      a: { x, y, w, h: rowH },
+      b: { x, y: y + rowH + gap, w, h: rowH },
+      c: { x, y: y + rowH * 2 + gap * 2, w, h: lastH },
+      layout: "three-row"
+    };
+  }
+
+  const availW = Math.max(60, w - gap * 2);
+  const colW = Math.floor(availW / 3);
+  const lastW = Math.max(20, availW - colW * 2);
+  return {
+    a: { x, y, w: colW, h },
+    b: { x: x + colW + gap, y, w: colW, h },
+    c: { x: x + colW * 2 + gap * 2, y, w: lastW, h },
+    layout: "three-col"
+  };
+}
+
+function wrapTextTwoLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  if (ctx.measureText(text).width <= maxWidth) return [text];
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return [ellipsizeText(ctx, text, maxWidth)];
+  let line1 = "";
+  let idx = 0;
+  while (idx < words.length) {
+    const cand = line1 ? `${line1} ${words[idx]}` : words[idx];
+    if (line1 && ctx.measureText(cand).width > maxWidth) break;
+    line1 = cand;
+    idx += 1;
+  }
+  const rest = words.slice(idx).join(" ");
+  if (!rest) return [ellipsizeText(ctx, line1, maxWidth)];
+  return [
+    ellipsizeText(ctx, line1, maxWidth),
+    ellipsizeText(ctx, rest, maxWidth)
+  ];
 }
 
 function ellipsizeText(
@@ -284,59 +467,236 @@ export function drawPanelFrame(
   subtitle?: string,
   accent: string = PALETTE.blue
 ): SafeRect {
-  const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-  const logicalCanvasW = ctx.canvas?.width ? ctx.canvas.width / Math.max(1, dpr) : 1440;
-  const logicalCanvasH = ctx.canvas?.height ? ctx.canvas.height / Math.max(1, dpr) : 900;
-  const isPrimaryStage =
-    (w >= logicalCanvasW * 0.62 && h >= logicalCanvasH * 0.48) ||
-    (w >= 760 && h >= 380);
+  const cleanTitle = humanizeCanvasLabel(title).trim();
+  const cleanSub = subtitle ? humanizeCanvasLabel(subtitle).trim() : "";
 
-  if (title.trim().length > 0 && !isPrimaryStage) {
-    ctx.save();
-    // Multi-subplot comparison view: clean floating header + subtle dashed baseline directly over paper grid
+  if (cleanTitle.length === 0) {
+    const pad = w < 460 || h < 148 ? 8 : 12;
+    return {
+      x: x + pad,
+      y: y + pad,
+      w: Math.max(20, w - pad * 2),
+      h: Math.max(20, h - pad * 2),
+      cx: x + w * 0.5,
+      cy: y + h * 0.5,
+      fullW: w,
+      fullH: h
+    };
+  }
+
+  const isCompactH = h < 148;
+  const isNarrowW = w < 460;
+  let pad = isCompactH || isNarrowW ? 10 : 12;
+  let headerH = 34;
+
+  ctx.save();
+  ctx.textBaseline = "middle";
+
+  if (isCompactH) {
+    pad = 8;
+    headerH = 22;
+    const maxTitleW = Math.max(40, w - 28);
+    let chosenFs = 8.8;
+    for (const fs of [10.5, 9.5, 8.8]) {
+      ctx.font = `600 ${fs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      if (ctx.measureText(cleanTitle).width <= maxTitleW) {
+        chosenFs = fs;
+        break;
+      }
+    }
+    ctx.font = `600 ${chosenFs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+    const drawnTitle = ellipsizeText(ctx, cleanTitle, maxTitleW);
+    const titleW = ctx.measureText(drawnTitle).width;
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(x + 11, y + 10.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = "left";
+    ctx.fillText(drawnTitle, x + 18, y + 10.5);
+
+    if (cleanSub) {
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const subW = ctx.measureText(cleanSub).width;
+      if (titleW + subW + 14 <= w - 24) {
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "right";
+        ctx.fillText(cleanSub, x + w - 8, y + 10.5);
+      }
+    }
+
     ctx.beginPath();
     ctx.setLineDash([3, 3]);
-    ctx.moveTo(x + 12, y + 28);
-    ctx.lineTo(x + w - 12, y + 28);
+    ctx.moveTo(x + 8, y + 19);
+    ctx.lineTo(x + w - 8, y + 19);
     ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
-
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(x + 14, y + 16, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.font = '600 11.5px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = PALETTE.ink;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    const maxTitleW = Math.max(40, w - 34);
-    const drawnTitle = ellipsizeText(ctx, title, maxTitleW);
-    const titleWidth = ctx.measureText(drawnTitle).width;
-    ctx.fillText(drawnTitle, x + 23, y + 16);
-
-    if (subtitle) {
-      ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const maxSubWidth = w - 35 - titleWidth - 14;
-      if (maxSubWidth >= 45) {
-        const sub = ellipsizeText(ctx, subtitle, maxSubWidth);
-        if (sub && ctx.measureText(sub).width <= maxSubWidth) {
-          ctx.fillStyle = PALETTE.mute;
-          ctx.textAlign = "right";
-          ctx.fillText(sub, x + w - 12, y + 16);
+  } else if (isNarrowW) {
+    const maxTitleW = Math.max(40, w - 30);
+    let singleFs = 0;
+    for (const fs of [11, 10, 9.2]) {
+      ctx.font = `600 ${fs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      const tw = ctx.measureText(cleanTitle).width;
+      if (tw <= maxTitleW) {
+        if (!cleanSub) {
+          singleFs = fs;
+          break;
+        }
+        ctx.font = '500 9.2px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const sw = ctx.measureText(cleanSub).width;
+        if (tw + sw + 14 <= w - 26) {
+          singleFs = fs;
+          break;
         }
       }
     }
-    ctx.restore();
+
+    if (singleFs > 0) {
+      headerH = 30;
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(x + 12, y + 13.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = `600 ${singleFs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = "left";
+      ctx.fillText(cleanTitle, x + 20, y + 13.5);
+
+      if (cleanSub) {
+        ctx.font = '500 9.2px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "right";
+        ctx.fillText(cleanSub, x + w - 10, y + 13.5);
+      }
+
+      ctx.beginPath();
+      ctx.setLineDash([3, 3]);
+      ctx.moveTo(x + 10, y + 25.5);
+      ctx.lineTo(x + w - 10, y + 25.5);
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      // Two-line non-truncated mobile header
+      headerH = 38;
+      ctx.font = '600 10px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif';
+      const titleFitsOne = ctx.measureText(cleanTitle).width <= maxTitleW;
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(x + 12, y + 11.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (titleFitsOne && cleanSub) {
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(cleanTitle, x + 20, y + 11.5);
+
+        ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.mute;
+        ctx.fillText(ellipsizeText(ctx, cleanSub, maxTitleW), x + 20, y + 24.5);
+      } else {
+        let wrapFs = 9.8;
+        let lines = wrapTextTwoLines(ctx, cleanTitle, maxTitleW);
+        if (lines.length === 2 && lines[1].endsWith("…")) {
+          wrapFs = 9;
+          ctx.font = `600 ${wrapFs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+          lines = wrapTextTwoLines(ctx, cleanTitle, maxTitleW);
+        }
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(lines[0], x + 20, y + 11);
+        if (lines[1]) {
+          ctx.fillText(lines[1], x + 20, y + 23.5);
+        }
+      }
+
+      ctx.beginPath();
+      ctx.setLineDash([3, 3]);
+      ctx.moveTo(x + 10, y + 33.5);
+      ctx.lineTo(x + w - 10, y + 33.5);
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  } else {
+    headerH = 34;
+    const maxAvail = Math.max(40, w - 34);
+    let chosenFs = 11.5;
+    let chosenSubFs = 10.2;
+    for (const [tf, sf] of [
+      [11.5, 10.2],
+      [10.5, 9.5],
+      [10, 9]
+    ]) {
+      ctx.font = `600 ${tf}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      const tw = ctx.measureText(cleanTitle).width;
+      if (!cleanSub) {
+        if (tw <= maxAvail) {
+          chosenFs = tf;
+          break;
+        }
+      } else {
+        ctx.font = `500 ${sf}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        const sw = ctx.measureText(cleanSub).width;
+        if (tw + sw + 16 <= maxAvail) {
+          chosenFs = tf;
+          chosenSubFs = sf;
+          break;
+        }
+      }
+      chosenFs = tf;
+      chosenSubFs = sf;
+    }
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(x + 14, y + 15.5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = `600 ${chosenFs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = "left";
+    const drawnTitle = ellipsizeText(ctx, cleanTitle, maxAvail);
+    const titleWidth = ctx.measureText(drawnTitle).width;
+    ctx.fillText(drawnTitle, x + 23, y + 15.5);
+
+    if (cleanSub) {
+      ctx.font = `500 ${chosenSubFs}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const maxSubWidth = w - 35 - titleWidth - 14;
+      if (maxSubWidth >= 45) {
+        const sub = ellipsizeText(ctx, cleanSub, maxSubWidth);
+        if (sub && ctx.measureText(sub).width <= maxSubWidth) {
+          ctx.fillStyle = PALETTE.mute;
+          ctx.textAlign = "right";
+          ctx.fillText(sub, x + w - 12, y + 15.5);
+        }
+      }
+    }
+
+    ctx.beginPath();
+    ctx.setLineDash([3, 3]);
+    ctx.moveTo(x + 12, y + 28.5);
+    ctx.lineTo(x + w - 12, y + 28.5);
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
-  const pad = 12;
+  ctx.restore();
+
   const innerX = x + pad;
-  const innerY = y + 36;
+  const innerY = y + headerH;
   const innerW = Math.max(20, w - pad * 2);
-  const innerH = Math.max(20, h - 36 - pad);
+  const innerH = Math.max(20, h - headerH - pad);
   return {
     x: innerX,
     y: innerY,
@@ -363,7 +723,7 @@ export function drawPillLabel(
     padX?: number;
     padY?: number;
     maxWidth?: number;
-    bounds?: { x: number; w: number };
+    bounds?: { x: number; y?: number; w: number; h?: number };
   } = {}
 ): void {
   ctx.save();
@@ -374,10 +734,11 @@ export function drawPillLabel(
   const padY = opts.padY ?? 3;
   const effectiveMaxW =
     opts.maxWidth ?? (opts.bounds ? Math.max(40, opts.bounds.w - 4) : undefined);
+  const cleanText = humanizeCanvasLabel(text);
   const labelText =
     effectiveMaxW !== undefined
-      ? ellipsizeText(ctx, text, Math.max(20, effectiveMaxW - padX * 2))
-      : text;
+      ? ellipsizeText(ctx, cleanText, Math.max(20, effectiveMaxW - padX * 2))
+      : cleanText;
   const metrics = ctx.measureText(labelText);
   const bw = metrics.width + padX * 2;
   const bh = 18 + (padY - 3) * 2;
@@ -386,13 +747,20 @@ export function drawPillLabel(
   if (opts.align === "left") bx = x;
   else if (opts.align === "right") bx = x - bw;
 
+  let by = y - bh * 0.5;
+
   if (opts.bounds) {
     const lo = opts.bounds.x + 2;
     const hi = opts.bounds.x + opts.bounds.w - bw - 2;
     bx = lo <= hi ? clamp(bx, lo, hi) : opts.bounds.x + (opts.bounds.w - bw) * 0.5;
+    if (opts.bounds.y !== undefined && opts.bounds.h !== undefined) {
+      const yLo = opts.bounds.y + 2;
+      const yHi = opts.bounds.y + opts.bounds.h - bh - 2;
+      by = yLo <= yHi ? clamp(by, yLo, yHi) : opts.bounds.y + (opts.bounds.h - bh) * 0.5;
+    }
   }
 
-  const by = y - bh * 0.5;
+  const cy = by + bh * 0.5;
 
   roundedRectPath(ctx, bx, by, bw, bh, bh * 0.5);
   ctx.fillStyle = opts.bg ?? "rgba(255, 255, 255, 0.94)";
@@ -406,8 +774,81 @@ export function drawPillLabel(
   ctx.fillStyle = opts.color ?? PALETTE.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(labelText, bx + bw * 0.5, y + 0.5);
+  ctx.fillText(labelText, bx + bw * 0.5, cy + 0.5);
   ctx.restore();
+}
+
+export function drawPillRow(
+  ctx: CanvasRenderingContext2D,
+  pills: { text: string; color?: string; border?: string; bg?: string }[],
+  x: number,
+  y: number,
+  maxW: number,
+  opts: {
+    align?: "left" | "center" | "right";
+    font?: string;
+    gapX?: number;
+    rowH?: number;
+    padX?: number;
+    padY?: number;
+  } = {}
+): number {
+  if (pills.length === 0) return 0;
+  const font = opts.font ?? '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const gapX = opts.gapX ?? 5;
+  const rowH = opts.rowH ?? 19;
+  const padX = opts.padX ?? 6;
+  const padY = opts.padY ?? 2;
+  const align = opts.align ?? "right";
+
+  ctx.save();
+  ctx.font = font;
+  const measured = pills.map((p) => {
+    const clean = humanizeCanvasLabel(p.text);
+    const w = Math.min(maxW, ctx.measureText(clean).width + padX * 2);
+    return { ...p, clean, w };
+  });
+  ctx.restore();
+
+  const rows: typeof measured[] = [];
+  let current: typeof measured = [];
+  let curW = 0;
+  for (const item of measured) {
+    const nextW = current.length === 0 ? item.w : curW + gapX + item.w;
+    if (current.length > 0 && nextW > maxW) {
+      rows.push(current);
+      current = [item];
+      curW = item.w;
+    } else {
+      current.push(item);
+      curW = nextW;
+    }
+  }
+  if (current.length > 0) rows.push(current);
+
+  rows.forEach((row, rIdx) => {
+    const totalW =
+      row.reduce((s, item) => s + item.w, 0) + gapX * Math.max(0, row.length - 1);
+    let cursorX = x;
+    if (align === "right") cursorX = x + maxW - totalW;
+    else if (align === "center") cursorX = x + (maxW - totalW) * 0.5;
+    const ry = y + rIdx * rowH;
+    for (const item of row) {
+      drawPillLabel(ctx, item.clean, cursorX, ry, {
+        align: "left",
+        color: item.color,
+        border: item.border,
+        bg: item.bg,
+        font,
+        padX,
+        padY,
+        maxWidth: item.w
+      });
+      cursorX += item.w + gapX;
+    }
+  });
+
+  return rows.length * rowH;
 }
 
 export function drawBadge(
@@ -416,7 +857,7 @@ export function drawBadge(
   x: number,
   y: number,
   toneColorHex: string = PALETTE.blue,
-  opts: { maxWidth?: number; bounds?: { x: number; w: number } } = {}
+  opts: { maxWidth?: number; bounds?: { x: number; y?: number; w: number; h?: number } } = {}
 ): void {
   drawPillLabel(ctx, text, x, y, {
     color: toneColorHex,
@@ -512,6 +953,7 @@ export function drawDragHandle(
     active?: boolean;
     accent?: string;
     labelOffsetY?: number;
+    bounds?: { x: number; y: number; w: number; h: number };
   } = {}
 ): void {
   const zoomComp = clamp(1 / activeCameraScale, 0.65, 1.3);
@@ -567,12 +1009,16 @@ export function drawDragHandle(
     const defaultOffset =
       active && activeIsTouchModality ? -(r + 28 * zoomComp) : -(r + 16);
     const chosenOffset = opts.labelOffsetY ?? defaultOffset;
+    const minTopY = opts.bounds ? opts.bounds.y + 12 : 46;
     const flippedOffset =
-      handle.y + chosenOffset < 44 && chosenOffset < 0 ? r + 24 : chosenOffset;
+      handle.y + chosenOffset < minTopY && chosenOffset < 0
+        ? r + 16
+        : chosenOffset;
     drawPillLabel(ctx, handle.label, handle.x, handle.y + flippedOffset, {
       color: active ? accent : PALETTE.ink,
       border: active || hovered ? accent : PALETTE.line,
-      font: '600 10px ui-monospace, SFMono-Regular, Menlo, monospace'
+      font: '600 10px ui-monospace, SFMono-Regular, Menlo, monospace',
+      bounds: opts.bounds
     });
   }
   ctx.restore();

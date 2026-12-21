@@ -1,12 +1,14 @@
 import React from "react";
 import {
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDashedLeader,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -58,20 +60,18 @@ function buildNuSweep(slenderness: number): { nu: number; fullNorm: number; sriN
 }
 
 function getMohrGeometry(safe: SafeRect, showRight = true) {
-  const pad = 16;
-  const ax = safe.x + pad;
-  const ay = safe.y + pad;
-  const aw = Math.max(260, safe.w - pad * 2);
-  const ah = Math.max(200, safe.h - pad * 2);
-  const twoCol = showRight && aw >= 540;
-  const leftW = showRight ? (twoCol ? Math.round(aw * 0.46) : aw) : aw;
-  const rightX = twoCol ? ax + leftW + 12 : ax;
-  const rightW = twoCol ? aw - leftW - 12 : aw;
-  const topH = showRight ? (twoCol ? ah : Math.round(ah * 0.48)) : ah;
-  const botY = twoCol ? ay : ay + topH + 10;
-  const botH = twoCol ? ah : ah - topH - 10;
-
-  return { ax, ay, aw, ah, twoCol, leftW, rightX, rightW, topH, botY, botH };
+  const layout = computeResponsiveTwoPanels(safe, true, showRight, {
+    pad: 14,
+    gap: 10,
+    leftFrac: 0.46,
+    topFrac: 0.5,
+    minSideBySideW: 540
+  });
+  return {
+    left: layout.left,
+    right: layout.right,
+    stacked: layout.stacked
+  };
 }
 
 function getMohrCircleTransform(
@@ -89,14 +89,14 @@ function getMohrCircleTransform(
   const maxR = Math.max(40, mohr.radius + 20);
   const scale = clamp(
     Math.min(
-      (rightInner.w * 0.42) / maxAbsSigma,
+      (rightInner.w * 0.4) / maxAbsSigma,
       (rightInner.h * 0.36) / maxR
     ),
-    0.5,
+    0.32,
     2.4
   );
   const ox = rightInner.cx;
-  const oy = rightInner.cy + 6;
+  const oy = rightInner.cy + 4;
   return { ox, oy, scale };
 }
 
@@ -171,7 +171,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
             fill: PALETTE.ink,
             fontFamily: "ui-monospace, monospace"
           },
-          `Tip Deflection / Timoshenko (L/t=${slenderness.toFixed(0)}, nu=${nu.toFixed(3)})`
+          `Tip Deflection / Timoshenko (L/t=${slenderness.toFixed(0)}, ν=${nu.toFixed(3)})`
         ),
         // Analytical 100% dashed vertical guide
         h("line", {
@@ -218,11 +218,11 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
           rx: 7,
           fill: PALETTE.green
         }),
-        // Full 2x2 Q4 bar
+        // Full 2×2 Q4 bar
         h(
           "text",
           { x: barX, y: 80, fontSize: 10, fontWeight: 600, fill: PALETTE.red },
-          `Full 2x2 Q4: ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}%`
+          `Full 2×2 Q4: ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}%`
         ),
         h("rect", {
           x: barX,
@@ -283,7 +283,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
     );
   }
 
-  // Mode A: Mohr & Hydrostatic-Deviatoric Split
+  // Stress & Mohr Circle Inspector
   const m = evalMohr(sim, params);
   const p = Number(params.hydrostaticP ?? 0);
   const mBase = computeMohrCircle({
@@ -334,7 +334,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
       h(
         "text",
         { x: 12, y: 36, fontSize: 9.5, fill: PALETTE.purple, fontWeight: 600 },
-        `Mean sigma_m = ${m.sigmaMean.toFixed(1)} MPa (p = ${p.toFixed(0)})`
+        `Mean σ_m = ${m.sigmaMean.toFixed(1)} MPa (p = ${p.toFixed(0)})`
       ),
       h("rect", {
         x: m.sigmaMean >= 0 ? midX : midX + clamp(m.sigmaMean * sigScale, -110, 0),
@@ -348,7 +348,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
       h(
         "text",
         { x: 12, y: 74, fontSize: 9.5, fill: PALETTE.green, fontWeight: 600 },
-        `von Mises sqrt(3 J2) = ${m.vonMises.toFixed(2)} MPa (Invariant!)`
+        `von Mises √(3 J₂) = ${m.vonMises.toFixed(2)} MPa (Invariant!)`
       ),
       h("rect", {
         x: 14,
@@ -368,7 +368,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
           fill: PALETTE.sub,
           fontFamily: "ui-monospace, monospace"
         },
-        `J2(p=${p.toFixed(0)})=${m.J2.toFixed(1)} == J2(p=0)=${mBase.J2.toFixed(1)}`
+        `J₂(p=${p.toFixed(0)})=${m.J2.toFixed(1)} == J₂(p=0)=${mBase.J2.toFixed(1)}`
       ),
       h(
         "text",
@@ -379,7 +379,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
           fill: PALETTE.blue,
           fontFamily: "ui-monospace, monospace"
         },
-        `theta_p=${m.thetaPrincipalDeg.toFixed(1)} deg | R=tau_max=${m.radius.toFixed(1)} MPa`
+        `θ_p=${m.thetaPrincipalDeg.toFixed(1)}° | R=τ_max=${m.radius.toFixed(1)} MPa`
       )
     )
   );
@@ -392,11 +392,11 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
   title: "Cauchy Stress, Mohr's Circle & Q4 Locking",
   shortTitle: "Mohr Circle & Q4 Locking",
   subtitle:
-    "2D traction cut-plane rotation, hydrostatic-deviatoric J2 invariance, and Q4 finite-element shear/volumetric locking vs SRI/B-bar.",
+    "2D traction cut-plane rotation, hydrostatic-deviatoric J₂ invariance, and Q4 finite-element shear/volumetric locking vs SRI/B-bar.",
   tags: ["Physics Theory", "Foundational"],
   previewKind: "mohr",
   controlsSummary:
-    "Drag cut angle theta or Mohr circle point/center in Mode A; drag beam slenderness or Poisson nu in Mode B.",
+    "Drag cut angle θ or Mohr circle point/center in Stress mode; drag beam slenderness or Poisson ν in Locking mode.",
   landmarkPapers: ["hughes2000fem", "simo1998", "acary2008"],
   hasTransport: false,
   introPages: [
@@ -404,8 +404,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-1-hook",
       kicker: "Stress & Elasticity",
       title: "Why Internal Forces Depend on How You Slice a Beam",
-      body: "Pull on a steel bar and it stretches, yet diagonal cracks often appear at 45° where sliding shear peaks. On screen, a purple cut plane slices a loaded square block at angle `θ`, splitting force per unit area (**traction `t = σ n`**) into blue normal pull `σ_n` and orange sliding shear `τ_n`. Mechanics captures every slice angle at once via **Cauchy stress `σ`** and maps them onto Mohr's circle.",
-      callout: "One stress tensor at a point produces different normal and shear forces depending on the slice angle θ.",
+      body: "Pull straight on a steel bar and diagonal cracks still form at 45° where sliding shear peaks. On screen, a purple cut plane slices a loaded square block at angle `θ`, mapping the 2×2 **Cauchy stress matrix** `σ = [[σ_xx, τ_xy], [τ_xy, σ_yy]]` (`+σ` = tension pull, `-σ` = compression push, `+τ` = tangential shear) into surface force per unit area (**traction `t = σ n`**). Color arrows show blue normal pull `σ_n`, orange sliding shear `τ_n`, green total traction `t`, slate cut normal `n(θ)`, and the dashed principal axis `θ_p`.",
+      callout: "One Cauchy stress matrix at a point yields different normal and shear forces depending on slice angle θ.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -417,16 +417,37 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       },
       visibleLayers: ["cauchy"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
       camera: { scale: 1.14, nx: 0.5, ny: 0.52 }
     },
     {
-      id: "intro-2-mohr-guide",
+      id: "intro-2-mohr-2theta",
       kicker: "Visual Guide",
-      title: "Reading the Cut Plane, 2θ Rotation, and Pressure Shift",
-      body: "On the left, a purple slice cuts the square block: blue shows straight pull `σ_n`, orange shows sliding shear `τ_n`, and green is total traction `t = σ n`. On the right, Mohr's circle plots every slice at doubled angle **`2θ`**: turning the cut `90°` lands on the perpendicular face, sweeping `180°` across the circle! Uniform pressure `p` slides the circle left without changing radius `R` or shear risk.",
-      callout: "Hydrostatic squeezing (-p I) shifts normal stress left while leaving shear radius R and metal yield risk identical.",
+      title: "Mohr's Circle, the 2θ Factor, and Downward +τ_n Convention",
+      body: "On the right, **Mohr's circle** plots `(σ_n, τ_n)` for every cut angle at once, centered at mean stress `C = ½(σ_xx + σ_yy)` with radius `R = τ_max`. Notice the vertical axis draws **`+τ_n` pointing downward**! That textbook sign choice makes counterclockwise physical slice rotation `θ` match counterclockwise `2θ` sweeps around the circle: turning the cut `90°` lands on the perpendicular face (`180°` across the circle), crossing the horizontal axis at **principal stresses** `(σ₁, σ₂)` where shear `τ_n = 0`.",
+      callout: "Drawing +τ_n downward keeps counterclockwise slice angle θ synchronized with counterclockwise 2θ motion on the circle.",
+      presetPatch: {
+        mode: "mohr",
+        sigmaXx: 80,
+        sigmaYy: 20,
+        tauXy: 35,
+        hydrostaticP: 0,
+        nu: 0.3,
+        slenderness: 12
+      },
+      visibleLayers: ["cauchy", "mohr"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-3-hydrostatic",
+      kicker: "Yield Invariance",
+      title: "Hydrostatic Pressure vs Deviatoric Shear Distortion",
+      body: "Sink a steel hull to the Mariana Trench (~110 MPa water pressure) and it squeezes uniformly from all sides without yielding. Mathematically, uniform **hydrostatic pressure `-p I`** (`I₃` = 3×3 identity matrix) shifts normal stresses equally, sliding Mohr's circle left without changing radius `R`. Plastic distortion depends solely on **deviatoric stress `s = σ - σ_m I`**, tracked via double contraction `J₂ = ½ s:s` (half the sum of squared entries of `s`) and von Mises stress `σ_vM = √(3 J₂)`.",
+      callout: "Uniform pressure -p I slides Mohr's circle horizontally while leaving radius R and von Mises σ_vM invariant.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -438,16 +459,37 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       },
       visibleLayers: ["cauchy", "mohr"],
       focusHandles: [],
-      hudIndices: [1, 2, 4],
+      hudIndices: [1, 3, 4],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-3-q4-locking",
+      id: "intro-4-q4-gauss",
       kicker: "Finite-Element Meshes",
-      title: "Why Standard Q4 Elements Freeze Like Concrete",
-      body: "A real slender beam bends along the dashed **Timoshenko curve** (exact bending including shear). Computers split it into 4-node quads (`Q4`) evaluated at **`2×2` Gauss points** (4 internal sample locations per cell). For slender beams or near-incompressible rubber (**Poisson's ratio `ν`** near `0.5`, meaning sideways bulge preserves volume), parasitic checks over-constrain cells: the frozen red beam (< 3% deflection) is a **numerical Q4 locking artifact**.",
-      callout: "Over-constrained 2x2 Gauss points invent fake shear and bulk stiffness, freezing deflection to a few percent of truth.",
+      title: "Discretizing Beams Into Q4 Elements and 2×2 Gauss Points",
+      body: "Next we switch from one point to a full cantilever beam. Real slender beams bend smoothly along the dashed **Timoshenko curve** (combining **Euler-Bernoulli** pure bending plus shear correction `κ = 5/6` with shear modulus `G`, area `A`, and moment `I`). Thin sheet stress uses **plane stress** (`σ_zz = 0`), whereas thick beams and walls enforce **plane strain** (`ε_zz = 0`, effective modulus `E' = E/(1 - ν²)`). Computers split the beam into straight-edged 4-node quads (`Q4`) evaluated at **`2×2` Gauss sample points**.",
+      callout: "Straight-edged Q4 cells sampled at 2×2 Gauss points struggle to curve without inventing fake internal strain.",
+      presetPatch: {
+        mode: "locking",
+        nu: 0.3,
+        slenderness: 16,
+        sigmaXx: 80,
+        sigmaYy: 20,
+        tauXy: 35,
+        hydrostaticP: 0
+      },
+      visibleLayers: ["beam", "sweep"],
+      focusHandles: [],
+      hudIndices: [0, 2, 4],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+    },
+    {
+      id: "intro-5-two-locks",
+      kicker: "Locking Pathologies",
+      title: "Shear Locking (Slender L/t) vs Volumetric Locking (ν → 0.5)",
+      body: "Two distinct **numerical Q4 locking artifacts** freeze the red `2×2` mesh far stiffer than reality. First, **shear locking**: as beam slenderness `L/t` grows even at ordinary steel `ν = 0.30`, straight-edged Q4 cells generate fake transverse shear `γ_xy` at off-center Gauss points. Second, **volumetric locking**: as Poisson's ratio `ν` (sideways bulge ratio) nears `0.5` like rubber, Lamé modulus `λ = Eν/((1+ν)(1-2ν))` shoots toward infinity and four divergence checks per cell lock bending rigid.",
+      callout: "Shear locking strikes slender beams at normal ν = 0.30; volumetric locking strikes near-incompressible materials as ν → 0.5.",
       presetPatch: {
         mode: "locking",
         nu: 0.49,
@@ -459,16 +501,16 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       },
       visibleLayers: ["beam", "sweep"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 2, 3],
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
     },
     {
-      id: "intro-4-sri-cure",
+      id: "intro-6-sri-bbar",
       kicker: "Numerical Cure",
-      title: "How Selective Reduced Integration (SRI / B-bar) Unlocks Bending",
-      body: "Dropping every term to 1 center sample point allows floppy **hourglass modes** (unrealistic bowtie wobbles invisible at a cell's center). **Selective Reduced Integration (`SRI` / `B-bar`)** splits energy cleanly: shape-distorting bending stays at `2×2` Gauss points for stability, while volume change and transverse shear sample at 1 center point. Even at `ν = 0.495`, the green `SRI` beam tracks exact bending.",
-      callout: "Green SRI lifts artificial locking constraints while full 2x2 deviatoric sampling prevents floppy hourglass modes.",
+      title: "Hourglass Modes vs Selective Reduced Integration (SRI / B-bar)",
+      body: "Simply evaluating every energy term at 1 center point unlocks bending, yet allows floppy **hourglass modes** (unrealistic bowtie zigzags that have zero strain right at a cell's center!). **Selective Reduced Integration (`SRI` / `B-bar`)** splits stiffness `D = D_dev + D_vol + D_shear` using an element-averaged volumetric/shear matrix `B̄`: shape-distorting bending `D_dev` stays on `2×2` Gauss points for full rank stability, while `D_vol + D_shear` evaluate at 1 center point. Even at `ν = 0.495`, the green `SRI` beam tracks exact bending.",
+      callout: "Green SRI lifts artificial locking constraints while 2×2 deviatoric sampling blocks floppy hourglass bowtie modes.",
       presetPatch: {
         mode: "locking",
         nu: 0.495,
@@ -500,14 +542,14 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       key: "mode",
       label: "Interactive Mode",
       options: [
-        { value: "mohr", label: "A: Mohr's Circle & Stress" },
-        { value: "locking", label: "B: Q4 FEM Locking" }
+        { value: "mohr", label: "Mohr's Circle & Stress" },
+        { value: "locking", label: "Q4 Beam Locking" }
       ]
     },
     {
       kind: "slider",
       key: "sigmaXx",
-      label: "Normal Stress sigma_xx",
+      label: "Normal Stress σ_xx",
       min: -80,
       max: 140,
       step: 5,
@@ -517,7 +559,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       kind: "slider",
       key: "sigmaYy",
-      label: "Normal Stress sigma_yy",
+      label: "Normal Stress σ_yy",
       min: -80,
       max: 140,
       step: 5,
@@ -527,7 +569,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       kind: "slider",
       key: "tauXy",
-      label: "Shear Stress tau_xy",
+      label: "Shear Stress τ_xy",
       min: -80,
       max: 80,
       step: 5,
@@ -547,7 +589,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       kind: "slider",
       key: "nu",
-      label: "Poisson's Ratio nu",
+      label: "Poisson's Ratio ν",
       min: 0,
       max: 0.499,
       step: 0.001,
@@ -568,7 +610,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "uniaxial-mohr",
       label: "Biaxial + Shear Mohr",
-      description: "Rotate cut-plane theta and watch traction t = sigma*n trace Mohr's circle at 2*theta.",
+      description: "Rotate cut-plane θ and watch traction t = σ n trace Mohr's circle at 2θ.",
       params: {
         mode: "mohr",
         sigmaXx: 80,
@@ -582,7 +624,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "deep-ocean",
       label: "Deep-Ocean Pressure p=90",
-      description: "Adding -p*I slides Mohr's circle left by 90 MPa while radius R and von Mises stay invariant.",
+      description: "Adding -p I slides Mohr's circle left by 90 MPa while radius R and von Mises stay invariant.",
       params: {
         mode: "mohr",
         sigmaXx: 80,
@@ -596,7 +638,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "shear-locking",
       label: "Slender Shear Lock (L/t=40)",
-      description: "Full 2x2 Q4 locks at ~2% of exact Timoshenko deflection while SRI/B-bar tracks analytical.",
+      description: "Full 2×2 Q4 locks at ~2% of exact Timoshenko deflection at ν = 0.30 while SRI/B-bar tracks analytical.",
       params: {
         mode: "locking",
         nu: 0.3,
@@ -609,7 +651,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     },
     {
       id: "volumetric-locking",
-      label: "Incompressible Lock (nu=0.499)",
+      label: "Incompressible Lock (ν=0.499)",
       description: "Plane-strain volumetric constraint traps full Q4; 1-pt volumetric SRI cures locking.",
       params: {
         mode: "locking",
@@ -640,7 +682,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       const q4 = evalCantilever(params);
       return [
         {
-          label: "Full 2x2 Q4",
+          label: "Full 2×2 Q4",
           value: `${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}%`,
           unit: "exact",
           tone: q4.fullQ4.normalizedDeflection < 0.45 ? "red" : "orange"
@@ -657,7 +699,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           tone: q4.lockingStiffnessRatio > 3 ? "red" : "blue"
         },
         {
-          label: "Poisson nu",
+          label: "Poisson ν",
           value: Number(params.nu ?? 0.3).toFixed(3),
           tone: Number(params.nu ?? 0.3) > 0.48 ? "purple" : "ink"
         },
@@ -671,10 +713,10 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
 
     const m = evalMohr(sim, params);
     return [
-      { label: "Cut Angle theta", value: sim.thetaDeg.toFixed(1), unit: "deg", tone: "purple" },
-      { label: "Normal sigma_n", value: m.sigmaN.toFixed(1), unit: "MPa", tone: "blue" },
-      { label: "Shear tau_n", value: m.tauN.toFixed(1), unit: "MPa", tone: "orange" },
-      { label: "Principals (s1, s2)", value: `${m.sigma1.toFixed(0)}, ${m.sigma2.toFixed(0)}`, unit: "MPa", tone: "ink" },
+      { label: "Cut Angle θ", value: sim.thetaDeg.toFixed(1), unit: "°", tone: "purple" },
+      { label: "Normal σ_n", value: m.sigmaN.toFixed(1), unit: "MPa", tone: "blue" },
+      { label: "Shear τ_n", value: m.tauN.toFixed(1), unit: "MPa", tone: "orange" },
+      { label: "Principals σ₁,σ₂", value: `${m.sigma1.toFixed(0)}, ${m.sigma2.toFixed(0)}`, unit: "MPa", tone: "ink" },
       { label: "von Mises", value: m.vonMises.toFixed(1), unit: "MPa", tone: "green" }
     ];
   },
@@ -687,27 +729,29 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       const g = getMohrGeometry(safe, showSweep);
       const slenderness = Number(state.params.slenderness ?? 12);
       const nu = Number(state.params.nu ?? 0.3);
+      const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
       const leftInner = {
-        x: g.ax + 12,
-        y: g.ay + 36,
-        w: g.leftW - 24,
-        h: g.topH - 48
+        x: g.left.x + 12,
+        y: g.left.y + lHeaderH,
+        w: Math.max(40, g.left.w - 24),
+        h: Math.max(40, g.left.h - lHeaderH - 12)
       };
-      const beamX0 = leftInner.x + 28;
-      const beamMaxW = Math.max(80, leftInner.w - 56);
+      const beamX0 = leftInner.x + 24;
+      const beamMaxW = Math.max(60, leftInner.w - 48);
       const beamLenPx = beamMaxW * clamp((slenderness - 4) / 36, 0.12, 1.0);
-      const beamCy = leftInner.y + leftInner.h * 0.36;
+      const beamCy = leftInner.y + leftInner.h * 0.34;
 
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12)
       };
-      const px0 = rightInner.x + 40;
-      const pw = Math.max(60, rightInner.w - 58);
-      const py0 = rightInner.y + 14;
-      const ph = Math.max(60, rightInner.h - 40);
+      const px0 = rightInner.x + 42;
+      const pw = Math.max(50, rightInner.w - 58);
+      const py0 = rightInner.y + 18;
+      const ph = Math.max(40, rightInner.h - 42);
       const nuX = px0 + clamp(nu / 0.499, 0, 1) * pw;
       const q4 = evalCantilever(state.params);
       const nuY = py0 + ph * (1 - clamp(q4.fullQ4.normalizedDeflection, 0, 1.15) / 1.2);
@@ -727,7 +771,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           x: nuX,
           y: nuY,
           radius: 8.5,
-          label: `nu = ${nu.toFixed(3)}`
+          label: `ν = ${nu.toFixed(3)}`
         });
       }
       return allHandles.filter((hd) => isHandleFocused(state, hd.id));
@@ -746,37 +790,39 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       hydrostaticP: 0
     });
 
+    const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
     const leftInner = {
-      x: g.ax + 12,
-      y: g.ay + 36,
-      w: g.leftW - 24,
-      h: g.topH - 48
+      x: g.left.x + 12,
+      y: g.left.y + lHeaderH,
+      w: Math.max(40, g.left.w - 24),
+      h: Math.max(40, g.left.h - lHeaderH - 12)
     };
     const bCx = leftInner.x + leftInner.w * 0.5;
-    const bCy = leftInner.y + leftInner.h * 0.54;
-    const orbitR = clamp(Math.min(leftInner.w, leftInner.h) * 0.34, 42, 92);
+    const bCy = leftInner.y + leftInner.h * 0.56;
+    const orbitR = clamp(Math.min(leftInner.w, leftInner.h - 24) * 0.32, 34, 88);
     const thetaRad = (state.sim.thetaDeg * Math.PI) / 180;
 
     const allHandles: DragHandle[] = [
       {
         id: "cut_angle",
-        x: bCx + Math.cos(thetaRad) * orbitR,
-        y: bCy - Math.sin(thetaRad) * orbitR,
+        x: clamp(bCx + Math.cos(thetaRad) * orbitR, leftInner.x + 14, leftInner.x + leftInner.w - 14),
+        y: clamp(bCy - Math.sin(thetaRad) * orbitR, leftInner.y + 18, leftInner.y + leftInner.h - 14),
         radius: 8.5,
-        label: `theta=${state.sim.thetaDeg.toFixed(0)} deg`
+        label: `θ=${state.sim.thetaDeg.toFixed(0)}°`
       }
     ];
 
     if (showMohr) {
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48,
-        cx: g.rightX + g.rightW * 0.5,
-        cy: g.botY + 36 + (g.botH - 48) * 0.5,
-        fullW: g.rightW,
-        fullH: g.botH
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12),
+        cx: g.right.x + g.right.w * 0.5,
+        cy: g.right.y + rHeaderH + (g.right.h - rHeaderH - 12) * 0.5,
+        fullW: g.right.w,
+        fullH: g.right.h
       };
       const tr = getMohrCircleTransform(rightInner, mohr, mohrBase);
       const ptX = tr.ox + mohr.sigmaN * tr.scale;
@@ -789,7 +835,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           x: clamp(ptX, rightInner.x + 16, rightInner.x + rightInner.w - 16),
           y: clamp(ptY, rightInner.y + 16, rightInner.y + rightInner.h - 16),
           radius: 8.5,
-          label: `2*theta (${mohr.sigmaN.toFixed(0)}, ${mohr.tauN.toFixed(0)})`
+          label: `2θ (${mohr.sigmaN.toFixed(0)}, ${mohr.tauN.toFixed(0)})`
         },
         {
           id: "mohr_center",
@@ -809,20 +855,20 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
 
     if (mode === "locking") {
       if (handleId === "beam_slenderness") {
-        const leftInnerX = g.ax + 12;
-        const leftInnerW = g.leftW - 24;
-        const beamX0 = leftInnerX + 28;
-        const beamMaxW = Math.max(80, leftInnerW - 56);
+        const leftInnerX = g.left.x + 12;
+        const leftInnerW = Math.max(40, g.left.w - 24);
+        const beamX0 = leftInnerX + 24;
+        const beamMaxW = Math.max(60, leftInnerW - 48);
         const frac = clamp((ctx.x - beamX0) / beamMaxW, 0, 1);
         const newSlend = Math.round((4 + frac * 36) / 2) * 2;
         ctx.params.slenderness = clamp(newSlend, 4, 40);
         sim.cachedSlenderness = Number(ctx.params.slenderness);
         sim.nuSweep = buildNuSweep(sim.cachedSlenderness);
       } else if (handleId === "nu_slider") {
-        const rightInnerX = g.rightX + 12;
-        const rightInnerW = g.rightW - 24;
-        const px0 = rightInnerX + 40;
-        const pw = Math.max(60, rightInnerW - 58);
+        const rightInnerX = g.right.x + 12;
+        const rightInnerW = Math.max(40, g.right.w - 24);
+        const px0 = rightInnerX + 42;
+        const pw = Math.max(50, rightInnerW - 58);
         const frac = clamp((ctx.x - px0) / pw, 0, 1);
         const newNu = Math.round(frac * 0.499 * 1000) / 1000;
         ctx.params.nu = clamp(newNu, 0, 0.499);
@@ -831,14 +877,15 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     }
 
     if (handleId === "cut_angle") {
+      const lHeaderH = g.left.h < 148 ? 22 : g.left.w < 460 ? 32 : 34;
       const leftInner = {
-        x: g.ax + 12,
-        y: g.ay + 36,
-        w: g.leftW - 24,
-        h: g.topH - 48
+        x: g.left.x + 12,
+        y: g.left.y + lHeaderH,
+        w: Math.max(40, g.left.w - 24),
+        h: Math.max(40, g.left.h - lHeaderH - 12)
       };
       const bCx = leftInner.x + leftInner.w * 0.5;
-      const bCy = leftInner.y + leftInner.h * 0.54;
+      const bCy = leftInner.y + leftInner.h * 0.56;
       const ang = (Math.atan2(bCy - ctx.y, ctx.x - bCx) * 180) / Math.PI;
       sim.thetaDeg = ang;
     } else if (handleId === "mohr_point") {
@@ -850,15 +897,16 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         thetaDeg: sim.thetaDeg,
         hydrostaticP: 0
       });
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48,
-        cx: g.rightX + g.rightW * 0.5,
-        cy: g.botY + 36 + (g.botH - 48) * 0.5,
-        fullW: g.rightW,
-        fullH: g.botH
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12),
+        cx: g.right.x + g.right.w * 0.5,
+        cy: g.right.y + rHeaderH + (g.right.h - rHeaderH - 12) * 0.5,
+        fullW: g.right.w,
+        fullH: g.right.h
       };
       const tr = getMohrCircleTransform(rightInner, mohr, mohrBase);
       const sigRel = (ctx.x - tr.ox) / tr.scale - mohr.center;
@@ -876,15 +924,16 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         thetaDeg: sim.thetaDeg,
         hydrostaticP: 0
       });
+      const rHeaderH = g.right.h < 148 ? 22 : g.right.w < 460 ? 32 : 34;
       const rightInner = {
-        x: g.rightX + 12,
-        y: g.botY + 36,
-        w: g.rightW - 24,
-        h: g.botH - 48,
-        cx: g.rightX + g.rightW * 0.5,
-        cy: g.botY + 36 + (g.botH - 48) * 0.5,
-        fullW: g.rightW,
-        fullH: g.botH
+        x: g.right.x + 12,
+        y: g.right.y + rHeaderH,
+        w: Math.max(40, g.right.w - 24),
+        h: Math.max(40, g.right.h - rHeaderH - 12),
+        cx: g.right.x + g.right.w * 0.5,
+        cy: g.right.y + rHeaderH + (g.right.h - rHeaderH - 12) * 0.5,
+        fullW: g.right.w,
+        fullH: g.right.h
       };
       const tr = getMohrCircleTransform(rightInner, mohr, mohrBase);
       const targetC = (ctx.x - tr.ox) / tr.scale;
@@ -909,15 +958,15 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       const q4 = evalCantilever(state.params);
       const nu = Number(state.params.nu ?? 0.3);
 
-      // Left Panel: 4x2 Q4 Cantilever Mesh Comparison
+      // Left Panel: 4×2 Q4 Cantilever Mesh Comparison
       const leftInner = drawPanelFrame(
         ctx,
-        g.ax,
-        g.ay,
-        g.leftW,
-        g.topH,
-        "2D Q4 Cantilever Beam (4x2 Mesh)",
-        `L/t = ${slenderness.toFixed(0)} · nu = ${nu.toFixed(3)}`,
+        g.left.x,
+        g.left.y,
+        g.left.w,
+        g.left.h,
+        "2D Q4 Cantilever Beam (4×2 Mesh)",
+        `L/t = ${slenderness.toFixed(0)} · ν = ${nu.toFixed(3)}`,
         PALETTE.blue
       );
 
@@ -926,14 +975,14 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       ctx.rect(leftInner.x, leftInner.y, leftInner.w, leftInner.h);
       ctx.clip();
 
-      const beamX0 = leftInner.x + 28;
-      const beamMaxW = Math.max(80, leftInner.w - 56);
+      const beamX0 = leftInner.x + 24;
+      const beamMaxW = Math.max(60, leftInner.w - 48);
       const beamLenPx = beamMaxW * clamp((slenderness - 4) / 36, 0.12, 1.0);
-      const beamThickPx = clamp(beamLenPx / Math.min(slenderness, 18), 16, 42);
-      const beamCy = leftInner.y + leftInner.h * 0.36;
+      const beamThickPx = clamp(beamLenPx / Math.min(slenderness, 18), 14, 40);
+      const beamCy = leftInner.y + leftInner.h * 0.34;
 
       // Scale displacement visually so SRI tip sits cleanly inside panel
-      const maxVisualDrop = Math.max(40, leftInner.h * 0.44);
+      const maxVisualDrop = Math.max(32, leftInner.h * 0.42);
       const dispScale =
         q4.analyticalTipDeflection > 1e-12
           ? maxVisualDrop / Math.max(q4.analyticalTipDeflection, q4.sriQ4.tipDeflection)
@@ -1052,19 +1101,20 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         beamCy - beamThickPx * 0.5 - 2,
         { color: PALETTE.orange, lineWidth: 2 }
       );
-      drawPillLabel(ctx, "Tip Load P", beamX0 + beamLenPx - 4, beamCy - beamThickPx * 0.5 - 32, {
+      drawPillLabel(ctx, "Tip Load P", beamX0 + beamLenPx - 4, beamCy - beamThickPx * 0.5 - 30, {
         align: "right",
         color: PALETTE.orange,
-        border: PALETTE.orange + "66"
+        border: PALETTE.orange + "66",
+        bounds: leftInner
       });
 
       // Legend badges at bottom of left panel
       drawPillLabel(
         ctx,
-        `Full 2x2: ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% (LOCKED)`,
+        `Full 2×2: ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% (LOCKED)`,
         leftInner.x + 8,
-        leftInner.y + leftInner.h - (showSri ? 30 : 10),
-        { align: "left", color: PALETTE.red, border: PALETTE.red }
+        leftInner.y + leftInner.h - (showSri ? 29 : 10),
+        { align: "left", color: PALETTE.red, border: PALETTE.red, bounds: leftInner }
       );
       if (showSri) {
         drawPillLabel(
@@ -1072,7 +1122,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           `SRI / B-bar: ${(q4.sriQ4.normalizedDeflection * 100).toFixed(1)}% · Dashed = Timoshenko`,
           leftInner.x + 8,
           leftInner.y + leftInner.h - 10,
-          { align: "left", color: PALETTE.green, border: PALETTE.green }
+          { align: "left", color: PALETTE.green, border: PALETTE.green, bounds: leftInner }
         );
       } else {
         drawPillLabel(
@@ -1080,20 +1130,20 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           "Dashed = Exact Timoshenko",
           leftInner.x + leftInner.w - 8,
           leftInner.y + leftInner.h - 10,
-          { align: "right", color: PALETTE.ink, border: PALETTE.line }
+          { align: "right", color: PALETTE.ink, border: PALETTE.line, bounds: leftInner }
         );
       }
       ctx.restore();
 
-      // Right Panel: Normalized Deflection vs Poisson's ratio nu
+      // Right Panel: Normalized Deflection vs Poisson's ratio ν
       if (showSweep) {
         const rightInner = drawPanelFrame(
           ctx,
-          g.rightX,
-          g.botY,
-          g.rightW,
-          g.botH,
-          "Locking Sweep: delta_FEM / delta_Timoshenko vs nu",
+          g.right.x,
+          g.right.y,
+          g.right.w,
+          g.right.h,
+          "Locking Sweep: δ_FEM / δ_Timoshenko vs ν",
           `Lock factor ${q4.lockingStiffnessRatio.toFixed(1)}x`,
           PALETTE.red
         );
@@ -1103,10 +1153,10 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         ctx.rect(rightInner.x, rightInner.y, rightInner.w, rightInner.h);
         ctx.clip();
 
-        const px0 = rightInner.x + 40;
-        const pw = Math.max(60, rightInner.w - 58);
-        const py0 = rightInner.y + 14;
-        const ph = Math.max(60, rightInner.h - 40);
+        const px0 = rightInner.x + 42;
+        const pw = Math.max(50, rightInner.w - 58);
+        const py0 = rightInner.y + 18;
+        const ph = Math.max(40, rightInner.h - 42);
 
         // Axes & grid
         ctx.strokeStyle = PALETTE.line;
@@ -1159,24 +1209,30 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         }
         plotCurve((pt) => pt.fullNorm, PALETTE.red);
 
-        // Current nu vertical marker
+        // Current ν vertical marker
         const curX = px0 + clamp(nu / 0.499, 0, 1) * pw;
         drawDashedLeader(ctx, curX, py0, curX, py0 + ph, PALETTE.purple);
 
         ctx.font = '600 9.5px ui-monospace, monospace';
         ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "left";
+        ctx.fillText("δ_FEM / δ_exact", px0 + 4, py0 + 8);
         ctx.textAlign = "right";
         ctx.fillText("1.0", px0 - 5, yExact + 3);
         ctx.fillText("0.0", px0 - 5, py0 + ph + 2);
         ctx.textAlign = "center";
-        ctx.fillText("nu = 0.0", px0 + 18, py0 + ph + 14);
-        ctx.fillText("nu = 0.3", px0 + (0.3 / 0.499) * pw, py0 + ph + 14);
+        ctx.fillText("ν = 0.0", px0 + 18, py0 + ph + 14);
+        ctx.fillText("ν = 0.3", px0 + (0.3 / 0.499) * pw, py0 + ph + 14);
         ctx.fillText("0.499", px0 + pw - 8, py0 + ph + 14);
 
         if (showSri) {
-          drawBadge(ctx, "SRI / B-bar", px0 + pw - 44, yExact - 14, PALETTE.green);
+          drawBadge(ctx, "SRI / B-bar", px0 + pw - 44, yExact - 14, PALETTE.green, {
+            bounds: rightInner
+          });
         }
-        drawBadge(ctx, "Full 2x2 Q4", px0 + 52, py0 + ph - 18, PALETTE.red);
+        drawBadge(ctx, "Full 2×2 Q4", px0 + 52, py0 + ph - 18, PALETTE.red, {
+          bounds: rightInner
+        });
 
         ctx.restore();
       }
@@ -1186,13 +1242,14 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         drawDragHandle(ctx, hd, {
           hovered: state.hoveredHandle === hd.id,
           active: state.activeHandle === hd.id,
-          accent: hd.id === "beam_slenderness" ? PALETTE.blue : PALETTE.purple
+          accent: hd.id === "beam_slenderness" ? PALETTE.blue : PALETTE.purple,
+          bounds: hd.id === "beam_slenderness" ? leftInner : g.right
         });
       }
       return;
     }
 
-    // MODE A: Cauchy Stress Block & Mohr's Circle
+    // Stress Block & Mohr's Circle
     const showMohr = hasLayer(state, "mohr");
     state.sim.lastShowRight = showMohr;
     const g = getMohrGeometry(safe, showMohr);
@@ -1208,12 +1265,12 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
 
     const leftInner = drawPanelFrame(
       ctx,
-      g.ax,
-      g.ay,
-      g.leftW,
-      g.topH,
+      g.left.x,
+      g.left.y,
+      g.left.w,
+      g.left.h,
       "2D Cauchy Stress Element & Cut Plane",
-      `t = sigma*n = (${mohr.traction[0].toFixed(1)}, ${mohr.traction[1].toFixed(1)}) MPa`,
+      `t = σ n = (${mohr.traction[0].toFixed(1)}, ${mohr.traction[1].toFixed(1)}) MPa`,
       PALETTE.blue
     );
 
@@ -1222,10 +1279,12 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     ctx.rect(leftInner.x, leftInner.y, leftInner.w, leftInner.h);
     ctx.clip();
 
+    const legendRows = leftInner.w < 340 ? 2 : 1;
+    const legendReserve = legendRows * 19 + 4;
     const bCx = leftInner.x + leftInner.w * 0.5;
-    const bCy = leftInner.y + leftInner.h * 0.54;
-    const halfBox = clamp(Math.min(leftInner.w, leftInner.h) * 0.2, 28, 56);
-    const orbitR = clamp(Math.min(leftInner.w, leftInner.h) * 0.34, 42, 92);
+    const bCy = leftInner.y + legendReserve + (leftInner.h - legendReserve) * 0.48;
+    const halfBox = clamp(Math.min(leftInner.w, leftInner.h - legendReserve) * 0.19, 24, 54);
+    const orbitR = clamp(Math.min(leftInner.w, leftInner.h - legendReserve) * 0.32, 34, 88);
 
     // Orbit ring for cut-plane angle
     ctx.beginPath();
@@ -1340,22 +1399,26 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       });
     }
 
-    if (!showMohr) {
-      drawPillLabel(
-        ctx,
-        `2*theta = ${(2 * state.sim.thetaDeg).toFixed(0)} deg · Principal theta_p = ${mohr.thetaPrincipalDeg.toFixed(1)} deg`,
-        leftInner.cx,
-        leftInner.y + 14,
-        { color: PALETTE.purple, border: PALETTE.purple }
-      );
-    }
+    drawPillRow(
+      ctx,
+      [
+        { text: "Blue: σ_n", color: PALETTE.blue, border: PALETTE.blue },
+        { text: "Orange: τ_n", color: PALETTE.orange, border: PALETTE.orange },
+        { text: "Green: t", color: PALETTE.green, border: PALETTE.green },
+        { text: "Dashed: θ_p", color: PALETTE.sub, border: PALETTE.line }
+      ],
+      leftInner.x + 6,
+      leftInner.y + 10,
+      leftInner.w - 12,
+      { align: "center", rowH: 18 }
+    );
 
     drawPillLabel(
       ctx,
-      `sigma_n=${mohr.sigmaN.toFixed(1)} · tau_n=${mohr.tauN.toFixed(1)} MPa`,
+      `σ_n=${mohr.sigmaN.toFixed(1)} · τ_n=${mohr.tauN.toFixed(1)} MPa · θ_p=${mohr.thetaPrincipalDeg.toFixed(1)}°`,
       leftInner.cx,
-      leftInner.y + leftInner.h - 12,
-      { color: PALETTE.ink, border: PALETTE.line }
+      leftInner.y + leftInner.h - 11,
+      { color: PALETTE.ink, border: PALETTE.line, bounds: leftInner }
     );
     ctx.restore();
 
@@ -1363,11 +1426,11 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     if (showMohr) {
       const rightInner = drawPanelFrame(
         ctx,
-        g.rightX,
-        g.botY,
-        g.rightW,
-        g.botH,
-        "Mohr's Circle (2*theta Synchronization)",
+        g.right.x,
+        g.right.y,
+        g.right.w,
+        g.right.h,
+        "Mohr's Circle (2θ Synchronization)",
         `C=${mohr.center.toFixed(1)} · R=${mohr.radius.toFixed(1)} MPa`,
         PALETTE.purple
       );
@@ -1378,7 +1441,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       ctx.clip();
 
       const tr = getMohrCircleTransform(rightInner, mohr, mohrBase);
-      // Axes (+sigma right, +tau down so physical CCW theta -> CCW 2*theta)
+      // Axes (+σ right, +τ down so physical CCW θ -> CCW 2θ)
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1392,10 +1455,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       ctx.font = '600 9.5px ui-monospace, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "right";
-      ctx.fillText("+sigma_n", rightInner.x + rightInner.w - 10, tr.oy - 8);
-      ctx.textAlign = "right";
-      ctx.fillText("-tau_n", tr.ox - 6, rightInner.y + 16);
-      ctx.fillText("+tau_n", tr.ox - 6, rightInner.y + rightInner.h - 10);
+      ctx.fillText("+σ_n", rightInner.x + rightInner.w - 8, tr.oy - 8);
+      ctx.fillText("-τ_n (up)", tr.ox - 6, rightInner.y + 14);
+      ctx.fillText("+τ_n (down)", tr.ox - 6, rightInner.y + rightInner.h - 8);
 
       // Ghost baseline circle (p = 0) if hydrostatic pressure > 0
       if (p > 0.5) {
@@ -1457,29 +1519,34 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       ctx.lineTo(pCutX, pCutY);
       ctx.stroke();
 
-      // Principal stress dots (sigma_1, 0) and (sigma_2, 0)
+      // Principal stress dots (σ₁, 0) and (σ₂, 0), kept clear of circumference overlap on small screens
       const s1X = tr.ox + mohr.sigma1 * tr.scale;
       const s2X = tr.ox + mohr.sigma2 * tr.scale;
-      for (const [px, lbl] of [
-        [s1X, `s1=${mohr.sigma1.toFixed(0)}`],
-        [s2X, `s2=${mohr.sigma2.toFixed(0)}`]
-      ] as const) {
+      const closePrincipals = Math.abs(s1X - s2X) < 58;
+      for (const [idx, [px, lbl]] of (
+        [
+          [s1X, `σ₁=${mohr.sigma1.toFixed(0)}`],
+          [s2X, `σ₂=${mohr.sigma2.toFixed(0)}`]
+        ] as const
+      ).entries()) {
         ctx.beginPath();
         ctx.arc(px, tr.oy, 4, 0, Math.PI * 2);
         ctx.fillStyle = PALETTE.green;
         ctx.fill();
+        const labelX = clamp(px + (closePrincipals ? (idx === 0 ? 18 : -18) : 0), rightInner.x + 26, rightInner.x + rightInner.w - 26);
+        const labelY = idx === 0 ? tr.oy + 16 : tr.oy - 10;
         ctx.font = '600 9.5px ui-monospace, monospace';
         ctx.fillStyle = PALETTE.green;
         ctx.textAlign = "center";
-        ctx.fillText(lbl, px, tr.oy + 16);
+        ctx.fillText(lbl, labelX, labelY);
       }
 
       drawPillLabel(
         ctx,
         `von Mises = ${mohr.vonMises.toFixed(1)} MPa`,
         rightInner.x + rightInner.w - 8,
-        rightInner.y + 14,
-        { align: "right", color: PALETTE.green, border: PALETTE.green }
+        rightInner.y + 13,
+        { align: "right", color: PALETTE.green, border: PALETTE.green, bounds: rightInner }
       );
 
       ctx.restore();
@@ -1491,7 +1558,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         hovered: state.hoveredHandle === hd.id,
         active: state.activeHandle === hd.id,
         accent: hd.id === "mohr_center" ? PALETTE.blue : PALETTE.purple,
-        labelOffsetY: hd.id === "mohr_center" ? 22 : -22
+        labelOffsetY: hd.id === "mohr_center" ? 22 : -22,
+        bounds: hd.id === "cut_angle" ? leftInner : g.right
       });
     }
   },
@@ -1500,9 +1568,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "mohr-2theta",
       title: "Cut-Plane Rotation & 2-Theta Synchronization",
-      body: "We begin our stress-analysis arc by slicing a loaded steel block at any angle. On an oblique cut plane, the Cauchy traction vector splits into a blue push straight across the cut and an orange shear sliding along it. Rotate the purple cut handle around the block until the orange shear arrow disappears, revealing the principal stress direction.",
+      body: "We begin our stress-analysis arc by slicing a loaded steel block at any angle. On an oblique cut plane, the Cauchy traction vector `t = σ n` splits into a blue normal push `σ_n` straight across the cut and an orange shear `τ_n` sliding along it. Rotate the purple `θ` handle around the block until the orange shear arrow disappears, revealing the dashed principal stress axis `θ_p`.",
       tryPrompt:
-        "Drag the **theta** handle around the element until shear traction drops to |tau_n| <= 3.0 MPa.",
+        "Drag the **θ** handle around the element until shear traction drops to |τ_n| ≤ 3.0 MPa.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 75,
@@ -1520,22 +1588,22 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Rotate the cut plane to a principal direction where |tau_n| <= 3.0 MPa",
+        prompt: "Rotate the cut plane to a principal direction where |τ_n| ≤ 3.0 MPa",
         check: (sim, params) => Math.abs(evalMohr(sim, params).tauN) <= 3.0,
         progressText: (sim, params) => {
           const m = evalMohr(sim, params);
-          return `theta = ${sim.thetaDeg.toFixed(1)} deg (2*theta = ${(2 * sim.thetaDeg).toFixed(0)} deg) · |tau_n| = ${Math.abs(m.tauN).toFixed(1)} MPa`;
+          return `θ = ${sim.thetaDeg.toFixed(1)}° (2θ = ${(2 * sim.thetaDeg).toFixed(0)}°) · |τ_n| = ${Math.abs(m.tauN).toFixed(1)} MPa`;
         },
         insight:
-          "Because Cauchy traction transforms with cos(2*theta) and sin(2*theta), rotating the cut by 90 deg sweeps 180 deg across Mohr's circle."
+          "Because Cauchy traction transforms with cos(2θ) and sin(2θ), rotating the cut by 90° sweeps 180° across Mohr's circle."
       },
       takeaway:
-        "Rotating a physical cut plane by theta rotates its traction coordinates by 2*theta onto principal planes where shear vanishes.",
+        "Rotating a physical cut plane by θ rotates its traction coordinates by 2θ onto principal planes where shear vanishes.",
       whyExplanation:
         "Rotating the cut plane until shear vanished proved that any two-dimensional stress state has a natural principal orientation carrying purely normal tension or compression. Structural engineers use these principal stresses to predict crack propagation and directional material failure independent of coordinate axes.",
       camera: { scale: 1.16, nx: 0.5, ny: 0.52 },
       formalization: {
-        label: "Formalize Cauchy Traction & 2-Theta Mohr Circle",
+        label: "Formalize Cauchy Traction & 2θ Mohr Circle",
         formula:
           "\\sigma_n(\\theta) = \\frac{\\sigma_{xx}+\\sigma_{yy}}{2} + \\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\cos 2\\theta + \\tau_{xy}\\sin 2\\theta, \\qquad \\tau_n(\\theta) = -\\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\sin 2\\theta + \\tau_{xy}\\cos 2\\theta",
         note: "Traction $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ maps onto a circle of center $C = \\frac{1}{2}(\\sigma_{xx}+\\sigma_{yy})$ and radius $R$ parameterized by $2\\theta$ [@hughes2000fem].",
@@ -1544,14 +1612,14 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     },
     {
       id: "hydrostatic-invariance",
-      title: "Hydrostatic Pressure vs von Mises J2 Invariance",
+      title: "Hydrostatic Pressure vs von Mises J₂ Invariance",
       bridgePages: [
         {
           id: "bridge-mohr-to-hydro",
           kicker: "Concept Bridge",
           title: "Splitting All-Around Pressure From Shape-Distorting Shear",
-          body: "Step 1 showed how rotating a slice swaps normal pull σ_n and sliding shear τ_n around a circle. Next, split any stress tensor into two physical parts: hydrostatic mean pressure σ_m I (an equal squeeze from every direction, like sitting deep underwater) and deviatoric stress s = σ - σ_m I (the directional push-pull difference that distorts shape). Ductile metals resist volume change strongly and yield almost purely under deviatoric distortion measured by J_2 = 0.5 * s:s and von Mises stress σ_vM = sqrt(3 J_2).",
-          callout: "Adding external pressure -p I slides Mohr's circle left on the horizontal axis while leaving its radius R and σ_vM constant.",
+          body: "Step 1 showed how rotating a slice swaps normal pull `σ_n` and sliding shear `τ_n`. Now Mohr's circle opens on the right (`+τ_n` downward so counterclockwise `θ` sweeps counterclockwise `2θ`). Split any stress tensor into hydrostatic mean pressure `σ_m I` (equal underwater squeeze) and deviatoric stress `s = σ - σ_m I` (directional distortion). Ductile yield depends solely on `s:s` (double contraction = sum of squared entries) via `J₂ = ½ s:s` and `σ_vM = √(3 J₂)`.",
+          callout: "Adding external pressure -p I slides Mohr's circle left along σ_n while leaving its radius R and σ_vM constant.",
           presetPatch: { mode: "mohr", sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 40, nu: 0.3, slenderness: 12 },
           visibleLayers: ["cauchy", "mohr"],
           focusHandles: [],
@@ -1560,9 +1628,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Having seen traction vary with cut angle, we now open Mohr's circle on the right to plot every slice at once. Hydrostatic pressure `-p I` shifts normal stresses equally without distorting shape. Raise pressure `p` or drag the circle center left to slide the blue circle off its dashed baseline while `σ_vM = sqrt(3 J_2)` stays flat.",
+      body: "Having seen traction vary with cut angle, we now examine Mohr's circle on the right. Hydrostatic pressure `-p I` shifts normal stresses equally without distorting shape. Raise pressure `p` (like sinking toward Mariana Trench depths) or drag the circle center left to slide the blue circle off its dashed baseline while `σ_vM = √(3 J₂)` stays flat.",
       tryPrompt:
-        "Raise **Hydrostatic Pressure p** to >= 80 MPa (or drag the circle center left) and verify von Mises stress stays constant.",
+        "Raise **Hydrostatic Pressure p** to ≥ 80 MPa (or drag the circle center left) and verify von Mises stress stays constant.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -1580,22 +1648,22 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Hydrostatic Pressure p >= 80 MPa and verify von Mises stress remains invariant",
+        prompt: "Push Hydrostatic Pressure p ≥ 80 MPa and verify von Mises stress remains invariant",
         check: (_sim, params) => Number(params.hydrostaticP ?? 0) >= 80,
         progressText: (sim, params) => {
           const m = evalMohr(sim, params);
-          return `p = ${Number(params.hydrostaticP ?? 0).toFixed(0)} / 80 MPa · sigma_vM = ${m.vonMises.toFixed(1)} MPa (constant)`;
+          return `p = ${Number(params.hydrostaticP ?? 0).toFixed(0)} / 80 MPa · σ_vM = ${m.vonMises.toFixed(1)} MPa (constant)`;
         },
         insight:
-          "Adding -p*I shifts mean stress sigma_m without altering deviatoric stress s = sigma - sigma_m*I, leaving J2 and von Mises unchanged."
+          "Adding -p I shifts mean stress σ_m without altering deviatoric stress s = σ - σ_m I, leaving J₂ and von Mises unchanged."
       },
       takeaway:
-        "Hydrostatic pressure shifts Mohr's circle horizontally without altering its radius R or the deviatoric J2 von Mises stress.",
+        "Hydrostatic pressure shifts Mohr's circle horizontally without altering its radius R or the deviatoric J₂ von Mises stress.",
       whyExplanation:
         "Increasing deep-water pressure slid Mohr's circle leftward while leaving its radius and von Mises stress completely unchanged. This proves that uniform squeezing cannot cause ductile metals to yield; only deviatoric shear differences drive plastic flow in solid mechanics.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
-        label: "Formalize Hydrostatic-Deviatoric J2 Split",
+        label: "Formalize Hydrostatic-Deviatoric J₂ Split",
         formula:
           "\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}, \\qquad J_2 = \\tfrac{1}{2}\\mathbf{s}:\\mathbf{s}, \\qquad \\sigma_{\\text{vM}} = \\sqrt{3 J_2}",
         note: "Uniform pressure $-p\\mathbf{I}_3$ shifts all normal components equally, canceling out of every deviatoric stress difference [@simo1998].",
@@ -1607,70 +1675,106 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       title: "Q4 Shear Locking in Slender Beams",
       bridgePages: [
         {
-          id: "bridge-mohr-to-locking",
-          kicker: "Concept Bridge",
-          title: "From Point Stress Tensors to Discrete Finite-Element Locking",
-          body: "Continuous stress physics is clean at one point. To simulate a full beam on a computer, we split it into bilinear 4-node quadrilateral elements (Q4) and integrate stiffness numerically at 2x2 internal Gauss sample points. Unfortunately, straight-edged Q4 cells cannot curve smoothly into pure bending: they accidentally trigger nonzero transverse shear and volume change at the corner Gauss points. As slenderness L/t grows or Poisson's ratio ν approaches 0.5 (nearly incompressible rubber), Lamé parameter λ diverges toward infinity and the mesh locks nearly rigid.",
-          callout: "When 2x2 Gauss points enforce parasitic shear or volume penalties simultaneously, thin beams refuse to bend.",
-          presetPatch: { mode: "locking", nu: 0.42, slenderness: 36, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
+          id: "bridge-mohr-to-q4",
+          kicker: "Concept Bridge 1 of 2",
+          title: "From Point Stress Tensors to a 4×2 Q4 Cantilever Mesh",
+          body: "Steps 1 and 2 analyzed stress at one point using plane stress (`σ_zz = 0` for thin plates). Now we discretize a full cantilever beam into a `4×2` mesh of bilinear 4-node quads (`Q4`) evaluated at `2×2` internal Gauss points under plane strain (`ε_zz = 0`, effective modulus `E' = E/(1 - ν²)`). The dashed analytical reference follows Timoshenko beam theory (Euler-Bernoulli bending plus transverse shear via `κ = 5/6`, shear modulus `G`, area `A`, and inertia `I`).",
+          callout: "Watch how the red Full 2×2 Q4 mesh compares against the dashed Timoshenko bending curve as geometry slims down.",
+          presetPatch: { mode: "locking", nu: 0.3, slenderness: 12, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
           visibleLayers: ["beam", "sweep"],
           focusHandles: [],
-          hudIndices: [0, 2],
+          hudIndices: [0, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        },
+        {
+          id: "bridge-q4-to-shear",
+          kicker: "Concept Bridge 2 of 2",
+          title: "Why Straight-Edged Q4 Quads Invent Fake Shear When Slender",
+          body: "Hold Poisson's ratio fixed at ordinary steel (`ν = 0.30`). Because straight-edged Q4 edges cannot curve into pure quadratic bending arcs, flexing a thin Q4 cell creates nonzero parasitic transverse shear `γ_xy` at its `2×2` Gauss points. As slenderness `L/t` rises past `30`, that fake shear stiffness dwarfs true bending compliance and freezes the red beam far stiffer than reality.",
+          callout: "At fixed ν = 0.30, raising slenderness L/t triggers pure shear locking in standard 2×2 Q4 elements.",
+          presetPatch: { mode: "locking", nu: 0.3, slenderness: 28, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
+          visibleLayers: ["beam", "sweep"],
+          focusHandles: [],
+          hudIndices: [0, 2, 4],
           autoPlay: false,
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Moving from point stress to structural meshes, we test how standard bilinear `Q4` elements handle bending. Full `2x2` Gauss quadrature invents parasitic shear and volume stiffness at its four corner points instead of flexing smoothly. Push Poisson's ratio `ν` toward `0.490` on the sweep plot and watch the red beam freeze above the dashed exact curve.",
+      body: "Moving from point stress to structural meshes at ordinary steel Poisson's ratio (`ν = 0.30`), we test **shear locking** directly. Straight-edged bilinear `Q4` elements cannot curve cleanly, so `2×2` Gauss quadrature invents parasitic transverse shear `γ_xy` as the beam gets thinner. Drag the beam handle or raise slenderness `L/t ≥ 36` and watch the red `2×2` Q4 deflection collapse far below the dashed Timoshenko curve.",
       tryPrompt:
-        "Push **Poisson's Ratio nu** to >= 0.490 (slider or sweep handle) to watch **Full 2x2 Q4** collapse well below 3% of exact deflection.",
+        "Raise **Beam Slenderness L/t** to ≥ 36 (at fixed ν = 0.30) to watch **Full 2×2 Q4** collapse into shear locking.",
       presetPatch: {
         mode: "locking",
         nu: 0.3,
-        slenderness: 40,
+        slenderness: 8,
         sigmaXx: 80,
         sigmaYy: 20,
         tauXy: 35,
         hydrostaticP: 0
       },
-      visibleControls: ["nu", "slenderness"],
+      visibleControls: ["slenderness"],
       visibleLayers: ["beam", "sweep"],
-      focusHandles: ["nu_slider", "beam_slenderness"],
-      hudIndices: [0, 2, 3, 4],
+      focusHandles: ["beam_slenderness"],
+      hudIndices: [0, 2, 4, 3],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Poisson's ratio nu >= 0.490 to expose full 2x2 Q4 shear and volumetric locking",
-        check: (_sim, params) => Number(params.nu ?? 0.3) >= 0.49,
+        prompt: "Increase Beam Slenderness L/t ≥ 36 at ν = 0.30 to expose Q4 shear locking",
+        check: (_sim, params) => Number(params.slenderness ?? 8) >= 36,
         progressText: (_sim, params) => {
           const q4 = evalCantilever(params);
-          return `nu = ${Number(params.nu ?? 0.3).toFixed(3)} / 0.490 · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% exact`;
+          return `L/t = ${Number(params.slenderness ?? 8).toFixed(0)} / 36 · ν = ${Number(params.nu ?? 0.3).toFixed(2)} · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% exact`;
         },
         insight:
-          "Over-constrained volumetric divergence and parasitic transverse shear at all 4 Gauss points inflate stiffness by orders of magnitude."
+          "As L/t grows at fixed ν = 0.30, parasitic shear γ_xy at the 2×2 Gauss points locks the red Q4 beam far below exact Timoshenko bending."
       },
       takeaway:
-        "Full 2x2 quadrature on bilinear Q4 elements suffers severe shear locking in slender beams and volumetric locking as nu approaches 0.5.",
+        "Full 2×2 quadrature on bilinear Q4 elements suffers severe shear locking in slender beams even at ordinary ν = 0.30.",
       whyExplanation:
-        "Pushing Poisson's ratio toward 0.5 froze the standard 2x2 beam mesh at a tiny fraction of true bending, proving that naive low-order finite elements invent artificial stiffness under thin bending and near-incompressibility. Uncorrected locking silently corrupts structural deflection, natural frequency, and stress predictions.",
+        "Making the beam slender at normal steel ν = 0.30 collapsed standard 2×2 Q4 bending to a tiny fraction of exact Timoshenko deflection because straight element edges invent parasitic shear strain. Left uncorrected, shear locking ruins stiffness predictions on thin plates and beams.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
-        label: "Formalize Timoshenko Beam & Q4 Locking Ratio",
+        label: "Formalize Timoshenko Beam & Shear Locking Ratio",
         formula:
-          "\\delta_{\\text{Timoshenko}} = \\frac{P L^3}{3 E' I} + \\frac{P L}{\\kappa G A}, \\qquad \\lambda = \\frac{E\\nu}{(1+\\nu)(1-2\\nu)} \\xrightarrow{\\nu\\to 0.5} \\infty",
-        note: "As $L/t$ grows or $\\nu \\to 0.5$, parasitic shear and volumetric constraints at the $2\\times 2$ Gauss points dwarf true bending compliance [@hughes2000fem].",
+          "\\delta_{\\text{Timoshenko}} = \\frac{P L^3}{3 E' I} + \\frac{P L}{\\kappa G A}, \\qquad E' = \\frac{E}{1 - \\nu^2}",
+        note: "As $L/t$ grows, parasitic transverse shear $\\gamma_{xy}$ at $2\\times 2$ Gauss points scales as $(L/t)^2$ relative to bending, locking the element [@hughes2000fem].",
         citations: ["hughes2000fem"]
       }
     },
     {
       id: "volumetric-locking",
       title: "Volumetric Locking & SRI / B-bar Cure",
-      body: "Seeing four sample points freeze the red beam, we now apply the standard finite-element cure. Selective Reduced Integration (`SRI` / `B-bar`) samples volume and transverse shear at just one center point while keeping `2x2` points on deviatoric bending to block floppy hourglass modes. At `ν = 0.499`, compare the green `SRI` mesh hugging the dashed exact line against the locked red beam.",
+      bridgePages: [
+        {
+          id: "bridge-shear-to-vol",
+          kicker: "Concept Bridge",
+          title: "Incompressible Volumetric Locking & the SRI / B-bar Cure",
+          body: "Step 3 exposed **shear locking** from high slenderness `L/t` at `ν = 0.30`. Now hold `L/t = 30` and approach rubber-like **incompressibility** (`ν → 0.5`), where Lamé modulus `λ = Eν/((1+ν)(1-2ν)) → ∞` enforces zero volume change at all four `2×2` Gauss points (**volumetric locking**). Simply dropping everything to 1 center point causes floppy **hourglass bowtie modes** (zero-energy zigzags invisible at the centroid). The green **`SRI / B-bar`** mesh averages volumetric and shear strains at 1 center point (`B̄`) while keeping `2×2` integration on deviatoric bending `D_dev`.",
+          callout: "Green SRI / B-bar lifts both shear and volumetric locking while 2×2 deviatoric sampling prevents hourglass wobbles.",
+          presetPatch: {
+            mode: "locking",
+            nu: 0.3,
+            slenderness: 30,
+            sigmaXx: 80,
+            sigmaYy: 20,
+            tauXy: 35,
+            hydrostaticP: 0
+          },
+          visibleLayers: ["beam", "sweep", "sriMesh"],
+          focusHandles: [],
+          hudIndices: [1, 0, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Now we add the green **Selective Reduced Integration (`SRI` / `B-bar`)** beam and test **volumetric locking** as Poisson's ratio approaches incompressibility (`ν → 0.5`, where `λ → ∞`). Push `ν ≥ 0.490` along the sweep plot: watch the red `2×2` Q4 mesh freeze near zero while green `SRI` hugs the dashed exact line without hourglassing.",
       tryPrompt:
-        "Compare the green **SRI / B-bar** mesh against the locked red **Full 2x2 Q4** mesh at nu = 0.499, then answer the Concept Check.",
+        "Push **Poisson's Ratio ν** to ≥ 0.490 (slider or sweep handle) to compare green **SRI / B-bar** against locked red **Full 2×2 Q4**, then answer the Concept Check.",
       presetPatch: {
         mode: "locking",
-        nu: 0.499,
+        nu: 0.3,
         slenderness: 30,
         sigmaXx: 80,
         sigmaYy: 20,
@@ -1679,29 +1783,39 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       },
       visibleControls: ["nu", "slenderness"],
       visibleLayers: ["beam", "sweep", "sriMesh"],
-      focusHandles: ["beam_slenderness", "nu_slider"],
+      focusHandles: ["nu_slider", "beam_slenderness"],
       hudIndices: [1, 0, 2, 3],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
+      goal: {
+        prompt: "Push Poisson's ratio ν ≥ 0.490 to expose volumetric locking vs green SRI / B-bar",
+        check: (_sim, params) => Number(params.nu ?? 0.3) >= 0.49,
+        progressText: (_sim, params) => {
+          const q4 = evalCantilever(params);
+          return `ν = ${Number(params.nu ?? 0.3).toFixed(3)} / 0.490 · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% · SRI = ${(q4.sriQ4.normalizedDeflection * 100).toFixed(1)}%`;
+        },
+        insight:
+          "As ν → 0.5, diverging λ locks all four 2×2 Gauss points, whereas 1-point volumetric/shear SRI restores near-100% bending."
+      },
       microCheck: {
         question:
-          "Why does Selective Reduced Integration (SRI / B-bar) eliminate Q4 locking near nu = 0.499 without introducing hourglass zero-energy modes?",
+          "Why does Selective Reduced Integration (SRI / B-bar) eliminate Q4 locking near ν = 0.499 without introducing hourglass zero-energy modes?",
         options: [
           "It replaces all 4-node elements with rigid triangles",
-          "It integrates volumetric and shear strain at 1 center Gauss point while keeping 2x2 integration on deviatoric bending",
+          "It integrates volumetric and shear strain at 1 center Gauss point while keeping 2×2 integration on deviatoric bending",
           "It sets Poisson's ratio to zero inside the stiffness matrix",
           "It drops all bending terms from the variational energy"
         ],
         correctIndex: 1,
-        hint: "Think about the split D = D_dev^(2x2) + D_vol^(1x1) + D_shear^(1x1): which part prevents hourglassing and which part lifts the over-constraint?",
+        hint: "Think about the split D = D_dev^(2×2) + D_vol^(1×1) + D_shear^(1×1): which part prevents hourglassing and which part lifts the over-constraint?",
         explanation:
-          "Evaluating volumetric and transverse shear at the single element centroid drops spurious constraints from 4 to 1 per element, while full 2x2 deviatoric integration preserves rank stability against hourglassing [@hughes2000fem; @acary2008]."
+          "Evaluating volumetric and transverse shear at the single element centroid drops spurious constraints from 4 to 1 per element, while full 2×2 deviatoric integration preserves rank stability against hourglassing [@hughes2000fem; @acary2008]."
       },
       takeaway:
         "Selective Reduced Integration (SRI / B-bar) cures both shear and volumetric Q4 locking while maintaining full deviatoric rank stability.",
       whyExplanation:
-        "Comparing the green SRI mesh against the locked red mesh showed how evaluating volumetric and shear terms at the element center removes spurious over-constraints without triggering floppy hourglass modes. Structural FEA solvers rely on SRI or B-bar formulations to model thin shells, rubber seals, and elastomers accurately.",
+        "Pushing ν toward 0.5 froze the red 2×2 beam while the green SRI mesh tracked exact bending, showing how evaluating volumetric and shear terms at the element center removes spurious over-constraints without triggering floppy hourglass modes. Structural FEA solvers rely on SRI or B-bar formulations to model thin shells, rubber seals, and elastomers accurately.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Selective Reduced Integration (SRI / B-bar)",

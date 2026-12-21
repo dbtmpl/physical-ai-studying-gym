@@ -1,6 +1,7 @@
 import React from "react";
 import {
   PALETTE,
+  clamp,
   drawArrow,
   drawDashedLeader,
   drawDragHandle,
@@ -35,6 +36,7 @@ export interface BrepWindingSim {
   selectedIdx: number;
   queryPt: Vec2;
   repView: "brepgen" | "deepcad";
+  toggledRepView: boolean;
   lastCtrlParam: number;
   lastWeightParam: number;
   lastShowTree: boolean;
@@ -45,21 +47,29 @@ interface ArenaLayout {
   arena: SafeRect;
   treeBox: { x: number; y: number; w: number; h: number };
   togglePill: { x: number; y: number; w: number; h: number };
+  compactTree: boolean;
+  stackedHeader: boolean;
   scale: number;
   cx: number;
   cy: number;
 }
 
 function computeLayout(safe: SafeRect, showTree = true): ArenaLayout {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 14;
   const ix = safe.x + pad;
   const iy = safe.y + pad;
-  const iw = Math.max(220, safe.w - pad * 2);
-  const ih = Math.max(220, safe.h - pad * 2);
+  const iw = Math.max(180, safe.w - pad * 2);
+  const ih = Math.max(180, safe.h - pad * 2);
 
-  const treeH = showTree ? Math.min(114, Math.max(88, Math.round(ih * 0.23))) : 0;
-  const gap = showTree ? 12 : 0;
-  const topH = Math.max(140, ih - treeH - gap);
+  const compactTree = safe.h < 500;
+  const stackedHeader = safe.w < 420;
+  const treeH = showTree
+    ? compactTree
+      ? Math.max(66, Math.min(80, Math.round(ih * 0.18)))
+      : Math.min(114, Math.max(88, Math.round(ih * 0.23)))
+    : 0;
+  const gap = showTree ? (compactTree ? 8 : 12) : 0;
+  const topH = Math.max(130, ih - treeH - gap);
 
   const topBox: SafeRect = {
     x: ix,
@@ -72,11 +82,13 @@ function computeLayout(safe: SafeRect, showTree = true): ArenaLayout {
     fullH: safe.fullH
   };
 
-  // Predict inner SafeRect of drawPanelFrame (pad=12, header=36)
-  const arenaX = ix + 12;
-  const arenaY = iy + 36;
-  const arenaW = Math.max(40, iw - 24);
-  const arenaH = Math.max(40, topH - 48);
+  // Match drawPanelFrame padding/header conservatively
+  const framePad = iw < 460 || topH < 148 ? 10 : 12;
+  const headerH = topH < 148 ? 22 : iw < 460 ? 36 : 34;
+  const arenaX = ix + framePad;
+  const arenaY = iy + headerH;
+  const arenaW = Math.max(40, iw - framePad * 2);
+  const arenaH = Math.max(40, topH - headerH - framePad);
   const arena: SafeRect = {
     x: arenaX,
     y: arenaY,
@@ -93,15 +105,22 @@ function computeLayout(safe: SafeRect, showTree = true): ArenaLayout {
   const cy = arena.cy + arenaH * 0.04;
 
   const treeBox = { x: ix, y: iy + topH + gap, w: iw, h: treeH };
-  const pillW = Math.min(184, iw * 0.36);
-  const togglePill = {
-    x: treeBox.x + treeBox.w - pillW - 12,
-    y: treeBox.y + 8,
-    w: pillW,
-    h: 22
-  };
+  const pillW = stackedHeader ? Math.min(176, iw - 24) : Math.min(184, iw * 0.36);
+  const togglePill = stackedHeader
+    ? {
+        x: treeBox.x + 12,
+        y: treeBox.y + 24,
+        w: pillW,
+        h: 20
+      }
+    : {
+        x: treeBox.x + treeBox.w - pillW - 12,
+        y: treeBox.y + 8,
+        w: pillW,
+        h: 22
+      };
 
-  return { topBox, arena, treeBox, togglePill, scale, cx, cy };
+  return { topBox, arena, treeBox, togglePill, compactTree, stackedHeader, scale, cx, cy };
 }
 
 function worldToScreen(p: Vec2, L: ArenaLayout): Vec2 {
@@ -286,32 +305,55 @@ const BrepWindingInspector: React.FC<LabInspectorProps<BrepWindingSim>> = ({
         );
       })
     ),
-    e(
-      "div",
-      {
-        style: {
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 6,
-          fontSize: 11,
-          fontFamily: "monospace"
-        }
-      },
       e(
         "div",
         {
           style: {
-            padding: "6px 8px",
-            borderRadius: 8,
-            background: "#f8fafc",
-            border: "1px solid #e2e8f0"
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 6,
+            fontSize: 11,
+            fontFamily: "monospace"
           }
         },
-        e("div", { style: { color: PALETTE.sub, fontSize: 10 } }, "GWN w(q)"),
         e(
           "div",
-          { style: { fontWeight: 700, color: wInside ? PALETTE.blue : PALETTE.slate } },
-          `${wVal.toFixed(3)} (${wInside ? "IN" : "OUT"})`
+          {
+            style: {
+              padding: "6px 8px",
+              borderRadius: 8,
+              background: "#f8fafc",
+              border: "1px solid #e2e8f0"
+            }
+          },
+          e("div", { style: { color: PALETTE.sub, fontSize: 10 } }, "GWN w(q)"),
+          e(
+            "div",
+            { style: { fontWeight: 700, color: wInside ? PALETTE.blue : PALETTE.slate } },
+            `${wVal.toFixed(3)} (${wInside ? "IN" : "OUT"})`
+          )
+        ),
+        e(
+          "div",
+          {
+            style: {
+              padding: "6px 8px",
+              borderRadius: 8,
+              background: rayDisagrees ? "#fef2f2" : "#f8fafc",
+              border: `1px solid ${rayDisagrees ? "#fecaca" : "#e2e8f0"}`
+            }
+          },
+          e("div", { style: { color: PALETTE.sub, fontSize: 10 } }, "Ray-Cast Parity"),
+          e(
+            "div",
+            {
+              style: {
+                fontWeight: 700,
+                color: rayDisagrees ? PALETTE.red : PALETTE.green
+              }
+            },
+            `${ray.inside ? "IN" : "OUT"} (${ray.hits} hits)${rayDisagrees ? " LEAK!" : ""}`
+          )
         )
       ),
       e(
@@ -320,23 +362,27 @@ const BrepWindingInspector: React.FC<LabInspectorProps<BrepWindingSim>> = ({
           style: {
             padding: "6px 8px",
             borderRadius: 8,
-            background: rayDisagrees || cnDisagrees ? "#fef2f2" : "#f8fafc",
-            border: `1px solid ${rayDisagrees || cnDisagrees ? "#fecaca" : "#e2e8f0"}`
+            background: cnDisagrees ? "#fff7ed" : "#f8fafc",
+            border: `1px solid ${cnDisagrees ? "#fed7aa" : "#e2e8f0"}`,
+            fontSize: 11,
+            fontFamily: "monospace",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center"
           }
         },
-        e("div", { style: { color: PALETTE.sub, fontSize: 10 } }, "Ray-Cast / Normal"),
+        e("span", { style: { color: PALETTE.sub, fontSize: 10 } }, "Closest-Normal (q−p*)·n"),
         e(
-          "div",
+          "span",
           {
             style: {
               fontWeight: 700,
-              color: rayDisagrees || cnDisagrees ? PALETTE.red : PALETTE.green
+              color: cnDisagrees ? PALETTE.orange : PALETTE.green
             }
           },
-          `${ray.inside ? "IN" : "OUT"} (${ray.hits} hits)${rayDisagrees ? " LEAK!" : cnDisagrees ? " FLIP!" : ""}`
+          `${cn.inside ? "IN" : "OUT"} (dot ${cn.dot.toFixed(2)})${cnDisagrees ? " FLIP!" : ""}`
         )
-      )
-    ),
+      ),
     e(
       "div",
       { style: { fontSize: 10.5, color: PALETTE.sub } },
@@ -464,11 +510,11 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
   ],
   introPages: [
     {
-      id: "intro-1-nurbs",
+      id: "intro-1-problem",
       kicker: "Computational Geometry",
-      title: "Exact Solid Geometry With Rational NURBS Curves",
-      body: "On screen is a 2D **spline** (a smooth curve stitched across spans) shaped by six control pins `P₀..P₅`. Aerospace wings and turbine blades start as exact smooth curves, not jagged triangles. Non-Uniform Rational B-Splines (NURBS) blend `P₀..P₅` using positive **rational weights `wᵢ`** (dividing by their sum so circles stay exact): raising `wᵢ` pulls `C(u)` toward `Pᵢ` while keeping it inside the dashed control polygon's **convex hull** (like a rubber band stretched around the pins). The purple diamond marks position `u ∈ [0, 1]`.",
-      callout: "Exact rational weights let designers sculpt both gentle curves and tight circular arcs from just six control points.",
+      title: "Why Machined Parts Need Exact Curves Before Meshing",
+      body: "An aerospace wing or CNC-machined bracket cannot start as a raw triangle mesh: flat triangles turn smooth fillets into faceted polygons and leak cracks when surfaces intersect. CAD kernels store exact parametric curves (`P₀..P₅` on screen) inside closed boundary loops so engineers can adjust curvature smoothly, keep seams watertight, and run reliable inside/outside queries before generating any simulation mesh.",
+      callout: "Exact smooth boundaries come first; triangle meshes and finite-element grids are generated downstream from them.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -484,11 +530,51 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       camera: { scale: 1.15, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-2-brep",
+      id: "intro-2-nurbs",
+      kicker: "Rational Splines",
+      title: "Convex Hulls, Weights wᵢ, and Exact Circular Arcs",
+      body: "Non-Uniform Rational B-Splines (NURBS) blend control pins `P₀..P₅` using positive weights `wᵢ` divided by their total weighted sum `Σ N_{i,3}(u) wᵢ`. Raising `w₂` pulls curve `C(u)` tightly toward pin `P₂`, yet the curve never escapes the dashed **convex hull** (like a rubber band around `P₀..P₅`) because all normalized weights stay positive and sum to 1. Ordinary polynomial splines cannot draw true circles, whereas rational division projects weighted averages into exact circular and conic arcs.",
+      callout: "Raising w₂ pulls C(u) locally toward P₂ while rational normalization preserves exact circular arcs inside the convex hull.",
+      presetPatch: {
+        fieldMode: "winding",
+        openGap: false,
+        flipNormal: false,
+        selectedCtrl: 2,
+        selectedWeight: 3.6,
+        uEval: 0.48
+      },
+      visibleLayers: ["nurbs"],
+      focusHandles: [],
+      hudIndices: [3],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-3-basis-knots",
+      kicker: "Local Support",
+      title: "Cubic Basis Bells N_{i,3}(u) and Knot Spans",
+      body: "Each pin `Pᵢ` does not pull equally across the entire curve. Parameter `u ∈ [0, 1]` (purple diamond `C(u)`, matching the vertical dashed purple line in the Inspector's Cox-de Boor plot) walks across **knot spans** governed by cubic (`p = 3`) basis bells `N_{i,3}(u)`. Each bell rises smoothly over only a few spans (`partition of unity: Σ N_{i,3}(u) = 1`), giving **local support**: moving pin `P₂` reshapes the middle arch while leaving the far ends `P₀` and `P₅` anchored.",
+      callout: "Inspect the Inspector's N_{i,3}(u) bells: each curve peaks near its pin and drops to zero outside its local knot spans.",
+      presetPatch: {
+        fieldMode: "winding",
+        openGap: false,
+        flipNormal: false,
+        selectedCtrl: 2,
+        selectedWeight: 2.2,
+        uEval: 0.68
+      },
+      visibleLayers: ["nurbs"],
+      focusHandles: [],
+      hudIndices: [3],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-4-brep",
       kicker: "CAD Topology",
-      title: "Stitching Curves Into Solids With B-Rep Trees",
-      body: "How does a CAD kernel like OpenCASCADE know which curves bound which solid faces? A Boundary Representation (B-Rep) keeps exact parametric geometry separate from a 7-tier topological tree: Solid → Shell → Face → Loop → Coedge → Edge → Vertex. Each **Coedge** is a twin half-edge pointer (two meeting faces share one seam edge, walked in opposite directions) so adjacent surfaces stitch watertight without gaps.",
-      callout: "Toggle below the curve to compare explicit B-Rep trees (BrepGen) with sketch-extrude command sequences (DeepCAD).",
+      title: "Stitching Curves Into Solids With 7-Tier B-Rep Trees",
+      body: "How does a CAD kernel like OpenCASCADE stitch curves into a drilled plate or solid cube? A Boundary Representation (B-Rep) keeps exact NURBS surfaces separate from a 7-tier topological tree: `Solid → Shell → Face → Loop → Coedge → Edge → Vertex`. Each **trimmed face** is a smooth surface patch clipped by a closed boundary `Loop` (like a rectangle minus a bolt-hole loop). Twin half-edge **Coedges** link adjacent faces walking shared seam edges in opposite directions so the solid stays watertight.",
+      callout: "Below the curve, the 7-tier B-Rep tree records exact face-to-edge adjacency separately from smooth NURBS math.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -504,11 +590,11 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-winding",
+      id: "intro-5-winding",
       kicker: "Occupancy Queries",
-      title: "Reading the Generalized Winding Number Field w(q)",
-      body: "Before meshing a solid part for simulation, software must ask whether every query point `q` sits inside or outside. Think of standing inside a closed room: walls wrap a full 360° (`2π`) around you, whereas outside angles sweep forward and back to cancel at 0°. The Generalized Winding Number (GWN) sums the signed angle swept by every oriented edge around `q` divided by `2π`. On a clean closed loop, `w(q) = 1.00` inside (blue) and `0.00` outside (white), separated by the dashed 0.5 contour.",
-      callout: "Blue shading marks w(q) ≥ 0.5 (inside solid); white outside has w(q) near 0.0.",
+      title: "Signed Angles, Orientation, and the Winding Field w(q)",
+      body: "To test whether query point `q` sits inside a solid, imagine standing in a closed room: walking counter-clockwise (CCW) along the walls wraps `+360°` (`+2π`) around you, whereas outside points see wall angles sweep forward and back to `0`. Using `atan2(cross, dot)` (where `cross` measures signed triangle area `sin Δθ` and `dot` measures projection `cos Δθ`), the Generalized Winding Number `w(q)` sums signed angles divided by `2π`: `+1` inside (blue), `0` outside (white), separated by the dashed `0.5` contour. Reversing all edges would give `w(q) = −1`.",
+      callout: "Blue shading marks w(q) ≥ 0.5 (inside CCW loop); white outside sits near w(q) = 0.0.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -524,10 +610,10 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-dirty-cad",
+      id: "intro-6-dirty-cad",
       kicker: "Dirty CAD Defects",
-      title: "Why Gaps and Flipped Normals Fool Naive Tests",
-      body: "A real machined bracket is solid metal, yet exported industrial CAD files frequently drop seam edges (open gaps) or flip surface normals (`n → −n`). These **CAD file-translation defects** break naive ray-casting parity, shooting a single missing-edge leak band straight across the solid interior, and flip closest-normal SDF cells orange. Generalized Winding Numbers (GWN) heal smoothly across cracks and ignore corrupted normal metadata.",
+      title: "Why Exported Gaps and Flipped Normals Fool Naive Tests",
+      body: "A real machined bracket is solid metal, yet exported industrial CAD files often drop seam edges (open gaps) or invert stored surface normals (`n → −n`). These **CAD file-translation defects** break naive ray-casting parity, shooting a red false-outside leak band straight across the interior, and turn closest-normal cells orange. Generalized Winding Numbers (GWN) bridge small cracks smoothly and ignore corrupted normal metadata.",
       callout: "Red leak bands expose ray-cast parity failure through a missing edge; GWN keeps inside/outside coherent.",
       presetPatch: {
         fieldMode: "raycast",
@@ -548,9 +634,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "nurbs-weights",
       title: "Rational NURBS Control Polygon & Weights",
-      body: "Start with how CAD kernels draw exact smooth curves before stitching solids. A rational NURBS curve C(u) blends control points P₀..P₅ with basis weights N_{i,p}(u) and user weights wᵢ. Raising wᵢ pulls the dark curve tightly toward corner Pᵢ without ever escaping the dashed control polygon's convex hull (because all normalized weights stay positive and sum to 1). Raise NURBS Weight wᵢ ≥ 3.8 (or drag P₂) to see local attraction.",
+      body: "Now test local control yourself. Suppose you need a tighter fillet near pin `P₂` while keeping the far wing ends `P₀` and `P₅` untouched. Because cubic basis functions `N_{i,3}(u)` vanish outside local knot spans and normalized rational weights stay positive and sum to `1`, raising `w₂` pulls the curve toward `P₂` inside the dashed convex hull without disturbing distant ends. Raise **NURBS Weight `wᵢ` ≥ 3.8** (or drag `P₂`).",
       tryPrompt:
-        "Raise NURBS Weight wᵢ to ≥ 3.8 (or drag P₂ on the canvas) to pull the spline tight inside the control polygon.",
+        "Raise NURBS Weight wᵢ to ≥ 3.8 (or drag P₂ on the canvas) to sculpt a tight local arc without shifting P₀ or P₅.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -578,7 +664,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Higher rational weights attract the spline locally toward Pᵢ without ever escaping the convex hull."
       },
       whyExplanation:
-        "Raising weight wᵢ on a single control point pulls the spline cleanly toward that corner without distorting distant arcs. Because normalized rational basis weights stay non-negative and sum to 1, the curve can never leave the convex hull of its control polygon.",
+        "Raising weight wᵢ on a single control point pulls the spline cleanly toward that corner without distorting distant ends P₀ and P₅. Because normalized rational basis weights stay non-negative and sum to 1, the curve can never leave the convex hull of its control polygon.",
       takeaway:
         "Rational weights locally pull a NURBS curve toward a control point while remaining bounded inside the convex hull.",
       formalization: {
@@ -592,9 +678,31 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "brep-hierarchy",
       title: "B-Rep Topology Tree: DeepCAD vs BrepGen",
-      body: "Step 1 shaped one curve; next stitch curves into watertight 3D solids. Boundary Representation (B-Rep) keeps exact NURBS geometry underneath a 7-tier topological hierarchy: Solid → Shell → Face → Loop → Coedge → Edge → Vertex. Oriented Coedge pointers store which neighbor faces share each seam. Below the curve, toggle between BrepGen's diffused tree [@xu2024brepgen] and DeepCAD's sketch-extrude sequence [@wu2021deepcad] (or sweep parameter u ≥ 0.72).",
+      bridgePages: [
+        {
+          id: "bridge-nurbs-to-brep",
+          kicker: "Concept Bridge",
+          title: "From One Curve to a 7-Tier Watertight Solid Tree",
+          body: "Step 1 shaped a single NURBS curve. To build a 3D solid, CAD kernels assemble curves into trimmed faces and link them through the newly revealed bottom 7-tier tree (`Solid → Shell → Face → Loop → Coedge → Edge → Vertex`). Generative CAD models choose between two ways to output this structure: predicting a sequence of 2D sketch-and-extrude commands, or generating the explicit face-edge B-Rep graph directly.",
+          callout: "Inspect the 7-tier topology strip below the curve, then toggle between the two CAD representations in Step 2.",
+          presetPatch: {
+            fieldMode: "winding",
+            openGap: false,
+            flipNormal: false,
+            selectedCtrl: 3,
+            selectedWeight: 1.5,
+            uEval: 0.32
+          },
+          visibleLayers: ["nurbs", "tree"],
+          focusHandles: [],
+          hudIndices: [0, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Below the curve, click the **tree toggle pill** to compare two generative CAD paradigms: **BrepGen** [@xu2024brepgen] diffuses the explicit `Face → Edge → Vertex` B-Rep tree directly (great for curved aerodynamic skins), while **DeepCAD** [@wu2021deepcad] emits a sequential `[SketchLine, SketchArc, Extrude]` construction history (compact for prismatic blocks). You can also sweep `u` to inspect basis bells `N_{i,3}(u)`.",
       tryPrompt:
-        "Click the tree toggle pill below the canvas to switch between BrepGen and DeepCAD (or sweep u ≥ 0.72 along the curve).",
+        "Click the B-Rep tree toggle pill below the canvas to switch between BrepGen and DeepCAD.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -611,10 +719,10 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Click the B-Rep tree toggle pill to compare DeepCAD vs BrepGen (or sweep u ≥ 0.72)",
-        check: (sim, params) => sim.repView === "deepcad" || Number(params.uEval ?? 0.32) >= 0.72,
+        prompt: "Click the B-Rep tree toggle pill below the curve to compare BrepGen vs DeepCAD",
+        check: (sim) => sim.toggledRepView,
         progressText: (sim, params) =>
-          `Tree: ${sim.repView === "deepcad" ? "DeepCAD ✓" : "BrepGen (click pill)"} · u = ${Number(params.uEval ?? 0.32).toFixed(2)}`,
+          `Tree: ${sim.toggledRepView ? `${sim.repView === "deepcad" ? "DeepCAD" : "BrepGen"} toggled ✓` : "Click toggle pill below curve"} · u = ${Number(params.uEval ?? 0.32).toFixed(2)}`,
         insight:
           "B-Rep kernels preserve exact watertight adjacency by pairing NURBS surfaces with explicit topological Coedges."
       },
@@ -638,7 +746,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           id: "bridge-brep-to-gwn",
           kicker: "Concept Bridge",
           title: "Testing Inside vs Outside When Real CAD Has Cracks",
-          body: "Step 2 assumed an ideal watertight B-Rep loop. In practice, exported industrial CAD frequently drops a seam edge (the red open gap on the right flank). Naive ray-casting shoots one horizontal ray from query point q and counts wall crossings (odd = IN, even = OUT): one ray slipping out the crack paints an entire red false-outside band! Generalized Winding Number w(q) sums the signed angle swept by every oriented edge around q divided by 2π, smoothly remaining near 1 inside even across small gaps.",
+          body: "Step 2 assumed an ideal watertight B-Rep loop. In practice, exported industrial CAD frequently drops a seam edge (the red open gap on the right flank). Naive ray-casting shoots one horizontal ray from query point `q` and counts wall crossings (odd = IN, even = OUT): one ray slipping out the crack paints an entire red false-outside band! Generalized Winding Number `w(q)` is **harmonic** inside the solid (smoothly averaged from all surrounding boundary angles with no abrupt jumps), keeping `w(q)` near `1` even across small cracks.",
           callout: "Watch the red parity leak disappear the instant you switch Occupancy Query Field to Winding w(q).",
           presetPatch: {
             fieldMode: "raycast",
@@ -655,7 +763,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.14, nx: 0.56, ny: 0.48 }
         }
       ],
-      body: "Notice the horizontal ray escaping the red open gap on the right flank, creating a wide red leak band across the solid interior. Switch Occupancy Query Field from Naive Ray / Normal to Winding w(q) and drag probe q across from the gap to verify GWN stays smoothly above 0.5.",
+      body: "Notice the horizontal ray escaping the red open gap on the right flank, creating a wide red leak band across the solid interior. Switch **Occupancy Query Field** from Naive Ray / Normal to **Winding `w(q)`** and drag probe `q` across from the gap to verify GWN stays smoothly harmonic above `0.5`.",
       tryPrompt:
         "Switch Occupancy Query Field from Naive Ray / Normal to Winding w(q) and drag probe q across from the red gap.",
       presetPatch: {
@@ -684,21 +792,43 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Because GWN is harmonic away from the boundary, small seam cracks cause only local perturbation instead of global parity failure."
       },
       whyExplanation:
-        "Switching to the Generalized Winding Number healed the red leak band immediately. A small missing edge of angular span ε shifts w(q) by only ε / (2π), keeping interior points cleanly above 0.5 while ray-casting flips parity globally.",
+        "Switching to the Generalized Winding Number healed the red leak band immediately. Because GWN sums signed angles smoothly from all surrounding edges (a harmonic field with no interior discontinuities), a small missing edge of angular span ε shifts w(q) by only ε / (2π), keeping interior points cleanly above 0.5 while ray-casting flips parity globally.",
       takeaway:
         "Generalized Winding Numbers degrade gracefully across non-watertight gaps where ray-cast parity catastrophically leaks.",
       formalization: {
         label: "2D Generalized Winding Number",
         formula:
           "w(q) = \\frac{1}{2\\pi} \\sum_{j} \\operatorname{atan2}\\!\\big((p_{j,0}-q)\\times(p_{j,1}-q),\\; (p_{j,0}-q)\\cdot(p_{j,1}-q)\\big)",
-        note: "An open boundary crack of angular width $\\varepsilon$ shifts $w(q)$ by only $\\approx \\varepsilon / (2\\pi)$, keeping interior points cleanly above $0.5$ [@jacobson2013].",
+        note: "Here `cross` gives signed triangle area ($\\sin\\Delta\\theta$) and `dot` gives projection ($\\cos\\Delta\\theta$), so `atan2` returns the exact signed edge angle $\\Delta\\theta_j \\in (-\\pi, \\pi)$. An open crack of angular width $\\varepsilon$ shifts $w(q)$ by only $\\approx \\varepsilon / (2\\pi)$ [@jacobson2013].",
         citations: ["jacobson2013"]
       }
     },
     {
       id: "raycast-anatomy",
       title: "Flipped Normal Voronoi Half-Plane Trap",
-      body: "Step 3 exposed missing seam gaps. Another dirty-CAD **file-translation defect** flips one stored surface normal backward (`n → −n`, red top segment). Closest-normal SDF tests the dot product `(q − p*) · n` against the nearest segment `p*`; every point whose single closest wall is that red segment forms its **Voronoi cell**. Flipping one normal reverses that entire orange Voronoi wedge to false-outside! Drag probe `q` inside the orange wedge to see GWN stay exact, then answer the check.",
+      bridgePages: [
+        {
+          id: "bridge-gap-to-normal",
+          kicker: "Concept Bridge",
+          title: "Closing the Gap Exposes a Second Defect: Flipped Normals",
+          body: "We now seal the open seam gap and inject a different dirty-CAD defect: one top boundary edge carries an inverted normal (`n → −n`, red arrow pointing inward). Closest-normal SDF finds the single nearest wall point `p*` and tests `(q − p*) · n`: every query point closest to that red edge lies inside its **Voronoi cell** (the orange wedge) and flips sign! The B-Rep tree returns below as a reminder that flipped metadata lives on the topological `Face/Coedge` while edge endpoints remain intact.",
+          callout: "Even on a watertight loop, one corrupted normal arrow reverses its entire orange Voronoi wedge.",
+          presetPatch: {
+            fieldMode: "raycast",
+            openGap: false,
+            flipNormal: true,
+            selectedCtrl: 2,
+            selectedWeight: 2.2,
+            uEval: 0.48
+          },
+          visibleLayers: ["nurbs", "field", "query", "tree"],
+          focusHandles: [],
+          hudIndices: [0, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "Notice the inverted top segment (`n → −n`, red). Closest-normal SDF tests `(q − p*) · n` against only the nearest wall point `p*`, reversing the entire orange **Voronoi wedge** below that face to false-outside! Drag probe `q` inside the orange wedge to compare Closest-Normal (`FLIP ERR`) against exact GWN (`IN`), then answer the check.",
       tryPrompt:
         "Drag probe q into the orange Voronoi wedge under the top n → -n face, then answer the Concept Check.",
       presetPatch: {
@@ -738,7 +868,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         label: "Closest-Normal Sign vs Oriented Winding",
         formula:
           "\\operatorname{sign}\\!\\big((q - p^*) \\cdot (-n)\\big) = -\\operatorname{sign}\\!\\big((q - p^*) \\cdot n\\big)",
-        note: "Fast multipole winding numbers evaluate oriented edge endpoints $(p_0, p_1)$ directly, bypassing corrupted normal metadata before PDE meshing [@jacobson2013; @barill2018].",
+        note: "Fast multipole winding numbers group distant edges into hierarchical tree clusters so queries run in $O(\\log N)$ instead of scanning every edge, bypassing corrupted normal metadata before PDE meshing [@jacobson2013; @barill2018].",
         citations: ["jacobson2013", "barill2018"]
       }
     }
@@ -875,6 +1005,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       selectedIdx: Math.round(Number(params.selectedCtrl ?? 2)),
       queryPt: { x: -0.05, y: 0.04 },
       repView: "brepgen",
+      toggledRepView: false,
       lastCtrlParam: Math.round(Number(params.selectedCtrl ?? 2)),
       lastWeightParam: Number(params.selectedWeight ?? 2.2),
       lastShowTree: true
@@ -886,6 +1017,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     sim.selectedIdx = Math.round(Number(params.selectedCtrl ?? 2));
     sim.queryPt = { x: -0.05, y: 0.04 };
     sim.repView = "brepgen";
+    sim.toggledRepView = false;
     sim.lastCtrlParam = sim.selectedIdx;
     sim.lastWeightParam = Number(params.selectedWeight ?? 2.2);
     sim.lastShowTree = true;
@@ -1110,7 +1242,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       drawPillLabel(ctx, "OPEN GAP", 0.5 * (ga.x + gb.x) + 34, 0.5 * (ga.y + gb.y), {
         color: PALETTE.red,
         bg: "#fef2f2",
-        border: "#fecaca"
+        border: "#fecaca",
+        bounds: L.arena
       });
     }
 
@@ -1123,7 +1256,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       drawPillLabel(ctx, "n → -n", fm.x, fm.y - 22, {
         color: PALETTE.red,
         bg: "#fef2f2",
-        border: "#fecaca"
+        border: "#fecaca",
+        bounds: L.arena
       });
     }
 
@@ -1138,7 +1272,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     ctx.restore();
     drawPillLabel(ctx, `C(${uEval.toFixed(2)})`, cScr.x, cScr.y - 16, {
       color: PALETTE.purple,
-      border: PALETTE.purple + "55"
+      border: PALETTE.purple + "55",
+      bounds: L.arena
     });
 
     // 6. Query probe rays / closest-normal diagnostics
@@ -1172,7 +1307,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         drawPillLabel(ctx, "RAY LEAK!", Math.min(rayEnd - 38, qScr.x + 86), qScr.y - 14, {
           color: PALETTE.red,
           bg: "#fef2f2",
-          border: "#fecaca"
+          border: "#fecaca",
+          bounds: L.arena
         });
       }
 
@@ -1181,10 +1317,10 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       if (flipNormal) {
         drawPillLabel(
           ctx,
-          "Orange wedge = Closest-Normal Voronoi sign-flip error",
+          L.arena.w < 330 ? "Orange = Voronoi flip error" : "Orange wedge = Closest-Normal Voronoi sign-flip error",
           L.arena.x + 8,
           L.arena.y + L.arena.h - 14,
-          { align: "left", color: PALETTE.orange, bg: "#fff7ed", border: "#fed7aa" }
+          { align: "left", color: PALETTE.orange, bg: "#fff7ed", border: "#fed7aa", bounds: L.arena }
         );
       }
     }
@@ -1195,6 +1331,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       if (!isHandleFocused(state, id)) return;
       const sp = worldToScreen(p, L);
       const isSel = idx === sim.selectedIdx;
+      const compactCtrlLabels = L.arena.w < 340 && !isSel && !isHandleFocused(state, "query");
       drawDragHandle(
         ctx,
         {
@@ -1204,13 +1341,16 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           radius: isSel ? 8.5 : 7,
           label: isSel
             ? `P${idx} w=${(sim.weights[idx] ?? 1).toFixed(1)}`
-            : `P${idx}`
+            : compactCtrlLabels
+              ? undefined
+              : `P${idx}`
         },
         {
           hovered: hoveredHandle === id,
           active: activeHandle === id,
           accent: isSel ? PALETTE.purple : PALETTE.blue,
-          labelOffsetY: p.y < 0 ? 18 : -18
+          labelOffsetY: p.y < 0 ? 18 : -18,
+          bounds: L.arena
         }
       );
     });
@@ -1229,7 +1369,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           hovered: hoveredHandle === "query",
           active: activeHandle === "query",
           accent: PALETTE.orange,
-          labelOffsetY: 20
+          labelOffsetY: 20,
+          bounds: L.arena
         }
       );
     }
@@ -1249,62 +1390,83 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     });
 
     ctx.save();
-    ctx.font = '700 11px Inter, ui-sans-serif, system-ui, sans-serif';
+    ctx.beginPath();
+    ctx.rect(tb.x + 2, tb.y + 2, tb.w - 4, tb.h - 4);
+    ctx.clip();
+
+    ctx.font = L.compactTree
+      ? '700 10px Inter, ui-sans-serif, system-ui, sans-serif'
+      : '700 11px Inter, ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("B-Rep Topology Tree (OCCT)", tb.x + 14, tb.y + 18);
+    ctx.fillText(
+      L.stackedHeader ? "B-Rep Tree (OCCT)" : "B-Rep Topology Tree (OCCT)",
+      tb.x + 12,
+      tb.y + (L.stackedHeader ? 13 : 17)
+    );
 
-    // Clickable toggle pill on right
+    // Clickable toggle pill (stacked under header on < 420px)
     const tp = L.togglePill;
     drawRoundedBox(ctx, tp.x, tp.y, tp.w, tp.h, 99, {
       fill: sim.repView === "brepgen" ? "#f3e8ff" : "#eff6ff",
       stroke: sim.repView === "brepgen" ? PALETTE.purple : PALETTE.blue
     });
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = sim.repView === "brepgen" ? PALETTE.purple : PALETTE.blue;
     ctx.textAlign = "center";
     ctx.fillText(
-      sim.repView === "brepgen" ? "Mode: BrepGen Tree ⇄" : "Mode: DeepCAD Seq ⇄",
+      sim.repView === "brepgen" ? "BrepGen Tree ⇄" : "DeepCAD Seq ⇄",
       tp.x + tp.w * 0.5,
       tp.y + tp.h * 0.5 + 0.5
     );
 
     // Row 1: Canonical B-Rep hierarchy nodes
-    const nodes = ["Solid", "Shell", "Face", "Loop", "Coedge", "Edge", "Vertex"];
-    const nodeW = Math.min(82, (tb.w - 28 - (nodes.length - 1) * 14) / nodes.length);
-    const totalW = nodes.length * nodeW + (nodes.length - 1) * 14;
+    const nodes = L.stackedHeader
+      ? ["Solid", "Face", "Loop", "Coedge", "Edge", "Vtx"]
+      : ["Solid", "Shell", "Face", "Loop", "Coedge", "Edge", "Vertex"];
+    const arrowGap = L.stackedHeader ? 7 : 12;
+    const nodeW = Math.min(82, Math.max(26, (tb.w - 24 - (nodes.length - 1) * arrowGap) / nodes.length));
+    const totalW = nodes.length * nodeW + (nodes.length - 1) * arrowGap;
     const startX = tb.x + (tb.w - totalW) * 0.5;
-    const rowY = tb.y + 46;
+    const rowY = L.stackedHeader
+      ? tp.y + tp.h + Math.max(13, (tb.y + tb.h - (tp.y + tp.h)) * 0.52)
+      : L.compactTree
+        ? tb.y + tb.h * 0.62
+        : tb.y + 46;
 
     nodes.forEach((lbl, i) => {
-      const nxPos = startX + i * (nodeW + 14);
-      drawRoundedBox(ctx, nxPos, rowY - 11, nodeW, 22, 6, {
+      const nxPos = startX + i * (nodeW + arrowGap);
+      drawRoundedBox(ctx, nxPos, rowY - 9, nodeW, 18, 5, {
         fill: i <= 2 ? "#f8fafc" : "#ffffff",
-        stroke: i === 2 || i === 5 ? PALETTE.blue : PALETTE.line
+        stroke: i === 2 || i === nodes.length - 2 ? PALETTE.blue : PALETTE.line
       });
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = L.stackedHeader
+        ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "center";
       ctx.fillText(lbl, nxPos + nodeW * 0.5, rowY + 0.5);
       if (i < nodes.length - 1) {
-        drawArrow(ctx, nxPos + nodeW + 2, rowY, nxPos + nodeW + 12, rowY, {
+        drawArrow(ctx, nxPos + nodeW + 1, rowY, nxPos + nodeW + arrowGap - 1, rowY, {
           color: PALETTE.mute,
-          lineWidth: 1.2,
-          headLen: 4
+          lineWidth: 1.1,
+          headLen: 3.5
         });
       }
     });
 
-    // Row 2: DeepCAD vs BrepGen comparison caption
-    ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = PALETTE.sub;
-    ctx.textAlign = "left";
-    const desc =
-      sim.repView === "brepgen"
-        ? "BrepGen (2024): Diffuses Face → Edge → Vertex latents directly with explicit topological adjacency."
-        : "DeepCAD (2021): Autoregressive [SketchLine, SketchArc, Extrude] token sequence (no direct NURBS tree).";
-    ctx.fillText(desc, tb.x + 14, tb.y + tb.h - 14, tb.w - 28);
+    // Row 2: DeepCAD vs BrepGen comparison caption (shown when vertical room permits)
+    if (!L.compactTree && !L.stackedHeader) {
+      ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "left";
+      const desc =
+        sim.repView === "brepgen"
+          ? "BrepGen (2024): Diffuses Face → Edge → Vertex latents directly with explicit topological adjacency."
+          : "DeepCAD (2021): Autoregressive [SketchLine, SketchArc, Extrude] token sequence (no direct NURBS tree).";
+      ctx.fillText(desc, tb.x + 14, tb.y + tb.h - 13, tb.w - 28);
+    }
     ctx.restore();
   },
   getHandles(safe, state) {
@@ -1361,6 +1523,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       ctx.y <= tp.y + tp.h
     ) {
       sim.repView = sim.repView === "brepgen" ? "deepcad" : "brepgen";
+      sim.toggledRepView = true;
       return true;
     }
     // Clicking inside the drafting arena moves query probe q directly for instant inspection

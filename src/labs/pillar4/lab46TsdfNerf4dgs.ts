@@ -2,6 +2,7 @@ import React from "react";
 import {
   PALETTE,
   clamp,
+  computeResponsiveThreePanels,
   divergingColor,
   drawArrow,
   drawBadge,
@@ -45,6 +46,9 @@ export interface Lab46Sim {
     pTsdf: { x: number; y: number; w: number; h: number };
     pNerf: { x: number; y: number; w: number; h: number };
     p4dgs: { x: number; y: number; w: number; h: number };
+    inTsdf?: SafeRect;
+    inNerf?: SafeRect;
+    in4dgs?: SafeRect;
   };
 }
 
@@ -67,76 +71,35 @@ function computePanels(
   safe: SafeRect,
   state?: { mode?: "guided" | "sandbox"; visibleLayers?: string[] }
 ) {
-  const pad = 16;
-  const gap = 10;
-  const x = safe.x + pad;
-  const y = safe.y + pad;
-  const w = Math.max(180, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
-
   const showTsdf = state ? hasLayer(state, "tsdf") : true;
   const showNerf = state ? hasLayer(state, "nerf") : true;
   const show4dgs = state ? hasLayer(state, "4dgs") : true;
-  const activeCount = (showTsdf ? 1 : 0) + (showNerf ? 1 : 0) + (show4dgs ? 1 : 0);
-
-  if (activeCount <= 1) {
-    const full = { x, y, w, h };
-    return { pTsdf: full, pNerf: full, p4dgs: full };
-  }
-
-  const stackVert = safe.w < 560 || safe.w < safe.h * 0.95;
-
-  if (activeCount === 2) {
-    if (stackVert) {
-      const topH = Math.floor((h - gap) / 2);
-      const botH = h - gap - topH;
-      const topRect = { x, y, w, h: topH };
-      const botRect = { x, y: y + topH + gap, w, h: botH };
-      return {
-        pTsdf: topRect,
-        pNerf: showTsdf ? botRect : topRect,
-        p4dgs: botRect
-      };
-    }
-    const colW = Math.floor((w - gap) / 2);
-    const rightW = w - gap - colW;
-    const leftRect = { x, y, w: colW, h };
-    const rightRect = { x: x + colW + gap, y, w: rightW, h };
-    return {
-      pTsdf: leftRect,
-      pNerf: showTsdf ? rightRect : leftRect,
-      p4dgs: rightRect
-    };
-  }
-
-  // activeCount === 3: 3 vertical rows on phones, 2-top + 1-bottom on tablet portrait, 3 cols on wide
-  if (stackVert) {
-    const rowH = Math.floor((h - gap * 2) / 3);
-    const lastH = h - gap * 2 - rowH * 2;
-    return {
-      pTsdf: { x, y, w, h: rowH },
-      pNerf: { x, y: y + rowH + gap, w, h: rowH },
-      p4dgs: { x, y: y + rowH * 2 + gap * 2, w, h: lastH }
-    };
-  }
-
-  if (safe.w < 780) {
-    const topH = Math.floor((h - gap) * 0.5);
-    const botH = h - gap - topH;
-    const colW = Math.floor((w - gap) / 2);
-    return {
-      pTsdf: { x, y, w: colW, h: topH },
-      pNerf: { x: x + colW + gap, y, w: w - gap - colW, h: topH },
-      p4dgs: { x, y: y + topH + gap, w, h: botH }
-    };
-  }
-
-  const colW = Math.floor((w - gap * 2) / 3);
-  const lastW = w - gap * 2 - colW * 2;
+  const res = computeResponsiveThreePanels(safe, showTsdf, showNerf, show4dgs);
   return {
-    pTsdf: { x, y, w: colW, h },
-    pNerf: { x: x + colW + gap, y, w: colW, h },
-    p4dgs: { x: x + colW * 2 + gap * 2, y, w: lastW, h }
+    pTsdf: res.a,
+    pNerf: res.b,
+    p4dgs: res.c
+  };
+}
+
+function approxPanelInner(p: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = p.h < 148;
+  const isNarrowW = p.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const x = p.x + pad;
+  const y = p.y + headerH;
+  const w = Math.max(20, p.w - pad * 2);
+  const h = Math.max(20, p.h - headerH - pad);
+  return {
+    x,
+    y,
+    w,
+    h,
+    cx: x + w * 0.5,
+    cy: y + h * 0.5,
+    fullW: p.w,
+    fullH: p.h
   };
 }
 
@@ -145,14 +108,14 @@ function makePanelMapper(inner: SafeRect) {
   const xMax = 1.6;
   const yMin = -1.2;
   const yMax = 1.2;
-  const pad = 10;
-  const boxW = Math.max(60, inner.w - pad * 2);
-  const boxH = Math.max(60, inner.h - 42);
-  const scale = Math.min(boxW / (xMax - xMin), boxH / (yMax - yMin));
+  const pad = Math.min(10, Math.floor(inner.w * 0.05));
+  const boxW = Math.max(24, inner.w - pad * 2);
+  const boxH = Math.max(20, inner.h - 22);
+  const scale = Math.max(1, Math.min(boxW / (xMax - xMin), boxH / (yMax - yMin)));
   const drawnW = (xMax - xMin) * scale;
   const drawnH = (yMax - yMin) * scale;
   const ox = inner.x + (inner.w - drawnW) * 0.5;
-  const oy = inner.y + 24 + (boxH - drawnH) * 0.5;
+  const oy = inner.y + 18 + (boxH - drawnH) * 0.5;
 
   const toPx = (wx: number, wy: number): [number, number] => [
     ox + (wx - xMin) * scale,
@@ -349,24 +312,37 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
+      id: "intro-1-problem",
       kicker: "3D Scene Representations",
-      title: "Choosing Between Voxels, Neural Rays, and Moving Splats",
-      body: "A robot grabbing a thin power cable or bending a flexible spatula needs a 3D map suited to both fine wires and live motion. On screen, three views test the exact same **blue disk**, **thin orange antenna**, and **flexing beam**: voxel grids (`TSDF`) give instant collision distances, continuous neural rays (`NeRF`) preserve thin wires, and dynamic Gaussian splats (`4DGS`) stretch smoothly under forces.",
-      callout: "Compare all three representations side by side on the exact same disk, thin orange antenna, and flexing beam.",
-      presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
-      visibleLayers: ["tsdf", "nerf", "4dgs"],
+      title: "Mapping Both Solid Mugs and Thin Cables in 3D",
+      body: "Imagine a robot reaching for a solid mug right next to a thin orange power cable. If its 3D map misses the wire, the gripper snags it; if the map runs too slowly, collision avoidance stalls. On screen now is our first map style: a 2D **voxel grid (`TSDF`)** fused from virtual depth camera rays (`Depth Cam`). In Steps 2 and 3, we will compare this discrete grid against continuous neural rays (`NeRF`) and deformable splats (`4DGS`).",
+      callout: "Blue dashed circle marks the solid target mug; thin orange bar marks the sub-decimeter cable.",
+      presetPatch: { tsdfRes: 36, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
+      visibleLayers: ["tsdf"],
       focusHandles: [],
-      hudIndices: [1],
-      autoPlay: true,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
     },
     {
-      id: "intro-tsdf",
+      id: "intro-2-tsdf-zero",
       kicker: "Voxel Grids",
-      title: "TSDF Signed-Distance Grids and Nyquist Wire Dropouts",
-      body: "A Truncated Signed Distance Function (TSDF) cuts space into a uniform grid storing each voxel's signed distance to the nearest surface (negative inside, positive outside, clamped to [-1, 1]). Marching Squares/Cubes traces zero-crossings to build collision meshes fast. However, any thin wire narrower than one voxel cell slips straight between grid samples and disappears (Nyquist spatial aliasing).",
-      callout: "Uniform voxel grids give fast collision checks but erase thin cables once cell spacing exceeds wire thickness.",
+      title: "TSDF Signed-Distance Cells and Zero-Crossings",
+      body: "A **Truncated Signed Distance Function (`TSDF`)** chops space into uniform boxes (**voxels**). Each cell stores its signed distance to the nearest surface: negative (blue) inside solid material, positive (orange) in free air, and **truncated to `[-1, 1]`** far from surfaces so distant empty space wastes no memory and ignores sensor depth noise. **Zero-crossings** occur where adjacent cells flip sign from `-` to `+`, and **Marching Squares** (or 3D Marching Cubes) connects those crossings into the solid blue collision outline.",
+      callout: "Blue Marching Squares contours trace the exact zero-crossings between negative interior and positive air cells.",
+      presetPatch: { tsdfRes: 28, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
+      visibleLayers: ["tsdf"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: false,
+      camera: { scale: 1.18, nx: 0.52, ny: 0.50 }
+    },
+    {
+      id: "intro-3-nyquist",
+      kicker: "Spatial Aliasing",
+      title: "Why Coarse Voxel Grids Erase Thin Cables Completely",
+      body: "Drop the grid from `32²` down to `16²` and watch the thin orange antenna vanish from the blue collision contours (`Ant. Contours = 0`)! This failure is **Nyquist spatial aliasing**: whenever a physical wire is thinner than one grid cell spacing `Δx`, it slips straight between sample points without ever flipping a cell negative. The real wire is still sitting on the table, yet the robot's discrete collision map goes completely blind to it.",
+      callout: "At 16² resolution, the antenna falls below the Nyquist sampling limit and disappears from collision checks.",
       presetPatch: { tsdfRes: 16, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["tsdf"],
       focusHandles: [],
@@ -375,11 +351,11 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-nerf",
+      id: "intro-4-nerf-rays",
       kicker: "Continuous Radiance",
-      title: "NeRF Ray Quadrature and Fourier Positional Encoding",
-      body: "Neural Radiance Fields (`NeRF`) drop fixed grids and use **ray quadrature** (summing weighted light at `N` sample dots along each purple ray: `T_i · (1 − exp(−σ_i δ_i))`). Plain coordinate MLPs suffer **spectral bias** (favoring smooth blurry shapes) and smear thin wires into orange fog regardless of `N`. **Fourier PE** (`L` sine/cosine frequency bands) unlocks crisp sub-voxel edges.",
-      callout: "More ray samples refine integration only; Fourier PE bands L >= 4 are required to represent sharp thin details.",
+      title: "NeRF Ray Quadrature and Surviving Transmittance",
+      body: "To avoid rigid grid cells, a **Neural Radiance Field (`NeRF`)** asks a small neural network for fog density `σ_i` and color `c_i` at `N` sample dots spaced `δ_i` apart along each purple camera ray from near (`t_near`) to far (`t_far`). Each slice blocks fraction `α_i = 1 − exp(−σ_i δ_i)` of incoming light, while **transmittance `T_i`** tracks how much light survived earlier slices (the same tinted-glass rule as 3DGS!). The small square swatch in the top-right shows the final mixed pixel RGB color.",
+      callout: "Dot size along the purple ray shows contribution weight wᵢ = Tᵢ αᵢ; top-right swatch shows the rendered pixel color.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["nerf"],
       focusHandles: [],
@@ -388,24 +364,37 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-visual-guide",
+      id: "intro-5-fourier-pe",
+      kicker: "Positional Encoding",
+      title: "Defeating MLP Spectral Bias With Fourier PE Bands",
+      body: "Watch what happens at `L = 0` when raw `(x, y)` coordinates feed straight into a coordinate MLP: the network suffers **spectral bias**, meaning it naturally prefers smooth, blurry hills and smears the thin antenna into faint orange haze no matter how many ray samples `N` you add! **Fourier Positional Encoding (`PE`)** expands each coordinate into `L` sine and cosine octave waves (`sin(2^k π x), cos(2^k π x)`), raising input size to `PE = 2 + 4L` (`26d` at `L = 6`) so sharp sub-voxel wires snap into focus.",
+      callout: "Ray samples N refine integration along the line; Fourier PE bands L >= 4 give the network sharp spatial bandwidth.",
+      presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 0, beamStiffness: 1.0 },
+      visibleLayers: ["nerf"],
+      focusHandles: [],
+      hudIndices: [2, 3],
+      autoPlay: false,
+      camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-6-4dgs",
       kicker: "Dynamic Physics",
-      title: "PhysTwin 4DGS: Bending Splats With Deformation Gradients",
-      body: "Both TSDF grids and static NeRFs freeze when a soft object bends. Dynamic 4D Gaussian Splatting (`4DGS` / `PhysTwin`) binds ellipsoids onto a spring-mass mesh. As the beam flexes, each cell's **deformation gradient `F_t`** (local stretch/rotation matrix) pushes covariance forward via `Σ_t = F_t Σ_0 F_tᵀ`, stretching ellipses smoothly while staying **SPD** (symmetric positive-definite: positive spread along all axes).",
-      callout: "In the 3-up synthesis, notice how each format trades sharp thin geometry against collision speed and live deformability.",
-      presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 0.8 },
-      visibleLayers: ["tsdf", "nerf", "4dgs"],
+      title: "PhysTwin 4DGS: Bending Gaussian Splats With Deformation Gradients",
+      body: "Both `TSDF` grids and static `NeRFs` freeze when a flexible cable or spatula bends. Connecting back to static Gaussian splats (`Lab 4.2`), **PhysTwin / 4DGS** pins colored ellipsoids onto a live spring-mass triangle mesh. As the beam flexes, each cell compares its deformed edge vectors (`D_s`) to its rest edge vectors (`D_m`) via the **deformation gradient `F_t = D_s D_m⁻¹`**, stretching every splat covariance smoothly as `Σ_t = F_t Σ_0 F_tᵀ` while staying strictly positive-definite (**`SPD`**).",
+      callout: "Every ellipse stretches and rotates in lockstep with the spring mesh without retraining.",
+      presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 0.8 },
+      visibleLayers: ["4dgs"],
       focusHandles: [],
       hudIndices: [4, 5],
       autoPlay: true,
-      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.15, nx: 0.52, ny: 0.50 }
     }
   ],
   steps: [
     {
       id: "tsdf-loss-antenna",
       title: "Try Not to Lose the Antenna",
-      body: "We open our scene-representation tour with Truncated Signed Distance Function (`TSDF`) voxel grids, the classic tool for robot collision mapping. Depth rays fuse distances into uniform cells, and Marching Squares traces the blue surface around the disk and thin orange antenna. The HUD badge `Ant. Contours` counts how many extracted surface segments capture that antenna: lowering resolution to `16²` causes Nyquist spatial aliasing to drop `Ant. Contours` to `0`, making the robot's collision map go blind to a real physical wire still sitting in front of it!",
+      body: "We open with Truncated Signed Distance Function (`TSDF`) voxel grids, the classic tool for robot collision mapping. Depth rays fuse distances into uniform cells, and Marching Squares traces the blue outline around the solid disk and thin orange antenna. The HUD badge `Ant. Contours` counts extracted contour segments on that wire: lowering resolution to `16²` causes Nyquist spatial aliasing to drop `Ant. Contours` to `0`, hiding a real physical cable from the robot's planner.",
       tryPrompt: "Lower **TSDF Grid Resolution** down to `16²` (and move **Depth Cam** if you like) until the thin antenna disappears.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleControls: ["tsdfRes"],
@@ -427,7 +416,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       },
       takeaway: "Uniform voxel grids suffer Nyquist spatial aliasing: features thinner than the voxel spacing disappear completely.",
       whyExplanation:
-        "Coarsening the voxel grid caused the thin orange antenna to vanish completely from the extracted surface contours. Uniform grids suffer from spatial aliasing: any cable, rim, or tool thinner than a voxel cell can become invisible to a robot's collision checker.",
+        "Coarsening the voxel grid caused the thin orange antenna to vanish completely from the extracted surface contours. Uniform grids suffer from spatial aliasing: any cable, rim, or tool thinner than one voxel cell can become invisible to a robot's collision checker.",
       formalization: {
         label: "Formalize: Weighted TSDF Voxel Fusion",
         formula: "D_{\\text{new}} = \\frac{W D_{\\text{old}} + w d}{W + w}, \\qquad W_{\\text{new}} = W + w",
@@ -443,7 +432,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           id: "bridge-tsdf-to-nerf",
           kicker: "Concept Bridge",
           title: "Trading Discrete Grids for Continuous Ray Quadrature",
-          body: "Step 1 showed coarse voxels dropping thin antennas completely. Neural Radiance Fields (NeRF) remove fixed grid cells and evaluate density σ(p) continuously at N points along every ray. Yet plain coordinate MLPs suffer low-frequency spectral bias: they favor blurry gradients over sharp edges. Wrapping input coordinates in Fourier Positional Encoding (L sinusoidal frequency bands) lets NeRF snap tightly onto the thin orange antenna.",
+          body: "Step 1 showed coarse voxels dropping thin antennas completely. Neural Radiance Fields (NeRF) remove fixed grid cells and evaluate density σ(p) continuously at N quadrature points along every ray. Notice the two distinct controls: N sets numerical integration accuracy along the line, whereas Fourier Positional Encoding bands L set the network's spatial sharpness bandwidth (input dimension PE = 2 + 4L). Without L >= 4, MLP spectral bias blurs thin wires regardless of N.",
           callout: "Even 64 ray samples stay blurry at L = 0; raise Fourier PE bands L >= 4 to resolve sharp boundaries.",
           presetPatch: { tsdfRes: 32, nerfSamples: 16, peLevels: 0, beamStiffness: 1.0 },
           visibleLayers: ["nerf"],
@@ -454,7 +443,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "To recover sub-voxel wires, Neural Radiance Fields replace discrete grids with a continuous coordinate network evaluated along rays. Without Fourier positional encoding (`L = 0`), neural spectral bias blurs the thin antenna into a faint orange haze regardless of sample count `N`. Raise **Fourier PE Bands** to `L ≥ 4` to sharpen the ray weights.",
+      body: "To recover sub-voxel wires, Neural Radiance Fields replace discrete grids with a continuous coordinate network evaluated along rays. Without Fourier positional encoding (`L = 0`), neural spectral bias blurs the thin antenna into faint orange haze regardless of sample count `N`. Raise **Fourier PE Bands (L)** to `L >= 4` to sharpen the ray weights and top-right pixel swatch.",
       tryPrompt: "Predict first, then raise **Fourier PE Bands (L)** to `4+` while dragging **Ray Origin** and **Ray Aim** across the antenna.",
       presetPatch: { tsdfRes: 32, nerfSamples: 16, peLevels: 0, beamStiffness: 1.0 },
       visibleControls: ["peLevels", "nerfSamples"],
@@ -509,7 +498,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           id: "bridge-nerf-to-4dgs",
           kicker: "Concept Bridge",
           title: "Making Visual Representations Move With Soft Bodies",
-          body: "Static TSDF grids and NeRFs assume objects sit still. When a robot bends a cable or pushes foam, re-integrating voxels or retraining NeRF takes too long. PhysTwin 4D Gaussian Splatting (4DGS) pins each 3D ellipsoid onto a live spring-mass mesh. Using the local deformation gradient F_t = D_s D_m⁻¹, covariance pushes forward instantly as Σ_t = F_t Σ_0 F_tᵀ, stretching visually in real time while preserving SPD validity.",
+          body: "Static TSDF grids and NeRFs assume objects sit still. When a robot bends a cable or pushes foam, re-integrating voxels or retraining NeRF takes too long. PhysTwin 4D Gaussian Splatting (4DGS) pins each 3D ellipsoid onto a live spring-mass mesh. Each triangle compares its current deformed edge vectors (matrix D_s) against its rest material edge vectors (matrix D_m) to get deformation gradient F_t = D_s D_m⁻¹, pushing covariance forward instantly via Σ_t = F_t Σ_0 F_tᵀ while staying SPD.",
           callout: "Pull the soft beam tip upward to watch every ellipse stretch cleanly along the flexing curve.",
           presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 0.7 },
           visibleLayers: ["4dgs"],
@@ -520,7 +509,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           camera: { scale: 1.15, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "While `TSDF` grids and static `NeRFs` capture fixed scenes, both freeze when a robot bends a deformable object. `PhysTwin` 4D Gaussian Splatting binds ellipses to a spring-mass mesh so each cell's deformation gradient `F_t` pushes covariances forward smoothly (`Σ_t = F_t Σ_0 F_tᵀ`). Soften spring stiffness to `0.4×` and pull **Beam Tip** up past `1.15×` stretch.",
+      body: "While `TSDF` grids and static `NeRFs` capture fixed scenes, both freeze when a robot bends a deformable object. `PhysTwin` 4D Gaussian Splatting binds ellipses to a spring-mass mesh so each cell's deformation gradient `F_t = D_s D_m⁻¹` pushes covariances forward smoothly (`Σ_t = F_t Σ_0 F_tᵀ`). Soften spring stiffness to `0.4×` and pull **Beam Tip** up past `1.15×` stretch.",
       tryPrompt: "Lower **4DGS Spring Stiffness** to `0.4×` and drag **Beam Tip** high upward (`y ≥ 0.7`) until peak stretch exceeds `1.15×`.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleControls: ["beamStiffness"],
@@ -551,6 +540,22 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "pick-your-rep-synthesis",
       title: "Pick Your Representation (3-Up Synthesis)",
+      bridgePages: [
+        {
+          id: "bridge-4dgs-to-synthesis",
+          kicker: "Concept Bridge",
+          title: "Why Production Robot Stacks Combine Multiple Scene Maps",
+          body: "No single 3D map wins every robotics benchmark alone. Uniform TSDF voxel grids answer distance-to-obstacle queries in microseconds for collision checkers, Fourier-encoded NeRFs recover sub-voxel geometry along continuous rays, and spring-coupled 4DGS tracks live deformable contact in real time. Viewing all three panels together highlights how each format complements the others.",
+          callout: "Compare (a) explicit voxel collision bounds, (b) continuous sub-voxel rays, and (c) live deforming splats.",
+          presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 1.0 },
+          visibleLayers: ["tsdf", "nerf", "4dgs"],
+          canvasStage: "3up-synthesis",
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 4],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body: "Now inspect all three scene representations side by side to see why robotic systems combine them. Fine `TSDF` grids answer collision queries fast, Fourier-encoded `NeRFs` resolve sub-voxel geometry along rays, and `4DGS` tracks live contact deformation. Drag all three handles across the panels to compare their tradeoffs firsthand.",
       tryPrompt: "Manipulate all three representations together: drag **Depth Cam**, **Ray Aim**, and **Beam Tip**, then complete the synthesis check.",
       presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 1.0 },
@@ -791,27 +796,31 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
   },
   getHandles: (safe, state): DragHandle[] => {
     const panels = computePanels(safe, state);
-    state.sim.lastPanels = panels;
+    if (!state.sim.lastPanels) {
+      state.sim.lastPanels = panels;
+    } else {
+      state.sim.lastPanels.pTsdf = panels.pTsdf;
+      state.sim.lastPanels.pNerf = panels.pNerf;
+      state.sim.lastPanels.p4dgs = panels.p4dgs;
+    }
     const { pTsdf, pNerf, p4dgs } = panels;
-    const mkInner = (p: { x: number; y: number; w: number; h: number }): SafeRect => ({
-      x: p.x + 12,
-      y: p.y + 36,
-      w: p.w - 24,
-      h: p.h - 48,
-      cx: p.x + p.w * 0.5,
-      cy: p.y + 36 + (p.h - 48) * 0.5,
-      fullW: p.w,
-      fullH: p.h
-    });
+    const matchInner = (cached: SafeRect | undefined, box: { x: number; y: number; w: number; h: number }) =>
+      cached && Math.abs(cached.fullW - box.w) < 2 && Math.abs(cached.fullH - box.h) < 2
+        ? cached
+        : approxPanelInner(box);
+
+    const inTsdf = matchInner(state.sim.lastPanels.inTsdf, pTsdf);
+    const inNerf = matchInner(state.sim.lastPanels.inNerf, pNerf);
+    const in4dgs = matchInner(state.sim.lastPanels.in4dgs, p4dgs);
 
     const out: DragHandle[] = [];
     if (hasLayer(state, "tsdf") && isHandleFocused(state, "cam")) {
-      const mA = makePanelMapper(mkInner(pTsdf));
+      const mA = makePanelMapper(inTsdf);
       const [ax, ay] = mA.toPx(state.sim.tsdfCam[0], state.sim.tsdfCam[1]);
       out.push({ id: "cam", x: ax, y: ay, radius: 8, label: "Depth Cam" });
     }
     if (hasLayer(state, "nerf")) {
-      const mB = makePanelMapper(mkInner(pNerf));
+      const mB = makePanelMapper(inNerf);
       if (isHandleFocused(state, "rayOrigin")) {
         const [bx1, by1] = mB.toPx(state.sim.nerfOrigin[0], state.sim.nerfOrigin[1]);
         out.push({ id: "rayOrigin", x: bx1, y: by1, radius: 8, label: "Ray Origin" });
@@ -822,37 +831,31 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       }
     }
     if (hasLayer(state, "4dgs") && isHandleFocused(state, "beamTip")) {
-      const mC = makePanelMapper(mkInner(p4dgs));
+      const mC = makePanelMapper(in4dgs);
       const [cx, cy] = mC.toPx(1.25, state.sim.beamTipY);
       out.push({ id: "beamTip", x: cx, y: cy, radius: 8, label: "Beam Tip" });
     }
     return out;
   },
   onDrag: (handleId, ctx, sim) => {
-    const { pTsdf, pNerf, p4dgs } = sim.lastPanels ?? computePanels(ctx.safe);
-    const mkInner = (p: { x: number; y: number; w: number; h: number }): SafeRect => ({
-      x: p.x + 12,
-      y: p.y + 36,
-      w: p.w - 24,
-      h: p.h - 48,
-      cx: p.x + p.w * 0.5,
-      cy: p.y + 36 + (p.h - 48) * 0.5,
-      fullW: p.w,
-      fullH: p.h
-    });
+    const panels = sim.lastPanels ?? computePanels(ctx.safe);
+    const { pTsdf, pNerf, p4dgs } = panels;
+    const inTsdf = sim.lastPanels?.inTsdf ?? approxPanelInner(pTsdf);
+    const inNerf = sim.lastPanels?.inNerf ?? approxPanelInner(pNerf);
+    const in4dgs = sim.lastPanels?.in4dgs ?? approxPanelInner(p4dgs);
 
     if (handleId === "cam") {
-      const mA = makePanelMapper(mkInner(pTsdf));
+      const mA = makePanelMapper(inTsdf);
       sim.tsdfCam = mA.toWorld(ctx.x, ctx.y);
       sim.cachedTsdfKey = "";
     } else if (handleId === "rayOrigin") {
-      const mB = makePanelMapper(mkInner(pNerf));
+      const mB = makePanelMapper(inNerf);
       sim.nerfOrigin = mB.toWorld(ctx.x, ctx.y);
     } else if (handleId === "rayAim") {
-      const mB = makePanelMapper(mkInner(pNerf));
+      const mB = makePanelMapper(inNerf);
       sim.nerfTarget = mB.toWorld(ctx.x, ctx.y);
     } else if (handleId === "beamTip") {
-      const mC = makePanelMapper(mkInner(p4dgs));
+      const mC = makePanelMapper(in4dgs);
       const [, wy] = mC.toWorld(ctx.x, ctx.y);
       sim.beamTipY = clamp(wy, -1.0, 1.0);
     }
@@ -865,7 +868,6 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     const showNerf = hasLayer(state, "nerf");
     const show4dgs = hasLayer(state, "4dgs");
 
-    // Helper to draw ground truth disk + thin antenna outline
     const drawSceneTruth = (toPx: (x: number, y: number) => [number, number], scale: number, fillAlpha = 0.06) => {
       const [dcx, dcy] = toPx(SCENE_DISK.cx, SCENE_DISK.cy);
       ctx.save();
@@ -891,9 +893,11 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       ctx.restore();
     };
 
-    // ------------------------------------------------------------------------
+    let inABox: SafeRect | undefined;
+    let inBBox: SafeRect | undefined;
+    let inCBox: SafeRect | undefined;
+
     // PANEL (a): 2D TSDF Voxel Grid + Marching Squares
-    // ------------------------------------------------------------------------
     if (showTsdf) {
       const inA = drawPanelFrame(
         ctx,
@@ -901,10 +905,22 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
         pTsdf.y,
         pTsdf.w,
         pTsdf.h,
-        showNerf || show4dgs ? "(a) 2D TSDF & Marching Sq." : "2D TSDF Voxel Fusion & Marching Squares",
+        showNerf || show4dgs
+          ? pTsdf.w < 215
+            ? "(a) 2D TSDF Grid"
+            : "(a) 2D TSDF & Marching Sq."
+          : "2D TSDF Voxel Fusion & Marching Squares",
         `${Math.round(Number(state.params.tsdfRes ?? 32))}² grid`,
         PALETTE.blue
       );
+      inABox = inA;
+      state.sim.lastPanels.inTsdf = inA;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(inA.x, inA.y, inA.w, inA.h);
+      ctx.clip();
+
       const mA = makePanelMapper(inA);
       drawRoundedBox(ctx, mA.rect.x, mA.rect.y, mA.rect.w, mA.rect.h, 6, {
         fill: "#fcfdff",
@@ -928,8 +944,10 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
 
       drawSceneTruth(mA.toPx, mA.scale, 0.05);
 
-      // Camera rays from draggable depth cam
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(mA.rect.x, mA.rect.y, mA.rect.w, mA.rect.h);
+      ctx.clip();
       for (const r of tsdf.cameraRays) {
         if (Math.hypot(r.ox - state.sim.tsdfCam[0], r.oy - state.sim.tsdfCam[1]) > 0.05) continue;
         const [ox, oy] = mA.toPx(r.ox, r.oy);
@@ -943,7 +961,6 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       }
       ctx.restore();
 
-      // Marching Squares zero-crossing segments
       ctx.save();
       ctx.strokeStyle = PALETTE.blue;
       ctx.lineWidth = 2.4;
@@ -961,17 +978,17 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       drawBadge(
         ctx,
         tsdf.antennaSegments === 0
-          ? "ANTENNA LOST AT COARSE GRID!"
+          ? "ANTENNA LOST!"
           : `Disk R=${tsdf.measuredDiskRadiusM.toFixed(2)}m · Ant=${tsdf.antennaSegments}`,
         inA.cx,
-        inA.y + 10,
-        tsdf.antennaSegments === 0 ? PALETTE.red : PALETTE.green
+        inA.y + 9,
+        tsdf.antennaSegments === 0 ? PALETTE.red : PALETTE.green,
+        { bounds: inA }
       );
+      ctx.restore();
     }
 
-    // ------------------------------------------------------------------------
     // PANEL (b): NeRF Volume-Rendering Ray Quadrature + Fourier PE
-    // ------------------------------------------------------------------------
     if (showNerf) {
       const peL = Math.round(Number(state.params.peLevels ?? 4));
       const nSamp = Math.round(Number(state.params.nerfSamples ?? 32));
@@ -985,13 +1002,20 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
         `N=${nSamp} · L=${peL}`,
         PALETTE.purple
       );
+      inBBox = inB;
+      state.sim.lastPanels.inNerf = inB;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(inB.x, inB.y, inB.w, inB.h);
+      ctx.clip();
+
       const mB = makePanelMapper(inB);
       drawRoundedBox(ctx, mB.rect.x, mB.rect.y, mB.rect.w, mB.rect.h, 6, {
         fill: "#fcfdff",
         stroke: PALETTE.line
       });
 
-      // Visualize bandlimited NeRF density field across overlay grid
       const nx = !showTsdf && !show4dgs ? 40 : 28;
       const ny = !showTsdf && !show4dgs ? 30 : 22;
       const blurScale = 0.28 / Math.pow(2, peL * 0.68);
@@ -1027,7 +1051,6 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       const [rtX, rtY] = mB.toPx(state.sim.nerfTarget[0], state.sim.nerfTarget[1]);
       drawArrow(ctx, roX, roY, rtX, rtY, { color: PALETTE.purple, lineWidth: 1.8 });
 
-      // Quadrature sample dots scaled by transmittance * alpha weight
       for (const samp of nerf.samples) {
         const [sx, sy] = mB.toPx(samp.x, samp.y);
         const rad = 2.0 + clamp(samp.weight * 16, 0, 7.5);
@@ -1040,22 +1063,28 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       }
 
       const pixColor = `rgb(${Math.round(nerf.accumulatedRgb[0])}, ${Math.round(nerf.accumulatedRgb[1])}, ${Math.round(nerf.accumulatedRgb[2])})`;
+      const swatchW = 16;
+      const pillBounds = {
+        x: inB.x,
+        y: inB.y,
+        w: Math.max(40, inB.w - swatchW - 6),
+        h: inB.h
+      };
       drawPillLabel(
         ctx,
         `Tₙ=${nerf.finalTransmittance.toFixed(2)} · PE=${nerf.peDim}d`,
-        inB.cx - 14,
-        inB.y + 10,
-        { color: PALETTE.purple }
+        pillBounds.x + pillBounds.w * 0.5,
+        inB.y + 9,
+        { color: PALETTE.purple, bounds: pillBounds }
       );
-      drawRoundedBox(ctx, inB.x + inB.w - 30, inB.y + 2, 18, 16, 4, {
+      drawRoundedBox(ctx, inB.x + inB.w - swatchW - 2, inB.y + 2, swatchW, 14, 4, {
         fill: pixColor,
         stroke: PALETTE.ink
       });
+      ctx.restore();
     }
 
-    // ------------------------------------------------------------------------
     // PANEL (c): Dynamic 4DGS / PhysTwin Deformable Beam
-    // ------------------------------------------------------------------------
     if (show4dgs) {
       const inC = drawPanelFrame(
         ctx,
@@ -1067,6 +1096,14 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
         "Σₜ = Fₜ Σ₀ Fₜᵀ",
         PALETTE.green
       );
+      inCBox = inC;
+      state.sim.lastPanels.in4dgs = inC;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(inC.x, inC.y, inC.w, inC.h);
+      ctx.clip();
+
       const mC = makePanelMapper(inC);
       drawRoundedBox(ctx, mC.rect.x, mC.rect.y, mC.rect.w, mC.rect.h, 6, {
         fill: "#fcfdff",
@@ -1074,7 +1111,6 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       });
 
       const beam = state.sim.beam;
-      // Draw spring mesh
       ctx.save();
       ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
       ctx.lineWidth = 1.2;
@@ -1089,7 +1125,6 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       }
       ctx.stroke();
 
-      // Draw deformed Gaussian splats Sigma_t = F_t Sigma_0 F_t^T
       for (const sp of beam.splats) {
         const [gx, gy] = mC.toPx(sp.mean[0], sp.mean[1]);
         const rx = clamp(sp.major * 1.45 * mC.scale, 3, 44);
@@ -1105,7 +1140,6 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
         ctx.restore();
       }
 
-      // Draw pinned left anchor nodes
       for (const n of beam.nodes) {
         if (!n.pinned) continue;
         const [nxPx, nyPx] = mC.toPx(n.x, n.y);
@@ -1118,9 +1152,11 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
         ctx,
         `Stretch ${beam.maxStretchRatio.toFixed(2)}× · Σₜ≻0`,
         inC.cx,
-        inC.y + 10,
-        beam.allCovSpd ? PALETTE.green : PALETTE.red
+        inC.y + 9,
+        beam.allCovSpd ? PALETTE.green : PALETTE.red,
+        { bounds: inC }
       );
+      ctx.restore();
     }
 
     // Draw visible handles
@@ -1132,11 +1168,18 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           : h.id === "beamTip"
           ? PALETTE.green
           : PALETTE.purple;
+      const hBounds =
+        h.id === "cam"
+          ? inABox ?? pTsdf
+          : h.id === "beamTip"
+          ? inCBox ?? p4dgs
+          : inBBox ?? pNerf;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent,
-        labelOffsetY: -16
+        labelOffsetY: -16,
+        bounds: hBounds
       });
     }
   },

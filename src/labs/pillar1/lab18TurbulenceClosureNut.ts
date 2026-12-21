@@ -14,7 +14,9 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   hasLayer,
+  humanizeCanvasLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
@@ -113,9 +115,10 @@ function getSgdResult(sim: TurbulenceClosureNutSim, params: LabParams): NutSgdRe
 }
 
 function splitPanels(outer: SafeRect) {
-  const topH = Math.floor((outer.h - 12) * 0.54);
-  const botY = outer.y + topH + 12;
-  const botH = outer.h - topH - 12;
+  const gap = outer.h < 320 ? 8 : 12;
+  const topH = Math.floor((outer.h - gap) * 0.52);
+  const botY = outer.y + topH + gap;
+  const botH = outer.h - topH - gap;
   return {
     topBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
     botBox: { x: outer.x, y: botY, w: outer.w, h: botH }
@@ -123,11 +126,14 @@ function splitPanels(outer: SafeRect) {
 }
 
 function innerFromPanel(box: { x: number; y: number; w: number; h: number }, fullW: number, fullH: number): SafeRect {
-  const pad = 12;
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
   const ix = box.x + pad;
-  const iy = box.y + 36;
+  const iy = box.y + headerH;
   const iw = Math.max(40, box.w - pad * 2);
-  const ih = Math.max(40, box.h - 36 - pad);
+  const ih = Math.max(40, box.h - headerH - pad);
   return { x: ix, y: iy, w: iw, h: ih, cx: ix + iw * 0.5, cy: iy + ih * 0.5, fullW, fullH };
 }
 
@@ -264,7 +270,7 @@ const Lab18Inspector: React.FC<LabInspectorProps<TurbulenceClosureNutSim>> = ({
     );
   }
 
-  // Mode B Inspector: Analytical SGD Metrics Comparison
+  // SA νₜ Inspector: Analytical SGD Metrics Comparison
   const sgd = getSgdResult(sim, params);
   const bars: [string, number, string][] = [
     ["Mean Null", sgd.nullRelL2, PALETTE.slate],
@@ -385,11 +391,11 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-les-split",
-      kicker: "Turbulence Physics",
-      title: "Splitting Big Eddies From Tiny Swirls (LES Filtering)",
-      body: "Turbulent air behind a wing swirls from huge wingtip vortices down to millimeter eddies. Large-Eddy Simulation (LES) filters velocity `u(x)` at cutoff wavenumber `k_c`: big waves (`k ≤ k_c`, blue curve) run directly on the grid, while tiny eddies (`k > k_c`, orange tail `u'_sgs`) exert hidden subgrid stress (drag on big waves) modeled by Smagorinsky eddy viscosity `ν_sgs`, an extra artificial fluid thickness replacing that missing drag. By Parseval's identity, total energy splits cleanly across resolved and modeled bands.",
-      callout: "Moving cutoff k_c right shifts more turbulent energy from the orange modeled tail into the blue resolved field.",
+      id: "intro-1-dilemma",
+      kicker: "Turbulence Physics & ML",
+      title: "Why Full-Wing Turbulence Breaks Both Grids and Naive Losses",
+      body: "Air swirling over a jetliner wing spans from wingtip vortices down to millimeter eddies, demanding over `10¹⁵` grid cells if solved directly. Engineers must therefore model small unresolved eddies (Large-Eddy Simulation **LES** and **RANS** closures), creating a second puzzle when training fast neural surrogates: closure fields spike sharply in thin wakes while staying near zero everywhere else. On screen right now are a 1D `128`-mode turbulent velocity slice `u(x)` (top) and its wavenumber energy spectrum `E(k)` (bottom).",
+      callout: "Notice how big slow eddies carry most of the kinetic energy on the left of E(k), while tiny ripples form a long high-k tail.",
       presetPatch: {
         mode: "les",
         cutoffKc: 18,
@@ -405,11 +411,31 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-scaling",
+      id: "intro-2-les-split",
+      kicker: "LES Spatial Filtering",
+      title: "Splitting Big Eddies From Subgrid Swirls at Cutoff k_c",
+      body: "Large-Eddy Simulation (`LES`) filters velocity into smooth grid-resolved eddies `ū_LES` (blue curve, `k ≤ k_c`) plus tiny leftover **subgrid-scale (`sgs`)** swirls `u'_sgs` (`k > k_c`, smaller than cell width `Δ`). Those unresolved eddies exert **subgrid shear stress `τ_sgs`** (Pa) on resolved flow, modeled by Smagorinsky eddy viscosity `ν_sgs = (C_S Δ)² |S̄|` (`C_S`: Smagorinsky constant, `|S̄|`: strain rate). By Parseval's identity, total **Turbulent Kinetic Energy (`TKE = ½⟨u'²⟩`)** splits cleanly across cutoff `k_c`.",
+      callout: "Raising cutoff k_c = 32 moves more turbulent kinetic energy from the orange subgrid tail into the blue resolved field.",
+      presetPatch: {
+        mode: "les",
+        cutoffKc: 32,
+        reynoldsExp: 6.0,
+        sgdEpochs: 180,
+        wallClamp: true,
+        useGlobalCamber: true
+      },
+      visibleLayers: ["field", "spectrum"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-scaling",
       kicker: "Compute Hierarchy",
-      title: "Why Full-Wing DNS Is Impossible (The Re^(9/4) Wall)",
-      body: "Why not resolve every eddy directly (**DNS**)? As **Reynolds number `Re = U L / ν`** (inertia ÷ viscosity) grows, the tiniest eddy (**Kolmogorov scale `η`**, where viscosity turns swirl into heat) shrinks as `Re^(−3/4)`, blowing 3D cells up as `Re^(9/4)` (> `10¹⁵` cells on a jetliner wing!). **WRLES**, **WMLES**, and industrial **RANS** (`~ln Re`) model smaller eddies instead, keeping wing meshes tractable using closures like Spalart-Allmaras `νₜ`.",
-      callout: "Compare steep red DNS climbing past 10¹⁵ cells against flat green RANS along flight Reynolds numbers.",
+      title: "The Grid-Scaling Wall: From DNS to WRLES, WMLES & RANS",
+      body: "As **Reynolds number `Re = U L / ν`** (flow inertia divided by molecular viscosity `ν`) climbs toward flight (`10⁷`), the smallest viscous eddy (**Kolmogorov scale `η ~ Re^(−3/4)`**) shrinks rapidly, driving 3D Direct Numerical Simulation (**DNS**) past `10¹⁵` cells (`Re^(9/4)`). Modeling tiny isotropic swirls gives **Wall-Resolved LES (`WRLES`, `Re^(13/7)`)**; modeling the near-wall layer too gives **Wall-Modeled LES (`WMLES`, `Re`)**; averaging all turbulence gives industrial **RANS (`~ln Re`)** via closure fields like Spalart-Allmaras `νₜ/ν`.",
+      callout: "On log-log axes, power laws form straight lines: steep red DNS climbs far past flat green RANS at flight Re.",
       presetPatch: {
         mode: "les",
         cutoffKc: 32,
@@ -425,11 +451,11 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
     },
     {
-      id: "intro-3-nut-skew",
+      id: "intro-4-nut-skew",
       kicker: "Closure Modeling",
-      title: "Heavy-Tailed Eddy Viscosity νₜ and L2 Collapse",
-      body: "Industrial RANS models predict eddy viscosity `νₜ`, yet `92%` of nodes sit near `10⁻⁶ m²/s` while narrow wakes (`8%`) spike `100×` to `1,000×` higher. Under plain **Linear MSE**, giant spikes dominate gradients so small regions get ignored. Error stalls near the **trivial mean null baseline** (a dumb dummy predictor outputting one flat average everywhere without learning any fluid physics!).",
-      callout: "Red Linear MSE stalls close to the gray trivial mean null, and even outputs unphysical negative νₜ values.",
+      title: "Heavy-Tailed Dimensionless νₜ/ν & the Trivial Mean Null",
+      body: "In industrial RANS, the Spalart-Allmaras model predicts the dimensionless eddy-viscosity ratio `νₜ/ν` (turbulent viscosity divided by air molecular viscosity `ν ≈ 1.5×10⁻⁵ m²/s`). Across this cross-wake slice (`y ∈ [-1, 1]` cutting from quiet outer flow through the blade wake core at `y = 0`), `92%` of points sit near `10⁻⁶` while narrow wakes (`8%`) spike up to `10²`! We measure **Relative L₂** error (`‖ŷ − y‖₂ / ‖y‖₂`: `0` exact, `1` predicting zero) against the **trivial mean null** (predicting one constant average everywhere).",
+      callout: "Always benchmark skewed fields against the trivial mean null: red Linear MSE stalls right near that constant baseline.",
       presetPatch: {
         mode: "nut_sgd",
         cutoffKc: 18,
@@ -445,11 +471,31 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-signedlog",
+      id: "intro-5-mse-collapse",
+      kicker: "Training Failure",
+      title: "Why Linear MSE + Local Stencils Produce Negative νₜ",
+      body: "Watch what happens during **Stochastic Gradient Descent (`SGD`)** across training **epochs** (each epoch = one full pass over the wake dataset). Because squared error amplifies rare `10²` wake peaks by `10¹⁴×` relative to `10⁻⁵` outer points, Linear MSE ignores quiet flow and stalls near the mean null. Worse, unclamped linear models dip into the shaded red `νₜ < 0` zone: a **purely numerical neural artifact** acting like destabilizing anti-friction that injects fake energy into CFD.",
+      callout: "Without log scaling and realizability bounds, SGD fits rare spikes lazily and spills into negative eddy viscosity.",
+      presetPatch: {
+        mode: "nut_sgd",
+        cutoffKc: 18,
+        reynoldsExp: 6.0,
+        sgdEpochs: 40,
+        wallClamp: false,
+        useGlobalCamber: false
+      },
+      visibleLayers: ["nut"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-6-signedlog",
       kicker: "Loss & Geometry Fix",
-      title: "Rescuing νₜ With SignedLog1p, Camber, and Clamping",
-      body: "Three targeted fixes break the collapse: SignedLog1p compresses targets via sign(νₜ)·ln(1 + |νₜ|/s) so tiny 10⁻⁶ wall floors and massive 10² wake peaks contribute balanced gradients; Global Upstream Camber links blade turning upstream to where the downstream wake deflects; and the Realizability Wall Clamp enforces νₜ ≥ 0 physically (since negative eddy viscosity destroys stability like anti-friction). Relative L₂ error measures ‖ŷ − y‖₂ / ‖y‖₂.",
-      callout: "With SignedLog1p, global camber, and νₜ ≥ 0 enabled, the green curve locks onto both wall floor and wake peak.",
+      title: "Three Surgical Fixes: SignedLog1p, Global Camber & νₜ ≥ 0",
+      body: "Three fixes restore sharp wake and floor accuracy: **SignedLog1p** (`z = sign(νₜ/ν)·ln(1 + |νₜ/ν|/s)`) uses knee scale `s` to balance gradients across all 8 decades while `sign(...)` keeps smooth pre-clamp slopes; **Global Upstream Camber** tells local wake nodes how upstream blade turning shifted the wake core in `y`; and **Realizability Wall Clamp** enforces `νₜ ≥ 0` physically.",
+      callout: "With SignedLog1p, global camber, and νₜ ≥ 0 enabled, green predictions lock onto both the 10⁻⁶ floor and 10² wake peak.",
       presetPatch: {
         mode: "nut_sgd",
         cutoffKc: 18,
@@ -561,7 +607,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "les-128-filtering",
       title: "Resolved Eddies vs. Unresolved Stress",
       body:
-        "Start in Large-Eddy Simulation (LES) where a sharp filter at cutoff wavenumber k_c splits velocity u(x) = ū_LES(x) + u'_sgs(x) across 128 Fourier modes. Blue modes below k_c are solved explicitly; orange modes above k_c are unresolved subgrid stress τ_sgs modeled via Smagorinsky ν_sgs. By Parseval's identity, total turbulent kinetic energy (TKE) splits cleanly across k_c. Raise k_c ≥ 48 so resolved TKE exceeds 90%.",
+        "Start in Large-Eddy Simulation (`LES`) where a sharp filter at cutoff wavenumber `k_c` splits velocity `u(x) = ū_LES(x) + u'_sgs(x)` across 128 Fourier modes. Blue modes below `k_c` are solved explicitly; orange modes above `k_c` are unresolved subgrid stress `τ_sgs` modeled via Smagorinsky `ν_sgs`. Drag **Velocity Probe** along `x` to inspect `ū_LES` vs `u'_sgs`, and raise `k_c ≥ 48` so resolved **Turbulent Kinetic Energy (`TKE`)** exceeds `90%`.",
       tryPrompt:
         "Drag the **Cutoff kc** handle in the spectrum (or slider) to `k ≥ 48` to capture `≥ 90%` of the turbulent kinetic energy.",
       presetPatch: { mode: "les", cutoffKc: 6, reynoldsExp: 6.0, sgdEpochs: 180, useGlobalCamber: true, wallClamp: true },
@@ -600,8 +646,23 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     {
       id: "dns-to-rans-scaling",
       title: "Why DNS Is Impossible on a Full Wing",
+      bridgePages: [
+        {
+          id: "bridge-les-to-scaling",
+          kicker: "Concept Bridge",
+          title: "From 1D Cutoff Wavenumber to Full-Wing Grid Complexity",
+          body: "Step 1 showed raising `k_c` captures more turbulent kinetic energy (`TKE`), so why not resolve every eddy down to zero modeled stress? Switch now from the 1D wave + `E(k)` plot to a full-screen **log-log complexity chart** where power laws (`N ~ Re^p`) appear as straight lines with slope `p`. Compare **DNS** (resolves down to viscous Kolmogorov scale `η`), **WRLES** (`Wall-Resolved LES`), **WMLES** (`Wall-Modeled LES`), and **RANS** (`~ln Re`).",
+          callout: "Every vertical grid step on this log-log chart multiplies cell count by 10,000× (`10⁴` to `10¹⁶`).",
+          presetPatch: { mode: "les", cutoffKc: 32, reynoldsExp: 5.0, sgdEpochs: 180, useGlobalCamber: true, wallClamp: true },
+          visibleLayers: ["scaling"],
+          focusHandles: [],
+          hudIndices: [0, 1],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 1 showed finer cutoffs capture more turbulence, so why not resolve every eddy down to zero modeled stress? That is DNS (Direct Numerical Simulation), where Kolmogorov's smallest viscous eddy shrinks as η ~ Re^(−3/4), blowing 3D cell count up as (L/η)³ ~ Re^(9/4). Compare four fidelity tiers on this log-log plot: DNS (red), Wall-Resolved LES (orange), Wall-Modeled LES (blue), and RANS (green). Sweep Re ≥ 10^7.0 to hit the DNS wall.",
+        "Because Kolmogorov's smallest eddy shrinks as `η ~ Re^(−3/4)`, resolving all 3D swirls in **DNS** scales as `(L/η)³ ~ Re^(9/4)`. **WRLES** (`Re^(13/7)`) models tiny eddies while resolving near-wall streaks; **WMLES** (`Re`) models the near-wall layer too; **RANS** (`ln Re`) models all eddies. Sweep `Re ≥ 10^7.0` to hit the DNS supercomputer wall.",
       tryPrompt:
         "Drag the **Re Handle** on the promoted scaling chart to `10^7.0` or higher and compare `DNS` against `RANS`.",
       presetPatch: { mode: "les", cutoffKc: 32, reynoldsExp: 5.0, sgdEpochs: 180, useGlobalCamber: true, wallClamp: true },
@@ -655,8 +716,8 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         {
           id: "bridge-scaling-to-nut",
           kicker: "Concept Bridge",
-          title: "From Grid Scaling to Training on Heavy-Tailed Eddy Viscosity",
-          body: "Step 2 proved aircraft design must rely on RANS turbulence closures like Spalart-Allmaras eddy viscosity νₜ. Next we train a real surrogate with analytical SGD to predict νₜ across a blade wake profile. The catch: 92% of points sit near 10⁻⁶ m²/s while 8% in the wake spike 100× to 1,000× higher! We judge accuracy with relative L₂ error (‖ŷ − y‖₂ / ‖y‖₂) compared against the trivial mean null baseline (predicting one constant average everywhere).",
+          title: "From Grid Scaling to Training on Heavy-Tailed νₜ/ν",
+          body: "Step 2 proved aircraft design must rely on RANS turbulence closures like dimensionless Spalart-Allmaras eddy viscosity `νₜ/ν` (`ν ≈ 1.5×10⁻⁵ m²/s` in air). Next we train a surrogate with analytical **Stochastic Gradient Descent (`SGD`)** across a blade wake slice (`y ∈ [-1, 1]`, wake core at `y = 0`). The catch: `92%` of points sit near `10⁻⁶` while `8%` in the wake spike up to `10²`! We measure **Relative L₂** (`‖ŷ − y‖₂ / ‖y‖₂`) and **Log-MAE** (in the Inspector: mean error in log-decades) against the **trivial mean null**.",
           callout: "Notice how plain Linear MSE ignores tiny near-zero regions and stalls right near the ~0.9 trivial null baseline.",
           presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 60, useGlobalCamber: false, wallClamp: false },
           visibleLayers: ["nut"],
@@ -667,7 +728,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       ],
       body:
-        "On this cross-wake eddy-viscosity profile chart (quiet `10⁻⁶` outer flow flanking a narrow turbulent wake core), train Analytical SGD up to ≥ 180 epochs with plain Linear MSE, local stencils only, and no realizability clamp. Confirm the red curve stalls near the trivial mean null (~0.90 Rel L₂), and notice negative `νₜ < 0` predictions: a **purely unphysical neural artifact** (real turbulent mixing only diffuses momentum; negative viscosity acts like destabilizing anti-friction).",
+        "On the top wake profile (`y ∈ [-1, 1]` from quiet outer flow to the wake core, with shaded red marking unphysical `νₜ < 0`) and bottom **SGD convergence curve** (Relative L₂ vs training **epochs**), train up to `≥ 180` epochs with plain Linear MSE, local stencils only, and no clamp. Confirm the red curve stalls near the trivial mean null (`~0.90` Rel L₂) while spilling into negative `νₜ < 0` anti-friction (a purely neural artifact).",
       tryPrompt:
         "Drag **SGD Epochs** up to `≥ 180` and verify that red `Linear MSE` remains trapped near the `~0.9` trivial mean null.",
       presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 60, useGlobalCamber: false, wallClamp: false },
@@ -702,8 +763,23 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     {
       id: "signedlog1p-global-clamp",
       title: "Fix the Loss: SignedLog1p + Global Camber",
+      bridgePages: [
+        {
+          id: "bridge-collapse-to-fixes",
+          kicker: "Concept Bridge",
+          title: "Separating Loss Compression, Geometry & Realizability",
+          body: "Step 3 exposed two distinct failure modes: heavy-tailed `10⁻⁶..10²` skew and local spatial ambiguity. **SignedLog1p** (`z = sign(νₜ/ν)·ln(1 + |νₜ/ν|/s)`) solves the dynamic-range skew using knee scale `s`; **Global Upstream Camber** tells wake cells where upstream blade turning deflected the shear layer in `y`; and the **Realizability Wall Clamp** (`νₜ ≥ 0`) forbids destabilizing anti-friction.",
+          callout: "Each fix targets a separate failure: log compression balances gradients, global camber locates the wake, and clamping keeps physics stable.",
+          presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, useGlobalCamber: false, wallClamp: false },
+          visibleLayers: ["nut"],
+          focusHandles: [],
+          hudIndices: [1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 3 exposed linear L₂ collapse and negative predictions. Three fixes rescue νₜ training: SignedLog1p (z = sign(νₜ)·ln(1 + |νₜ|/s)) balances gradients across all 8 orders of magnitude; Global Upstream Camber gives wake nodes upstream blade-turning context so they know where the shear layer deflects; and Realizability Wall Clamp enforces νₜ ≥ 0 physically. Toggle BOTH switches ON to watch green SignedLog1p snap onto the wake peak (Rel L₂ < 0.35).",
+        "Now test all three fixes together. Toggle BOTH **Global Upstream Camber** and **Realizability Wall Clamp** ON at `180` epochs so green **SignedLog1p** snaps onto both the `10⁻⁶` outer floor and the `10²` wake peak (`Rel L₂ < 0.35`), then answer the check on squared-error gradient weighting.",
       tryPrompt:
         "Turn **ON** both `Global Upstream Camber` and `Realizability Wall Clamp` to watch green `SignedLog1p` snap onto the wake peak.",
       presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, useGlobalCamber: false, wallClamp: false },
@@ -724,6 +800,20 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
           const sgd = getSgdResult(sim as TurbulenceClosureNutSim, params);
           return `SignedLog1p Rel L₂ = ${sgd.signedLogRelL2.toFixed(3)} (target < 0.35) · Global=${Boolean(params.useGlobalCamber) ? "On" : "Off"} · Clamp=${Boolean(params.wallClamp) ? "On" : "Off"}`;
         }
+      },
+      microCheck: {
+        question:
+          "Under plain Linear MSE, how much larger is the squared gradient weight on a `10²` wake spike compared to a `10⁻⁵` outer-flow node for the same 10% relative error?",
+        options: [
+          "10× larger",
+          "10⁷× larger",
+          "10¹⁴× larger (squaring 10⁷ decades of amplitude ratio)",
+          "Identical weight across all cells"
+        ],
+        correctIndex: 2,
+        hint: "A factor of 10⁷ in value becomes (10⁷)² when squared in MSE.",
+        explanation:
+          "Because `10² / 10⁻⁵ = 10⁷` and Linear MSE squares errors (`(0.1 · νₜ)²`), wake spikes receive `(10⁷)² = 10¹⁴` times stronger gradient weight, drowning out quiet outer flow until `SignedLog1p` compresses the range."
       },
       whyExplanation:
         "Compressing eddy viscosity with SignedLog1p gives both 10⁻⁶ wall floors and 10² wake peaks balanced gradient signal. Adding global upstream blade camber breaks local ambiguity in wake position, and clamping νₜ ≥ 0 enforces physical realizability so surrogates never act like destabilizing negative viscosity.",
@@ -801,10 +891,10 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       id: "lab18-q4-signedlog1p",
       title: "Why SignedLog1p Fixes Heavy-Tail Training",
       question:
-        "What does transforming eddy viscosity via z = sign(νₜ) ln(1 + |νₜ|/s) accomplish during gradient descent?",
+        "What does transforming dimensionless eddy viscosity via z = sign(νₜ/ν) ln(1 + |νₜ/ν|/s) accomplish during gradient descent?",
       options: [
         "It compresses 8 orders of magnitude smoothly so tiny 10⁻⁶ wall values and large 10² wake spikes receive balanced gradient updates",
-        "It clamps all wake spikes strictly down to 1.0 m²/s",
+        "It clamps all wake spikes strictly down to 1.0",
         "It eliminates the need for upstream geometry features completely",
         "It turns RANS equations into inviscid incompressible potential flow"
       ],
@@ -917,7 +1007,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     ];
   },
   getHandles: (safe, state) => {
-    const outer = insetSafe(safe, 16);
+    const outer = insetSafe(safe, safe.w < 460 ? 8 : 16);
     const { topBox, botBox } = splitPanels(outer);
     const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
     const botInner = innerFromPanel(botBox, outer.fullW, outer.fullH);
@@ -930,15 +1020,15 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         const sInner = innerFromPanel(outer, outer.fullW, outer.fullH);
         state.sim._scalingInner = { x: sInner.x, y: sInner.y, w: sInner.w, h: sInner.h };
         const reExp = getEffectiveReExp(state.sim, state.params);
-        const padL = 52;
-        const padR = 24;
+        const padL = sInner.w < 360 ? 40 : 52;
+        const padR = sInner.w < 360 ? 14 : 24;
         const pw = Math.max(40, sInner.w - padL - padR);
         const rx = sInner.x + padL + ((clamp(reExp, 4.5, 8.0) - 4.0) / 4.0) * pw;
         return [
           {
             id: "reynolds",
             x: clamp(rx, sInner.x + padL + 6, sInner.x + padL + pw - 6),
-            y: sInner.cy,
+            y: sInner.y + Math.max(54, sInner.h * 0.68),
             radius: 9,
             label: `Re = 10^${reExp.toFixed(1)}`
           }
@@ -946,25 +1036,27 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       }
 
       const kc = getEffectiveKc(state.sim, state.params);
-      const padL = 42;
-      const padR = 16;
-      const pw = botInner.w - padL - padR;
+      const padL = botInner.w < 360 ? 34 : 42;
+      const padR = botInner.w < 360 ? 10 : 16;
+      const pw = Math.max(30, botInner.w - padL - padR);
       const logKMax = Math.log10(128);
       const kcX = botInner.x + padL + (Math.log10(kc) / logKMax) * pw;
-      const probeX = topInner.x + 38 + state.sim.probeXFrac * Math.max(40, topInner.w - 54);
+      const topPadL = topInner.w < 360 ? 28 : 38;
+      const topPadR = topInner.w < 360 ? 10 : 16;
+      const probeX = topInner.x + topPadL + state.sim.probeXFrac * Math.max(30, topInner.w - topPadL - topPadR);
 
       const lesHandles: DragHandle[] = [
         {
           id: "probe",
-          x: clamp(probeX, topInner.x + 20, topInner.x + topInner.w - 20),
-          y: topInner.cy,
+          x: clamp(probeX, topInner.x + topPadL, topInner.x + topInner.w - topPadR),
+          y: topInner.y + Math.max(28, topInner.h * 0.58),
           radius: 8,
           label: "Velocity Probe"
         },
         {
           id: "kc",
           x: clamp(kcX, botInner.x + padL + 6, botInner.x + padL + pw - 6),
-          y: botInner.cy,
+          y: botInner.y + Math.max(28, botInner.h * 0.58),
           radius: 8,
           label: `Cutoff kc=${kc}`
         }
@@ -975,25 +1067,25 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     }
 
     const epochs = getEffectiveEpochs(state.sim, state.params);
-    const padL = 46;
-    const padR = 16;
-    const pw = topInner.w - padL - padR;
+    const padL = topInner.w < 360 ? 36 : 46;
+    const padR = topInner.w < 360 ? 10 : 16;
+    const pw = Math.max(30, topInner.w - padL - padR);
     const probeX = topInner.x + padL + state.sim.probeYFrac * pw;
-    const epPw = botInner.w - padL - padR;
+    const epPw = Math.max(30, botInner.w - padL - padR);
     const epX = botInner.x + padL + ((epochs - 10) / 290) * epPw;
 
     const nutHandles: DragHandle[] = [
       {
         id: "probe",
         x: clamp(probeX, topInner.x + padL + 8, topInner.x + padL + pw - 8),
-        y: topInner.cy,
+        y: topInner.y + Math.max(28, topInner.h * 0.58),
         radius: 8,
         label: `y=${(-1 + 2 * state.sim.probeYFrac).toFixed(2)}`
       },
       {
         id: "epochs",
         x: clamp(epX, botInner.x + padL + 8, botInner.x + padL + epPw - 8),
-        y: botInner.cy,
+        y: botInner.y + Math.max(28, botInner.h * 0.58),
         radius: 8,
         label: `${epochs} Epochs`
       }
@@ -1003,7 +1095,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       : nutHandles;
   },
   onDrag: (handleId, ctx, sim) => {
-    const outer = insetSafe(ctx.safe, 16);
+    const outer = insetSafe(ctx.safe, ctx.safe.w < 460 ? 8 : 16);
     const { topBox, botBox } = splitPanels(outer);
     const topInner = innerFromPanel(topBox, outer.fullW, outer.fullH);
     const botInner = innerFromPanel(botBox, outer.fullW, outer.fullH);
@@ -1012,21 +1104,23 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     if (mode === "les") {
       if (handleId === "reynolds") {
         const sInner = sim._scalingInner ?? innerFromPanel(outer, outer.fullW, outer.fullH);
-        const padL = 52;
-        const padR = 24;
+        const padL = sInner.w < 360 ? 40 : 52;
+        const padR = sInner.w < 360 ? 14 : 24;
         const pw = Math.max(40, sInner.w - padL - padR);
         const frac = clamp((ctx.x - (sInner.x + padL)) / pw, 0, 1);
         sim.reOverride = clamp(Math.round((4.0 + frac * 4.0) * 10) / 10, 4.5, 8.0);
         return;
       }
       if (handleId === "probe") {
-        sim.probeXFrac = clamp((ctx.x - (topInner.x + 38)) / Math.max(40, topInner.w - 54), 0.04, 0.96);
+        const topPadL = topInner.w < 360 ? 28 : 38;
+        const topPadR = topInner.w < 360 ? 10 : 16;
+        sim.probeXFrac = clamp((ctx.x - (topInner.x + topPadL)) / Math.max(30, topInner.w - topPadL - topPadR), 0.04, 0.96);
         return;
       }
       if (handleId === "kc") {
-        const padL = 42;
-        const padR = 16;
-        const pw = botInner.w - padL - padR;
+        const padL = botInner.w < 360 ? 34 : 42;
+        const padR = botInner.w < 360 ? 10 : 16;
+        const pw = Math.max(30, botInner.w - padL - padR);
         const frac = clamp((ctx.x - (botInner.x + padL)) / pw, 0.04, 1);
         sim.kcOverride = clamp(Math.round(Math.pow(10, frac * Math.log10(128))), 2, 128);
         return;
@@ -1034,22 +1128,22 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     }
 
     if (handleId === "probe") {
-      const padL = 46;
-      const padR = 16;
-      const pw = topInner.w - padL - padR;
+      const padL = topInner.w < 360 ? 36 : 46;
+      const padR = topInner.w < 360 ? 10 : 16;
+      const pw = Math.max(30, topInner.w - padL - padR);
       sim.probeYFrac = clamp((ctx.x - (topInner.x + padL)) / pw, 0.04, 0.96);
       return;
     }
     if (handleId === "epochs") {
-      const padL = 46;
-      const padR = 16;
-      const pw = botInner.w - padL - padR;
+      const padL = botInner.w < 360 ? 36 : 46;
+      const padR = botInner.w < 360 ? 10 : 16;
+      const pw = Math.max(30, botInner.w - padL - padR);
       const frac = clamp((ctx.x - (botInner.x + padL)) / pw, 0, 1);
       sim.epochsOverride = clamp(Math.round(10 + frac * 290), 10, 300);
     }
   },
   draw: (ctx, safe, state) => {
-    const outer = insetSafe(safe, 16);
+    const outer = insetSafe(safe, safe.w < 460 ? 8 : 16);
     const { topBox, botBox } = splitPanels(outer);
     const mode = String(state.params.mode ?? "les");
     const handles = lab18TurbulenceClosureNut.getHandles!(safe, state);
@@ -1068,7 +1162,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
           outer.w,
           outer.h,
           "Turbulence Grid-Scaling Wall: DNS → WRLES → WMLES → RANS",
-          `Re = 10^${reExp.toFixed(1)} · DNS = ${formatSci(scaling.dns)} cells · RANS = ${formatSci(scaling.rans)} cells`,
+          `Re = 10^${reExp.toFixed(1)} · DNS = ${formatSci(scaling.dns)} · RANS = ${formatSci(scaling.rans)}`,
           PALETTE.red
         );
         state.sim._scalingInner = { x: sInner.x, y: sInner.y, w: sInner.w, h: sInner.h };
@@ -1077,33 +1171,6 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         ctx.beginPath();
         ctx.rect(sInner.x, sInner.y, sInner.w, sInner.h);
         ctx.clip();
-
-        const padL = 52;
-        const padR = 24;
-        const padT = 22;
-        const padB = 34;
-        const pw = Math.max(40, sInner.w - padL - padR);
-        const ph = Math.max(40, sInner.h - padT - padB);
-        const xOfRe = (r: number) => sInner.x + padL + ((clamp(Math.log10(r), 4, 8) - 4) / 4) * pw;
-        const yOfCells = (n: number) => {
-          const ln = clamp(Math.log10(Math.max(1e4, n)), 4, 18);
-          return sInner.y + padT + (1 - (ln - 4) / 14) * ph;
-        };
-
-        // Horizontal log-grid lines
-        ctx.strokeStyle = PALETTE.line;
-        ctx.lineWidth = 1;
-        ctx.font = "500 10px ui-monospace, monospace";
-        ctx.fillStyle = PALETTE.sub;
-        ctx.textAlign = "right";
-        for (const expCells of [4, 8, 12, 16]) {
-          const gy = yOfCells(Math.pow(10, expCells));
-          ctx.beginPath();
-          ctx.moveTo(sInner.x + padL, gy);
-          ctx.lineTo(sInner.x + padL + pw, gy);
-          ctx.stroke();
-          ctx.fillText(`10^${expCells}`, sInner.x + padL - 6, gy + 3);
-        }
 
         const series: {
           label: string;
@@ -1117,6 +1184,55 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
           { label: "WMLES", slope: "Re", color: PALETTE.blue, val: scaling.wmles, sel: (p) => p.wmles },
           { label: "RANS", slope: "ln(Re)", color: PALETTE.green, val: scaling.rans, sel: (p) => p.rans }
         ];
+
+        const pillFont = sInner.w < 420 || sInner.h < 240
+          ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+          : '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const pillH = drawPillRow(
+          ctx,
+          series.map((s) => ({
+            text: `${s.label} (${s.slope}): ${formatSci(s.val)}`,
+            color: s.color,
+            border: `${s.color}55`
+          })),
+          sInner.x + 4,
+          sInner.y + 10,
+          Math.max(40, sInner.w - 8),
+          {
+            align: "left",
+            font: pillFont,
+            rowH: 19,
+            padX: 5,
+            padY: 2
+          }
+        );
+
+        const padL = sInner.w < 360 ? 38 : 52;
+        const padR = sInner.w < 360 ? 12 : 24;
+        const padT = Math.max(22, pillH + 6);
+        const padB = 24;
+        const pw = Math.max(40, sInner.w - padL - padR);
+        const ph = Math.max(40, sInner.h - padT - padB);
+        const xOfRe = (r: number) => sInner.x + padL + ((clamp(Math.log10(r), 4, 8) - 4) / 4) * pw;
+        const yOfCells = (n: number) => {
+          const ln = clamp(Math.log10(Math.max(1e4, n)), 4, 18);
+          return sInner.y + padT + (1 - (ln - 4) / 14) * ph;
+        };
+
+        // Horizontal log-grid lines
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1;
+        ctx.font = "500 9.5px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        for (const expCells of [4, 8, 12, 16]) {
+          const gy = yOfCells(Math.pow(10, expCells));
+          ctx.beginPath();
+          ctx.moveTo(sInner.x + padL, gy);
+          ctx.lineTo(sInner.x + padL + pw, gy);
+          ctx.stroke();
+          ctx.fillText(`10^${expCells}`, sInner.x + padL - 5, gy + 3);
+        }
 
         for (const s of series) {
           ctx.beginPath();
@@ -1142,8 +1258,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Dots + top-left stacked summary pills
-        series.forEach((s, idx) => {
+        series.forEach((s) => {
           const dy = yOfCells(s.val);
           ctx.beginPath();
           ctx.arc(curX, dy, 5, 0, Math.PI * 2);
@@ -1152,21 +1267,13 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
           ctx.strokeStyle = PALETTE.white;
           ctx.lineWidth = 1.5;
           ctx.stroke();
-
-          drawPillLabel(
-            ctx,
-            `${s.label} (${s.slope}): ${formatSci(s.val)}`,
-            sInner.x + padL + 10,
-            sInner.y + padT + 14 + idx * 24,
-            { align: "left", color: s.color, border: `${s.color}55` }
-          );
         });
 
-        ctx.font = "500 10px ui-monospace, monospace";
+        ctx.font = "500 9.5px ui-monospace, monospace";
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "center";
         for (const e of [4, 5, 6, 7, 8]) {
-          ctx.fillText(`Re = 10^${e}`, xOfRe(Math.pow(10, e)), sInner.y + sInner.h - 8);
+          ctx.fillText(sInner.w < 360 ? `10^${e}` : `Re=10^${e}`, xOfRe(Math.pow(10, e)), sInner.y + sInner.h - 6);
         }
 
         ctx.restore();
@@ -1175,7 +1282,9 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
           drawDragHandle(ctx, h, {
             hovered: state.hoveredHandle === h.id,
             active: state.activeHandle === h.id,
-            accent: PALETTE.red
+            accent: PALETTE.red,
+            bounds: sInner,
+            labelOffsetY: -18
           });
         }
         return;
@@ -1200,12 +1309,35 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
       ctx.clip();
 
-      const padL = 38;
-      const padR = 16;
-      const padT = 14;
-      const padB = 22;
-      const pw = topInner.w - padL - padR;
-      const ph = topInner.h - padT - padB;
+      const pJ = clamp(Math.round(state.sim.probeXFrac * (les.nGrid - 1)), 0, les.nGrid - 1);
+      const topPillH = drawPillRow(
+        ctx,
+        [
+          { text: "Full 128-Mode u(x)", color: PALETTE.slate, border: PALETTE.line },
+          {
+            text: `ū_LES=${les.uResolved[pJ].toFixed(2)} · u'_sgs=${les.uSubgrid[pJ].toFixed(2)}`,
+            color: PALETTE.blue,
+            border: `${PALETTE.blue}55`
+          }
+        ],
+        topInner.x + 2,
+        topInner.y + 10,
+        Math.max(40, topInner.w - 4),
+        {
+          align: "left",
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          rowH: 19,
+          padX: 5,
+          padY: 2
+        }
+      );
+
+      const padL = topInner.w < 360 ? 28 : 38;
+      const padR = topInner.w < 360 ? 10 : 16;
+      const padT = Math.max(22, topPillH + 4);
+      const padB = 14;
+      const pw = Math.max(30, topInner.w - padL - padR);
+      const ph = Math.max(24, topInner.h - padT - padB);
       const xOfJ = (j: number) => topInner.x + padL + (j / (les.nGrid - 1)) * pw;
 
       const uMean = 12.0;
@@ -1254,7 +1386,6 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.stroke();
 
       // Probe cursor readout
-      const pJ = clamp(Math.round(state.sim.probeXFrac * (les.nGrid - 1)), 0, les.nGrid - 1);
       const px = xOfJ(pJ);
       ctx.strokeStyle = PALETTE.purple;
       ctx.setLineDash([4, 3]);
@@ -1263,19 +1394,6 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.lineTo(px, topInner.y + padT + ph);
       ctx.stroke();
       ctx.setLineDash([]);
-
-      drawPillLabel(ctx, "Full 128-Mode u(x)", topInner.x + padL + 8, topInner.y + padT + 10, {
-        align: "left",
-        color: PALETTE.slate,
-        border: PALETTE.line
-      });
-      drawPillLabel(
-        ctx,
-        `ū_LES=${les.uResolved[pJ].toFixed(2)} · u'_sgs=${les.uSubgrid[pJ].toFixed(2)}`,
-        topInner.x + padL + pw - 6,
-        topInner.y + padT + 10,
-        { align: "right", color: PALETTE.blue, border: `${PALETTE.blue}55` }
-      );
       ctx.restore();
 
       // BOTTOM PANEL: 128-mode K41 spectrum E(k) with draggable kc
@@ -1286,7 +1404,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         botBox.w,
         botBox.h,
         "128-Mode Energy Spectrum E(k): Resolved vs Subgrid Stress",
-        `Parseval k_tot = ${(les.tkeTotal).toFixed(2)} = ${les.tkeResolved.toFixed(2)} + ${les.tkeSubgrid.toFixed(2)}`,
+        `Parseval k_tot = ${les.tkeTotal.toFixed(2)} = ${les.tkeResolved.toFixed(2)} + ${les.tkeSubgrid.toFixed(2)}`,
         PALETTE.orange
       );
 
@@ -1295,18 +1413,56 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
       ctx.clip();
 
-      const bPadL = 42;
-      const bPadR = 16;
-      const bPadT = 14;
-      const bPadB = 22;
-      const bpw = botInner.w - bPadL - bPadR;
-      const bph = botInner.h - bPadT - bPadB;
+      const bPadL = botInner.w < 360 ? 34 : 42;
+      const bPadR = botInner.w < 360 ? 10 : 16;
+      const bPillH = drawPillRow(
+        ctx,
+        [
+          { text: "Resolved LES", color: PALETTE.blue, border: `${PALETTE.blue}55` },
+          { text: "Subgrid SGS", color: PALETTE.orange, border: `${PALETTE.orange}55` }
+        ],
+        botInner.x + bPadL,
+        botInner.y + 10,
+        Math.max(40, botInner.w - bPadL - bPadR),
+        {
+          align: "left",
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          rowH: 19,
+          padX: 6,
+          padY: 2
+        }
+      );
+
+      const bPadT = Math.max(22, bPillH + 4);
+      const bPadB = 18;
+      const bpw = Math.max(30, botInner.w - bPadL - bPadR);
+      const bph = Math.max(24, botInner.h - bPadT - bPadB);
       const logKMax = Math.log10(128);
       const xOfK = (k: number) => botInner.x + bPadL + (Math.log10(k) / logKMax) * bpw;
       const yOfE = (e: number) => {
         const le = clamp(Math.log10(Math.max(1e-6, e)), -5.5, 0.5);
         return botInner.y + bPadT + (1 - (le + 5.5) / 6.0) * bph;
       };
+
+      // Y-axis ticks for E(k)
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.font = "500 8.5px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const [expVal, lbl] of [
+        [0, "10⁰"],
+        [-2, "10⁻²"],
+        [-4, "10⁻⁴"]
+      ] as [number, string][]) {
+        const gy = yOfE(Math.pow(10, expVal));
+        ctx.beginPath();
+        ctx.moveTo(botInner.x + bPadL, gy);
+        ctx.lineTo(botInner.x + bPadL + bpw, gy);
+        ctx.stroke();
+        ctx.fillText(lbl, botInner.x + bPadL - 4, gy);
+      }
 
       const kcX = xOfK(les.cutoffKc);
       // Shaded resolved vs subgrid zones
@@ -1345,37 +1501,29 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.lineTo(kcX, botInner.y + bPadT + bph);
       ctx.stroke();
 
-      drawPillLabel(ctx, "Resolved LES", botInner.x + bPadL + 8, botInner.y + bPadT + 10, {
-        align: "left",
-        color: PALETTE.blue,
-        border: `${PALETTE.blue}55`
-      });
-      drawPillLabel(ctx, "Subgrid SGS", botInner.x + bPadL + bpw - 8, botInner.y + bPadT + 10, {
-        align: "right",
-        color: PALETTE.orange,
-        border: `${PALETTE.orange}55`
-      });
-
-      ctx.font = "500 9.5px ui-monospace, monospace";
+      ctx.font = "500 9px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
       for (const kv of [1, 4, 16, 64, 128]) {
-        ctx.fillText(`k=${kv}`, xOfK(kv), botInner.y + botInner.h - 6);
+        ctx.fillText(`k=${kv}`, xOfK(kv), botInner.y + botInner.h - 4);
       }
       ctx.restore();
 
       for (const h of handles) {
+        const hBounds = h.id === "kc" ? botInner : topInner;
         drawDragHandle(ctx, h, {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
-          accent: h.id === "kc" ? PALETTE.orange : PALETTE.purple
+          accent: h.id === "kc" ? PALETTE.orange : PALETTE.purple,
+          bounds: hBounds
         });
       }
       return;
     }
 
     // ========================================================================
-    // MODE B: HEAVY-TAILED SA nu_t ANALYTICAL-GRADIENT SGD COMPARISON
+    // SA νₜ ANALYTICAL-GRADIENT SGD COMPARISON
     // ========================================================================
     const sgd = getSgdResult(state.sim, state.params);
 
@@ -1386,7 +1534,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       topBox.w,
       topBox.h,
       "Heavy-Tailed Spalart-Allmaras νₜ/ν Wake Profile (10⁻⁶ to 10²)",
-      `LinMSE L₂=${sgd.linearRelL2.toFixed(2)} vs SignedLog1p L₂=${sgd.signedLogRelL2.toFixed(2)}`,
+      `${humanizeCanvasLabel("nut_sgd")} · Lin L₂=${sgd.linearRelL2.toFixed(2)} · SLog L₂=${sgd.signedLogRelL2.toFixed(2)}`,
       PALETTE.green
     );
 
@@ -1395,12 +1543,35 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
     ctx.clip();
 
-    const padL = 46;
-    const padR = 16;
-    const padT = 14;
-    const padB = 22;
-    const pw = topInner.w - padL - padR;
-    const ph = topInner.h - padT - padB;
+    const pIdx = clamp(Math.round(state.sim.probeYFrac * (sgd.sliceY.length - 1)), 0, sgd.sliceY.length - 1);
+    const padL = topInner.w < 360 ? 36 : 46;
+    const padR = topInner.w < 360 ? 10 : 16;
+    const topNutPillH = drawPillRow(
+      ctx,
+      [
+        { text: "True SA νₜ/ν", color: PALETTE.ink, border: PALETTE.line },
+        {
+          text: `True=${sgd.sliceTrue[pIdx].toExponential(1)} · SLog=${sgd.sliceSignedLogPred[pIdx].toExponential(1)}`,
+          color: PALETTE.green,
+          border: `${PALETTE.green}55`
+        }
+      ],
+      topInner.x + 2,
+      topInner.y + 10,
+      Math.max(40, topInner.w - 4),
+      {
+        align: "left",
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+        rowH: 19,
+        padX: 5,
+        padY: 2
+      }
+    );
+
+    const padT = Math.max(22, topNutPillH + 4);
+    const padB = 18;
+    const pw = Math.max(30, topInner.w - padL - padR);
+    const ph = Math.max(24, topInner.h - padT - padB);
     const xOfY = (yn: number) => topInner.x + padL + ((clamp(yn, -1, 1) + 1) * 0.5) * pw;
 
     const maxNut = Math.max(40, ...sgd.sliceTrue, ...sgd.sliceSignedLogPred) * 1.12;
@@ -1409,7 +1580,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
 
     // Zero line (showing negative overshoots below)
     const yZero = yOfVal(0);
-    ctx.fillStyle = "rgba(227, 73, 72, 0.06)";
+    ctx.fillStyle = "rgba(227, 73, 72, 0.08)";
     ctx.fillRect(topInner.x + padL, yZero, pw, topInner.y + padT + ph - yZero);
     ctx.strokeStyle = PALETTE.mute;
     ctx.setLineDash([3, 3]);
@@ -1440,7 +1611,6 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     plotCurve(sgd.sliceSignedLogPred, PALETTE.green, 2.3);
 
     const probeY = -1 + 2 * state.sim.probeYFrac;
-    const pIdx = clamp(Math.round(state.sim.probeYFrac * (sgd.sliceY.length - 1)), 0, sgd.sliceY.length - 1);
     const probePx = xOfY(probeY);
     ctx.strokeStyle = PALETTE.purple;
     ctx.setLineDash([4, 3]);
@@ -1450,18 +1620,15 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     ctx.stroke();
     ctx.setLineDash([]);
 
-    drawPillLabel(ctx, "True SA νₜ/ν", topInner.x + padL + 6, topInner.y + padT + 10, {
-      align: "left",
-      color: PALETTE.ink,
-      border: PALETTE.line
-    });
-    drawPillLabel(
-      ctx,
-      `True=${sgd.sliceTrue[pIdx].toExponential(1)} · SLog=${sgd.sliceSignedLogPred[pIdx].toExponential(1)}`,
-      topInner.x + padL + pw - 6,
-      topInner.y + padT + 10,
-      { align: "right", color: PALETTE.green, border: `${PALETTE.green}55` }
-    );
+    // Axis ticks for wake slice y in [-1, 1] and 0 baseline
+    ctx.font = "500 8.5px ui-monospace, monospace";
+    ctx.fillStyle = PALETTE.sub;
+    ctx.textAlign = "right";
+    ctx.fillText("0", topInner.x + padL - 4, yZero + 3);
+    ctx.textAlign = "center";
+    ctx.fillText("y=-1", xOfY(-1) + 8, topInner.y + topInner.h - 4);
+    ctx.fillText("y=0 (wake)", xOfY(0), topInner.y + topInner.h - 4);
+    ctx.fillText("y=+1", xOfY(1) - 8, topInner.y + topInner.h - 4);
     ctx.restore();
 
     // BOTTOM PANEL: Live SGD Convergence Curve (Rel L2 vs Epoch)
@@ -1481,12 +1648,31 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
     ctx.clip();
 
-    const bpL = 46;
-    const bpR = 16;
-    const bpT = 14;
-    const bpB = 22;
-    const bpw = botInner.w - bpL - bpR;
-    const bph = botInner.h - bpT - bpB;
+    const bpL = botInner.w < 360 ? 36 : 46;
+    const bpR = botInner.w < 360 ? 10 : 16;
+    const botPillH = drawPillRow(
+      ctx,
+      [
+        { text: `Null (${sgd.nullRelL2.toFixed(2)})`, color: PALETTE.slate, border: PALETTE.line },
+        { text: "Linear MSE", color: PALETTE.red, border: `${PALETTE.red}55` },
+        { text: "SignedLog1p", color: PALETTE.green, border: `${PALETTE.green}55` }
+      ],
+      botInner.x + bpL,
+      botInner.y + 10,
+      Math.max(40, botInner.w - bpL - bpR),
+      {
+        align: "left",
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+        rowH: 19,
+        padX: 5,
+        padY: 2
+      }
+    );
+
+    const bpT = Math.max(22, botPillH + 4);
+    const bpB = 18;
+    const bpw = Math.max(30, botInner.w - bpL - bpR);
+    const bph = Math.max(24, botInner.h - bpT - bpB);
     const xOfEp = (ep: number) => botInner.x + bpL + (clamp(ep, 1, sgd.epochs) / sgd.epochs) * bpw;
     const yOfErr = (err: number) => botInner.y + bpT + (1 - clamp(err, 0, 1.1) / 1.1) * bph;
 
@@ -1524,35 +1710,21 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    drawPillLabel(ctx, `Trivial Mean Null (${sgd.nullRelL2.toFixed(2)})`, botInner.x + bpL + 8, yNull - 12, {
-      align: "left",
-      color: PALETTE.slate,
-      border: PALETTE.line
-    });
-    drawPillLabel(ctx, "Linear MSE", botInner.x + bpL + bpw - 8, botInner.y + bpT + 10, {
-      align: "right",
-      color: PALETTE.red,
-      border: `${PALETTE.red}55`
-    });
-    drawPillLabel(ctx, "SignedLog1p + Global + Clamp", botInner.x + bpL + bpw - 8, botInner.y + bpT + 30, {
-      align: "right",
-      color: PALETTE.green,
-      border: `${PALETTE.green}55`
-    });
-
-    ctx.font = "500 9.5px ui-monospace, monospace";
+    ctx.font = "500 9px ui-monospace, monospace";
     ctx.fillStyle = PALETTE.sub;
     ctx.textAlign = "right";
     for (const ev of [0, 0.5, 1.0]) {
-      ctx.fillText(ev.toFixed(1), botInner.x + bpL - 5, yOfErr(ev) + 3);
+      ctx.fillText(ev.toFixed(1), botInner.x + bpL - 4, yOfErr(ev) + 3);
     }
     ctx.restore();
 
     for (const h of handles) {
+      const hBounds = h.id === "epochs" ? botInner : topInner;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
-        accent: h.id === "epochs" ? PALETTE.green : PALETTE.purple
+        accent: h.id === "epochs" ? PALETTE.green : PALETTE.purple,
+        bounds: hBounds
       });
     }
   },

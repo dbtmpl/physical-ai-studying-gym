@@ -32,6 +32,7 @@ export interface Lab43Sim {
   goal: Vec2;
   obstacleCenter: Vec2;
   obstacleRadius: number;
+  lastInner?: SafeRect;
 }
 
 const ARENA_X_MIN = 0.0;
@@ -40,30 +41,59 @@ const ARENA_Y_MIN = 0.0;
 const ARENA_Y_MAX = 5.5;
 
 function computeArenaLayout(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(200, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
+  const w = Math.max(120, safe.w - pad * 2);
+  const h = Math.max(120, safe.h - pad * 2);
   return { x, y, w, h };
 }
 
-function splitBands(inner: SafeRect) {
-  const topH = Math.max(105, Math.round(inner.h * 0.43));
-  const gap = 10;
-  const botY = inner.y + topH + gap;
-  const botH = Math.max(115, inner.h - topH - gap);
+function approxArenaInner(arena: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = arena.h < 148;
+  const isNarrowW = arena.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const x = arena.x + pad;
+  const y = arena.y + headerH;
+  const w = Math.max(40, arena.w - pad * 2);
+  const h = Math.max(40, arena.h - headerH - pad);
+  return {
+    x,
+    y,
+    w,
+    h,
+    cx: x + w * 0.5,
+    cy: y + h * 0.5,
+    fullW: arena.w,
+    fullH: arena.h
+  };
+}
+
+function splitBands(inner: SafeRect, showArch = true) {
+  if (!showArch) {
+    return {
+      top: { x: inner.x, y: inner.y, w: inner.w, h: 0 },
+      bot: { x: inner.x, y: inner.y, w: inner.w, h: inner.h }
+    };
+  }
+  const gap = inner.h < 220 ? 6 : 10;
+  const avail = Math.max(80, inner.h - gap);
+  const topFrac = inner.w < 480 ? 0.46 : 0.43;
+  const topH = Math.floor(avail * topFrac);
+  const botH = Math.max(40, avail - topH);
   return {
     top: { x: inner.x, y: inner.y, w: inner.w, h: topH },
-    bot: { x: inner.x, y: botY, w: inner.w, h: botH }
+    bot: { x: inner.x, y: inner.y + topH + gap, w: inner.w, h: botH }
   };
 }
 
 function makeBotMapper(bot: { x: number; y: number; w: number; h: number }) {
   const padX = 10;
-  const padY = 10;
-  const availW = Math.max(120, bot.w - padX * 2);
-  const availH = Math.max(80, bot.h - padY * 2);
+  const topPad = 24;
+  const botPad = 8;
+  const availW = Math.max(40, bot.w - padX * 2);
+  const availH = Math.max(40, bot.h - topPad - botPad);
 
   const spanX = ARENA_X_MAX - ARENA_X_MIN;
   const spanY = ARENA_Y_MAX - ARENA_Y_MIN;
@@ -71,7 +101,7 @@ function makeBotMapper(bot: { x: number; y: number; w: number; h: number }) {
   const drawnW = spanX * scale;
   const drawnH = spanY * scale;
   const ox = bot.x + (bot.w - drawnW) * 0.5;
-  const oy = bot.y + (bot.h - drawnH) * 0.5;
+  const oy = bot.y + topPad + (availH - drawnH) * 0.5;
 
   const toPx = (wx: number, wy: number): [number, number] => [
     ox + (wx - ARENA_X_MIN) * scale,
@@ -125,15 +155,18 @@ function drawArchBox(
     dash: opts.dashed ? [4, 3] : undefined
   });
   ctx.save();
-  ctx.font = '700 10px Inter, ui-sans-serif, system-ui, sans-serif';
+  const titleFs = w < 105 || h < 30 ? 9 : 10;
+  const subFs = w < 105 || h < 30 ? 8 : 9;
+  const maxTextW = Math.max(24, w - 8);
+  ctx.font = `700 ${titleFs}px Inter, ui-sans-serif, system-ui, sans-serif`;
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(title, x + w * 0.5, y + h * 0.36);
+  ctx.fillText(title, x + w * 0.5, y + h * 0.35, maxTextW);
 
-  ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = `500 ${subFs}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = accent;
-  ctx.fillText(sub, x + w * 0.5, y + h * 0.68);
+  ctx.fillText(sub, x + w * 0.5, y + h * 0.70, maxTextW);
   ctx.restore();
 }
 
@@ -241,7 +274,6 @@ const Lab43Inspector: React.FC<LabInspectorProps<Lab43Sim>> = ({ params }) => {
           )
         );
       }),
-      // Mini family comparison strip
       React.createElement(
         "text",
         { x: 2, y: 132, fontSize: 8, fill: PALETTE.sub, fontFamily: "ui-monospace, monospace" },
@@ -352,30 +384,11 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
-      kicker: "Latent World Models",
-      title: "How Robots Plan Ahead Without Rebuilding Every Pixel",
-      body: "Imagine catching a ball in front of wind-blown leaves: tracking the ball is easy, predicting every trembling leaf pixel is impossible. On screen, the top diagram routes camera frames through an encoder and predictor beside the **Pixel Waste** bar, above a 2D obstacle arena. Decoder-free world models like V-JEPA 2.1 imagine actions in **latent space** (compact numerical summaries of object state, dropping raw pixels).",
-      callout: "Watch signals flow straight from camera frames to latent states, with the pixel decoder crossed out.",
-      presetPatch: {
-        family: "jepa",
-        planner: "cem",
-        noiseLevel: 0.55,
-        horizon: 10,
-        disableEma: false
-      },
-      visibleLayers: ["arch", "arena", "rollouts"],
-      focusHandles: [],
-      hudIndices: [4],
-      autoPlay: true,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
-    },
-    {
-      id: "intro-rssm-waste",
-      kicker: "Visual Guide",
-      title: "DreamerV3 RSSM and Aleatoric Pixel Capacity Waste",
-      body: "Classic world models like DreamerV3's Recurrent State-Space Model (RSSM) compress images into states `(h_t, z_t)`, then decode every future RGB pixel. When **aleatoric noise `σ_leaf`** (inherently unpredictable randomness, like fluttering leaves) climbs, pixel loss wastes scarce latent bits on background texture instead of robot motion, driving the orange **Pixel Waste** bar upward.",
-      callout: "Comparing RSSM pixel decoders against decoder-free JEPA shows where scarce model capacity leaks away.",
+      id: "intro-1-hook",
+      kicker: "World Models",
+      title: "Predicting What Matters Without Memorizing Wind-Blown Leaves",
+      body: "Imagine catching a ball in front of wind-blown trees: tracking the rigid blue ball is easy, whereas predicting every fluttering orange leaf pixel is impossible. A **world model** is a robot's internal simulator predicting what happens next from its current view plus a candidate action. On screen right now, the top block diagram sits above the noisy `RAW INPUT x_t` patch and the **Latent Bottleneck Capacity Split** bar (`Signal` vs `Waste`, with `SNR` measuring useful signal share over clutter).",
+      callout: "Orange dots in RAW INPUT represent unpredictable leaves; the orange Waste bar shows capacity lost predicting them.",
       presetPatch: {
         family: "rssm",
         planner: "cem",
@@ -383,18 +396,56 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         horizon: 10,
         disableEma: false
       },
-      visibleLayers: ["arch", "arena"],
+      visibleLayers: ["arch"],
       focusHandles: [],
-      hudIndices: [0, 5],
+      hudIndices: [5, 2],
       autoPlay: true,
-      camera: { scale: 1.12, nx: 0.50, ny: 0.36 }
+      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-ema-collapse",
-      kicker: "Representation Stability",
-      title: "Why Decoder-Free Predictors Need EMA and Stop-Gradient",
-      body: "Dropping the pixel decoder avoids clutter waste, yet invites **representation collapse**: if encoder `E_θ` grades itself, outputting one constant vector gives zero loss instantly! JEPA stops that shortcut using an **EMA** (Exponential Moving Average, a slow-moving copy `E_bar`) plus **stop-gradient** (blocking backpropagation into the target branch), forcing embeddings to retain rich spatial variance.",
-      callout: "Without the purple EMA stop-gradient target branch, latent variance var(s) collapses to zero and planning goes blind.",
+      id: "intro-2-rssm-vs-video",
+      kicker: "Pixel-Space Models",
+      title: "DreamerV3 RSSM, Video Diffusion, and Aleatoric Pixel Waste",
+      body: "DreamerV3's **Recurrent State-Space Model (`RSSM`)** splits memory into a deterministic vector `h_t` and a discrete categorical slot `z_t` (`Cat`), scored by `ELBO` (accuracy of predicted RGB pixels minus latent compactness). Because wind-blown leaves carry **aleatoric noise `σ_leaf`** (inherently unpredictable randomness), rebuilding raw pixels dumps capacity into the orange `Waste` bar! Full **Video World Models** (`GAIA` / `Cosmos 3`, running a `DiT` diffusion transformer for `NFE = 25` denoising passes with `Cross-Attention`) render sharp frames, yet take `>250 ms` per step, far too slow for live control.",
+      callout: "Reconstructing RGB pixels wastes latent capacity on unpredictable leaves or slows MPC down with multi-step denoising.",
+      presetPatch: {
+        family: "rssm",
+        planner: "cem",
+        noiseLevel: 0.78,
+        horizon: 10,
+        disableEma: false
+      },
+      visibleLayers: ["arch"],
+      focusHandles: [],
+      hudIndices: [5, 4, 2],
+      autoPlay: true,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-3-jepa",
+      kicker: "Latent Prediction",
+      title: "V-JEPA 2.1: Dropping the Pixel Decoder Completely",
+      body: "Instead of predicting pixels, **`V-JEPA 2.1`** crosses out the pixel decoder (`NO DECODER`) and trains a predictor `P_φ` directly in a compact **latent embedding `s_t`** (an abstract numerical summary produced by encoder `E_θ`). Because random leaf flutter cannot be predicted from ball motion, the encoder naturally ignores background texture and keeps high **`SNR`** (Signal-to-Noise Ratio) with sub-15 ms rollout speed.",
+      callout: "Skipping the pixel decoder drops Pixel Waste toward 0% and keeps physical state error tiny even under heavy clutter.",
+      presetPatch: {
+        family: "jepa",
+        planner: "cem",
+        noiseLevel: 0.75,
+        horizon: 10,
+        disableEma: false
+      },
+      visibleLayers: ["arch"],
+      focusHandles: [],
+      hudIndices: [0, 2, 5],
+      autoPlay: true,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-4-collapse",
+      kicker: "Collapse Trap",
+      title: "Representation Collapse: The Constant-Vector Shortcut",
+      body: "Throwing away the pixel anchor invites one sneaky shortcut called **representation collapse**. If the online encoder `E_θ` both predicts `s_{t+1}` and invents the target vector for the next frame, setting `E_θ(x) = [0, 0, ...]` for every image satisfies zero prediction loss instantly! As shown in the red `COLLAPSED` state on screen, all spatial distinctions vanish (`var(s) -> 0`), blinding the robot to both goal and obstacles.",
+      callout: "When latent variance var(s) collapses to zero, every observation looks identical and planning fails completely.",
       presetPatch: {
         family: "jepa",
         planner: "cem",
@@ -402,18 +453,37 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         horizon: 10,
         disableEma: true
       },
-      visibleLayers: ["arch", "arena"],
+      visibleLayers: ["arch"],
       focusHandles: [],
       hudIndices: [1, 2],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-mpc-arena",
-      kicker: "Visual Guide",
-      title: "Planning Around Obstacles With Latent iCEM and MPPI",
-      body: "In the bottom arena, the robot rolls out 36 candidate action sequences inside the fast latent predictor over lookahead horizon `H` (gray = exploratory, blue = top elites clearing the obstacle, bold = chosen move). **iCEM** (iterative Cross-Entropy Method) refits its sampling around top-k elites, whereas **MPPI** (Model Predictive Path Integral) takes a softmax-weighted average of all rollouts.",
-      callout: "Fast decoder-free rollouts let robots replan obstacle detours in milliseconds rather than waiting on video frames.",
+      id: "intro-5-ema-sg",
+      kicker: "Asymmetric Targets",
+      title: "Stop-Gradient and EMA Momentum Stabilize Latent Space",
+      body: "JEPA defeats collapse using two simple mechanisms together on the purple target branch (`EMA E_θ̄ (sg)`). First, **stop-gradient (`sg`)** blocks backpropagation into the target encoder so target vectors cannot slide down to meet the predictor. Second, **Exponential Moving Average (`EMA`)** updates target weights slowly via `θ̄ <- τ θ̄ + (1 − τ) θ` (with momentum `τ ≈ 0.996`), providing a steady anchor so embeddings retain rich variance (`var(s) > 0`).",
+      callout: "Purple EMA + stop-gradient gives the predictor a slowly moving target anchor without needing pixel reconstruction.",
+      presetPatch: {
+        family: "jepa",
+        planner: "cem",
+        noiseLevel: 0.45,
+        horizon: 10,
+        disableEma: false
+      },
+      visibleLayers: ["arch"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: true,
+      camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-6-mpc",
+      kicker: "Latent Planning",
+      title: "Imagining Obstacle Detours With iCEM and MPPI MPC",
+      body: "Now switch to the bottom planning arena! Because latent rollouts run in milliseconds, **Model Predictive Control (`MPC`)** imagines `K = 36` candidate action sequences over lookahead **horizon `H`** (gray exploratory lines), scores goal distance (`S_k`) plus obstacle penalty, executes step 1, and replans. **`iCEM`** iteratively refits sampling around the blue top-k **elites**; **`MPPI`** takes a `softmax`-weighted average (`exp(-S_k / λ)`, where `λ` sets sharpness) over all candidates.",
+      callout: "Fast latent rollouts let MPC discover smooth green obstacle detours from scratch every control tick.",
       presetPatch: {
         family: "jepa",
         planner: "cem",
@@ -421,18 +491,18 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         horizon: 12,
         disableEma: false
       },
-      visibleLayers: ["arch", "arena", "rollouts"],
+      visibleLayers: ["arena", "rollouts"],
       focusHandles: [],
       hudIndices: [3, 4],
       autoPlay: true,
-      camera: { scale: 1.12, nx: 0.50, ny: 0.62 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.56 }
     }
   ],
   steps: [
     {
       id: "rssm-pixel-waste",
       title: "DreamerV3 RSSM & Aleatoric Pixel Waste",
-      body: "We open our world-model arc by examining why pixel-predicting models struggle in cluttered scenes. A Recurrent State-Space Model (`RSSM`) rolls dynamics forward in a compact state, then uses a decoder to reconstruct every raw RGB pixel. Raise aleatoric leaf-flutter noise `σ_leaf >= 0.70` and watch the orange **Pixel Waste** bar swallow latent capacity while physical state error climbs.",
+      body: "We open by testing why pixel-decoding world models struggle in cluttered scenes. Inside `RAW INPUT x_t`, the blue dot is the controllable agent while orange dots are unpredictable leaves (`σ_leaf`). DreamerV3 `RSSM` reconstructs every RGB pixel via `ELBO`, so raising **Aleatoric Noise (σ_leaf)** past `0.70` drives the orange `Waste` bar upward and drops useful `SNR`.",
       tryPrompt:
         "Raise **Aleatoric Noise (σ_leaf)** from `0.25` to `≥ 0.70` and watch **Pixel Waste** surge past `60%`.",
       presetPatch: {
@@ -481,9 +551,24 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
     {
       id: "vjepa-invariance",
       title: "V-JEPA 2.1: Latent Prediction Without Pixels",
-      body: "To stop wasting capacity on fluttering leaves, `V-JEPA 2.1` removes the pixel decoder completely and predicts abstract embeddings directly in latent space. By ignoring unpredictable background texture, the encoder preserves clean physical coordinates for the planning arena below. Compare the green latent path curving around the gray obstacle against pixel-decoding models.",
+      bridgePages: [
+        {
+          id: "bridge-rssm-to-jepa",
+          kicker: "Concept Bridge",
+          title: "From Pixel Decoders to Video Diffusion vs Latent Prediction",
+          body: "Step 1 showed DreamerV3 RSSM wasting latent capacity on random leaf clutter. Switching to Video World Models (GAIA / Cosmos 3) uses a Diffusion Transformer (DiT) with 25 denoising steps (NFE=25) for photorealistic video, yet takes >250 ms per planning step. V-JEPA 2.1 removes RGB decoding completely, predicting abstract embeddings in <15 ms while filtering out unpredictable texture.",
+          callout: "Switch World Model Family on the next step to compare RSSM, Video (GAIA/Cosmos), and V-JEPA 2.1 directly.",
+          presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.75, horizon: 12, disableEma: false },
+          visibleLayers: ["arch", "arena"],
+          focusHandles: [],
+          hudIndices: [0, 2, 4, 5],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        }
+      ],
+      body: "To stop wasting capacity on fluttering leaves and skip slow multi-step video diffusion, `V-JEPA 2.1` drops the pixel decoder completely (`NO DECODER`) and predicts abstract embeddings in latent space. Even at `σ_leaf = 0.75`, the green trajectory curves cleanly around the obstacle. Toggle **World Model Family** to compare `DreamerV3 RSSM`, `Video (GAIA/Cosmos)`, and `V-JEPA 2.1`.",
       tryPrompt:
-        "Keep **Aleatoric Noise** high (`0.75`) or toggle **World Model Family** to compare error, then answer the Concept Check.",
+        "Keep **Aleatoric Noise** high (`0.75`) or toggle **World Model Family** to compare error and latency, then answer the Concept Check.",
       presetPatch: {
         family: "jepa",
         planner: "cem",
@@ -533,7 +618,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           id: "bridge-jepa-to-ema",
           kicker: "Concept Bridge",
           title: "Closing the Constant-Vector Shortcut With EMA Targets",
-          body: "Wait: if you throw away the pixel decoder, what stops the encoder E_θ from cheating by mapping every camera image to the exact same zero vector? Prediction error ||0 - 0|| would be zero! JEPA prevents this trivial collapse by feeding target frames through a slow-moving Exponential Moving Average (EMA) copy E_bar updated with θ_bar <- τ θ_bar + (1-τ) θ and blocking gradients through the target branch (stop-gradient).",
+          body: "Wait: if you throw away the pixel decoder, what stops online encoder E_θ from cheating by mapping every camera image to the exact same zero vector? Prediction loss ||0 − 0|| would hit zero! JEPA blocks that shortcut by passing target frames through an Exponential Moving Average (EMA) copy E_θ̄ updated slowly via θ̄ ← τ θ̄ + (1 − τ) θ, with stop-gradient (sg) blocking updates into the target branch.",
           callout: "Toggle EMA off next to watch latent variance var(s) crash toward zero and blind the obstacle planner.",
           presetPatch: { family: "jepa", planner: "cem", noiseLevel: 0.45, horizon: 10, disableEma: false },
           visibleLayers: ["arch", "arena"],
@@ -543,7 +628,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Dropping the pixel decoder solves background clutter, yet creates a subtle failure mode called representation collapse. Without pixels to anchor it, a naive predictor cheats by mapping every frame to one constant vector (`var(s) -> 0`). Disable the purple `EMA` stop-gradient target block and watch the planner turn red and go blind in the arena below.",
+      body: "Dropping the pixel decoder solves background clutter, yet creates a subtle trap called representation collapse. Without pixels to anchor it, a naive predictor cheats by mapping every frame to one constant vector (`var(s) -> 0`). Disable the purple `EMA` stop-gradient target block and watch the planner turn red and go blind in the arena below.",
       tryPrompt:
         "Toggle **Disable EMA / Stop-Grad** ON to trigger representation collapse and watch `var(s) → 0`.",
       presetPatch: {
@@ -597,7 +682,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           id: "bridge-ema-to-mpc",
           kicker: "Concept Bridge",
           title: "Turning a Fast Latent Predictor Into a Robot Action Planner",
-          body: "Once EMA keeps latent space rich and uncollapsed, how does a robot pick actions inside it? Because V-JEPA skips slow pixel decoding, Model Predictive Control (MPC) can simulate 36 candidate action sequences over lookahead horizon H in milliseconds. Model Predictive Path Integral (MPPI) computes a soft exponential weighted average over all K rollouts, whereas iterative Cross-Entropy Method (iCEM) keeps refitting its sampling distribution around only the top-k elite paths.",
+          body: "Once EMA keeps latent space rich, Model Predictive Control (MPC) rolls out 36 action candidates from zero-mean initialization (no pre-scripted detour bias!) over horizon H, scoring goal distance S_k plus obstacle penalty λ_obs. MPPI takes a softmax-weighted average exp(−S_k / λ) over all candidates (where λ sets sharpness), whereas iCEM samples colored temporal noise (smooth correlated nudges across steps rather than jittery frame-by-frame twitching) and refits tightly around the top-k blue elites.",
           callout: "Switch between MPPI's smooth softmax average and iCEM's sharper elite-focused detour around the obstacle.",
           presetPatch: { family: "jepa", planner: "mppi", noiseLevel: 0.45, horizon: 12, disableEma: false },
           visibleLayers: ["arch", "arena", "rollouts"],
@@ -607,7 +692,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.64 }
         }
       ],
-      body: "Once `EMA` keeps the latent space expressive, we run real-time Model Predictive Control (`MPC`) directly inside those imagined embeddings. Starting from zero-mean random actions, the planner samples 36 gray candidate paths around the obstacle and refines top blue elites. Switch between soft-averaged `MPPI` and elite-focused `iCEM` to compare detour sharpness.",
+      body: "Once `EMA` keeps the latent space expressive, we run real-time Model Predictive Control (`MPC`) directly inside those imagined embeddings. Starting from zero-mean random actions with colored temporal noise, the planner samples 36 gray candidate paths around the obstacle and refines top blue elites. Switch between soft-averaged `MPPI` and elite-focused `iCEM` to compare detour sharpness.",
       tryPrompt:
         "Switch **Latent MPC Planner** from **MPPI** to **iCEM (Elites)** (or raise **MPC Horizon** to `≥ 14`) to compare detour sharpness.",
       presetPatch: {
@@ -863,17 +948,14 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
   getHandles: (safe, state): DragHandle[] => {
     if (!hasLayer(state, "arena")) return [];
     const arena = computeArenaLayout(safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
-    const { bot } = splitBands(inner);
+    const inner =
+      state.sim.lastInner &&
+      Math.abs(state.sim.lastInner.fullW - arena.w) < 2 &&
+      Math.abs(state.sim.lastInner.fullH - arena.h) < 2
+        ? state.sim.lastInner
+        : approxArenaInner(arena);
+    const showArch = hasLayer(state, "arch");
+    const { bot } = splitBands(inner, showArch);
     const { toPx } = makeBotMapper(bot);
 
     const [sx, sy] = toPx(state.sim.start[0], state.sim.start[1]);
@@ -889,17 +971,9 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
   },
   onDrag: (handleId, ctx, sim) => {
     const arena = computeArenaLayout(ctx.safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
-    const { bot } = splitBands(inner);
+    const inner = sim.lastInner ?? approxArenaInner(arena);
+    const showArch = hasLayer({ params: ctx.params } as never, "arch");
+    const { bot } = splitBands(inner, showArch);
     const { toWorld } = makeBotMapper(bot);
     const pos = toWorld(ctx.x, ctx.y);
 
@@ -938,8 +1012,10 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       arena.y,
       arena.w,
       arena.h,
-      showArena
+      showArena && showArch
         ? "World Model Architecture & Latent CEM / MPPI Planner"
+        : showArena
+        ? "Latent MPC Planning Arena (iCEM / MPPI)"
         : "World Model Information Bottleneck: Pixels vs Latents",
       family === "jepa"
         ? "V-JEPA 2.1: ŝ_{t+1} = P_φ(s_t, a_t) · No Pixel Decoder"
@@ -948,40 +1024,50 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         : "Video Diffusion (GAIA / Cosmos 3): Spatio-Temporal Token Denoising",
       PALETTE.green
     );
+    state.sim.lastInner = inner;
 
-    const bands = splitBands(inner);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
+
+    const bands = splitBands(inner, showArch);
     const top = showArena ? bands.top : { x: inner.x, y: inner.y, w: inner.w, h: inner.h };
     const bot = bands.bot;
     const pulse = (state.time * 0.85) % 1;
 
-    // ------------------------------------------------------------------
     // TOP BAND: Animated Architecture Block Diagram
-    // ------------------------------------------------------------------
     if (showArch) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(top.x, top.y, top.w, top.h);
+      ctx.clip();
+
       drawRoundedBox(ctx, top.x, top.y, top.w, top.h, 10, {
         fill: "#f8fafc",
         stroke: metrics.collapsed ? PALETTE.red : PALETTE.line,
         lineWidth: metrics.collapsed ? 1.6 : 1
       });
 
-      const archZoneH = showArena ? top.h : Math.round(top.h * 0.48);
+      const archZoneH = showArena ? top.h : Math.round(top.h * 0.46);
       const twoByTwo = top.w < 480;
       const bw = twoByTwo
-        ? Math.max(82, (top.w - 44) / 2)
-        : Math.min(118, (top.w - 84) / 4.2);
+        ? Math.max(60, (top.w - 36) / 2)
+        : Math.min(118, Math.max(58, (top.w - 84) / 4.2));
       const bh = twoByTwo
-        ? Math.min(38, Math.max(28, (archZoneH - 42) / 2.2))
-        : Math.min(46, archZoneH * 0.36);
-      const row1Y = top.y + (twoByTwo ? 10 : 18);
-      const row2Y = top.y + archZoneH - bh - (twoByTwo ? 8 : 12);
-      const gap4 = (top.w - 32 - bw * 4) / 3;
+        ? clamp(Math.floor((archZoneH - 34) / 2), 22, 36)
+        : Math.min(46, Math.max(26, archZoneH * 0.36));
+      const rowGap = twoByTwo ? (archZoneH < 105 ? 6 : 10) : 10;
+      const row1Y = top.y + (twoByTwo ? 6 : 14);
+      const row2Y = top.y + archZoneH - bh - (twoByTwo ? 6 : 10);
+      const gap4 = Math.max(8, (top.w - 32 - bw * 4) / 3);
       const bPos = (idx: number): { x: number; y: number } => {
         if (twoByTwo) {
           const col = idx % 2;
           const row = Math.floor(idx / 2);
           return {
-            x: top.x + 14 + col * (bw + 16),
-            y: row === 0 ? row1Y : row1Y + bh + 12
+            x: top.x + 12 + col * (bw + 12),
+            y: row === 0 ? row1Y : row1Y + bh + rowGap
           };
         }
         return { x: top.x + 16 + idx * (bw + gap4), y: row1Y };
@@ -1020,8 +1106,9 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
             ? `PIXEL WASTE ${metrics.aleatoricPixelWaste.toFixed(0)}% ON NOISE`
             : "RECONSTRUCTS RAW PIXELS",
           twoByTwo ? top.x + top.w * 0.5 : p0.x + bw * 1.1,
-          twoByTwo ? top.y + archZoneH - 12 : row2Y + bh * 0.43,
-          noiseLevel > 0.35 ? PALETTE.orange : PALETTE.sub
+          twoByTwo ? top.y + archZoneH - 10 : row2Y + bh * 0.43,
+          noiseLevel > 0.35 ? PALETTE.orange : PALETTE.sub,
+          { bounds: top }
         );
       } else if (family === "video") {
         const [p0, p1, p2, p3] = [0, 1, 2, 3].map(bPos);
@@ -1043,11 +1130,11 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           ctx,
           `HIGH MPC LATENCY · ${metrics.planningLatencyMs.toFixed(0)} ms`,
           twoByTwo ? top.x + top.w * 0.5 : p2.x + bw * 0.9,
-          twoByTwo ? top.y + archZoneH - 12 : row2Y + bh * 0.43,
-          PALETTE.amber
+          twoByTwo ? top.y + archZoneH - 10 : row2Y + bh * 0.43,
+          PALETTE.amber,
+          { bounds: top }
         );
       } else {
-        // V-JEPA 2.1
         const [p0, p1, p2, p3] = [0, 1, 2, 3].map(bPos);
         drawArchBox(ctx, p0.x, p0.y, bw, bh, "Obs x_t", "Context Frames", PALETTE.slate);
         drawArchBox(ctx, p1.x, p1.y, bw, bh, "Encoder E_θ", "ViT / DINO", PALETTE.blue);
@@ -1116,38 +1203,40 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
             ctx,
             "COLLAPSE! var(s) -> 0",
             twoByTwo ? top.x + top.w * 0.5 : p3.x + bw * 0.5,
-            twoByTwo ? top.y + archZoneH - 12 : row2Y + bh * 0.43,
-            PALETTE.red
+            twoByTwo ? top.y + archZoneH - 10 : row2Y + bh * 0.43,
+            PALETTE.red,
+            { bounds: top }
           );
         } else {
           drawBadge(
             ctx,
             "INVARIANT LATENT MPC",
             twoByTwo ? top.x + top.w * 0.5 : p3.x + bw * 0.5,
-            twoByTwo ? top.y + archZoneH - 12 : row2Y + bh * 0.43,
-            PALETTE.green
+            twoByTwo ? top.y + archZoneH - 10 : row2Y + bh * 0.43,
+            PALETTE.green,
+            { bounds: top }
           );
         }
       }
 
-      // Single-focus Step 1: Aleatoric Leaf Clutter vs Physical Signal Capacity visual inside lower half
       if (!showArena) {
         const subY = top.y + archZoneH + 6;
-        const subH = Math.max(76, top.h - archZoneH - 20);
-        const subX = top.x + 16;
-        const subW = top.w - 32;
+        const subH = Math.max(48, top.h - archZoneH - 12);
+        const subX = top.x + 12;
+        const subW = Math.max(80, top.w - 24);
         drawRoundedBox(ctx, subX, subY, subW, subH, 10, {
           fill: "#ffffff",
           stroke: PALETTE.line,
           lineWidth: 1.1
         });
 
-        // Left/Top: Live noisy observation patch; Right/Bottom: Capacity allocation meter
         const stackSub = subW < 420;
-        const obsW = stackSub ? subW - 24 : Math.min(200, Math.round(subW * 0.36));
-        const obsX = subX + 12;
-        const obsY = subY + 10;
-        const obsH = stackSub ? Math.max(52, Math.round((subH - 30) * 0.5)) : subH - 24;
+        const obsW = stackSub ? Math.max(60, subW - 20) : Math.min(200, Math.round(subW * 0.36));
+        const obsX = subX + 10;
+        const obsY = subY + 8;
+        const obsH = stackSub
+          ? Math.max(24, Math.floor((subH - 22) * 0.48))
+          : Math.max(32, subH - 16);
         drawRoundedBox(ctx, obsX, obsY, obsW, obsH, 8, {
           fill: "#f1f5f9",
           stroke: PALETTE.line,
@@ -1157,39 +1246,37 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         const numLeaves = Math.round(noiseLevel * 44);
         for (let i = 0; i < numLeaves; i++) {
           const lx = obsX + 8 + ((Math.sin(i * 19.3 + state.time * 2.1) * 0.5 + 0.5) * (obsW - 16));
-          const ly = obsY + 20 + ((Math.cos(i * 31.7 + state.time * 1.8) * 0.5 + 0.5) * Math.max(12, obsH - 26));
+          const ly = obsY + 18 + ((Math.cos(i * 31.7 + state.time * 1.8) * 0.5 + 0.5) * Math.max(8, obsH - 24));
           ctx.fillStyle = "rgba(235, 104, 52, 0.55)";
           ctx.beginPath();
           ctx.arc(lx, ly, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
-        // True rigid agent dot inside obs patch
         ctx.fillStyle = PALETTE.blue;
         ctx.beginPath();
-        ctx.arc(obsX + obsW * 0.5, obsY + obsH * 0.60, 6.5, 0, Math.PI * 2);
+        ctx.arc(obsX + obsW * 0.5, obsY + obsH * 0.62, 6, 0, Math.PI * 2);
         ctx.fill();
         ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
-        ctx.fillText(`RAW INPUT x_t (σ_leaf=${noiseLevel.toFixed(2)})`, obsX + 8, obsY + 12, Math.max(60, obsW - 16));
+        ctx.fillText(`RAW INPUT x_t (σ_leaf=${noiseLevel.toFixed(2)})`, obsX + 8, obsY + 11, Math.max(40, obsW - 16));
         ctx.restore();
 
-        // Capacity allocation meter (Signal vs Aleatoric Pixel Waste)
-        const metX = stackSub ? obsX : obsX + obsW + 20;
-        const metY = stackSub ? obsY + obsH + 10 : obsY;
-        const metH = stackSub ? Math.max(46, subY + subH - metY - 8) : obsH;
-        const metW = stackSub ? obsW : Math.max(80, subX + subW - metX - 14);
+        const metX = stackSub ? obsX : obsX + obsW + 18;
+        const metY = stackSub ? obsY + obsH + 8 : obsY;
+        const metH = stackSub ? Math.max(28, subY + subH - metY - 6) : obsH;
+        const metW = stackSub ? obsW : Math.max(80, subX + subW - metX - 12);
         const wastePct = clamp(metrics.aleatoricPixelWaste, 0, 100);
         const sigPct = 100 - wastePct;
 
         ctx.save();
-        ctx.font = '700 10.5px Inter, ui-sans-serif, system-ui, sans-serif';
+        ctx.font = '700 10px Inter, ui-sans-serif, system-ui, sans-serif';
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
-        ctx.fillText("Latent Bottleneck Capacity Split", metX, metY + 10, metW);
+        ctx.fillText("Latent Bottleneck Capacity Split", metX, metY + 9, metW);
 
-        const barY = metY + 20;
-        const barH = stackSub ? 14 : 20;
+        const barY = metY + 17;
+        const barH = stackSub ? 12 : 18;
         const sigW = Math.max(4, (sigPct / 100) * metW);
         const wasteW = Math.max(0, metW - sigW);
 
@@ -1205,27 +1292,33 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
 
         ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.blue;
-        ctx.fillText(`Signal ${sigPct.toFixed(0)}%`, metX, barY + barH + 12, metW * 0.48);
+        ctx.fillText(`Signal ${sigPct.toFixed(0)}%`, metX, barY + barH + 11, metW * 0.48);
         ctx.fillStyle = PALETTE.orange;
         ctx.textAlign = "right";
-        ctx.fillText(`Waste ${wastePct.toFixed(0)}%`, metX + metW, barY + barH + 12, metW * 0.48);
+        ctx.fillText(`Waste ${wastePct.toFixed(0)}%`, metX + metW, barY + barH + 11, metW * 0.48);
 
-        ctx.textAlign = "left";
-        ctx.fillStyle = metrics.physicalStateError > 0.5 ? PALETTE.red : PALETTE.sub;
-        ctx.fillText(
-          `State Err: ${metrics.physicalStateError.toFixed(2)} m · SNR: ${metrics.subspaceSnr.toFixed(2)}`,
-          metX,
-          metY + metH - 2,
-          metW
-        );
+        if (metH > 50) {
+          ctx.textAlign = "left";
+          ctx.fillStyle = metrics.physicalStateError > 0.5 ? PALETTE.red : PALETTE.sub;
+          ctx.fillText(
+            `State Err: ${metrics.physicalStateError.toFixed(2)} m · SNR: ${metrics.subspaceSnr.toFixed(2)}`,
+            metX,
+            metY + metH - 2,
+            metW
+          );
+        }
         ctx.restore();
       }
+      ctx.restore();
     }
 
-    // ------------------------------------------------------------------
     // BOTTOM BAND: Interactive Latent CEM Planning Arena
-    // ------------------------------------------------------------------
     if (showArena) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bot.x, bot.y, bot.w, bot.h);
+      ctx.clip();
+
       drawRoundedBox(ctx, bot.x, bot.y, bot.w, bot.h, 10, {
         fill: "#ffffff",
         stroke: PALETTE.line,
@@ -1234,7 +1327,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
 
       const { toPx, scale, rect } = makeBotMapper(bot);
 
-      // Subtle aleatoric noise flecks proportional to noiseLevel
       const numFlecks = Math.round(noiseLevel * 38);
       ctx.save();
       for (let i = 0; i < numFlecks; i++) {
@@ -1254,7 +1346,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       }
       ctx.restore();
 
-      // Obstacle disc
       const [oxPx, oyPx] = toPx(state.sim.obstacleCenter[0], state.sim.obstacleCenter[1]);
       const obsPxR = state.sim.obstacleRadius * scale;
       ctx.save();
@@ -1268,7 +1359,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       ctx.restore();
 
       if (showRollouts) {
-        // Sampled K=36 candidate trajectories
         for (const c of plan.allCandidates) {
           ctx.save();
           ctx.beginPath();
@@ -1283,7 +1373,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           ctx.restore();
         }
 
-        // Top elite trajectories
         for (const e of plan.elites) {
           ctx.save();
           ctx.beginPath();
@@ -1301,7 +1390,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         }
       }
 
-      // Optimal MPC trajectory
       const optColor = metrics.collapsed
         ? PALETTE.red
         : family === "jepa"
@@ -1320,7 +1408,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       ctx.lineWidth = 2.8;
       ctx.stroke();
 
-      // Horizon knots along optimal plan
       for (const pt of plan.optimalPlan.points) {
         const [px, py] = toPx(pt[0], pt[1]);
         ctx.fillStyle = optColor;
@@ -1330,7 +1417,6 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       }
       ctx.restore();
 
-      // Goal Flag ring
       const [gxPx, gyPx] = toPx(state.sim.goal[0], state.sim.goal[1]);
       ctx.save();
       ctx.beginPath();
@@ -1341,22 +1427,22 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
       ctx.stroke();
       ctx.restore();
 
-      // Arena corner summary pills
       drawPillLabel(
         ctx,
         metrics.collapsed
           ? "COLLAPSED PLANNER: BLIND TO GOAL & OBSTACLE"
           : `${plannerKind.toUpperCase()} (K=36, H=${horizon}): d_opt=${plan.optimalDist.toFixed(2)}m vs rand=${plan.randomBaselineDist.toFixed(2)}m`,
-        bot.x + bot.w - 12,
-        bot.y + 15,
+        bot.x + bot.w - 10,
+        bot.y + 13,
         {
           align: "right",
           color: metrics.collapsed ? PALETTE.red : PALETTE.ink,
-          border: metrics.collapsed ? PALETTE.red : PALETTE.line
+          border: metrics.collapsed ? PALETTE.red : PALETTE.line,
+          bounds: bot
         }
       );
+      ctx.restore();
 
-      // Drag handles
       const handles = lab43WorldModelsJepa.getHandles!(safe, state);
       for (const h of handles) {
         const accent =
@@ -1369,10 +1455,13 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent,
-          labelOffsetY: h.id === "obstacle" ? 20 : -18
+          labelOffsetY: h.id === "obstacle" ? 20 : -18,
+          bounds: bot
         });
       }
     }
+
+    ctx.restore();
   },
   Inspector: Lab43Inspector
 };

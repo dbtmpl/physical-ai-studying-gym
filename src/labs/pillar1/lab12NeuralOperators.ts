@@ -65,19 +65,40 @@ function insetSafe(safe: SafeRect, margin = 16): SafeRect {
   };
 }
 
+function getMeshInnerRect(outer: SafeRect): SafeRect {
+  const pad = outer.w < 460 ? 10 : 12;
+  const headerH = outer.w < 460 ? 34 : 34;
+  const x = outer.x + pad;
+  const y = outer.y + headerH;
+  const w = Math.max(40, outer.w - pad * 2);
+  const h = Math.max(40, outer.h - headerH - pad);
+  return {
+    x,
+    y,
+    w,
+    h,
+    cx: x + w * 0.5,
+    cy: y + h * 0.5,
+    fullW: outer.fullW,
+    fullH: outer.fullH
+  };
+}
+
 function getMeshTransform(inner: SafeRect) {
-  const scale = Math.min(inner.w / 2.08, inner.h / 1.72);
+  const availH = Math.max(40, inner.h - 36);
+  const scale = Math.min(Math.max(40, inner.w - 12) / 2.12, availH / 1.88);
+  const cy = inner.y + availH * 0.49;
   return {
     cx: inner.cx,
-    cy: inner.cy,
+    cy,
     scale,
     toPx: (mx: number, my: number): [number, number] => [
       inner.cx + mx * scale,
-      inner.cy - my * scale
+      cy - my * scale
     ],
     toMesh: (px: number, py: number): [number, number] => [
       clamp((px - inner.cx) / scale, -0.92, 0.92),
-      clamp(-(py - inner.cy) / scale, -0.78, 0.78)
+      clamp(-(py - cy) / scale, -0.78, 0.78)
     ]
   };
 }
@@ -334,11 +355,33 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-fno-aliasing",
+      id: "intro-1-why-neural-ops",
       kicker: "Operator Learning",
-      title: "Why Uniform FFT Grids Blur Curved Boundary Layers",
-      body: "Here is a 2D airfoil inside a `20×` wall-stretched mesh (cells pack tightly near the curved wall to capture thin viscous layers). **Fourier Neural Operators (FNO)** mix signals globally in `O(N log N)` using Fast Fourier Transforms (**FFTs**) on evenly spaced square boxes. Coarse red boxes **alias** (average slow wall air and fast outer air together into one blurry value) wherever they straddle the thin wall layer.",
-      callout: "Uniform blue FFT squares turn red wherever they average across the 20× stretched near-wall mesh.",
+      title: "Why Engineers Want Millisecond Neural Operators",
+      body: "Simulating 3D airflow over one wing edit takes hours or days on a cluster, slowing design to a crawl. A **neural operator** learns a direct geometry-to-field surrogate that predicts pressure and velocity across `N` mesh nodes (`10⁵` to `10⁸`) in milliseconds. Scaling matters at `N = 10⁶`: `O(N)` work doubles when `N` doubles, whereas `O(N²)` quadruples (`10¹²` pairs!). On screen is a 20× wall-packed airfoil mesh along one chord `c` (front-to-back length).",
+      callout: "Notice how mesh rings pack 20× tighter against the curved blade surface than in the outer air.",
+      presetPatch: {
+        arch: "fno",
+        hops: 3,
+        radius: 0.24,
+        kNeighbors: 10,
+        fixSymmetric: false,
+        slices: 5,
+        thetaBH: 0.55,
+        corruptCad: false
+      },
+      visibleLayers: ["mesh"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
+      autoPlay: false,
+      camera: { scale: 1.18, nx: 0.45, ny: 0.50 }
+    },
+    {
+      id: "intro-2-fno-aliasing",
+      kicker: "Spectral Grids",
+      title: "FNO Spectral Mode Truncation, Geo-FNO, and GINO",
+      body: "**Fourier Neural Operators (FNO)** decompose fields on regular square grids into sine/cosine waves via Fast Fourier Transforms (**FFTs**) in `O(N log N)` time, then keep only low-frequency modes (**spectral mode truncation**) for global mixing. Coarse uniform red boxes **alias** (smear) thin `20×` wall layers. Later variants **Geo-FNO** (learning a coordinate warp onto a flat FFT box) and **GINO** (graph-encoding points onto a latent uniform grid for FNO, then decoding back) mitigate warping, yet still trade sharp near-wall fidelity for grid regularity.",
+      callout: "Red FFT boxes reveal where uniform squares average fast outer air with slow near-wall boundary layers.",
       presetPatch: {
         arch: "fno",
         hops: 3,
@@ -351,16 +394,38 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       },
       visibleLayers: ["mesh", "grid"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
       camera: { scale: 1.24, nx: 0.42, ny: 0.50 }
     },
     {
-      id: "intro-2-mgn-bqwarp",
-      kicker: "Local Stencils",
-      title: "Graph Hops and the BQWarp Negative-Octant Bug",
-      body: "MeshGraphNets (MGN) follow real curved edges yet move only `k` hops in `k` layers. To gather broader neighbors fast, NVIDIA Warp's **BQWarp** searches a `5×5` hash grid around query `q`. Scanning offsets row-by-row (**lexicographic order**, starting at `(−2, −2)`) and exiting early at `K` points grabs neighbors almost solely from negative offsets, skewing their average center (**centroid bias**). That red arrow is a **GPU neighbor-search bug**, never a real fluid force!",
-      callout: "A red arrow reveals directional centroid bias whenever early-exit scanning misses positive-offset neighbors.",
+      id: "intro-3-mgn-hops",
+      kicker: "Graph Stencils",
+      title: "MeshGraphNets: Edge Message Passing and Hop Depth",
+      body: "**MeshGraphNets (MGN)** replace regular squares with message passing along real mesh edges (`|E|` edges, `O(k |E|)` cost). Colors show reach from query `q`: **orange** marks the seed node, **purple** marks `1–2` hops, **blue** marks `3+` hops, and **gray** stays unreached. While MGN conforms tightly to curved walls, signals move only `1` edge per layer, and deep message-passing neural networks (**MPNNs**) risk **over-smoothing** (washing fine local variations together).",
+      callout: "Orange marks the seed, purple 1–2 hops, blue 3+ hops, and gray nodes still blind to query q.",
+      presetPatch: {
+        arch: "mgn",
+        hops: 3,
+        radius: 0.24,
+        kNeighbors: 10,
+        fixSymmetric: false,
+        slices: 5,
+        thetaBH: 0.55,
+        corruptCad: false
+      },
+      visibleLayers: ["mesh"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.18, nx: 0.44, ny: 0.50 }
+    },
+    {
+      id: "intro-4-bqwarp",
+      kicker: "GPU Ball Queries",
+      title: "BQWarp Hash Grids and the Early-Exit Octant Bug",
+      body: "To gather broader neighborhoods fast, NVIDIA Warp's **BQWarp** ball-query kernel buckets points into a spatial **hash grid** of width `Δx_cell = r/2` (so radius `r` fits inside `±2` cells: `5×5` on this 2D slice, `5×5×5` in 3D). Scanning cells row-by-row from `(−2, −2)` (**lexicographic order**) and exiting early at `K` points grabs dense wall neighbors solely from negative offsets! That red centroid arrow `||Δx̄||` is a **GPU search bug**, never real fluid physics.",
+      callout: "A red centroid arrow exposes negative-quadrant/octant skew whenever early exit stops before scanning all 25 cells.",
       presetPatch: {
         arch: "bqwarp",
         hops: 3,
@@ -373,16 +438,16 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       },
       visibleLayers: ["mesh", "stencil"],
       focusHandles: [],
-      hudIndices: [0, 1, 2],
+      hudIndices: [0, 1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.24, nx: 0.40, ny: 0.48 }
     },
     {
-      id: "intro-3-transolver",
+      id: "intro-5-transolver",
       kicker: "Global Attention",
       title: "Compressing Million-Cell Meshes Into Physics Slices",
-      body: "Full all-pairs attention across `N` mesh nodes costs `O(N²)`. **Transolver** and **FLARE++** avoid that wall by giving each mesh node soft **slice weights** (fractional assignments adding up to 1) across `M` shared physical role buckets (like stagnation nose, suction peak, upper wall, and wake). Running attention only among those `M` buckets lets distant zones talk globally in one layer at linear `O(N M)` cost.",
-      callout: "Colored routing arcs show mesh nodes sharing soft weights onto the same global physics token.",
+      body: "Full all-pairs **self-attention** lets every node read every other node, yet costs `O(N²)`. **Transolver** avoids that quadratic wall by computing **Softmax** weights (positive fractions summing to `1`) that route all `N` nodes onto `M` shared **physics-slice tokens** (`T1..T5`, grouping similar zones like the front nose where air slows, curved top suction zone, pressure face, and wake) in linear `O(N M)` time. **FLARE++** accelerates this further via fast low-rank token attention.",
+      callout: "Colored routing arcs show distant mesh nodes sharing soft weights onto the same global physics token.",
       presetPatch: {
         arch: "transolver",
         hops: 3,
@@ -400,11 +465,11 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       camera: { scale: 1.14, nx: 0.48, ny: 0.50 }
     },
     {
-      id: "intro-4-globe",
-      kicker: "Mesh-Free Surface Kernels",
+      id: "intro-6-globe",
+      kicker: "Surface Kernels",
       title: "GLOBE Barnes-Hut Multipoles on Dirty CAD",
-      body: "Dirty CAD exports with missing panels crash volume meshers. **GLOBE** works directly on surface panels: just as gravity sums `1/r` pulls, nearby faces send exact **Green's monopole/dipole boundary potentials** (orange rays), while distant panel clusters of width `s` at distance `d` (`s/d < θ_BH`) merge into fast **Barnes-Hut multipole boxes** (dashed blue) in `O(N log M)` time, keeping predictions smooth even if 15% of panels disappear.",
-      callout: "Orange rays hit exact nearby panels; dashed blue boxes summarize distant clusters via Barnes-Hut multipoles.",
+      body: "Real **CAD** (Computer-Aided Design) shells often arrive non-**watertight** with missing panels, crashing **volume meshers**. **GLOBE** skips volume meshes and evaluates `M` surface panels directly: nearby panels send exact **Green's monopole** (`1/r`-type radial pull) and **dipole** (`r·n/r²` directional face) potentials (orange rays), while distant clusters of width `s` at distance `d` (`s/d < θ_BH`) merge into dashed blue **Barnes-Hut multipole boxes** in `O(N log M)` time (milliseconds on an L4 GPU vs hours of CFD).",
+      callout: "Orange rays evaluate nearby CAD panels directly; dashed blue boxes group distant clusters via Barnes-Hut.",
       presetPatch: {
         arch: "globe",
         hops: 3,
@@ -556,9 +621,9 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       id: "fno-mgn-walls",
       title: "Why FNO & GNNs Hit Mesh Walls",
       body:
-        "On this 20× stretched airfoil mesh, Fourier Neural Operators (FNO) apply global FFT convolutions on uniform square boxes (O(N log N)), turning red wherever coarse cells blur across the thin boundary layer. Switch to MeshGraphNets (MGN), which pass messages along real mesh edges at O(k |E|) cost, and sweep Message Hops k ≥ 6 to watch reachability expand gradually across the wake.",
+        "On this 20× stretched airfoil mesh, FNO's uniform square FFT grid (`O(N log N)` with spectral mode truncation) turns red wherever coarse cells alias thin wall layers. Switch to **MeshGraphNets (MGN)** (`O(k |E|)` along mesh edges) and drag **Query q** between the packed wall and open air: **orange** is the seed node, **purple** is `1–2` hops, **blue** is `3+` hops, and **gray** is unreached. Raise **MGN Message Hops (k)** to `≥ 6` to reach the wake.",
       tryPrompt:
-        "Inspect the red aliased FFT cells over the wall, then switch to **MGN** and sweep `MGN Message Hops (k)` to ≥ 6.",
+        "Drag **Query q** into the packed wall or open wake, then switch to **MGN** and sweep `MGN Message Hops (k)` to ≥ 6.",
       presetPatch: {
         arch: "fno",
         hops: 3,
@@ -588,7 +653,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Uniform Fourier grids mix globally in one pass yet alias thin wall layers into coarse boxes. Graph networks follow the exact stretched airfoil mesh, yet each layer only reaches one edge farther outward, forcing deep hop counts to bridge nose and wake.",
+        "Uniform Fourier grids mix globally in one pass yet alias thin wall layers into coarse boxes (and even coordinate-warped Geo-FNO or graph-grid GINO hybrids still force regular grids). Graph networks follow the exact stretched airfoil mesh, yet each layer reaches only 1 edge outward, risking over-smoothing when stacked deep enough to link nose and wake.",
       takeaway:
         "Uniform FFT grids alias stretched boundary layers, while k-hop GNNs conform to walls at the cost of slow local propagation.",
       formalization: {
@@ -596,7 +661,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         formula:
           "(\\mathcal{K}\\phi)(x) = \\mathcal{F}^{-1}\\!\\big(R_\\theta \\cdot \\mathcal{F}(\\phi)\\big)(x), \\qquad m_{ij} = \\psi(x_i, x_j, e_{ij})",
         note:
-          "**FNO** mixes globally via FFTs in $O(N\\log N)$ [@li2021fno] and **DeepONet** splits branch/trunk bases [@lu2021deeponet], whereas **MeshGraphNets** [@pfaff2021] propagate locally in $O(k|E|)$ hops.",
+          "**FNO** mixes truncated Fourier modes in $O(N\\log N)$ [@li2021fno] and **DeepONet** splits branch/trunk bases [@lu2021deeponet], whereas **MeshGraphNets** [@pfaff2021] propagate locally in $O(k|E|)$ hops.",
         citations: ["li2021fno", "lu2021deeponet", "pfaff2021"]
       }
     },
@@ -608,7 +673,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
           id: "bridge-mgn-to-bqwarp",
           kicker: "Concept Bridge",
           title: "How Hash-Grid Early Exit Skews Wall Stencils",
-          body: "Step 1 showed MGN passes messages slowly across dense boundary-layer edges. GPU ball-query kernels like BQWarp jump straight to K nearby points using a 5×5 spatial hash grid of cell width Δx_cell = r/2. If the loop scans offsets from (−2, −2) toward (+2, +2) (lexicographic order) and stops the instant it finds K points, dense wall layers fill K exclusively from negative offsets! That pulls the neighborhood centroid backward, creating the red bias arrow ||Δx̄||.",
+          body: "Step 1 showed MGN moves only 1 mesh edge per layer. GPU ball-query kernels like **BQWarp** jump straight to `K` nearby points using a hash grid of cell width `Δx_cell = r/2` (ensuring any point within radius `r` lands inside `±2` cells: a **2D `5×5` slice** on screen of the full **3D `5×5×5` kernel**). Scanning from `(−2, −2)` toward `(+2, +2)` and stopping at `K` fills the budget in negative-offset cells first, pulling the mean offset `||Δx̄||` backward relative to `r`.",
           callout: "Toggle Symmetric Fix to scan all 25 cells first and sort candidates by exact Euclidean distance.",
           presetPatch: {
             arch: "bqwarp",
@@ -628,7 +693,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       ],
       body:
-        "Inspect the red directional bias arrow inside the dashed search circle around query q (lexicographic 5×5 scan breaks early before visiting all 25 cells). Toggle Stencil Order to Symmetric Fix so every cell is scanned and candidates sort radially, collapsing bias toward zero.",
+        "Inspect the red centroid-bias arrow `||Δx̄||` inside the dashed radius-`r` circle around **Query q** (this 2D `5×5` slice of the 3D `5×5×5` hash kernel breaks early before visiting all 25 cells). Toggle **Stencil Order** to **Symmetric Fix** so every cell is scanned and sorted radially, collapsing `||Δx̄||` relative to `r` toward zero.",
       tryPrompt:
         "Notice the red bias arrow pulling toward negative offsets, then toggle **Stencil Order → Symmetric Fix**.",
       presetPatch: {
@@ -659,7 +724,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Lexicographic scanning with early exit grabs K neighbors solely from the first negative-offset cells inside dense boundary layers, skewing the neighborhood centroid and distorting predicted wall pressure and shear. Scanning all 25 cells and sorting by true radial distance restores symmetric unbiased stencils.",
+        "Lexicographic scanning with early exit grabs K neighbors solely from the first negative-offset cells inside dense boundary layers, skewing the neighborhood centroid and distorting predicted wall pressure and shear. Scanning all 25 cells (125 in 3D) and sorting by true radial distance restores symmetric unbiased stencils.",
       takeaway:
         "Early-exit lexicographic hash-grid queries bias boundary-layer stencils toward negative offsets until sorted radially across all 25 cells.",
       formalization: {
@@ -667,15 +732,39 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         formula:
           "\\Delta x_{\\text{cell}} = \\frac{r}{2}, \\qquad \\text{bias}(\\mathbf{q}) = \\frac{1}{K}\\sum_{j \\in \\text{first-}K} (\\mathbf{x}_j - \\mathbf{q}) \\neq \\mathbf{0}",
         note:
-          "Inspecting the full $5^2$ (or $5^3$) stencil and sorting candidates by Euclidean distance restores isotropic neighbor selection [@geotransolver2025].",
+          "Inspecting the full $5^2$ slice (or $5^3$ 3D kernel) and sorting candidates by Euclidean distance restores isotropic neighbor selection [@geotransolver2025].",
         citations: ["geotransolver2025"]
       }
     },
     {
       id: "transolver-flare",
       title: "Transolver & FLARE++ Physics Tokens",
+      bridgePages: [
+        {
+          id: "bridge-bqwarp-to-transolver",
+          kicker: "Concept Bridge",
+          title: "From Local Hash Stencils to Global Softmax Physics Tokens",
+          body: "Step 2 fixed local ball-query bias, yet a local radius `r` still leaves the blade's front nose (where incoming air slows down) and trailing wake blind to each other in one layer. **Transolver** bridges distant regions globally without `O(N²)` cost: each node outputs **Softmax** routing weights (positive fractions summing to `1`) onto `M` shared **physics tokens** (`T1..T7`). Nodes in similar flow zones group into the same token, and running attention across just those `M` tokens mixes the whole field in `O(N M)` time.",
+          callout: "Watch colored routing curves connect distant boundary-layer and wake nodes into shared T1..T7 tokens.",
+          presetPatch: {
+            arch: "transolver",
+            hops: 3,
+            radius: 0.24,
+            kNeighbors: 10,
+            fixSymmetric: false,
+            slices: 5,
+            thetaBH: 0.55,
+            corruptCad: false
+          },
+          visibleLayers: ["mesh", "slices"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.48, ny: 0.50 }
+        }
+      ],
       body:
-        "Fixing local stencils still leaves nose and wake unable to communicate in one layer. Transolver and FLARE++ solve that globally in linear O(N M) time by softly assigning all N mesh nodes (via softmax weights) onto M compact shared physics-slice tokens (like stagnation nose, suction peak, pressure face, and wake). Raise Slices M ≥ 7 and drag Query q to watch zones refine cleanly.",
+        "All `N` mesh nodes now route via **Softmax** weights onto `M` compact physics tokens (`T1..TM`, separating the front slowdown nose, curved upper low-pressure zone, lower face, and wake). Raising `M` lets **Transolver** and low-rank **FLARE++** resolve finer flow zones while keeping `O(N M)` speed. Raise `Transolver Physics Slices (M)` to `≥ 7` and drag **Query q**.",
       tryPrompt:
         "Raise `Transolver Physics Slices (M)` to ≥ 7 and drag **Query q** to watch aerodynamic zones split cleanly.",
       presetPatch: {
@@ -704,7 +793,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       },
       whyExplanation:
-        "Compressing N mesh nodes into M learned physics-state tokens lets global self-attention mix information across nose, suction peak, and wake in one layer at O(N M) cost instead of quadratic O(N²). Adding more slices separates finer aerodynamic regimes cleanly.",
+        "Compressing N mesh nodes into M learned physics-state tokens lets global self-attention mix information across front nose, top curved surface, and wake in one layer at O(N M) cost instead of quadratic O(N²). Adding more slices separates finer aerodynamic regimes cleanly.",
       takeaway:
         "Softly projecting N mesh nodes onto M physical-state slices achieves global aerodynamic mixing in O(NM) complexity.",
       formalization: {
@@ -724,7 +813,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
           id: "bridge-slices-to-globe",
           kicker: "Concept Bridge",
           title: "Skipping the Volume Mesh on Dirty Industrial CAD",
-          body: "Steps 1 to 3 assumed a clean volume mesh around the wing already exists. In real engineering pipelines, CAD files often arrive non-watertight or missing panels, crashing volume meshers. GLOBE operates directly on raw surface panels: nearby faces use exact Green's monopole/dipole boundary potentials (orange rays), while distant panel clusters whose size/distance ratio obeys s/d < θ_BH collapse into dashed blue Barnes-Hut multipole boxes in O(N log M) time.",
+          body: "Steps 1 to 3 assumed a clean volume mesh around the wing already exists. Real **CAD** shells often arrive non-watertight with missing panels, crashing volume meshers. **GLOBE** evaluates `M` surface panels directly: nearby faces send exact **Green's monopole** (isotropic `1/r`-type source) and **dipole** (oriented `r·n/r²` jump across a wall) potentials (orange rays), while distant panel clusters of size `s` at distance `d` satisfying `s/d < θ_BH` merge into dashed blue **Barnes-Hut** boxes in `O(N log M)` time.",
           callout: "Even when 15% of CAD faces drop out as red dashes, far-field multipoles stay smooth and bounded.",
           presetPatch: {
             arch: "globe",
@@ -744,7 +833,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       ],
       body:
-        "Toggle Dirty CAD (-15% faces) ON to drop random surface panels (red dashes). Drag Query q away from the blade wall to watch orange exact near-field rays collapse into dashed blue Barnes-Hut multipole clusters while relative error stays small.",
+        "Toggle **Dirty CAD (-15% faces)** ON to drop random surface panels (`M` total boundary panels, missing faces shown as red dashes). Drag **Query q** away from the blade wall to watch nearby orange **monopole/dipole** rays collapse into dashed blue **Barnes-Hut** multipole clusters (`s/d < θ_BH`, cluster width `s` over distance `d`) while relative error stays small.",
       tryPrompt:
         "Toggle **Dirty CAD (-15% faces)**, drag **Query q** away from the wall to flip near rays into far multipoles, and answer the check.",
       presetPatch: {
@@ -779,7 +868,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         "Evaluating exact Green's boundary kernels on nearby CAD panels while collapsing distant clusters into Barnes-Hut multipoles lets GLOBE bypass fragile volume meshing entirely. Even with 15% of surface panels deleted, summed far-field multipoles keep predictions remarkably smooth.",
       microCheck: {
         question:
-          "How does GLOBE evaluate boundary interactions in $O(N\\log M)$ without requiring a watertight volume mesh?",
+          "How does GLOBE evaluate boundary interactions across $M$ surface panels in $O(N\\log M)$ without requiring a watertight volume mesh?",
         options: [
           "Exact Green's monopole/dipole kernels on nearby CAD faces and Barnes-Hut multipoles when $s/d < \\theta_{\\text{BH}}$",
           "Uniform 3D FFT grid interpolation across the periodic domain",
@@ -787,9 +876,9 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
           "Solving a full $N \\times N$ dense matrix inverse at every query point"
         ],
         correctIndex: 0,
-        hint: "Watch the dashed blue boxes and rays appear when cluster size over distance falls below the Barnes-Hut threshold.",
+        hint: "Watch the dashed blue boxes and rays appear when cluster size $s$ over distance $d$ falls below the Barnes-Hut threshold $\\theta_{\\text{BH}}$.",
         explanation:
-          "GLOBE sums exact Green's kernels over nearby boundary panels and aggregates far-field clusters satisfying $s/d < \\theta_{\\text{BH}}$ into multipole expansions."
+          "GLOBE sums exact Green's monopole/dipole kernels over nearby CAD boundary panels ($M$ panels) and aggregates far-field clusters satisfying $s/d < \\theta_{\\text{BH}}$ into multipole expansions."
       },
       takeaway:
         "GLOBE evaluates exact Green's kernels on CAD boundary faces and collapses distant clusters into Barnes-Hut multipoles in O(N log M).",
@@ -1033,18 +1122,11 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
   getHandles: (safe, state) => {
     if (!isHandleFocused(state, "query")) return [];
     const outer = insetSafe(safe, 16);
-    const inner: SafeRect = {
-      x: outer.x + 12,
-      y: outer.y + 36,
-      w: Math.max(40, outer.w - 24),
-      h: Math.max(40, outer.h - 48),
-      cx: outer.x + outer.w * 0.5,
-      cy: outer.y + 36 + Math.max(40, outer.h - 48) * 0.5,
-      fullW: outer.fullW,
-      fullH: outer.fullH
-    };
+    const inner = getMeshInnerRect(outer);
     const tf = getMeshTransform(inner);
-    const [px, py] = tf.toPx(state.sim.qx, state.sim.qy);
+    const [rawPx, rawPy] = tf.toPx(state.sim.qx, state.sim.qy);
+    const px = clamp(rawPx, inner.x + 16, inner.x + inner.w - 16);
+    const py = clamp(rawPy, inner.y + 16, inner.y + inner.h - 24);
     return [
       {
         id: "query",
@@ -1058,16 +1140,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
   onDrag: (handleId, ctx, sim) => {
     if (handleId !== "query") return;
     const outer = insetSafe(ctx.safe, 16);
-    const inner: SafeRect = {
-      x: outer.x + 12,
-      y: outer.y + 36,
-      w: Math.max(40, outer.w - 24),
-      h: Math.max(40, outer.h - 48),
-      cx: outer.x + outer.w * 0.5,
-      cy: outer.y + 36 + Math.max(40, outer.h - 48) * 0.5,
-      fullW: outer.fullW,
-      fullH: outer.fullH
-    };
+    const inner = getMeshInnerRect(outer);
     const tf = getMeshTransform(inner);
     const [mx, my] = tf.toMesh(ctx.x, ctx.y);
     sim.qx = mx;
@@ -1077,11 +1150,11 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
     const arch = String(state.params.arch ?? "bqwarp") as ArchMode;
     const outer = insetSafe(safe, 16);
     const titleMap: Record<ArchMode, string> = {
-      fno: "FNO Uniform FFT Grid vs 20× Stretched Airfoil Mesh",
-      mgn: "MeshGraphNet k-Hop Message Passing Stencil",
-      bqwarp: "BQWarp 5×5 Spatial HashGrid Ball Query",
-      transolver: "Transolver / FLARE++ Physics-State Slice Tokens",
-      globe: "GLOBE Barnes-Hut Multipole & Dirty-CAD Green's Kernel"
+      fno: "FNO Uniform FFT Grid vs 20× Mesh",
+      mgn: "MeshGraphNet k-Hop Stencil",
+      bqwarp: "BQWarp 5×5 HashGrid Query",
+      transolver: "Transolver Physics-Slice Tokens",
+      globe: "GLOBE Barnes-Hut & CAD Kernels"
     };
     const accentMap: Record<ArchMode, string> = {
       fno: PALETTE.blue,
@@ -1098,12 +1171,18 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       outer.w,
       outer.h,
       titleMap[arch],
-      `N=${state.sim.mesh.nodes.length} nodes · 20× wall packing`,
+      `N=${state.sim.mesh.nodes.length} · 20× BL`,
       accentMap[arch]
     );
 
     const tf = getMeshTransform(inner);
     const { mesh } = state.sim;
+    const pillBounds = {
+      x: inner.x + 4,
+      y: inner.y + 2,
+      w: Math.max(60, inner.w - 8),
+      h: Math.max(30, inner.h - 4)
+    };
 
     ctx.save();
     ctx.beginPath();
@@ -1162,8 +1241,13 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         ctx,
         "Red FFT cells alias 20× packed wall boundary layer",
         inner.cx,
-        inner.y + inner.h - 16,
-        { color: PALETTE.red, border: `${PALETTE.red}66` }
+        inner.y + inner.h - 14,
+        {
+          color: PALETTE.red,
+          border: `${PALETTE.red}66`,
+          maxWidth: pillBounds.w,
+          bounds: pillBounds
+        }
       );
     }
 
@@ -1243,10 +1327,12 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
           ? `Symmetric 5×5: ||bias|| = ${bq.biasMagnitude.toFixed(3)}`
           : `Early break (${bq.visitedCells.length}/25 cells): ||bias|| = ${bq.biasMagnitude.toFixed(3)}`,
         inner.cx,
-        inner.y + inner.h - 16,
+        inner.y + inner.h - 14,
         {
           color: fix ? PALETTE.green : PALETTE.red,
-          border: fix ? `${PALETTE.green}66` : `${PALETTE.red}66`
+          border: fix ? `${PALETTE.green}66` : `${PALETTE.red}66`,
+          maxWidth: pillBounds.w,
+          bounds: pillBounds
         }
       );
     }
@@ -1336,8 +1422,13 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         ctx,
         `Exact Near: ${gl.exactFaceInteractions.length} faces · Multipole Far: ${gl.multipoleInteractions.length} clusters`,
         inner.cx,
-        inner.y + inner.h - 16,
-        { color: PALETTE.green, border: `${PALETTE.green}66` }
+        inner.y + inner.h - 14,
+        {
+          color: PALETTE.green,
+          border: `${PALETTE.green}66`,
+          maxWidth: pillBounds.w,
+          bounds: pillBounds
+        }
       );
     }
 
@@ -1388,6 +1479,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
     let mgnHopDist: number[] | null = null;
     let bqGathered: Set<number> | null = null;
     let trSlices: number[] | null = null;
+    let trCenters: [number, number][] = [];
 
     if (arch === "mgn") {
       const hops = clamp(Number(state.params.hops ?? 3), 1, 10);
@@ -1397,8 +1489,13 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         ctx,
         `${hops}-Hop BFS Reached ${mgnHopDist.filter((d) => d >= 0).length}/${mesh.nodes.length} nodes`,
         inner.cx,
-        inner.y + inner.h - 16,
-        { color: PALETTE.purple, border: `${PALETTE.purple}66` }
+        inner.y + inner.h - 14,
+        {
+          color: PALETTE.purple,
+          border: `${PALETTE.purple}66`,
+          maxWidth: pillBounds.w,
+          bounds: pillBounds
+        }
       );
     } else if (arch === "bqwarp") {
       const radius = clamp(Number(state.params.radius ?? 0.24), 0.12, 0.4);
@@ -1411,56 +1508,57 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       const M = clamp(Number(state.params.slices ?? 5), 3, 8);
       const tr = computeTransolverSlices(mesh.nodes, M);
       trSlices = tr.dominantSlice;
-
-      // Render slice token pills cleanly
-      for (let s = 0; s < M; s++) {
-        const [sx, sy] = tr.sliceCenters[s];
-        const [px, py] = tf.toPx(sx, sy);
-        const col = SLICE_COLORS[s % SLICE_COLORS.length];
-        drawPillLabel(ctx, `T${s + 1}`, px, py, {
-          color: "#ffffff",
-          bg: col,
-          border: col
-        });
-      }
+      trCenters = tr.sliceCenters;
+      drawPillLabel(
+        ctx,
+        `M=${M} Physics Tokens · O(NM) Softmax Routing`,
+        inner.cx,
+        inner.y + inner.h - 14,
+        {
+          color: PALETTE.purple,
+          border: `${PALETTE.purple}66`,
+          maxWidth: pillBounds.w,
+          bounds: pillBounds
+        }
+      );
     }
 
     for (let i = 0; i < mesh.nodes.length; i++) {
       const n = mesh.nodes[i];
       const [px, py] = tf.toPx(n.x, n.y);
       let color: string = PALETTE.slate;
-      let r = 2.6;
+      let r = inner.w < 460 ? 2.2 : 2.6;
       let alpha = 0.72;
 
       if (mgnHopDist) {
         const hd = mgnHopDist[i];
         if (hd === 0) {
           color = PALETTE.orange;
-          r = 5;
+          r = inner.w < 460 ? 4.2 : 5;
           alpha = 1;
         } else if (hd > 0) {
           color = hd <= 2 ? PALETTE.purple : PALETTE.blue;
-          r = 3.6;
+          r = inner.w < 460 ? 3.1 : 3.6;
           alpha = 0.92;
         } else {
           color = PALETTE.mute;
-          r = 2.2;
+          r = 2.0;
           alpha = 0.4;
         }
       } else if (bqGathered) {
         if (bqGathered.has(i)) {
           color = Boolean(state.params.fixSymmetric) ? PALETTE.green : PALETTE.red;
-          r = 4.2;
+          r = inner.w < 460 ? 3.5 : 4.2;
           alpha = 1;
         } else {
           color = PALETTE.mute;
-          r = 2.2;
+          r = 2.0;
           alpha = 0.45;
         }
       } else if (trSlices) {
         const s = trSlices[i];
         color = SLICE_COLORS[s % SLICE_COLORS.length];
-        r = 3.1;
+        r = inner.w < 460 ? 2.6 : 3.1;
         alpha = 0.88;
       } else if (arch === "globe") {
         color = PALETTE.mute;
@@ -1477,6 +1575,27 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       ctx.restore();
     }
 
+    if (arch === "transolver" && hasLayer(state, "slices")) {
+      const M = clamp(Number(state.params.slices ?? 5), 3, 8);
+      const compactPill = inner.w < 460;
+      for (let s = 0; s < M; s++) {
+        const [sx, sy] = trCenters[s];
+        const [px, py] = tf.toPx(sx, sy);
+        const col = SLICE_COLORS[s % SLICE_COLORS.length];
+        drawPillLabel(ctx, `T${s + 1}`, px, py, {
+          color: "#ffffff",
+          bg: col,
+          border: col,
+          font: compactPill
+            ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+            : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace',
+          padX: compactPill ? 5 : 7,
+          padY: compactPill ? 2 : 3,
+          bounds: pillBounds
+        });
+      }
+    }
+
     ctx.restore();
 
     const handles = lab12NeuralOperators.getHandles!(safe, state);
@@ -1485,7 +1604,8 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: accentMap[arch],
-        labelOffsetY: h.y < inner.y + 34 ? 22 : -22
+        labelOffsetY: h.y < inner.y + 34 ? 22 : -22,
+        bounds: inner
       });
     }
   },

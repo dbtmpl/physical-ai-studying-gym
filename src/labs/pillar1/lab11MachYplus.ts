@@ -11,11 +11,13 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawDashedLeader,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused,
@@ -151,7 +153,7 @@ function yPlusTone(yp: number): {
   if (yp <= 300.0) {
     return {
       color: PALETTE.amber,
-      label: "Log-Law Wall Function",
+      label: "Log-Law Layer",
       tone: "amber"
     };
   }
@@ -159,6 +161,69 @@ function yPlusTone(yp: number): {
     color: PALETTE.red,
     label: "Uniform Grid Failure",
     tone: "red"
+  };
+}
+
+function computeYPlusLayout(
+  outer: SafeRect,
+  showWake: boolean,
+  showNutHist: boolean
+): {
+  gridBox: BoxRect;
+  wakeBox: BoxRect | null;
+  histBox: BoxRect | null;
+} {
+  if (!showWake && !showNutHist) {
+    return {
+      gridBox: { x: outer.x, y: outer.y, w: outer.w, h: outer.h },
+      wakeBox: null,
+      histBox: null
+    };
+  }
+
+  const isNarrow = outer.w < 540;
+  const gap = isNarrow ? 8 : 12;
+
+  if (showWake && showNutHist) {
+    const topFrac = isNarrow ? 0.34 : 0.48;
+    const topH = Math.max(76, Math.floor((outer.h - gap) * topFrac));
+    const botY = outer.y + topH + gap;
+    const botH = Math.max(80, outer.h - topH - gap);
+    const botSafe: SafeRect = {
+      x: outer.x,
+      y: botY,
+      w: outer.w,
+      h: botH,
+      cx: outer.x + outer.w * 0.5,
+      cy: botY + botH * 0.5,
+      fullW: outer.fullW,
+      fullH: outer.fullH
+    };
+    const botPanels = computeResponsiveTwoPanels(botSafe, true, true, {
+      pad: 0,
+      gap,
+      leftFrac: 0.56,
+      topFrac: 0.5,
+      minSideBySideW: 540
+    });
+    return {
+      gridBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
+      wakeBox: botPanels.left,
+      histBox: botPanels.right
+    };
+  }
+
+  const topH = Math.max(80, Math.floor((outer.h - gap) * 0.48));
+  const botBox: BoxRect = {
+    x: outer.x,
+    y: outer.y + topH + gap,
+    w: outer.w,
+    h: Math.max(72, outer.h - topH - gap)
+  };
+  return {
+    gridBox: { x: outer.x, y: outer.y, w: outer.w, h: topH },
+    wakeBox: showWake ? botBox : null,
+    histBox: showNutHist ? botBox : null
   };
 }
 
@@ -549,37 +614,63 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-mach-sound",
-      kicker: "Compressible Flow",
-      title: "How Sound Waves Warn Moving Air (Mach Number)",
-      body: "On screen, a moving disturbance emits expanding circular sound ripples at speed `a` (~340 m/s in sea-level air). **Mach number `Ma = U / a`** compares flow speed `U` to `a`. Below Mach 1 (subsonic, **elliptic**: two-way pressure reach in all directions), blue ripples outrun the air and warn upstream fluid everywhere. Past Mach 1 (supersonic, **hyperbolic**: one-way downstream cone), ripples sweep behind an orange **Mach cone** (`sin μ = 1 / Ma`).",
-      callout: "Blue circles warn upstream below Mach 1; past Mach 1, sound piles into a trailing orange Mach cone.",
-      presetPatch: { mode: "mach", mach: 0.55, camber: 0.18, yLog: 0.0, reynoldsExp: 6.3 },
-      visibleLayers: ["acoustic"],
+      id: "intro-1-turbine-blade",
+      kicker: "Turbine Aerodynamics",
+      title: "Three Questions Every Turbine-Blade Engineer Must Answer",
+      body: "Inside a jet engine, scorching gas squeezes through curved metal turbine passages at hundreds of meters per second. On screen is a cross-section of one blade passage with streamlines flowing left to right. Before designing a single blade, engineers must answer three physical puzzles: how fast pressure warnings travel, where abrupt shock fronts jump pressure, and how thin grid cells at the metal wall must be to measure friction drag.",
+      callout: "Gas speeds up as the curved turbine blades pinch the middle passage into a narrow throat.",
+      presetPatch: { mode: "mach", mach: 0.55, camber: 0.24, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["passage"],
       focusHandles: [],
       hudIndices: [0, 2],
       autoPlay: true,
       camera: { scale: 1.15, nx: 0.54, ny: 0.50 }
     },
     {
-      id: "intro-2-throat-shock",
-      kicker: "Turbine Passages",
-      title: "Choked Passages and Standing Normal Shocks",
-      body: "Air rushing between curved turbine blades (the classic **VKI-LS59** cascade) speeds up through the narrowest pinch point, the **throat**. Once the throat hits Mach 1 it **chokes** at maximum mass flow. To match higher exit pressure, supersonic air snaps back to subsonic speed across a **real physical normal shock** (orange line), jumping static pressure `p₂/p₁` while irreversibly losing **stagnation pressure `p₀`** (total usable pressure recovered if halted smoothly).",
-      callout: "Orange vertical fronts mark abrupt Rankine-Hugoniot normal shocks across which pressure spikes instantaneously.",
-      presetPatch: { mode: "mach", mach: 0.72, camber: 0.32, yLog: 0.0, reynoldsExp: 6.3 },
-      visibleLayers: ["acoustic", "shock"],
+      id: "intro-2-mach-sound",
+      kicker: "Acoustic Reach",
+      title: "How Sound Waves Warn Moving Air (Mach Number)",
+      body: "A moving pressure disturbance emits circular sound ripples expanding at sound speed `a` (~340 m/s in sea-level air). **Mach number `Ma = U / a`** divides air speed `U` by `a`. Below Mach 1 (subsonic, **elliptic** two-way coupling), blue ripples outrun the flow and warn upstream fluid in all directions so approaching air adjusts smoothly ahead of the narrow throat.",
+      callout: "Blue circles travel faster than the subsonic stream, carrying pressure warnings upstream.",
+      presetPatch: { mode: "mach", mach: 0.55, camber: 0.18, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["passage", "acoustic"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 2],
+      autoPlay: true,
+      camera: { scale: 1.15, nx: 0.54, ny: 0.50 }
+    },
+    {
+      id: "intro-3-mach-cone",
+      kicker: "Supersonic Cones",
+      title: "Past Mach 1: Trailing Cones and Conservative State U",
+      body: "Push inflow past `Ma = 1` (supersonic, **hyperbolic** one-way propagation): sound ripples can no longer swim upstream and instead pile behind an orange trailing **Mach cone** (`sin μ = 1 / Ma`). Because shocks jump pressure abruptly, compressible solvers track the top-left conservative vector **`U = [ρ, ρu, ρv, ρE]`**, storing mass density `ρ`, horizontal and vertical momentum (`ρu`, `ρv`), and total energy per volume `ρE`.",
+      callout: "Past Mach 1, upstream fluid gets zero warning until it crosses the orange trailing Mach cone.",
+      presetPatch: { mode: "mach", mach: 1.80, camber: 0.18, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["passage", "acoustic", "state_vec"],
+      focusHandles: [],
+      hudIndices: [0, 2, 3],
+      autoPlay: true,
+      camera: { scale: 1.15, nx: 0.54, ny: 0.50 }
+    },
+    {
+      id: "intro-4-throat-shock",
+      kicker: "Choked Nozzles",
+      title: "VKI-LS59 Throat Choking and Rankine-Hugoniot Shocks",
+      body: "In this **VKI-LS59** turbine cascade (a classic von Karman Institute test geometry), pinching the passage speeds subsonic air until the narrowest **throat** hits `Ma = 1` (**choked** at peak mass flow). Supersonic exit air then snaps back to subsonic across a stationary orange **normal shock** obeying **Rankine-Hugoniot** mass, momentum, and energy conservation: static pressure spikes from upstream `1` to downstream `2` (`p₂/p₁ > 1`), while entropy rises and usable **stagnation pressure** drops (`p₀₂ < p₀₁`), unlike smooth reversible **isentropic** flow.",
+      callout: "Orange normal shocks jump static pressure p₂/p₁ upward while irreversibly losing stagnation pressure p₀.",
+      presetPatch: { mode: "mach", mach: 0.72, camber: 0.32, yLog: 0.0, reynoldsExp: 6.3 },
+      visibleLayers: ["passage", "acoustic", "shock", "state_vec"],
+      focusHandles: [],
+      hudIndices: [0, 1, 3],
       autoPlay: true,
       camera: { scale: 1.14, nx: 0.54, ny: 0.50 }
     },
     {
-      id: "intro-3-yplus-wall",
-      kicker: "Near-Wall Viscosity",
-      title: "The No-Slip Boundary Layer and y+ Grid Tax",
-      body: "Friction pins air right on a solid blade to zero speed (**no-slip condition**), forcing velocity to climb inside a razor-thin viscous boundary layer. Distance off the wall uses dimensionless wall units `y⁺ = y u_τ / ν` (**friction velocity `u_τ`**, set by wall shear stress, over viscosity `ν`). Capturing the linear viscous sublayer (`y⁺ ≤ 5`) needs micron-thin cells at `y⁺ ≤ 1` stretched `25×` to `800×`, whereas **isotropic Cartesian voxels** (uniform cube cells) skip right over wall friction.",
-      callout: "Green stretched wall cells capture y⁺ ≤ 1 accurately; tall red cells skip the viscous sublayer completely.",
+      id: "intro-5-yplus-wall",
+      kicker: "Near-Wall Friction",
+      title: "Reynolds Number, No-Slip Walls, and the u(y) Profile",
+      body: "Now zoom onto the solid blade surface. **Reynolds number `Re = U L / ν`** compares fluid inertia to kinematic viscosity `ν`. Friction pins air right at the hatched wall to zero speed (**no-slip**, `u = 0`), bending the blue **`u(y)`** velocity arrows steeply inside a razor-thin boundary layer. Measuring wall distance in friction units `y⁺ = y u_τ / ν` (with friction velocity `u_τ = √(τ_w/ρ)` from wall shear stress `τ_w` and air density `ρ`) forces green cells at `y⁺ ≤ 1` to stretch `25×` to `800×`, whereas `1×` uniform cubes skip the layer completely.",
+      callout: "Green stretched cells resolve the steep blue u(y) arrow profile at y⁺ ≤ 1; coarse uniform cells miss it.",
       presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
       visibleLayers: ["bl_grid"],
       focusHandles: [],
@@ -588,15 +679,15 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       camera: { scale: 1.10, nx: 0.50, ny: 0.54 }
     },
     {
-      id: "intro-4-wake-nut",
-      kicker: "Turbulent Wakes",
-      title: "Vortex Shedding and Heavy-Tailed Eddy Viscosity νₜ",
-      body: "Behind a blunt obstacle, boundary layers detach and roll up into alternating blue and orange eddies called a Von Kármán vortex street, shedding at dimensionless Strouhal frequency St = f D / U_∞ ≈ 0.20. In RANS (Reynolds-Averaged Navier-Stokes) models like Spalart-Allmaras (SA), turbulent swirling mixing is summarized by eddy viscosity νₜ. Notice the log-binned histogram: total energy ρE (blue) stays smooth and bounded, whereas νₜ (orange) stays near 10⁻⁶ m²/s in quiet air yet spikes 100× to 1,000× inside the wake.",
-      callout: "Compare smooth bounded blue ρE bars with heavy-tailed orange νₜ bars spiking across several decades.",
+      id: "intro-6-wake-vortex",
+      kicker: "Bluff-Body Wakes",
+      title: "Von Kármán Vortex Shedding Behind an Obstacle",
+      body: "Behind a blunt obstacle (such as a circular cylinder or thick blade trailing edge), near-wall boundary layers peel away from both sides and roll into alternating blue and orange swirling eddies called a **Von Kármán vortex street**. Those eddies shed at a remarkably steady dimensionless **Strouhal frequency** `St = f D / U_∞ ≈ 0.20`, turning smooth attached flow into an unsteady oscillating wake.",
+      callout: "Alternating blue and orange vortices shed downstream behind the cylinder at Strouhal pitch St ≈ 0.20.",
       presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
-      visibleLayers: ["wake", "nut_hist"],
+      visibleLayers: ["bl_grid", "wake"],
       focusHandles: [],
-      hudIndices: [2, 3],
+      hudIndices: [0, 2, 3],
       autoPlay: true,
       camera: { scale: 1.04, nx: 0.50, ny: 0.50 }
     }
@@ -688,7 +779,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       params: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 }
     },
     {
-      id: "xlb-voxel-fail",
+      id: "uniform-grid-fail",
       label: "Blind Uniform Grid (y+ > 300)",
       description: "Δy₁ = 2000 µm skips the boundary layer, showing why uniform voxels fail.",
       params: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 3.3, reynoldsExp: 6.6 }
@@ -699,12 +790,12 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "conservative-state",
       title: "Can Sound Escape Upstream?",
       body:
-        "In our intro, we defined Mach number Ma = U / a comparing air speed U to sound speed a (~340 m/s). Pressure changes travel as sound ripples: below Mach 1 (subsonic), blue acoustic circles race faster than incoming air and warn upstream fluid ahead of time. Once you push inflow past Mach 1 (supersonic), every ripple gets swept downstream behind a trailing orange Mach cone of half-angle sin μ = 1 / Ma. Raise Inflow Mach ≥ 1.35 to see the PDE flip from all-around elliptic to one-way hyperbolic.",
+        "In Slides 2 and 3, we saw sound speed `a` (~340 m/s) set whether pressure warnings outrun moving air (`Ma = U / a < 1`, two-way reach) or fold behind a trailing orange Mach cone (`Ma > 1`, one-way reach). Drag the **Mach Probe** horizontally through the narrowing passage to see local `Probe Ma` and the top-left conservative vector `U = [ρ, ρu, ρv, ρE]` shift, then raise **Inflow Mach** to `1.35` or higher.",
       tryPrompt:
-        "Push **Inflow Mach** to `1.35` or higher and watch the blue rings collapse into an orange **Mach cone**.",
+        "Push **Inflow Mach** to `1.35` or higher and drag **Mach Probe** to watch blue upstream rings fold into an orange **Mach cone**.",
       presetPatch: { mode: "mach", mach: 0.55, camber: 0.18, yLog: 0.0, reynoldsExp: 6.3 },
       visibleControls: ["mach"],
-      visibleLayers: ["passage", "acoustic"],
+      visibleLayers: ["passage", "acoustic", "state_vec"],
       focusHandles: ["emitter"],
       hudIndices: [0, 2, 3],
       usesClock: true,
@@ -720,9 +811,9 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Below Mach 1, sound ripples travel faster than moving air and warn upstream fluid ahead of time. Once flow crosses Mach 1, all acoustic disturbances get swept downstream inside the orange Mach cone, flipping the PDE from all-around elliptic coupling to strictly one-way hyperbolic propagation. Compressible CFD solvers must honor this cone of influence so downstream shocks never leak unphysical waves upstream.",
+        "Below Mach 1, sound ripples travel faster than moving air and warn upstream fluid ahead of time (two-way elliptic reach). Once flow crosses Mach 1, every acoustic ripple gets swept downstream inside the orange Mach cone (strictly one-way hyperbolic propagation), so downstream shocks never leak unphysical pressure waves upstream.",
       takeaway:
-        "Crossing Ma = 1 flips information flow from all-around (elliptic) to strictly downstream inside a Mach cone (hyperbolic).",
+        "Crossing Ma = 1 flips pressure communication from all-around two-way reach (elliptic) to strictly downstream inside a Mach cone (hyperbolic).",
       formalization: {
         label: "Mach Cone & Conservative State Vector",
         formula:
@@ -736,12 +827,12 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       id: "mach-shocks",
       title: "When Squeezing Slows Flow Down",
       body:
-        "Step 1 revealed how crossing Mach 1 locks acoustic waves downstream. Remarkably, the Area-Mach law (M² − 1) dA/A reverses sign at Mach 1: squeezing a passage speeds subsonic air up yet slows supersonic air down. Drag the Throat Camber handle down to pinch the curved VKI-LS59 passage until the narrowest throat hits Mach 1 (choked). Expanding supersonic flow downstream then snaps abruptly back to subsonic speed across a standing orange normal shock, jumping pressure p₂/p₁ > 2.0×.",
+        "Step 1 revealed how crossing `Ma = 1` locks sound waves downstream. Remarkably, the Area-Mach law `(Ma² − 1) dA / A` reverses sign at `Ma = 1` (where `dA` is the change in passage area `A`): squeezing a passage speeds subsonic air up yet slows supersonic air down. Drag **Throat Camber** down to pinch the VKI-LS59 throat to `Ma = 1`, creating an orange standing normal shock with `p₂/p₁ ≥ 2.00×`; afterward try raising `Ma∞` near `2.0` to observe supersonic deceleration directly.",
       tryPrompt:
-        "Drag the **Throat Camber** handle down (or slider up) until the normal shock pressure jump exceeds `2.00×`.",
+        "Drag **Throat Camber** down (or slider up) until shock `p₂/p₁ ≥ 2.00×`; optionally test `Ma∞ = 2.0` afterward to watch supersonic deceleration.",
       presetPatch: { mode: "mach", mach: 0.72, camber: 0.24, yLog: 0.0, reynoldsExp: 6.3 },
       visibleControls: ["mach", "camber"],
-      visibleLayers: ["passage", "acoustic", "shock"],
+      visibleLayers: ["passage", "acoustic", "shock", "state_vec"],
       focusHandles: ["camber", "emitter"],
       hudIndices: [0, 1, 3],
       usesClock: true,
@@ -765,7 +856,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Squeezing the curved passage accelerates subsonic air until the narrowest throat chokes at Mach 1, after which supersonic expansion in the diverging exit snaps back to subsonic through a sharp normal shock. Across that razor-thin jump, static pressure spikes irreversibly while stagnation pressure drops. Because normal shocks are true discontinuities, compressible CFD solvers conserve mass, momentum, and energy fluxes rather than naive pointwise derivatives.",
+        "Squeezing the curved passage accelerates subsonic air until the narrowest throat chokes at Mach 1, after which supersonic expansion in the diverging exit snaps back to subsonic through a sharp normal shock. Across that Rankine-Hugoniot jump, static pressure spikes irreversibly while stagnation pressure drops. Because normal shocks are true discontinuities, compressible CFD solvers conserve mass, momentum, and energy fluxes rather than naive pointwise derivatives.",
       microCheck: {
         question:
           "Supersonic air ($\\mathrm{Ma} = 2.0$) enters a converging nozzle throat. What happens to its speed before reaching the minimum area?",
@@ -776,18 +867,18 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
           "It instantly stops at zero velocity at the inlet lip"
         ],
         correctIndex: 0,
-        hint: "In quasi-1D Area-Mach conservation, $(M^2 - 1)\\,dA/A$ reverses sign across $\\mathrm{Ma}=1$: subsonic flow speeds up when squeezed, supersonic flow slows down.",
+        hint: "In quasi-1D Area-Mach conservation, $(\\mathrm{Ma}^2 - 1)\\,dA/A$ reverses sign across $\\mathrm{Ma}=1$: subsonic flow speeds up when squeezed, supersonic flow slows down.",
         explanation:
-          "Area-Mach conservation gives $\\frac{dU}{U} = \\frac{1}{M^2 - 1}\\frac{dA}{A}$: for $M > 1$ and $dA < 0$, $dU < 0$ so supersonic flow decelerates in a converging throat."
+          "Area-Mach conservation gives $\\frac{dU}{U} = \\frac{1}{\\mathrm{Ma}^2 - 1}\\frac{dA}{A}$: for $\\mathrm{Ma} > 1$ and $dA < 0$, $dU < 0$ so supersonic flow decelerates in a converging throat."
       },
       takeaway:
         "Area-Mach conservation reverses sign at Ma = 1: converging throats accelerate subsonic air into choked shocks, while decelerating supersonic air.",
       formalization: {
         label: "Rankine-Hugoniot Normal Shock Jumps",
         formula:
-          "\\frac{p_2}{p_1} = 1 + \\frac{2\\gamma}{\\gamma+1}(M_1^2 - 1), \\qquad M_2^2 = \\frac{1 + \\frac{\\gamma-1}{2}M_1^2}{\\gamma M_1^2 - \\frac{\\gamma-1}{2}}",
+          "\\frac{p_2}{p_1} = 1 + \\frac{2\\gamma}{\\gamma+1}(\\mathrm{Ma}_1^2 - 1), \\qquad \\mathrm{Ma}_2^2 = \\frac{1 + \\frac{\\gamma-1}{2}\\mathrm{Ma}_1^2}{\\gamma \\mathrm{Ma}_1^2 - \\frac{\\gamma-1}{2}}",
         note:
-          "Across a standing normal shock ($M_1 > 1$), mass, momentum, and total enthalpy are conserved while static pressure jumps and stagnation pressure $p_{02} < p_{01}$ drops irreversibly [@anderson2010].",
+          "Across a standing normal shock ($\\mathrm{Ma}_1 > 1$), mass, momentum, and total enthalpy are conserved while static pressure jumps and stagnation pressure $p_{02} < p_{01}$ drops irreversibly [@anderson2010].",
         citations: ["anderson2010"]
       }
     },
@@ -796,11 +887,24 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       title: "Zoom Into the Wall: The 800× Grid Tax",
       bridgePages: [
         {
-          id: "bridge-mach-to-wall",
+          id: "bridge-3a-wall-units",
           kicker: "Concept Bridge",
-          title: "Zooming From Mid-Passage Shocks Down to Micron Wall Friction",
-          body: "Steps 1 and 2 tracked fast compressible flow in the open passage where fluid viscosity barely matters. Now zoom right down onto the solid metal blade surface. Because air molecules stick to the wall (no-slip condition, u = 0), velocity climbs from zero to hundreds of meters per second inside a razor-thin viscous boundary layer. Distance from the wall is scaled in dimensionless wall units y⁺ = y u_τ / ν, where u_τ = √(τ_w / ρ) is friction velocity and ν is kinematic viscosity. The linear viscous sublayer lives inside y⁺ ≤ 5, and the log-law region starts past y⁺ ≥ 30. Capturing true drag directly requires the first cell height Δy₁ to satisfy y⁺ ≤ 1 (microns thin!).",
-          callout: "Watch the first highlighted cell above the hatched wall: stretching cells 25× to 800× horizontally saves huge cell counts.",
+          title: "From Mid-Passage Shocks to Wall Friction Units (y⁺ and u⁺)",
+          body: "Steps 1 and 2 tracked fast compressible air in the open passage where friction barely acts. Zooming onto the solid blade surface, air sticks at zero speed (`u = 0`) and climbs across a micron-thin layer. Scaling distance by wall shear stress `τ_w` and air density `ρ` gives friction velocity `u_τ = √(τ_w / ρ)` and wall distance `y⁺ = y u_τ / ν`, while scaled speed is `u⁺ = u / u_τ`. Inside the viscous sublayer (`y⁺ ≤ 5`), `u⁺ = y⁺` linearly; across the buffer (`5 < y⁺ < 30`) into the log-law (`y⁺ ≥ 30`), `u⁺ = (1/κ) ln y⁺ + B` with `κ = 0.41` and `B = 5.2`.",
+          callout: "Capturing true wall drag directly requires placing the first grid cell inside y⁺ ≤ 1 (microns thin!).",
+          presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
+          visibleLayers: ["bl_grid"],
+          focusHandles: [],
+          hudIndices: [0, 1, 3],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.54 }
+        },
+        {
+          id: "bridge-3b-canvas-vs-inspector",
+          kicker: "Concept Bridge",
+          title: "Reading the Canvas Grid and u(y) Arrows vs. the u⁺ Inspector",
+          body: "On the main canvas right now, stacked cell layers rise above the hatched solid wall while blue arrows on the right half draw the physical velocity profile `u(y)` climbing smoothly from `u = 0`. Green stretched layers (`25×` to `800×` wider than tall) pack inside `y⁺ ≤ 1`, whereas coarse `1×` uniform cells jump straight into the outer stream. If you open Sandbox mode's Inspector tab, a dedicated semilog chart also plots dimensionless `u⁺` against `log₁₀(y⁺)` across the viscous, buffer, and log-law zones.",
+          callout: "Use the main canvas to inspect cell stretching against u(y) arrows, and the Sandbox Inspector for u⁺(log₁₀ y⁺).",
           presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
           visibleLayers: ["bl_grid"],
           focusHandles: [],
@@ -810,7 +914,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       ],
       body:
-        "On screen, the left panel shows near-wall grid cells above the hatched solid blade wall while the right panel plots dimensionless speed `u+` against log wall distance `y+`. Start at Δy₁ = 1 µm where the green stretched mesh cleanly resolves `y+ ≤ 1` along the blue law-of-the-wall curve. Now drag the Δy₁ Height handle upward past 1,000 µm (or raise Reynolds Number Re to thin the viscous layer even further) until `y+` exceeds 300 and the red Uniform Grid Failure warning fires, showing why coarse uniform Cartesian voxels miss real wall friction.",
+        "On screen, near-wall grid cells rise above the hatched solid blade wall while blue arrows on the right half show the physical velocity profile `u(y)` climbing from zero (the Sandbox Inspector plots `u⁺` vs `log₁₀ y⁺`). Start at `Δy₁ = 1 µm` where green stretched cells resolve `y⁺ ≤ 1`. Now drag the **Δy₁ Height** handle upward past `1,000 µm` (or raise `Re` to thin the layer) until `y⁺ > 300` triggers the red `Uniform Grid Failure` badge (`1× uniform (skips BL!)`).",
       tryPrompt:
         "Drag the **Δy₁ Height** handle upward past `1000 µm` until the red `Uniform Grid Failure` warning triggers.",
       presetPatch: { mode: "yplus", mach: 0.45, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
@@ -840,7 +944,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Friction pins air to zero speed right at the solid wall, forcing speed to climb steeply across a paper-thin sublayer measured in wall units y+. When the first cell grows too tall (y+ > 300), it skips both the linear sublayer and the log-law profile completely, mispredicting skin-friction drag and stall. This 25× to 800× near-wall stretching tax is why uniform voxel grids fail on high-Re wings unless paired with stretched meshes or wall functions.",
+        "Friction pins air to zero speed right at the solid wall, forcing speed to climb steeply across a paper-thin sublayer measured in wall units y+. When the first cell grows too tall (y+ > 300), it skips both the linear sublayer and the log-law profile completely, mispredicting skin-friction drag and stall. This 25× to 800× near-wall stretching tax is why uniform voxel grids fail on high-Re wings unless paired with stretched meshes or log-law wall models.",
       takeaway:
         "Resolving y+ ≤ 1 at flight Reynolds numbers demands 25× to 800× stretched wall cells that isotropic Cartesian voxels skip completely.",
       formalization: {
@@ -855,8 +959,23 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     {
       id: "karman-nut",
       title: "Wake & Heavy-Tailed νₜ",
+      bridgePages: [
+        {
+          id: "bridge-4a-rans-nut",
+          kicker: "Concept Bridge",
+          title: "Summarizing Turbulent Mixing With Eddy Viscosity νₜ and Log Bins",
+          body: "Step 3 examined smooth attached friction on a wall. Behind a blunt cylinder, detached boundary layers shed unsteady turbulent eddies. Practical **RANS** (Reynolds-Averaged Navier-Stokes) solvers such as **Spalart-Allmaras (SA)** replace all those swirling fluctuations with an effective **eddy viscosity `νₜ`** (shown dimensionless as `νₜ/ν` or in `m²/s`). On the bottom-right log-binned histogram (equal factor-of-10 buckets from `10⁻⁶` to `10⁻² m²/s`), smooth bounded total energy `ρE` (blue) clusters tightly, whereas `νₜ` (orange) spans four orders of magnitude between quiet air and the wake.",
+          callout: "Log-binned buckets expose multi-decade tails where linear histograms would crush 99% of cells into one bar.",
+          presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
+          visibleLayers: ["bl_grid", "wake", "nut_hist"],
+          focusHandles: [],
+          hudIndices: [0, 2, 3],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 3 zoomed into attached wall friction; next step behind a bluff obstacle where boundary layers peel off and roll into alternating blue and orange eddies (a Von Kármán vortex street). Shedding frequency locks onto dimensionless Strouhal number St = f D / U_∞ ≈ 0.20. On the right histogram, compare smooth bounded total energy ρE (blue) against Spalart-Allmaras turbulent eddy viscosity νₜ (orange), plotted on a log axis from 10⁻⁶ to 10⁻² m²/s. Sweep the Wake Probe through the shedding cores and shift Re.",
+        "Step 3 zoomed into attached wall friction; now step behind a blunt cylinder where boundary layers peel off and roll into alternating blue and orange eddies (a **Von Kármán vortex street**) at Strouhal pitch `St = f D / U_∞ ≈ 0.20`. Beside the wake, compare bounded total energy `ρE` (blue) against Spalart-Allmaras eddy viscosity `νₜ` (orange) across log bins from `10⁻⁶` to `10⁻² m²/s`. Sweep **Wake Probe** through the shedding cores and shift `Re`.",
       tryPrompt:
         "Drag the **Wake Probe** through the shedding vortices and compare the orange `νₜ` and blue `ρE` histograms beside the wake.",
       presetPatch: { mode: "yplus", mach: 0.55, camber: 0.2, yLog: 0.0, reynoldsExp: 6.3 },
@@ -883,23 +1002,23 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         }
       },
       whyExplanation:
-        "Obstacles shed alternating blue and orange vortices in a periodic Von Karman street, where turbulent eddy viscosity jumps from near zero in quiet air to hundreds or thousands of times molecular viscosity inside wake cores. Total energy ρE stays smooth and bounded everywhere. That multi-decade heavy-tailed skew explains why engineers inspect νₜ in log space and calibrate uncertainty bounds carefully across quiet and turbulent zones.",
+        "Blunt obstacles shed alternating blue and orange vortices in a periodic Von Karman street, where turbulent eddy viscosity jumps from near molecular viscosity in quiet freestream air to hundreds or thousands of times viscosity inside wake cores. Total energy ρE stays smooth and bounded everywhere. That multi-decade heavy-tailed skew is why CFD engineers inspect νₜ across logarithmic decades rather than on a linear scale.",
       microCheck: {
         question:
-          "Why does Spalart-Allmaras eddy viscosity $\\nu_t/\\nu$ challenge neural CFD surrogates far more than total energy $\\rho E$?",
+          "Why must a CFD engineer inspect Spalart-Allmaras eddy viscosity $\\nu_t/\\nu$ on a logarithmic scale rather than a linear scale like total energy $\\rho E$?",
         options: [
-          "$\\nu_t/\\nu$ is near-zero in most of the domain yet spikes $10^2\\text{–}10^3\\times$ in thin wakes (heavy-tailed skew)",
-          "$\\nu_t/\\nu$ is strictly constant everywhere in a turbulent flow",
-          "$\\rho E$ is discontinuous at $y^+ = 1$ while $\\nu_t$ vanishes",
+          "$\\nu_t/\\nu$ stays near zero in quiet freestream air yet spikes $10^2\\text{–}10^3\\times$ inside thin wakes (multi-decade skew)",
+          "$\\nu_t/\\nu$ is strictly constant everywhere across laminar and turbulent regions",
+          "$\\rho E$ becomes discontinuous at $y^+ = 1$ while $\\nu_t$ vanishes inside the wake",
           "$\\nu_t$ only takes negative integer values along solid no-slip walls"
         ],
         correctIndex: 0,
-        hint: "Look at the orange log-binned histogram beside the wake: most cells sit near $10^{-6}$, with a long right tail up to $10^{-2}\\text{ m}^2/\\text{s}$.",
+        hint: "Look at the orange log-binned histogram beside the wake: quiet cells sit near $10^{-6}$, while wake cores stretch up to $10^{-2}\\text{ m}^2/\\text{s}$.",
         explanation:
-          "$\\nu_t$ spans several orders of magnitude with extreme wake outliers, motivating log-space scaling and conformal uncertainty bounds [@jia2026conformal]."
+          "Because $\\nu_t$ spans several orders of magnitude between quiet outer air and turbulent shear wakes, linear scales squash most cells against zero while log decades reveal both regimes clearly [@pope2000]."
       },
       takeaway:
-        "Eddy viscosity νₜ spans orders of magnitude between near-wall laminar sublayers and turbulent wakes, requiring log-scaled targets and uncertainty calibration.",
+        "Turbulent eddy viscosity νₜ spans several orders of magnitude between quiet outer air and wake cores, requiring logarithmic scaling to resolve its heavy tail.",
       formalization: {
         label: "Strouhal Shedding & Heavy-Tailed SA νₜ",
         formula:
@@ -1128,8 +1247,8 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
             : yp.yPlus < 30
             ? "Buffer"
             : yp.yPlus <= 300
-            ? "Wall-Fn"
-            : "Uniform Grid Fail",
+            ? "Log-Law"
+            : "Grid Fail",
         tone: tone.tone
       }
     ];
@@ -1139,11 +1258,13 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     const outer = insetSafe(safe, 16);
 
     if (mode === "mach") {
-      // Match panel inner rect from drawPanelFrame (pad = 12, top header = 36)
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(40, outer.w - 24);
-      const innerH = Math.max(40, outer.h - 48);
+      // Match panel inner rect from drawPanelFrame
+      const headerH = outer.w < 460 ? 30 : 34;
+      const pad = outer.w < 460 ? 10 : 12;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(40, outer.w - pad * 2);
+      const innerH = Math.max(40, outer.h - headerH - pad);
       const inner: SafeRect = {
         x: innerX,
         y: innerY,
@@ -1179,29 +1300,21 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         : allHandles;
     }
 
-    // yplus layout: single full grid when wake/nut_hist hidden, else split
     const showWake = hasLayer(state, "wake");
     const showNutHist = hasLayer(state, "nut_hist");
-    const singleGrid = !showWake && !showNutHist;
-
-    const topH = singleGrid ? outer.h : Math.floor((outer.h - 12) * 0.48);
-    const botY = outer.y + topH + 12;
-    const botH = Math.max(80, outer.h - topH - 12);
-    const gridBox: BoxRect = { x: outer.x, y: outer.y, w: outer.w, h: topH };
-    const wakeW = showNutHist ? Math.floor((outer.w - 12) * 0.56) : outer.w;
-    const wakeBox: BoxRect | null = showWake
-      ? { x: outer.x, y: botY, w: wakeW, h: botH }
-      : null;
+    const { gridBox, wakeBox } = computeYPlusLayout(outer, showWake, showNutHist);
 
     state.sim._yplusGridBox = gridBox;
     state.sim._yplusWakeBox = wakeBox;
 
-    const topInnerY = gridBox.y + 36;
-    const topInnerH = Math.max(40, gridBox.h - 48);
-    const wallY = topInnerY + topInnerH - 18;
+    const gridHeaderH = gridBox.h < 148 ? 22 : gridBox.w < 460 ? 30 : 34;
+    const gridPad = gridBox.h < 148 ? 8 : gridBox.w < 460 ? 10 : 12;
+    const topInnerY = gridBox.y + gridHeaderH;
+    const topInnerH = Math.max(36, gridBox.h - gridHeaderH - gridPad);
+    const wallY = topInnerY + topInnerH - 20;
     const yLog = Math.log10(getEffectiveYMicrons(state.sim, state.params));
     const t = (yLog + 0.3) / 3.7;
-    const cellPx = lerp(14, Math.max(30, topInnerH - 36), t);
+    const cellPx = lerp(12, Math.max(24, topInnerH - 34), t);
 
     const handles: DragHandle[] = [
       {
@@ -1213,10 +1326,12 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       }
     ];
     if (wakeBox) {
-      const botInnerX = wakeBox.x + 12;
-      const botInnerY = wakeBox.y + 36;
-      const botInnerW = Math.max(40, wakeBox.w - 24);
-      const botInnerH = Math.max(40, wakeBox.h - 48);
+      const wakeHeaderH = wakeBox.h < 148 ? 22 : wakeBox.w < 460 ? 30 : 34;
+      const wakePad = wakeBox.h < 148 ? 8 : wakeBox.w < 460 ? 10 : 12;
+      const botInnerX = wakeBox.x + wakePad;
+      const botInnerY = wakeBox.y + wakeHeaderH;
+      const botInnerW = Math.max(40, wakeBox.w - wakePad * 2);
+      const botInnerH = Math.max(36, wakeBox.h - wakeHeaderH - wakePad);
       handles.push({
         id: "wake",
         x: botInnerX + state.sim.wakeMarkerNx * botInnerW,
@@ -1232,50 +1347,49 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
   onDrag: (handleId, ctx, sim) => {
     const outer = insetSafe(ctx.safe, 16);
     if (handleId === "emitter") {
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(40, outer.w - 24);
-      const innerH = Math.max(40, outer.h - 48);
+      const headerH = outer.w < 460 ? 30 : 34;
+      const pad = outer.w < 460 ? 10 : 12;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(40, outer.w - pad * 2);
+      const innerH = Math.max(40, outer.h - headerH - pad);
       sim.emitterNx = clamp((ctx.x - innerX) / innerW, 0.14, 0.86);
       sim.emitterNy = clamp((ctx.y - innerY) / innerH, 0.24, 0.76);
       return;
     }
     if (handleId === "camber") {
-      const innerY = outer.y + 36;
-      const innerH = Math.max(40, outer.h - 48);
+      const headerH = outer.w < 460 ? 30 : 34;
+      const pad = outer.w < 460 ? 10 : 12;
+      const innerY = outer.y + headerH;
+      const innerH = Math.max(40, outer.h - headerH - pad);
       // Higher y (pushed downward toward center) = higher camber pinch
       const rel = clamp((ctx.y - innerY) / innerH, 0.12, 0.42);
       sim.camberOverride = clamp((rel - 0.12) / 0.75 + 0.08, 0.08, 0.38);
       return;
     }
     if (handleId === "dy1") {
-      const gridBox = sim._yplusGridBox ?? {
-        x: outer.x,
-        y: outer.y,
-        w: outer.w,
-        h: Math.floor((outer.h - 12) * 0.48)
-      };
-      const topInnerY = gridBox.y + 36;
-      const topInnerH = Math.max(40, gridBox.h - 48);
-      const wallY = topInnerY + topInnerH - 18;
+      const gridBox = sim._yplusGridBox ?? computeYPlusLayout(outer, true, false).gridBox;
+      const gridHeaderH = gridBox.h < 148 ? 22 : gridBox.w < 460 ? 30 : 34;
+      const gridPad = gridBox.h < 148 ? 8 : gridBox.w < 460 ? 10 : 12;
+      const topInnerY = gridBox.y + gridHeaderH;
+      const topInnerH = Math.max(36, gridBox.h - gridHeaderH - gridPad);
+      const wallY = topInnerY + topInnerH - 20;
       const cellPx = wallY - ctx.y;
-      const maxPx = Math.max(30, topInnerH - 36);
-      const t = clamp((cellPx - 14) / (maxPx - 14), 0, 1);
+      const maxPx = Math.max(24, topInnerH - 34);
+      const t = clamp((cellPx - 12) / Math.max(1, maxPx - 12), 0, 1);
       sim.yLogOverride = -0.3 + t * 3.7;
       return;
     }
     if (handleId === "wake") {
-      const topH = Math.floor((outer.h - 12) * 0.48);
-      const wakeBox = sim._yplusWakeBox ?? {
-        x: outer.x,
-        y: outer.y + topH + 12,
-        w: outer.w,
-        h: outer.h - topH - 12
-      };
-      const botInnerX = wakeBox.x + 12;
-      const botInnerY = wakeBox.y + 36;
-      const botInnerW = Math.max(40, wakeBox.w - 24);
-      const botInnerH = Math.max(40, wakeBox.h - 48);
+      const wakeBox =
+        sim._yplusWakeBox ??
+        computeYPlusLayout(outer, true, false).wakeBox!;
+      const wakeHeaderH = wakeBox.h < 148 ? 22 : wakeBox.w < 460 ? 30 : 34;
+      const wakePad = wakeBox.h < 148 ? 8 : wakeBox.w < 460 ? 10 : 12;
+      const botInnerX = wakeBox.x + wakePad;
+      const botInnerY = wakeBox.y + wakeHeaderH;
+      const botInnerW = Math.max(40, wakeBox.w - wakePad * 2);
+      const botInnerH = Math.max(36, wakeBox.h - wakeHeaderH - wakePad);
       sim.wakeMarkerNx = clamp((ctx.x - botInnerX) / botInnerW, 0.22, 0.9);
       sim.wakeMarkerNy = clamp((ctx.y - botInnerY) / botInnerH, 0.2, 0.8);
     }
@@ -1293,6 +1407,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       const rh = computeRankineHugoniot(evalMach);
       const showShock = hasLayer(state, "shock");
       const showAcoustic = hasLayer(state, "acoustic");
+      const showStateVec = hasLayer(state, "state_vec");
 
       const inner = drawPanelFrame(
         ctx,
@@ -1300,7 +1415,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         outer.y,
         outer.w,
         outer.h,
-        "VKI-LS59 Turbine Passage: Quasi-1D Area-Mach & Shock",
+        "VKI-LS59 Turbine Passage",
         `Ma∞=${mach.toFixed(2)}  Throat Ma=${nozzle.throatMach.toFixed(2)}`,
         (showShock && nozzle.hasShock) || nozzle.throatMach >= 1 ? PALETTE.orange : PALETTE.blue
       );
@@ -1412,16 +1527,18 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         ctx.stroke();
         ctx.restore();
 
+        const shockPillY =
+          showStateVec && inner.w < 540 ? inner.y + 34 : inner.y + 15;
         drawPillLabel(
           ctx,
           `Normal Shock Ma₁=${rh.mach1.toFixed(2)} → p₂/p₁=${rh.pressureRatio.toFixed(2)}×`,
           inner.x + inner.w - 10,
-          inner.y + (inner.w < 460 ? 33 : 18),
+          shockPillY,
           {
             align: "right",
             color: PALETTE.orange,
             border: PALETTE.orange,
-            bounds: { x: inner.x + 4, w: Math.max(80, inner.w - 8) }
+            bounds: { x: inner.x + 4, y: inner.y + 2, w: Math.max(80, inner.w - 8), h: inner.h - 4 }
           }
         );
       }
@@ -1478,47 +1595,55 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
           ctx.stroke();
           ctx.restore();
 
+          const compactProbe = inner.w < 380;
           drawPillLabel(
             ctx,
-            `Probe Ma=${probeLocalMa.toFixed(2)} · Mach Cone μ = ${probeRh.machConeAngleDeg.toFixed(1)}°`,
-            inner.x + inner.w - 10,
-            inner.y + inner.h - 18,
+            compactProbe
+              ? `Probe Ma=${probeLocalMa.toFixed(2)} · μ=${probeRh.machConeAngleDeg.toFixed(1)}°`
+              : `Probe Ma=${probeLocalMa.toFixed(2)} · Mach Cone μ = ${probeRh.machConeAngleDeg.toFixed(1)}°`,
+            compactProbe ? inner.x + 10 : inner.x + inner.w - 10,
+            inner.y + inner.h - 15,
             {
-              align: "right",
+              align: compactProbe ? "left" : "right",
               color: PALETTE.orange,
               border: PALETTE.orange,
-              bounds: { x: inner.x + 4, w: Math.max(80, inner.w - 8) }
+              bounds: { x: inner.x + 4, y: inner.y + 2, w: Math.max(80, inner.w - 8), h: inner.h - 4 }
             }
           );
         } else {
+          const compactProbe = inner.w < 380;
           drawPillLabel(
             ctx,
-            `Probe Ma=${probeLocalMa.toFixed(2)} · Subsonic: waves outrun flow upstream`,
+            compactProbe
+              ? `Probe Ma=${probeLocalMa.toFixed(2)} · Subsonic`
+              : `Probe Ma=${probeLocalMa.toFixed(2)} · Subsonic: waves outrun flow upstream`,
             inner.x + 12,
-            inner.y + inner.h - 18,
+            inner.y + inner.h - 15,
             {
               align: "left",
               color: PALETTE.blue,
               border: PALETTE.blue,
-              bounds: { x: inner.x + 4, w: Math.max(80, inner.w - 8) }
+              bounds: { x: inner.x + 4, y: inner.y + 2, w: Math.max(80, inner.w - 8), h: inner.h - 4 }
             }
           );
         }
       }
 
-      // Conservative state callout pill in top-left of passage
-      drawPillLabel(
-        ctx,
-        `U = [${probeState.rho.toFixed(2)}, ${probeState.rou.toFixed(0)}, ${probeState.rov.toFixed(0)}, ${(probeState.roe / 1e3).toFixed(1)}k]`,
-        inner.x + 12,
-        inner.y + (inner.w < 460 ? 13 : 18),
-        {
-          align: "left",
-          color: PALETTE.ink,
-          border: PALETTE.line,
-          bounds: { x: inner.x + 4, w: Math.max(80, inner.w - 8) }
-        }
-      );
+      // Conservative state callout pill in top-left of passage (gated on state_vec layer)
+      if (showStateVec) {
+        drawPillLabel(
+          ctx,
+          `U = [${probeState.rho.toFixed(2)}, ${probeState.rou.toFixed(0)}, ${probeState.rov.toFixed(0)}, ${(probeState.roe / 1e3).toFixed(1)}k]`,
+          inner.x + 12,
+          inner.y + (inner.w < 460 ? 13 : 16),
+          {
+            align: "left",
+            color: PALETTE.ink,
+            border: PALETTE.line,
+            bounds: { x: inner.x + 4, y: inner.y + 2, w: Math.max(80, inner.w - 8), h: inner.h - 4 }
+          }
+        );
+      }
 
       ctx.restore();
 
@@ -1535,7 +1660,8 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent: h.id === "camber" ? PALETTE.purple : PALETTE.orange,
-          labelOffsetY: flipBelow ? 22 : -24
+          labelOffsetY: flipBelow ? 22 : -24,
+          bounds: inner
         });
       }
       return;
@@ -1546,21 +1672,11 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     // ========================================================================
     const showWake = hasLayer(state, "wake");
     const showNutHist = hasLayer(state, "nut_hist");
-    const singleGrid = !showWake && !showNutHist;
-
-    const topH = singleGrid ? outer.h : Math.floor((outer.h - 12) * 0.48);
-    const botY = outer.y + topH + 12;
-    const botH = Math.max(80, outer.h - topH - 12);
-    const gridBox: BoxRect = { x: outer.x, y: outer.y, w: outer.w, h: topH };
-    const wakeW = showNutHist ? Math.floor((outer.w - 12) * 0.56) : outer.w;
-    const wakeBox: BoxRect | null = showWake
-      ? { x: outer.x, y: botY, w: wakeW, h: botH }
-      : null;
-    const histBox: BoxRect | null = showNutHist
-      ? showWake
-        ? { x: outer.x + wakeW + 12, y: botY, w: outer.w - wakeW - 12, h: botH }
-        : { x: outer.x, y: botY, w: outer.w, h: botH }
-      : null;
+    const { gridBox, wakeBox, histBox } = computeYPlusLayout(
+      outer,
+      showWake,
+      showNutHist
+    );
 
     state.sim._yplusGridBox = gridBox;
     state.sim._yplusWakeBox = wakeBox;
@@ -1577,7 +1693,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       gridBox.y,
       gridBox.w,
       gridBox.h,
-      "Anisotropic Wall-Normal Mesh & No-Slip Boundary Layer",
+      "Near-Wall Mesh & No-Slip u(y)",
       `Δy₁=${yMicrons < 10 ? yMicrons.toFixed(1) : Math.round(yMicrons)}µm · y⁺=${yp.yPlus < 10 ? yp.yPlus.toFixed(2) : Math.round(yp.yPlus)}`,
       tone.color
     );
@@ -1591,11 +1707,11 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
     ctx.clip();
 
-    const wallY = topInner.y + topInner.h - 18;
+    const wallY = topInner.y + topInner.h - 20;
     const yLog = Math.log10(yMicrons);
     const cellPx = dyHandle
       ? Math.max(10, wallY - dyHandle.y)
-      : lerp(14, Math.max(30, topInner.h - 36), (yLog + 0.3) / 3.7);
+      : lerp(12, Math.max(24, topInner.h - 34), (yLog + 0.3) / 3.7);
 
     // Solid hatched no-slip wall
     ctx.fillStyle = "#e2e8f0";
@@ -1618,7 +1734,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     }
 
     // Draw anisotropic boundary-layer cells growing geometrically from cellPx
-    const growth = yp.yPlus > 300 ? 1.0 : 1.38; // uniform grid when XLB fails, stretched when resolved!
+    const growth = yp.yPlus > 300 ? 1.0 : 1.38; // uniform grid when coarse y+ > 300, stretched when resolved!
     const yLines: number[] = [wallY];
     let curY = wallY;
     let stepH = cellPx;
@@ -1642,7 +1758,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       ctx.stroke();
     }
     // Vertical grid lines (high aspect ratio near wall!)
-    const colW = Math.max(46, topInner.w / 8);
+    const colW = Math.max(40, topInner.w / 8);
     for (let vx = topInner.x + colW; vx < topInner.x + topInner.w; vx += colW) {
       ctx.beginPath();
       ctx.moveTo(vx, topInner.y + 4);
@@ -1655,7 +1771,8 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
     const profMaxW = topInner.w * 0.34;
     ctx.beginPath();
     ctx.moveTo(profX0, wallY);
-    const blHeight = Math.max(30, wallY - topInner.y - 12);
+    const blTopPad = topInner.h < 120 ? 18 : 26;
+    const blHeight = Math.max(24, wallY - topInner.y - blTopPad);
     for (let i = 0; i <= 32; i++) {
       const f = i / 32;
       const py = wallY - f * blHeight;
@@ -1675,25 +1792,35 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       drawArrow(ctx, profX0, py, profX0 + uFrac * profMaxW, py, {
         color: PALETTE.blue,
         lineWidth: 1.4,
-        headLen: 6
+        headLen: 5.5
       });
     }
+    ctx.font = "600 9.5px ui-monospace, monospace";
+    ctx.fillStyle = PALETTE.blue;
+    ctx.textAlign = "right";
+    ctx.fillText("u(y)", profX0 + profMaxW, Math.max(topInner.y + 11, wallY - blHeight - 4));
 
     // Aspect ratio & status badge
     const aspect = colW / Math.max(1, cellPx);
     const aspectStr =
       yp.yPlus > 300
-        ? "1× uniform (XLB misses BL!)"
+        ? "1× uniform (skips BL!)"
         : `${Math.round(clamp(aspect * 12, 25, 800))}× aspect stretching`;
-    drawPillLabel(ctx, `${tone.label} · ${aspectStr}`, topInner.x + 8, topInner.y + 15, {
+    drawPillLabel(ctx, `${tone.label} · ${aspectStr}`, topInner.x + 6, topInner.y + 12, {
       align: "left",
       color: tone.color,
-      border: `${tone.color}66`
+      border: `${tone.color}66`,
+      maxWidth: Math.max(80, topInner.w - 48),
+      bounds: { x: topInner.x + 2, y: topInner.y + 2, w: topInner.w - 4, h: topInner.h - 4 }
     });
-    drawPillLabel(ctx, "No-Slip Wall (u = 0)", topInner.x + topInner.w - 8, wallY - 12, {
+    drawPillLabel(ctx, "No-Slip Wall (u = 0)", topInner.x + topInner.w - 6, wallY + 10, {
       align: "right",
       color: PALETTE.ink,
-      border: PALETTE.line
+      border: PALETTE.line,
+      font: "600 9px ui-monospace, monospace",
+      padX: 6,
+      padY: 2,
+      bounds: { x: topInner.x + 2, y: topInner.y + 2, w: topInner.w - 4, h: topInner.h - 4 }
     });
 
     ctx.restore();
@@ -1706,7 +1833,7 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         wakeBox.y,
         wakeBox.w,
         wakeBox.h,
-        "Von Kármán Vortex Shedding Wake",
+        "Von Kármán Vortex Wake",
         `St = ${yp.strouhal.toFixed(3)} · f = ${Math.round(yp.sheddingHz)} Hz`,
         PALETTE.purple
       );
@@ -1718,17 +1845,17 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
 
       const cylX = botInner.x + botInner.w * 0.14;
       const cylY = botInner.cy;
-      const cylR = clamp(botInner.h * 0.16, 10, 20);
+      const cylR = clamp(botInner.h * 0.16, 8, 20);
 
       // Draw alternating shed vortices behind cylinder
       const numPairs = 5;
       const speedPx = 56;
-      const wavelength = Math.max(38, (botInner.w * 0.72) / numPairs);
+      const wavelength = Math.max(32, (botInner.w * 0.72) / numPairs);
       const phaseShift = (state.sim.pulsePhase * speedPx * (yp.strouhal / 0.2)) % wavelength;
 
       for (let k = 0; k < numPairs * 2; k++) {
         const sign = k % 2 === 0 ? 1 : -1;
-        const vx = cylX + cylR + 18 + k * (wavelength * 0.5) + phaseShift * 0.5;
+        const vx = cylX + cylR + 14 + k * (wavelength * 0.5) + phaseShift * 0.5;
         if (vx > botInner.x + botInner.w + 20) continue;
         const distRatio = clamp((vx - cylX) / (botInner.w * 0.8), 0, 1);
         const vy = cylY + sign * cylR * (0.75 + distRatio * 0.65);
@@ -1797,10 +1924,11 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       const localOsc = Math.sin(relX * 0.08 - state.sim.pulsePhase * 3.4) * wakeEnvelope;
       const wakeReadout = `ω ≈ ${(localOsc * 1.4).toFixed(2)} s⁻¹ · St=${yp.strouhal.toFixed(3)}`;
       drawDashedLeader(ctx, cylX + cylR, cylY, wx, wy, PALETTE.purple);
-      drawPillLabel(ctx, wakeReadout, botInner.x + botInner.w - 8, botInner.y + 14, {
+      drawPillLabel(ctx, wakeReadout, botInner.x + botInner.w - 6, botInner.y + 12, {
         align: "right",
         color: PALETTE.purple,
-        border: `${PALETTE.purple}55`
+        border: `${PALETTE.purple}55`,
+        bounds: { x: botInner.x + 2, y: botInner.y + 2, w: botInner.w - 4, h: botInner.h - 4 }
       });
 
       ctx.restore();
@@ -1825,12 +1953,24 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       ctx.rect(histInner.x, histInner.y, histInner.w, histInner.h);
       ctx.clip();
 
+      const pillsH = drawPillRow(
+        ctx,
+        [
+          { text: "ρE (bounded)", color: PALETTE.blue, border: `${PALETTE.blue}55` },
+          { text: "νₜ heavy-tail", color: PALETTE.orange, border: `${PALETTE.orange}55` }
+        ],
+        histInner.x + 6,
+        histInner.y + 10,
+        Math.max(40, histInner.w - 12),
+        { align: "left", gapX: 5, rowH: 18 }
+      );
+
       const hPadL = 10;
       const hPadR = 10;
-      const hPadT = 26;
-      const hPadB = 20;
+      const hPadT = Math.max(22, pillsH + 6);
+      const hPadB = 18;
       const hpw = Math.max(40, histInner.w - hPadL - hPadR);
-      const hph = Math.max(30, histInner.h - hPadT - hPadB);
+      const hph = Math.max(22, histInner.h - hPadT - hPadB);
       const baseY = histInner.y + hPadT + hph;
       const bw = hpw / prof.bins.length;
 
@@ -1852,29 +1992,14 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         ctx.fillRect(bx + bw * 0.48, baseY - hNut, Math.max(2, bw * 0.42), hNut);
       }
 
-      drawPillLabel(ctx, "ρE (bounded)", histInner.x + 8, histInner.y + 12, {
-        align: "left",
-        color: PALETTE.blue,
-        border: `${PALETTE.blue}55`,
-        maxWidth: Math.max(60, histInner.w * 0.46),
-        bounds: { x: histInner.x, w: histInner.w }
-      });
-      drawPillLabel(ctx, "νₜ heavy-tail", histInner.x + histInner.w - 8, histInner.y + 12, {
-        align: "right",
-        color: PALETTE.orange,
-        border: `${PALETTE.orange}55`,
-        maxWidth: Math.max(60, histInner.w * 0.46),
-        bounds: { x: histInner.x, w: histInner.w }
-      });
-
       ctx.font = "500 9.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
-      ctx.fillText("10⁻⁶", histInner.x + hPadL, histInner.y + histInner.h - 5);
+      ctx.fillText("10⁻⁶", histInner.x + hPadL, histInner.y + histInner.h - 4);
       ctx.textAlign = "center";
-      ctx.fillText("10⁻⁴ m²/s", histInner.x + hPadL + hpw * 0.5, histInner.y + histInner.h - 5);
+      ctx.fillText("10⁻⁴ m²/s", histInner.x + hPadL + hpw * 0.5, histInner.y + histInner.h - 4);
       ctx.textAlign = "right";
-      ctx.fillText("10⁻²", histInner.x + hPadL + hpw, histInner.y + histInner.h - 5);
+      ctx.fillText("10⁻²", histInner.x + hPadL + hpw, histInner.y + histInner.h - 4);
 
       ctx.restore();
     }
@@ -1884,7 +2009,8 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         hovered: state.hoveredHandle === dyHandle.id,
         active: state.activeHandle === dyHandle.id,
         accent: tone.color,
-        labelOffsetY: dyHandle.y < topInner.y + 30 ? 22 : -22
+        labelOffsetY: dyHandle.y < topInner.y + 34 ? 22 : -22,
+        bounds: topInner
       });
     }
     if (wakeHandle && wakeBox) {
@@ -1892,7 +2018,8 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         hovered: state.hoveredHandle === wakeHandle.id,
         active: state.activeHandle === wakeHandle.id,
         accent: PALETTE.purple,
-        labelOffsetY: wakeHandle.y < wakeBox.y + 66 ? 22 : -22
+        labelOffsetY: wakeHandle.y < wakeBox.y + 66 ? 22 : -22,
+        bounds: wakeBox
       });
     }
   },

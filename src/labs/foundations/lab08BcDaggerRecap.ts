@@ -5,6 +5,7 @@ import {
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   hasLayer,
   isHandleFocused
 } from "../../components/canvasPrimitives";
@@ -118,12 +119,13 @@ function getLayerFlags(state: { mode?: "guided" | "sandbox"; visibleLayers?: str
 }
 
 function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
-  const pad = 16;
+  const isCompact = safe.w < 460 || safe.h < 340;
+  const pad = isCompact ? 8 : 16;
   const x0 = safe.x + pad;
   const y0 = safe.y + pad;
   const w = Math.max(180, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
-  const gap = 12;
+  const h = Math.max(160, safe.h - pad * 2);
+  const gap = safe.h < 340 ? 8 : 12;
 
   const onlyCorridor = layers.corridor && !layers.flops && !layers.rl;
   const onlyFlops = !layers.corridor && layers.flops && !layers.rl;
@@ -139,7 +141,7 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
   } else if (onlyFlops) {
     flopsPanel = { x: x0, y: y0, w, h };
   } else if (onlyRl && stackVert) {
-    const topH = Math.max(120, Math.round((h - gap) * 0.56));
+    const topH = Math.max(104, Math.round((h - gap) * (safe.h < 400 ? 0.50 : 0.54)));
     mainPanel = { x: x0, y: y0, w, h: topH };
     rlPanel = { x: x0, y: y0 + topH + gap, w, h: Math.max(88, h - topH - gap) };
   } else if (onlyRl) {
@@ -148,8 +150,8 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
     mainPanel = { x: x0, y: y0, w: leftW, h };
     rlPanel = { x: x0 + leftW + gap, y: y0, w: rightW, h };
   } else if (stackVert) {
-    const topH = Math.max(115, Math.round((h - gap * 2) * 0.46));
-    const remH = Math.max(110, h - topH - gap * 2);
+    const topH = Math.max(102, Math.round((h - gap * 2) * 0.44));
+    const remH = Math.max(108, h - topH - gap * 2);
     const fH = Math.max(54, Math.round(remH * 0.46));
     mainPanel = { x: x0, y: y0, w, h: topH };
     flopsPanel = { x: x0, y: y0 + topH + gap, w, h: fH };
@@ -165,13 +167,13 @@ function computeLayout(safe: SafeRect, layers: LayerFlags): LayoutBoxes {
     rlPanel = { x: x0 + leftW + gap, y: y0 + topRightH + gap, w: rightW, h: botRightH };
   }
 
-  const fx = mainPanel.x + 12;
-  const fy = mainPanel.y + 36;
-  const fw = Math.max(20, mainPanel.w - 24);
-  const fh = Math.max(20, mainPanel.h - 48);
+  const fx = mainPanel.x + (isCompact ? 8 : 12);
+  const fy = mainPanel.y + (mainPanel.h < 148 ? 22 : mainPanel.w < 460 ? 30 : 36);
+  const fw = Math.max(20, mainPanel.w - (isCompact ? 16 : 24));
+  const fh = Math.max(20, mainPanel.h - (fy - mainPanel.y) - (isCompact ? 8 : 12));
   const domW = DOM_X_MAX - DOM_X_MIN;
   const domH = DOM_Y_MAX - DOM_Y_MIN;
-  const scale = Math.min((fw - 16) / domW, (fh - 16) / domH);
+  const scale = Math.min((fw - 14) / domW, (fh - 14) / domH);
   const mapW = domW * scale;
   const mapH = domH * scale;
   const mapX0 = fx + (fw - mapW) * 0.5;
@@ -318,18 +320,27 @@ const Lab08Inspector: React.FC<LabInspectorProps<Lab08Sim>> = ({ sim, params }) 
       ),
       h(
         "svg",
-        { viewBox: `0 0 ${svgW} 86`, width: "100%", style: { display: "block" } },
+        { viewBox: `0 0 ${svgW} 96`, width: "100%", style: { display: "block" } },
         h("rect", {
           x: ((1 - grpoEps) / 1.6) * svgW,
           y: 2,
           width: ((2 * grpoEps) / 1.6) * svgW,
-          height: 70,
+          height: 68,
           fill: "rgba(98, 80, 214, 0.08)",
           stroke: `${PALETTE.purple}44`,
           strokeDasharray: "3 2"
         }),
+        h("line", {
+          x1: (1.0 / 1.6) * svgW,
+          y1: 2,
+          x2: (1.0 / 1.6) * svgW,
+          y2: 70,
+          stroke: PALETTE.slate,
+          strokeWidth: 1,
+          strokeDasharray: "2 2"
+        }),
         sim.recapGrpo.grpoRollouts.map((r, i) => {
-          const y = 6 + i * 8.2;
+          const y = 7 + i * 8.0;
           const xRaw = clamp(r.rawRatio / 1.6, 0, 1) * svgW;
           const xClip = clamp(r.clippedRatio / 1.6, 0, 1) * svgW;
           const color = r.advantage >= 0 ? PALETTE.green : PALETTE.orange;
@@ -353,10 +364,24 @@ const Lab08Inspector: React.FC<LabInspectorProps<Lab08Sim>> = ({ sim, params }) 
             })
           );
         }),
+        [0, 0.5, 1.0, 1.5].map((tick) =>
+          h(
+            "text",
+            {
+              key: tick,
+              x: (tick / 1.6) * svgW,
+              y: 80,
+              textAnchor: tick === 0 ? "start" : "middle",
+              fontSize: 7.5,
+              fill: PALETTE.sub
+            },
+            tick.toFixed(1)
+          )
+        ),
         h(
           "text",
-          { x: svgW * 0.5, y: 82, textAnchor: "middle", fontSize: 8.5, fill: PALETTE.mute },
-          `Clip band [${(1 - grpoEps).toFixed(2)}, ${(1 + grpoEps).toFixed(2)}] · Red = clipped r_i`
+          { x: svgW * 0.5, y: 92, textAnchor: "middle", fontSize: 8.5, fill: PALETTE.mute },
+          `r_i = π_new/π_old · Band [${(1 - grpoEps).toFixed(2)}, ${(1 + grpoEps).toFixed(2)}]`
         )
       )
     )
@@ -380,16 +405,17 @@ function buildLab08Handles(
   const obsPt = domToPx(lay, 0.0, state.sim.obsY);
 
   if (state.mode === "guided") {
-    if (layers.corridor) {
-      return [
-        { id: "perturb", x: pertPt.x, y: pertPt.y, radius: 9, label: "Init Shift ε" },
-        { id: "bend", x: bendPt.x, y: bendPt.y, radius: 9, label: "Corridor Bend" }
-      ];
-    }
-    if (layers.rl) {
-      return [{ id: "obs", x: obsPt.x, y: obsPt.y, radius: 9, label: "RL Obstacle" }];
-    }
-    return [];
+    const candidates: DragHandle[] = layers.corridor
+      ? [
+          { id: "perturb", x: pertPt.x, y: pertPt.y, radius: 9, label: "Init Shift ε" },
+          { id: "bend", x: bendPt.x, y: bendPt.y, radius: 9, label: "Corridor Bend" }
+        ]
+      : layers.rl
+      ? [{ id: "obs", x: obsPt.x, y: obsPt.y, radius: 9, label: "RL Obstacle" }]
+      : [];
+    return Array.isArray(state.focusHandles)
+      ? candidates.filter((h) => state.focusHandles!.includes(h.id))
+      : candidates;
   }
 
   if (viewMode === "recap_grpo") {
@@ -423,8 +449,8 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       id: "intro-1-bc-drift",
       kicker: "Imitation Learning",
       title: "Why Pure Behavioral Cloning Drifts Off Course",
-      body: "On this curved blue lane, teach a robot to steer solely by copying recorded expert drives (blue dashed line), called **Behavioral Cloning (BC)**. On the centerline it works fine, yet a tiny starting bump `ε` pushes the orange robot into edge states the expert never demonstrated. Each wrong turn feeds a worse next state: this **closed-loop train/test mismatch (covariate shift) artifact** snowballs quadratically as `O(εT²)` over `T` steps until BC exits the lane.",
-      callout: "Small off-center bumps compound step after step because static expert demos never show how to recover from mistakes.",
+      body: "On this curved blue lane, teach a robot to steer solely by copying recorded expert drives (blue dashed centerline), called **Behavioral Cloning (`BC`)**. On the centerline it works fine, yet a tiny starting bump `ε` nudges the orange robot slightly off center. Because the robot's own steering decides the next state it sees (**closed-loop** driving), `BC Drift` (average distance from the blue dashed expert centerline) grows rapidly across `T` steps until the policy exits the lane.",
+      callout: "Orange traces pure Behavioral Cloning drifting away from the blue dashed expert centerline after a small starting offset ε.",
       presetPatch: {
         viewMode: "corridor",
         daggerRounds: 0,
@@ -435,17 +461,40 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         grpoEps: 0.2
       },
       visibleLayers: ["corridor"],
+      canvasStage: "bc-only",
       focusHandles: [],
       hudIndices: [0],
       autoPlay: true,
-      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-dagger",
-      kicker: "Covariate Shift Fix",
-      title: "How DAgger Teaches Recovery on Visited States",
-      body: "How do you fix a policy that never saw its own mistakes? DAgger (Dataset Aggregation) lets the learned student policy actually drive the lane, records the off-center green dot positions it actually visits, asks the expert what steering correction recovers from those exact spots, and retrains. Aligning training states with real driving states collapses compounding drift from quadratic O(εT²) down to linear O(εT).",
-      callout: "Green dots show off-center recovery labels gathered along the student's own rollouts, pulling the green trajectory back inside.",
+      id: "intro-2-compounding",
+      kicker: "Covariate Shift",
+      title: "How Small Off-Center Mistakes Snowball as O(εT²)",
+      body: "Zooming in on the diverging orange path shows why static imitation breaks. Clean expert demos cover only a narrow strip near the centerline (the **expert manifold**), never showing how to steer back from the curb. When single-step error `ε` pushes the student slightly outside that strip, the input distribution shifts (**covariate shift**): each wrong turn feeds a worse next state, so total drift snowballs quadratically as `O(εT²)` over horizon `T`.",
+      callout: "Quadratic O(εT²) drift is a closed-loop train/test mismatch artifact, not physical tire slip.",
+      presetPatch: {
+        viewMode: "corridor",
+        daggerRounds: 0,
+        corridorHalfWidth: 0.16,
+        cnfDim: 16,
+        odeSteps: 20,
+        recapThreshold: 0.15,
+        grpoEps: 0.2
+      },
+      visibleLayers: ["corridor"],
+      canvasStage: "bc-only",
+      focusHandles: [],
+      hudIndices: [0],
+      autoPlay: true,
+      camera: { scale: 1.22, nx: 0.62, ny: 0.48 }
+    },
+    {
+      id: "intro-3-dagger",
+      kicker: "On-Policy Aggregation",
+      title: "DAgger: Asking the Expert How to Recover From Mistakes",
+      body: "**DAgger (Dataset Aggregation)** fixes covariate shift by letting the student policy drive the lane itself, recording the off-center green dot states it actually visits, and asking the expert oracle for recovery steering at those exact spots. Refitting on the combined dataset aligns training states with real rollout states, collapsing drift from `O(εT²)` to linear `O(εT)`. The practical tradeoff: DAgger requires an interactive expert ready to label new states.",
+      callout: "Green dots show off-center recovery labels gathered along the student's rollouts, pulling the green path back inside.",
       presetPatch: {
         viewMode: "corridor",
         daggerRounds: 4,
@@ -456,52 +505,33 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         grpoEps: 0.2
       },
       visibleLayers: ["corridor"],
+      canvasStage: "dagger-corridor",
       focusHandles: [],
       hudIndices: [0, 1],
       autoPlay: true,
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-flows",
-      kicker: "Fast Action Models",
-      title: "Why Flow Matching Trains Much Faster Than CNFs",
-      body: "Modern robot policies often generate smooth multi-step actions with flow models instead of averaging conflicting choices. To score exact probability density as a cloud deforms, classic **Continuous Normalizing Flows (CNFs)** simulate an ODE and sum how fast velocity spreads along all `D` axes (**Jacobian trace / divergence**), costing `O(D · N_steps)` FLOPs. **Conditional Flow Matching (CFM)** skips ODE density tracking during training by regressing straight arrows (`x₁ − x₀`), while **1-NFE MeanFlow** predicts in one call.",
-      callout: "Notice the log-scale horizontal bars: simulation-free CFM slashes training compute by orders of magnitude vs exact CNF traces.",
+      id: "intro-4-roadmap",
+      kicker: "Course Roadmap",
+      title: "From Imitation to Fast Flows and Beyond-Demo RL",
+      body: "In Steps 1 and 2, you will trigger pure `BC` corridor exit and cure it interactively with `DAgger`. Then Step 3 tackles how modern multimodal robot policies generate smooth actions with **Conditional Flow Matching (`CFM`)** and **MeanFlow** far faster than slow continuous flows. Finally, Step 4 shows how Reinforcement Learning (**`RECAP`** and **`GRPO`**) improves *beyond* static demonstrations around new obstacles.",
+      callout: "Four stages: diagnose BC drift, cure it with DAgger, speed up generative action flows, and surpass demos with RL.",
       presetPatch: {
         viewMode: "corridor",
-        daggerRounds: 3,
+        daggerRounds: 4,
         corridorHalfWidth: 0.16,
-        cnfDim: 32,
-        odeSteps: 25,
+        cnfDim: 16,
+        odeSteps: 20,
         recapThreshold: 0.15,
         grpoEps: 0.2
       },
-      visibleLayers: ["flops"],
+      visibleLayers: ["corridor"],
+      canvasStage: "dagger-corridor",
       focusHandles: [],
-      hudIndices: [2],
-      autoPlay: false,
-      camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
-    },
-    {
-      id: "intro-4-rl",
-      kicker: "Bimodal RL",
-      title: "Clearing Hazards With RECAP Gates and GRPO Clipping",
-      body: "Imitation copies demos; surpassing them around a new red obstacle requires Reinforcement Learning (RL) across two safe branches (**bimodal**). Advantage `A` measures how much better a rollout scored than average. **RECAP** keeps only high-advantage green paths (`A ≥ τ`), preserving both routes. **GRPO** normalizes `G = 8` rollouts against their group mean with no separate **critic network** (extra baseline-value net), clipping ratio `r_i` inside `[1−ε, 1+ε]` so one outlier cannot wreck updates.",
-      callout: "Green RECAP trajectories preserve both safe detours; red dots on the right chart mark GRPO ratios clipped at the purple fence.",
-      presetPatch: {
-        viewMode: "recap_grpo",
-        daggerRounds: 3,
-        corridorHalfWidth: 0.16,
-        cnfDim: 32,
-        odeSteps: 25,
-        recapThreshold: 0.25,
-        grpoEps: 0.2
-      },
-      visibleLayers: ["rl"],
-      focusHandles: [],
-      hudIndices: [3, 4],
-      autoPlay: false,
-      camera: { scale: 1.06, nx: 0.54, ny: 0.50 }
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     }
   ],
   defaultParams: {
@@ -619,36 +649,34 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "bc-compounding-error",
       title: "Pure Behavioral Cloning Drifts as O(εT²)",
-      body: "In our intro, pure **Behavioral Cloning (BC)** fit a smooth **Ridge regression** (regularized linear steering law) solely to clean expert centerlines (blue dashed). After a small starting nudge `ε`, closed-loop **covariate shift** pushes the orange path into unseen lane edges where errors snowball as `O(εT²)`. Drag **Init Shift `ε`** to watch BC exit the blue corridor, then add **DAgger Rounds ≥ 2** to compare.",
-      tryPrompt: "Drag Init Shift ε to watch pure BC exit the corridor, then raise DAgger Rounds ≥ 2 to compare.",
+      body: "Pure **Behavioral Cloning (`BC`)** fits a steering rule using **RBF** (Radial Basis Function: smooth bell-shaped bumps placed along the road) **Ridge regression** (a small weight penalty keeping curves smooth) solely on clean expert centerlines (blue dashed). Right now `DAgger Rounds = 0` so only orange `BC` runs inside a generous blue lane. Drag **`Init Shift ε`** (or narrow **Corridor Width** or drag **`Corridor Bend`**) to test whether tiny off-center errors break static imitation and push `BC` outside the corridor (`exit ≥ 30%`).",
+      tryPrompt: "Drag Init Shift ε (or narrow Corridor Width) until pure BC exits the shaded blue corridor (exit ≥ 30%).",
       presetPatch: {
         viewMode: "corridor",
         daggerRounds: 0,
-        corridorHalfWidth: 0.16,
+        corridorHalfWidth: 0.24,
         cnfDim: 16,
         odeSteps: 20,
         recapThreshold: 0.15,
         grpoEps: 0.2
       },
-      visibleControls: ["daggerRounds", "corridorHalfWidth"],
+      visibleControls: ["corridorHalfWidth"],
       visibleLayers: ["corridor"],
       canvasStage: "bc-only",
       focusHandles: ["perturb", "bend"],
-      hudIndices: [0, 1],
+      hudIndices: [0],
       usesClock: true,
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Increase DAgger Rounds ≥ 2 to watch on-policy error collapse below pure BC drift.",
-        check: (sim, params) =>
-          Number(params.daggerRounds ?? 0) >= 2 &&
-          sim.bcDagger.daggerMeanErr < sim.bcDagger.bcMeanErr * 0.75,
-        progressText: (sim, params) =>
-          `DAgger Rounds: ${Number(params.daggerRounds ?? 0)}/2 · BC=${sim.bcDagger.bcMeanErr.toFixed(3)} vs DAgger=${sim.bcDagger.daggerMeanErr.toFixed(3)}`
+        prompt: "Drag Init Shift ε or tighten Corridor Width until pure BC breaks out of the lane (exit ≥ 30%).",
+        check: (sim) => sim.bcDagger.bcOutPct >= 30,
+        progressText: (sim) =>
+          `BC Drift: ${sim.bcDagger.bcMeanErr.toFixed(3)} · BC Exit: ${sim.bcDagger.bcOutPct.toFixed(0)}% (target ≥ 30%)`
       },
       takeaway: "Pure Behavioral Cloning suffers compounding O(εT²) drift whenever rollouts step off the expert demonstration manifold.",
       whyExplanation:
-        "Comparing pure Behavioral Cloning against even two rounds of DAgger showed how rapidly tiny off-demo mistakes snowball over a curved horizon. Static offline imitation alone fails whenever real-world disturbances nudge a robot into states the expert never demonstrated.",
+        "Testing pure Behavioral Cloning with DAgger off showed how rapidly tiny off-demo mistakes snowball over a curved horizon. Because static offline imitation never sees recovery trajectories, small initial nudges or sharper bends drive it straight across the corridor wall.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Ridge BC & Quadratic Regret",
@@ -660,8 +688,8 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
     {
       id: "dagger-aggregation",
       title: "DAgger: On-Policy Aggregation → O(εT)",
-      body: "Step 1 showed that static expert demos leave a policy helpless once it wanders slightly off-center. DAgger (Dataset Aggregation) fixes this mismatch: in each round, the current student policy drives the corridor, we query the expert for the right recovery steering at those exact off-center green dot states, and we refit on the combined dataset. That aligns training and test distributions, cutting regret from quadratic O(εT²) to linear O(εT). Raise DAgger Rounds to ≥ 3 to keep exit rate ≤ 5%.",
-      tryPrompt: "Raise DAgger Rounds to 4 (and adjust Corridor Width) until off-corridor exit drops ≤ 5%.",
+      body: "Step 1 showed that static expert demos leave pure `BC` helpless once it drifts off-center. Now turn on **DAgger (Dataset Aggregation)**: each round lets the student policy drive, samples off-center states (green dots), queries the expert for recovery steering, and retrains. Raise **DAgger Rounds to `≥ 3`** to keep **exit rate** (percent of the rollout outside the shaded blue walls) `≤ 5%`, and drag **`Corridor Bend`** to test whether DAgger generalizes even around sharper turns.",
+      tryPrompt: "Raise DAgger Rounds ≥ 3 (and test Corridor Bend) until off-corridor exit drops ≤ 5%.",
       presetPatch: {
         viewMode: "corridor",
         daggerRounds: 1,
@@ -716,11 +744,11 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       title: "CNF Trace FLOPs vs Simulation-Free Flow Matching",
       bridgePages: [
         {
-          id: "bridge-imitation-to-flows",
-          kicker: "Concept Bridge",
-          title: "From Simple Steering Data to Fast Generative Action Training",
-          body: "Steps 1 and 2 fixed covariate shift using a simple Ridge policy. Real robot tasks often have multiple valid actions (go left or right around a cup), so modern policies use generative flow models instead of averaging conflicting actions. Earlier Continuous Normalizing Flows (CNFs) were painfully slow to train because they unroll N_steps of an ODE and compute a D-dimensional Jacobian trace (divergence) at every step, costing N_steps·(1+2D)/3 times more FLOPs than Conditional Flow Matching (CFM). CFM skips the ODE entirely during training by regressing straight velocity arrows (x₁ − x₀). Note MeanFlow adds 1-NFE (1 neural evaluation) fast inference on top.",
-          callout: "Watch the four log-scale bars: Exact CNF scales poorly in both action dimension D and ODE step count N_steps.",
+          id: "bridge-imitation-to-flows-a",
+          kicker: "Concept Bridge 3A",
+          title: "Why Multimodal Actions Need Flows (and Why CNFs Are Slow)",
+          body: "Steps 1 and 2 cured drift using a single deterministic steering curve. Real robots face multimodal choices (go left or right around a mug), so policies need generative flow models rather than averaging paths. Classic **Continuous Normalizing Flows (`CNFs`)** score exact probability density by integrating an **ODE** over `N_steps` and computing the **Jacobian trace / divergence** `Tr(∂f/∂x)` at every step. That costs `D` **Jacobian-vector product (`JVP`)** directional derivative passes per step, burning massive **FLOPs** (arithmetic operations, in millions `MFLOP`).",
+          callout: "Notice the top red bar: exact CNF divergence blows up compute linearly in both ODE steps and action dimension D.",
           presetPatch: {
             viewMode: "corridor",
             daggerRounds: 3,
@@ -731,13 +759,36 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
             grpoEps: 0.2
           },
           visibleLayers: ["flops"],
+          canvasStage: "flops-full",
+          focusHandles: [],
+          hudIndices: [2],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
+        },
+        {
+          id: "bridge-imitation-to-flows-b",
+          kicker: "Concept Bridge 3B",
+          title: "Simulation-Free CFM, Hutchinson, and 1-NFE MeanFlow",
+          body: "Compare all four log-scale bars on screen. **Hutchinson (1-probe)** estimates the trace noisily using one random probe vector instead of all `D` passes. **Conditional Flow Matching (`CFM`, green)** skips ODE integration and trace math completely during training by regressing straight velocity arrows `x₁ − x₀` (roughly `3` forward-equivalent passes), yielding the speedup ratio `N_steps·(1+2D)/3`: `N_steps` ODE steps times `(1 + 2D)` forward/JVP cost divided by `3` CFM passes! Finally, **MeanFlow (blue)** distills average velocity for `1-NFE` (1-step) inference.",
+          callout: "Simulation-free CFM slashes training FLOPs by orders of magnitude, while 1-NFE MeanFlow makes test-time action sampling instant.",
+          presetPatch: {
+            viewMode: "corridor",
+            daggerRounds: 3,
+            corridorHalfWidth: 0.16,
+            cnfDim: 32,
+            odeSteps: 25,
+            recapThreshold: 0.15,
+            grpoEps: 0.2
+          },
+          visibleLayers: ["flops"],
+          canvasStage: "flops-full",
           focusHandles: [],
           hudIndices: [2],
           autoPlay: false,
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On these horizontal log-scale FLOP bars, compare **Exact CNF** (red, computing all `D` divergence derivatives per ODE step), **Hutchinson 1-probe** (orange, noisy random-vector trace estimate), simulation-free **CFM** (green, regressing straight arrows with no ODE trace), and **1-NFE MeanFlow** (blue). Scale **Action/State Dim `D`** and **CNF ODE Steps** upward until Exact CNF / CFM compute exceeds `200×`.",
+      body: "On these horizontal log-scale `MFLOP` bars, compare **Exact CNF** (red, `D` `JVP` passes per ODE step), **Hutchinson 1-probe** (orange, noisy 1-vector trace), simulation-free **CFM** (green, regressing `x₁ − x₀`), and **1-NFE MeanFlow** (blue). Scale **Action/State Dim `D`** and **CNF ODE Steps** upward until the `Exact CNF / CFM` FLOP speedup exceeds `200×`.",
       tryPrompt: "Increase Action/State Dim D and CNF ODE Steps until Exact CNF / CFM FLOP ratio exceeds 200×.",
       presetPatch: {
         viewMode: "corridor",
@@ -752,7 +803,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       visibleLayers: ["flops"],
       canvasStage: "flops-full",
       focusHandles: [],
-      hudIndices: [2, 0, 1],
+      hudIndices: [2],
       usesClock: false,
       autoPlay: false,
       resetSimOnEnter: true,
@@ -779,28 +830,51 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       title: "Bimodal RL: RECAP Advantage Gate vs GRPO (G=8)",
       bridgePages: [
         {
-          id: "bridge-flows-to-rl",
-          kicker: "Concept Bridge",
-          title: "Surpassing Demonstrations Safely Around New Obstacles",
-          body: "Imitation and flow matching (Steps 1 to 3) can only mimic existing demos. When a new red Obstacle blocks the middle, safe paths split into two branches (upper and lower: bimodal). Reinforcement Learning improves past demos using advantage A, how much better a rollout scored than average. RECAP gates flow-matching targets by keeping only trajectories with A ≥ τ (green), preserving both safe routes. GRPO (Group Relative Policy Optimization) removes the need for a separate critic network by normalizing rewards across G = 8 rollouts from the same start, and clips policy ratio r_i = π_new / π_old inside [1−ε, 1+ε] so one lucky spike cannot destabilize updates.",
-          callout: "Green tracks passing RECAP routes; purple/blue show GRPO rollouts, with red dots on the right indicating clipped probability ratios r_i.",
+          id: "bridge-flows-to-rl-a",
+          kicker: "Concept Bridge 4A",
+          title: "Surpassing Demos Around Obstacles With RECAP",
+          body: "Imitation and flow matching (Steps 1 to 3) can only mimic existing demos. When a new red Obstacle blocks the centerline, safe routes split into two corridors (upper and lower: **bimodal**). Reinforcement Learning surpasses demos using **Advantage `A`** (rollout score minus baseline average; `A > 0` means better than usual). **RECAP** gates flow-matching targets by keeping only rollouts with `A ≥ τ`: on the arena, **green** lines pass the gate (`A ≥ τ`), keeping both safe routes alive while **gray** lines are rejected.",
+          callout: "Green tracks accepted RECAP detours above threshold τ, preserving both upper and lower branches without averaging them.",
           presetPatch: {
             viewMode: "recap_grpo",
             daggerRounds: 3,
             corridorHalfWidth: 0.16,
             cnfDim: 32,
             odeSteps: 25,
-            recapThreshold: 0.1,
+            recapThreshold: 0.15,
             grpoEps: 0.25
           },
           visibleLayers: ["rl"],
+          canvasStage: "rl-full",
+          focusHandles: [],
+          hudIndices: [3, 4],
+          autoPlay: false,
+          camera: { scale: 1.06, nx: 0.35, ny: 0.50 }
+        },
+        {
+          id: "bridge-flows-to-rl-b",
+          kicker: "Concept Bridge 4B",
+          title: "Critic-Free GRPO (G = 8) & Probability-Ratio Clipping",
+          body: "Standard RL trains an extra **critic** neural network to predict baseline scores. **GRPO** removes the critic by sampling a group of `G = 8` rollouts from the same start and normalizing each rollout against the group mean/std (`Â_i`). On the right chart, each row shows policy probability ratio `r_i = π_new / π_old` (vertical dashed `1.0` = no change; **green** bars `Â_i ≥ 0`, **orange** bars `Â_i < 0`). Any dot crossing the purple `[1−ε, 1+ε]` fence turns **red** and gets clipped, while a **KL penalty** gently keeps updates near the reference policy.",
+          callout: "On the left arena: green = RECAP kept, gray = RECAP rejected, red = collision, purple = GRPO clipped, blue = GRPO unclipped.",
+          presetPatch: {
+            viewMode: "recap_grpo",
+            daggerRounds: 3,
+            corridorHalfWidth: 0.16,
+            cnfDim: 32,
+            odeSteps: 25,
+            recapThreshold: 0.15,
+            grpoEps: 0.2
+          },
+          visibleLayers: ["rl"],
+          canvasStage: "rl-full",
           focusHandles: [],
           hudIndices: [3, 4],
           autoPlay: false,
           camera: { scale: 1.04, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "On the left is the bimodal obstacle rollout arena; on the right is the GRPO ratio clipping chart with purple fence `[1−ε, 1+ε]`. A **KL penalty** gently leashes updates to the starting policy so behavior never shifts wildly at once. Drag the red Obstacle vertically to change which branch is safer, then tighten **GRPO Clip `ε ≤ 0.15`** or raise **RECAP Adv Gate `τ ≥ 0.30`** so weak rollouts fade gray.",
+      body: "Both panels compare `8` candidate paths sampled from the same start around the red Obstacle. Left: **green** paths pass RECAP's gate (`A ≥ τ`), **gray** are rejected, **red** crash, **purple** had GRPO clipped, and **blue** are unclipped GRPO rollouts. Right: each bar plots `r_i = π_new / π_old` around `1.0` (**green** `Â ≥ 0`, **orange** `Â < 0`, **red** dot = clipped at `[1−ε, 1+ε]`, guarded by a **KL penalty**). Drag the red Obstacle vertically, then tighten `ε ≤ 0.15` or raise `τ ≥ 0.30`.",
       tryPrompt: "Drag the red Obstacle vertically, then tighten GRPO Clip ε ≤ 0.15 or raise RECAP Adv Gate τ ≥ 0.30.",
       presetPatch: {
         viewMode: "recap_grpo",
@@ -1138,7 +1212,7 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         ctx.lineWidth = 1.1;
         ctx.stroke();
 
-        const showDagger = rounds > 0;
+        const showDagger = rounds > 0 && String(state.canvasStage ?? "") !== "bc-only";
         if (showDagger) {
           for (const pt of state.sim.bcDagger.visitedOffManifoldPts) {
             const pp = domToPx(lay, pt.x, pt.y);
@@ -1193,15 +1267,32 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           ctx.fill();
         }
 
-        drawPillLabel(
-          ctx,
-          showDagger
-            ? "Blue dashed: Expert  ·  Orange: Pure BC  ·  Green: DAgger"
-            : "Blue dashed: Expert  ·  Orange: Pure BC O(εT²) Drift",
-          mainInner.cx,
-          mainInner.y + 13,
-          { color: PALETTE.ink }
-        );
+        if (mainInner.w < 380) {
+          const pills = showDagger
+            ? [
+                { text: "Expert", color: PALETTE.blue, border: `${PALETTE.blue}55` },
+                { text: "Pure BC", color: PALETTE.orange, border: `${PALETTE.orange}55` },
+                { text: "DAgger", color: PALETTE.green, border: `${PALETTE.green}55` }
+              ]
+            : [
+                { text: "Expert", color: PALETTE.blue, border: `${PALETTE.blue}55` },
+                { text: "Pure BC Drift", color: PALETTE.orange, border: `${PALETTE.orange}55` }
+              ];
+          drawPillRow(ctx, pills, mainInner.x, mainInner.y + 3, mainInner.w, {
+            align: "center",
+            font: "600 9px ui-monospace, SFMono-Regular, Menlo, monospace"
+          });
+        } else {
+          drawPillLabel(
+            ctx,
+            showDagger
+              ? "Blue dashed: Expert  ·  Orange: Pure BC  ·  Green: DAgger"
+              : "Blue dashed: Expert  ·  Orange: Pure BC O(εT²) Drift",
+            mainInner.cx,
+            mainInner.y + 13,
+            { color: PALETTE.ink, bounds: mainInner }
+          );
+        }
       } else {
         const obsPx = domToPx(lay, 0.0, state.sim.obsY);
         const obsRPx = 0.24 * lay.scale;
@@ -1252,13 +1343,28 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           ctx.stroke();
         }
 
-        drawPillLabel(
-          ctx,
-          "Green: RECAP A≥τ  ·  Purple: GRPO Clipped  ·  Red: Collision",
-          mainInner.cx,
-          mainInner.y + 13,
-          { color: PALETTE.ink }
-        );
+        if (mainInner.w < 380) {
+          drawPillRow(
+            ctx,
+            [
+              { text: "RECAP≥τ", color: PALETTE.green, border: `${PALETTE.green}55` },
+              { text: "Clipped", color: PALETTE.purple, border: `${PALETTE.purple}55` },
+              { text: "Crash", color: PALETTE.red, border: `${PALETTE.red}55` }
+            ],
+            mainInner.x,
+            mainInner.y + 3,
+            mainInner.w,
+            { align: "center", font: "600 9px ui-monospace, SFMono-Regular, Menlo, monospace" }
+          );
+        } else {
+          drawPillLabel(
+            ctx,
+            "Green: RECAP A≥τ  ·  Purple: GRPO Clipped  ·  Red: Collision",
+            mainInner.cx,
+            mainInner.y + 13,
+            { color: PALETTE.ink, bounds: mainInner }
+          );
+        }
       }
       ctx.restore();
     }
@@ -1273,24 +1379,27 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         lay.flopsPanel.w,
         lay.flopsPanel.h,
         isFullFlops
-          ? `CNF Jacobian-Trace FLOPs vs Simulation-Free CFM / MeanFlow (D=${Number(state.params.cnfDim ?? 16)}, Steps=${Number(state.params.odeSteps ?? 20)})`
+          ? `CNF Trace FLOPs vs CFM / MeanFlow (D=${Number(state.params.cnfDim ?? 16)}, N=${Number(state.params.odeSteps ?? 20)})`
           : "CNF Trace vs CFM FLOPs",
         `${state.sim.flops.speedupExactVsCfm.toFixed(0)}× step speedup`,
         PALETTE.blue
       );
 
       const fl = state.sim.flops;
+      const narrowFlops = fInner.w < 380;
       const items = [
-        { label: "Exact CNF (D·JVP + ODE)", val: fl.cnfExactFlops, color: PALETTE.red },
-        { label: "Hutchinson (1-probe trace)", val: fl.cnfHutchinsonFlops, color: PALETTE.orange },
-        { label: "CFM (Simulation-Free)", val: fl.cfmFlops, color: PALETTE.green },
-        { label: "MeanFlow (1-NFE Inference)", val: fl.meanFlowInferFlops, color: PALETTE.blue }
+        { label: narrowFlops ? "Exact CNF (D·JVP)" : "Exact CNF (D·JVP + ODE)", val: fl.cnfExactFlops, color: PALETTE.red },
+        { label: narrowFlops ? "Hutchinson (1-probe)" : "Hutchinson (1-probe trace)", val: fl.cnfHutchinsonFlops, color: PALETTE.orange },
+        { label: narrowFlops ? "CFM (Sim-Free)" : "CFM (Simulation-Free)", val: fl.cfmFlops, color: PALETTE.green },
+        { label: narrowFlops ? "MeanFlow (1-NFE)" : "MeanFlow (1-NFE Inference)", val: fl.meanFlowInferFlops, color: PALETTE.blue }
       ];
       const maxLog = Math.log10(Math.max(10, fl.cnfExactFlops));
       const minLog = Math.log10(Math.max(1, fl.meanFlowInferFlops * 0.4));
-      const barH = isFullFlops ? 22 : 9;
-      const topPad = isFullFlops ? 18 : 4;
-      const rowGap = (fInner.h - (isFullFlops ? 66 : 10)) / items.length;
+      const compactFlops = fInner.h < 150;
+      const barH = isFullFlops ? (compactFlops ? 12 : 20) : 8;
+      const topPad = isFullFlops ? (compactFlops ? 6 : 16) : 4;
+      const botReserve = isFullFlops ? (compactFlops ? 26 : 56) : 10;
+      const rowGap = Math.max(18, (fInner.h - topPad - botReserve) / items.length);
       ctx.save();
       items.forEach((it, idx) => {
         const y = fInner.y + topPad + idx * rowGap;
@@ -1299,23 +1408,24 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           0.08,
           1
         );
-        ctx.font = isFullFlops
+        ctx.font = isFullFlops && !narrowFlops
           ? "600 11.5px Inter, ui-sans-serif, sans-serif"
           : "600 9.5px Inter, ui-sans-serif, sans-serif";
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "left";
-        ctx.fillText(it.label, fInner.x, y + 10);
-        ctx.font = isFullFlops
+        ctx.fillText(it.label, fInner.x, y + 9);
+        ctx.font = isFullFlops && !narrowFlops
           ? "600 11px ui-monospace, monospace"
           : "600 9px ui-monospace, monospace";
         ctx.textAlign = "right";
         ctx.fillStyle = it.color;
-        ctx.fillText(`${(it.val / 1e6).toFixed(2)} MFLOP`, fInner.x + fInner.w, y + 10);
+        ctx.fillText(`${(it.val / 1e6).toFixed(2)} MFLOP`, fInner.x + fInner.w, y + 9);
 
+        const barY = y + (isFullFlops && !compactFlops ? 17 : 12);
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(fInner.x, y + (isFullFlops ? 18 : 11), fInner.w, barH);
+        ctx.fillRect(fInner.x, barY, fInner.w, barH);
         ctx.fillStyle = it.color;
-        ctx.fillRect(fInner.x, y + (isFullFlops ? 18 : 11), fInner.w * t, barH);
+        ctx.fillRect(fInner.x, barY, fInner.w * t, barH);
       });
 
       if (isFullFlops) {
@@ -1323,8 +1433,8 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
           ctx,
           `Exact CNF/CFM = N_steps·(1+2D)/3 = ${fl.speedupExactVsCfm.toFixed(1)}×`,
           fInner.cx,
-          fInner.y + fInner.h - 14,
-          { color: PALETTE.blue, border: `${PALETTE.blue}55` }
+          fInner.y + fInner.h - 12,
+          { color: PALETTE.blue, border: `${PALETTE.blue}55`, bounds: fInner }
         );
       }
       ctx.restore();
@@ -1344,47 +1454,76 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       );
 
       const eps = Number(state.params.grpoEps ?? 0.2);
-      const xLo = rInner.x + ((1 - eps) / 1.6) * rInner.w;
-      const xHi = rInner.x + ((1 + eps) / 1.6) * rInner.w;
+      const padL = rInner.w < 380 ? 6 : 10;
+      const padR = rInner.w < 380 ? 6 : 10;
+      const plotX = rInner.x + padL;
+      const plotW = Math.max(40, rInner.w - padL - padR);
+      const plotTop = rInner.y + 4;
+      const plotBot = rInner.y + rInner.h - 32;
+      const plotH = Math.max(30, plotBot - plotTop);
+
+      const xLo = plotX + ((1 - eps) / 1.6) * plotW;
+      const xHi = plotX + ((1 + eps) / 1.6) * plotW;
+      const xOne = plotX + (1.0 / 1.6) * plotW;
       ctx.save();
       ctx.fillStyle = "rgba(98, 80, 214, 0.08)";
-      ctx.fillRect(xLo, rInner.y + 4, Math.max(4, xHi - xLo), rInner.h - 26);
+      ctx.fillRect(xLo, plotTop, Math.max(4, xHi - xLo), plotH);
       ctx.strokeStyle = PALETTE.purple;
       ctx.setLineDash([3, 2]);
       ctx.beginPath();
-      ctx.moveTo(xLo, rInner.y + 4);
-      ctx.lineTo(xLo, rInner.y + rInner.h - 22);
-      ctx.moveTo(xHi, rInner.y + 4);
-      ctx.lineTo(xHi, rInner.y + rInner.h - 22);
+      ctx.moveTo(xLo, plotTop);
+      ctx.lineTo(xLo, plotBot);
+      ctx.moveTo(xHi, plotTop);
+      ctx.lineTo(xHi, plotBot);
+      ctx.stroke();
+
+      // r_i = 1.0 reference line ("no change")
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(xOne, plotTop);
+      ctx.lineTo(xOne, plotBot);
       ctx.stroke();
       ctx.setLineDash([]);
 
       const rows = state.sim.recapGrpo.grpoRollouts;
-      const stepY = (rInner.h - 34) / rows.length;
+      const stepY = plotH / rows.length;
       rows.forEach((ro, i) => {
-        const cy = rInner.y + 12 + i * stepY;
-        const pxRaw = rInner.x + clamp(ro.rawRatio / 1.6, 0, 1) * rInner.w;
-        const pxClip = rInner.x + clamp(ro.clippedRatio / 1.6, 0, 1) * rInner.w;
+        const cy = plotTop + (i + 0.5) * stepY;
+        const pxRaw = plotX + clamp(ro.rawRatio / 1.6, 0, 1) * plotW;
+        const pxClip = plotX + clamp(ro.clippedRatio / 1.6, 0, 1) * plotW;
         ctx.strokeStyle = ro.advantage >= 0 ? `${PALETTE.green}66` : `${PALETTE.orange}66`;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(rInner.x, cy);
+        ctx.moveTo(plotX, cy);
         ctx.lineTo(pxRaw, cy);
         ctx.stroke();
 
         ctx.fillStyle = ro.wasClipped ? PALETTE.red : ro.advantage >= 0 ? PALETTE.green : PALETTE.orange;
         ctx.beginPath();
-        ctx.arc(pxClip, cy, 3.4, 0, Math.PI * 2);
+        ctx.arc(pxClip, cy, 3.2, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      ctx.font = "600 9px ui-monospace, monospace";
+      // X-axis ticks 0.0, 0.5, 1.0, 1.5
+      ctx.font = "600 8.5px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textBaseline = "top";
+      for (const tick of [0.0, 0.5, 1.0, 1.5]) {
+        const tx = plotX + (tick / 1.6) * plotW;
+        ctx.textAlign = tick === 0 ? "left" : "center";
+        ctx.fillText(tick.toFixed(1), tx, plotBot + 2);
+      }
+
+      ctx.font = rInner.w < 380 ? "600 8.2px ui-monospace, monospace" : "600 9px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
       ctx.fillText(
-        `Clip [${(1 - eps).toFixed(2)}, ${(1 + eps).toFixed(2)}] · Red = clipped r_i · RECAP ${state.sim.recapGrpo.recapPassRatePct.toFixed(0)}% pass`,
+        rInner.w < 380
+          ? `Band [${(1 - eps).toFixed(2)}, ${(1 + eps).toFixed(2)}] · Red=clipped · RECAP ${state.sim.recapGrpo.recapPassRatePct.toFixed(0)}%`
+          : `r_i=1.0 ref · Band [${(1 - eps).toFixed(2)}, ${(1 + eps).toFixed(2)}] · Red=clipped · RECAP ${state.sim.recapGrpo.recapPassRatePct.toFixed(0)}%`,
         rInner.cx,
-        rInner.y + rInner.h - 6
+        plotBot + 15
       );
       ctx.restore();
     }
@@ -1398,7 +1537,13 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
       drawDragHandle(ctx, h, {
         accent: focused ? accent : PALETTE.mute,
         hovered: state.hoveredHandle === h.id,
-        active: state.activeHandle === h.id
+        active: state.activeHandle === h.id,
+        bounds: {
+          x: lay.mainPanel.x + 6,
+          y: lay.mainPanel.y + (lay.mainPanel.h < 148 ? 22 : 34),
+          w: Math.max(40, lay.mainPanel.w - 12),
+          h: Math.max(40, lay.mainPanel.h - 40)
+        }
       });
     }
   },

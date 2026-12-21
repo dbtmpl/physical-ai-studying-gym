@@ -80,15 +80,20 @@ function attachErrorCollector(page: Page): string[] {
   return errors;
 }
 
-async function assertCanvasRendered(page: Page, slug: string) {
+async function assertCanvasRendered(
+  page: Page,
+  slug: string,
+  expectedW = 1440,
+  expectedH = 900
+) {
   const canvas = page.locator("canvas.pe-canvas");
   await expect(canvas, `${slug}: canvas.pe-canvas should exist`).toHaveCount(1);
   await expect(canvas).toBeVisible();
 
   const box = await canvas.boundingBox();
   expect(box, `${slug}: canvas bounding box`).not.toBeNull();
-  expect(Math.round(box!.width), `${slug}: canvas width`).toBe(1440);
-  expect(Math.round(box!.height), `${slug}: canvas height`).toBe(900);
+  expect(Math.round(box!.width), `${slug}: canvas width`).toBe(expectedW);
+  expect(Math.round(box!.height), `${slug}: canvas height`).toBe(expectedH);
 
   const nonWhiteCount = await page.evaluate(() => {
     const el = document.querySelector("canvas.pe-canvas") as HTMLCanvasElement | null;
@@ -99,11 +104,11 @@ async function assertCanvasRendered(page: Page, slug: string) {
     const ctx = el.getContext("2d");
     if (!ctx) return -1;
 
-    // Sample full unoccluded central canvas band
-    const sx = Math.floor(140 * scaleX);
-    const sy = Math.floor(170 * scaleY);
-    const sw = Math.floor(1160 * scaleX);
-    const sh = Math.floor(540 * scaleY);
+    // Sample full unoccluded central canvas band proportionally to viewport size
+    const sx = Math.floor(rect.width * 0.08 * scaleX);
+    const sy = Math.floor(rect.height * 0.22 * scaleY);
+    const sw = Math.max(1, Math.floor(rect.width * 0.84 * scaleX));
+    const sh = Math.max(1, Math.floor(rect.height * 0.56 * scaleY));
     const data = ctx.getImageData(sx, sy, sw, sh).data;
 
     let nonWhite = 0;
@@ -125,7 +130,7 @@ async function assertCanvasRendered(page: Page, slug: string) {
   ).toBeGreaterThan(25);
 }
 
-async function advancePastIntros(page: Page, maxClicks = 5) {
+async function advancePastIntros(page: Page, maxClicks = 10) {
   for (let i = 0; i < maxClicks; i++) {
     const kind = await page.locator(".pe-workspace").getAttribute("data-page-kind");
     if (kind !== "intro") break;
@@ -540,7 +545,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
   test("Responsive Mobile & Tablet Viewports: Overview, Guided HUD, Touch Pinch-Zoom, Sandbox 3-Snap Sheet & Short Landscape", async ({
     page
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const errors = attachErrorCollector(page);
 
     // 1. iPhone SE (375x667) Overview
@@ -854,6 +859,96 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await expect(page.locator(".katex-error"), `390x844 ${slug} zero katex error`).toHaveCount(0);
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, shotName) });
     }
+
+    // 9. iPhone 14 (390x844) Lab 0.4 Multi-Stage (Intro 3 2D Slice, Step 1 2D Slice ON, Step 2 Multigrid)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/#lab=pde-archetypes-greens-solvers");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(320);
+    const mobNext04 = page.locator(".pe-page-next-btn");
+    for (let s = 0; s < 6; s++) {
+      const promptText = await page.locator(".pe-prompt-card").innerText();
+      if (/What Green's Function/i.test(promptText)) break;
+      if (await mobNext04.isDisabled()) break;
+      await mobNext04.click();
+      await page.waitForTimeout(180);
+    }
+    await page.waitForTimeout(300);
+    await expect(page.locator(".katex-error"), "390x844 Lab 0.4 intro3 zero katex error").toHaveCount(0);
+    await assertCanvasRendered(page, "mobile_390_lab04_intro3_2dslice", 390, 844);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_lab04_intro3_2dslice.png") });
+
+    await advancePastIntros(page);
+    await page.waitForTimeout(260);
+    await expect(
+      page.locator('.pe-workspace[data-lab-slug="pde-archetypes-greens-solvers"]')
+    ).toHaveAttribute("data-page-kind", "manipulate");
+    const sliceToggle = page
+      .locator(".pe-step-controls-bar .pe-toggle-row", { hasText: /2D Poisson Slice/i })
+      .locator('button[role="switch"]');
+    await expect(sliceToggle).toBeVisible();
+    if ((await sliceToggle.getAttribute("aria-checked")) !== "true") {
+      await sliceToggle.click();
+      await page.waitForTimeout(320);
+    }
+    await expect(sliceToggle).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".katex-error"), "390x844 Lab 0.4 step1 zero katex error").toHaveCount(0);
+    const mob04Overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(mob04Overflow, "390x844 Lab 0.4 step1 horizontal overflow").toBeLessThanOrEqual(2);
+    await assertCanvasRendered(page, "mobile_390_lab04_step1_2dslice", 390, 844);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_lab04_step1_2dslice.png") });
+
+    for (let s = 0; s < 10; s++) {
+      const promptText = await page.locator(".pe-prompt-card").innerText();
+      if (/Why Local Smoothers Stall/i.test(promptText)) break;
+      if (await mobNext04.isDisabled()) break;
+      await mobNext04.click();
+      await page.waitForTimeout(160);
+    }
+    await page.waitForTimeout(300);
+    await expect(page.locator(".katex-error"), "390x844 Lab 0.4 step2 zero katex error").toHaveCount(0);
+    await assertCanvasRendered(page, "mobile_390_lab04_step2_multigrid", 390, 844);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_lab04_step2_multigrid.png") });
+
+    // 10. iPhone 14 (390x844) Lab 4.4 Multi-Stage + Desktop (1440x900) Step 4 Synthesis
+    await page.goto("/#lab=so3-quaternions-lie-algebra");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(320);
+    const mobNext44 = page.locator(".pe-page-next-btn");
+    const lab44Stages: Array<[RegExp, string]> = [
+      [/ZYX Euler Gimbal Lock/i, "mobile_390_lab44_step1_gimbal.png"],
+      [/Quaternion Double-Cover & Shortest-Arc SLERP/i, "mobile_390_lab44_step2_slerp.png"],
+      [/6-Pt Alignment: Euclidean Shear/i, "mobile_390_lab44_step3_align.png"],
+      [/Full Lie-Group Kinematics Synthesis/i, "mobile_390_lab44_step4_synthesis.png"]
+    ];
+    for (const [titleRe, shotName] of lab44Stages) {
+      for (let s = 0; s < 16; s++) {
+        const promptText = await page.locator(".pe-prompt-card").innerText();
+        const kind = await page
+          .locator('.pe-workspace[data-lab-slug="so3-quaternions-lie-algebra"]')
+          .getAttribute("data-page-kind");
+        if (kind === "manipulate" && titleRe.test(promptText)) break;
+        if (await mobNext44.isDisabled()) break;
+        await mobNext44.click();
+        await page.waitForTimeout(160);
+      }
+      await page.waitForTimeout(300);
+      const ov = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(ov, `${shotName} horizontal overflow`).toBeLessThanOrEqual(2);
+      await expect(page.locator(".katex-error"), `${shotName} zero katex error`).toHaveCount(0);
+      await assertCanvasRendered(page, shotName, 390, 844);
+      await page.screenshot({ path: path.join(SCREENSHOT_DIR, shotName) });
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    await expect(page.locator(".katex-error"), "desktop_1440_lab44_step4 zero katex error").toHaveCount(0);
+    await assertCanvasRendered(page, "desktop_1440_lab44_step4_synthesis");
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "desktop_1440_lab44_step4_synthesis.png") });
 
     expect(errors, `Responsive E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });

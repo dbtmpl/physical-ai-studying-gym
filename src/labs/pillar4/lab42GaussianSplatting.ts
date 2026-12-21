@@ -52,6 +52,7 @@ export interface Lab42Sim {
   lastParamOpacity: number;
   lastContact: Sim2ContactResult;
   lastShowScanline: boolean;
+  lastInner?: SafeRect;
 }
 
 const WORLD_X_MIN = -3.4;
@@ -109,19 +110,41 @@ function getProxyCenter(sim: Lab42Sim): Vec2 {
 }
 
 function computeArenaLayout(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(200, safe.w - pad * 2);
-  const h = Math.max(180, safe.h - pad * 2);
+  const w = Math.max(120, safe.w - pad * 2);
+  const h = Math.max(120, safe.h - pad * 2);
   return { x, y, w, h };
 }
 
+function approxArenaInner(arena: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = arena.h < 148;
+  const isNarrowW = arena.w < 460;
+  const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  const x = arena.x + pad;
+  const y = arena.y + headerH;
+  const w = Math.max(40, arena.w - pad * 2);
+  const h = Math.max(40, arena.h - headerH - pad);
+  return {
+    x,
+    y,
+    w,
+    h,
+    cx: x + w * 0.5,
+    cy: y + h * 0.5,
+    fullW: arena.w,
+    fullH: arena.h
+  };
+}
+
 function makeWorldMapper(inner: SafeRect, showScanline = true) {
-  const mapX = inner.x + 10;
-  const mapY = inner.y + 10;
-  const mapW = Math.max(140, inner.w - 20);
-  const mapH = Math.max(100, inner.h - (showScanline ? 108 : 18));
+  const scanReserve = showScanline ? clamp(Math.round(inner.h * 0.32), 62, 102) : 12;
+  const mapX = inner.x + 8;
+  const mapY = inner.y + 8;
+  const mapW = Math.max(80, inner.w - 16);
+  const mapH = Math.max(44, inner.h - scanReserve - 10);
 
   const spanX = WORLD_X_MAX - WORLD_X_MIN;
   const spanY = WORLD_Y_MAX - WORLD_Y_MIN;
@@ -184,7 +207,6 @@ const Lab42Inspector: React.FC<LabInspectorProps<Lab42Sim>> = ({ sim, params, bu
             { x: 4, y: y + 13, fontSize: 9, fill: PALETTE.ink, fontWeight: 600 },
             `#${idx + 1} ${item.label}`
           ),
-          // Transmittance envelope
           React.createElement("rect", {
             x: padL,
             y: y + 4,
@@ -194,7 +216,6 @@ const Lab42Inspector: React.FC<LabInspectorProps<Lab42Sim>> = ({ sim, params, bu
             fill: "rgba(15, 23, 42, 0.06)",
             stroke: PALETTE.line
           }),
-          // Effective alpha contribution weight
           React.createElement("rect", {
             x: padL,
             y: y + 4,
@@ -369,11 +390,11 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
   ],
   introPages: [
     {
-      id: "intro-hook",
+      id: "intro-1-scene-problem",
       kicker: "3D Scene Reconstruction",
-      title: "Turning Camera Snapshots into Interactive 3D Worlds",
-      body: "On screen, four colored 2D Gaussian splats sit inside a camera cone beside a gripper disc, while the bottom strip renders the live 32-pixel scanline and **transmittance `T(u)`** (how much light survives past closer splats to reach deeper ones). Instead of hand-built triangle meshes, 3D Gaussian Splatting (`3DGS`) represents scenes as soft ellipsoids rendering at 100+ FPS, though visual splats alone act like holograms until linked to physics.",
-      callout: "Four colored Gaussian splats project onto the camera strip below to render a live 32-pixel scanline.",
+      title: "Turning Casual Photos Into Fast Interactive 3D Worlds",
+      body: "Instead of spending weeks hand-modeling triangle meshes, **3D Gaussian Splatting (`3DGS`)** turns casual phone or robot camera photos into live 3D scenes running past 100 frames per second. Look at the four colored ellipses on screen right now: each **Gaussian splat** is a soft, semi-transparent cloud thickest at its center `μ` and fading smoothly outward. Four splats already mimic a colorful tabletop object ready to project onto a camera sensor.",
+      callout: "Each Gaussian splat is a fuzzy 3D ellipsoid centered at μ, shaded thickest at its core and soft at the edges.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.75,
@@ -381,18 +402,18 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         opacity: 0.80,
         physicsCoupled: true
       },
-      visibleLayers: ["splats", "scanline"],
+      visibleLayers: ["splats"],
       focusHandles: [],
-      hudIndices: [2],
+      hudIndices: [0],
       autoPlay: false,
-      camera: { scale: 1.10, nx: 0.50, ny: 0.52 }
+      camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-cov-factor",
-      kicker: "Ellipsoid Math",
-      title: "Keeping Every Gaussian Splat Mathematically Valid",
-      body: "Gradient descent must stretch and rotate every ellipsoid freely without flattening it inside out into negative variance. 3DGS factors each **covariance `Σ`** (the matrix describing an ellipsoid's size and tilt) as `Σ = R S Sᵀ Rᵀ`, with orthogonal rotation `R` and positive scales `s₁, s₂, s₃ > 0`. That keeps `Σ` **positive-definite** (strictly positive spread along every axis, `det Σ > 0`) on every step.",
-      callout: "Rotating R and scaling S > 0 keeps every ellipse positive-definite without expensive matrix constraints.",
+      id: "intro-2-covariance",
+      kicker: "Ellipsoid Geometry",
+      title: "Keeping Every Splat Shape Valid With Σ = R S Sᵀ Rᵀ",
+      body: "Each splat's stretch and tilt live inside its **covariance matrix `Σ`**. During training, gradient descent nudges shapes to match photos. If an optimizer edits `Σ` entries directly, a step can flatten an ellipse inside out into negative variance (`det Σ <= 0`). Factoring **`Σ = R S Sᵀ Rᵀ`** (orthogonal rotation `R` times positive scales `s₁, s₂, s₃ > 0`) keeps every ellipsoid strictly **positive-definite** (`det Σ > 0`, positive thickness along all axes) automatically.",
+      callout: "Rotating R and scaling S > 0 keeps det(Σ) strictly positive without constrained matrix projection.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.90,
@@ -402,16 +423,35 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       },
       visibleLayers: ["splats"],
       focusHandles: [],
-      hudIndices: [0, 3],
+      hudIndices: [0, 1],
       autoPlay: false,
       camera: { scale: 1.16, nx: 0.52, ny: 0.48 }
     },
     {
-      id: "intro-visual-guide-splats",
-      kicker: "Visual Guide",
-      title: "EWA Projection and Front-to-Back Light Blending",
-      body: "Elliptical Weighted Average (EWA) splatting flattens each 3D ellipsoid onto screen pixels using the **camera Jacobian `J`** (a local linear slope approximating curved perspective lenses). As rays pass numbered splats front to back, each splat absorbs fraction `α'` of remaining light. Transmittance `T(u)` drops behind opaque foreground splats, dimming deeper colors like stacked tinted glass.",
-      callout: "Pixel color depends strictly on depth order because closer splats dim all light coming from behind them.",
+      id: "intro-3-ewa",
+      kicker: "EWA Projection",
+      title: "Flattening 3D Ellipsoids Onto Pixels With EWA Splatting",
+      body: "Now add the blue camera viewing cone and the bottom 32-pixel scanline strip. To draw a scene fast without tracing millions of rays, **Elliptical Weighted Average (`EWA`)** projection computes screen covariance `Σ' = J W Σ Wᵀ Jᵀ`. First, rigid transform **`W`** shifts each 3D ellipsoid from world coordinates into camera axes; then **perspective Jacobian `J`** (a local linear slope approximating curved lens perspective) flattens it into a 2D ellipse on screen.",
+      callout: "W moves splats into camera space; perspective Jacobian J flattens them onto the bottom pixel scanline.",
+      presetPatch: {
+        mode: "ewa",
+        scaleMajor: 0.85,
+        rotationDeg: -30,
+        opacity: 0.70,
+        physicsCoupled: true
+      },
+      visibleLayers: ["splats", "scanline"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.52, ny: 0.56 }
+    },
+    {
+      id: "intro-4-alpha-transmittance",
+      kicker: "Alpha Compositing",
+      title: "Stacked Tinted Glass: Depth Sorting and Transmittance T(u)",
+      body: "To blend overlapping splats cleanly, 3DGS sorts them front-to-back (`#1..#4`) using fast **GPU radix sort** and marches rays across stacked tinted glass. A pixel's effective opacity `α'` equals peak opacity `α` dimmed by distance from the splat center. Each closer splat absorbs fraction `α'ᵢ` of surviving light **transmittance `Tᵢ`** (`wᵢ = α'ᵢ · Tᵢ`) and passes `(1 − α'ᵢ)` onward. Watch the dark `T(u)` curve below the color strip drop behind opaque foreground splats.",
+      callout: "Remaining transmittance T_rem drops toward zero behind opaque front splats, hiding colors parked behind them.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.90,
@@ -423,14 +463,33 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       focusHandles: [],
       hudIndices: [1, 2],
       autoPlay: false,
-      camera: { scale: 1.18, nx: 0.54, ny: 0.60 }
+      camera: { scale: 1.16, nx: 0.54, ny: 0.60 }
     },
     {
-      id: "intro-visual-guide-sim2",
+      id: "intro-5-ghost-town",
+      kicker: "Appearance vs Physics",
+      title: "Why Photorealistic 3DGS Still Behaves Like a Ghost Town",
+      body: "Standard 3DGS trains purely on **photometric loss (`L1 + D-SSIM`)**, comparing pixel brightness differences (`L1`) and local patch textures (`D-SSIM`) against training photos. It never learns mass, inside/outside solid boundaries, or contact forces! Look at the gray **Gripper** disc beside the dashed red boundary ring: in vanilla 3DGS (`0 N`), the gripper slices straight through realistic-looking objects like a weightless hologram.",
+      callout: "With physics coupling off, photometric splats offer 0 N resistance and behave like a visual ghost town.",
+      presetPatch: {
+        mode: "sim2",
+        scaleMajor: 0.70,
+        rotationDeg: -20,
+        opacity: 0.85,
+        physicsCoupled: false
+      },
+      visibleLayers: ["splats", "physics"],
+      focusHandles: [],
+      hudIndices: [3, 0],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.52, ny: 0.48 }
+    },
+    {
+      id: "intro-6-sim2",
       kicker: "Simulation 2.0",
-      title: "Binding Visual Splats to a Solid Collision Proxy",
-      body: "Vanilla 3DGS optimizes pixel error only, producing a visual 'ghost town' where robot grippers pass straight through solid-looking mugs with 0 N force. Simulation 2.0 wraps each splat cluster in a rigid collision proxy driven by a damped Velocity-Verlet + Newton solver. Pushing that green boundary ring generates real contact forces and transforms every Gaussian mean and covariance in lockstep.",
-      callout: "Enable coupling so physical contact impulses move both the collision ring and the rendered splat camera view together.",
+      title: "Binding Splats to Newton Contact Forces in Lockstep",
+      body: "**Simulation 2.0** closes that gap by wrapping the splat cluster inside the solid green **collision proxy** ring integrated by a damped **Velocity-Verlet** time-stepper and **Newton** contact impulses. Whenever the gray gripper presses that ring, real normal forces push the rigid body `(R_t, t_t)` forward, transforming every bound Gaussian center and covariance synchronously (`μ_t = R_t μ_0 + t_t`, `Σ_t = R_t Σ_0 R_tᵀ`) so visuals and physics never drift apart.",
+      callout: "Enable Newton coupling so physical pushes displace both the collision ring and rendered camera view together.",
       presetPatch: {
         mode: "sim2",
         scaleMajor: 0.70,
@@ -440,7 +499,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       },
       visibleLayers: ["splats", "physics"],
       focusHandles: [],
-      hudIndices: [3],
+      hudIndices: [3, 0],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.52, ny: 0.48 }
     }
@@ -449,7 +508,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
     {
       id: "cov-factorization",
       title: "Positive-Definite Covariance Σ = R S Sᵀ Rᵀ",
-      body: "Before rendering or physics, every 3D Gaussian primitive must stay geometrically valid during gradient optimization. Factoring its covariance as rotation `R` times positive diagonal scales `S` (`Σ = R S Sᵀ Rᵀ`) guarantees a strictly positive determinant, so ellipsoids never invert inside out. Stretch the selected ellipse past `s₁ >= 1.15 m` and rotate it to confirm `det(Σ) > 0`.",
+      body: "Before rendering or physics, every Gaussian primitive must stay valid during optimization. Factoring covariance as rotation `R` times positive scales `S` (`Σ = R S Sᵀ Rᵀ`) keeps `det(Σ) > 0` unconditionally. Click any of the 4 splats to select it, then stretch **Major Scale (s₁)** past `1.15 m` and rotate **Orientation (θ)** to verify `det(Σ)` stays positive.",
       tryPrompt:
         "Stretch **Major Scale (s₁)** to `≥ 1.15 m` (or drag the **s₁ / θ** tip handle) and rotate **Orientation (θ)**.",
       presetPatch: {
@@ -498,8 +557,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           id: "bridge-cov-to-ewa",
           kicker: "Concept Bridge",
           title: "Projecting 3D Ellipsoids Onto Ordered 2D Pixels",
-          body: "Step 1 kept each ellipsoid valid in 3D space. Next, to render an image, Elliptical Weighted Average (EWA) splatting approximates perspective projection with a linear Jacobian J, mapping Σ into a 2D screen ellipse Σ' = J W Σ Wᵀ Jᵀ. Because light stops when it hits an opaque foreground surface, 3DGS sorts splats front-to-back and tracks remaining transmittance Tᵢ = ∏(1 − α'ⱼ) across every pixel ray.",
-          callout: "Raise foreground opacity α and watch T(u) drop toward zero, hiding everything parked behind the front splat.",
+          body: "Step 1 kept each ellipsoid valid in 3D space. Next, to draw an image at 100+ FPS, Elliptical Weighted Average (EWA) splatting shifts Σ into camera coordinates via W and flattens it with perspective Jacobian J to get screen ellipse Σ' = J W Σ Wᵀ Jᵀ. Because closer splats block deeper light, GPUs sort splats front-to-back using fast radix sort and multiply remaining transmittance Tᵢ = ∏(1 − α'ⱼ) (tracked in the Inspector as wᵢ = α'ᵢ · Tᵢ and Center T_rem).",
+          callout: "Raise foreground opacity α and watch T(u) drop toward zero, dimming everything behind the front splat.",
           presetPatch: { mode: "ewa", scaleMajor: 0.75, rotationDeg: -28, opacity: 0.65, physicsCoupled: true },
           visibleLayers: ["splats", "scanline"],
           focusHandles: [],
@@ -508,9 +567,9 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           camera: { scale: 1.10, nx: 0.50, ny: 0.55 }
         }
       ],
-      body: "With valid ellipses in place, we project them into a camera view using Elliptical Weighted Average (`EWA`) splatting. As rays march through the numbered splats front to back, closer clouds absorb light and dim deeper ones. Raise the front Blue splat's opacity `α >= 0.90` and watch the dark transmittance curve `T(u)` drop on the bottom scanline.",
+      body: "With valid ellipses in place, we project them into the camera view using `EWA` splatting. As rays pass numbered splats front to back, closer clouds absorb light (`α'ᵢ`) and reduce remaining transmittance `T_rem`. Raise the front Blue splat's **Opacity (α)** past `0.90` and watch the dark `T(u)` curve drop on the bottom scanline.",
       tryPrompt:
-        "Raise **Opacity (α)** to `≥ 0.90` (or drag the **Camera** handle), watch $T_{\\text{rem}}$ drop on the scanline, and answer the Concept Check.",
+        "Raise **Opacity (α)** to `≥ 0.90` (or drag the **Camera** handle), watch `T_rem` drop on the scanline, and answer the Concept Check.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.75,
@@ -538,7 +597,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       },
       microCheck: {
         question:
-          "Why must 3DGS radix-sort Gaussians front-to-back before computing pixel color?",
+          "Why must 3DGS sort Gaussians front-to-back (using GPU radix sort) before computing pixel color?",
         options: [
           "Because covariance matrices Σ are always asymmetric.",
           "Because alpha blending is order-dependent: closer splats attenuate transmittance Tᵢ for background splats.",
@@ -570,7 +629,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           id: "bridge-render-to-ghost",
           kicker: "Concept Bridge",
           title: "Why Photorealistic Scenes Still Feel Like Weightless Holograms",
-          body: "EWA rendering makes Gaussian splats look astonishingly real from any angle. However, **photometric loss (`L1 + D-SSIM`)** compares only raw pixel brightness and local patch texture: it never enforces mass, friction, or non-penetration. So when a robot arm enters vanilla 3DGS, it feels `0 N` resistance and slices straight through cups. Simulation 2.0 attaches rigid or deformable physics proxies to splats so contact feels solid.",
+          body: "EWA rendering makes Gaussian splats look sharp from any angle. However, photometric training loss mixes pixel brightness error (L1) and local patch texture error (D-SSIM): it never enforces mass, solid interiors, or contact friction. So when a robot gripper enters vanilla 3DGS, it feels 0 N resistance and slices straight through objects. Simulation 2.0 attaches rigid or deformable physics proxies to splats so contact feels solid.",
           callout: "First test the uncoupled 'Ghost Town' pass-through, then turn on rigid proxy coupling in Step 4.",
           presetPatch: { mode: "sim2", scaleMajor: 0.7, rotationDeg: -20, opacity: 0.85, physicsCoupled: false },
           visibleLayers: ["splats", "physics"],
@@ -580,7 +639,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           camera: { scale: 1.12, nx: 0.52, ny: 0.48 }
         }
       ],
-      body: "Photorealistic rendering alone leaves a major gap when moving from viewing to physical contact. Standard 3DGS optimizes only pixel appearance, storing no mass or collision geometry and turning objects into visual ghost towns. Drag the gray `Gripper` disc into the dashed red ring to watch it clip straight through with `0 N` force.",
+      body: "Photorealistic rendering alone leaves a major gap when moving from viewing to physical contact. Standard 3DGS optimizes only `L1 + D-SSIM` pixel error, storing no mass or collision geometry and turning objects into visual ghost towns. Drag the gray **Gripper** disc into the dashed red ring to watch it clip straight through with `0 N` force.",
       tryPrompt:
         "Drag the **Gripper** handle into the dashed circle around the splat cloud and observe `0 N (Ghost)` clipping.",
       presetPatch: {
@@ -609,7 +668,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
             ? "Clipping inside cloud · F = 0 N (Ghost Town ✓)"
             : "Drag Gripper into the splat cluster",
         insight:
-          "Pure photometric loss learns appearance without signed distance, mass, or contact normal forces."
+          "Pure photometric loss learns appearance without inside/outside surface geometry, mass, or contact normal forces."
       },
       takeaway:
         "Unconstrained 3DGS scenes are visual ghost towns because photometric loss encodes no collision geometry or contact forces.",
@@ -626,7 +685,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
     {
       id: "sim2-newton",
       title: "Simulation 2.0: Velocity-Verlet + Newton Coupling",
-      body: "To close the Simulation 2.0 loop, we bind the splat cluster to a rigid collision proxy driven by a damped Velocity-Verlet solver. Pushing that green boundary generates real contact forces that advance `(R_t, t_t)` and transform every Gaussian mean and covariance together. Enable **Physics Coupling** and shove the cluster to see ellipses and scanline move as one.",
+      body: "To close the Simulation 2.0 loop, we bind the splat cluster to a rigid collision proxy driven by a damped **Velocity-Verlet** integrator (updating position and velocity from Newton contact forces). Pushing that green boundary advances `(R_t, t_t)` and shifts every Gaussian mean, covariance, and the bottom scanline live. Enable **Physics Coupling** and shove the cluster.",
       tryPrompt:
         "Toggle **Physics Coupling** to **Robot-Aligned + Newton** and push the splat cluster with the **Gripper** handle.",
       presetPatch: {
@@ -722,7 +781,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         "EWA projection multiplies object mass by zero when opacity drops below 1.0.",
         "Velocity-Verlet integration cancels all gravity forces on RGB images.",
         "Quaternions prevent solid objects from having flat faces.",
-        "Photometric loss (L1 + D-SSIM) trains only visual appearance and stores no physical mass, signed distance, or collision proxy."
+        "Photometric loss (L1 + D-SSIM) trains only visual appearance and stores no physical mass, solid surface boundary, or collision proxy."
       ],
       correctIndex: 3,
       hint: "Ask what quantities appear inside the vanilla 3DGS training loss formula.",
@@ -778,7 +837,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "dd-kerbl-3dgs",
       title: "Kerbl et al. (2023) 3DGS Math & Rasterization",
       category: "theory",
-      markdown: "Each primitive stores mean $\\boldsymbol{\\mu}$, quaternion $q \\mapsto R$, scale $\\mathbf{s}$, opacity $\\alpha$, and spherical harmonics color. Tile-based GPU rasterization sorts $(tile, depth)$ keys and blends front-to-back with early termination once $T < 10^{-4}$.",
+      markdown: "Each primitive stores mean $\\boldsymbol{\\mu}$, quaternion $q \\mapsto R$, scale $\\mathbf{s}$, opacity $\\alpha$, and spherical harmonics color (angular color coefficients for view-dependent shine). Tile-based GPU rasterization sorts $(tile, depth)$ keys via radix sort and blends front-to-back with early termination once $T < 10^{-4}$.",
       formula: "\\Sigma = R S S^\\top R^\\top, \\qquad \\Sigma' = J W \\Sigma W^\\top J^\\top",
       citations: ["kerbl2023"]
     },
@@ -786,14 +845,14 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "dd-ghost-town",
       title: "Why Static 3DGS Is a Ghost Town",
       category: "architecture",
-      markdown: "Photometric reconstruction loss $\\mathcal{L}_1 + \\text{D-SSIM}$ optimizes appearance without mass, friction, or signed-distance geometry. Without rigid/MPM proxies, simulated robot grippers experience zero contact normal force and pass straight through objects.",
+      markdown: "Photometric reconstruction loss $\\mathcal{L}_1 + \\text{D-SSIM}$ optimizes appearance without mass, friction, or signed-distance (inside/outside surface) geometry. Without rigid or continuum MPM (Material Point Method) proxies, simulated robot grippers experience zero contact normal force and pass straight through objects.",
       formula: "\\mathbf{F}_{\\text{vanilla}} = \\mathbf{0} \\quad \\text{(unconstrained radiance field)}"
     },
     {
       id: "dd-robot3dgs",
       title: "Robot-Aligned 3DGS + Newton",
       category: "systems",
-      markdown: "Robot3DGS aligns Gaussian clusters with articulated URDF kinematics and Newton/Warp contact solvers, propagating rigid transforms $(R_t, \\mathbf{t}_t)$ or deformation gradients $F_t$ to each Gaussian mean and covariance $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ for closed-loop real-to-sim-to-real policy training.",
+      markdown: "Robot3DGS aligns Gaussian clusters with articulated URDF (Unified Robot Description Format) kinematics and Newton/Warp contact solvers, propagating rigid transforms $(R_t, \\mathbf{t}_t)$ or deformation gradients $F_t$ to each Gaussian mean and covariance $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ for closed-loop real-to-sim-to-real policy training.",
       formula: "\\boldsymbol{\\mu}_t = R_t\\boldsymbol{\\mu}_0 + \\mathbf{t}_t, \\qquad \\Sigma_t = R_t\\Sigma_0 R_t^\\top",
       citations: ["robot3dgs2026"]
     }
@@ -873,7 +932,6 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
     const physicsCoupled = Boolean(params.physicsCoupled ?? true);
 
     if (mode === "sim2") {
-      // Base proxy centroid (without current offset)
       let mx = 0;
       let my = 0;
       for (const bm of sim.baseMeans) {
@@ -944,16 +1002,12 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
   },
   getHandles: (safe, state): DragHandle[] => {
     const arena = computeArenaLayout(safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
+    const inner =
+      state.sim.lastInner &&
+      Math.abs(state.sim.lastInner.fullW - arena.w) < 2 &&
+      Math.abs(state.sim.lastInner.fullH - arena.h) < 2
+        ? state.sim.lastInner
+        : approxArenaInner(arena);
     const showScanline = hasLayer(state, "scanline");
     const showPhysics = hasLayer(state, "physics");
     state.sim.lastShowScanline = showScanline;
@@ -985,16 +1039,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
   },
   onDrag: (handleId, ctx, sim) => {
     const arena = computeArenaLayout(ctx.safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
+    const inner = sim.lastInner ?? approxArenaInner(arena);
     const { toWorld } = makeWorldMapper(inner, sim.lastShowScanline);
     const wPos = toWorld(ctx.x, ctx.y);
 
@@ -1050,22 +1095,13 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
   },
   onClick: (ctx, sim) => {
     const arena = computeArenaLayout(ctx.safe);
-    const inner = {
-      x: arena.x + 12,
-      y: arena.y + 36,
-      w: Math.max(20, arena.w - 24),
-      h: Math.max(20, arena.h - 48),
-      cx: arena.x + arena.w * 0.5,
-      cy: arena.y + 36 + Math.max(20, arena.h - 48) * 0.5,
-      fullW: arena.w,
-      fullH: arena.h
-    };
+    const inner = sim.lastInner ?? approxArenaInner(arena);
     const { toWorld } = makeWorldMapper(inner, sim.lastShowScanline);
     const wPos = toWorld(ctx.x, ctx.y);
     const eff = getEffectiveGaussians(sim, ctx.params);
 
     let bestIdx = -1;
-    let bestNormDist = 1.65; // within 1.65-sigma ellipse envelope
+    let bestNormDist = 1.65;
     for (let i = 0; i < eff.length; i++) {
       const g = eff[i];
       const dx = wPos[0] - g.mean[0];
@@ -1116,19 +1152,23 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         : "det(Σ) = (s₁ s₂)² > 0 · Strictly Positive-Definite",
       PALETTE.green
     );
+    state.sim.lastInner = inner;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
 
     const { toPx, scale, mapRect } = makeWorldMapper(inner, showScanline);
     const effGaussians = getEffectiveGaussians(state.sim, state.params);
     const scanline = renderGaussianScanline1D(effGaussians, state.sim.camPos, state.sim.camYaw, 22, 32);
 
-    // 1. Arena background
     drawRoundedBox(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 8, {
       fill: "#fcfdff",
       stroke: PALETTE.line,
       lineWidth: 1
     });
 
-    // 2. Camera Frustum Rays (only when scanline layer is visible)
     const [camPx, camPy] = toPx(state.sim.camPos[0], state.sim.camPos[1]);
     if (showScanline) {
       const halfFov = Math.atan(16 / 22);
@@ -1156,7 +1196,6 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       ctx.restore();
     }
 
-    // 3. Draw Sim 2.0 Newton Collision Proxy ring
     const proxyCenter = getProxyCenter(state.sim);
     const [prx, pry] = toPx(proxyCenter[0], proxyCenter[1]);
     const prR = state.sim.proxyRadius * scale;
@@ -1179,7 +1218,6 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       ctx.restore();
     }
 
-    // 4. Draw depth-sorted Gaussians (back-to-front visually so closer overlays clearly)
     const depthRank = new Map<string, number>();
     scanline.projected.forEach((p, idx) => depthRank.set(p.id, idx + 1));
 
@@ -1189,20 +1227,18 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       const [gx, gy] = toPx(g.mean[0], g.mean[1]);
       const rx = g.scaleMajor * scale;
       const ry = g.scaleMinor * scale;
-      const angScreen = -(g.angleDeg * Math.PI) / 180; // inverted y axis in screen px
+      const angScreen = -(g.angleDeg * Math.PI) / 180;
       const isSelected = g.id === selectedId;
 
       ctx.save();
       ctx.translate(gx, gy);
       ctx.rotate(angScreen);
 
-      // 2-sigma soft outer envelope
       ctx.beginPath();
       ctx.ellipse(0, 0, rx * 1.45, ry * 1.45, 0, 0, Math.PI * 2);
       ctx.fillStyle = `${g.hex}18`;
       ctx.fill();
 
-      // 1-sigma core ellipsoid
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = `${g.hex}${Math.round(g.opacity * 75)
@@ -1213,7 +1249,6 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       ctx.lineWidth = isSelected ? 2.4 : 1.5;
       ctx.stroke();
 
-      // Local principal axes on selected Gaussian
       if (isSelected) {
         ctx.strokeStyle = `${g.hex}cc`;
         ctx.lineWidth = 1.25;
@@ -1228,17 +1263,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
 
       const rank = depthRank.get(g.id);
       if (showScanline && rank !== undefined) {
-        drawPillLabel(ctx, `#${rank} ${g.label}`, gx, gy - ry - 12, {
+        drawPillLabel(ctx, `#${rank} ${g.label}`, gx, gy - ry - 11, {
           color: g.hex,
           border: `${g.hex}55`,
           font: '700 9px ui-monospace, SFMono-Regular, Menlo, monospace',
           padX: 5,
-          padY: 2
+          padY: 2,
+          bounds: mapRect
         });
       }
     }
 
-    // Step 1 clean covariance readout badge when scanline & physics are hidden
     if (!showScanline && !showPhysics) {
       const sel = effGaussians[state.sim.selectedIndex] ?? effGaussians[0];
       const cov = buildCovariance2D(sel.scaleMajor, sel.scaleMinor, (sel.angleDeg * Math.PI) / 180);
@@ -1246,12 +1281,12 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         ctx,
         `${sel.label}: s₁=${sel.scaleMajor.toFixed(2)}m · θ=${sel.angleDeg.toFixed(0)}° · det(Σ)=${mat2Determinant(cov).toFixed(4)} > 0`,
         mapRect.x + mapRect.w * 0.5,
-        mapRect.y + 18,
-        PALETTE.green
+        mapRect.y + 16,
+        PALETTE.green,
+        { bounds: mapRect }
       );
     }
 
-    // 5. Sim 2.0 Gripper Probe & Contact Force Vector
     if (showPhysics && mode === "sim2") {
       const [px, py] = toPx(state.sim.probePos[0], state.sim.probePos[1]);
       const pR = state.sim.probeRadius * scale;
@@ -1299,23 +1334,23 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         ctx,
         statusTxt,
         mapRect.x + mapRect.w - 135,
-        mapRect.y + 18,
-        contact.inContact && !coupled ? PALETTE.red : coupled ? PALETTE.green : PALETTE.orange
+        mapRect.y + 16,
+        contact.inContact && !coupled ? PALETTE.red : coupled ? PALETTE.green : PALETTE.orange,
+        { bounds: mapRect }
       );
     }
 
-    // 6. Live Rendered 32-px Scanline Sensor Strip at bottom of inner
     if (showScanline) {
-      const stripY = mapRect.y + mapRect.h + 10;
-      const stripH = Math.max(72, inner.y + inner.h - stripY - 2);
-      drawRoundedBox(ctx, inner.x + 8, stripY, inner.w - 16, stripH, 10, {
+      const stripY = mapRect.y + mapRect.h + 8;
+      const stripH = clamp(inner.y + inner.h - stripY - 2, 52, 92);
+      drawRoundedBox(ctx, inner.x + 6, stripY, inner.w - 12, stripH, 10, {
         fill: "#ffffff",
         stroke: PALETTE.line,
         lineWidth: 1.2
       });
 
       ctx.save();
-      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
@@ -1323,16 +1358,16 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         inner.w < 460
           ? "32-PX α SCANLINE + TRANSMITTANCE T(u)"
           : "RENDERED 32-PX SCANLINE (FRONT-TO-BACK α COMPOSITE) + TRANSMITTANCE T(u)",
-        inner.x + 18,
-        stripY + 13,
-        Math.max(80, inner.w - 36)
+        inner.x + 14,
+        stripY + 12,
+        Math.max(80, inner.w - 28)
       );
 
-      const cellAreaX = inner.x + 18;
-      const cellAreaW = inner.w - 36;
+      const cellAreaX = inner.x + 14;
+      const cellAreaW = Math.max(40, inner.w - 28);
       const cellW = cellAreaW / scanline.pixels.length;
-      const cellY = stripY + 23;
-      const cellH = 22;
+      const cellY = stripY + 21;
+      const cellH = clamp(stripH - 38, 12, 22);
 
       scanline.pixels.forEach((p, idx) => {
         const cx = cellAreaX + idx * cellW;
@@ -1343,9 +1378,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         ctx.strokeRect(cx, cellY, cellW, cellH);
       });
 
-      // Transmittance curve T(u) below pixels
-      const tBaseY = stripY + stripH - 7;
-      const tHeight = Math.max(12, stripH - 54);
+      const tBaseY = stripY + stripH - 5;
+      const tHeight = Math.max(8, tBaseY - (cellY + cellH + 3));
       ctx.beginPath();
       scanline.pixels.forEach((p, idx) => {
         const tx = cellAreaX + (idx + 0.5) * cellW;
@@ -1357,12 +1391,12 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // Dashed leader from camera to scanline strip
       drawDashedLeader(ctx, camPx, camPy, cellAreaX + cellAreaW * 0.5, cellY, PALETTE.blue);
       ctx.restore();
     }
 
-    // 7. Drag handles
+    ctx.restore();
+
     const handles = lab42GaussianSplatting.getHandles!(safe, state);
     for (const h of handles) {
       const accent =
@@ -1375,7 +1409,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent,
-        labelOffsetY: h.id === "gaussianTip" ? 18 : -18
+        labelOffsetY: h.id === "gaussianTip" ? 18 : -18,
+        bounds: inner
       });
     }
   },

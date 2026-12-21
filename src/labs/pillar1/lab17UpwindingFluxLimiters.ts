@@ -17,6 +17,7 @@ import {
   drawPanelFrame,
   drawPillLabel,
   hasLayer,
+  humanizeCanvasLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
@@ -58,12 +59,50 @@ function insetSafe(safe: SafeRect, margin = 16): SafeRect {
   };
 }
 
+function schemeDisplayLabel(scheme: HyperbolicScheme): string {
+  switch (scheme) {
+    case "central":
+      return "Central";
+    case "upwind":
+      return "1st Upwind";
+    case "lax_wendroff":
+      return "Lax-Wendroff";
+    case "muscl_tvd":
+      return "MUSCL-TVD";
+  }
+}
+
+function limiterDisplayLabel(limiter: FluxLimiter): string {
+  switch (limiter) {
+    case "minmod":
+      return "Minmod";
+    case "vanleer":
+      return "van Leer";
+    case "superbee":
+      return "Superbee";
+  }
+}
+
+function computePanelInnerRect(x: number, y: number, w: number, h: number) {
+  const isCompactH = h < 148;
+  const isNarrowW = w < 460;
+  const pad = isCompactH || isNarrowW ? (isCompactH ? 8 : 10) : 12;
+  const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+  return {
+    x: x + pad,
+    y: y + headerH,
+    w: Math.max(20, w - pad * 2),
+    h: Math.max(20, h - headerH - pad)
+  };
+}
+
 function computeSwebyLayout(botX: number, botY: number, botW: number, botH: number) {
-  const stacked = botW < 460;
+  // Keep side-by-side on short mobile panels so neither Sweby nor TV history crushes vertically.
+  const stacked = botW < 260 || (botW < 420 && botH >= 136);
   if (stacked) {
-    const swebyH = Math.max(46, Math.floor((botH - 12) * 0.56));
-    const tvY = botY + swebyH + 10;
-    const tvH = Math.max(36, botH - swebyH - 10);
+    const swebyH = Math.max(44, Math.floor((botH - 10) * 0.56));
+    const tvY = botY + swebyH + 8;
+    const tvH = Math.max(34, botH - swebyH - 8);
     return {
       stacked,
       swebyX: botX,
@@ -76,17 +115,18 @@ function computeSwebyLayout(botX: number, botY: number, botW: number, botH: numb
       tvH
     };
   }
-  const leftW = botW * 0.44;
+  const gap = botW < 420 ? 10 : 16;
+  const leftW = Math.floor((botW - gap) * 0.52);
   return {
     stacked,
     swebyX: botX,
     swebyY: botY,
     swebyW: leftW,
     swebyH: botH,
-    tvX: botX + leftW + 18,
-    tvY: botY + 6,
-    tvW: Math.max(40, botW - leftW - 22),
-    tvH: Math.max(36, botH - 16)
+    tvX: botX + leftW + gap,
+    tvY: botY,
+    tvW: Math.max(40, botW - leftW - gap),
+    tvH: Math.max(36, botH)
   };
 }
 
@@ -101,7 +141,9 @@ export interface HyperbolicSim {
   uLinearInitTv: number;
   uBurgersCons: Float64Array;
   uBurgersNonCons: Float64Array;
+  uBurgersInitTv: number;
   sod: Euler1DState;
+  sodInitTv: number;
   sodInitMass: number;
   sodInitEnergy: number;
   tvHistory: number[];
@@ -121,8 +163,11 @@ function createFreshState(params: LabParams): HyperbolicSim {
   const uLinearInitTv = computeTotalVariation(uLinear);
   const uBurgersCons = initBurgersProfile(N_CELLS, 1.2, 0.2, 0.2);
   const uBurgersNonCons = initBurgersProfile(N_CELLS, 1.2, 0.2, 0.2);
+  const uBurgersInitTv = computeTotalVariation(uBurgersCons);
   const sod = initSodTube(N_CELLS, 1.4);
+  const sodInitTv = computeTotalVariation(sod.rho);
   const sodInt = computeEulerIntegrals(sod, DX);
+  const initTv = pde === "linear" ? uLinearInitTv : pde === "burgers" ? uBurgersInitTv : sodInitTv;
 
   const sim: HyperbolicSim = {
     pde,
@@ -135,10 +180,12 @@ function createFreshState(params: LabParams): HyperbolicSim {
     uLinearInitTv,
     uBurgersCons,
     uBurgersNonCons,
+    uBurgersInitTv,
     sod,
+    sodInitTv,
     sodInitMass: sodInt.totalMass,
     sodInitEnergy: sodInt.totalEnergy,
-    tvHistory: [uLinearInitTv],
+    tvHistory: [initTv],
     probeX: 0.45,
     swebyR: 1.4,
     showSweby: true,
@@ -426,12 +473,12 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-advection",
+      id: "intro-1-dilemma",
       kicker: "Shock-Capturing Numerics",
-      title: "The Sharp-Front Dilemma: Ripples vs Smearing",
-      body: "A real shock or smoke front (dashed black curve) moves sharply right at speed `a` with no fake ripples (**1D transport equation `u_t + a u_x = 0`**). On 120 cells, two **purely numerical artifacts** appear: symmetric Central differencing lets ripple speeds mismatch into red **Gibbs dispersion** wiggles (risking negative pressure in CFD!), while 1st-order Upwind smears crisp edges into ramps. Nonlinear **MUSCL-TVD** blends both to lock sharply onto truth.",
-      callout: "Compare solid numerical waves against the dashed exact shape: crisp corners with zero overshoots.",
-      presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
+      title: "The Moving-Front Dilemma: Ringing vs. Blurry Soup",
+      body: "Simulating a sharp moving edge (a supersonic shock wave or a crisp smoke front) on a grid of finite cells faces an immediate trap: recipes that stay sharp near jumps tend to ring with fake ripples, while recipes that stay smooth smear corners into mush. On screen right now, 120 finite-volume cells carry **two test shapes** rightward at constant speed `a` (dashed exact curve): a **square step** (`x ∈ [0.12, 0.34]`) that stress-tests sharp jumps, and a **smooth Gaussian bump** (`x = 0.65`) that checks whether smooth peaks stay tall.",
+      callout: "Watch how well 1st Upwind carries the two shapes: zero ripples, yet notice how the square corners and Gaussian peak gently round off.",
+      presetPatch: { pde: "linear", scheme: "upwind", limiter: "vanleer", cfl: 0.65 },
       visibleLayers: ["wave"],
       focusHandles: [],
       hudIndices: [0, 2],
@@ -439,11 +486,11 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       camera: { scale: 1.12, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-2-cfl",
-      kicker: "Step-Size Limit",
-      title: "Upwinding and the Courant (CFL) Speed Limit",
-      body: "Why does Central fail while Upwind works? Because waves travel from left to right (a > 0), a cell must listen to its upstream (upwind) neighbor rather than cells downstream that have not felt the wave yet. Furthermore, in one explicit time step Δt, the wave travels distance a Δt. The dimensionless Courant number CFL = a Δt / Δx measures how many cells it crosses per step. Keeping CFL ≤ 1 guarantees the true wave stays inside the numerical stencil.",
-      callout: "Pushing CFL > 1 makes the wave leapfrog over adjacent grid cells, triggering immediate blowup.",
+      id: "intro-2-central-gibbs",
+      kicker: "Dispersion & Stability",
+      title: "Why Symmetric Central Differencing Rings Wildly",
+      body: "Why not use a symmetric centered stencil (or centered-in-time **Lax-Wendroff**) to keep corners sharp? Look at the red curve on screen right now: symmetric Central differencing listens equally to downstream cells the wave has not reached yet, scrambling ripple speeds into violent **Gibbs dispersion** oscillations! In real compressible CFD, undershoots below zero pressure crash the solver immediately because sound speed `c = √(γ p / ρ)` turns imaginary.",
+      callout: "Red Gibbs wiggles are purely numerical artifacts, never real physics. Only upstream-biased stencils respect wave direction.",
       presetPatch: { pde: "linear", scheme: "central", limiter: "vanleer", cfl: 0.65 },
       visibleLayers: ["wave"],
       focusHandles: [],
@@ -452,11 +499,37 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       camera: { scale: 1.06, nx: 0.50, ny: 0.48 }
     },
     {
-      id: "intro-3-sweby",
+      id: "intro-3-cfl",
+      kicker: "Step-Size Limit",
+      title: "Upwinding and the Courant (CFL) Speed Limit",
+      body: "Since the wave moves left to right (`a > 0`), **1st-order Upwind** sets the flux at face `i+1/2` (between cell `i` and `i+1`) strictly from the upstream cell `i`, treating each cell as a flat **1st-order** constant bar. In one explicit time step `Δt`, the true wave advances distance `a Δt`. The dimensionless Courant number `CFL = a Δt / Δx` measures how many cells it crosses per step; keeping `CFL ≤ 1` guarantees the true wave stays inside the one-cell stencil.",
+      callout: "Pushing CFL > 1 lets the real wave leapfrog past adjacent cells in a single update, triggering instant instability.",
+      presetPatch: { pde: "linear", scheme: "upwind", limiter: "minmod", cfl: 0.65 },
+      visibleLayers: ["wave"],
+      focusHandles: [],
+      hudIndices: [0, 2],
+      autoPlay: true,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-4-tvd-godunov",
       kicker: "TVD Theory",
-      title: "Total Variation and Sweby's Flux-Limiter Zone",
-      body: "How do solvers prove they never invent fake wiggles? Total Variation TV(u) = Σ |u_{i+1} − u_i| adds up all vertical jumps across the wave. A Total Variation Diminishing (TVD) scheme guarantees TV(u^{n+1}) ≤ TV(u^n) so no new peaks or dips ever appear. Using the ratio r of consecutive cell slopes, flux limiters φ(r) (minmod, van Leer, Superbee) stay inside Sweby's green safe zone: sharp 2nd-order slopes on smooth hills, flat 1st-order slopes at corners.",
-      callout: "Flat green TV(u) means zero ringing; a climbing red TV line warns that oscillations have started.",
+      title: "Total Variation & Godunov's Linear Barrier",
+      body: "How do solvers prove they never invent fake peaks? **Total Variation** `TV(u) = Σ |u_{i+1} − u_i|` sums every vertical step across the wave, plotted live on the bottom-right **TV(u) History** sparkline (flat green = zero new ripples; climbing red = fake oscillations). To beat 1st-order smearing, **MUSCL** (Monotonic Upstream-Centered Schemes for Conservation Laws) tilts each cell into a **2nd-order** linear ramp, yet **Godunov's theorem** proves NO fixed *linear* scheme above 1st order can avoid ringing near jumps.",
+      callout: "Godunov's theorem forces shock-capturing solvers to become nonlinear, adapting slopes locally to keep TV(u) non-increasing.",
+      presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "minmod", cfl: 0.7 },
+      visibleLayers: ["wave", "sweby"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-5-sweby",
+      kicker: "Nonlinear Limiters",
+      title: "Slope Ratio r & Sweby's Flux-Limiter Zone",
+      body: "To dodge Godunov's barrier, **MUSCL-TVD** inspects the **slope ratio** `r = (u_i − u_{i−1}) / (u_{i+1} − u_i)` (`r ≈ 1` on smooth hills, `r ≤ 0` at sharp **extrema** like peaks or valleys) and scales cell slopes by a nonlinear **flux limiter `φ(r)`**. Inside Sweby's green safe polygon on the bottom left (`0 ≤ φ(r) ≤ min(2r, 2)`), cautious **Minmod** hugs the bottom bound, balanced **van Leer** rides the middle, and compressive **Superbee** hugs the top bound to sharpen steps.",
+      callout: "At any extremum (r ≤ 0), φ(r) drops to 0 (safe 1st Upwind), while smooth slopes keep 2nd-order accuracy.",
       presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
       visibleLayers: ["wave", "sweby"],
       focusHandles: [],
@@ -465,11 +538,11 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-sod",
+      id: "intro-6-sod",
       kicker: "Riemann Problem",
-      title: "Burgers Shocks and the 3-Wave Sod Shock Tube",
-      body: "Real gas compresses nonlinearly: fast crests overtake slow air to form true shocks. Bursting a diaphragm in the **Sod shock tube** launches **three real physical waves**: a left **rarefaction fan** (smooth expansion cooling high-pressure gas), a middle **contact discontinuity** (sliding boundary where density `ρ` jumps at equal pressure and speed!), and a sharp right **shock front** (density, pressure, and speed all jump). Conservative flux telescoping captures exact wave speeds.",
-      callout: "Solid curves (density ρ blue, pressure p orange, speed u purple) match the dashed exact Riemann solution.",
+      title: "Burgers Shocks & the 3-Wave Sod Shock Tube",
+      body: "Real gas moves nonlinearly: in **inviscid Burgers** flow (`f(u) = ½u²`), tall fast crests overtake slow gas ahead to form true shocks. In the full **1D Euler Sod Riemann problem**, popping a thin **diaphragm** at `x = 0.5` inside air (heat-capacity ratio `γ = 1.4`) spawns three real waves: a left **rarefaction fan**, a middle **contact discontinuity** (density `ρ` jumps while pressure `p` and speed `u` stay flat), and a sharp right **shock**. Conservative flux telescoping holds Mass and Energy Drift near `10⁻¹⁴`.",
+      callout: "Solid curves (density ρ blue, pressure p orange, speed u purple) lock onto the dashed exact Riemann solution.",
       presetPatch: { pde: "sod", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.6 },
       visibleLayers: ["wave", "sweby"],
       focusHandles: [],
@@ -564,9 +637,9 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       id: "upwinding-cfl",
       title: "Why Central Differencing Fails & Upwinding",
       body:
-        "Starting with 1D linear advection u_t + a u_x = 0 (wave moves left to right at speed a > 0), symmetric Central differencing listens to downstream cells the wave has not even reached yet, launching wild red Gibbs ripples. Switching to 1st Upwind samples only upstream cells (F_{i+1/2} = a u_i), keeping Total Variation TV(u) flat whenever Courant number CFL = a Δt / Δx ≤ 1. Switch to 1st Upwind now and verify stability.",
+        "Starting with 1D linear advection `u_t + a u_x = 0` (`a > 0`), symmetric Central differencing listens downstream where the wave has not arrived yet, launching wild red Gibbs ripples. Switching to **1st Upwind** sets each cell interface flux `F_{i+1/2} = a u_i` strictly from the upstream cell `i`, keeping Total Variation `TV(u)` flat whenever `CFL = a Δt / Δx ≤ 1`. Switch to **1st Upwind** first to stabilize the wave.",
       tryPrompt:
-        "Switch **Discretization Scheme** from `Central` to **1st Upwind** to stop dispersion blowup, then test `CFL > 1.0`.",
+        "Switch **Discretization Scheme** from `Central` to **1st Upwind** (`CFL ≤ 1.0`) to complete the goal; afterwards nudge `CFL > 1.0` briefly to watch blowup.",
       presetPatch: { pde: "linear", scheme: "central", limiter: "vanleer", cfl: 0.65 },
       visibleControls: ["scheme", "cfl"],
       visibleLayers: ["wave"],
@@ -577,7 +650,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       camera: { scale: 1.10, nx: 0.50, ny: 0.48 },
       goal: {
         prompt:
-          "Switch Discretization Scheme to **1st Upwind** with `CFL ≤ 1.0` to halt central dispersion blowup.",
+          "Switch Discretization Scheme to **1st Upwind** with `CFL ≤ 1.0` to halt central dispersion blowup (then optionally test `CFL > 1.0`).",
         check: (sim, params) =>
           params.scheme === "upwind" &&
           Number(params.cfl ?? 0.65) <= 1.0 &&
@@ -603,8 +676,23 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
     {
       id: "burgers-rankine-hugoniot",
       title: "Conservative Fluxes & Rankine-Hugoniot Speed",
+      bridgePages: [
+        {
+          id: "bridge-linear-to-burgers",
+          kicker: "Concept Bridge",
+          title: "From Constant Speed a to Nonlinear Burgers Shocks",
+          body: "Step 1 advected every crest and trough at one fixed speed `a`. Now switch to **inviscid Burgers** (`u_t + (½u²)_x = 0`), where wave speed equals height `u` itself: tall fast crests catch slow low gas ahead and steepen into a true shock. Note the new color key on screen: **red** now marks a **non-conservative** finite difference (`u·u_x`) propagating at the **wrong shock speed**, rather than Gibbs blowup.",
+          callout: "Dashed black marks the exact Rankine-Hugoniot shock front moving at speed s = (u_L + u_R)/2 = 0.70.",
+          presetPatch: { pde: "burgers", scheme: "upwind", limiter: "vanleer", cfl: 0.65 },
+          visibleLayers: ["wave"],
+          focusHandles: [],
+          hudIndices: [0, 1, 3],
+          autoPlay: true,
+          camera: { scale: 1.10, nx: 0.52, ny: 0.48 }
+        }
+      ],
       body:
-        "Step 1 used constant wave speed a. Nonlinear Burgers flow sets wave speed equal to height u itself, so fast high crests overtake slow low gas ahead and steepen into a shock. Across that jump, non-conservative differencing (u·u_x, red curve) breaks face-flux cancellation and lags behind the true Rankine-Hugoniot shock speed s = (u_L + u_R)/2 = 0.70 (dashed line). Watch the blue conservative FVM curve stay locked on truth, then answer the check.",
+        "Across a Burgers shock separating left state `u_L = 1.2` from right state `u_R = 0.2`, smooth derivative rules break down. Non-conservative differencing (`u·u_x`, red curve) fails to telescope shared face fluxes `f(u) = ½u²` and lags behind the true Rankine-Hugoniot shock speed `s = (u_L + u_R)/2 = 0.70` (vertical dashed line). Watch the blue conservative FVM curve stay locked on truth, then answer the check.",
       tryPrompt:
         "Watch the blue **Conservative** shock track the dashed **Exact RH** line while red **Non-Cons** lags behind, then answer the check.",
       presetPatch: { pde: "burgers", scheme: "upwind", limiter: "vanleer", cfl: 0.65 },
@@ -650,8 +738,8 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
           id: "bridge-upwind-to-tvd",
           kicker: "Concept Bridge",
           title: "Dodging Godunov's Barrier With Nonlinear Flux Limiters",
-          body: "Step 1 showed 1st Upwind smears square edges into wide ramps, yet Lax-Wendroff adds wiggles near jumps. Godunov's theorem proves NO linear scheme above 1st order can remain wiggle-free (monotone). MUSCL-TVD dodges that rule nonlinearly using the slope ratio `r = (u_i − u_{i−1}) / (u_{i+1} − u_i)` (`r ≈ 1` on a smooth ramp; `r ≤ 0` at a sharp peak or reversal). A flux limiter `φ(r)` stays inside Sweby's green polygon: dropping to `φ = 0` (safe 1st Upwind) at corners while keeping crisp 2nd-order slopes on smooth waves.",
-          callout: "Minmod hugs the cautious bottom edge; van Leer sits smoothly in the middle; Superbee hugs the crisp top edge.",
+          body: "Returning to linear advection of the square step and smooth bump, Step 1 showed 1st Upwind smears corners into ramps, yet centered 2nd-order **Lax-Wendroff** rings near jumps. Godunov's theorem proves NO fixed linear scheme above 1st order stays oscillation-free. **MUSCL-TVD** dodges that rule nonlinearly using slope ratio `r = (u_i − u_{i−1}) / (u_{i+1} − u_i)` (`r ≈ 1` on smooth ramps; `r ≤ 0` at sharp extrema). A flux limiter `φ(r)` stays inside Sweby's green polygon: `φ = 0` at corners and 2nd-order on smooth hills.",
+          callout: "Minmod hugs the cautious bottom edge; van Leer sits smoothly in the middle; compressive Superbee hugs the crisp top edge.",
           presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.7 },
           visibleLayers: ["wave", "sweby"],
           focusHandles: [],
@@ -661,7 +749,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         }
       ],
       body:
-        "Switch TVD Flux Limiter from cautious Minmod to sharper van Leer or Superbee and watch the square step crisp up without raising Total Variation TV(u) above its initial value. Drag the Slope r cursor across Sweby's green zone on the bottom left to see φ(r) adapt nonlinearly.",
+        "Switch **TVD Flux Limiter** from cautious `Minmod` to balanced `van Leer` or **compressive** `Superbee` (which steepens steps aggressively up to the top TVD bound) and watch the square step crisp up without raising `TV(u)` above its initial value. Drag the **Slope r** cursor on the bottom-left Sweby diagram to move the live dot along `φ(r)`.",
       tryPrompt:
         "Switch **TVD Flux Limiter** from `Minmod` to **van Leer** or **Superbee**, and drag the **Slope r** cursor across Sweby's green zone.",
       presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "minmod", cfl: 0.7 },
@@ -700,8 +788,23 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
     {
       id: "sod-euler-waves",
       title: "1D Euler Sod Shock Tube (3-Wave Riemann Fan)",
+      bridgePages: [
+        {
+          id: "bridge-tvd-to-sod",
+          kicker: "Concept Bridge",
+          title: "From Scalar Advection to Coupled Euler Gas Waves",
+          body: "Step 3 armed our 120-cell FVM solver with MUSCL-TVD slope limiters on a single scalar `u`. Now couple **three conservation laws** for compressible air (`γ = 1.4`): mass `ρ`, momentum `ρu`, and total energy `E`, solving face jumps with a **Rusanov** Riemann flux (average of left/right fluxes minus wave-speed dissipation `½ s_max (U_R − U_L)`). Popping a **diaphragm** at `x = 0.5` launches a 3-wave fan while holding `Mass Drift` and `Energy Drift` near `10⁻¹⁴`.",
+          callout: "Track all three waves: smooth left rarefaction, middle contact jump in ρ (flat p and u), and sharp right shock.",
+          presetPatch: { pde: "sod", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.6 },
+          visibleLayers: ["wave", "sweby"],
+          focusHandles: [],
+          hudIndices: [0, 2, 3],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 3 armed our 120-cell FVM solver with MUSCL-TVD limiters. Now apply it to full 1D compressible Euler gas dynamics (density ρ blue, pressure p orange, speed u purple; heat-capacity ratio γ = 1.4). Bursting a pressure diaphragm launches a 3-wave Riemann fan: a smooth left rarefaction, a middle contact discontinuity (density drops sharply at constant pressure!), and a sharp right shock. Drag the Wave Probe past x ≥ 0.68 to sample the shock against exact dashed theory.",
+        "In the **1D Euler Sod shock tube** (`ρ` blue, `p` orange, `u` purple; `γ = 1.4`), the popped diaphragm splits into three distinct waves: a smooth left rarefaction fan, a middle contact discontinuity where density drops sharply while pressure and speed remain flat, and a right-moving shock where all three jump. Drag **Wave Probe** past `x ≥ 0.68` to sample the shock against exact dashed theory.",
       tryPrompt:
         "Drag the **Wave Probe** into the right-moving shock region (`x ≥ 0.68`) or sweep `CFL` to inspect exact Riemann density, pressure, and velocity parity.",
       presetPatch: { pde: "sod", scheme: "muscl_tvd", limiter: "vanleer", cfl: 0.6 },
@@ -968,39 +1071,40 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
     ];
   },
   getHandles: (safe, state) => {
-    const outer = insetSafe(safe, 16);
+    const outer = insetSafe(safe, safe.w < 460 ? 10 : 16);
     const showSweby = hasLayer(state, "sweby");
     state.sim.showSweby = showSweby;
-    const topH = showSweby ? Math.floor((outer.h - 12) * 0.65) : outer.h;
-    const botY = outer.y + topH + 12;
-    const botH = outer.h - topH - 12;
+    const topH = showSweby ? Math.floor((outer.h - 10) * 0.62) : outer.h;
+    const botY = outer.y + topH + 10;
+    const botH = outer.h - topH - 10;
 
-    const topInnerX = outer.x + 12;
-    const topInnerY = outer.y + 36;
-    const topInnerW = Math.max(60, outer.w - 24);
-    const topInnerH = Math.max(60, topH - 48);
-
-    const botInnerX = outer.x + 12;
-    const botInnerY = botY + 36;
-    const botInnerW = Math.max(60, outer.w - 24);
-    const botInnerH = Math.max(60, botH - 48);
+    const topInner = computePanelInnerRect(outer.x, outer.y, outer.w, topH);
+    const botInner = computePanelInnerRect(outer.x, botY, outer.w, botH);
 
     const handles: DragHandle[] = [
       {
         id: "waveProbe",
-        x: topInnerX + state.sim.probeX * topInnerW,
-        y: topInnerY + topInnerH * 0.28,
+        x: topInner.x + state.sim.probeX * topInner.w,
+        y: topInner.y + Math.max(38, topInner.h * 0.62),
         radius: 8,
         label: "Wave Probe"
       }
     ];
     if (showSweby) {
-      const sl = computeSwebyLayout(botInnerX, botInnerY, botInnerW, botInnerH);
-      const sx = sl.swebyX + 8 + (state.sim.swebyR / 3.0) * Math.max(20, sl.swebyW - 16);
+      const sl = computeSwebyLayout(botInner.x, botInner.y, botInner.w, botInner.h);
+      const sPadL = 22;
+      const sPadR = 8;
+      const sPadT = 8;
+      const sPadB = 14;
+      const sPlotW = Math.max(20, sl.swebyW - sPadL - sPadR);
+      const sPlotH = Math.max(16, sl.swebyH - sPadT - sPadB);
+      const phi = evaluateFluxLimiter(state.sim.swebyR, state.sim.limiter);
+      const sx = sl.swebyX + sPadL + (clamp(state.sim.swebyR, 0, 3.0) / 3.0) * sPlotW;
+      const sy = sl.swebyY + sPadT + sPlotH - (clamp(phi, 0, 2.2) / 2.2) * sPlotH;
       handles.push({
         id: "swebyCursor",
         x: sx,
-        y: sl.swebyY + sl.swebyH * 0.55,
+        y: sy,
         radius: 8,
         label: "Slope r"
       });
@@ -1008,38 +1112,41 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
     return handles.filter((h) => isHandleFocused(state, h.id));
   },
   onDrag: (handleId, ctx, sim) => {
-    const outer = insetSafe(ctx.safe, 16);
-    const topInnerX = outer.x + 12;
-    const topInnerW = Math.max(60, outer.w - 24);
+    const outer = insetSafe(ctx.safe, ctx.safe.w < 460 ? 10 : 16);
+    const topH = sim.showSweby ? Math.floor((outer.h - 10) * 0.62) : outer.h;
+    const topInner = computePanelInnerRect(outer.x, outer.y, outer.w, topH);
 
     if (handleId === "waveProbe") {
-      sim.probeX = clamp((ctx.x - topInnerX) / topInnerW, 0.04, 0.96);
+      sim.probeX = clamp((ctx.x - topInner.x) / topInner.w, 0.04, 0.96);
       return;
     }
     if (handleId === "swebyCursor") {
-      const topH = sim.showSweby ? Math.floor((outer.h - 12) * 0.65) : outer.h;
-      const botY = outer.y + topH + 12;
-      const botH = outer.h - topH - 12;
-      const sl = computeSwebyLayout(outer.x + 12, botY + 36, Math.max(60, outer.w - 24), Math.max(60, botH - 48));
-      sim.swebyR = clamp(((ctx.x - (sl.swebyX + 8)) / Math.max(20, sl.swebyW - 16)) * 3.0, 0, 3.0);
+      const botY = outer.y + topH + 10;
+      const botH = outer.h - topH - 10;
+      const botInner = computePanelInnerRect(outer.x, botY, outer.w, botH);
+      const sl = computeSwebyLayout(botInner.x, botInner.y, botInner.w, botInner.h);
+      const sPadL = 22;
+      const sPadR = 8;
+      const sPlotW = Math.max(20, sl.swebyW - sPadL - sPadR);
+      sim.swebyR = clamp(((ctx.x - (sl.swebyX + sPadL)) / sPlotW) * 3.0, 0, 3.0);
     }
   },
   draw: (ctx, safe, state) => {
     syncSimParams(state.sim, state.params);
-    const outer = insetSafe(safe, 16);
+    const outer = insetSafe(safe, safe.w < 460 ? 10 : 16);
     const sim = state.sim;
     const showSweby = hasLayer(state, "sweby");
     sim.showSweby = showSweby;
-    const topH = showSweby ? Math.floor((outer.h - 12) * 0.65) : outer.h;
-    const botY = outer.y + topH + 12;
-    const botH = outer.h - topH - 12;
+    const topH = showSweby ? Math.floor((outer.h - 10) * 0.62) : outer.h;
+    const botY = outer.y + topH + 10;
+    const botH = outer.h - topH - 10;
     const handles = lab17UpwindingFluxLimiters.getHandles!(safe, state);
 
     const pdeLabel =
       sim.pde === "linear"
         ? "Linear Advection u_t + a u_x = 0"
         : sim.pde === "burgers"
-        ? "Inviscid Burgers: Conservative vs Non-Conservative"
+        ? "Inviscid Burgers: Conservative vs Non-Cons"
         : "1D Euler Sod Shock Tube (ρ, u, p; γ = 1.4)";
 
     const topInner = drawPanelFrame(
@@ -1049,7 +1156,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       outer.w,
       topH,
       `120-Cell 1D FVM: ${pdeLabel}`,
-      `t=${sim.simTime.toFixed(3)} · CFL=${sim.cfl.toFixed(2)} · ${sim.scheme}`,
+      `t=${sim.simTime.toFixed(3)} · CFL=${sim.cfl.toFixed(2)} · ${schemeDisplayLabel(sim.scheme)}`,
       sim.cfl > 1 ? PALETTE.red : PALETTE.blue
     );
 
@@ -1058,12 +1165,13 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
     ctx.rect(topInner.x, topInner.y, topInner.w, topInner.h);
     ctx.clip();
 
-    const padX = 16;
-    const padY = 20;
+    const padX = topInner.w < 360 ? 10 : 16;
+    const padTop = 26;
+    const padBot = 10;
     const plotX = topInner.x + padX;
     const plotW = Math.max(40, topInner.w - padX * 2);
-    const plotY = topInner.y + padY;
-    const plotH = Math.max(40, topInner.h - padY * 2);
+    const plotY = topInner.y + padTop;
+    const plotH = Math.max(36, topInner.h - padTop - padBot);
 
     const xPx = (xNorm: number) => plotX + xNorm * plotW;
     const yPx = (val: number, lo: number, hi: number) =>
@@ -1114,10 +1222,11 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
           ? "CFL > 1 Instability!"
           : sim.scheme === "central"
           ? "Central Blowup (No Upwind)"
-          : `Dashed: Exact · Solid: ${sim.scheme}`,
-        topInner.x + 115,
-        topInner.y + 14,
-        sim.cfl > 1 || sim.scheme === "central" ? PALETTE.red : PALETTE.blue
+          : `Dashed: Exact · Solid: ${schemeDisplayLabel(sim.scheme)}`,
+        topInner.cx,
+        topInner.y + 11,
+        sim.cfl > 1 || sim.scheme === "central" ? PALETTE.red : PALETTE.blue,
+        { bounds: { x: topInner.x, y: topInner.y, w: topInner.w, h: topInner.h } }
       );
     } else if (sim.pde === "burgers") {
       const xExact = clamp(0.2 + 0.7 * sim.simTime, 0, 1);
@@ -1160,8 +1269,12 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         ctx,
         `Blue: Conservative (RH s=0.70) · Red: Non-Cons (lags)`,
         topInner.cx,
-        topInner.y + 14,
-        { color: PALETTE.ink, border: PALETTE.line }
+        topInner.y + 11,
+        {
+          color: PALETTE.ink,
+          border: PALETTE.line,
+          bounds: { x: topInner.x, y: topInner.y, w: topInner.w, h: topInner.h }
+        }
       );
     } else {
       // 1D Euler Sod Shock Tube: draw exact + numerical rho, p, u
@@ -1227,8 +1340,12 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         ctx,
         "Blue: ρ · Orange: p · Purple: u · Dashed: Exact Riemann",
         topInner.cx,
-        topInner.y + 14,
-        { color: PALETTE.ink, border: PALETTE.line }
+        topInner.y + 11,
+        {
+          color: PALETTE.ink,
+          border: PALETTE.line,
+          bounds: { x: topInner.x, y: topInner.y, w: topInner.w, h: topInner.h }
+        }
       );
     }
 
@@ -1248,7 +1365,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         outer.w,
         botH,
         "Sweby TVD Region φ(r) & Live Total Variation TV(u)",
-        `Limiter: ${sim.limiter} · TV=${(sim.tvHistory[sim.tvHistory.length - 1] ?? 0).toFixed(2)}`,
+        `Limiter: ${limiterDisplayLabel(sim.limiter)} · TV=${(sim.tvHistory[sim.tvHistory.length - 1] ?? 0).toFixed(2)}`,
         PALETTE.purple
       );
 
@@ -1258,8 +1375,37 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       ctx.clip();
 
       const sl = computeSwebyLayout(botInner.x, botInner.y, botInner.w, botInner.h);
-      const sx = (r: number) => sl.swebyX + 8 + (r / 3.0) * Math.max(20, sl.swebyW - 16);
-      const sy = (phi: number) => sl.swebyY + sl.swebyH - 10 - (phi / 2.2) * Math.max(20, sl.swebyH - 22);
+      const sPadL = 22;
+      const sPadR = 8;
+      const sPadT = 8;
+      const sPadB = 14;
+      const sPlotW = Math.max(20, sl.swebyW - sPadL - sPadR);
+      const sPlotH = Math.max(16, sl.swebyH - sPadT - sPadB);
+      const sx = (r: number) => sl.swebyX + sPadL + (clamp(r, 0, 3.0) / 3.0) * sPlotW;
+      const sy = (phi: number) => sl.swebyY + sPadT + sPlotH - (clamp(phi, 0, 2.2) / 2.2) * sPlotH;
+
+      // Sweby axes
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx(0), sy(2.2));
+      ctx.lineTo(sx(0), sy(0));
+      ctx.lineTo(sx(3), sy(0));
+      ctx.stroke();
+
+      // Axis ticks (r=0..3 and phi=0..2)
+      ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const rVal of [0, 1, 2, 3]) {
+        ctx.fillText(rVal === 0 ? "r=0" : String(rVal), sx(rVal), sy(0) + 2);
+      }
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const pVal of [0, 1, 2]) {
+        ctx.fillText(String(pVal), sx(0) - 4, sy(pVal));
+      }
 
       ctx.fillStyle = "rgba(27, 175, 122, 0.14)";
       ctx.beginPath();
@@ -1289,44 +1435,75 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Right (or stacked bottom): TV(u) Sparkline
-      const maxTv = Math.max(2.5, ...sim.tvHistory);
+      // Live dot + dashed projection on canvas φ(r) curve
+      const livePhi = evaluateFluxLimiter(sim.swebyR, sim.limiter);
+      drawDashedLeader(ctx, sx(sim.swebyR), sy(0), sx(sim.swebyR), sy(livePhi), PALETTE.purple);
+      ctx.beginPath();
+      ctx.arc(sx(sim.swebyR), sy(livePhi), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.white;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Right (or stacked bottom): TV History Sparkline
+      const tvBaseline =
+        sim.pde === "linear"
+          ? sim.uLinearInitTv
+          : sim.pde === "burgers"
+          ? sim.uBurgersInitTv
+          : sim.sodInitTv;
+      const maxTv = Math.max(tvBaseline * 1.3, 1.5, ...sim.tvHistory);
+      const tvTitle = sim.pde === "sod" ? "TV(ρ) History" : "TV(u) History";
+      const tvHeaderOffset = 20;
+      const tvBoxY = sl.tvY + tvHeaderOffset;
+      const tvBoxH = Math.max(18, sl.tvH - tvHeaderOffset - 2);
+
+      drawPillLabel(ctx, humanizeCanvasLabel(tvTitle), sl.tvX + sl.tvW * 0.5, sl.tvY + 9, {
+        color: PALETTE.sub,
+        border: PALETTE.line,
+        font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+        padX: 6,
+        padY: 2,
+        bounds: { x: sl.tvX, y: sl.tvY, w: sl.tvW, h: sl.tvH }
+      });
+
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      ctx.strokeRect(sl.tvX, sl.tvY, sl.tvW, sl.tvH);
+      ctx.strokeRect(sl.tvX, tvBoxY, sl.tvW, tvBoxH);
 
       ctx.beginPath();
       sim.tvHistory.forEach((tv, idx) => {
         const px = sl.tvX + 6 + (idx / Math.max(1, sim.tvHistory.length - 1)) * Math.max(10, sl.tvW - 12);
         const py =
-          sl.tvY +
-          sl.tvH -
-          8 -
-          (clamp(tv, 0, maxTv) / maxTv) * Math.max(12, sl.tvH - 18);
+          tvBoxY +
+          tvBoxH -
+          4 -
+          (clamp(tv, 0, maxTv) / maxTv) * Math.max(8, tvBoxH - 8);
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.strokeStyle =
-        (sim.tvHistory[sim.tvHistory.length - 1] ?? 0) > sim.uLinearInitTv + 0.1
+        (sim.tvHistory[sim.tvHistory.length - 1] ?? 0) > tvBaseline + 0.1
           ? PALETTE.red
           : PALETTE.green;
       ctx.lineWidth = 2.2;
       ctx.stroke();
-
-      drawPillLabel(ctx, "TV(u) History", sl.tvX + sl.tvW * 0.5, sl.tvY + 12, {
-        color: PALETTE.sub,
-        border: PALETTE.line,
-        bounds: { x: sl.tvX + 2, w: Math.max(60, sl.tvW - 4) }
-      });
       ctx.restore();
     }
 
     for (const h of handles) {
+      const hBounds =
+        h.id === "waveProbe"
+          ? { x: outer.x, y: outer.y, w: outer.w, h: topH }
+          : { x: outer.x, y: botY, w: outer.w, h: botH };
+      const topSafeY = h.id === "waveProbe" ? topInner.y + 24 : hBounds.y + 30;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: PALETTE.purple,
-        labelOffsetY: h.y < (h.id === "waveProbe" ? topInner.y : botY + 36) + 32 ? 22 : -22
+        bounds: hBounds,
+        labelOffsetY: h.y - 26 < topSafeY ? 20 : -20
       });
     }
   },

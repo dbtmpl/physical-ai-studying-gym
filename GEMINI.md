@@ -57,9 +57,10 @@ Frame **What** is on screen and **Why** the puzzle is physically or practically 
 
 ### 5. Build One Focal Idea Per Slide With Fluent Narrative Continuity
 Treat each lab as one cohesive textbook chapter rather than disconnected flashcards:
-- **4 to 5 `introPages`:** Each consecutive intro page must change the visual state (`presetPatch`, `visibleLayers`, `canvasStage`, or `camera`) and introduce **one** focal building block.
-- **Step-to-step handoffs:** Open Steps 2..N by linking what the learner just observed in the previous step to the next puzzle (for example, `"In Step 1, you caught an unprojected source where Out − In jumped positive; now compare that numerical leak with a real spinning vortex..."`).
-- **Concept Bridges (`step.bridgePages`):** Insert a visual Concept Bridge slide whenever switching representations, grid layouts, discretizations, or problem regimes (such as moving from a smooth sheet to collocated vs. staggered MAC grids, or from forward physics to conformal uncertainty bounds).
+- **4 to 7 `introPages`:** Each consecutive intro page must change the visual state (`presetPatch`, `visibleLayers`, `canvasStage`, or `camera`) and introduce **one** focal building block. Never dump diagnostic charts in `introPages` before introducing the solver they diagnose, and never show two or three unrelated panels on Slide 1.
+- **Purpose and baseline first:** Slide 1 states *what real physical, engineering, or ML problem we are solving*, *what breaks naively*, and *what is drawn right now*. Every error metric or spectrum must say *error against what*.
+- **Step-to-step handoffs and hypothesis goals:** Open Steps 2..N by linking what the learner just observed in the previous step to the next puzzle. In `step.body` explain how plotted curves relate; in `goal.prompt` state what insight the drag/slider tests; in `whyExplanation` first name *what problem or equation was just solved* before explaining *why* the shift occurred.
+- **Concept Bridges (`step.bridgePages`):** Insert 1 to 2 visual Concept Bridge slides whenever switching representations, grid layouts, discretizations, diagnostic plots, or problem regimes (such as moving from an exact 1D Green's tent to iterative grid residual/FFT diagnostics, or from Euler gimbals to unit quaternions).
 
 ### 6. Pure-Physics Motivation First on Pure-Physics Labs
 Pure-physics labs (`0.1, 0.4, 0.5, 0.7, 1.1, 1.4, 1.5, 1.6, 1.7, 2.1, 2.4, 3.1, 3.4, 3.5, 3.6, 4.1, 4.4, 4.5, 5.4`) motivate every puzzle from nature, physics, and engineering first (why physicists and engineers care even without AI). Never open them with a `"Why Physical AI Cares"` kicker or a `"Why AI..."` title.
@@ -70,7 +71,7 @@ Pure-physics labs (`0.1, 0.4, 0.5, 0.7, 1.1, 1.4, 1.5, 1.6, 1.7, 2.1, 2.4, 3.1, 
 - Finish every lab with at least **5 four-option `masteryQuiz` checks** (`>= 3` distinct `correctIndex` values, non-spoiling first-attempt `hint`, and full `explanation`). Every mode, symbol, or term tested in a quiz must be prepared in the guided prose beforehand.
 
 ### 8. Pacing, Responsive Card Budget & Strict Typography Guardrails
-- Keep `intro.body`, `bridge.body`, and `step.body` crisp and scannable (**3 to 5 sentences, roughly 220 to 540 characters**) so floating cards remain readable without overflow across desktop (`1440x900`), tablet (`1024x768`, `768x1024`), short landscape (`844x390`), and phones (`390x844`, `375x667`).
+- Keep `intro.body`, `bridge.body`, and `step.body` crisp and unhurried (**4 to 6 sentences, roughly 300 to 750 characters**) so floating cards explain every term clearly and scroll smoothly without overflow across desktop (`1440x900`), tablet (`1024x768`, `768x1024`), short landscape (`844x390`), and phones (`390x844`, `375x667`).
 - **Zero em-dashes (`U+2014`) or disguised spaced dashes** (two hyphens surrounded by spaces, or an en-dash surrounded by spaces) anywhere in source files, lab prose, docs, or commit messages.
 - **Zero leaked internal experiment/PR IDs** (`E003..E007`, `PR 1B`) or local filesystem paths.
 - **Clean KaTeX boundaries:** Never nest `$...$` inside `**bold**` or `*italic*`. Prefer backticks or plain Unicode inside `body`, `callout`, and `whyExplanation`, and reserve display KaTeX for `formalization.formula`.
@@ -107,4 +108,4 @@ After editing any lab prose or rule file, run:
 pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
 ```
 
-[content.test.ts](src/data/__tests__/content.test.ts) enforces intro counts (`4..5`), step/bridge/whyExplanation minimum lengths, `>= 5` four-option mastery quizzes with `>= 3` distinct `correctIndex` values, KaTeX compilation (and no `$...$` inside bold/italic), pure-physics kicker/title rules, zero em-dashes or disguised spaced dashes (including `GEMINI.md` and `README.md`), zero Slide-1 multi-view TOC dumps, and zero leaked experiment/PR IDs or `"real mass leak"` phrasing.
+[content.test.ts](src/data/__tests__/content.test.ts) enforces intro counts (`4..7`), step/bridge/whyExplanation minimum lengths, `>= 5` four-option mastery quizzes with `>= 3` distinct `correctIndex` values, KaTeX compilation (and no `$...$` inside bold/italic or plain unparsed labels), pure-physics kicker/title rules, zero em-dashes or disguised spaced dashes (including `GEMINI.md` and `README.md`), zero Slide-1 multi-view TOC dumps, zero leaked `Module A/B/C`, `Mode A/B/C`, or internal experiment/PR IDs, zero raw `pbdl-book` repo slug mentions, and `<= 18`-char HUD labels.

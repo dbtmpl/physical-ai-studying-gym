@@ -18,6 +18,7 @@ import {
   drawPillLabel,
   drawRoundedBox,
   hasLayer,
+  humanizeCanvasLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
@@ -42,6 +43,7 @@ export interface FrontierOperatorsSim {
   wallProbeX: number; // [-0.35..0.38]
   wallProbeY: number; // [0.02..0.22]
   shuffleIndex: number;
+  tieAngleRad: number;
   phase: number;
 }
 
@@ -360,11 +362,11 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
   hasTransport: false,
   introPages: [
     {
-      id: "intro-1-erwin",
+      id: "intro-1-scale-and-bugs",
       kicker: "Sub-Quadratic Attention",
-      title: "Scaling to 150M-Cell Aircraft With Erwin Ball-Trees",
-      body: "Full aircraft CFD meshes exceed `150 million` points, making all-pairs Transformer attention (`O(N²)`) impossible. On this airfoil point cloud, **Erwin** groups nearby points into balanced circular **Ball-Tree leaves** of size `B` for fast local attention, then rotates splits on alternating layers with dashed purple **cross-ball links** so distant wing zones communicate in `O(log(N/B))` hops at `O(N B log N)` total cost.",
-      callout: "Colored circles show local Ball-Tree leaves of size B; dashed purple lines link distant wing zones.",
+      title: "Scaling From Lab 1.2's 2D Wing to 150M-Cell Aircraft",
+      body: "Lab 1.2 showed neural operators on small 2D airfoils, yet full 3D aircraft CFD meshes exceed `150 million` points (`O(N²)` all-pairs attention is impossible), while real CAD exports and turbine meshes hide two silent geometry bugs. On screen right now is a `128`-point airfoil cloud (larger dots lie on the wing **surface**; smaller dots sit in the surrounding **volume**). **Erwin** groups nearby points into colored **Ball-Tree leaves** of size `B` and connects coarsened parent balls via dashed purple **cross-ball links**.",
+      callout: "One leaf ball is highlighted around the query: local attention runs inside each ball while cross-ball links mix distant zones.",
       presetPatch: {
         mode: "erwin_abupt",
         treeArch: "erwin",
@@ -381,11 +383,32 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-abupt",
+      id: "intro-2-erwin-rot",
+      kicker: "Cross-Cut Mixing",
+      title: "Why Alternating Ball-Tree Layers Rotate Split Axes",
+      body: "If a tree cuts the wing along one fixed axis, two neighbors sitting right across that cut line stay trapped in separate balls. **Erwin** solves this by rotating split axes on alternating layers so former boundary neighbors merge cleanly next layer, achieving global communication in `O(log(N/B))` hops at `O(N B log N)` total cost (compare `FLARE` / `GeoTransolver` in the Inspector, which route through `M = 64` low-rank slices).",
+      callout: "Raising Leaf Size B = 12 makes each local ball larger and reduces total tree depth while preserving cross-ball mixing.",
+      presetPatch: {
+        mode: "erwin_abupt",
+        treeArch: "erwin",
+        leafSize: 12,
+        nAnchors: 16,
+        jitterAmp: 0.018,
+        sobolevGamma: 0.5,
+        shuffleSeed: 7
+      },
+      visibleLayers: ["ball_tree", "cross_links"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-abupt",
       kicker: "Surface-Volume Decoupling",
-      title: "AB-UPT Surface and Volume Anchor Routing",
-      body: "In real 3D aircraft CFD, volume cells outnumber surface CAD triangles dramatically. AB-UPT (Anchored Branched Universal Physics Transformer) decouples them: it encodes wing geometry onto orange surface anchors and purple volume anchors (total M ≪ N tokens), then routes weighted attention beams to any spatial query probe in linear O(N M) time without touching quadratic pairwise tables.",
-      callout: "Raising anchor count M refines wakes and suction peaks while staying linear in total mesh size N.",
+      title: "AB-UPT Surface & Volume Anchor Routing",
+      body: "In real 3D aircraft CFD, volume cells outnumber surface CAD triangles by orders of magnitude. **AB-UPT** (*Anchored Branched Universal Physics Transformer*) branches them cleanly: it encodes wing geometry onto orange **surface anchors** and surrounding flow onto purple **volume anchors** (`M ≪ N` tokens), then routes weighted **attention beams `α_m(x_q)`** (line thickness) to predict pressure `p̂` (`kPa`) at any spatial query in linear `O(N M)` time.",
+      callout: "Raising anchor count M refines wakes and suction peaks while staying strictly linear in mesh size N.",
       presetPatch: {
         mode: "erwin_abupt",
         treeArch: "abupt",
@@ -397,16 +420,37 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       },
       visibleLayers: ["abupt_anchors"],
       focusHandles: [],
-      hudIndices: [0, 1, 2],
+      hudIndices: [0, 1, 2, 3],
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-cad-jitter",
-      kicker: "Near-Wall Robustness",
-      title: "Why Lipschitz-1 sdf_cad Beats Singular 1/r Dipoles",
-      body: "Real CAD exports carry slight vertex jitter `δ`. Surface **boundary-integral dipoles** (`GLOBE`) divide by wall distance (`1/r`), exploding into huge red spikes right near jittered walls and ruining edge slopes measured by the **Sobolev loss** (height error + `γ × slope error`). Euclidean signed distance `sdf_cad` is **1-Lipschitz** (wiggling a corner by `δ` shifts distance by at most `||δ||`), keeping green near-wall curves calm and bounded.",
-      callout: "Compare spiky red 1/r dipole error against calm flat green sdf_cad error in the bottom Sobolev plot.",
+      id: "intro-4-cad-sdf",
+      kicker: "Near-Wall Bug #1",
+      title: "CAD Vertex Jitter: 1/r Dipoles vs. 1-Lipschitz sdf_cad",
+      body: "Real CAD exports carry slight vertex **jitter `δ`** (orange vertices vs dashed clean wing). Surface boundary-integral dipoles (`GLOBE`) divide by wall distance (`1/r`), exploding as `r → 0` near jittered corners. Instead, **`sdf_cad`** (*Signed Distance Function* to exact CAD segments: positive outside, negative inside, drawn as the **green circle of radius `|sdf_cad|` touching the closest wall**) is **1-Lipschitz**: nudging a corner by `1 mm` shifts distance by at most `1 mm` (`|Δsdf| ≤ ||δ||`).",
+      callout: "The green circle around the probe marks exact shortest distance |sdf_cad| to the jittered CAD surface.",
+      presetPatch: {
+        mode: "cad_jitter",
+        treeArch: "erwin",
+        leafSize: 8,
+        nAnchors: 16,
+        jitterAmp: 0.024,
+        sobolevGamma: 0.8,
+        shuffleSeed: 7
+      },
+      visibleLayers: ["cad_geometry"],
+      focusHandles: [],
+      hudIndices: [0, 1, 2],
+      autoPlay: false,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-5-sobolev",
+      kicker: "Slope Supervision",
+      title: "Sobolev Edge-Gradient Loss Exposes Near-Wall Spikes",
+      body: "Why do `1/r` dipole errors wreck wall forces even when pointwise height looks small? The bottom slice plot tracks `f(jittered) − f(clean)` horizontally across `x ∈ [-0.3, 0.3]` at probe height `y`. **Sobolev loss** penalizes both value error against clean truth `u*` AND discrete edge-slope error `∇_h u = (u_j − u_i) / d_{ij}` weighted by `γ`. Red `1/r` spikes oscillate wildly in slope, while green `sdf_cad` stays calm and flat.",
+      callout: "Compare spiky red 1/r dipole error against calm flat green sdf_cad error along the horizontal slice.",
       presetPatch: {
         mode: "cad_jitter",
         treeArch: "erwin",
@@ -423,11 +467,11 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-tiebreak",
-      kicker: "Exact Determinism",
-      title: "Eliminating Equidistant Shuffle Bugs (_vec3_gt)",
-      body: "Structured turbine meshes (like NASA Rotor 37) place 12 or more neighbor nodes at the exact same radius `r` from a query point. When mesh vertices are reordered, naive first-K stopping or distance-only heaps pick different tied neighbors, causing 29 to 199 Pa of pressure drift: a **purely software non-determinism artifact** (the physical airflow did not change!). Defining a strict total order `_vec3_gt` that breaks distance ties in dictionary order by `(x, y, z)` coordinates guarantees exactly 0.000 Pa permutation drift.",
-      callout: "Green _vec3_gt arrows stay locked to the exact same neighbors across every vertex shuffle seed.",
+      id: "intro-6-tiebreak",
+      kicker: "Near-Wall Bug #2",
+      title: "Equidistant Shell Ties & Coordinate Tie-Breaking",
+      body: "Structured turbine meshes like **NASA Rotor 37** (a benchmark transonic compressor rotor) place `12+` neighbors on the exact same dashed purple **tie shell** (`r = 0.14` inside gray `R = 0.28` search ball). Reordering mesh vertices makes `first-K` (red rings) and distance-only `unsorted heap` drift by `29–199 Pa` (a pure software artifact!). Using a **deterministic 3D coordinate dictionary tie-break** (named `_vec3_gt` in code) orders ties by `(x, y, z)` for a **strict total order** and `0.000 Pa` **permutation invariance**.",
+      callout: "Green canonical arrows stay locked onto the exact same neighbor IDs across every shuffle, giving 0.000 Pa local and Rotor37 drift.",
       presetPatch: {
         mode: "tie_break",
         treeArch: "erwin",
@@ -461,7 +505,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       options: [
         { value: "erwin_abupt", label: "Erwin & AB-UPT" },
         { value: "cad_jitter", label: "CAD Jitter & Sobolev" },
-        { value: "tie_break", label: "_vec3_gt Tie-Break" }
+        { value: "tie_break", label: "Coordinate Tie-Break" }
       ]
     },
     {
@@ -588,9 +632,9 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       id: "erwin-ball-tree",
       title: "Erwin Ball-Tree & Rotated Cross-Ball Mixing",
       body:
-        "Start on this airfoil point cloud where Erwin scales attention to 150M-cell meshes. Erwin packs nearby points into balanced spherical leaves of size B for fast local attention (O(N B)), then links coarsened parent balls via rotated cross-ball links (dashed purple lines) for global mixing in O(log(N/B)) hops (O(N B log N) total). Raise Leaf Size B ≥ 14 or rotate Cross-Link θ ≥ 20° to inspect tree coarsening.",
+        "Start on this airfoil point cloud where Erwin scales attention to 150M-cell meshes. Erwin packs nearby points into balanced spherical leaves of size B for fast local attention (O(N B)), then rotates split axes on alternating layers and connects coarsened parent balls via dashed purple cross-ball links for global mixing in O(log(N/B)) hops. Raise Leaf Size B ≥ 14 or drag Cross-Link θ ≥ 20° to rotate split axes and rewire cross-ball links.",
       tryPrompt:
-        "Increase **Erwin Ball Leaf Size B** to ≥ 14 (or rotate **Cross-Link θ**) to see how leaf count and tree depth adapt.",
+        "Increase **Erwin Ball Leaf Size B** to ≥ 14 (or rotate **Cross-Link θ**) to see how leaf count, tree depth, and cross-ball links adapt.",
       presetPatch: {
         mode: "erwin_abupt",
         treeArch: "erwin",
@@ -603,7 +647,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       visibleControls: ["leafSize", "treeArch"],
       visibleLayers: ["ball_tree", "cross_links"],
       focusHandles: ["rotLink", "queryProbe"],
-      hudIndices: [0, 1, 2, 3],
+      hudIndices: [0, 1, 2],
       usesClock: false,
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 },
       goal: {
@@ -633,8 +677,31 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     {
       id: "abupt-anchors",
       title: "AB-UPT Surface-to-Anchor-to-Probe Routing",
+      bridgePages: [
+        {
+          id: "bridge-erwin-to-abupt",
+          kicker: "Concept Bridge",
+          title: "From Hierarchical Ball-Trees to Decoupled Surface & Volume Anchors",
+          body: "Step 1 scaled point-cloud attention using recursive Ball-Tree leaves. In 3D aircraft CFD, interior volume cells outnumber surface CAD triangles by orders of magnitude. **AB-UPT** decouples them: it summarizes wing CAD onto orange **surface anchors** and surrounding flow onto purple **volume anchors** (`M ≪ N` tokens), then routes weighted attention beams `α_m(x_q)` to any query probe in linear `O(N M)` time.",
+          callout: "Notice how beam thickness shows which surface and volume anchors drive predicted pressure p̂ at the probe.",
+          presetPatch: {
+            mode: "erwin_abupt",
+            treeArch: "abupt",
+            leafSize: 8,
+            nAnchors: 8,
+            jitterAmp: 0.018,
+            sobolevGamma: 0.5,
+            shuffleSeed: 7
+          },
+          visibleLayers: ["abupt_anchors"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2, 3],
+          autoPlay: false,
+          camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 1 used hierarchical point balls. Because 3D aerodynamics packs far more volume cells than surface CAD faces, AB-UPT decouples them: it summarizes surface geometry into orange anchors and volume physics into purple anchors (M ≪ N tokens), then routes weighted attention beams to any Query Probe in linear O(N M) time. Raise Anchors M ≥ 20 and drag the probe to watch weights adapt.",
+        "With **AB-UPT** active, raise **Anchors (M) ≥ 20** to expand surface and volume anchor coverage around the airfoil, and drag the **Query Probe** to watch attention beam weights `α_m(x_q)` and predicted pressure `p̂` (`kPa`) redistribute.",
       tryPrompt:
         "Increase **AB-UPT Anchors (M)** to ≥ 20 and drag the **Query Probe** to watch anchor weights redistribute.",
       presetPatch: {
@@ -702,7 +769,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       ],
       body:
-        "Sweep CAD Vertex Jitter ||δ|| and Sobolev Edge Weight γ while dragging Near-Wall Probe toward a noisy wall corner. Watch the red dipole curve spike dramatically in the bottom Sobolev error plot while green sdf_cad stays strictly bounded by ||δ||.",
+        "Sweep **CAD Vertex Jitter `||δ||`** and **Sobolev Edge Weight `γ`** while dragging **Near-Wall Probe** vertically closer toward the noisy wing wall (`y → 0`). Watch the green circle (`|sdf_cad|` distance to the nearest wall) shrink calmly while the red `1/r` dipole curve explodes on the bottom slice plot (`x ∈ [-0.3, 0.3]`).",
       tryPrompt:
         "Sweep **CAD Vertex Jitter** and drag **Near-Wall Probe** close to a jittered vertex to compare red dipole spikes vs green `sdf_cad`, then answer the check.",
       presetPatch: {
@@ -754,9 +821,9 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         {
           id: "bridge-jitter-to-tiebreak",
           kicker: "Concept Bridge",
-          title: "Another Subtle Mesh Bug: Equidistant Neighbor Ties",
-          body: "Step 3 fixed near-wall geometry noise. A second real-world bug hits structured turbomachinery meshes (like NASA Rotor 37) where 12 or more neighbor points sit at the exact same radius r from a query. If mesh vertices are reordered (shuffled), naive first-K loops and distance-only unsorted heaps pick different tied neighbors, shifting predicted pressure by 29 to 199 Pa! Lexicographic coordinate tie-breaking (_vec3_gt) orders tied points by (x, y, z), locking in 0.000 Pa drift forever.",
-          callout: "Watch the left circle and right bar cards: red first-K and amber unsorted heaps drift on every seed, while green _vec3_gt stays pinned at 0.000 Pa.",
+          title: "Another Silent Mesh Bug: Equidistant Neighbor Ties",
+          body: "Step 3 fixed near-wall CAD jitter. A second production bug hits structured turbomachinery meshes like **NASA Rotor 37** where `12+` neighbors sit at the exact same radius `r = 0.14` (dashed purple circle inside the gray `R = 0.28` search ball). When mesh vertices are reordered, `first-K` (red rings) and distance-only `unsorted heap` drift by `29–199 Pa`! A **3D coordinate dictionary tie-break** (called `_vec3_gt` in code) breaks distance ties by `(x, y, z)` to lock in `0.000 Pa` drift.",
+          callout: "Cards show both local test drift and full Rotor 37 Pa drift; green _vec3_gt stays invariant on every shuffle seed.",
           presetPatch: {
             mode: "tie_break",
             treeArch: "erwin",
@@ -774,7 +841,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       ],
       body:
-        "Sweep Vertex Shuffle Seed from #7 past #12 to reorder the equidistant neighbor shell. Compare drifting red first-K and amber unsorted-heap pressure errors against green _vec3_gt holding exactly 0.000 Pa drift across every single permutation.",
+        "Sweep **Vertex Shuffle Seed** from `#7` past `#12` to reorder the equidistant neighbor shell (or drag the **r=0.14 Tie Shell** handle to rotate the ring). Compare the drifting red `first-K` rings and amber `unsorted heap` cards (reporting both local and Rotor 37 Pa drift) against green coordinate tie-breaking (`_vec3_gt`) holding `0.000 Pa` drift across every permutation.",
       tryPrompt:
         "Sweep **Vertex Shuffle Seed** to ≥ 12 and compare red `first-K` and amber `unsorted heap` drift against `0.000 Pa` `_vec3_gt` invariance.",
       presetPatch: {
@@ -953,6 +1020,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     wallProbeX: 0.0,
     wallProbeY: 0.068,
     shuffleIndex: 7,
+    tieAngleRad: 0.62,
     phase: 0
   }),
   stepSim: (sim, dt) => {
@@ -965,6 +1033,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     sim.wallProbeX = 0.0;
     sim.wallProbeY = 0.068;
     sim.shuffleIndex = 7;
+    sim.tieAngleRad = 0.62;
   },
   getHud: (sim, params) => {
     const mode = String(params.mode ?? "erwin_abupt") as Lab19Mode;
@@ -1085,16 +1154,20 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
   },
   getHandles: (safe, state) => {
     const mode = String(state.params.mode ?? "erwin_abupt") as Lab19Mode;
-    const outer = insetSafe(safe, 16);
+    const outer = insetSafe(safe, safe.w < 460 ? 8 : 16);
 
     if (mode === "erwin_abupt") {
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, outer.h - 48);
+      const isCompactH = outer.h < 148;
+      const isNarrowW = outer.w < 460;
+      const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+      const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(60, outer.w - pad * 2);
+      const innerH = Math.max(60, outer.h - headerH - pad);
       const scale = Math.min(innerW / 1.9, innerH / 1.28);
       const cx = innerX + innerW * 0.5;
-      const cy = innerY + innerH * 0.52;
+      const cy = innerY + innerH * 0.54;
 
       const rotR = Math.min(innerW, innerH) * 0.4;
       const handles: DragHandle[] = [
@@ -1117,11 +1190,16 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     }
 
     if (mode === "cad_jitter") {
-      const topH = Math.floor((outer.h - 12) * 0.62);
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
+      const gap = outer.h < 320 ? 8 : 12;
+      const topH = Math.floor((outer.h - gap) * 0.58);
+      const isCompactH = topH < 148;
+      const isNarrowW = outer.w < 460;
+      const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+      const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(60, outer.w - pad * 2);
+      const innerH = Math.max(60, topH - headerH - pad);
       const scale = Math.min(innerW / 1.05, innerH / 0.56);
       const cx = innerX + innerW * 0.5;
       const cy = innerY + innerH * 0.64;
@@ -1145,45 +1223,69 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       return handles.filter((h) => isHandleFocused(state, h.id));
     }
 
-    // tie_break mode: query center handle + radius/K inspection cursor
-    const innerX = outer.x + 12;
-    const innerY = outer.y + 36;
-    const innerW = Math.max(60, outer.w - 24);
-    const innerH = Math.max(60, outer.h - 48);
+    // tie_break mode: rotatable equidistant r=0.14 tie shell handle
+    const isCompactH = outer.h < 148;
+    const isNarrowW = outer.w < 460;
+    const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+    const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+    const innerX = outer.x + pad;
+    const innerY = outer.y + headerH;
+    const innerW = Math.max(60, outer.w - pad * 2);
+    const innerH = Math.max(60, outer.h - headerH - pad);
     const stackedTie = innerW < 500;
-    const circleH = stackedTie ? innerH * 0.46 : innerH;
+    const pillTopH = 22;
+    const availH = Math.max(60, innerH - pillTopH);
+    const circleH = stackedTie ? availH * 0.44 : availH;
     const leftW = stackedTie ? innerW : innerW * 0.52;
     const cx = innerX + leftW * 0.5;
-    const cy = innerY + circleH * (stackedTie ? 0.54 : 0.54);
-    const radPx = Math.min(leftW, circleH) * 0.34;
+    const cy = innerY + pillTopH + circleH * 0.5;
+    const scale = Math.min(leftW, circleH) * 1.48;
+    const radPx = 0.14 * scale;
+    const ang = state.sim.tieAngleRad ?? 0.62;
     const handles: DragHandle[] = [
       {
-        id: "tieCenter",
-        x: cx,
-        y: cy,
-        radius: 8,
-        label: "Query q"
-      },
-      {
         id: "tieShell",
-        x: cx + radPx * 0.64,
-        y: cy - radPx * 0.45,
-        radius: 7,
+        x: cx + radPx * Math.cos(ang),
+        y: cy - radPx * Math.sin(ang),
+        radius: 8,
         label: "r=0.14 Tie Shell"
       }
     ];
     return handles.filter((h) => isHandleFocused(state, h.id));
   },
   onDrag: (handleId, ctx, sim) => {
-    const outer = insetSafe(ctx.safe, 16);
+    const outer = insetSafe(ctx.safe, ctx.safe.w < 460 ? 8 : 16);
+    if (handleId === "tieShell") {
+      const isCompactH = outer.h < 148;
+      const isNarrowW = outer.w < 460;
+      const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+      const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(60, outer.w - pad * 2);
+      const innerH = Math.max(60, outer.h - headerH - pad);
+      const stackedTie = innerW < 500;
+      const pillTopH = 22;
+      const availH = Math.max(60, innerH - pillTopH);
+      const circleH = stackedTie ? availH * 0.44 : availH;
+      const leftW = stackedTie ? innerW : innerW * 0.52;
+      const cx = innerX + leftW * 0.5;
+      const cy = innerY + pillTopH + circleH * 0.5;
+      sim.tieAngleRad = Math.atan2(-(ctx.y - cy), ctx.x - cx);
+      return;
+    }
     if (handleId === "queryProbe" || handleId === "rotLink") {
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, outer.h - 48);
+      const isCompactH = outer.h < 148;
+      const isNarrowW = outer.w < 460;
+      const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+      const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(60, outer.w - pad * 2);
+      const innerH = Math.max(60, outer.h - headerH - pad);
       const scale = Math.min(innerW / 1.9, innerH / 1.28);
       const cx = innerX + innerW * 0.5;
-      const cy = innerY + innerH * 0.52;
+      const cy = innerY + innerH * 0.54;
       if (handleId === "queryProbe") {
         sim.qx = clamp((ctx.x - cx) / scale, -0.78, 0.78);
         sim.qy = clamp(-(ctx.y - cy) / scale, -0.45, 0.45);
@@ -1194,11 +1296,16 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     }
 
     if (handleId === "wallProbe" || handleId === "stencilLead") {
-      const topH = Math.floor((outer.h - 12) * 0.62);
-      const innerX = outer.x + 12;
-      const innerY = outer.y + 36;
-      const innerW = Math.max(60, outer.w - 24);
-      const innerH = Math.max(60, topH - 48);
+      const gap = outer.h < 320 ? 8 : 12;
+      const topH = Math.floor((outer.h - gap) * 0.58);
+      const isCompactH = topH < 148;
+      const isNarrowW = outer.w < 460;
+      const pad = isCompactH ? 8 : isNarrowW ? 10 : 12;
+      const headerH = isCompactH ? 22 : isNarrowW ? 30 : 34;
+      const innerX = outer.x + pad;
+      const innerY = outer.y + headerH;
+      const innerW = Math.max(60, outer.w - pad * 2);
+      const innerH = Math.max(60, topH - headerH - pad);
       const scale = Math.min(innerW / 1.05, innerH / 0.56);
       const cx = innerX + innerW * 0.5;
       const cy = innerY + innerH * 0.64;
@@ -1216,7 +1323,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     const sobolevGamma = clamp(Number(state.params.sobolevGamma ?? 0.5), 0, 1.5);
     const shuffleSeed = clamp(Number(state.params.shuffleSeed ?? 7), 1, 25);
 
-    const outer = insetSafe(safe, 16);
+    const outer = insetSafe(safe, safe.w < 460 ? 8 : 16);
     const handles = lab19FrontierTreeOperators.getHandles!(safe, state);
 
     // ========================================================================
@@ -1233,14 +1340,14 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           ? "Erwin Recursive 2D Ball-Tree + Rotated Cross-Ball Links"
           : "AB-UPT Surface-to-Anchor-to-Probe Attention Routing",
         treeArch === "erwin"
-          ? `N=128 · Leaf B=${leafSize} · θ=${Math.round((state.sim.rotAngleRad * 180) / Math.PI)}°`
-          : `N=128 · Anchors M=${nAnchors} · O(N·M)`,
+          ? `${humanizeCanvasLabel("erwin_abupt")} · B=${leafSize} · θ=${Math.round((state.sim.rotAngleRad * 180) / Math.PI)}°`
+          : `AB-UPT · Anchors M=${nAnchors} · O(N·M)`,
         treeArch === "erwin" ? PALETTE.blue : PALETTE.purple
       );
 
       const scale = Math.min(inner.w / 1.9, inner.h / 1.28);
       const cx = inner.cx;
-      const cy = inner.y + inner.h * 0.52;
+      const cy = inner.y + inner.h * 0.54;
       const toPx = (x: number, y: number): [number, number] => [cx + x * scale, cy - y * scale];
 
       ctx.save();
@@ -1322,8 +1429,9 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           ctx,
           `Active Leaf Ball: ${activeLeaf?.pointIndices.length ?? 0} pts · ${bt.leaves.length} total balls`,
           inner.cx,
-          inner.y + 14,
-          PALETTE.blue
+          inner.y + 11,
+          PALETTE.blue,
+          { bounds: { x: inner.x, y: inner.y, w: inner.w, h: inner.h } }
         );
       } else {
         const ab = runAbUptRouting(state.sim.cloud, state.sim.qx, state.sim.qy, nAnchors);
@@ -1355,10 +1463,11 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
         drawBadge(
           ctx,
-          `Orange: Surface Anchors · Purple: Volume Anchors · p̂=${(ab.probePressureEstimate / 1000).toFixed(2)} kPa`,
+          `Orange: Surface · Purple: Volume · p̂=${(ab.probePressureEstimate / 1000).toFixed(2)} kPa`,
           inner.cx,
-          inner.y + 14,
-          PALETTE.purple
+          inner.y + 11,
+          PALETTE.purple,
+          { bounds: { x: inner.x, y: inner.y, w: inner.w, h: inner.h } }
         );
       }
 
@@ -1369,6 +1478,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent: h.id === "queryProbe" ? PALETTE.orange : PALETTE.purple,
+          bounds: inner,
           labelOffsetY: h.y < inner.y + 34 ? 22 : -22
         });
       }
@@ -1379,9 +1489,10 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     // MODE 2: Near-Wall CAD Vertex Jitter (GLOBE Dipole vs Lipschitz-1 sdf_cad)
     // ========================================================================
     if (mode === "cad_jitter") {
-      const topH = Math.floor((outer.h - 12) * 0.62);
-      const botY = outer.y + topH + 12;
-      const botH = outer.h - topH - 12;
+      const gap = outer.h < 320 ? 8 : 12;
+      const topH = Math.floor((outer.h - gap) * 0.58);
+      const botY = outer.y + topH + gap;
+      const botH = outer.h - topH - gap;
 
       const cad = evaluateCadJitterAndSobolev({
         probeX: state.sim.wallProbeX,
@@ -1397,7 +1508,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         outer.w,
         topH,
         "Near-Wall CAD Vertex Jitter: GLOBE 1/r Dipole vs Lipschitz-1 sdf_cad",
-        `||δ||=${(jitterAmp * 1000).toFixed(0)}e-3 · |Δsdf|=${cad.sdfDelta.toFixed(4)}`,
+        `${humanizeCanvasLabel("cad_jitter")} · ||δ||=${(jitterAmp * 1000).toFixed(0)}e-3 · |Δsdf|=${cad.sdfDelta.toFixed(4)}`,
         PALETTE.red
       );
 
@@ -1463,8 +1574,12 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         ctx,
         `GLOBE Spike=${(cad.globeSpikeRatio * 100).toFixed(1)}% · sdf_cad Δ=${cad.sdfDelta.toFixed(4)}`,
         topInner.cx,
-        topInner.y + 14,
-        { color: PALETTE.ink, border: PALETTE.line }
+        topInner.y + 11,
+        {
+          color: PALETTE.ink,
+          border: PALETTE.line,
+          bounds: { x: topInner.x, y: topInner.y, w: topInner.w, h: topInner.h }
+        }
       );
       ctx.restore();
 
@@ -1486,10 +1601,55 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
         ctx.clip();
 
+        drawPillLabel(
+          ctx,
+          "Red: GLOBE 1/r Spike · Green: sdf_cad (1-Lipschitz)",
+          botInner.cx,
+          botInner.y + 10,
+          {
+            color: PALETTE.ink,
+            border: PALETTE.line,
+            font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+            padX: 6,
+            padY: 2,
+            bounds: { x: botInner.x, y: botInner.y, w: botInner.w, h: botInner.h }
+          }
+        );
+
         const nSamples = 36;
-        const plotX = botInner.x + 14;
-        const plotW = Math.max(40, botInner.w - 28);
-        const baseLineY = botInner.y + botInner.h * 0.65;
+        const padL = 30;
+        const padR = 12;
+        const padT = 22;
+        const padB = 14;
+        const plotX = botInner.x + padL;
+        const plotW = Math.max(40, botInner.w - padL - padR);
+        const plotH = Math.max(20, botInner.h - padT - padB);
+        const baseLineY = botInner.y + padT + plotH * 0.5;
+        const ampPx = plotH * 0.44;
+
+        // Zero line & axis frame
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(plotX, botInner.y + padT);
+        ctx.lineTo(plotX, botInner.y + padT + plotH);
+        ctx.moveTo(plotX, baseLineY);
+        ctx.lineTo(plotX + plotW, baseLineY);
+        ctx.stroke();
+
+        ctx.font = "500 8.5px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+1", plotX - 4, baseLineY - ampPx * 0.85);
+        ctx.fillText("0", plotX - 4, baseLineY);
+        ctx.fillText("-1", plotX - 4, baseLineY + ampPx * 0.85);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText("x=-0.3", plotX + 12, botInner.y + botInner.h - 2);
+        ctx.fillText("x=0", plotX + plotW * 0.5, botInner.y + botInner.h - 2);
+        ctx.fillText("x=+0.3", plotX + plotW - 14, botInner.y + botInner.h - 2);
 
         // Sample GLOBE delta & SDF delta along x in [-0.3, 0.3]
         ctx.beginPath();
@@ -1497,9 +1657,9 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           const sx = -0.3 + (i / nSamples) * 0.6;
           const g0 = computeGlobe2DDipolePotential(sx, state.sim.wallProbeY, segsClean);
           const g1 = computeGlobe2DDipolePotential(sx, state.sim.wallProbeY, segsJit);
-          const err = clamp((g1 - g0) * 1.8, -1.2, 1.2);
+          const err = clamp((g1 - g0) * 1.8, -1.0, 1.0);
           const x = plotX + (i / nSamples) * plotW;
-          const y = baseLineY - err * (botInner.h * 0.32);
+          const y = baseLineY - err * ampPx;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -1512,23 +1672,15 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           const sx = -0.3 + (i / nSamples) * 0.6;
           const s0 = computePointToSegmentsSdf(sx, state.sim.wallProbeY, segsClean);
           const s1 = computePointToSegmentsSdf(sx, state.sim.wallProbeY, segsJit);
-          const err = clamp((s1 - s0) * 1.8, -1.2, 1.2);
+          const err = clamp((s1 - s0) * 1.8, -1.0, 1.0);
           const x = plotX + (i / nSamples) * plotW;
-          const y = baseLineY - err * (botInner.h * 0.32);
+          const y = baseLineY - err * ampPx;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.strokeStyle = PALETTE.green;
         ctx.lineWidth = 2.4;
         ctx.stroke();
-
-        drawPillLabel(
-          ctx,
-          "Red: GLOBE Jitter Spike (∇_h explodes) · Green: sdf_cad (Lipschitz-1)",
-          botInner.cx,
-          botInner.y + 14,
-          { color: PALETTE.ink, border: PALETTE.line }
-        );
         ctx.restore();
       }
 
@@ -1537,6 +1689,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
           hovered: state.hoveredHandle === h.id,
           active: state.activeHandle === h.id,
           accent: h.id === "wallProbe" ? PALETTE.green : PALETTE.orange,
+          bounds: topInner,
           labelOffsetY: h.y < topInner.y + 34 ? 22 : -22
         });
       }
@@ -1554,15 +1707,17 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
       outer.w,
       outer.h,
       "Equidistant Neighbor Tie-Break Under Vertex Shuffle",
-      `Shuffle #${shuffleSeed} · K=6 · 12 Exact Ties @ r=0.14`,
+      `${humanizeCanvasLabel("tie_break")} · Seed #${shuffleSeed} · K=6 · 12 Ties @ r=0.14`,
       PALETTE.green
     );
 
     const stackedTie = inner.w < 500;
-    const circleH = stackedTie ? inner.h * 0.46 : inner.h;
+    const pillTopH = 22;
+    const availH = Math.max(60, inner.h - pillTopH);
+    const circleH = stackedTie ? availH * 0.44 : availH;
     const leftW = stackedTie ? inner.w : inner.w * 0.52;
     const cx = inner.x + leftW * 0.5;
-    const cy = inner.y + circleH * 0.54;
+    const cy = inner.y + pillTopH + circleH * 0.5;
     const scale = Math.min(leftW, circleH) * 1.48;
     const toPx = (x: number, y: number): [number, number] => [cx + x * scale, cy - y * scale];
 
@@ -1570,6 +1725,21 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
     ctx.beginPath();
     ctx.rect(inner.x, inner.y, inner.w, inner.h);
     ctx.clip();
+
+    drawPillLabel(
+      ctx,
+      stackedTie
+        ? "Green: _vec3_gt · Red rings: first-K"
+        : "Green arrows: _vec3_gt (invariant) · Red rings: first-K (shuffled)",
+      cx,
+      inner.y + 10,
+      {
+        color: PALETTE.ink,
+        border: PALETTE.line,
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+        bounds: { x: inner.x + 4, y: inner.y, w: inner.w - 8, h: inner.h }
+      }
+    );
 
     // Draw radius R=0.28 and exact-tie circle r=0.14
     ctx.strokeStyle = PALETTE.line;
@@ -1587,9 +1757,14 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
 
     const firstSet = new Set(tie.firstKShuffled.canonicalIds);
     const sortedSet = new Set(tie.sortedShuffled.canonicalIds);
+    const rotOffset = (state.sim.tieAngleRad ?? 0.62) - 0.62;
+    const cosR = Math.cos(rotOffset);
+    const sinR = Math.sin(rotOffset);
 
     for (const c of tie.candidates) {
-      const [px, py] = toPx(c.x, c.y);
+      const rx = c.x * cosR - c.y * sinR;
+      const ry = c.x * sinR + c.y * cosR;
+      const [px, py] = toPx(rx, ry);
       const inFirst = firstSet.has(c.canonicalId);
       const inSorted = sortedSet.has(c.canonicalId);
       if (inFirst) {
@@ -1610,10 +1785,10 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
 
     // Comparison cards (right column on wide, bottom stack on narrow)
     if (hasLayer(state, "tie_cards")) {
-      const rx = stackedTie ? inner.x + 6 : inner.x + leftW + 14;
-      const rw = stackedTie ? Math.max(80, inner.w - 12) : Math.max(80, inner.w - leftW - 18);
-      const ryStart = stackedTie ? inner.y + circleH + 8 : inner.y + 8;
-      const rAvailH = stackedTie ? Math.max(84, inner.h - circleH - 14) : inner.h - 16;
+      const rx = stackedTie ? inner.x + 4 : inner.x + leftW + 12;
+      const rw = stackedTie ? Math.max(80, inner.w - 8) : Math.max(80, inner.w - leftW - 16);
+      const ryStart = stackedTie ? inner.y + pillTopH + circleH + 4 : inner.y + pillTopH + 4;
+      const rAvailH = stackedTie ? Math.max(60, inner.h - pillTopH - circleH - 8) : availH - 8;
       const cards = [
         {
           title: "1. first-K (Input Order)",
@@ -1638,42 +1813,38 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       ];
 
-      const cardGap = 6;
-      const cardH = Math.min(82, Math.max(38, (rAvailH - cardGap * 2) / 3));
+      const cardGap = rAvailH < 130 ? 4 : 6;
+      const cardH = Math.min(82, Math.max(26, Math.floor((rAvailH - cardGap * 2) / 3)));
       const compactTie = cardH < 56;
       cards.forEach((card, i) => {
         const cyTop = ryStart + i * (cardH + cardGap);
-        drawRoundedBox(ctx, rx, cyTop, rw, cardH, 10, {
+        drawRoundedBox(ctx, rx, cyTop, rw, cardH, 8, {
           fill: card.bg,
           stroke: `${card.color}66`
         });
         ctx.save();
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        const mw = Math.max(60, rw - 20);
-        ctx.font = compactTie ? "700 10px Inter, sans-serif" : "700 11px Inter, sans-serif";
-        ctx.fillStyle = card.color;
-        ctx.fillText(card.title, rx + 10, cyTop + (compactTie ? 11 : 18), mw);
-        ctx.font = compactTie ? "600 8.5px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace";
-        ctx.fillStyle = PALETTE.ink;
-        ctx.fillText(card.drift, rx + 10, cyTop + (compactTie ? 24 : 38), mw);
-        ctx.fillStyle = PALETTE.sub;
-        if (!compactTie || cardH >= 42) {
-          ctx.fillText(card.ids, rx + 10, cyTop + (compactTie ? 35 : 56), mw);
+        const mw = Math.max(60, rw - 16);
+        if (cardH < 36) {
+          ctx.font = "700 9px Inter, sans-serif";
+          ctx.fillStyle = card.color;
+          ctx.fillText(`${card.title}: ${card.drift}`, rx + 8, cyTop + cardH * 0.5, mw);
+        } else {
+          ctx.font = compactTie ? "700 9.5px Inter, sans-serif" : "700 11px Inter, sans-serif";
+          ctx.fillStyle = card.color;
+          ctx.fillText(card.title, rx + 8, cyTop + (compactTie ? 10 : 18), mw);
+          ctx.font = compactTie ? "600 8.5px ui-monospace, monospace" : "600 9.5px ui-monospace, monospace";
+          ctx.fillStyle = PALETTE.ink;
+          ctx.fillText(card.drift, rx + 8, cyTop + (compactTie ? 24 : 38), mw);
+          if (!compactTie) {
+            ctx.fillStyle = PALETTE.sub;
+            ctx.fillText(card.ids, rx + 8, cyTop + 56, mw);
+          }
         }
         ctx.restore();
       });
     }
-
-    drawPillLabel(
-      ctx,
-      stackedTie
-        ? "Green: _vec3_gt · Red rings: first-K"
-        : "Green arrows: _vec3_gt (invariant) · Red rings: first-K (shuffled)",
-      cx,
-      inner.y + 14,
-      { color: PALETTE.ink, border: PALETTE.line, bounds: { x: inner.x + 4, w: inner.w - 8 } }
-    );
     ctx.restore();
 
     for (const h of handles) {
@@ -1681,7 +1852,8 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: PALETTE.green,
-        labelOffsetY: h.y < inner.y + 34 ? 22 : -22
+        bounds: { x: inner.x, y: inner.y + pillTopH, w: leftW, h: circleH },
+        labelOffsetY: h.y < inner.y + pillTopH + 26 ? 20 : -20
       });
     }
   },

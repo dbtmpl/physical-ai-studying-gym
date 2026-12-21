@@ -11,11 +11,13 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDragHandle,
   drawPanelFrame,
   drawPillLabel,
+  drawPillRow,
   drawRoundedBox,
   hasLayer,
   isHandleFocused
@@ -61,16 +63,28 @@ interface Lab56Layout {
 }
 
 function computeInnerGeom(safe: SafeRect) {
-  const pad = 16;
+  const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
   const x = safe.x + pad;
   const y = safe.y + pad;
-  const w = Math.max(240, safe.w - pad * 2);
-  const h = Math.max(220, safe.h - pad * 2);
-  const innerX = x + 12;
-  const innerY = y + 36;
-  const innerW = Math.max(200, w - 24);
-  const innerH = Math.max(170, h - 48);
-  return { x, y, w, h, innerX, innerY, innerW, innerH };
+  const w = Math.max(140, safe.w - pad * 2);
+  const h = Math.max(120, safe.h - pad * 2);
+  const headerH = h < 148 ? 22 : 34;
+  const innerPad = h < 148 || w < 460 ? 10 : 12;
+  const innerX = x + innerPad;
+  const innerY = y + headerH;
+  const innerW = Math.max(100, w - innerPad * 2);
+  const innerH = Math.max(80, h - headerH - innerPad);
+  const innerRect: SafeRect = {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: w,
+    fullH: h
+  };
+  return { x, y, w, h, innerX, innerY, innerW, innerH, innerRect };
 }
 
 const Lab56Inspector: React.FC<LabInspectorProps<Lab56Sim>> = ({ sim, params }) => {
@@ -448,25 +462,38 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Policy Architectures",
-      title: "Why Averaging Two Safe Paths Causes Robot Crashes",
-      body: "Suppose a robot must dodge a center pillar: sweeping cleanly Left and sweeping cleanly Right both succeed, yet averaging the two safe paths drives straight into the pillar! On screen right now is that top-down 2D obstacle arena showing valid Left/Right arcs alongside the colliding mean. Action Chunking (`ACT`), Diffusion Policy, and modern flow VLAs exist to commit cleanly to one safe branch.",
-      callout: "Multimodal robot policies must commit cleanly to one coherent branch rather than averaging safe paths.",
+      id: "intro-1-averaging-crash",
+      kicker: "Multimodal Averaging",
+      title: "Why MSE Loss Averages Two Safe Paths Into a Crash",
+      body: "Suppose a robot must dodge a round center pillar: sweeping cleanly Left (`-z`) and sweeping cleanly Right (`+z`) are both valid demonstrations. Yet a naive neural network trained with **MSE / L1 loss** (minimizing average squared or absolute error) learns to predict the straight-line midpoint between Left and Right, steering right through the obstacle! On screen is that top-down arena showing Left/Right modes alongside the purple path.",
+      callout: "Standard regression loss averages two safe avoidance branches straight into the center obstacle.",
       presetPatch: { mode: "act", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena"],
       focusHandles: [],
       hudIndices: [0, 3],
       autoPlay: false,
-      camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
+      camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-act",
-      kicker: "ACT & Ensembling",
-      title: "CVAE Latent Collapse and Temporal Mode-Flip Blending",
-      body: "Action Chunking with Transformers (`ACT`) encodes Left-vs-Right choices inside a **CVAE** (Conditional Variational Autoencoder) using style dial **`z`**, tethered to a bell curve by **KL weight `β`**. Raise `β` too high and **`posterior collapse`** crushes `z → 0`, emitting the colliding average! Worse, exponential ensembling blends overlapping chunks (`exp(−mj)`), crashing again whenever consecutive chunks flip modes.",
-      callout: "Watch the purple blended path crash whenever KL weight collapses z or consecutive chunks switch modes.",
-      presetPatch: { mode: "act", klBeta: 0.25, modeSwitch: true, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
+      id: "intro-2-act-cvae",
+      kicker: "ACT & CVAE",
+      title: "Style Dial z, KL Regularization β, and Posterior Collapse",
+      body: "**Action Chunking with Transformers (`ACT`)** adds a **CVAE** (Conditional Variational Autoencoder) with a hidden **style dial `z`** telling the decoder which branch to pick (`z < 0` Left, `z > 0` Right). During training, **KL penalty `β · D_KL`** (Kullback-Leibler divergence) pulls `z` gently toward a standard bell curve `N(0, I)` so it generalizes. Crank `β` too high (`1.65` here) and **posterior collapse** crushes effective latent `z_eff -> 0`, erasing the dial and crashing down the middle!",
+      callout: "Too much KL penalty β collapses z_eff -> 0, making the decoder ignore branch cues and crash.",
+      presetPatch: { mode: "act", klBeta: 1.65, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
+      visibleLayers: ["act-arena"],
+      focusHandles: [],
+      hudIndices: [0, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-temporal-ensembling",
+      kicker: "Temporal Ensembling",
+      title: "Overlapping Chunks exp(-m·j) and the Mode-Flip Trap",
+      body: "Even with a healthy dial `z`, **ACT** predicts a fresh overlapping action chunk every frame and blends them with exponential weights **`exp(-m·j)`** (shown by the purple/blue bars below: small `m` blends long history smoothly; large `m` trusts the newest chunk). That smooths jitter along one branch, yet if consecutive frames flip modes (Left then Right), linear blending averages them straight back into the pillar!",
+      callout: "Exponential ensembling crashes whenever consecutive chunks alternate between Left and Right branches.",
+      presetPatch: { mode: "act", klBeta: 0.2, modeSwitch: true, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena", "act-ensemble"],
       focusHandles: [],
       hudIndices: [1, 3],
@@ -474,37 +501,63 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
     },
     {
-      id: "intro-2-diffusion",
+      id: "intro-4-diffusion-idea",
       kicker: "Diffusion Policy",
-      title: "DDIM Trajectory Denoising and Sharp Velocity Reversals",
-      body: "Diffusion Policy avoids averaging by sculpting one coherent path from noise over **`DDIM`** (fast deterministic denoising) steps, then running a short slice before replanning (**receding horizon**). Backbone matters: local **`1D` conv** windows blur sudden turns and clip the green dashed reversal peak, whereas **Temporal Self-Attention** links distant steps directly to keep sharp turns exact.",
-      callout: "Purple bars below show denoising error dropping step by step as attention locks onto the exact reversal peak.",
+      title: "Denoising One Coherent Chunk Over Receding Horizon (To, Tp, Ta)",
+      body: "**Diffusion Policy** drops single-point averaging altogether: it starts from random Gaussian static noise and iteratively denoises **one coherent action chunk** without mixing branches. It follows a **receding horizon `(T_o, T_p, T_a)`**: read the last `T_o = 2` camera observations, predict `T_p = 32` future motor steps, and execute only the shaded purple slice of `T_a = 8` steps before replanning fresh!",
+      callout: "Executing a short slice T_a of one denoised chunk commits cleanly to one mode before replanning.",
       presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
-      visibleLayers: ["diffusion-traj", "diffusion-ddim"],
+      visibleLayers: ["diffusion-traj"],
       focusHandles: [],
-      hudIndices: [2, 3],
+      hudIndices: [0, 3],
       autoPlay: false,
       camera: { scale: 1.08, nx: 0.50, ny: 0.45 }
     },
     {
-      id: "intro-3-lineage",
-      kicker: "2026 Landscape",
-      title: "Navigating the VLA Speed-vs-Memory Pareto Frontier",
-      body: "Each circle plots a landmark policy by latency (horizontal) and GPU VRAM (vertical). Moving from sequential token decoders to parallel `L1` heads (`OpenVLA-OFT`), lightweight flow experts (`SmolVLA`, `π₀.₅`), and World-Action Models (`DreamZero`) lifts speed > 10×. The dashed purple **Pareto frontier** marks the fastest `Hz` at each memory cap; drag green **SLA crosshairs** to test hard latency and VRAM budgets.",
-      callout: "The dashed purple curve marks the 2026 Pareto frontier: fastest control Hz at each edge VRAM ceiling.",
+      id: "intro-5-ddim-backbone",
+      kicker: "DDIM & Backbones",
+      title: "DDIM Steps and 1D Conv vs Temporal Self-Attention",
+      body: "Instead of slow 1000-step stochastic `DDPM` sampling, **`DDIM`** runs fast deterministic denoising in ~10 steps (purple RMSE bars below). Backbone wiring still matters at sharp turns: orange **`1D Conv`** kernels average neighboring timesteps and round off the sharp green velocity reversal peak, whereas blue **Temporal Self-Attention** links distant steps directly to keep rapid reversals crisp.",
+      callout: "Temporal Self-Attention preserves sharp velocity reversals that local 1D convolutions smooth down.",
+      presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "conv1d", ddimSteps: 10, execHorizon: 8 },
+      visibleLayers: ["diffusion-traj", "diffusion-ddim"],
+      focusHandles: [],
+      hudIndices: [1, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.06, nx: 0.50, ny: 0.48 }
+    },
+    {
+      id: "intro-6-pareto-axes",
+      kicker: "Hardware Budgets",
+      title: "Reading Latency, VRAM, the Pareto Frontier, and SLA Crosshairs",
+      body: "Now switch to the 2026 architecture scatter: horizontal axis is **inference latency** in ms (left is faster), vertical axis is **VRAM** (GPU memory in GB, log scale), and bubble size shows parameter count (`B`). The dashed purple **Pareto frontier** connects models where no rival beats them on *both* speed and memory. Green **`SLA`** crosshairs (Service-Level Agreement) mark your hard latency and memory deployment box.",
+      callout: "Only models inside the bottom-left green SLA box meet both your control speed and GPU memory limits.",
       presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["lineage-pareto"],
       focusHandles: [],
-      hudIndices: [0, 2],
+      hudIndices: [0, 1, 2],
       autoPlay: false,
-      camera: { scale: 1.08, nx: 0.50, ny: 0.52 }
+      camera: { scale: 1.04, nx: 0.48, ny: 0.50 }
+    },
+    {
+      id: "intro-7-2026-shift",
+      kicker: "2026 Landscape",
+      title: "Three Waves: Autoregressive Tokens to Parallel Flow and WAMs",
+      body: "Look at the three waves across the scatter map: (1) early autoregressive token VLAs (`RT-2`, `OpenVLA`, ~3 to 5 Hz) generate discrete bins one by one; (2) 2025 to 2026 parallel continuous `L1` and flow-matching chunks (`OpenVLA-OFT`, `π₀-FAST`, `SmolVLA`, `π₀.₅`, 45 to 71 Hz) shift speed >10×; (3) scaled `14B` video+action World-Action Models (`DreamZero`) trade extra VRAM for broad physical prediction.",
+      callout: "Parallel continuous heads and reusable VLM caches lift edge VLA control rates from ~4 Hz to 45-71 Hz.",
+      presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
+      visibleLayers: ["lineage-pareto"],
+      focusHandles: [],
+      hudIndices: [0, 2, 3],
+      autoPlay: false,
+      camera: { scale: 1.08, nx: 0.52, ny: 0.52 }
     }
   ],
   steps: [
     {
       id: "act-cvae-collapse",
       title: "ACT CVAE: Bimodal Paths & KL Collapse",
-      body: "We start with Action Chunking with Transformers (`ACT`) dodging a circular obstacle. Its conditional VAE compresses left-or-right choices into latent `z`, while KL weight `β` pulls `z` toward standard normal `N(0, I)`. Raise `β >= 1.20` to trigger posterior collapse (`z_eff -> 0`) and watch the purple path average straight into the center obstacle.",
+      body: "We start with Action Chunking with Transformers (`ACT`) dodging a circular obstacle. Its conditional VAE compresses left-or-right choices into latent `z`, while KL weight `β` pulls `z` toward standard normal `N(0, I)`, shrinking effective latent amplitude `z_eff`. Raise `β >= 1.20` to trigger posterior collapse (`z_eff -> 0`) and watch the purple path average straight into the center obstacle.",
       tryPrompt:
         "Raise **CVAE KL Weight** $\\beta$ to $\\ge 1.20$ until posterior collapse steers the path straight into the obstacle.",
       presetPatch: {
@@ -711,14 +764,29 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         label: "DDIM Reverse Step & Receding Horizon",
         formula:
           "x_{t_{\\text{prev}}} = \\sqrt{\\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{\\epsilon}_\\theta(x_t, o_t, t)",
-        note: "Predicting $T_p$ steps from $T_o$ observations and executing $T_a$ steps avoids cross-mode averaging [@chi2023diffusion; @ho2020].",
+        note: "Predicting $T_p$ steps from $T_o$ observations and executing $T_a$ steps avoids cross-mode averaging [@chi2023diffusion; @ho2020]. Here $\\bar{\\alpha}_t$ is cumulative signal retention at denoising step $t$ and $\\hat{\\epsilon}_\\theta$ is the network's predicted noise residual.",
         citations: ["chi2023diffusion", "ho2020"]
       }
     },
     {
       id: "vla-wam-2026-lineage",
       title: "2026 VLA / WAM Architecture Pareto Frontier",
-      body: "Iterative denoising solves multimodality, leaving one final hurdle: fitting large robot policies inside strict speed and memory budgets (`Control Hz = 1000 / (T_VLM + N_denoise * T_expert)`). The Pareto frontier marks models offering the fastest control rate at each VRAM footprint. Click a model circle on the scatter and drag the green `SLA` crosshairs to check which 2026 designs fit your budget.",
+      bridgePages: [
+        {
+          id: "bridge-diffusion-to-lineage",
+          kicker: "Concept Bridge",
+          title: "From Single-Trajectory Denoising to Real-Time Hardware Budgets",
+          body: "Step 3 showed that extra DDIM denoising steps cut error at the cost of extra neural evaluations. In real robots, control rate follows Control Hz = 1000 / (T_VLM + N_denoise · T_expert): for example, a 15 ms VLM prefix plus 5 action-expert steps at 2 ms each yields 1000 / 25 = 40 Hz. Next, inspect how 2026 policies trade latency and VRAM across the Pareto frontier.",
+          callout: "Click model bubbles and drag the green SLA crosshairs next to test which 2026 VLAs fit your compute budget.",
+          presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
+          visibleLayers: ["lineage-pareto"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Iterative denoising solves multimodality, leaving one final hurdle: fitting large robot policies inside strict speed and memory budgets (`Control Hz = 1000 / (T_VLM + N_denoise · T_expert)`). The Pareto frontier marks models offering the fastest control rate at each VRAM footprint. Click a model circle on the scatter and drag the green `SLA` crosshairs to check which 2026 designs fit your budget.",
       tryPrompt:
         "Click any model node on the Pareto scatter (e.g. **π₀.₅**, **OpenVLA-OFT**, or **DreamZero**) and drag the **SLA** crosshairs.",
       presetPatch: {
@@ -1014,11 +1082,18 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
 
     if (mode === "act") {
       const showEnsemble = hasLayer(state, "act-ensemble");
-      const topH = showEnsemble ? g.innerH * 0.64 : g.innerH;
-      const arenaX = g.innerX + 24;
-      const arenaW = g.innerW - 48;
-      const arenaY = g.innerY + 14;
-      const arenaH = topH - 22;
+      const panels = computeResponsiveTwoPanels(g.innerRect, true, showEnsemble, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.62,
+        minSideBySideW: 99999
+      });
+      const topBox = panels.left;
+      const botBox = panels.right;
+      const arenaX = topBox.x + 16;
+      const arenaW = Math.max(60, topBox.w - 32);
+      const arenaY = topBox.y + 12;
+      const arenaH = Math.max(40, topBox.h - 20);
       const midY = arenaY + arenaH * 0.5;
       const yScale = arenaH * 1.1;
       sim.actYScale = yScale;
@@ -1029,20 +1104,18 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       const candidates: DragHandle[] = [
         {
           id: "latentZ",
-          x: clamp(zx, arenaX + 16, arenaX + arenaW - 16),
-          y: clamp(zy, arenaY + 16, arenaY + arenaH - 16),
+          x: clamp(zx, arenaX + 14, arenaX + arenaW - 14),
+          y: clamp(zy, arenaY + 14, arenaY + arenaH - 14),
           radius: 8,
           label: `z = ${sim.latentZ.toFixed(2)}`
         }
       ];
 
       if (showEnsemble) {
-        const botY = g.innerY + topH + 14;
-        const botH = g.innerH - topH - 14;
-        const mBarX = g.innerX + 28;
-        const mBarW = g.innerW - 56;
+        const mBarW = Math.max(60, Math.min(safe.w - 24, botBox.w - 28));
+        const mBarX = botBox.x + (botBox.w - mBarW) * 0.5;
         const mx = mBarX + clamp((sim.ensembleM - 0.005) / 0.795, 0, 1) * mBarW;
-        const my = botY + botH - 20;
+        const my = botBox.y + botBox.h - 16;
         candidates.push({
           id: "ensembleM",
           x: clamp(mx, mBarX + 8, mBarX + mBarW - 8),
@@ -1057,11 +1130,18 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
 
     if (mode === "diffusion") {
       const showDdim = hasLayer(state, "diffusion-ddim");
-      const topH = showDdim ? g.innerH * 0.60 : g.innerH;
-      const plotX = g.innerX + 34;
-      const plotW = g.innerW - 54;
-      const plotY = g.innerY + 18;
-      const plotH = topH - 30;
+      const panels = computeResponsiveTwoPanels(g.innerRect, true, showDdim, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.60,
+        minSideBySideW: 99999
+      });
+      const topBox = panels.left;
+      const botBox = panels.right;
+      const plotX = topBox.x + (topBox.w < 360 ? 18 : 30);
+      const plotW = Math.max(60, topBox.w - (topBox.w < 360 ? 32 : 48));
+      const plotY = topBox.y + (topBox.w < 420 ? 34 : 18);
+      const plotH = Math.max(40, topBox.h - (topBox.w < 420 ? 44 : 30));
       const midY = plotY + plotH * 0.52;
       const yScale = plotH * 0.42;
 
@@ -1072,25 +1152,23 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         {
           id: "cornerAmp",
           x: peakX,
-          y: clamp(peakY, plotY + 14, plotY + plotH - 14),
+          y: clamp(peakY, plotY + 12, plotY + plotH - 12),
           radius: 8,
           label: `Peak ${sim.cornerAmp.toFixed(2)}`
         }
       ];
 
       if (showDdim) {
-        const botY = g.innerY + topH + 14;
-        const botH = g.innerH - topH - 14;
-        const dX = g.innerX + 34;
-        const dW = g.innerW - 54;
+        const dW = Math.max(60, Math.min(safe.w - 24, botBox.w - 28));
+        const dX = botBox.x + (botBox.w - dW) * 0.5;
         const stepX = dX + ((sim.ddimSteps - 2) / 18) * dW;
-        const stepY = botY + botH - 22;
+        const stepY = botBox.y + botBox.h - 16;
         candidates.push({
           id: "ddimSteps",
           x: clamp(stepX, dX + 8, dX + dW - 8),
           y: stepY,
           radius: 8,
-          label: `${sim.ddimSteps} DDIM steps`
+          label: `${sim.ddimSteps} DDIM`
         });
       }
 
@@ -1098,10 +1176,12 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
     }
 
     // Mode C: Pareto SLA Crosshair Handles
-    const plotX = g.innerX + 52;
-    const plotW = g.innerW - 76;
-    const plotY = g.innerY + 22;
-    const plotH = g.innerH - 54;
+    const padL = g.innerW < 380 ? 36 : 50;
+    const padR = g.innerW < 380 ? 12 : 22;
+    const plotX = g.innerX + padL;
+    const plotW = Math.max(80, g.innerW - padL - padR);
+    const plotY = g.innerY + 18;
+    const plotH = Math.max(60, g.innerH - 46);
 
     const lx = plotX + clamp((sim.latencyBudgetMs - 10) / 315, 0.04, 0.96) * plotW;
     const my = plotY + plotH - clamp((Math.log10(sim.memoryBudgetGb) - 0) / 2.15, 0.04, 0.96) * plotH;
@@ -1110,13 +1190,13 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       {
         id: "latencyBudget",
         x: lx,
-        y: plotY + 18,
+        y: plotY + 16,
         radius: 8,
         label: `SLA ≤ ${sim.latencyBudgetMs.toFixed(0)}ms`
       },
       {
         id: "memoryBudget",
-        x: plotX + plotW - 22,
+        x: plotX + plotW - 18,
         y: my,
         radius: 8,
         label: `VRAM ≤ ${sim.memoryBudgetGb.toFixed(1)}GB`
@@ -1127,29 +1207,31 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
     const g = computeInnerGeom(ctx.safe);
 
     if (handleId === "latentZ") {
-      const yScale = sim.actYScale > 20 ? sim.actYScale : (g.innerH * 0.64 - 22) * 1.1;
+      const yScale = sim.actYScale > 20 ? sim.actYScale : (g.innerH * 0.62 - 20) * 1.1;
       sim.latentZ = clamp(sim.latentZ - (ctx.dy / (0.34 * yScale)) * 2, -2, 2);
     } else if (handleId === "ensembleM") {
-      const mBarW = g.innerW - 56;
+      const mBarW = Math.max(60, Math.min(ctx.safe.w - 24, g.innerW - 28));
       sim.ensembleM = clamp(sim.ensembleM + (ctx.dx / mBarW) * 0.795, 0.005, 0.8);
     } else if (handleId === "cornerAmp") {
       const topH = g.innerH * 0.60;
-      const plotH = topH - 30;
+      const plotH = Math.max(40, topH - 34);
       const yScale = plotH * 0.42;
       sim.cornerAmp = clamp(sim.cornerAmp - ctx.dy / yScale, 0.35, 1.0);
     } else if (handleId === "ddimSteps") {
-      const dW = g.innerW - 54;
-      const plotX = g.innerX + 34;
-      const t = clamp((ctx.x - plotX) / dW, 0, 1);
+      const dW = Math.max(60, Math.min(ctx.safe.w - 24, g.innerW - 28));
+      const dX = g.innerX + (g.innerW - dW) * 0.5;
+      const t = clamp((ctx.x - dX) / dW, 0, 1);
       sim.ddimSteps = Math.round(2 + t * 18);
     } else if (handleId === "latencyBudget") {
-      const plotX = g.innerX + 52;
-      const plotW = g.innerW - 76;
+      const padL = g.innerW < 380 ? 36 : 50;
+      const padR = g.innerW < 380 ? 12 : 22;
+      const plotX = g.innerX + padL;
+      const plotW = Math.max(80, g.innerW - padL - padR);
       const t = clamp((ctx.x - plotX) / plotW, 0.03, 0.98);
       sim.latencyBudgetMs = Math.round(10 + t * 315);
     } else if (handleId === "memoryBudget") {
-      const plotY = g.innerY + 22;
-      const plotH = g.innerH - 54;
+      const plotY = g.innerY + 18;
+      const plotH = Math.max(60, g.innerH - 46);
       const t = clamp(1 - (ctx.y - plotY) / plotH, 0.04, 0.98);
       sim.memoryBudgetGb = Number(Math.pow(10, t * 2.15).toFixed(1));
     }
@@ -1177,10 +1259,10 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
     const g = computeInnerGeom(safe);
     const title =
       mode === "act"
-        ? "Mode A · ACT CVAE Bimodal Decoder & Temporal Ensembling"
+        ? "ACT CVAE Bimodal Decoder & Temporal Ensembling"
         : mode === "diffusion"
-        ? "Mode B · Diffusion Policy Receding Horizon & DDIM Denoising"
-        : "Mode C · 2026 VLA / WAM Architecture Lineage & Pareto Frontier";
+        ? "Diffusion Policy Receding Horizon & DDIM Denoising"
+        : "2026 VLA / WAM Architecture Lineage & Pareto Frontier";
     const sub =
       mode === "act"
         ? `β=${klBeta.toFixed(2)} · m=${sim.ensembleM.toFixed(3)} · ${modeSwitch ? "Flip ±z" : "Fixed z"}`
@@ -1188,7 +1270,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         ? `(To=2, Tp=32, Ta=${execHorizon}) · ${sim.ddimSteps} DDIM steps`
         : `SLA ≤ ${sim.latencyBudgetMs.toFixed(0)} ms · VRAM ≤ ${sim.memoryBudgetGb.toFixed(1)} GB`;
 
-    drawPanelFrame(ctx, g.x, g.y, g.w, g.h, title, sub, PALETTE.purple);
+    const inner = drawPanelFrame(ctx, g.x, g.y, g.w, g.h, title, sub, PALETTE.purple);
+    const innerBounds = { x: inner.x + 2, y: inner.y + 2, w: Math.max(60, inner.w - 4), h: Math.max(60, inner.h - 4) };
 
     if (mode === "act") {
       const act = simulateActEnsemble({
@@ -1198,17 +1281,24 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         modeSwitch
       });
       const showEnsemble = hasLayer(state, "act-ensemble");
-      const topH = showEnsemble ? g.innerH * 0.64 : g.innerH;
-      drawRoundedBox(ctx, g.innerX, g.innerY, g.innerW, topH, 10, {
+      const panels = computeResponsiveTwoPanels(g.innerRect, true, showEnsemble, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.62,
+        minSideBySideW: 99999
+      });
+      const topBox = panels.left;
+      const botBox = panels.right;
+      drawRoundedBox(ctx, topBox.x, topBox.y, topBox.w, topBox.h, 10, {
         fill: "#f8fafc",
         stroke: PALETTE.line,
         lineWidth: 1.2
       });
 
-      const arenaX = g.innerX + 24;
-      const arenaW = g.innerW - 48;
-      const arenaY = g.innerY + 14;
-      const arenaH = topH - 22;
+      const arenaX = topBox.x + 16;
+      const arenaW = Math.max(60, topBox.w - 32);
+      const arenaY = topBox.y + 12;
+      const arenaH = Math.max(40, topBox.h - 20);
       const midY = arenaY + arenaH * 0.5;
       const yScale = arenaH * 1.1;
       sim.actYScale = yScale;
@@ -1240,12 +1330,14 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         ctx.restore();
         drawPillLabel(ctx, label, toX(0.5), toY(ys[20]) + offsetLabelY, {
           color,
-          border: `${color}55`
+          border: `${color}55`,
+          font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: topBox
         });
       };
 
-      drawBranch(act.rightBranchY, PALETTE.blue, "Right Mode (+z)", -16);
-      drawBranch(act.leftBranchY, PALETTE.green, "Left Mode (-z)", 16);
+      drawBranch(act.rightBranchY, PALETTE.blue, "Right (+z)", -14);
+      drawBranch(act.leftBranchY, PALETTE.green, "Left (-z)", 14);
 
       // Overlapping chunk predictions
       for (const ch of act.sampleChunks) {
@@ -1277,7 +1369,7 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       ctx.strokeStyle = act.collided ? PALETTE.red : PALETTE.slate;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.font = '700 9.5px ui-monospace, monospace';
+      ctx.font = '700 9px ui-monospace, monospace';
       ctx.fillStyle = act.collided ? PALETTE.red : PALETTE.ink;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -1302,36 +1394,40 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         ctx,
         act.collided
           ? modeSwitch
-            ? "Mode-Averaging Crash into Obstacle!"
-            : "Posterior Collapse Crash (z_eff → 0)!"
-          : "Clean Single-Mode Obstacle Avoidance",
-        g.innerX + g.innerW - 140,
-        g.innerY + 16,
-        act.collided ? PALETTE.red : PALETTE.green
+            ? "Mode-Averaging Crash!"
+            : "Posterior Collapse (z_eff → 0)!"
+          : "Clean Single-Mode Path",
+        topBox.x + topBox.w - 8,
+        topBox.y + 14,
+        act.collided ? PALETTE.red : PALETTE.green,
+        { bounds: topBox }
       );
 
-      // Bottom panel: Decay parameter bar + chunk buffer weights
+      // Bottom panel: Decay parameter bar + chunk buffer weights (strictly bounded inside safe.w - 24)
       if (showEnsemble) {
-        const botY = g.innerY + topH + 14;
-        const botH = g.innerH - topH - 14;
-        drawRoundedBox(ctx, g.innerX, botY, g.innerW, botH, 10, {
+        drawRoundedBox(ctx, botBox.x, botBox.y, botBox.w, botBox.h, 10, {
           fill: "#ffffff",
           stroke: PALETTE.line,
           lineWidth: 1.2
         });
 
-        ctx.font = '700 10.5px Inter, ui-sans-serif, sans-serif';
+        ctx.font = botBox.w < 380
+          ? '700 9.5px Inter, ui-sans-serif, sans-serif'
+          : '700 10.5px Inter, ui-sans-serif, sans-serif';
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
         ctx.fillText(
-          `ACT Buffer Weights w_j = exp(-m·j) / Σ exp(-m·k) · 16 Overlapping Chunks`,
-          g.innerX + 12,
-          botY + 16
+          botBox.w < 380
+            ? "ACT Weights w_j = exp(-m·j) / Σ"
+            : "ACT Buffer Weights w_j = exp(-m·j) / Σ exp(-m·k) · 16 Overlapping Chunks",
+          botBox.x + 10,
+          botBox.y + 14,
+          Math.max(80, botBox.w - 20)
         );
 
-        const mBarX = g.innerX + 28;
-        const mBarW = g.innerW - 56;
-        const trackY = botY + botH - 20;
+        const mBarW = Math.max(60, Math.min(safe.w - 24, botBox.w - 28));
+        const mBarX = botBox.x + (botBox.w - mBarW) * 0.5;
+        const trackY = botBox.y + botBox.h - 16;
         ctx.beginPath();
         ctx.moveTo(mBarX, trackY);
         ctx.lineTo(mBarX + mBarW, trackY);
@@ -1343,9 +1439,10 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         // Mini weight bars above track
         const maxW = Math.max(0.01, ...act.weights);
         const slotW = mBarW / act.weights.length;
+        const maxBarH = Math.max(10, botBox.h - 46);
         act.weights.forEach((w, j) => {
-          const bh = (w / maxW) * Math.max(12, botH - 54);
-          drawRoundedBox(ctx, mBarX + j * slotW + 2, trackY - 8 - bh, Math.max(4, slotW - 4), bh, 2, {
+          const bh = clamp((w / maxW) * maxBarH, 2, maxBarH);
+          drawRoundedBox(ctx, mBarX + j * slotW + 1.5, trackY - 7 - bh, Math.max(3, slotW - 3), bh, 2, {
             fill: j === 0 ? PALETTE.purple : PALETTE.blue
           });
         });
@@ -1360,17 +1457,26 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         execHorizon
       });
 
-      const topH = g.innerH * 0.60;
-      drawRoundedBox(ctx, g.innerX, g.innerY, g.innerW, topH, 10, {
+      const showDdim = hasLayer(state, "diffusion-ddim");
+      const panels = computeResponsiveTwoPanels(g.innerRect, true, showDdim, {
+        pad: 0,
+        gap: 10,
+        topFrac: 0.60,
+        minSideBySideW: 99999
+      });
+      const topBox = panels.left;
+      const botBox = panels.right;
+      drawRoundedBox(ctx, topBox.x, topBox.y, topBox.w, topBox.h, 10, {
         fill: "#f8fafc",
         stroke: PALETTE.line,
         lineWidth: 1.2
       });
 
-      const plotX = g.innerX + 34;
-      const plotW = g.innerW - 54;
-      const plotY = g.innerY + 18;
-      const plotH = topH - 30;
+      const compactTop = topBox.w < 420;
+      const plotX = topBox.x + (topBox.w < 360 ? 18 : 30);
+      const plotW = Math.max(60, topBox.w - (topBox.w < 360 ? 32 : 48));
+      const plotY = topBox.y + (compactTop ? 34 : 18);
+      const plotH = Math.max(40, topBox.h - (compactTop ? 44 : 30));
       const midY = plotY + plotH * 0.52;
       const yScale = plotH * 0.42;
       const toX = (s: number) => plotX + s * plotW;
@@ -1383,9 +1489,6 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         stroke: `${PALETTE.purple}55`,
         lineWidth: 1,
         dash: [4, 3]
-      });
-      drawPillLabel(ctx, `Exec T_a=${execHorizon}`, plotX + taFrac * plotW * 0.5, plotY + 12, {
-        color: PALETTE.purple
       });
 
       // Zero axis
@@ -1420,56 +1523,85 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       plotCurve(diff.convTraj, PALETTE.orange, backbone === "conv1d" ? 3.0 : 1.7);
       plotCurve(diff.attnTraj, PALETTE.blue, backbone === "attention" ? 3.0 : 1.7);
 
-      drawBadge(ctx, "Target Sharp Reversal", plotX + plotW - 76, plotY + 12, PALETTE.green);
-      drawBadge(ctx, "1D Conv (Rounded)", plotX + plotW - 76, plotY + 34, PALETTE.orange);
-      drawBadge(ctx, "Temporal Attn (Crisp)", plotX + plotW - 76, plotY + 56, PALETTE.blue);
-
-      // Bottom panel: DDIM Step Scrub & Noise Schedule
-      const botY = g.innerY + topH + 14;
-      const botH = g.innerH - topH - 14;
-      drawRoundedBox(ctx, g.innerX, botY, g.innerW, botH, 10, {
-        fill: "#ffffff",
-        stroke: PALETTE.line,
-        lineWidth: 1.2
-      });
-
-      ctx.font = '700 10.5px Inter, ui-sans-serif, sans-serif';
-      ctx.fillStyle = PALETTE.ink;
-      ctx.textAlign = "left";
-      ctx.fillText(
-        `DDIM Reverse Denoising Convergence (RMSE: ${diff.initialRmse.toFixed(2)} → ${diff.finalRmse.toFixed(3)})`,
-        g.innerX + 12,
-        botY + 16
-      );
-
-      const dX = g.innerX + 34;
-      const dW = g.innerW - 54;
-      const trackY = botY + botH - 22;
-      ctx.beginPath();
-      ctx.moveTo(dX, trackY);
-      ctx.lineTo(dX + dW, trackY);
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 4;
-      ctx.lineCap = "round";
-      ctx.stroke();
-
-      // Plot RMSE bars across DDIM steps
-      const maxR = Math.max(0.4, diff.initialRmse);
-      const bW = dW / diff.rmseHistory.length;
-      diff.rmseHistory.forEach((r, idx) => {
-        const bh = clamp(r / maxR, 0.04, 1) * Math.max(12, botH - 58);
-        drawRoundedBox(ctx, dX + idx * bW + 2, trackY - 10 - bh, Math.max(4, bW - 4), bh, 2, {
-          fill: idx === diff.rmseHistory.length - 1 ? PALETTE.green : PALETTE.purple,
-          stroke: "none"
+      if (compactTop) {
+        drawPillRow(
+          ctx,
+          [
+            { text: `Exec T_a=${execHorizon}`, color: PALETTE.purple, border: `${PALETTE.purple}55`, bg: "#ffffff" },
+            { text: "Target Peak", color: PALETTE.green, border: `${PALETTE.green}55`, bg: "#ffffff" },
+            { text: "1D Conv", color: PALETTE.orange, border: `${PALETTE.orange}55`, bg: "#ffffff" },
+            { text: "Temp Attn", color: PALETTE.blue, border: `${PALETTE.blue}55`, bg: "#ffffff" }
+          ],
+          topBox.x + 6,
+          topBox.y + 12,
+          Math.max(80, topBox.w - 12),
+          { align: "left", font: '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', rowH: 17 }
+        );
+      } else {
+        drawPillLabel(ctx, `Exec T_a=${execHorizon}`, plotX + taFrac * plotW * 0.5, plotY + 12, {
+          color: PALETTE.purple,
+          bounds: topBox
         });
-      });
+        drawBadge(ctx, "Target Sharp Reversal", plotX + plotW - 76, plotY + 12, PALETTE.green, { bounds: topBox });
+        drawBadge(ctx, "1D Conv (Rounded)", plotX + plotW - 76, plotY + 34, PALETTE.orange, { bounds: topBox });
+        drawBadge(ctx, "Temporal Attn (Crisp)", plotX + plotW - 76, plotY + 56, PALETTE.blue, { bounds: topBox });
+      }
+
+      // Bottom panel: DDIM Step Scrub & Noise Schedule (strictly scaled to fit safe.w - 24)
+      if (showDdim) {
+        drawRoundedBox(ctx, botBox.x, botBox.y, botBox.w, botBox.h, 10, {
+          fill: "#ffffff",
+          stroke: PALETTE.line,
+          lineWidth: 1.2
+        });
+
+        ctx.font = botBox.w < 380
+          ? '700 9.5px Inter, ui-sans-serif, sans-serif'
+          : '700 10.5px Inter, ui-sans-serif, sans-serif';
+        ctx.fillStyle = PALETTE.ink;
+        ctx.textAlign = "left";
+        ctx.fillText(
+          botBox.w < 380
+            ? `DDIM RMSE: ${diff.initialRmse.toFixed(2)} → ${diff.finalRmse.toFixed(3)}`
+            : `DDIM Reverse Denoising Convergence (RMSE: ${diff.initialRmse.toFixed(2)} → ${diff.finalRmse.toFixed(3)})`,
+          botBox.x + 10,
+          botBox.y + 14,
+          Math.max(80, botBox.w - 20)
+        );
+
+        const dW = Math.max(60, Math.min(safe.w - 24, botBox.w - 28));
+        const dX = botBox.x + (botBox.w - dW) * 0.5;
+        const trackY = botBox.y + botBox.h - 16;
+        ctx.beginPath();
+        ctx.moveTo(dX, trackY);
+        ctx.lineTo(dX + dW, trackY);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // Plot RMSE bars across DDIM steps within dW and botBox.h
+        const maxR = Math.max(0.4, diff.initialRmse);
+        const bW = dW / diff.rmseHistory.length;
+        const maxBarH = Math.max(10, botBox.h - 46);
+        diff.rmseHistory.forEach((r, idx) => {
+          const bh = clamp(r / maxR, 0.04, 1) * maxBarH;
+          drawRoundedBox(ctx, dX + idx * bW + 1.5, trackY - 8 - bh, Math.max(3, bW - 3), bh, 2, {
+            fill: idx === diff.rmseHistory.length - 1 ? PALETTE.green : PALETTE.purple,
+            stroke: "none"
+          });
+        });
+      }
     } else {
       // Mode C: 2026 VLA / WAM Pareto Scatter (Latency ms vs VRAM GB)
       const pareto = evaluateVlaParetoBudget(sim.latencyBudgetMs, sim.memoryBudgetGb);
-      const plotX = g.innerX + 52;
-      const plotW = g.innerW - 76;
-      const plotY = g.innerY + 22;
-      const plotH = g.innerH - 54;
+      const padL = g.innerW < 380 ? 36 : 50;
+      const padR = g.innerW < 380 ? 12 : 22;
+      const plotX = g.innerX + padL;
+      const plotW = Math.max(80, g.innerW - padL - padR);
+      const plotY = g.innerY + 18;
+      const plotH = Math.max(60, g.innerH - 46);
+      const plotBounds = { x: plotX + 2, y: plotY + 2, w: Math.max(60, plotW - 4), h: Math.max(40, plotH - 4) };
 
       const toX = (lat: number) => plotX + clamp((lat - 10) / 315, 0.03, 0.97) * plotW;
       const toY = (gb: number) =>
@@ -1510,25 +1642,30 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       ctx.restore();
 
       // Axis labels
-      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.font = '600 9.5px ui-monospace, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
-      ctx.fillText("Inference Latency (ms, lower is faster →)", plotX + plotW * 0.5, plotY + plotH + 20);
+      ctx.fillText(
+        plotW < 280 ? "Latency (ms, lower = faster)" : "Inference Latency (ms, lower is faster →)",
+        plotX + plotW * 0.5,
+        plotY + plotH + 18,
+        plotW
+      );
       ctx.save();
-      ctx.translate(plotX - 34, plotY + plotH * 0.5);
+      ctx.translate(plotX - (g.innerW < 380 ? 24 : 34), plotY + plotH * 0.5);
       ctx.rotate(-Math.PI / 2);
-      ctx.fillText("VRAM Footprint (GB, log)", 0, 0);
+      ctx.fillText("VRAM (GB, log)", 0, 0);
       ctx.restore();
 
       // Plot models with staggered label offsets to prevent overlap
       const labelOffsets: Record<string, [number, number]> = {
-        rt2: [-26, 16],
-        openvla: [0, -16],
-        pi0_fast: [16, -15],
-        openvla_oft: [34, -14],
-        smolvla: [28, -14],
-        pi05: [36, 14],
-        dreamzero: [0, -16]
+        rt2: [-20, 15],
+        openvla: [0, -15],
+        pi0_fast: [12, -14],
+        openvla_oft: [28, -14],
+        smolvla: [24, -14],
+        pi05: [30, 14],
+        dreamzero: [0, -15]
       };
 
       sim.modelHitBoxes = [];
@@ -1537,7 +1674,7 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         const my = toY(m.vramGb);
         const isSel = m.id === sim.selectedModelId;
         const isFit = pareto.feasibleIds.includes(m.id);
-        const rad = clamp(6 + Math.sqrt(m.paramsB) * 1.4, 7, 15);
+        const rad = clamp(5 + Math.sqrt(m.paramsB) * 1.25, 6, 14);
         sim.modelHitBoxes.push({ id: m.id, x: mx, y: my, r: rad });
 
         ctx.save();
@@ -1559,12 +1696,15 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         const [ox, oy] = labelOffsets[m.id] ?? [0, -14];
         drawPillLabel(ctx, `${m.name}`, mx + ox, my + oy, {
           color: isSel ? PALETTE.ink : m.color,
-          border: isSel ? m.color : PALETTE.line
+          border: isSel ? m.color : PALETTE.line,
+          font: plotW < 300 ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace' : '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          padX: plotW < 300 ? 4 : 6,
+          bounds: plotBounds
         });
       }
 
       // SLA Crosshair lines
-      drawArrow(ctx, slaX, plotY + 26, slaX, plotY + plotH, {
+      drawArrow(ctx, slaX, plotY + 24, slaX, plotY + plotH, {
         color: PALETTE.green,
         lineWidth: 1.2,
         dash: [3, 3],
@@ -1574,34 +1714,34 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       // Selected model callout card in top-right corner of Pareto plot
       const selModel =
         VLA_LINEAGE_MODELS.find((m) => m.id === sim.selectedModelId) ?? VLA_LINEAGE_MODELS[4];
-      const cardW = Math.min(236, Math.max(165, plotW - 16));
-      const cardX = Math.max(plotX + 6, plotX + plotW - cardW - 10);
-      const cardY = plotY + 34;
-      drawRoundedBox(ctx, cardX, cardY, cardW, 46, 8, {
+      const cardW = Math.min(220, Math.max(132, plotW * 0.54));
+      const cardX = Math.max(plotX + 6, plotX + plotW - cardW - 8);
+      const cardY = plotY + 32;
+      drawRoundedBox(ctx, cardX, cardY, cardW, 42, 8, {
         fill: "rgba(255, 255, 255, 0.94)",
         stroke: selModel.color,
         lineWidth: 1.3
       });
       ctx.save();
       ctx.beginPath();
-      ctx.rect(cardX + 2, cardY + 2, cardW - 4, 42);
+      ctx.rect(cardX + 2, cardY + 2, cardW - 4, 38);
       ctx.clip();
-      ctx.font = '700 10px Inter, ui-sans-serif, sans-serif';
+      ctx.font = '700 9.5px Inter, ui-sans-serif, sans-serif';
       ctx.fillStyle = selModel.color;
       ctx.textAlign = "left";
       ctx.fillText(
         `${selModel.name} (${selModel.year})`,
-        cardX + 9,
-        cardY + 15,
-        cardW - 18
+        cardX + 8,
+        cardY + 14,
+        cardW - 16
       );
-      ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
         `${selModel.controlHz.toFixed(1)} Hz · ${selModel.vramGb.toFixed(1)} GB · ${selModel.paramsB}B`,
-        cardX + 9,
-        cardY + 33,
-        cardW - 18
+        cardX + 8,
+        cardY + 30,
+        cardW - 16
       );
       ctx.restore();
     }
@@ -1616,7 +1756,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
             ? PALETTE.purple
             : h.id === "memoryBudget"
             ? PALETTE.green
-            : PALETTE.blue
+            : PALETTE.blue,
+        bounds: innerBounds
       });
     }
   }

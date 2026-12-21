@@ -235,8 +235,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
   landmarkPapers: ["pi05_2025", "dinowm2024", "vjepa21_2026", "uva2025", "cosmos3_2026", "robot3dgs2026", "recap2025"],
   hasTransport: true,
   defaultParams: {
-    pattern: "hierarchical",
-    frictionMu: 0.10,
+    pattern: "reactive",
+    frictionMu: 0.28,
     deltaMu: 0.0,
     tau: 1.0,
     actionOnlySkip: false,
@@ -326,13 +326,33 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
-      kicker: "Embodied Synthesis",
-      title: "Why Robots Need Mental Physics Before They Push",
-      body: "Slide a coaster across a table with hidden ice and you learn fast that one dry-table push sends it flying off the edge (`Δx = v₀²/(2μg)`). On screen is a top-down shuffleboard test: a left pusher slides an orange puck across a colored friction strip toward the blue target coaster before the red drop-off. Simulating forward inside a world model lets the robot pick the right push before moving.",
-      callout: "Work-energy balance Δx = v₀² / (2μg) explains why icy strips quadruple stopping distance under nominal pushes.",
+      id: "intro-1-tabletop-physics",
+      kicker: "Tabletop Sliding Physics",
+      title: "Why Stopping Distance Explodes on Hidden Ice",
+      body: "Slide a drink coaster across a bar table and your hand learns how surface grip **μ** (friction coefficient) controls stopping distance: `0.56` is grippy felt, `0.28` is dry wood, and `0.08` is slick ice. On screen right now is a top-down shuffleboard test where a **reactive** pusher launches an orange puck at speed `v₀` across a colored strip toward the blue target coaster. By work-energy balance (kinetic energy `½ m v₀²` drained by friction work `μ m g Δx`, with `g = 9.81 m/s²`), stopping distance scales as `Δx = v₀² / (2μg)`.",
+      callout: "Work-energy balance Δx = v₀² / (2μg) means cutting friction μ to one-third triples stopping distance.",
       presetPatch: {
-        pattern: "hierarchical",
+        pattern: "reactive",
+        frictionMu: 0.28,
+        deltaMu: 0.0,
+        tau: 1.0,
+        actionOnlySkip: false,
+        rlEpoch: 12
+      },
+      visibleLayers: ["arena"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.54, ny: 0.54 }
+    },
+    {
+      id: "intro-2-reactive-blindness",
+      kicker: "Limits of Reactive VLAs",
+      title: "Why Memorized One-Shot Policies Overshoot Ice",
+      body: "A **reactive policy** maps a camera frame straight to one memorized push impulse without simulating what happens after contact. Trained on dry tables (`μ = 0.28`), it keeps firing the same nominal impulse even when the blue strip turns to ice (`μ = 0.08`). Watch the orange puck blast straight past the blue coaster and fall off the red table edge.",
+      callout: "Without forward mental rollouts, a reactive policy is blind to unseen changes in surface friction.",
+      presetPatch: {
+        pattern: "reactive",
         frictionMu: 0.08,
         deltaMu: 0.0,
         tau: 1.0,
@@ -341,16 +361,36 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       },
       visibleLayers: ["arena"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 2],
       autoPlay: true,
-      camera: { scale: 1.14, nx: 0.55, ny: 0.55 }
+      camera: { scale: 1.12, nx: 0.54, ny: 0.54 }
     },
     {
-      id: "intro-2-reactive-vs-mpc",
+      id: "intro-3-p1-mpc",
       kicker: "Pattern 1: Hierarchical MPC",
-      title: "Separating World Prediction From Action Selection",
-      body: "In Pattern 1 (`V-JEPA 2.1` / `DINO-WM`), the policy skips guessing one impulse. Instead, **Shooting MPC** tests 7 candidate push speeds forward inside a learned latent world model (dashed ghost rings mark imagined stops) and executes the winner. It adapts cleanly to ice unless its internal friction estimate `μ_hat` carries mismatch `Δμ`.",
-      callout: "Planning accuracy is bounded directly by how closely the world model matches true surface friction μ.",
+      title: "Simulating 7 Futures With a System-2 VLM and Shooting MPC",
+      body: "Now look at the top wiring diagram for **Pattern 1** (`V-JEPA 2.1` / `DINO-WM`). A **System-2 VLM** (slower deliberate goal parser, paired with fast System-1 motor execution) reads the scene and passes the goal to **Shooting MPC** (Model Predictive Control). Before moving the real arm, the learned world model rolls out 7 candidate push speeds (dashed **ghost rings** mark imagined stops) and executes the winner.",
+      callout: "Shooting MPC tests candidate actions in imagination first so the puck lands cleanly on ice.",
+      presetPatch: {
+        pattern: "hierarchical",
+        frictionMu: 0.08,
+        deltaMu: 0.0,
+        tau: 1.0,
+        actionOnlySkip: false,
+        rlEpoch: 12
+      },
+      visibleLayers: ["arena", "diagram"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
+    },
+    {
+      id: "intro-4-p1-bias",
+      kicker: "Model Bias Limit",
+      title: "How World-Model Mismatch Δμ Leaks Into Real Error",
+      body: "Even a perfect planner only knows what its internal physics model tells it. When the world model's estimated friction `μ_hat` differs from true table friction `μ_true` by bias **`Δμ = μ_hat - μ_true`** (`+0.12` here), every imagined ghost ring lands in the wrong place. The best-scoring candidate in imagination still misses the real blue coaster.",
+      callout: "Online MPC accuracy is strictly bounded by how closely the learned world model matches real physics.",
       presetPatch: {
         pattern: "hierarchical",
         frictionMu: 0.08,
@@ -361,16 +401,16 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       },
       visibleLayers: ["arena", "diagram"],
       focusHandles: [],
-      hudIndices: [1, 3],
-      autoPlay: false,
-      camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
+      hudIndices: [0, 3],
+      autoPlay: true,
+      camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
     },
     {
-      id: "intro-3-visual",
+      id: "intro-5-p2-wam",
       kicker: "Pattern 2: Unified WAM",
-      title: "Co-Training Video and Actions in One Transformer",
-      body: "Unified **World-Action Models (`WAM`)** like `UVA` and `Cosmos 3` remove separate planner latency by co-training future video latents and action chunks inside one transformer. Because predicting video teaches Newtonian momentum inside the shared weights, **Action-Only Skip** bypasses heavy video decoding at test time to jump from `12 Hz` to `48 Hz` while keeping physics intuition intact.",
-      callout: "Joint video-action training teaches internal features Newtonian momentum even when video decoding is bypassed.",
+      title: "Co-Training Video and Actions in One Diffusion Transformer",
+      body: "Running a separate world model and planner online adds latency. **Pattern 2: Unified World-Action Models (`WAM`)** (`UVA`, `Cosmos 3`) use one shared **Diffusion Transformer (`DiT`)** to denoise *both* future video latents `ẑ` and action chunks `â` over flow time `τ ∈ [0, 1]`. Because predicting video bakes Newtonian momentum into shared weights, **Action-Only Skip** bypasses video decoding at test time to jump from `12 Hz` to `48 Hz`.",
+      callout: "Joint video-action co-training embeds physics intuition inside weights even when video heads are skipped.",
       presetPatch: {
         pattern: "unified",
         frictionMu: 0.14,
@@ -383,14 +423,14 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       focusHandles: [],
       hudIndices: [3, 4],
       autoPlay: true,
-      camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
+      camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
     },
     {
-      id: "intro-4-arena-rl",
+      id: "intro-6-p3-arena",
       kicker: "Pattern 3: Arena Distillation",
-      title: "Offline 3DGS Practice Distilled Into 50 Hz Policies",
-      body: "Pattern 3 moves imagination completely offline: simulate thousands of pushes inside a physics-coupled `3DGS` arena, score winners with `RECAP` advantage weights `exp(β A)`, and run **policy distillation** (baking those winning practice runs into one zero-rollout `50 Hz` student network). Deployment pays zero online planning delay while handling sharp friction shifts.",
-      callout: "All four paradigms trade online compute against adaptability across changing tabletop friction.",
+      title: "Offline 3DGS Arena RL Distilled Into a 50 Hz Student",
+      body: "**Pattern 3** moves all physics rollouts offline into a **`3DGS`** (3D Gaussian Splatting) imagination arena. Thousands of practice pushes are scored by **advantage `A(s, a)`** (how much better a push performed than average) and weighted exponentially via **`exp(β A)`** (`β` sets sharpness toward winners). **Policy distillation** bakes those winning pushes into a fast **feed-forward** `50 Hz` student with zero online rollout delay.",
+      callout: "Offline RL distillation pays simulation cost once during training to run purely feed-forward at 50 Hz.",
       presetPatch: {
         pattern: "arena",
         frictionMu: 0.56,
@@ -539,8 +579,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         {
           id: "bridge-mpc-to-wam",
           kicker: "Concept Bridge",
-          title: "Merging World Model and Policy Into One Unified Backbone",
-          body: "Running a separate planner and world model online adds latency. Pattern 2 (Unified World-Action Models like UVA and Cosmos 3) co-trains video latent prediction and action generation inside one shared transformer loss. At deployment, you can skip the expensive video decoder branch altogether (Action-Only Skip) to jump from 12 Hz up to 48 Hz control while preserving internal physics intuition.",
+          title: "Merging World Model and Policy Into One Unified DiT Backbone",
+          body: "Running a separate planner and world model online adds latency. Pattern 2 (Unified World-Action Models like UVA and Cosmos 3) trains one Diffusion Transformer (DiT) over flow time τ ∈ [0, 1] using joint loss L_WAM = ||ẑ - z||² + λ||â - a||², where λ balances video-latent prediction against action accuracy. At deployment, Action-Only Skip drops the video decoder branch to jump from 12 Hz to 48 Hz while keeping physical intuition.",
           callout: "Toggle Action-Only Skip ON next to see 4× faster control without losing stopping accuracy.",
           presetPatch: { pattern: "unified", frictionMu: 0.14, deltaMu: 0.0, tau: 0.75, actionOnlySkip: false, rlEpoch: 12 },
           visibleLayers: ["arena", "diagram"],
@@ -598,7 +638,22 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     {
       id: "pattern3-arena",
       title: "Pattern 3: 3DGS Arena & RECAP RL Distillation",
-      body: "Running a world model online still costs compute, so Pattern 3 shifts rollouts offline into a physics-coupled `3DGS` arena. Advantage-weighted `RECAP` scores practice pushes (`exp(β A)`) and distills winners straight into a fast `50 Hz` student policy. On the orange high-friction strip, raise **RECAP RL Epoch >= 12** to tighten landing accuracy onto the coaster.",
+      bridgePages: [
+        {
+          id: "bridge-wam-to-arena",
+          kicker: "Concept Bridge",
+          title: "Moving World-Model Imagination From Runtime to Offline Training",
+          body: "Pattern 2 still runs flow denoising online. Pattern 3 shifts imagination completely offline: simulate thousands of pushes in a 3D Gaussian Splatting (3DGS) physics arena, score each push by advantage A(s, a), and weight training samples by exp(β A) (for example, A = +1 receives weight e^β while A = -1 receives e^(-β), nearly ignored, with sharpness β). Distilling winners into a feed-forward student (one fast forward pass, zero online search) conquers sticky high-friction felt (μ = 0.56) at 50 Hz.",
+          callout: "Raise RECAP RL Epoch >= 12 next to tighten offline-distilled pushes onto the coaster on sticky felt.",
+          presetPatch: { pattern: "arena", frictionMu: 0.56, deltaMu: 0.0, tau: 1.0, actionOnlySkip: false, rlEpoch: 2 },
+          visibleLayers: ["arena", "diagram"],
+          focusHandles: [],
+          hudIndices: [0, 3, 4],
+          autoPlay: false,
+          camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
+        }
+      ],
+      body: "Running a world model online still costs compute, so Pattern 3 shifts rollouts offline into a physics-coupled `3DGS` arena. Advantage-weighted `RECAP` scores practice pushes (`exp(β A)`) and distills winners straight into a fast feed-forward `50 Hz` student policy. On the orange high-friction strip, raise **RECAP RL Epoch >= 12** to tighten landing accuracy onto the coaster.",
       tryPrompt:
         "Raise RECAP RL Epoch from 2 to 12 or higher to watch the imagined policy tighten onto the coaster on high-friction felt (μ = 0.56).",
       presetPatch: {
@@ -819,33 +874,37 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     ];
   },
   getHandles(safe: SafeRect, state): DragHandle[] {
-    const pad = 16;
-    const innerX = safe.x + pad + 12;
-    const innerY = safe.y + pad + 36;
-    const innerW = Math.max(180, safe.w - pad * 2 - 24);
-    const innerH = Math.max(180, safe.h - pad * 2 - 48);
+    const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
+    const headerH = safe.h < 180 ? 22 : 34;
+    const innerPad = safe.h < 180 || safe.w < 460 ? 10 : 12;
+    const innerX = safe.x + pad + innerPad;
+    const innerY = safe.y + pad + headerH;
+    const innerW = Math.max(100, safe.w - pad * 2 - innerPad * 2);
+    const innerH = Math.max(100, safe.h - pad * 2 - headerH - innerPad);
 
     const showDiagram = hasLayer(state, "diagram");
-    const arenaTop = showDiagram ? innerY + innerH * 0.46 : innerY;
-    const arenaH = showDiagram ? innerH * 0.54 : innerH;
-    const tableX = innerX + 26;
-    const tableW = innerW - 64;
-    const tableY = arenaTop + arenaH * 0.56;
+    const diagH = showDiagram ? innerH * 0.43 : 0;
+    const arenaTop = showDiagram ? innerY + diagH + 10 : innerY;
+    const arenaH = showDiagram ? innerH - diagH - 10 : innerH;
+    const sidePad = innerW < 360 ? 14 : 26;
+    const tableX = innerX + sidePad;
+    const tableW = Math.max(80, innerW - sidePad * 2 - 12);
+    const tableY = arenaTop + arenaH * 0.58;
 
     const toPxX = (xm: number) => tableX + xm * tableW;
 
     const allHandles: DragHandle[] = [
       {
         id: "strip",
-        x: clamp(toPxX(state.sim.stripStart + 0.15), tableX + 40, tableX + tableW - 40),
-        y: tableY + 34,
+        x: clamp(toPxX(state.sim.stripStart + 0.15), tableX + 32, tableX + tableW - 32),
+        y: clamp(tableY + 30, arenaTop + 20, arenaTop + arenaH - 18),
         radius: 8,
-        label: `Friction Strip (μ=${Number(state.params.frictionMu ?? 0.1).toFixed(2)})`
+        label: `Strip μ=${Number(state.params.frictionMu ?? 0.1).toFixed(2)}`
       },
       {
         id: "goal",
-        x: clamp(toPxX(state.sim.goalX), tableX + 60, tableX + tableW - 18),
-        y: tableY - 28,
+        x: clamp(toPxX(state.sim.goalX), tableX + 40, tableX + tableW - 14),
+        y: clamp(tableY - 26, arenaTop + 22, arenaTop + arenaH - 24),
         radius: 8,
         label: "Goal Coaster"
       }
@@ -853,10 +912,12 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     return allHandles.filter((h) => isHandleFocused(state, h.id));
   },
   onDrag(handleId: string, ctx: PointerCtx, sim: ArenaSimState) {
-    const pad = 16;
-    const innerW = Math.max(180, ctx.safe.w - pad * 2 - 24);
-    const tableW = innerW - 64;
-    const dxNorm = ctx.dx / Math.max(120, tableW);
+    const pad = ctx.safe.w < 460 || ctx.safe.h < 340 ? 8 : 16;
+    const innerPad = ctx.safe.h < 180 || ctx.safe.w < 460 ? 10 : 12;
+    const innerW = Math.max(100, ctx.safe.w - pad * 2 - innerPad * 2);
+    const sidePad = innerW < 360 ? 14 : 26;
+    const tableW = Math.max(80, innerW - sidePad * 2 - 12);
+    const dxNorm = ctx.dx / Math.max(80, tableW);
 
     if (handleId === "goal") {
       sim.goalX = clamp(sim.goalX + dxNorm, 0.42, 0.92);
@@ -865,7 +926,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     }
   },
   draw(ctx: CanvasRenderingContext2D, safe: SafeRect, state) {
-    const pad = 16;
+    const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
     const pattern = String(state.params.pattern ?? "hierarchical") as WamPattern;
     const tau = Number(state.params.tau ?? 1.0);
     const actionOnlySkip = Boolean(state.params.actionOnlySkip);
@@ -888,10 +949,12 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       PALETTE.blue
     );
 
+    const innerBounds = { x: inner.x + 2, y: inner.y + 2, w: Math.max(60, inner.w - 4), h: Math.max(60, inner.h - 4) };
+
     // =========================================================================
-    // TOP 44%: Dynamic Architecture Wiring Diagram (revealed in Step 2+)
+    // TOP 43%: Dynamic Architecture Wiring Diagram (revealed in Step 2+)
     // =========================================================================
-    const diagH = showDiagram ? inner.h * 0.41 : 0;
+    const diagH = showDiagram ? inner.h * 0.43 : 0;
     if (showDiagram) {
       drawRoundedBox(ctx, inner.x, inner.y, inner.w, diagH, 12, {
         fill: "#f8fafc",
@@ -900,12 +963,12 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       });
 
       const twoByTwo = inner.w < 480;
-      const cy = inner.y + diagH * 0.52;
+      const cy = inner.y + diagH * 0.56;
       const boxW = twoByTwo
-        ? Math.max(90, (inner.w - 40) / 2)
+        ? Math.max(78, (inner.w - 36) / 2)
         : Math.min(138, (inner.w - 90) / 4);
       const boxH = twoByTwo
-        ? Math.min(44, Math.max(30, (diagH - 44) / 2.15))
+        ? Math.min(40, Math.max(26, (diagH - 38) / 2.2))
         : Math.min(54, diagH * 0.52);
 
       const drawNode = (
@@ -915,34 +978,35 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         sub: string,
         color: string,
         dashed = false,
-        alpha = 1
+        alpha = 1,
+        customW = boxW
       ) => {
         ctx.save();
         ctx.globalAlpha = alpha;
-        drawRoundedBox(ctx, cx - boxW * 0.5, ny - boxH * 0.5, boxW, boxH, 10, {
+        drawRoundedBox(ctx, cx - customW * 0.5, ny - boxH * 0.5, customW, boxH, 9, {
           fill: PALETTE.white,
           stroke: color,
           lineWidth: 1.8,
           dash: dashed ? [4, 3] : undefined,
           shadow: true
         });
-        const maxTw = Math.max(60, boxW - 10);
-        ctx.font = twoByTwo ? '700 9.5px Inter, ui-sans-serif, sans-serif' : '700 10.5px Inter, ui-sans-serif, sans-serif';
+        const maxTw = Math.max(46, customW - 10);
+        ctx.font = twoByTwo ? '700 9px Inter, ui-sans-serif, sans-serif' : '700 10.5px Inter, ui-sans-serif, sans-serif';
         ctx.fillStyle = color;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(title, cx, ny - (twoByTwo ? 7 : 8), maxTw);
-        ctx.font = twoByTwo ? '500 8.5px ui-monospace, monospace' : '500 9.5px ui-monospace, monospace';
+        ctx.fillText(title, cx, ny - (twoByTwo ? 6 : 8), maxTw);
+        ctx.font = twoByTwo ? '500 8px ui-monospace, monospace' : '500 9.5px ui-monospace, monospace';
         ctx.fillStyle = PALETTE.sub;
-        ctx.fillText(sub, cx, ny + (twoByTwo ? 8 : 9), maxTw);
+        ctx.fillText(sub, cx, ny + (twoByTwo ? 7 : 9), maxTw);
         ctx.restore();
       };
 
       const fourGrid = () => {
-        const yTop = inner.y + 30 + boxH * 0.5;
-        const yBot = yTop + boxH + 12;
-        const xL = inner.x + 14 + boxW * 0.5;
-        const xR = inner.x + inner.w - 14 - boxW * 0.5;
+        const yTop = inner.y + 26 + boxH * 0.5;
+        const yBot = Math.min(inner.y + diagH - boxH * 0.5 - 6, yTop + boxH + 10);
+        const xL = inner.x + 12 + boxW * 0.5;
+        const xR = inner.x + inner.w - 12 - boxW * 0.5;
         return [
           { x: xL, y: yTop },
           { x: xR, y: yTop },
@@ -963,16 +1027,17 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       };
 
       if (pattern === "reactive") {
-        const x1 = inner.x + inner.w * 0.24;
-        const x2 = inner.x + inner.w * 0.52;
-        const x3 = inner.x + inner.w * 0.80;
-        drawNode(x1, cy, "Obs (Iₜ, T)", "RGB + 'blue coaster'", PALETTE.slate);
-        drawNode(x2, cy, "Reactive VLA", "Blind to μ dynamics", PALETTE.red);
-        drawNode(x3, cy, "Motor Push a_t", `v₀ = ${res.vChosen.toFixed(2)} m/s`, PALETTE.orange);
-        drawArrow(ctx, x1 + boxW * 0.5 + 4, cy, x2 - boxW * 0.5 - 4, cy, { color: PALETTE.ink });
-        drawArrow(ctx, x2 + boxW * 0.5 + 4, cy, x3 - boxW * 0.5 - 4, cy, { color: PALETTE.red });
-        drawBadge(ctx, "No Physics Rollout!", twoByTwo ? inner.cx : x2, inner.y + 16, PALETTE.red, {
-          bounds: { x: inner.x + 6, w: inner.w - 12 }
+        const rBoxW = twoByTwo ? Math.max(66, (inner.w - 40) / 3) : boxW;
+        const x1 = inner.x + inner.w * 0.19;
+        const x2 = inner.x + inner.w * 0.50;
+        const x3 = inner.x + inner.w * 0.81;
+        drawNode(x1, cy, "Obs (Iₜ, T)", "RGB + task", PALETTE.slate, false, 1, rBoxW);
+        drawNode(x2, cy, "Reactive VLA", "Blind to μ", PALETTE.red, false, 1, rBoxW);
+        drawNode(x3, cy, "Motor Push", `v₀=${res.vChosen.toFixed(2)}`, PALETTE.orange, false, 1, rBoxW);
+        drawArrow(ctx, x1 + rBoxW * 0.5 + 2, cy, x2 - rBoxW * 0.5 - 2, cy, { color: PALETTE.ink });
+        drawArrow(ctx, x2 + rBoxW * 0.5 + 2, cy, x3 - rBoxW * 0.5 - 2, cy, { color: PALETTE.red });
+        drawBadge(ctx, "No Physics Rollout!", twoByTwo ? inner.cx : x2, inner.y + 14, PALETTE.red, {
+          bounds: innerBounds
         });
       } else if (pattern === "hierarchical") {
         const pts = twoByTwo
@@ -985,53 +1050,69 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         connect4(pts, [PALETTE.purple, PALETTE.green, PALETTE.blue]);
         if (!twoByTwo) {
           drawPillLabel(ctx, `zₜ₊₁:ₕ MPC Pruning`, (pts[1].x + pts[2].x) * 0.5, cy - boxH * 0.5 - 12, {
-            color: PALETTE.green
+            color: PALETTE.green,
+            bounds: innerBounds
           });
         }
         drawBadge(
           ctx,
           twoByTwo
-            ? `Pattern 1 · Shooting MPC (Δμ=${(res.muStripHat - res.muStrip).toFixed(2)})`
+            ? `P1 · Shooting MPC (Δμ=${(res.muStripHat - res.muStrip).toFixed(2)})`
             : `Pattern 1 · Hierarchical Shooting MPC (Δμ=${(res.muStripHat - res.muStrip).toFixed(2)})`,
           inner.cx,
-          inner.y + 16,
+          inner.y + 14,
           PALETTE.green,
-          { bounds: { x: inner.x + 6, w: inner.w - 12 } }
+          { bounds: innerBounds }
         );
       } else if (pattern === "unified") {
-        const x1 = inner.x + inner.w * 0.19;
-        const x2 = inner.x + inner.w * 0.50;
-        const x3 = inner.x + inner.w * 0.81;
-        drawNode(x1, cy, "Joint Inputs", "I_t, T, q_t, noise τ", PALETTE.slate);
-        drawNode(x2, cy, "Unified WAM DiT", "UVA / Cosmos 3", PALETTE.blue);
-        drawNode(
-          x3,
-          cy - boxH * 0.45,
-          "Future Video ẑ",
-          actionOnlySkip ? "BYPASSED (48 Hz)" : `L_z (τ=${tau.toFixed(2)})`,
-          PALETTE.purple,
-          actionOnlySkip,
-          actionOnlySkip ? 0.35 : 1
-        );
-        drawNode(x3, cy + boxH * 0.45, "Action Chunk â", `v₀ = ${res.vChosen.toFixed(2)} m/s`, PALETTE.orange);
-        drawArrow(ctx, x1 + boxW * 0.5 + 4, cy, x2 - boxW * 0.5 - 4, cy, { color: PALETTE.ink });
-        drawArrow(ctx, x2 + boxW * 0.5 + 4, cy - 8, x3 - boxW * 0.5 - 4, cy - boxH * 0.45, {
-          color: PALETTE.purple,
-          alpha: actionOnlySkip ? 0.25 : 1,
-          dash: actionOnlySkip ? [4, 3] : undefined
-        });
-        drawArrow(ctx, x2 + boxW * 0.5 + 4, cy + 8, x3 - boxW * 0.5 - 4, cy + boxH * 0.45, {
-          color: PALETTE.orange
-        });
+        if (twoByTwo) {
+          const pts = fourGrid();
+          drawNode(pts[0].x, pts[0].y, "Joint Inputs", "I_t, T, q_t, τ", PALETTE.slate);
+          drawNode(pts[1].x, pts[1].y, "Future Video ẑ", actionOnlySkip ? "BYPASSED (48Hz)" : `L_z (τ=${tau.toFixed(2)})`, PALETTE.purple, actionOnlySkip, actionOnlySkip ? 0.35 : 1);
+          drawNode(pts[2].x, pts[2].y, "Unified WAM DiT", "UVA / Cosmos 3", PALETTE.blue);
+          drawNode(pts[3].x, pts[3].y, "Action Chunk â", `v₀=${res.vChosen.toFixed(2)} m/s`, PALETTE.orange);
+          drawArrow(ctx, pts[0].x, pts[0].y + boxH * 0.5 + 2, pts[2].x, pts[2].y - boxH * 0.5 - 2, { color: PALETTE.ink });
+          drawArrow(ctx, pts[2].x + boxW * 0.5 + 2, pts[2].y - 6, pts[1].x - boxW * 0.5 - 2, pts[1].y + 6, {
+            color: PALETTE.purple,
+            alpha: actionOnlySkip ? 0.25 : 1,
+            dash: actionOnlySkip ? [4, 3] : undefined
+          });
+          drawArrow(ctx, pts[2].x + boxW * 0.5 + 2, pts[2].y, pts[3].x - boxW * 0.5 - 2, pts[3].y, { color: PALETTE.orange });
+        } else {
+          const x1 = inner.x + inner.w * 0.19;
+          const x2 = inner.x + inner.w * 0.50;
+          const x3 = inner.x + inner.w * 0.81;
+          drawNode(x1, cy, "Joint Inputs", "I_t, T, q_t, noise τ", PALETTE.slate);
+          drawNode(x2, cy, "Unified WAM DiT", "UVA / Cosmos 3", PALETTE.blue);
+          drawNode(
+            x3,
+            cy - boxH * 0.45,
+            "Future Video ẑ",
+            actionOnlySkip ? "BYPASSED (48 Hz)" : `L_z (τ=${tau.toFixed(2)})`,
+            PALETTE.purple,
+            actionOnlySkip,
+            actionOnlySkip ? 0.35 : 1
+          );
+          drawNode(x3, cy + boxH * 0.45, "Action Chunk â", `v₀ = ${res.vChosen.toFixed(2)} m/s`, PALETTE.orange);
+          drawArrow(ctx, x1 + boxW * 0.5 + 4, cy, x2 - boxW * 0.5 - 4, cy, { color: PALETTE.ink });
+          drawArrow(ctx, x2 + boxW * 0.5 + 4, cy - 8, x3 - boxW * 0.5 - 4, cy - boxH * 0.45, {
+            color: PALETTE.purple,
+            alpha: actionOnlySkip ? 0.25 : 1,
+            dash: actionOnlySkip ? [4, 3] : undefined
+          });
+          drawArrow(ctx, x2 + boxW * 0.5 + 4, cy + 8, x3 - boxW * 0.5 - 4, cy + boxH * 0.45, {
+            color: PALETTE.orange
+          });
+        }
         drawBadge(
           ctx,
           twoByTwo
-            ? `Pattern 2 · Unified WAM (${res.controlHz} Hz)`
+            ? `P2 · Unified WAM (${res.controlHz} Hz)`
             : `Pattern 2 · L_WAM = ||ẑ-z||² + λ||â-a||² (${res.controlHz} Hz)`,
           inner.cx,
-          inner.y + 16,
+          inner.y + 14,
           PALETTE.blue,
-          { bounds: { x: inner.x + 6, w: inner.w - 12 } }
+          { bounds: innerBounds }
         );
       } else {
         const pts = twoByTwo
@@ -1042,26 +1123,27 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         drawNode(pts[2].x, pts[2].y, "Distilled VLA", "50 Hz Student Policy", PALETTE.blue);
         drawNode(pts[3].x, pts[3].y, "Success Rate", `${res.successRatePct.toFixed(0)}%`, PALETTE.ink);
         connect4(pts, [PALETTE.green, PALETTE.purple, PALETTE.blue]);
-        drawBadge(ctx, "Pattern 3 · World Models as Offline RL Arenas", inner.cx, inner.y + 16, PALETTE.purple, {
-          bounds: { x: inner.x + 6, w: inner.w - 12 }
+        drawBadge(ctx, twoByTwo ? "P3 · Offline RL Arena" : "Pattern 3 · World Models as Offline RL Arenas", inner.cx, inner.y + 14, PALETTE.purple, {
+          bounds: innerBounds
         });
       }
     }
 
     // =========================================================================
-    // BOTTOM 56% (or 100% in Step 1): Variable-Friction Tabletop Puck Arena
+    // BOTTOM 57% (or 100% in Step 1): Variable-Friction Tabletop Puck Arena
     // =========================================================================
-    const arenaTop = showDiagram ? inner.y + diagH + 12 : inner.y;
-    const arenaH = showDiagram ? inner.h - diagH - 12 : inner.h;
+    const arenaTop = showDiagram ? inner.y + diagH + 10 : inner.y;
+    const arenaH = showDiagram ? inner.h - diagH - 10 : inner.h;
     drawRoundedBox(ctx, inner.x, arenaTop, inner.w, arenaH, 12, {
       fill: "#ffffff",
       stroke: PALETTE.line,
       lineWidth: 1.2
     });
 
-    const tableX = inner.x + 26;
-    const tableW = inner.w - 64;
-    const tableY = arenaTop + arenaH * 0.56;
+    const sidePad = inner.w < 360 ? 14 : 26;
+    const tableX = inner.x + sidePad;
+    const tableW = Math.max(80, inner.w - sidePad * 2 - 12);
+    const tableY = arenaTop + arenaH * 0.58;
     const toPxX = (xm: number) => tableX + xm * tableW;
 
     // Tabletop surface [0 .. 1.0 m]
@@ -1093,32 +1175,33 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(edgeX, tableY - 22);
-    ctx.lineTo(edgeX, tableY + 46);
+    ctx.lineTo(edgeX, tableY + 38);
     ctx.strokeStyle = PALETTE.red;
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 1.4;
     ctx.stroke();
-    ctx.font = '600 9.5px ui-monospace, monospace';
+    ctx.font = '600 9px ui-monospace, monospace';
     ctx.fillStyle = PALETTE.red;
-    ctx.textAlign = "left";
-    ctx.fillText("Table Edge (x=1.0m)", edgeX - 88, tableY - 28);
+    ctx.textAlign = "right";
+    ctx.fillText("Edge (x=1.0m)", edgeX - 4, tableY - 28);
     ctx.restore();
 
     // Goal "Blue Coaster" zone
     const goalPx = toPxX(res.goalX);
-    drawRoundedBox(ctx, goalPx - 20, tableY - 6, 40, 7, 3, {
+    drawRoundedBox(ctx, goalPx - 18, tableY - 6, 36, 7, 3, {
       fill: "rgba(42, 120, 214, 0.22)",
       stroke: PALETTE.blue,
       lineWidth: 1.8
     });
 
-    // Candidate ghost pucks (Pattern 1) or Joint Denoising ghosts (Pattern 2)
+    // Candidate ghost pucks (Pattern 1) or Joint Denoising ghosts (Pattern 2), strictly clamped inside panel bounds
+    const maxRolloutPx = Math.min(tableX + tableW + 8, inner.x + inner.w - 10);
     if (pattern === "hierarchical") {
       res.candidates.forEach((cand) => {
-        const cx = clamp(toPxX(cand.xStop), tableX + 8, tableX + tableW + 26);
+        const cx = clamp(toPxX(cand.xStop), tableX + 8, maxRolloutPx);
         ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, tableY - 9, 7, 0, Math.PI * 2);
+        ctx.arc(cx, tableY - 9, 6.5, 0, Math.PI * 2);
         ctx.fillStyle = cand.selected
           ? "rgba(27, 175, 122, 0.25)"
           : cand.fellOff
@@ -1134,10 +1217,10 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     } else if (res.ghostFutureX.length > 0) {
       res.ghostFutureX.forEach((gx, idx) => {
         if (idx % 2 !== 0) return;
-        const cx = clamp(toPxX(gx), tableX + 8, tableX + tableW + 26);
+        const cx = clamp(toPxX(gx), tableX + 8, maxRolloutPx);
         ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, tableY - 9, 6, 0, Math.PI * 2);
+        ctx.arc(cx, tableY - 9, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(98, 80, 214, 0.14)";
         ctx.fill();
         ctx.strokeStyle = PALETTE.purple;
@@ -1148,7 +1231,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       });
     }
 
-    // Animated active sliding puck
+    // Animated active sliding puck (clamped inside inner bounds)
     const prog = state.sim.animT;
     const traj = res.trajectoryX;
     const tIdx = Math.min(traj.length - 1, Math.floor(prog * (traj.length - 1)));
@@ -1158,22 +1241,23 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         ? traj[tIdx] + (traj[tIdx + 1] - traj[tIdx]) * tFrac
         : traj[traj.length - 1];
     const fellNow = curXm > 1.0;
-    const puckX = clamp(toPxX(curXm), tableX + 10, tableX + tableW + 28);
-    const puckY = fellNow ? tableY - 10 + (curXm - 1.0) * 140 : tableY - 10;
+    const puckX = clamp(toPxX(curXm), tableX + 10, maxRolloutPx);
+    const puckY = clamp(fellNow ? tableY - 10 + (curXm - 1.0) * Math.min(120, arenaH * 0.45) : tableY - 10, arenaTop + 28, arenaTop + arenaH - 12);
 
-    // Launch impulse arrow at x0
+    // Launch impulse arrow at x0 (projection length constrained inside safe.w * 0.45)
+    const impulseLen = Math.min(clamp(res.vChosen * 22, 14, 56), safe.w * 0.45, tableW * 0.25);
     drawArrow(
       ctx,
-      toPxX(res.x0) - 18,
+      toPxX(res.x0) - 12,
       tableY - 10,
-      toPxX(res.x0) + clamp(res.vChosen * 22, 16, 56),
+      toPxX(res.x0) + impulseLen,
       tableY - 10,
       { color: PALETTE.orange, lineWidth: 2.2, headLen: 7 }
     );
 
     // Puck disk
     ctx.save();
-    drawRoundedBox(ctx, puckX - 13, puckY - 7, 26, 14, 5, {
+    drawRoundedBox(ctx, puckX - 12, puckY - 7, 24, 14, 5, {
       fill: res.fellOff && prog > 0.7 ? "#fee2e2" : "#ffffff",
       stroke: res.fellOff ? PALETTE.red : res.errorCm < 3 ? PALETTE.green : PALETTE.ink,
       lineWidth: 2.2,
@@ -1181,19 +1265,21 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     });
     ctx.restore();
 
-    // Summary badge at top-left of Arena
+    // Summary badge at top-left of Arena (bounded inside inner)
     drawPillLabel(
       ctx,
       res.fellOff
-        ? `OVERSHOT TABLE! (x_stop = ${res.xStop.toFixed(2)}m)`
-        : `x_stop = ${res.xStop.toFixed(2)}m · Error = ${res.errorCm.toFixed(1)} cm`,
-      inner.x + 14,
-      arenaTop + 18,
+        ? `OVERSHOT! (x=${res.xStop.toFixed(2)}m)`
+        : `x_stop=${res.xStop.toFixed(2)}m · Err=${res.errorCm.toFixed(1)}cm`,
+      inner.x + 10,
+      arenaTop + 16,
       {
         align: "left",
         color: res.fellOff || res.errorCm > 10 ? PALETTE.red : PALETTE.green,
         border: res.fellOff || res.errorCm > 10 ? PALETTE.red : `${PALETTE.green}66`,
-        bg: res.fellOff ? "#fef2f2" : "#ffffff"
+        bg: res.fellOff ? "#fef2f2" : "#ffffff",
+        font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+        bounds: innerBounds
       }
     );
 
@@ -1204,7 +1290,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: h.id === "goal" ? PALETTE.blue : stripStroke,
-        labelOffsetY: h.id === "strip" ? 22 : -18
+        labelOffsetY: h.id === "strip" ? 20 : -18,
+        bounds: innerBounds
       });
     }
   }

@@ -11,6 +11,7 @@ import type {
 import {
   PALETTE,
   clamp,
+  computeResponsiveTwoPanels,
   drawArrow,
   drawBadge,
   drawDragHandle,
@@ -64,53 +65,24 @@ function getLab13Layout(
   if (!showSpec) {
     return { outer, showSpec: false, vortBox: outer, specBox: null as SafeRect | null };
   }
-  const stackVert = safe.w < 560 || safe.w < safe.h * 0.95;
-  if (stackVert) {
-    const vortH = Math.max(115, Math.floor((outer.h - 12) * 0.54));
-    const specH = Math.max(96, outer.h - vortH - 12);
-    const vortBox: SafeRect = {
-      x: outer.x,
-      y: outer.y,
-      w: outer.w,
-      h: vortH,
-      cx: outer.x + outer.w * 0.5,
-      cy: outer.y + vortH * 0.5,
-      fullW: outer.fullW,
-      fullH: outer.fullH
-    };
-    const specY = outer.y + vortH + 12;
-    const specBox: SafeRect = {
-      x: outer.x,
-      y: specY,
-      w: outer.w,
-      h: specH,
-      cx: outer.x + outer.w * 0.5,
-      cy: specY + specH * 0.5,
-      fullW: outer.fullW,
-      fullH: outer.fullH
-    };
-    return { outer, showSpec: true, vortBox, specBox };
-  }
-  const vortW = Math.floor((outer.w - 12) * 0.56);
-  const specW = Math.max(140, outer.w - vortW - 12);
+  const panels = computeResponsiveTwoPanels(outer, true, true, {
+    pad: 0,
+    gap: outer.w < 460 ? 8 : 12,
+    leftFrac: 0.56,
+    topFrac: 0.52,
+    minSideBySideW: 560
+  });
   const vortBox: SafeRect = {
-    x: outer.x,
-    y: outer.y,
-    w: vortW,
-    h: outer.h,
-    cx: outer.x + vortW * 0.5,
-    cy: outer.y + outer.h * 0.5,
+    ...panels.left,
+    cx: panels.left.x + panels.left.w * 0.5,
+    cy: panels.left.y + panels.left.h * 0.5,
     fullW: outer.fullW,
     fullH: outer.fullH
   };
-  const specX = outer.x + vortW + 12;
   const specBox: SafeRect = {
-    x: specX,
-    y: outer.y,
-    w: specW,
-    h: outer.h,
-    cx: specX + specW * 0.5,
-    cy: outer.y + outer.h * 0.5,
+    ...panels.right,
+    cx: panels.right.x + panels.right.w * 0.5,
+    cy: panels.right.y + panels.right.h * 0.5,
     fullW: outer.fullW,
     fullH: outer.fullH
   };
@@ -412,23 +384,36 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
   hasTransport: true,
   introPages: [
     {
-      id: "intro-1-vorticity",
+      id: "intro-1-blur-problem",
       kicker: "Turbulent Cascades",
-      title: "Energy Cascades Across Swirling Eddies (K41)",
-      body: "On the left is a 2D slice of turbulent swirling vorticity `ω = ∂v/∂x − ∂u/∂y` (orange vs. blue eddies, spin rate in `s⁻¹`), paired on the right with its log-log energy spectrum `E(k)` across **wavenumber `k`** (small `k` = wide swirls, large `k` = tiny eddies). **Direct Numerical Simulation (DNS)** solves exact Navier-Stokes as reference. Energy cascades as `k^(−5/3)` in 3D (2D **enstrophy**, squared spin, drops as `k^(−3)`), while **Parseval's identity** guarantees total space energy equals Fourier-shell energy.",
-      callout: "Orange and blue patches represent counter-rotating turbulent eddies; arrows trace local velocity vectors.",
+      title: "Why AI Turbulence Predictors Blur Fine Eddies",
+      body: "Weather fronts, airplane wakes, and ocean plumes are filled with swirling chaotic eddies across every scale. Standard deterministic AI models play it safe when eddies drift unpredictably, averaging sharp swirls into useless gray mush. On screen is a **Direct Numerical Simulation (DNS)** slice (exact Navier-Stokes reference) plotting fluid **vorticity** `ω = ∂v/∂x − ∂u/∂y` (local spin rate in `s⁻¹`: orange clockwise, blue counterclockwise) with black velocity arrows. Good generative turbulence models must preserve crisp multi-scale eddies *and* zero mass leak.",
+      callout: "Orange and blue patches show counter-rotating turbulent eddies; black arrows trace local velocity vectors.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity"],
       focusHandles: [],
-      hudIndices: [0, 1],
+      hudIndices: [0, 3],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-2-mse-collapse",
+      id: "intro-2-k41-spectrum",
+      kicker: "Energy Spectra",
+      title: "Reading E(k) Cascades and 2D vs. 3D Slopes",
+      body: "Now look at the log-log **energy spectrum `E(k)`** paired on the right (where power laws draw as straight lines against **wavenumber `k`**: small `k` = wide eddies, large `k` = tiny eddies). In 3D **Kolmogorov (K41)** turbulence, **vortex stretching** splits wide eddies across an **inertial subrange** at `E(k) ∝ k^(−5/3)`, while **Parseval's identity** guarantees spatial energy `∑|u|²/N²` equals `∑E(k)`. Real 2D turbulence conserves **enstrophy** and follows a steeper `k⁻³` slope because vortex stretching vanishes in 2D; here our 2D synthetic slice is tuned to the classic 3D `k⁻⁵/³` benchmark so you can practice reading K41 spectral collapse.",
+      callout: "Healthy cascades hug the dashed K41 line (slope −1.67) cleanly across wavenumbers k = 1 to 14.",
+      presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
+      visibleLayers: ["vorticity", "spectrum"],
+      focusHandles: [],
+      hudIndices: [0, 1],
+      autoPlay: true,
+      camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+    },
+    {
+      id: "intro-3-mse-collapse",
       kicker: "Spectral Collapse",
       title: "Why Deterministic MSE Loss Blurs Small Eddies",
-      body: "Real turbulent air stays full of crisp tiny eddies. Because chaotic eddies shift phase unpredictably, a deterministic network trained with **Mean-Squared Error (MSE)** plays it safe and averages plausible swirl positions together: a **loss-function averaging artifact** that blurs the left map into gray mush! On the right log-log spectrum `E(k)`, the red MSE tail plunges far beneath the dashed `−5/3` Kolmogorov line for `k > 4`.",
+      body: "Chaotic high-`k` eddies shift phase unpredictably. A deterministic network trained with **Mean-Squared Error (MSE)** predicts the **conditional mean `E[u_{t+Δt} | u_t]`**, averaging all plausible shifted swirl positions together into blurry gray mush! On the `E(k)` spectrum, that averaging artifact carves out the shaded red gap plunging far beneath the dashed `K41` line for `k > 4`.",
       callout: "The plunging red tail at high k signals MSE spectral collapse: sharp small-scale eddies have been averaged away.",
       presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
@@ -438,10 +423,10 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-3-fm-div",
+      id: "intro-4-fm-div",
       kicker: "Generative Transport",
-      title: "Raw Flow Matching Recovers Eddies but Leaks Mass",
-      body: "Real incompressible turbulence strictly conserves volume everywhere (`∇·u = 0`, zero mass leak). Generative Flow Matching (FM) replaces deterministic averaging with an ODE velocity field that turns Gaussian noise into one sharp, plausible turbulent snapshot in just a few Neural Function Evaluations (NFE = solver steps). Even at 2 NFE, sharp high-k eddies return! However, unconstrained few-step ODE integration introduces an **artificial generative-model divergence leak** (`||∇·u||₂ > 0`) that does not exist in real water or slow air.",
+      title: "Flow Matching Recovers Eddies but Leaks Divergence",
+      body: "Real incompressible fluids strictly conserve volume (`∇·u = ∂u/∂x + ∂v/∂y = 0`, zero outward leak). **Flow Matching (FM)** integrates a learned ODE velocity `dx/dt = v_θ(x, t)` from **Gaussian noise** to one sharp snapshot in just a few **NFE** (Neural Function Evaluations = solver steps). Even at `2 NFE`, crisp high-`k` eddies return! Yet coarse few-step ODE stepping leaves a numerical volume leak measured by RMS divergence `||∇·u||₂ > 0` (amber pill).",
       callout: "Check the amber pill: unconstrained 2-NFE Flow Matching recovers sharp eddies yet violates ∇·u = 0.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
@@ -451,11 +436,11 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
     },
     {
-      id: "intro-4-pbfm",
+      id: "intro-5-pbfm",
       kicker: "Physics-Constrained Flows",
-      title: "PBFM and Leray Projection: Sharp AND Conserved",
-      body: "**Physics-Based Flow Matching (PBFM)** and **Continuous Flow Operators (CFO)** fix low-NFE numerical divergence leaks by combining PDE residual guidance (`λ`) with **Leray projection `P u = u − ∇Δ⁻¹(∇·u)`**: solving a quick pressure equation (`Δ⁻¹`) for the fake leak `∇·u` left by 2 ODE steps and subtracting its outward push `∇p` without blurring vortices. Even at `2 NFE`, green PBFM hugs `−5/3` with zero divergence leak.",
-      callout: "Green PBFM achieves both goals simultaneously: full −5/3 turbulent cascade and zero divergence leak.",
+      title: "Helmholtz-Hodge, Leray Projection, PBFM, and CFO",
+      body: "By the **Helmholtz-Hodge** theorem, any velocity field splits into pure divergence-free swirls plus a curl-free leak. **Physics-Based Flow Matching (PBFM)** couples PDE residual guidance (`λ`) with **Leray projection `P u = u − ∇Δ⁻¹(∇·u)`**, using the inverse Laplacian `Δ⁻¹` (pressure Poisson solve) to strip out the fake divergence leak without blurring eddies, whereas **Continuous Flow Operators (CFO)** couple autoregressive PDE stepping directly with continuous probability-flow transport.",
+      callout: "Green PBFM achieves both goals simultaneously at 2 NFE: full −5/3 turbulent cascade and zero divergence leak.",
       presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 1.4, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       focusHandles: [],
@@ -542,12 +527,12 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "kolmogorov-cascade",
       title: "3D K41 (-5/3) vs 2D Kraichnan (-3) Cascades",
       body:
-        "Start with the reference DNS vorticity field ω(x, y) (spin rate in s⁻¹: orange vs blue eddies). Big eddies break down into smaller swirls across wavenumbers k, obeying Kolmogorov's E(k) ∝ k^(−5/3) slope in 3D (and Kraichnan's k^(−3) forward enstrophy slope in 2D). By Parseval's identity, total spatial kinetic energy equals total Fourier-shell energy identically. Raise Shear Eddy Forcing ≥ 0.25 and watch Parseval update.",
+        "Start with the reference DNS vorticity field `ω(x, y)` paired with its `E(k)` spectrum (the `Spectral Slope` readout fits `k = 2..14`: `-1.67` marks a healthy K41 cascade, whereas `-2.8` signals blurred small eddies). Dragging the **Shear Eddy** handle injects a large low-`k` swirl into the field, raising **Parseval** energy identically in real space and Fourier shells. Raise **Shear Eddy Forcing** to `≥ 0.25` and watch both panels respond.",
       tryPrompt:
-        "Raise **Shear Eddy Forcing** to ≥ 0.25 and drag the **Shear Eddy** handle across the domain while watching Parseval energy update.",
+        "Raise **Shear Eddy Forcing** to ≥ 0.25 and drag the **Shear Eddy** handle to inject a large low-k swirl while watching `E(k)` and Parseval energy update.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.0 },
       visibleControls: ["shearStrength"],
-      visibleLayers: ["vorticity"],
+      visibleLayers: ["vorticity", "spectrum"],
       focusHandles: ["shear"],
       hudIndices: [0, 1, 2, 3],
       usesClock: true,
@@ -578,10 +563,25 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
     {
       id: "mse-spectral-collapse",
       title: "Why MSE Causes Spectral Collapse",
+      bridgePages: [
+        {
+          id: "bridge-dns-to-mse",
+          kicker: "Concept Bridge",
+          title: "Why Averaging Uncertain Eddy Phases Cancels Small Swirls",
+          body: "Step 1 injected a single eddy into exact DNS. Now imagine predicting a chaotic vortex 10 steps ahead: two plausible future frames have the same sharp tiny eddy shifted half a swirl apart (+ω here, −ω there). A deterministic network trained with **MSE** outputs their **conditional mean `E[u_{t+Δt} | u_t]`**, canceling `+ω` and `−ω` to zero! Notice how MSE keeps large `k = 1..3` structure yet collapses high `k > 4` into gray mush.",
+          callout: "Drag the Vorticity Probe across the blurred MSE field to inspect local spin ω and divergence ∇·u.",
+          presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
+          visibleLayers: ["vorticity", "spectrum"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Now swap DNS for a deterministic surrogate trained with pixelwise Mean-Squared Error (MSE). Because chaotic tiny vortices drift out of phase, MSE hedges by outputting the average over all plausible swirl locations, canceling high-k oscillations into smooth gray blur! Inspect the right log-log E(k) plot where the red MSE tail plunges beneath the dashed −5/3 Kolmogorov line, then answer the check.",
+        "Now inspect the deterministic **MSE** model: because chaotic small vortices drift out of phase, MSE outputs the conditional mean over plausible swirl positions, canceling high-`k` oscillations into gray blur! Drag **Vorticity Probe** across the smoothed eddies and watch the red `E(k)` tail plunge below the dashed `K41` line for `k > 4`, then answer the check.",
       tryPrompt:
-        "Inspect the blurred vorticity field alongside the collapsed high-k tail in the log-log `E(k)` plot, then answer the check.",
+        "Drag **Vorticity Probe** across the blurred field, inspect the collapsed red `E(k)` tail, and answer the check.",
       presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleControls: ["model"],
       visibleLayers: ["vorticity", "spectrum"],
@@ -625,8 +625,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
           id: "bridge-mse-to-fm",
           kicker: "Concept Bridge",
           title: "Sampling Sharp Eddies With Flow Matching (and the ∇·u Leak)",
-          body: "Step 2 showed deterministic MSE blurs small eddies away. Generative Flow Matching (FM) solves that by integrating a learned velocity field dx/dt = v_θ(x, t) over NFE (Neural Function Evaluations) ODE steps to turn noise into one crisp eddy snapshot. The catch: taking only 2 unconstrained ODE steps leaves small discretization drift that violates incompressibility, leaking non-zero divergence ||∇·u||₂ > 0.",
-          callout: "Raise NFE to shrink ODE step drift, though note Step 4 solves the leak even at 2 NFE via Leray projection.",
+          body: "Step 2 showed deterministic MSE blurs small eddies away. Generative **Flow Matching (FM)** solves that by integrating a learned ODE velocity field `dx/dt = v_θ(x, t)` over **NFE** (Neural Function Evaluations = solver steps) to map Gaussian noise into one crisp eddy snapshot. The catch: taking only 2 unconstrained ODE steps leaves discretization drift that violates incompressibility, leaking non-zero RMS divergence `||∇·u||₂ > 0` across cells.",
+          callout: "Raise NFE to shrink ODE step drift, though Step 4 solves the leak even at 2 NFE via Leray projection.",
           presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
           visibleLayers: ["vorticity", "spectrum"],
           focusHandles: [],
@@ -636,7 +636,7 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         }
       ],
       body:
-        "In unconstrained Flow Matching (FM) at 2 NFE, sharp vortices reappear along the −5/3 cascade, yet check the amber pill: `||∇·u||₂ > 0` flags a **numerical divergence leak** created by coarse ODE stepping (remember real incompressible turbulence has zero volume leak). Increase Flow Steps (NFE) ≥ 5 (or drag Vorticity Probe) to observe finer ODE stepping reducing divergence drift.",
+        "In unconstrained **Flow Matching** at `2 NFE`, sharp vortices reappear along the `−5/3` cascade, yet check the amber pill: `||∇·u||₂ > 0` (root-mean-square divergence across all grid cells) flags a **numerical volume leak** from coarse ODE stepping. Increase **Flow Steps (NFE)** to `≥ 5` (or move **Vorticity Probe**) to watch finer ODE integration shrink `||∇·u||₂`.",
       tryPrompt:
         "Increase **Flow Steps (NFE)** to ≥ 5 (or move **Vorticity Probe**) to see how finer ODE integration shrinks divergence leakage.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
@@ -672,8 +672,23 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
     {
       id: "pbfm-cfo",
       title: "PBFM & CFO: 1–4 NFE Physics Flow",
+      bridgePages: [
+        {
+          id: "bridge-fm-to-pbfm",
+          kicker: "Concept Bridge",
+          title: "Helmholtz-Hodge Split and Inverse-Laplacian Leray Projection",
+          body: "Step 3 fixed leaks slowly by burning extra NFE steps. By the **Helmholtz-Hodge decomposition**, any discrete field splits orthogonally into pure divergence-free swirls plus a curl-free outward leak `∇p`. **Leray projection `P u = u − ∇Δ⁻¹(∇·u)`** runs a fast Poisson solve (`Δ⁻¹`, inverse Laplacian) on `∇·u` to erase ONLY the fake leak without smearing eddies. **PBFM** pairs that projection with PDE residual weight `λ` at 2 NFE, while **CFO** embeds continuous operator time-stepping directly inside the flow.",
+          callout: "Sweep λ ≥ 1.0 to drive ||∇·u||₂ to zero while holding the green E(k) curve right on K41 −5/3.",
+          presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
+          visibleLayers: ["vorticity", "spectrum"],
+          focusHandles: [],
+          hudIndices: [0, 1, 2],
+          autoPlay: true,
+          camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
+        }
+      ],
       body:
-        "Step 3 showed extra ODE steps reduce divergence slowly. Physics-Based Flow Matching (PBFM) and Continuous Flow Operators (CFO) stay fast at just 2 NFE by pairing PDE residual guidance (slider λ) with exact Leray projection P u = u − ∇Δ⁻¹(∇·u), subtracting only the compressible component while preserving swirling vortices. Sweep λ ≥ 1.0 to drive ||∇·u||₂ down to zero while holding the −5/3 slope.",
+        "Now test **PBFM** at just `2 NFE`. At `λ = 0`, divergence leaks just like raw Flow Matching. Raising **PDE / Leray Guidance (λ)** activates the Helmholtz-Hodge `Δ⁻¹` pressure correction (`P u = u − ∇Δ⁻¹(∇·u)`) and PDE residual alignment (similar in spirit to continuous **CFO** operators). Sweep `λ ≥ 1.0` to drive `||∇·u||₂` to zero while preserving `−5/3`.",
       tryPrompt:
         "Sweep **PDE / Leray Guidance (λ)** from `0.0` up to ≥ 1.0 to watch `||∇·u||₂` collapse to zero at 2 NFE.",
       presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
@@ -797,7 +812,7 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         "Because Leray projection adds artificial viscosity proportional to k³"
       ],
       correctIndex: 1,
-      hint: "Recall Gauss's divergence law from Lab 0.1: non-zero divergence means net fluid appearing or vanishing inside a cell.",
+      hint: "By Gauss's divergence theorem, non-zero ∇·u means net fluid is artificially appearing or vanishing inside each grid cell.",
       explanation:
         "In incompressible Navier-Stokes, ∇·u = 0 enforces local mass conservation at every point. Even minor divergence errors feed spurious sources into the pressure field and compound rapidly over autoregressive rollouts.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
@@ -899,10 +914,12 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
   getHandles: (safe, state) => {
     const layout = getLab13Layout(safe, state);
     state.sim.showSpectrum = layout.showSpec;
-    const innerX = layout.vortBox.x + 12;
-    const innerY = layout.vortBox.y + 36;
-    const innerW = Math.max(40, layout.vortBox.w - 24);
-    const innerH = Math.max(40, layout.vortBox.h - 48);
+    const headerH = layout.vortBox.h < 148 ? 22 : layout.vortBox.w < 460 ? 30 : 34;
+    const pad = layout.vortBox.h < 148 || layout.vortBox.w < 460 ? 10 : 12;
+    const innerX = layout.vortBox.x + pad;
+    const innerY = layout.vortBox.y + headerH;
+    const innerW = Math.max(40, layout.vortBox.w - pad * 2);
+    const innerH = Math.max(40, layout.vortBox.h - headerH - pad);
 
     const handles: DragHandle[] = [
       {
@@ -927,10 +944,12 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       mode: "guided",
       visibleLayers: sim.showSpectrum ? ["vorticity", "spectrum"] : ["vorticity"]
     });
-    const innerX = layout.vortBox.x + 12;
-    const innerY = layout.vortBox.y + 36;
-    const innerW = Math.max(40, layout.vortBox.w - 24);
-    const innerH = Math.max(40, layout.vortBox.h - 48);
+    const headerH = layout.vortBox.h < 148 ? 22 : layout.vortBox.w < 460 ? 30 : 34;
+    const pad = layout.vortBox.h < 148 || layout.vortBox.w < 460 ? 10 : 12;
+    const innerX = layout.vortBox.x + pad;
+    const innerY = layout.vortBox.y + headerH;
+    const innerW = Math.max(40, layout.vortBox.w - pad * 2);
+    const innerH = Math.max(40, layout.vortBox.h - headerH - pad);
     const nx = clamp((ctx.x - innerX) / innerW, 0.08, 0.92);
     const ny = clamp((ctx.y - innerY) / innerH, 0.1, 0.9);
     if (handleId === "probe") {
@@ -957,15 +976,24 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         ? PALETTE.amber
         : PALETTE.green;
 
+    const modelSub =
+      model === "dns"
+        ? "DNS"
+        : model === "mse"
+        ? "MSE"
+        : model === "fm_raw"
+        ? "Flow Match"
+        : "PBFM";
+
     const inner = drawPanelFrame(
       ctx,
       layout.vortBox.x,
       layout.vortBox.y,
       layout.vortBox.w,
       layout.vortBox.h,
-      "2D Turbulent Vorticity ω(x, y) & Velocity Field",
+      "2D Turbulent Vorticity ω(x, y)",
       layout.showSpec
-        ? `ω(x, y) · ||∇·u||₂=${field.divL2.toFixed(3)}`
+        ? `${modelSub} · ||∇·u||₂=${field.divL2.toFixed(3)}`
         : `Parseval ∑|u|²/N²=${field.totalFieldEnergy.toFixed(3)} = ∑E(k)=${field.totalSpectralEnergy.toFixed(3)}`,
       accent
     );
@@ -1033,8 +1061,10 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
     const statusText =
       model === "mse"
         ? "MSE: High-k blurred"
-        : model === "fm_raw" && field.divL2 > 0.04
-        ? `FM (${nfe} NFE): div leak!`
+        : model === "fm_raw"
+        ? field.divL2 > 0.04
+          ? `Flow Match (${nfe} NFE): leak!`
+          : `Flow Match (${nfe} NFE): low leak`
         : model === "pbfm"
         ? `PBFM (${nfe} NFE + Leray)`
         : "DNS K41 -5/3 truth";
@@ -1043,12 +1073,12 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       ctx,
       statusText,
       inner.x + inner.w - 8,
-      tightHud ? inner.y + 16 : inner.y + inner.h - 15,
+      tightHud ? inner.y + 15 : inner.y + inner.h - 15,
       {
         align: "right",
         color: accent,
         border: `${accent}66`,
-        bounds: { x: inner.x, w: inner.w }
+        bounds: { x: inner.x + 2, y: inner.y + 2, w: inner.w - 4, h: inner.h - 4 }
       }
     );
 
@@ -1074,11 +1104,11 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       ctx.clip();
 
       const padL = 38;
-      const padR = 14;
-      const padT = 26;
-      const padB = 56;
+      const padR = 12;
+      const padT = 24;
+      const padB = specInner.h < 150 ? 38 : 48;
       const pw = Math.max(60, specInner.w - padL - padR);
-      const ph = Math.max(60, specInner.h - padT - padB);
+      const ph = Math.max(36, specInner.h - padT - padB);
       const gx0 = specInner.x + padL;
       const gy0 = specInner.y + padT;
 
@@ -1118,7 +1148,7 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         ctx.font = "500 9.5px ui-monospace, monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillText(`k=${k}`, x, gy0 + ph + 5);
+        ctx.fillText(`k=${k}`, x, gy0 + ph + 4);
       }
 
       // Axes border
@@ -1177,36 +1207,69 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         ctx.fill();
       }
 
+      const specBounds = {
+        x: specInner.x + 2,
+        y: specInner.y + 2,
+        w: Math.max(40, specInner.w - 4),
+        h: Math.max(30, specInner.h - 4)
+      };
+
+      // Top summary pills positioned strictly above the plot border (gy0 = specInner.y + 24)
+      drawPillLabel(
+        ctx,
+        `${modelSub} vs K41`,
+        specInner.x + 6,
+        specInner.y + 11,
+        {
+          align: "left",
+          color: accent,
+          border: `${accent}55`,
+          font: "600 9.5px ui-monospace, monospace",
+          padX: 6,
+          padY: 2,
+          bounds: specBounds
+        }
+      );
+
       drawBadge(
         ctx,
         "Dashed: K41 k^(-5/3)",
-        gx0 + pw - 68,
+        gx0 + pw - 62,
         specInner.y + 11,
-        PALETTE.slate
+        PALETTE.slate,
+        { maxWidth: Math.max(70, specInner.w * 0.52), bounds: specBounds }
       );
 
       // Bottom spectral KPIs inside panel
       drawPillLabel(
         ctx,
         `Slope ${field.spectralSlope.toFixed(2)}`,
-        specInner.x + 8,
-        specInner.y + specInner.h - 14,
+        specInner.x + 6,
+        specInner.y + specInner.h - 12,
         {
           align: "left",
           color: slopeOk ? PALETTE.green : PALETTE.red,
-          border: `${slopeOk ? PALETTE.green : PALETTE.red}55`
+          border: `${slopeOk ? PALETTE.green : PALETTE.red}55`,
+          font: "600 9.5px ui-monospace, monospace",
+          padX: 6,
+          padY: 2,
+          bounds: specBounds
         }
       );
       const divBad = field.divL2 > 0.04;
       drawPillLabel(
         ctx,
         `||∇·u||₂=${field.divL2.toFixed(3)}`,
-        specInner.x + specInner.w - 8,
-        specInner.y + specInner.h - 14,
+        specInner.x + specInner.w - 6,
+        specInner.y + specInner.h - 12,
         {
           align: "right",
           color: divBad ? PALETTE.red : PALETTE.green,
-          border: `${divBad ? PALETTE.red : PALETTE.green}55`
+          border: `${divBad ? PALETTE.red : PALETTE.green}55`,
+          font: "600 9.5px ui-monospace, monospace",
+          padX: 6,
+          padY: 2,
+          bounds: specBounds
         }
       );
 
@@ -1219,7 +1282,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: h.id === "probe" ? PALETTE.ink : PALETTE.purple,
-        labelOffsetY: h.y < inner.y + 34 ? 22 : -22
+        labelOffsetY: h.y < inner.y + 34 ? 22 : -22,
+        bounds: inner
       });
     }
   },

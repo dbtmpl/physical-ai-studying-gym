@@ -325,24 +325,37 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
   ],
   introPages: [
     {
-      id: "intro-1-hook",
+      id: "intro-1-rigid-jam",
       kicker: "Contact & Impedance",
       title: "Why Rigid Position Control Jams on Millimeter Contact",
-      body: "Try sliding a wooden peg into a tight hole with your eyes closed: stay stiff and a tiny miss jams solid, yet relax your wrist sideways and the angled bevel (**chamfer**) guides it straight home. On screen is a 2-link arm driving a chamfered peg into a bore, showing shoulder/elbow torque arcs and a dashed wrist stiffness oval (**anisotropic stiffness**: soft sideways, firm downward). A 2 mm miss wedges rigid wrists past `100 N`.",
-      callout: "Sideways compliance turns a 2 mm alignment error into a gentle slide instead of a >100 N jam.",
-      presetPatch: { kx: 140, kz: 950, friction: 0.22, offsetMm: 2.2 },
+      body: "Try sliding a wooden peg into a tight hole with your eyes closed: lock your wrist rigid and a tiny `2 mm` miss jams solid against the rim. On screen right now is a 2-link robot arm pressing a peg into a socket with an angled bevel (**chamfer**) around its opening, under stiff position gains (`K_x = 3200 N/m`, `K_z = 1800 N/m`). Notice how the narrow orange oval around the peg tip and the red force arrow spike past `100 N` into a hard jam.",
+      callout: "Rigid high-gain control turns a 2 mm vision offset ε_x into a >100 N mechanical jam.",
+      presetPatch: { kx: 3200, kz: 1800, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg"],
       focusHandles: [],
-      hudIndices: [0],
+      hudIndices: [0, 1],
       autoPlay: true,
       camera: { scale: 1.12, nx: 0.55, ny: 0.54 }
     },
     {
-      id: "intro-2-jacobian",
+      id: "intro-2-soft-yield",
+      kicker: "Passive & Active Yield",
+      title: "Letting the Chamfer Guide a Soft Sideways Wrist",
+      body: "Now watch the exact same `2.2 mm` miss when sideways stiffness drops to `K_x = 140 N/m` while downward push stays firm (`K_z = 950 N/m`). Early factories achieved this with passive spring-loaded **Remote Center of Compliance (`RCC`)** wrists that flexed sideways on contact. That directional softness (**anisotropic** stiffness: soft horizontally, firm vertically) lets the angled chamfer steer the peg smoothly into the bore.",
+      callout: "Soft sideways compliance turns the same 2 mm misalignment into a clean sub-5 N slide.",
+      presetPatch: { kx: 140, kz: 950, friction: 0.22, offsetMm: 2.2 },
+      visibleLayers: ["arm", "peg"],
+      focusHandles: [],
+      hudIndices: [0, 2],
+      autoPlay: true,
+      camera: { scale: 1.12, nx: 0.55, ny: 0.54 }
+    },
+    {
+      id: "intro-3-jacobian",
       kicker: "Static Mechanics",
       title: "Mapping Wrist Forces Back to Shoulder and Elbow Torques",
-      body: "Before softening the wrist, a robot arm must translate any desired Cartesian tip force F_ext into shoulder and elbow motor torques τ. Equating mechanical virtual work (τᵀ dq = F_extᵀ dx with dx = J dq) proves τ = Jᵀ(q) F_ext, where J(q) is the posture-dependent geometric Jacobian. Colored torque arcs at the shoulder and elbow grow and shrink automatically as posture changes lever arms.",
-      callout: "Changing joint angles reshapes Jacobian lever arms, redistributing how a single tip force loads each motor.",
+      body: "Because robot motors sit back at the shoulder (`q₁`) and elbow (`q₂`) rather than inside the fingertip, software must convert any desired **Cartesian** tip force `F_ext` into motor torques `τ` (measured in newton-meters `N·m`, force times lever arm). Moving joints by `dq` shifts the wrist by `dx = J(q) dq` via the posture-dependent **geometric Jacobian** `J(q)`. Equating mechanical virtual work (`τᵀ dq = F_extᵀ dx`) yields `τ = Jᵀ(q) F_ext`, drawn by the blue and purple joint torque arcs.",
+      callout: "Changing joint posture reshapes Jacobian lever arms, shifting how one tip force loads each motor.",
       presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
       visibleLayers: ["arm"],
       focusHandles: [],
@@ -351,24 +364,37 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       camera: { scale: 1.12, nx: 0.52, ny: 0.52 }
     },
     {
-      id: "intro-3-visual",
-      kicker: "Visual Guide",
-      title: "Decoding Stiffness Ellipses and the Friction Cone",
-      body: "Hogan Cartesian impedance makes the wrist act like a directional spring-damper: F = K(x_d − x) + D(v_d − v). The dashed oval around the peg tip plots lateral stiffness K_x versus axial stiffness K_z: wide green ovals mean soft sideways yield, while narrow orange ovals signal stiff tracking. In the top-right corner, the Coulomb friction cone |F_t| < μ |F_n| checks whether contact glides down the chamfer or locks tight.",
-      callout: "Red force arrows and jammed pegs warn that rigid gains or high friction μ have pushed contact into a wedge lock.",
-      presetPatch: { kx: 3400, kz: 1800, friction: 0.22, offsetMm: 2.2 },
+      id: "intro-4-impedance",
+      kicker: "Hogan Impedance Control",
+      title: "Reading the Anisotropic Compliance Ellipse",
+      body: "Instead of rigid position tracking, **Hogan Cartesian impedance** commands the wrist like a programmable spring-damper: `F = K(x_d - x) + D(v_d - v)`, where `x_d` and `v_d` are target pose and velocity, `K` sets spring stiffness, and damping `D` absorbs bounce. The dashed oval around the peg tip is a **compliance ellipse** (radius proportional to `1/√K`): wide green sideways means soft yield, while narrow orange means stiff resistance.",
+      callout: "Wide compliance ellipse axes indicate soft directions (low K); narrow axes indicate rigid resistance (high K).",
+      presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
+      visibleLayers: ["arm", "peg"],
+      focusHandles: [],
+      hudIndices: [1, 2],
+      autoPlay: true,
+      camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
+    },
+    {
+      id: "intro-5-friction-cone",
+      kicker: "Contact Friction Limit",
+      title: "The Coulomb Friction Cone and Surface Grip μ",
+      body: "Soft springs alone cannot slide past rough surfaces. In the top-right inset card, the **Coulomb friction cone** compares normal wall force `F_n` (pressing into the surface) against tangential drag `F_t` (resisting motion along it), bounded by friction coefficient `μ` (`|F_t| < μ |F_n|`) and cone half-angle `θ_cone = arctan μ`. When the push vector leans inside the green cone, the peg glides; when high `μ` pushes it outside, friction locks the peg.",
+      callout: "Staying inside the friction cone guarantees sliding; crossing its boundary triggers a stick or wedge lock.",
+      presetPatch: { kx: 420, kz: 1200, friction: 0.48, offsetMm: 2.4 },
       visibleLayers: ["arm", "peg", "cone"],
       focusHandles: [],
       hudIndices: [1, 3],
       autoPlay: true,
-      camera: { scale: 1.16, nx: 0.60, ny: 0.52 }
+      camera: { scale: 1.10, nx: 0.58, ny: 0.50 }
     },
     {
-      id: "intro-4-vla-compliance",
+      id: "intro-6-compvla-fact",
       kicker: "2026 Force-Aware VLAs",
-      title: "Pairing Adaptive Compliance With Force-History Flow",
-      body: "Even soft passive springs cannot unstick two-point rim wedging once friction exceeds `μ ≈ 0.45`. Two 2026 policies close the gap: **CompVLA** predicts anisotropic stiffness (`soft K_x, firm K_z`) online, while **FACT** feeds high-rate **wrist wrench history** (`recent force + torque readings F_{t-H:t}`) into flow denoising, turning violent impacts into sub-`5 N` insertions.",
-      callout: "Combining adaptive stiffness K with wrist force feedback handles millimeter errors and varying surface friction.",
+      title: "Preview: Adaptive Compliance and Wrench-History VLAs",
+      body: "Next in Lab 5.2 we will build Vision-Language-Action (**`VLA`**) robot policies that turn camera images and text into motion chunks via **flow denoising** (iteratively refining random noise into smooth trajectories). In tight assembly, **CompVLA** predicts directional stiffness `(K_x, K_z)` online so the wrist softens right before contact. **FACT** feeds high-rate **wrist wrench** history (recent 6D force and torque readings `F_{t-H:t}`) into that flow loop to keep forces under `5 N`.",
+      callout: "Pairing online stiffness shaping (CompVLA) with wrist wrench history (FACT) prevents contact jams.",
       presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg", "cone"],
       focusHandles: [],
@@ -381,7 +407,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "jacobian-virtual-work",
       title: "Geometric Jacobian & Joint Torque Mapping",
-      body: "Before tuning compliance at the peg tip, we map tip forces back to the arm's joint motors. A geometric Jacobian `J(q)` links joint velocities to tip velocity (`dx = J dq`), and virtual work proves its transpose `τ = Jᵀ(q) F_ext` converts Cartesian wrist force into shoulder and elbow torques. Drag **Wrist Target** to bend the elbow and watch blue and purple torque arcs redistribute.",
+      body: "Before tuning compliance at the peg tip, we map tip forces back to the arm's joint motors. A geometric Jacobian `J(q)` links shoulder/elbow velocities `(q̇₁, q̇₂)` to tip velocity (`dx = J dq`), and virtual work proves its transpose `τ = Jᵀ(q) F_ext` converts Cartesian wrist force into motor torques (`N·m`). Drag **Wrist Target** to bend the elbow and watch blue and purple torque arcs redistribute.",
       tryPrompt:
         "Drag the blue Wrist Target handle around the workspace to bend the elbow and watch shoulder and elbow torques redistribute.",
       presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
@@ -466,13 +492,28 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       formalization: {
         label: "Hogan Cartesian Impedance Law",
         formula: "F = K(x_d - x) + D(\\dot{x}_d - \\dot{x}), \\qquad K = \\operatorname{diag}(K_x, K_z)",
-        note: "An anisotropic stiffness ellipse, soft laterally ($K_x$) and firm axially ($K_z$), absorbs chamfer misalignment before forces exceed $100\\,\\text{N}$ [@hogan1985].",
+        note: "An anisotropic compliance ellipse ($1/\\sqrt{K}$, wide laterally for soft $K_x$ and narrow axially for firm $K_z$) absorbs chamfer misalignment before forces exceed $100\\,\\text{N}$ [@hogan1985].",
         citations: ["hogan1985"]
       }
     },
     {
       id: "friction-cone-wedge",
       title: "Coulomb Friction Cone Wedging Limit",
+      bridgePages: [
+        {
+          id: "bridge-impedance-to-cone",
+          kicker: "Concept Bridge",
+          title: "Why Surface Friction Sets a Hard Limit on Passive Springs",
+          body: "Step 2 showed that lowering sideways spring gain K_x lets a peg glide smoothly down an angled chamfer. Once the peg enters the hole, however, tiny tilt torques create two-point rim wedging where opposite corners pinch diagonally against the bore walls. The new top-right Coulomb friction cone card visualizes |F_t| < μ |F_n|: if friction μ climbs too high, tangential drag overpowers the downward push and locks the peg.",
+          callout: "Raise μ toward 0.45 next to watch the force vector break out of the sliding cone into a two-point wedge lock.",
+          presetPatch: { kx: 420, kz: 1200, friction: 0.22, offsetMm: 2.4 },
+          visibleLayers: ["arm", "peg", "cone"],
+          focusHandles: [],
+          hudIndices: [0, 3],
+          autoPlay: false,
+          camera: { scale: 1.08, nx: 0.60, ny: 0.48 }
+        }
+      ],
       body: "Even with soft lateral compliance from Step 2, surface friction `μ` sets a hard physical boundary on sliding. The Coulomb friction cone (`θ_cone = arctan μ`) bounds the steepest force angle that glides down a wall before tangential drag locks the part. Look at the top-right cone inset: push `μ >= 0.45` until two-point rim contact turns the peg red.",
       tryPrompt:
         "Push Friction μ up to 0.45 or higher to breach the friction cone and trigger a wedge lock, then answer the Concept Check.",
@@ -573,7 +614,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       formalization: {
         label: "Variable Compliance Policy Output (CompVLA & FACT)",
         formula: "\\pi_\\theta(o_t, F_{t-H:t}) \\mapsto (x_d, K_x, K_z), \\qquad \\tau = J^\\top(q)\\!\\left[K(x_d - x) + D(\\dot{x}_d - \\dot{x})\\right]",
-        note: "CompVLA [@compvla2026] softens $K_x$ upon chamfer contact, whereas FACT [@fact2026] conditions flow denoising on high-rate wrist wrench history near $\\tau \\to 1$.",
+        note: "CompVLA [@compvla2026] softens $K_x$ upon chamfer contact, whereas FACT [@fact2026] conditions flow denoising on high-rate wrist wrench history near flow completion $\\tau \\to 1$ (explored in Lab 5.2).",
         citations: ["compvla2026", "fact2026"]
       }
     }
@@ -796,11 +837,12 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     ];
   },
   getHandles(safe: SafeRect, state): DragHandle[] {
-    const pad = 16;
-    const innerX = safe.x + pad + 12;
-    const innerY = safe.y + pad + 36;
-    const innerW = Math.max(180, safe.w - pad * 2 - 24);
-    const innerH = Math.max(180, safe.h - pad * 2 - 48);
+    const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
+    const headerReserve = safe.h < 164 ? 24 : 36;
+    const innerX = safe.x + pad + (safe.w < 460 ? 10 : 12);
+    const innerY = safe.y + pad + headerReserve;
+    const innerW = Math.max(120, safe.w - pad * 2 - (safe.w < 460 ? 20 : 24));
+    const innerH = Math.max(120, safe.h - pad * 2 - headerReserve - pad);
 
     const showPeg = hasLayer(state, "peg");
     const { ik, offsetMm } = evaluatePegAndArm(state.sim, state.params);
@@ -815,13 +857,14 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
 
     const socketBaseX = shoulderPx + 0.44 * scale;
     const socketBaseY = innerY + innerH * 0.64;
-    const offsetPx = (offsetMm / 5.0) * 44;
+    const offsetSpanPx = innerW < 360 ? 28 : 44;
+    const offsetPx = (offsetMm / 5.0) * offsetSpanPx;
 
     const allHandles: DragHandle[] = [
       {
         id: "wrist",
-        x: clamp(wristPx, innerX + 24, innerX + innerW - 24),
-        y: clamp(wristPy, innerY + 24, innerY + innerH - 24),
+        x: clamp(wristPx, innerX + 20, innerX + innerW - 20),
+        y: clamp(wristPy, innerY + 20, innerY + innerH - 20),
         radius: 8,
         label: "Wrist Target"
       }
@@ -830,33 +873,35 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     if (showPeg) {
       allHandles.push({
         id: "socket",
-        x: clamp(socketBaseX + offsetPx, innerX + 36, innerX + innerW - 36),
-        y: socketBaseY + 84,
+        x: clamp(socketBaseX + offsetPx, innerX + 28, innerX + innerW - 28),
+        y: clamp(socketBaseY + (innerH < 240 ? 54 : 84), innerY + 24, innerY + innerH - 18),
         radius: 8,
-        label: `Offset ε_x = ${offsetMm.toFixed(1)} mm`
+        label: `Offset ε_x=${offsetMm.toFixed(1)}mm`
       });
     }
 
     return allHandles.filter((h) => isHandleFocused(state, h.id));
   },
   onDrag(handleId: string, ctx: PointerCtx, sim: PegSimState) {
-    const pad = 16;
-    const innerW = Math.max(180, ctx.safe.w - pad * 2 - 24);
-    const innerH = Math.max(180, ctx.safe.h - pad * 2 - 48);
+    const pad = ctx.safe.w < 460 || ctx.safe.h < 340 ? 8 : 16;
+    const headerReserve = ctx.safe.h < 164 ? 24 : 36;
+    const innerW = Math.max(120, ctx.safe.w - pad * 2 - (ctx.safe.w < 460 ? 20 : 24));
+    const innerH = Math.max(120, ctx.safe.h - pad * 2 - headerReserve - pad);
     const scale = Math.min(innerW / 1.05, innerH / 0.85);
+    const offsetSpanPx = innerW < 360 ? 28 : 44;
 
     if (handleId === "wrist") {
       sim.wristDx = clamp(sim.wristDx + ctx.dx / scale, -0.14, 0.14);
       sim.wristDy = clamp(sim.wristDy - ctx.dy / scale, -0.14, 0.14);
     } else if (handleId === "socket") {
-      const nextMm = sim.offsetMm + (ctx.dx / 44) * 5.0;
+      const nextMm = sim.offsetMm + (ctx.dx / offsetSpanPx) * 5.0;
       sim.offsetMm = clamp(Math.round(nextMm * 10) / 10, 0, 5.0);
     }
   },
   draw(ctx: CanvasRenderingContext2D, safe: SafeRect, state) {
     const showPeg = hasLayer(state, "peg");
     const showCone = hasLayer(state, "cone");
-    const pad = 16;
+    const pad = safe.w < 460 || safe.h < 340 ? 8 : 16;
     const inner = drawPanelFrame(
       ctx,
       safe.x + pad,
@@ -875,6 +920,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       state.params
     );
 
+    const wrenchScale = Math.min(1.0, safe.w / 500);
+    const innerBounds = { x: inner.x + 4, y: inner.y + 4, w: Math.max(80, inner.w - 8), h: Math.max(60, inner.h - 8) };
     const scale = showPeg
       ? Math.min(inner.w / 1.05, inner.h / 0.85)
       : Math.min(inner.w / 0.92, inner.h / 0.72);
@@ -925,8 +972,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       ctx.restore();
     };
 
-    drawLink(shoulderX, shoulderY, elbowX, elbowY, 18, "#f8fafc");
-    drawLink(elbowX, elbowY, wristX, wristY, 14, "#ffffff");
+    drawLink(shoulderX, shoulderY, elbowX, elbowY, inner.w < 380 ? 14 : 18, "#f8fafc");
+    drawLink(elbowX, elbowY, wristX, wristY, inner.w < 380 ? 11 : 14, "#ffffff");
 
     // Joint torque arc helper
     const drawTorqueArc = (
@@ -953,7 +1000,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       drawPillLabel(ctx, label, jx, jy + labelDy, {
         color,
         border: `${color}55`,
-        font: '600 10px ui-monospace, SFMono-Regular, Menlo, monospace'
+        font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+        bounds: innerBounds
       });
     };
 
@@ -977,7 +1025,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       torques.tau1,
       20,
       PALETTE.blue,
-      `τ₁ = ${torques.tau1.toFixed(1)} N·m`,
+      `τ₁=${torques.tau1.toFixed(1)} N·m`,
       -34
     );
     drawTorqueArc(
@@ -986,14 +1034,14 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       torques.tau2,
       17,
       PALETTE.purple,
-      `τ₂ = ${torques.tau2.toFixed(1)} N·m`,
-      -30
+      `τ₂=${torques.tau2.toFixed(1)} N·m`,
+      -28
     );
 
     // 2. Socket + Chamfered Peg Assembly (or Wrist F_ext vector only in Step 1)
     if (!showPeg) {
       const fMag = Math.max(1, peg.currentForceN);
-      const fScale = clamp(fMag / 2.2, 30, 82);
+      const fScale = clamp(fMag / 2.2, 26, 82) * wrenchScale;
       const fxDir = -peg.fxN / fMag;
       const fzDir = -peg.fzN / fMag;
       drawArrow(
@@ -1006,35 +1054,36 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       );
       drawPillLabel(
         ctx,
-        `F_ext = ${peg.currentForceN.toFixed(0)} N`,
-        wristX + fxDir * fScale + 44,
+        `F_ext=${peg.currentForceN.toFixed(0)} N`,
+        wristX + fxDir * fScale + 40 * wrenchScale,
         wristY + fzDir * fScale,
-        { color: PALETTE.red, border: PALETTE.red, bg: "#fef2f2" }
+        { color: PALETTE.red, border: PALETTE.red, bg: "#fef2f2", bounds: innerBounds }
       );
       drawBadge(
         ctx,
         `q₁=${((ik.q1 * 180) / Math.PI).toFixed(0)}° · q₂=${((ik.q2 * 180) / Math.PI).toFixed(0)}°`,
         inner.x + inner.w - 72,
-        inner.y + 18,
+        inner.y + 16,
         PALETTE.blue,
-        { bounds: { x: inner.x + 6, w: Math.max(80, inner.w - 12) } }
+        { bounds: innerBounds }
       );
     } else {
-      const socketCenterX = shoulderX + 0.44 * scale + (offsetMm / 5.0) * 44;
+      const offsetSpanPx = inner.w < 360 ? 28 : 44;
+      const socketCenterX = shoulderX + 0.44 * scale + (offsetMm / 5.0) * offsetSpanPx;
       const socketTopY = inner.y + inner.h * 0.64;
-      const holeHalfW = 14;
-      const chamferW = 14;
-      const chamferH = 14;
-      const boreDepth = 68;
+      const holeHalfW = inner.w < 360 ? 11 : 14;
+      const chamferW = inner.w < 360 ? 11 : 14;
+      const chamferH = inner.w < 360 ? 11 : 14;
+      const boreDepth = inner.h < 240 ? 46 : 68;
 
       // Leader from Wrist to Gripper / Peg Carriage
       const pegCenterNominalX = shoulderX + 0.44 * scale;
-      const deflectPx = (peg.pegDeflectionMm / 5.0) * 44;
+      const deflectPx = (peg.pegDeflectionMm / 5.0) * offsetSpanPx;
       const pegX = pegCenterNominalX + deflectPx;
-      const depthPx = (peg.finalDepthMm / 36.0) * 58;
+      const depthPx = (peg.finalDepthMm / 36.0) * (inner.h < 240 ? 40 : 58);
       const pegTipY = socketTopY - 12 + depthPx;
-      const pegH = 68;
-      const pegW = 24;
+      const pegH = inner.h < 240 ? 48 : 68;
+      const pegW = inner.w < 360 ? 20 : 24;
 
       drawDashedLeader(ctx, wristX, wristY, pegX, pegTipY - pegH - 12, PALETTE.slate);
 
@@ -1061,17 +1110,18 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       ctx.stroke();
 
       // Steel chamfered socket block
+      const blockHalf = inner.w < 360 ? 48 : 68;
       ctx.beginPath();
-      ctx.moveTo(socketCenterX - 68, socketTopY);
+      ctx.moveTo(socketCenterX - blockHalf, socketTopY);
       ctx.lineTo(socketCenterX - holeHalfW - chamferW, socketTopY);
       ctx.lineTo(socketCenterX - holeHalfW, socketTopY + chamferH);
       ctx.lineTo(socketCenterX - holeHalfW, socketTopY + boreDepth);
       ctx.lineTo(socketCenterX + holeHalfW, socketTopY + boreDepth);
       ctx.lineTo(socketCenterX + holeHalfW, socketTopY + chamferH);
       ctx.lineTo(socketCenterX + holeHalfW + chamferW, socketTopY);
-      ctx.lineTo(socketCenterX + 68, socketTopY);
-      ctx.lineTo(socketCenterX + 68, socketTopY + boreDepth + 16);
-      ctx.lineTo(socketCenterX - 68, socketTopY + boreDepth + 16);
+      ctx.lineTo(socketCenterX + blockHalf, socketTopY);
+      ctx.lineTo(socketCenterX + blockHalf, socketTopY + boreDepth + 14);
+      ctx.lineTo(socketCenterX - blockHalf, socketTopY + boreDepth + 14);
       ctx.closePath();
       ctx.fillStyle = "#f1f5f9";
       ctx.fill();
@@ -1079,9 +1129,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // 3. Anisotropic Compliance / Stiffness Ellipse centered around peg tip
-      const compRx = clamp(Math.sqrt(1200 / kx) * 20, 9, 44);
-      const compRz = clamp(Math.sqrt(1200 / kz) * 20, 10, 34);
+      // 3. Anisotropic Compliance Ellipse (1/sqrt(K): wide = soft, narrow = stiff) centered around peg tip
+      const compRx = clamp(Math.sqrt(1200 / kx) * 20 * wrenchScale, 7, 44);
+      const compRz = clamp(Math.sqrt(1200 / kz) * 20 * wrenchScale, 8, 34);
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(pegX, pegTipY - 18, compRx, compRz, 0, 0, Math.PI * 2);
@@ -1095,18 +1145,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
 
       drawPillLabel(
         ctx,
-        `K_x=${kx} · K_z=${kz} N/m`,
+        `K_x=${kx} · K_z=${kz}`,
         pegX,
-        pegTipY - pegH - 30,
+        pegTipY - pegH - 28,
         {
           color: kx < 500 ? PALETTE.green : PALETTE.orange,
-          border: kx < 500 ? `${PALETTE.green}55` : `${PALETTE.orange}55`
+          border: kx < 500 ? `${PALETTE.green}55` : `${PALETTE.orange}55`,
+          bounds: innerBounds
         }
       );
 
-      // 4. Contact force arrow F_ext
+      // 4. Contact force arrow F_ext (scaled for mobile < 500px so it never overlaps peg subplot)
       if (peg.currentForceN > 1.5) {
-        const fScale = clamp(peg.currentForceN / 2.6, 18, 72);
+        const fScale = clamp(peg.currentForceN / 2.6, 16, 72) * wrenchScale;
         const fxDir = -peg.fxN / (peg.currentForceN + 1e-4);
         const fzDir = -peg.fzN / (peg.currentForceN + 1e-4);
         const fColor = peg.jammed || peg.currentForceN > 100 ? PALETTE.red : PALETTE.green;
@@ -1116,31 +1167,32 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           pegTipY,
           pegX + fxDir * fScale,
           pegTipY + fzDir * fScale,
-          { color: fColor, lineWidth: 2.6, headLen: 9 }
+          { color: fColor, lineWidth: 2.6, headLen: 9 * Math.max(0.75, wrenchScale) }
         );
         drawPillLabel(
           ctx,
-          `${peg.statusLabel} · ${peg.currentForceN.toFixed(0)} N`,
-          pegX + 64,
+          `${peg.statusLabel} · ${peg.currentForceN.toFixed(0)}N`,
+          pegX + 58 * wrenchScale,
           pegTipY - 14,
           {
             color: fColor,
             border: fColor,
             bg: peg.jammed ? "#fef2f2" : "#f0fdf4",
-            bounds: { x: inner.x + 6, w: Math.max(80, inner.w - 12) }
+            bounds: innerBounds
           }
         );
       } else {
-        drawBadge(ctx, "CLEAN ENTRY · < 2 N", pegX + 62, pegTipY - 14, PALETTE.green, {
-          bounds: { x: inner.x + 6, w: Math.max(80, inner.w - 12) }
+        drawBadge(ctx, "CLEAN ENTRY · <2 N", pegX + 56 * wrenchScale, pegTipY - 14, PALETTE.green, {
+          bounds: innerBounds
         });
       }
     }
 
     // 5. Friction Cone Inset Card (top-right inside inner)
     if (showCone) {
-      const coneW = 148;
-      const coneH = 104;
+      const compactCone = inner.w < 380 || inner.h < 240;
+      const coneW = compactCone ? Math.min(126, Math.floor(inner.w * 0.44)) : 148;
+      const coneH = compactCone ? 84 : 104;
       const coneX = inner.x + inner.w - coneW - 4;
       const coneY = inner.y + 4;
       drawRoundedBox(ctx, coneX, coneY, coneW, coneH, 10, {
@@ -1149,9 +1201,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
         lineWidth: 1.2
       });
       const apexX = coneX + coneW * 0.5;
-      const apexY = coneY + coneH - 18;
+      const apexY = coneY + coneH - 16;
       const halfConeAng = Math.atan(friction);
-      const rayLen = 54;
+      const rayLen = compactCone ? 38 : 54;
       ctx.save();
       // Cone fill
       ctx.beginPath();
@@ -1175,12 +1227,14 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
         apexY - Math.cos(vecAng) * (rayLen * 0.88),
         { color: peg.jammed ? PALETTE.red : PALETTE.ink, lineWidth: 2, headLen: 7 }
       );
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = compactCone
+        ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
-      ctx.fillText(`Friction Cone (μ=${friction.toFixed(2)})`, apexX, coneY + 14);
+      ctx.fillText(`Cone (μ=${friction.toFixed(2)})`, apexX, coneY + 13);
       ctx.fillStyle = peg.jammed ? PALETTE.red : PALETTE.green;
-      ctx.fillText(peg.jammed ? "WEDGE LOCKED" : "|F_t| < μ|F_n| SLIDE", apexX, coneY + coneH - 6);
+      ctx.fillText(peg.jammed ? "WEDGE LOCKED" : "|F_t|<μ|F_n| SLIDE", apexX, coneY + coneH - 6);
       ctx.restore();
     }
 
@@ -1191,7 +1245,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
         hovered: state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
         accent: h.id === "wrist" ? PALETTE.blue : PALETTE.orange,
-        labelOffsetY: h.id === "socket" ? 22 : -18
+        labelOffsetY: h.id === "socket" ? 20 : -18,
+        bounds: innerBounds
       });
     }
     ctx.restore();
