@@ -417,6 +417,58 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       "Sinkhorn-Knopp matrix scaling computes regularized optimal transport plans that converge to doubly stochastic permutation matrices on the Birkhoff polytope."
   },
 
+  // =========================================================
+  // Pillar F3: Geometric, Dynamical & Causal DL (Track 1: G.1..G.3)
+  // =========================================================
+  {
+    slug: "group-convolutions-steerable-irreps",
+    pillarId: "geom_dynamical",
+    trackIndex: 1,
+    trackTitle: "Symmetry, Graphs & Non-Euclidean Geometry",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 9,
+    prerequisites: [
+      { code: "0.5", slug: "lagrangian-symplectic-equivariance" }
+    ],
+    coreInsight:
+      "Lifting convolutions turn discrete rotations into cyclic channel permutations, and steerable circular harmonics guarantee exact continuous rotation equivariance via 2x2 irreps."
+  },
+  {
+    slug: "message-passing-gnn-spectral-oversmoothing",
+    pillarId: "geom_dynamical",
+    trackIndex: 1,
+    trackTitle: "Symmetry, Graphs & Non-Euclidean Geometry",
+    orderInPillar: 2,
+    motivatedBy: {
+      fromCode: "G.1",
+      bridge: "Generalizing grid symmetries to arbitrary irregular graphs exposes spectral smoothing and 1-WL limits"
+    },
+    prerequisites: [
+      { code: "M.2", slug: "gaussian-precision-exponential-family" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Deep message passing acts as Laplacian low-pass filtering that collapses Dirichlet energy unless mitigated by residuals or attention, and cannot surpass 1-WL color refinement."
+  },
+  {
+    slug: "hyperbolic-poincare-lorentz-hierarchies",
+    pillarId: "geom_dynamical",
+    trackIndex: 1,
+    trackTitle: "Symmetry, Graphs & Non-Euclidean Geometry",
+    orderInPillar: 3,
+    motivatedBy: {
+      fromCode: "G.2",
+      bridge: "Hierarchical tree graphs outgrow flat Euclidean volume and demand constant negative curvature"
+    },
+    prerequisites: [
+      { code: "G.2", slug: "message-passing-gnn-spectral-oversmoothing" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Constant negative curvature on the Poincare disk and Lorentz hyperboloid expands volume exponentially so trees embed with much lower distortion than flat Euclidean space."
+  },
+
 
 
   // =========================================================
@@ -528,6 +580,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "1.6",
       bridge: "FFT grids miss 20× stretched walls; slices & Green's kernels adapt"
     },
+    prerequisites: [
+      { code: "G.1", slug: "group-convolutions-steerable-irreps" },
+      { code: "G.2", slug: "message-passing-gnn-spectral-oversmoothing" }
+    ],
     coreInsight:
       "Physics-attention slice tokens and Green's basis operators resolve anisotropic boundary layers on arbitrary meshes without uniform FFT grids."
   },
@@ -571,7 +627,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "1.3",
       bridge: "Capturing bimodal wakes on unstructured meshes with joint W₂ accuracy"
     },
-    prerequisites: [{ code: "D.6", slug: "sinkhorn-birkhoff-ot-permutations" }],
+    prerequisites: [
+      { code: "D.6", slug: "sinkhorn-birkhoff-ot-permutations" },
+      { code: "G.2", slug: "message-passing-gnn-spectral-oversmoothing" }
+    ],
     coreInsight:
       "Latent Diffusion and Flow-Matching Graph Nets preserve spatial wake coherence across Hopf bifurcations where independent node models fail joint W₂."
   },
@@ -751,6 +810,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "3.5",
       bridge: "Why GNNs cross shells & how DeFormer/Crashtral model full crashes"
     },
+    prerequisites: [{ code: "G.2", slug: "message-passing-gnn-spectral-oversmoothing" }],
     coreInsight:
       "Local message-passing GNNs let colliding shells interpenetrate, whereas global contact-aware transformers preserve crush barriers in real time."
   },
@@ -766,6 +826,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     orderInPillar: 1,
     isStartHere: true,
     estimatedMinutes: 7,
+    prerequisites: [{ code: "G.1", slug: "group-convolutions-steerable-irreps" }],
     coreInsight:
       "Euler angles lock into gimbal singularities that unit quaternions and Lie-algebra tangent updates avoid on SO(3)."
   },

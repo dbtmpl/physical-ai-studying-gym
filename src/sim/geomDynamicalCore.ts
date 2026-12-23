@@ -377,6 +377,7 @@ export function computeGnnOversmoothingAndWl(params?: {
   const separationRatioHistory: number[] = [];
 
   let currentX = initialFeatures.map(f => [...f] as Vec2);
+  let embeddings: Vec2[] = currentX.map(f => [...f] as Vec2);
   dirichletHistory.push(computeDirichlet(currentX));
   separationRatioHistory.push(computeSeparationRatio(currentX));
 
@@ -440,11 +441,12 @@ export function computeGnnOversmoothingAndWl(params?: {
       nextX[i] = [updatedX, updatedY];
     }
     currentX = nextX;
+    if (l + 1 === depthL) {
+      embeddings = currentX.map(f => [...f] as Vec2);
+    }
     dirichletHistory.push(computeDirichlet(currentX));
     separationRatioHistory.push(computeSeparationRatio(currentX));
   }
-
-  const embeddings = currentX;
 
   // 1-WL Graph Isomorphism test on C6 vs 2 x C3
   // C6: 0-1-2-3-4-5-0

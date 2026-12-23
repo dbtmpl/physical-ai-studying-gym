@@ -52,10 +52,10 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `D.5` `gumbel-softmax-subset-graph-sampling`
 - [x] `D.6` `sinkhorn-birkhoff-ot-permutations`
 
-## Wave 5A: `F3` Geometric Deep Learning (`65 -> 68` Labs) (Pending)
-- [ ] `G.1` `group-convolutions-steerable-irreps`
-- [ ] `G.2` `message-passing-gnn-spectral-oversmoothing`
-- [ ] `G.3` `hyperbolic-poincare-lorentz-hierarchies`
+## Wave 5A: `F3` Geometric Deep Learning (`65 -> 68` Labs) (Completed)
+- [x] `G.1` `group-convolutions-steerable-irreps`
+- [x] `G.2` `message-passing-gnn-spectral-oversmoothing`
+- [x] `G.3` `hyperbolic-poincare-lorentz-hierarchies`
 
 ## Wave 5B: `F3` Dynamical/Causal & `F4` Sequential (`68 -> 71` Labs) (Pending)
 - [ ] `G.4` `neural-odes-adjoint-sindy-discovery`
