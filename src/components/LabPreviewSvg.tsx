@@ -287,6 +287,33 @@ export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
         </g>
       );
     }
+    if (k === "meta-maml") {
+      return (
+        <g>
+          <ellipse cx="44" cy="48" rx="20" ry="12" fill="none" stroke="#94a3b8" strokeWidth="1.2" />
+          <ellipse cx="100" cy="26" rx="20" ry="11" fill="none" stroke="#94a3b8" strokeWidth="1.2" />
+          <ellipse cx="98" cy="58" rx="18" ry="10" fill="none" stroke="#94a3b8" strokeWidth="1.2" />
+          <circle cx="72" cy="42" r="4.5" fill="#eb6834" />
+          <path d="M 72 42 L 46 48 M 72 42 L 98 28 M 72 42 L 96 57" stroke={accent} strokeWidth="1.8" />
+          <circle cx="46" cy="48" r="2.5" fill={accent} />
+          <circle cx="98" cy="28" r="2.5" fill={accent} />
+          <circle cx="96" cy="57" r="2.5" fill={accent} />
+        </g>
+      );
+    }
+    if (k === "paged-serving") {
+      return (
+        <g>
+          {[0, 1, 2, 3].map((i) => (
+            <rect key={i} x={18 + i * 26} y="20" width="20" height="16" rx="3" fill={i === 2 ? "#f1f5f9" : `${accent}30`} stroke={accent} strokeWidth="1.3" />
+          ))}
+          {[0, 1, 2].map((i) => (
+            <rect key={i} x={32 + i * 28} y="48" width="22" height="16" rx="3" fill={i === 1 ? "#eb683430" : "#1baf7a25"} stroke="#334155" strokeWidth="1.3" />
+          ))}
+          <path d="M 28 36 L 43 48 M 54 36 L 71 48 M 106 36 L 99 48" stroke="#64748b" strokeWidth="1.2" strokeDasharray="2 2" />
+        </g>
+      );
+    }
     if (k === "detr-bev") {
       return (
         <g>

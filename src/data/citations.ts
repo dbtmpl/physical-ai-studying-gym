@@ -1655,5 +1655,125 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "DOI:10.1115/1.3662552",
     url: "https://doi.org/10.1115/1.3662552",
     kind: "foundational"
+  },
+  schulman2016gae: {
+    key: "schulman2016gae",
+    title: "High-Dimensional Continuous Control Using Generalized Advantage Estimation",
+    authors: "John Schulman, Philipp Moritz, Sergey Levine, Michael Jordan, Pieter Abbeel",
+    year: 2016,
+    venue: "ICLR",
+    idLabel: "arXiv:1506.02438",
+    url: "https://arxiv.org/abs/1506.02438",
+    kind: "foundational"
+  },
+  snell2017protonet: {
+    key: "snell2017protonet",
+    title: "Prototypical Networks for Few-shot Learning",
+    authors: "Jake Snell, Kevin Swersky, Richard S. Zemel",
+    year: 2017,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1703.05175",
+    url: "https://arxiv.org/abs/1703.05175",
+    kind: "foundational"
+  },
+  su2024rope: {
+    key: "su2024rope",
+    title: "RoFormer: Enhanced Transformer with Rotary Position Embedding",
+    authors: "Jianlin Su, Murtadha Ahmed, Yu Lu, Shengfeng Pan, Wen Bo, Yunfeng Liu",
+    year: 2024,
+    venue: "Neurocomputing",
+    idLabel: "arXiv:2104.09864",
+    url: "https://arxiv.org/abs/2104.09864",
+    kind: "foundational"
+  },
+  ainslie2023gqa: {
+    key: "ainslie2023gqa",
+    title: "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints",
+    authors: "Joshua Ainslie, James Lee-Thorp, Michiel de Jong, Yury Zemlyanskiy, Federico Lebron, Sumit Sanghai",
+    year: 2023,
+    venue: "EMNLP",
+    idLabel: "arXiv:2305.13245",
+    url: "https://arxiv.org/abs/2305.13245",
+    kind: "foundational"
+  },
+  kaplan2020scaling: {
+    key: "kaplan2020scaling",
+    title: "Scaling Laws for Neural Language Models",
+    authors: "Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B. Brown, Benjamin Chess, Rewon Child, Scott Gray, Alec Radford, Jeffrey Wu, Dario Amodei",
+    year: 2020,
+    venue: "arXiv",
+    idLabel: "arXiv:2001.08361",
+    url: "https://arxiv.org/abs/2001.08361",
+    kind: "foundational"
+  },
+  yang2022mup: {
+    key: "yang2022mup",
+    title: "Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer",
+    authors: "Greg Yang, Edward J. Hu, Igor Babuschkin, Szymon Sidor, Xiaodong Liu, David Farhi, Nick Ryder, Jakub Pachocki, Weizhu Chen, Jianfeng Gao",
+    year: 2022,
+    venue: "arXiv",
+    idLabel: "arXiv:2203.03466",
+    url: "https://arxiv.org/abs/2203.03466",
+    kind: "foundational"
+  },
+  rajbhandari2020zero: {
+    key: "rajbhandari2020zero",
+    title: "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models",
+    authors: "Samyam Rajbhandari, Jeff Rasley, Olatunji Ruwase, Yuxiong He",
+    year: 2020,
+    venue: "SC20",
+    idLabel: "arXiv:1910.02054",
+    url: "https://arxiv.org/abs/1910.02054",
+    kind: "foundational"
+  },
+  yang2024deltanet: {
+    key: "yang2024deltanet",
+    title: "Parallelizing Linear Transformers with the Delta Rule over Sequence Length",
+    authors: "Songlin Yang, Bailin Wang, Yu Zhang, Yikang Shen, Yoon Kim",
+    year: 2024,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2406.06484",
+    url: "https://arxiv.org/abs/2406.06484",
+    kind: "frontier"
+  },
+  fedus2022switch: {
+    key: "fedus2022switch",
+    title: "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity",
+    authors: "William Fedus, Barret Zoph, Noam Shazeer",
+    year: 2022,
+    venue: "JMLR",
+    idLabel: "arXiv:2101.03961",
+    url: "https://arxiv.org/abs/2101.03961",
+    kind: "foundational"
+  },
+  kwon2023vllm: {
+    key: "kwon2023vllm",
+    title: "Efficient Memory Management for Large Language Model Serving with PagedAttention",
+    authors: "Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, Ion Stoica",
+    year: 2023,
+    venue: "SOSP",
+    idLabel: "arXiv:2309.06180",
+    url: "https://arxiv.org/abs/2309.06180",
+    kind: "foundational"
+  },
+  leviathan2023speculative: {
+    key: "leviathan2023speculative",
+    title: "Fast Inference from Transformers via Speculative Decoding",
+    authors: "Yaniv Leviathan, Matan Kalman, Yossi Matias",
+    year: 2023,
+    venue: "ICML",
+    idLabel: "arXiv:2211.17192",
+    url: "https://arxiv.org/abs/2211.17192",
+    kind: "foundational"
+  },
+  hu2022lora: {
+    key: "hu2022lora",
+    title: "LoRA: Low-Rank Adaptation of Large Language Models",
+    authors: "Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen",
+    year: 2022,
+    venue: "ICLR",
+    idLabel: "arXiv:2106.09685",
+    url: "https://arxiv.org/abs/2106.09685",
+    kind: "foundational"
   }
 };
