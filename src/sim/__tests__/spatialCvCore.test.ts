@@ -1,0 +1,112 @@
+import { describe, it, expect } from "vitest";
+import {
+  boxIoU,
+  computeDetrDinoOpenVocab,
+  computePottsMaskSamMemory,
+  computeSparseVoxelBevOccupancy,
+  computeGenerativePerceptionEigWorldEval
+} from "../spatialCvCore";
+
+describe("spatialCvCore simulation kernels", () => {
+  it("verifies boxIoU and DETR Hungarian matching vs greedy NMS", () => {
+    const boxA: [number, number, number, number] = [0, 0, 1, 1];
+    const boxB: [number, number, number, number] = [0.5, 0.5, 1.5, 1.5];
+    expect(boxIoU(boxA, boxB)).toBeCloseTo(0.25 / 1.75, 8);
+
+    const res = computeDetrDinoOpenVocab({ nmsIouThresh: 0.45, crowdGap: 0.35 });
+    expect(res.gtBoxes.length).toBe(2);
+    expect(res.nmsProposals.length).toBe(6);
+    expect(res.hungarianPairs.length).toBe(4);
+    expect(Number.isFinite(res.hungarianCost)).toBe(true);
+    expect(res.costMatrix.length).toBe(4);
+    expect(res.costMatrix[0].length).toBe(4);
+  });
+
+  it("verifies DINOv2 self-distillation entropy collapse with centering OFF vs ON", () => {
+    const resOff = computeDetrDinoOpenVocab({ dinoCentering: false });
+    const resOn = computeDetrDinoOpenVocab({ dinoCentering: true });
+    expect(resOff.dinoCenteringActive).toBe(false);
+    expect(resOn.dinoCenteringActive).toBe(true);
+    expect(resOn.dinoTeacherEntropy).toBeGreaterThan(resOff.dinoTeacherEntropy);
+    expect(resOff.dinoMaxProb).toBeGreaterThan(resOn.dinoMaxProb);
+  });
+
+  it("verifies CLIP heatmap shape 4x4 and peak at queried region", () => {
+    const res0 = computeDetrDinoOpenVocab({ clipQueryIdx: 0 });
+    expect(res0.clipHeatmap.length).toBe(4);
+    expect(res0.clipHeatmap[0].length).toBe(4);
+    expect(res0.clipMaxSim).toBeGreaterThan(res0.clipMeanSim);
+  });
+
+  it("verifies Potts/CRF energy minimization and SAM negative click shifting", () => {
+    const resNoNeg = computePottsMaskSamMemory({ pottsLambda: 1.6, samHasNegClick: false });
+    const res = computePottsMaskSamMemory({ pottsLambda: 1.6, samHasNegClick: true });
+    expect(res.finalEnergy).toBeLessThanOrEqual(res.initialEnergy);
+    expect(res.refinedIou).toBeGreaterThan(res.initialIou);
+    // Negative click sharply lowers posterior entropy and boosts Sub-part over Whole Object
+    expect(res.samMasks[0].score).toBeGreaterThan(res.samMasks[1].score);
+    expect(res.samMasks[0].entropy).toBeLessThan(resNoNeg.samMasks[0].entropy);
+  });
+
+  it("verifies video memory bank beats decay post occlusion", () => {
+    const res = computePottsMaskSamMemory({ memoryBankEnabled: true, occlusionFrames: 3 });
+    const occFrame = res.videoTrace.find(v => v.occluded);
+    expect(occFrame).toBeDefined();
+    expect(occFrame!.memBankIou).toBeGreaterThan(occFrame!.noMemIou);
+    expect(res.videoTrace[8].memBankIou).toBeGreaterThan(res.videoTrace[8].noMemIou);
+  });
+
+  it("verifies deterministic sparse conv speedup and LSS LiDAR fusion IoU", () => {
+    const res = computeSparseVoxelBevOccupancy({
+      surfaceOccupancyPct: 4.0,
+      depthSigma: 1.2,
+      lidarFusionWeight: 0.8
+    });
+    const resRepeat = computeSparseVoxelBevOccupancy({
+      surfaceOccupancyPct: 4.0,
+      depthSigma: 1.2,
+      lidarFusionWeight: 0.8
+    });
+    expect(res.camOnlyIou).toBeCloseTo(resRepeat.camOnlyIou, 10);
+    expect(res.speedupRatio).toBeGreaterThan(5);
+    expect(res.fusedIou).toBeGreaterThan(res.camOnlyIou);
+
+    const resLargeSigma = computeSparseVoxelBevOccupancy({ depthSigma: 3.5 });
+    const resTightSigma = computeSparseVoxelBevOccupancy({ depthSigma: 0.5 });
+    expect(resLargeSigma.camOnlyIou).toBeLessThanOrEqual(resTightSigma.camOnlyIou + 0.05);
+  });
+
+  it("verifies EIG curve peak, latent diffusion depth uncertainty, and world model policy rank reversal", () => {
+    const res = computeGenerativePerceptionEigWorldEval({
+      rolloutHorizon: 16,
+      numEvalSeeds: 12
+    });
+    // Best next-best-view camera orbits behind the occluder wall (left half: 90..270 deg)
+    expect(res.bestAngleDeg).toBeGreaterThanOrEqual(90);
+    expect(res.bestAngleDeg).toBeLessThanOrEqual(270);
+    expect(res.eigCurve.length).toBe(36);
+    const frontEig = res.eigCurve.find(e => e.angleDeg === 0)!.eigBits;
+    const bestEig = res.eigCurve.find(e => e.angleDeg === res.bestAngleDeg)!.eigBits;
+    expect(bestEig).toBeGreaterThan(frontEig);
+
+    const edgeStd = (res.depthStd[9] + res.depthStd[10] + res.depthStd[11]) / 3;
+    const flatStd = (res.depthStd[2] + res.depthStd[17]) / 2;
+    expect(edgeStd).toBeGreaterThan(flatStd);
+
+    expect(res.rankReversed).toBe(true);
+    expect(res.ciLow).toBeLessThanOrEqual(res.policyBClosed - res.policyAClosed);
+    expect(res.ciHigh).toBeGreaterThanOrEqual(res.policyBClosed - res.policyAClosed);
+
+    const resSmallSeeds = computeGenerativePerceptionEigWorldEval({
+      numEvalSeeds: 6,
+      rolloutHorizon: 16
+    });
+    const resLargeSeeds = computeGenerativePerceptionEigWorldEval({
+      numEvalSeeds: 36,
+      rolloutHorizon: 16
+    });
+    expect(resLargeSeeds.ciHigh - resLargeSeeds.ciLow).toBeLessThan(
+      resSmallSeeds.ciHigh - resSmallSeeds.ciLow
+    );
+  });
+});
