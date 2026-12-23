@@ -278,6 +278,27 @@ body:has(.pe-workspace) {
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
 }
 
+.pe-inline-lab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.95em;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 99px;
+  padding: 1px 8px;
+  text-decoration: none;
+  transition: background 0.14s, border-color 0.14s;
+}
+
+.pe-inline-lab-link:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--accent);
+  text-decoration: underline;
+}
+
 /* Constellation Map Stage */
 
 .pe-constellation {

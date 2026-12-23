@@ -1,5 +1,6 @@
 import type { LabDefinition, PillarId } from "../types/lab";
 import { SECTIONS } from "./pillars";
+import { ALL_LABS } from "../labs/registry";
 
 export interface LabCurriculumMeta {
   slug: string;
@@ -11,6 +12,7 @@ export interface LabCurriculumMeta {
   estimatedMinutes: number;
   coreInsight: string;
   motivatedBy?: { fromCode: string; bridge: string };
+  prerequisites?: { code: string; slug: string; note?: string }[];
 }
 
 export interface PillarTrackGroup {
@@ -774,4 +776,25 @@ export function getPillarTracks(
   }
 
   return Array.from(groups.values()).sort((a, b) => a.trackIndex - b.trackIndex);
+}
+
+export function getInformsLabCodes(code: string): { code: string; slug: string }[] {
+  const map = new Map<string, { code: string; slug: string }>();
+  for (const lab of ALL_LABS) {
+    const meta = CURRICULUM_BY_SLUG[lab.slug];
+    if (!meta) continue;
+    let matches = false;
+    if (meta.motivatedBy?.fromCode === code) {
+      matches = true;
+    }
+    if (meta.prerequisites) {
+      if (meta.prerequisites.some((p) => p.code === code)) {
+        matches = true;
+      }
+    }
+    if (matches) {
+      map.set(lab.code, { code: lab.code, slug: lab.slug });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.code.localeCompare(b.code));
 }

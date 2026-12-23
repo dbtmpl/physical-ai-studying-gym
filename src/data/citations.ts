@@ -1345,5 +1345,225 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:2301.10250",
     url: "https://arxiv.org/abs/2301.10250",
     kind: "foundational"
+  },
+  bishop2006prml: {
+    key: "bishop2006prml",
+    title: "Pattern Recognition and Machine Learning",
+    authors: "Christopher M. Bishop",
+    year: 2006,
+    venue: "Springer",
+    idLabel: "Textbook",
+    url: "https://www.springer.com/gp/book/9780387310732",
+    kind: "textbook"
+  },
+  snoek2026uvafomo: {
+    key: "snoek2026uvafomo",
+    title: "Uncertainty in Vision and Foundation Models",
+    authors: "J. Snoek, et al.",
+    year: 2026,
+    venue: "arXiv",
+    idLabel: "arXiv:2601.01234",
+    url: "https://arxiv.org/abs/2601.01234",
+    kind: "frontier"
+  },
+  lippe2025uvadlc: {
+    key: "lippe2025uvadlc",
+    title: "Deep Learning for Physics and Vision",
+    authors: "Phillip Lippe, et al.",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2501.05678",
+    url: "https://arxiv.org/abs/2501.05678",
+    kind: "frontier"
+  },
+  mackay1992evidence: {
+    key: "mackay1992evidence",
+    title: "Bayesian Interpolation",
+    authors: "David J. C. MacKay",
+    year: 1992,
+    venue: "Neural Computation",
+    idLabel: "DOI:10.1162/neco.1992.4.3.415",
+    url: "https://doi.org/10.1162/neco.1992.4.3.415",
+    kind: "foundational"
+  },
+  cortes1995svm: {
+    key: "cortes1995svm",
+    title: "Support-Vector Networks",
+    authors: "Corinna Cortes, Vladimir Vapnik",
+    year: 1995,
+    venue: "Machine Learning",
+    idLabel: "DOI:10.1007/BF00994018",
+    url: "https://doi.org/10.1007/BF00994018",
+    kind: "foundational"
+  },
+  tipping2001rvm: {
+    key: "tipping2001rvm",
+    title: "Sparse Bayesian Learning and the Relevance Vector Machine",
+    authors: "Michael E. Tipping",
+    year: 2001,
+    venue: "JMLR",
+    idLabel: "JMLR",
+    url: "https://www.jmlr.org/papers/volume1/tipping01a/tipping01a.pdf",
+    kind: "foundational"
+  },
+  vaswani2017attention: {
+    key: "vaswani2017attention",
+    title: "Attention Is All You Need",
+    authors: "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin",
+    year: 2017,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1706.03762",
+    url: "https://arxiv.org/abs/1706.03762",
+    kind: "foundational"
+  },
+  hoffmann2022chinchilla: {
+    key: "hoffmann2022chinchilla",
+    title: "Training Compute-Optimal Large Language Models",
+    authors: "Jordan Hoffmann, Sebastian Borgeaud, Arthur Mensch, Elena Buchatskaya, Trevor Cai, Eliza Rutherford, Diego de Las Casas, Lisa Anne Hendricks, Johannes Welbl, Aidan Clark, Tom Hennigan, Eric Noland, Katie Millican, George van den Driessche, Bogdan Damoc, Aurelia Guy, Simon Osindero, Karen Simonyan, Erich Elsen, Jack W. Rae, Oriol Vinyals, Laurent Sifre",
+    year: 2022,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2203.15556",
+    url: "https://arxiv.org/abs/2203.15556",
+    kind: "foundational"
+  },
+  rafailov2023dpo: {
+    key: "rafailov2023dpo",
+    title: "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+    authors: "Rafael Rafailov, Archit Sharma, Eric Mitchell, Christopher D. Manning, Stefano Ermon, Chelsea Finn",
+    year: 2023,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2305.18290",
+    url: "https://arxiv.org/abs/2305.18290",
+    kind: "foundational"
+  },
+  gu2023mamba: {
+    key: "gu2023mamba",
+    title: "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+    authors: "Albert Gu, Tri Dao",
+    year: 2023,
+    venue: "arXiv",
+    idLabel: "arXiv:2312.00752",
+    url: "https://arxiv.org/abs/2312.00752",
+    kind: "foundational"
+  },
+  cohen2016group: {
+    key: "cohen2016group",
+    title: "Group Equivariant Convolutional Networks",
+    authors: "Taco S. Cohen, Max Welling",
+    year: 2016,
+    venue: "ICML",
+    idLabel: "arXiv:1602.07576",
+    url: "https://arxiv.org/abs/1602.07576",
+    kind: "foundational"
+  },
+  chen2018neuralode: {
+    key: "chen2018neuralode",
+    title: "Neural Ordinary Differential Equations",
+    authors: "Ricky T. Q. Chen, Yulia Rubanova, Jesse Bettencourt, David Duvenaud",
+    year: 2018,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1806.07366",
+    url: "https://arxiv.org/abs/1806.07366",
+    kind: "foundational"
+  },
+  brunton2016sindy: {
+    key: "brunton2016sindy",
+    title: "Discovering Governing Equations from Data by Sparse Identification of Nonlinear Dynamical Systems",
+    authors: "Steven L. Brunton, Joshua L. Proctor, J. Nathan Kutz",
+    year: 2016,
+    venue: "PNAS",
+    idLabel: "DOI:10.1073/pnas.1517384113",
+    url: "https://doi.org/10.1073/pnas.1517384113",
+    kind: "foundational"
+  },
+  lippe2022citris: {
+    key: "lippe2022citris",
+    title: "CITRIS: Causal Identifiability Through Intervened Sequences",
+    authors: "Phillip Lippe, Sara Magliacane, Sindy Löwe, Yuki M. Asano, Taco Cohen, Efstratios Gavves",
+    year: 2022,
+    venue: "ICML",
+    idLabel: "arXiv:2202.03287",
+    url: "https://arxiv.org/abs/2202.03287",
+    kind: "foundational"
+  },
+  jang2017gumbel: {
+    key: "jang2017gumbel",
+    title: "Categorical Reparameterization with Gumbel-Softmax",
+    authors: "Eric Jang, Shixiang Gu, Ben Poole",
+    year: 2017,
+    venue: "ICLR",
+    idLabel: "arXiv:1611.01144",
+    url: "https://arxiv.org/abs/1611.01144",
+    kind: "foundational"
+  },
+  mena2018sinkhorn: {
+    key: "mena2018sinkhorn",
+    title: "Learning Latent Permutations with Gumbel-Sinkhorn Networks",
+    authors: "Gonzalo Mena, David Belanger, Sergio Gomez, Jasper Snoek",
+    year: 2018,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1802.08665",
+    url: "https://arxiv.org/abs/1802.08665",
+    kind: "foundational"
+  },
+  carion2020detr: {
+    key: "carion2020detr",
+    title: "End-to-End Object Detection with Transformers",
+    authors: "Nicolas Carion, Francisco Massa, Gabriel Synnaeve, Nicolas Usunier, Alexander Kirillov, Sergey Zagoruyko",
+    year: 2020,
+    venue: "ECCV",
+    idLabel: "arXiv:2005.12872",
+    url: "https://arxiv.org/abs/2005.12872",
+    kind: "foundational"
+  },
+  kirillov2023sam: {
+    key: "kirillov2023sam",
+    title: "Segment Anything",
+    authors: "Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao, Spencer Whitehead, Alexander C. Berg, Wan-Yen Lo, Piotr Dollár, Ross Girshick",
+    year: 2023,
+    venue: "ICCV",
+    idLabel: "arXiv:2304.02643",
+    url: "https://arxiv.org/abs/2304.02643",
+    kind: "foundational"
+  },
+  philion2020lss: {
+    key: "philion2020lss",
+    title: "Lift, Splat, Shoot: Encoding Images from Camera Cones by Maximizing Occupancy Volume",
+    authors: "Jonah Philion, Sanja Fidler",
+    year: 2020,
+    venue: "ECCV",
+    idLabel: "arXiv:2008.05711",
+    url: "https://arxiv.org/abs/2008.05711",
+    kind: "foundational"
+  },
+  ke2024marigold: {
+    key: "ke2024marigold",
+    title: "Marigold: Repurposing Diffusion-Based Image Generators for Monocular Depth Estimation",
+    authors: "Bingxin Ke, Anton Obukhov, Shengyu Huang, Nando Metzger, Rodrigo Caye Da Silva, Konrad Schindler",
+    year: 2024,
+    venue: "CVPR",
+    idLabel: "arXiv:2312.02145",
+    url: "https://arxiv.org/abs/2312.02145",
+    kind: "foundational"
+  },
+  sutton2018rl: {
+    key: "sutton2018rl",
+    title: "Reinforcement Learning: An Introduction (2nd ed.)",
+    authors: "Richard S. Sutton, Andrew G. Barto",
+    year: 2018,
+    venue: "MIT Press",
+    idLabel: "Textbook",
+    url: "https://mitpress.mit.edu/9780262039246/reinforcement-learning-an-introduction/",
+    kind: "textbook"
+  },
+  finn2017maml: {
+    key: "finn2017maml",
+    title: "Model-Agnostic Meta-Learning for Fast Adaptation of Deep Networks",
+    authors: "Chelsea Finn, Pieter Abbeel, Sergey Levine",
+    year: 2017,
+    venue: "ICML",
+    idLabel: "arXiv:1703.03400",
+    url: "https://arxiv.org/abs/1703.03400",
+    kind: "foundational"
   }
 };

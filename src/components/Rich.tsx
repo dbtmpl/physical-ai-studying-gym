@@ -112,12 +112,12 @@ function renderKatex(tex: string, displayMode: boolean): string {
 }
 
 export const INLINE_TOKEN_RE_SOURCE =
-  /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\[(@[a-zA-Z0-9_-]+(?:\s*;\s*@[a-zA-Z0-9_-]+)*)\]|\*\*(?!\s)((?:`[^`\n]+?`|(?!\*\*)[^\n])+?)(?<!\s)\*\*|(?<=^|[\s([{"'])\*(?!\s|\*)([^*\n`]+?)(?<!\s|\*)\*(?=$|[\s.,;:!?)\]}"'])|`([^`\n]+?)`/
+  /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\[([^\]\n]+?)\]\((#lab=[a-zA-Z0-9_-]+)\)|\[(@[a-zA-Z0-9_-]+(?:\s*;\s*@[a-zA-Z0-9_-]+)*)\]|\*\*(?!\s)((?:`[^`\n]+?`|(?!\*\*)[^\n])+?)(?<!\s)\*\*|(?<=^|[\s([{"'])\*(?!\s|\*)([^*\n`]+?)(?<!\s|\*)\*(?=$|[\s.,;:!?)\]}"'])|`([^`\n]+?)`/
     .source;
 
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  // Tokenize: inline math $...$, [@cite] or [@c1; @c2], **bold**, *italic*, `code`
+  // Tokenize: inline math $...$, [Label](#lab=slug), [@cite], **bold**, *italic*, `code`
   const tokenRe = new RegExp(INLINE_TOKEN_RE_SOURCE, "g");
 
   let lastIndex = 0;
@@ -139,8 +139,14 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
           dangerouslySetInnerHTML={{ __html: html }}
         />
       );
-    } else if (m[2] !== undefined) {
-      const citeKeys = m[2]
+    } else if (m[2] !== undefined && m[3] !== undefined) {
+      nodes.push(
+        <a key={k} href={m[3]} className="pe-inline-lab-link">
+          {m[2]}
+        </a>
+      );
+    } else if (m[4] !== undefined) {
+      const citeKeys = m[4]
         .split(";")
         .map((part) => part.trim().replace(/^@/, ""))
         .filter(Boolean);
@@ -178,12 +184,12 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
           })}
         </React.Fragment>
       );
-    } else if (m[3] !== undefined) {
-      nodes.push(<strong key={k}>{renderInline(m[3], k)}</strong>);
-    } else if (m[4] !== undefined) {
-      nodes.push(<em key={k}>{renderInline(m[4], k)}</em>);
     } else if (m[5] !== undefined) {
-      nodes.push(<code key={k}>{m[5]}</code>);
+      nodes.push(<strong key={k}>{renderInline(m[5], k)}</strong>);
+    } else if (m[6] !== undefined) {
+      nodes.push(<em key={k}>{renderInline(m[6], k)}</em>);
+    } else if (m[7] !== undefined) {
+      nodes.push(<code key={k}>{m[7]}</code>);
     }
 
     lastIndex = tokenRe.lastIndex;

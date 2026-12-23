@@ -2,11 +2,17 @@ import type React from "react";
 
 export type PillarId =
   | "foundations"
+  | "ml_theory"
+  | "gen_diffusion"
+  | "geom_dynamical"
+  | "rl_sequential"
   | "pillar1"
   | "pillar2"
   | "pillar3"
   | "pillar4"
-  | "pillar5";
+  | "pillar5"
+  | "pillar6_llm"
+  | "pillar7_cv";
 
 export type WorkspaceMode = "guided" | "sandbox";
 
@@ -15,7 +21,10 @@ export type LabTag =
   | "ML Architecture"
   | "Robotics"
   | "Foundational"
-  | "2026 Frontier";
+  | "2026 Frontier"
+  | "ML Theory"
+  | "LLMs & FMs"
+  | "Spatial CV";
 
 export interface Citation {
   key: string;

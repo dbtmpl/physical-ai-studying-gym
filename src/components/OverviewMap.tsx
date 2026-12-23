@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CITATIONS } from "../data/citations";
-import { CURRICULUM_BY_SLUG, getPillarTracks } from "../data/curriculum";
-import { PILLAR_EDGES, SECTION_BY_ID, SECTIONS } from "../data/pillars";
+import { CURRICULUM_BY_SLUG, getPillarTracks, getInformsLabCodes } from "../data/curriculum";
+import { PILLAR_EDGES, SECTION_BY_ID, SECTIONS, type PillarSection, type PillarGroup } from "../data/pillars";
 import type { LabDefinition, LabProgress, LabTag, PillarId } from "../types/lab";
 import { LabPreviewSvg } from "./LabPreviewSvg";
 import { drawPaperGrid } from "./canvasPrimitives";
@@ -18,28 +18,11 @@ const FILTER_TAGS: LabTag[] = [
   "ML Architecture",
   "Robotics",
   "Foundational",
-  "2026 Frontier"
+  "2026 Frontier",
+  "ML Theory",
+  "LLMs & FMs",
+  "Spatial CV"
 ];
-
-interface NodeBox {
-  id: PillarId;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-const STAGE_W = 1140;
-const STAGE_H = 616;
-
-const NODE_LAYOUT: Record<PillarId, NodeBox> = {
-  foundations: { id: "foundations", x: 370, y: 14, w: 400, h: 108 },
-  pillar1: { id: "pillar1", x: 56, y: 162, w: 368, h: 108 },
-  pillar2: { id: "pillar2", x: 56, y: 318, w: 368, h: 108 },
-  pillar3: { id: "pillar3", x: 56, y: 474, w: 368, h: 108 },
-  pillar4: { id: "pillar4", x: 716, y: 212, w: 368, h: 108 },
-  pillar5: { id: "pillar5", x: 716, y: 396, w: 368, h: 108 }
-};
 
 function getLabMastery(lab: LabDefinition, progress?: LabProgress) {
   const totalSteps = getLessonPageIds(lab).length;
@@ -161,30 +144,24 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
   }, [labs, selectedTag, search]);
 
   const labsByPillar = useMemo(() => {
-    const map: Record<PillarId, LabDefinition[]> = {
-      foundations: [],
-      pillar1: [],
-      pillar2: [],
-      pillar3: [],
-      pillar4: [],
-      pillar5: []
-    };
+    const map: Record<string, LabDefinition[]> = {};
+    for (const sec of SECTIONS) {
+      map[sec.id] = [];
+    }
     for (const lab of labs) {
+      if (!map[lab.pillarId]) map[lab.pillarId] = [];
       map[lab.pillarId].push(lab);
     }
     return map;
   }, [labs]);
 
   const filteredByPillar = useMemo(() => {
-    const map: Record<PillarId, LabDefinition[]> = {
-      foundations: [],
-      pillar1: [],
-      pillar2: [],
-      pillar3: [],
-      pillar4: [],
-      pillar5: []
-    };
+    const map: Record<string, LabDefinition[]> = {};
+    for (const sec of SECTIONS) {
+      map[sec.id] = [];
+    }
     for (const lab of filteredLabs) {
+      if (!map[lab.pillarId]) map[lab.pillarId] = [];
       map[lab.pillarId].push(lab);
     }
     return map;
@@ -218,7 +195,10 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
       "ML Architecture": 0,
       Robotics: 0,
       Foundational: 0,
-      "2026 Frontier": 0
+      "2026 Frontier": 0,
+      "ML Theory": 0,
+      "LLMs & FMs": 0,
+      "Spatial CV": 0
     };
     for (const lab of labs) {
       for (const t of lab.tags) {
@@ -229,6 +209,20 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
   }, [labs]);
 
   const isFiltering = selectedTag !== "all" || search.trim().length > 0;
+
+  const populatedSections = useMemo(
+    () => SECTIONS.filter((s) => (labsByPillar[s.id]?.length ?? 0) > 0),
+    [labsByPillar]
+  );
+
+  const visibleSections = useMemo(
+    () =>
+      isFiltering
+        ? SECTIONS.filter((sec) => filteredByPillar[sec.id].length > 0)
+        : populatedSections,
+    [isFiltering, filteredByPillar, populatedSections]
+  );
+
   const activeSection =
     expandedPillar &&
     (!isFiltering || filteredByPillar[expandedPillar].length > 0)
@@ -248,66 +242,42 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
     }
   }, [isFiltering, expandedPillar, filteredByPillar]);
 
-  const visibleSections = useMemo(
-    () =>
-      isFiltering
-        ? SECTIONS.filter((sec) => filteredByPillar[sec.id].length > 0)
-        : SECTIONS,
-    [isFiltering, filteredByPillar]
+  // Two-tier constellation groups
+  const coreSections = useMemo(
+    () => visibleSections.filter((s) => s.tier === "core"),
+    [visibleSections]
   );
 
-  const showGroupA =
-    !isFiltering ||
-    filteredByPillar.pillar1.length > 0 ||
-    filteredByPillar.pillar2.length > 0 ||
-    filteredByPillar.pillar3.length > 0;
-  const showGroupB =
-    !isFiltering ||
-    filteredByPillar.pillar4.length > 0 ||
-    filteredByPillar.pillar5.length > 0;
-
-  const activeNodeLayout = useMemo<Record<PillarId, NodeBox>>(() => {
-    if (!isFiltering) return NODE_LAYOUT;
-    const layout: Record<PillarId, NodeBox> = { ...NODE_LAYOUT };
-    const leftVisible = (["pillar1", "pillar2", "pillar3"] as PillarId[]).filter(
-      (id) => filteredByPillar[id].length > 0
-    );
-    if (leftVisible.length === 1) {
-      layout[leftVisible[0]] = { ...NODE_LAYOUT[leftVisible[0]], y: 212 };
-    } else {
-      leftVisible.forEach((id, idx) => {
-        layout[id] = { ...NODE_LAYOUT[id], y: 176 + idx * 156 };
-      });
+  const domainGroups = useMemo(() => {
+    const domainSecs = visibleSections.filter((s) => s.tier === "domain");
+    const groupMap = new Map<PillarGroup, PillarSection[]>();
+    for (const s of domainSecs) {
+      let list = groupMap.get(s.group);
+      if (!list) {
+        list = [];
+        groupMap.set(s.group, list);
+      }
+      list.push(s);
     }
-    const rightVisible = (["pillar4", "pillar5"] as PillarId[]).filter(
-      (id) => filteredByPillar[id].length > 0
-    );
-    rightVisible.forEach((id, idx) => {
-      layout[id] = { ...NODE_LAYOUT[id], y: 212 + idx * 184 };
-    });
-    return layout;
-  }, [isFiltering, filteredByPillar]);
+    const result: { groupName: PillarGroup; sections: PillarSection[] }[] = [];
+    for (const [groupName, sections] of groupMap.entries()) {
+      if (sections.length > 0) {
+        result.push({ groupName, sections });
+      }
+    }
+    return result;
+  }, [visibleSections]);
 
-  const groupATopPx = useMemo(() => {
-    const leftVisible = (["pillar1", "pillar2", "pillar3"] as PillarId[]).filter(
-      (id) => !isFiltering || filteredByPillar[id].length > 0
-    );
-    const firstY = leftVisible.length > 0 ? activeNodeLayout[leftVisible[0]].y : 162;
-    return firstY - 26;
-  }, [isFiltering, filteredByPillar, activeNodeLayout]);
-
-  const groupBTopPx = useMemo(() => {
-    const rightVisible = (["pillar4", "pillar5"] as PillarId[]).filter(
-      (id) => !isFiltering || filteredByPillar[id].length > 0
-    );
-    const firstY = rightVisible.length > 0 ? activeNodeLayout[rightVisible[0]].y : 212;
-    return firstY - 26;
-  }, [isFiltering, filteredByPillar, activeNodeLayout]);
+  const getPopulatedDownstream = (sec: PillarSection) => {
+    const informs = sec.informsPillarIds ?? [];
+    return informs.filter((pid) => (labsByPillar[pid]?.length ?? 0) > 0);
+  };
 
   const renderLabCard = (lab: LabDefinition) => {
     const sec = SECTION_BY_ID[lab.pillarId];
     const meta = CURRICULUM_BY_SLUG[lab.slug];
     const mastery = getLabMastery(lab, progressBySlug[lab.slug]);
+    const informsCodes = getInformsLabCodes(lab.code);
 
     const refOpen = openRefsSlug === lab.slug;
 
@@ -364,6 +334,26 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
           <p className="pe-card-insight">{meta.coreInsight}</p>
         ) : (
           <p className="pe-card-sub">{lab.subtitle}</p>
+        )}
+
+        {informsCodes.length > 0 && (
+          <div className="pe-lab-chips-row">
+            <span style={{ fontSize: "10.5px", color: "var(--mute)", fontWeight: 600 }}>Informs:</span>
+            {informsCodes.map((inf) => (
+              <button
+                key={inf.code}
+                type="button"
+                className="pe-lab-chip"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLab(inf.slug);
+                }}
+                title={`Open Lab ${inf.code}`}
+              >
+                {inf.code}
+              </button>
+            ))}
+          </div>
         )}
 
         <div className="pe-card-meta-row">
@@ -458,7 +448,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
               <div>
                 <h1 className="pe-brand-title">Physical AI Studying Gym</h1>
                 <p className="pe-brand-sub">
-                  Interactive Physics, Neural Operators, Differentiable Sim &amp; Embodied Models
+                  Interactive First-Principles Labs Across ML Theory, Foundation Models, LLMs, Spatial Vision &amp; Physical AI
                 </p>
               </div>
             </div>
@@ -565,203 +555,123 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
               </div>
             </div>
 
-            {/* Spatial Constellation Map */}
+            {/* Two-Tier Constellation Layout */}
             {visibleSections.length > 0 && (
               <section className="pe-constellation" aria-label="Physical AI Studying Gym Grand Map">
-                <div className="pe-stage">
-                  {/* Group backdrop annotations */}
-                  {showGroupA && (
-                    <div
-                      className="pe-group-label pe-group-a"
-                      style={{ top: `${(groupATopPx / STAGE_H) * 100}%` }}
-                    >
-                      A. Continuum &amp; Engineering Physics
-                    </div>
-                  )}
-                  {showGroupB && (
-                    <div
-                      className="pe-group-label pe-group-b"
-                      style={{ top: `${(groupBTopPx / STAGE_H) * 100}%` }}
-                    >
-                      B. Embodied &amp; Spatial Physical AI
-                    </div>
-                  )}
+                {/* Tier I: Fundamental Theory Core */}
+                {coreSections.length > 0 && (
+                  <div className="pe-tier-band">
+                    <h3 className="pe-tier-title">Tier I: Fundamental Theory Core</h3>
+                    <div className="pe-tier-grid">
+                      {coreSections.map((sec) => {
+                        const pillarLabs = labsByPillar[sec.id] ?? [];
+                        const matchLabs = filteredByPillar[sec.id] ?? [];
+                        const isSelected = expandedPillar === sec.id;
+                        const doneCount = pillarLabs.filter(
+                          (l) => getLabMastery(l, progressBySlug[l.slug]).mastered
+                        ).length;
+                        const downstream = getPopulatedDownstream(sec);
 
-                  {/* SVG Edges Layer */}
-                  <svg
-                    className="pe-edges-svg"
-                    viewBox={`0 0 ${STAGE_W} ${STAGE_H}`}
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <marker
-                        id="pe-arrow-bridge"
-                        viewBox="0 0 10 10"
-                        refX="8"
-                        refY="5"
-                        markerWidth="6"
-                        markerHeight="6"
-                        orient="auto-start-reverse"
-                      >
-                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569" />
-                      </marker>
-                      <marker
-                        id="pe-arrow-core"
-                        viewBox="0 0 10 10"
-                        refX="8"
-                        refY="5"
-                        markerWidth="5"
-                        markerHeight="5"
-                        orient="auto-start-reverse"
-                      >
-                        <path d="M 0 2 L 8 5 L 0 8 z" fill="#94a3b8" />
-                      </marker>
-                    </defs>
-
-                    {PILLAR_EDGES.map((edge) => {
-                      if (
-                        isFiltering &&
-                        (filteredByPillar[edge.from].length === 0 ||
-                          filteredByPillar[edge.to].length === 0)
-                      ) {
-                        return null;
-                      }
-                      const a = activeNodeLayout[edge.from];
-                      const b = activeNodeLayout[edge.to];
-
-                      if (edge.kind === "core") {
-                        const sx = a.x + a.w * 0.5;
-                        const sy = a.y + a.h;
-                        const tx =
-                          b.x < 400
-                            ? b.x + b.w * 0.72
-                            : b.x + b.w * 0.28;
-                        const ty = b.y;
-                        const cy1 = sy + 28;
-                        const cy2 = ty - 28;
                         return (
-                          <path
-                            key={edge.id}
-                            d={`M ${sx} ${sy} C ${sx} ${cy1}, ${tx} ${cy2}, ${tx} ${ty}`}
-                            fill="none"
-                            stroke="#cbd5e1"
-                            strokeWidth="1.4"
-                            strokeDasharray="4 4"
-                            markerEnd="url(#pe-arrow-core)"
-                          />
+                          <button
+                            key={sec.id}
+                            type="button"
+                            className={`pe-pillar-node pe-node-${sec.id} ${isSelected ? "selected" : ""}`}
+                            style={
+                              {
+                                "--pillar-accent": sec.color
+                              } as React.CSSProperties
+                            }
+                            onClick={() => handleSelectPillar(sec.id)}
+                            aria-expanded={isSelected}
+                          >
+                            <div className="pe-node-head">
+                              <span
+                                className="pe-node-code"
+                                style={{ background: sec.color }}
+                              >
+                                {sec.code}
+                              </span>
+                              <span className="pe-node-title">{sec.title}</span>
+                              <span className="pe-node-count">
+                                {isFiltering
+                                  ? `${matchLabs.length}/${pillarLabs.length}`
+                                  : `${doneCount}/${pillarLabs.length}`}
+                              </span>
+                            </div>
+                            <p className="pe-node-tagline">{sec.tagline}</p>
+                            {downstream.length > 0 && (
+                              <div className="pe-node-footer-chips">
+                                <span>Informs →</span>
+                                {downstream.map((did) => {
+                                  const dsec = SECTION_BY_ID[did];
+                                  return dsec ? (
+                                    <span key={did} className="pe-node-footer-chip">
+                                      {dsec.code}
+                                    </span>
+                                  ) : null;
+                                })}
+                              </div>
+                            )}
+                          </button>
                         );
-                      }
+                      })}
+                    </div>
+                  </div>
+                )}
 
-                      // Cross-pillar bridges with exact paths and crisp centered labels
-                      let d = "";
-                      let lx = 0;
-                      let ly = 0;
-                      if (edge.id === "bridge-p1-p2") {
-                        const x = a.x + a.w * 0.5;
-                        d = `M ${x} ${a.y + a.h} L ${x} ${b.y}`;
-                        lx = x;
-                        ly = (a.y + a.h + b.y) * 0.5;
-                      } else if (edge.id === "bridge-p2-p3") {
-                        const x = a.x + a.w * 0.5;
-                        d = `M ${x} ${a.y + a.h} L ${x} ${b.y}`;
-                        lx = x;
-                        ly = (a.y + a.h + b.y) * 0.5;
-                      } else if (edge.id === "bridge-p3-p4") {
-                        const sx = a.x + a.w;
-                        const sy = a.y + a.h * 0.45;
-                        const tx = b.x;
-                        const ty = b.y + b.h * 0.5;
-                        d = `M ${sx} ${sy} C ${sx + 135} ${sy}, ${tx - 135} ${ty}, ${tx} ${ty}`;
-                        lx = (sx + tx) * 0.5;
-                        ly = (sy + ty) * 0.5;
-                      } else if (edge.id === "bridge-p4-p5") {
-                        const sx = a.x + a.w * 0.28;
-                        const sy = a.y + a.h;
-                        const tx = b.x + b.w * 0.28;
-                        const ty = b.y;
-                        d = `M ${sx} ${sy} C ${sx - 56} ${sy + 18}, ${tx - 56} ${ty - 18}, ${tx} ${ty}`;
-                        lx = sx - 58;
-                        ly = (sy + ty) * 0.5;
-                      } else {
-                        // bridge-p5-p4
-                        const sx = a.x + a.w * 0.72;
-                        const sy = a.y;
-                        const tx = b.x + b.w * 0.72;
-                        const ty = b.y + b.h;
-                        d = `M ${sx} ${sy} C ${sx + 56} ${sy - 18}, ${tx + 56} ${ty + 18}, ${tx} ${ty}`;
-                        lx = sx + 58;
-                        ly = (sy + ty) * 0.5;
-                      }
-
-                      return (
-                        <g key={edge.id}>
-                          <path
-                            d={d}
-                            fill="none"
-                            stroke="#475569"
-                            strokeWidth="1.75"
-                            markerEnd="url(#pe-arrow-bridge)"
-                          />
-                          <foreignObject
-                            x={lx - 96}
-                            y={ly - 12}
-                            width="192"
-                            height="24"
-                          >
-                            <div className="pe-edge-label">{edge.label}</div>
-                          </foreignObject>
-                        </g>
-                      );
-                    })}
-                  </svg>
-
-                  {/* Pillar Nodes */}
-                  {visibleSections.map((sec) => {
-                    const box = activeNodeLayout[sec.id];
-                    const pillarLabs = labsByPillar[sec.id];
-                    const matchLabs = filteredByPillar[sec.id];
-                    const isSelected = expandedPillar === sec.id;
-                    const doneCount = pillarLabs.filter(
-                      (l) => getLabMastery(l, progressBySlug[l.slug]).mastered
-                    ).length;
-
-                    return (
-                      <button
-                        key={sec.id}
-                        type="button"
-                        className={`pe-pillar-node pe-node-${sec.id} ${isSelected ? "selected" : ""}`}
-                        style={
-                          {
-                            left: `${(box.x / STAGE_W) * 100}%`,
-                            top: `${(box.y / STAGE_H) * 100}%`,
-                            width: `${(box.w / STAGE_W) * 100}%`,
-                            minHeight: `${(box.h / STAGE_H) * 100}%`,
-                            "--pillar-accent": sec.color
-                          } as React.CSSProperties
-                        }
-                        onClick={() => handleSelectPillar(sec.id)}
-                        aria-expanded={isSelected}
-                      >
-                        <div className="pe-node-head">
-                          <span
-                            className="pe-node-code"
-                            style={{ background: sec.color }}
-                          >
-                            {sec.code}
-                          </span>
-                          <span className="pe-node-title">{sec.title}</span>
-                          <span className="pe-node-count">
-                            {isFiltering
-                              ? `${matchLabs.length}/${pillarLabs.length}`
-                              : `${doneCount}/${pillarLabs.length}`}
-                          </span>
-                        </div>
-                        <p className="pe-node-tagline">{sec.tagline}</p>
-                      </button>
-                    );
-                  })}
+                {/* Connector Ribbon */}
+                <div className="pe-connector-ribbon">
+                  <span>Informs &amp; Unlocks Domain &amp; Frontier Pillars ↓</span>
                 </div>
+
+                {/* Tier II: Domain & Frontier Pillars */}
+                {domainGroups.map((group) => (
+                  <div key={group.groupName} className="pe-tier-band pe-domain-group">
+                    <h3 className="pe-tier-title pe-domain-group-title">{group.groupName}</h3>
+                    <div className="pe-tier-grid">
+                      {group.sections.map((sec) => {
+                        const pillarLabs = labsByPillar[sec.id] ?? [];
+                        const matchLabs = filteredByPillar[sec.id] ?? [];
+                        const isSelected = expandedPillar === sec.id;
+                        const doneCount = pillarLabs.filter(
+                          (l) => getLabMastery(l, progressBySlug[l.slug]).mastered
+                        ).length;
+
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            className={`pe-pillar-node pe-node-${sec.id} ${isSelected ? "selected" : ""}`}
+                            style={
+                              {
+                                "--pillar-accent": sec.color
+                              } as React.CSSProperties
+                            }
+                            onClick={() => handleSelectPillar(sec.id)}
+                            aria-expanded={isSelected}
+                          >
+                            <div className="pe-node-head">
+                              <span
+                                className="pe-node-code"
+                                style={{ background: sec.color }}
+                              >
+                                {sec.code}
+                              </span>
+                              <span className="pe-node-title">{sec.title}</span>
+                              <span className="pe-node-count">
+                                {isFiltering
+                                  ? `${matchLabs.length}/${pillarLabs.length}`
+                                  : `${doneCount}/${pillarLabs.length}`}
+                              </span>
+                            </div>
+                            <p className="pe-node-tagline">{sec.tagline}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </section>
             )}
 
@@ -798,17 +708,15 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                       className={`pe-frontier-toggle ${showFrontierBox ? "on" : ""}`}
                       onClick={() => setShowFrontierBox((v) => !v)}
                     >
-                      {showFrontierBox
-                        ? "Hide 2026 vs. 2027 Frontier"
-                        : "Solved in 2026 vs. Open 2027 Frontier"}
+                      {showFrontierBox ? "Hide Frontiers" : "2026/2027 Frontiers"}
                     </button>
                     <button
                       type="button"
                       className="pe-icon-close"
-                      aria-label="Close pillar drawer"
+                      aria-label="Close pillar tray"
                       onClick={() => setExpandedPillar(null)}
                     >
-                      ×
+                      ✕
                     </button>
                   </div>
                 </div>
@@ -816,132 +724,64 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                 {showFrontierBox && (
                   <div className="pe-frontier-grid">
                     <div className="pe-frontier-col solved">
-                      <h4>Solved / Established in 2026</h4>
+                      <h4>Solved in 2026</h4>
                       <ul>
-                        {activeSection.solved2026.map((item, i) => (
-                          <li key={i}>{item}</li>
+                        {activeSection.solved2026.map((item, idx) => (
+                          <li key={idx}>{item}</li>
                         ))}
                       </ul>
                     </div>
                     <div className="pe-frontier-col open">
-                      <h4>Open 2027 Frontier</h4>
+                      <h4>Open Frontier 2027</h4>
                       <ul>
-                        {activeSection.openFrontier2027.map((item, i) => (
-                          <li key={i}>{item}</li>
+                        {activeSection.openFrontier2027.map((item, idx) => (
+                          <li key={idx}>{item}</li>
                         ))}
                       </ul>
                     </div>
                   </div>
                 )}
 
-                {activeSectionLabs.length > 0 ? (
-                  <div className="pe-tray-tracks">
-                    {renderTracks(activeSection.id, activeSectionLabs)}
-                  </div>
-                ) : (
-                  <div className="pe-empty-state">
-                    {labsByPillar[activeSection.id].length === 0
-                      ? "Labs for this pillar are being registered."
-                      : "No labs in this pillar match the current filter."}
-                  </div>
-                )}
+                <div className="pe-tray-tracks">
+                  {renderTracks(activeSection.id, activeSectionLabs)}
+                </div>
               </section>
             )}
 
-            {/* Immediately show matching labs below map whenever filtering with no pillar expanded */}
-            {isFiltering && !activeSection && (
-              <section className="pe-filtered-results" aria-label="Filtered labs">
-                <div className="pe-filtered-bar">
-                  <span className="pe-filtered-summary">
-                    Showing <b>{filteredLabs.length}</b> matching lab
-                    {filteredLabs.length === 1 ? "" : "s"}
-                    {selectedTag !== "all" ? ` in “${selectedTag}”` : ""}
-                    {search.trim() ? ` matching “${search.trim()}”` : ""}
-                  </span>
-                  <button
-                    type="button"
-                    className="pe-clear-filter-btn"
-                    onClick={() => {
-                      setSelectedTag("all");
-                      setSearch("");
-                    }}
-                  >
-                    Clear filter ×
-                  </button>
-                </div>
-
-                {filteredLabs.length > 0 ? (
-                  visibleSections.map((sec) => {
-                    const secLabs = filteredByPillar[sec.id];
-                    return (
-                      <div
-                        key={sec.id}
-                        className="pe-grid-section"
-                        style={{ "--pillar-accent": sec.color } as React.CSSProperties}
-                      >
-                        <div className="pe-grid-sec-head">
-                          <span
-                            className="pe-node-code"
-                            style={{ background: sec.color }}
-                          >
-                            {sec.code}
-                          </span>
-                          <h2>{sec.title}</h2>
-                          <span className="pe-grid-sec-group">
-                            {secLabs.length} matching
-                          </span>
-                        </div>
-                        <div className="pe-grid-tracks">
-                          {renderTracks(sec.id, secLabs)}
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="pe-empty-state">
-                    No labs match your search or tag filter.
+            {/* Filtered Labs Results Grid */}
+            {isFiltering && (
+              <div className="pe-filtered-results">
+                <div className="pe-track-group">
+                  <div className="pe-track-head">
+                    <span className="pe-track-badge">Matching Search / Tags</span>
+                    <h3 className="pe-track-title">
+                      {filteredLabs.length} Lab{filteredLabs.length === 1 ? "" : "s"} Found
+                    </h3>
                   </div>
-                )}
-              </section>
+                  <div className="pe-tray-cards">
+                    {filteredLabs.map(renderLabCard)}
+                  </div>
+                </div>
+              </div>
             )}
           </>
         ) : (
           /* Grid View */
-          <section className="pe-grid-view" aria-label="All labs grid">
-            {filteredLabs.length > 0 ? (
-              SECTIONS.map((sec) => {
-                const secLabs = filteredByPillar[sec.id];
-                if (secLabs.length === 0) return null;
-                return (
-                  <div
-                    key={sec.id}
-                    className="pe-grid-section"
-                    style={{ "--pillar-accent": sec.color } as React.CSSProperties}
-                  >
-                    <div className="pe-grid-sec-head">
-                      <span
-                        className="pe-node-code"
-                        style={{ background: sec.color }}
-                      >
-                        {sec.code}
-                      </span>
-                      <h2>{sec.title}</h2>
-                      <span className="pe-grid-sec-group">{sec.group}</span>
-                    </div>
-                    <div className="pe-grid-tracks">
-                      {renderTracks(sec.id, secLabs)}
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="pe-empty-state">
-                {labs.length === 0
-                  ? "No labs registered yet."
-                  : "No labs match your search or tag filter."}
+          <div className="pe-grid-view">
+            <div className="pe-grid-tracks">
+              <div className="pe-track-group">
+                <div className="pe-track-head">
+                  <span className="pe-track-badge">All Curriculum</span>
+                  <h3 className="pe-track-title">
+                    Showing {filteredLabs.length} of {totalCount} Labs
+                  </h3>
+                </div>
+                <div className="pe-tray-cards">
+                  {filteredLabs.map(renderLabCard)}
+                </div>
               </div>
-            )}
-          </section>
+            </div>
+          </div>
         )}
       </main>
     </div>

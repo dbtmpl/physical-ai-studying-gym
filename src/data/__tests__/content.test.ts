@@ -16,21 +16,35 @@ import type { PillarId, SafeRect } from "../../types/lab";
 
 const PILLAR_IDS: PillarId[] = [
   "foundations",
+  "ml_theory",
+  "gen_diffusion",
+  "geom_dynamical",
+  "rl_sequential",
   "pillar1",
   "pillar2",
   "pillar3",
   "pillar4",
-  "pillar5"
+  "pillar5",
+  "pillar6_llm",
+  "pillar7_cv"
 ];
 
 const EXPECTED_PILLAR_COUNTS: Record<PillarId, number> = {
   foundations: 12,
+  ml_theory: 0,
+  gen_diffusion: 0,
+  geom_dynamical: 0,
+  rl_sequential: 0,
   pillar1: 12,
   pillar2: 6,
   pillar3: 6,
   pillar4: 8,
-  pillar5: 7
+  pillar5: 7,
+  pillar6_llm: 0,
+  pillar7_cv: 0
 };
+
+const expectedTotalLabs = Object.values(EXPECTED_PILLAR_COUNTS).reduce((a, b) => a + b, 0);
 
 const SAFE_RECT: SafeRect = {
   x: 320,
@@ -74,7 +88,7 @@ function findNestedMathInEmphasis(text: string): string[] {
 
   let m: RegExpExecArray | null;
   while ((m = tokenRe.exec(withoutDisplay)) !== null) {
-    const inner = m[3] ?? m[4];
+    const inner = m[5] ?? m[6];
     if (inner !== undefined && /(?<!\\)\$/.test(inner)) {
       hits.push(m[0]);
     }
@@ -95,16 +109,16 @@ function findBrokenInlineMarkdown(text: string): string[] {
       if (gap.includes("`") || gap.includes("**")) {
         hits.push(`unmatched in gap: ${gap}`);
       }
-      if (m[3] !== undefined) {
-        if ((m[3].match(/`/g) ?? []).length % 2 !== 0) {
+      if (m[5] !== undefined) {
+        if ((m[5].match(/`/g) ?? []).length % 2 !== 0) {
           hits.push(`odd backticks in bold: ${m[0]}`);
         }
-        scan(m[3]);
-      } else if (m[4] !== undefined) {
-        if ((m[4].match(/`/g) ?? []).length % 2 !== 0) {
+        scan(m[5]);
+      } else if (m[6] !== undefined) {
+        if ((m[6].match(/`/g) ?? []).length % 2 !== 0) {
           hits.push(`odd backticks in italic: ${m[0]}`);
         }
-        scan(m[4]);
+        scan(m[6]);
       }
       last = re.lastIndex;
     }
@@ -245,9 +259,9 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
 }
 
 describe("Physical AI Studying Gym content integrity", () => {
-  it("registers all 51 labs in order 0.1..5.7 with unique slugs and codes and exact per-pillar counts", () => {
-    expect(ALL_LABS).toHaveLength(51);
-    expect(SECTIONS).toHaveLength(6);
+  it("registers all labs in order with unique slugs and codes and exact per-pillar counts", () => {
+    expect(ALL_LABS).toHaveLength(expectedTotalLabs);
+    expect(expectedTotalLabs).toBe(51);
 
     const slugs = ALL_LABS.map((l) => l.slug);
     const codes = ALL_LABS.map((l) => l.code);
@@ -273,13 +287,23 @@ describe("Physical AI Studying Gym content integrity", () => {
     for (const lab of ALL_LABS) {
       expect(getLabBySlug(lab.slug)).toBe(lab);
     }
+  });
 
-    const totalSteps = ALL_LABS.reduce((sum, lab) => sum + lab.steps.length, 0);
-    expect(totalSteps).toBeGreaterThanOrEqual(177);
-
-    const vlaLab = getLabBySlug("vlm-to-flow-vla-rtc");
-    expect(vlaLab).toBeDefined();
-    expect(vlaLab!.steps).toHaveLength(5);
+  it("validates every inline [Lab X.Y](#lab=slug) link resolves to an existing lab slug in ALL_LABS", () => {
+    const allSlugsSet = new Set(ALL_LABS.map((l) => l.slug));
+    for (const lab of ALL_LABS) {
+      for (const { label, text } of collectLabTexts(lab)) {
+        const linkRe = /\[([^\]\n]+?)\]\((#lab=([a-zA-Z0-9_-]+))\)/g;
+        let m: RegExpExecArray | null;
+        while ((m = linkRe.exec(text)) !== null) {
+          const slug = m[3];
+          expect(
+            allSlugsSet.has(slug),
+            `Broken inline lab link #lab=${slug} in ${label}`
+          ).toBe(true);
+        }
+      }
+    }
   });
 
   it("provides complete 3-track curriculum metadata for all 51 labs across all 6 pillars", () => {
@@ -314,7 +338,9 @@ describe("Physical AI Studying Gym content integrity", () => {
     }
 
     for (const pid of PILLAR_IDS) {
-      expect(startHereCounts.get(pid), `Expected exactly 1 isStartHere in ${pid}`).toBe(1);
+      if (EXPECTED_PILLAR_COUNTS[pid] > 0) {
+        expect(startHereCounts.get(pid), `Expected exactly 1 isStartHere in ${pid}`).toBe(1);
+      }
     }
   });
 

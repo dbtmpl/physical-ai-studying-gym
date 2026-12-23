@@ -12,6 +12,291 @@ export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
   const k = previewKind.toLowerCase();
 
   const renderArtwork = () => {
+    if (k === "kl-bayes") {
+      return (
+        <g>
+          <path d="M 16 58 Q 42 16, 68 58" fill="none" stroke="#94a3b8" strokeWidth="1.3" />
+          <path d="M 44 58 Q 72 20, 100 58" fill="none" stroke={accent} strokeWidth="1.8" />
+          <path d="M 44 58 Q 72 20, 100 58 L 100 64 L 44 64 Z" fill={`${accent}25`} />
+          <line x1="16" y1="64" x2="124" y2="64" stroke="#334155" strokeWidth="1.2" />
+        </g>
+      );
+    }
+    if (k === "gaussian-schur") {
+      return (
+        <g>
+          <rect x="20" y="20" width="40" height="40" rx="4" fill={`${accent}20`} stroke={accent} strokeWidth="1.4" />
+          <rect x="68" y="20" width="36" height="40" rx="4" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1.2" />
+          <rect x="20" y="68" width="40" height="24" rx="4" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1.2" />
+          <rect x="68" y="68" width="36" height="24" rx="4" fill="#eb683425" stroke="#eb6834" strokeWidth="1.4" />
+        </g>
+      );
+    }
+    if (k === "laplace-evidence") {
+      return (
+        <g>
+          <path d="M 20 60 Q 72 10, 124 60" fill="none" stroke={accent} strokeWidth="2" />
+          <path d="M 52 60 Q 72 32, 92 60" fill="none" stroke="#eb6834" strokeWidth="1.6" strokeDasharray="2 2" />
+          <line x1="72" y1="20" x2="72" y2="60" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 2" />
+          <line x1="16" y1="60" x2="128" y2="60" stroke="#334155" strokeWidth="1.2" />
+        </g>
+      );
+    }
+    if (k === "kernel-gp") {
+      return (
+        <g>
+          <path d="M 16 42 Q 42 16, 72 42 T 128 42" fill="none" stroke={accent} strokeWidth="2" />
+          <path d="M 16 28 Q 42 4, 72 28 T 128 28 L 128 56 Q 72 70, 16 56 Z" fill={`${accent}15`} />
+          {[24, 54, 88, 112].map((x, i) => (
+            <circle key={i} cx={x} cy={i % 2 === 0 ? 35 : 49} r="3" fill="#0f172a" />
+          ))}
+        </g>
+      );
+    }
+    if (k === "factor-graph") {
+      return (
+        <g>
+          <circle cx="32" cy="36" r="8" fill="#f1f5f9" stroke={accent} strokeWidth="1.6" />
+          <rect x="60" y="28" width="16" height="16" rx="2" fill={accent} />
+          <circle cx="104" cy="36" r="8" fill="#f1f5f9" stroke={accent} strokeWidth="1.6" />
+          <line x1="40" y1="36" x2="60" y2="36" stroke="#334155" strokeWidth="1.3" />
+          <line x1="76" y1="36" x2="96" y2="36" stroke="#334155" strokeWidth="1.3" />
+        </g>
+      );
+    }
+    if (k === "variational-em") {
+      return (
+        <g>
+          <circle cx="44" cy="42" r="18" fill={`${accent}20`} stroke={accent} strokeWidth="1.6" />
+          <circle cx="92" cy="42" r="18" fill="#eb683420" stroke="#eb6834" strokeWidth="1.6" />
+          <path d="M 58 34 C 68 24, 78 24, 88 34" fill="none" stroke="#334155" strokeWidth="1.4" />
+          <path d="M 88 50 C 78 60, 68 60, 58 50" fill="none" stroke="#334155" strokeWidth="1.4" />
+        </g>
+      );
+    }
+    if (k === "bnn-mdn") {
+      return (
+        <g>
+          <line x1="24" y1="24" x2="72" y2="42" stroke="#94a3b8" strokeWidth="1.2" />
+          <line x1="24" y1="60" x2="72" y2="42" stroke="#94a3b8" strokeWidth="1.2" />
+          <path d="M 92 20 Q 110 32, 92 44 Q 110 56, 92 68" fill="none" stroke={accent} strokeWidth="1.8" />
+          <circle cx="24" cy="24" r="4" fill={accent} />
+          <circle cx="24" cy="60" r="4" fill={accent} />
+          <circle cx="72" cy="42" r="5" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "contrastive-pgd") {
+      return (
+        <g>
+          <rect x="24" y="20" width="80" height="44" rx="4" fill="#f8fafc" stroke="#334155" strokeWidth="1.4" />
+          <circle cx="64" cy="42" r="14" fill={`${accent}25`} stroke={accent} strokeWidth="1.6" />
+          <path d="M 54 42 L 78 32 L 74 52 Z" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "hmc-ebm") {
+      return (
+        <g>
+          <ellipse cx="72" cy="42" rx="44" ry="22" fill="none" stroke="#cbd5e1" strokeWidth="1.2" />
+          <path d="M 32 52 C 48 20, 96 20, 112 52" fill="none" stroke={accent} strokeWidth="2" />
+          <circle cx="72" cy="34" r="3.5" fill="#eb6834" />
+          <path d="M 72 34 Q 84 42, 96 38" fill="none" stroke="#1baf7a" strokeWidth="1.5" />
+        </g>
+      );
+    }
+    if (k === "vae-flow") {
+      return (
+        <g>
+          <rect x="16" y="28" width="20" height="28" rx="3" fill="#f1f5f9" stroke="#334155" strokeWidth="1.4" />
+          <rect x="58" y="34" width="20" height="16" rx="3" fill={`${accent}30`} stroke={accent} strokeWidth="1.6" />
+          <rect x="100" y="28" width="20" height="28" rx="3" fill="#f1f5f9" stroke="#334155" strokeWidth="1.4" />
+          <line x1="36" y1="42" x2="58" y2="42" stroke="#334155" strokeWidth="1.4" />
+          <line x1="78" y1="42" x2="100" y2="42" stroke="#334155" strokeWidth="1.4" strokeDasharray="2 2" />
+        </g>
+      );
+    }
+    if (k === "score-dit") {
+      return (
+        <g>
+          {[0, 1, 2].map((r) =>
+            [0, 1, 2].map((c) => (
+              <rect
+                key={`${r}-${c}`}
+                x={26 + c * 28}
+                y={16 + r * 18}
+                width="22"
+                height="14"
+                rx="3"
+                fill={r === 1 && c === 1 ? accent : "#f1f5f9"}
+                stroke="#334155"
+                strokeWidth="1.2"
+              />
+            ))
+          )}
+        </g>
+      );
+    }
+    if (k === "gumbel-sinkhorn") {
+      return (
+        <g>
+          {[20, 42, 64].map((y, i) => (
+            <line key={i} x1="24" y1={y} x2="120" y2={y} stroke="#e2e8f0" strokeWidth="1.2" />
+          ))}
+          <circle cx="40" cy="20" r="4" fill={accent} />
+          <circle cx="80" cy="42" r="4" fill={accent} />
+          <circle cx="100" cy="64" r="4" fill={accent} />
+          <line x1="40" y1="20" x2="80" y2="42" stroke="#eb6834" strokeWidth="1.4" />
+          <line x1="80" y1="42" x2="100" y2="64" stroke="#eb6834" strokeWidth="1.4" />
+        </g>
+      );
+    }
+    if (k === "group-steerable") {
+      return (
+        <g>
+          <circle cx="72" cy="42" r="26" fill="none" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
+          <path d="M 72 16 L 86 52 L 58 52 Z" fill={`${accent}25`} stroke={accent} strokeWidth="1.6" />
+          <circle cx="72" cy="42" r="4" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "hyperbolic-poincare") {
+      return (
+        <g>
+          <circle cx="72" cy="42" r="28" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.6" />
+          <path d="M 44 42 Q 72 20, 100 42" fill="none" stroke={accent} strokeWidth="1.5" />
+          <path d="M 44 42 Q 72 64, 100 42" fill="none" stroke={accent} strokeWidth="1.5" />
+          <circle cx="72" cy="42" r="3" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "neural-ode-sindy") {
+      return (
+        <g>
+          <path d="M 20 60 Q 50 16, 80 40 T 124 24" fill="none" stroke={accent} strokeWidth="2" />
+          {[32, 64, 96].map((x, i) => (
+            <line key={i} x1={x} y1="18" x2={x} y2="66" stroke="#94a3b8" strokeWidth="1" strokeDasharray="2 2" />
+          ))}
+          <circle cx="80" cy="40" r="3.5" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "causal-dag") {
+      return (
+        <g>
+          <circle cx="32" cy="42" r="10" fill="#f1f5f9" stroke={accent} strokeWidth="1.5" />
+          <circle cx="112" cy="24" r="10" fill="#f1f5f9" stroke={accent} strokeWidth="1.5" />
+          <circle cx="112" cy="60" r="10" fill="#f1f5f9" stroke={accent} strokeWidth="1.5" />
+          <line x1="42" y1="38" x2="102" y2="28" stroke="#334155" strokeWidth="1.4" />
+          <line x1="42" y1="46" x2="102" y2="56" stroke="#334155" strokeWidth="1.4" />
+        </g>
+      );
+    }
+    if (k === "hmm-kalman") {
+      return (
+        <g>
+          {[32, 72, 112].map((x, i) => (
+            <g key={i}>
+              <circle cx={x} cy="26" r="8" fill={`${accent}25`} stroke={accent} strokeWidth="1.4" />
+              <circle cx={x} cy="58" r="8" fill="#f1f5f9" stroke="#334155" strokeWidth="1.4" />
+              <line x1={x} y1="34" x2={x} y2="50" stroke="#334155" strokeWidth="1.2" />
+            </g>
+          ))}
+          <line x1="40" y1="26" x2="64" y2="26" stroke="#334155" strokeWidth="1.4" />
+          <line x1="80" y1="26" x2="104" y2="26" stroke="#334155" strokeWidth="1.4" />
+        </g>
+      );
+    }
+    if (k === "mdp-bellman") {
+      return (
+        <g>
+          {[24, 72, 120].map((x, i) => (
+            <rect key={i} x={x - 12} y="30" width="24" height="24" rx="4" fill="#f1f5f9" stroke={accent} strokeWidth="1.4" />
+          ))}
+          <path d="M 36 42 L 60 42" stroke="#eb6834" strokeWidth="1.6" />
+          <path d="M 84 42 L 108 42" stroke="#eb6834" strokeWidth="1.6" />
+        </g>
+      );
+    }
+    if (k === "transformer-rope") {
+      return (
+        <g>
+          <circle cx="72" cy="42" r="24" fill="none" stroke="#cbd5e1" strokeWidth="1.4" />
+          <line x1="72" y1="42" x2="94" y2="26" stroke={accent} strokeWidth="2" />
+          <line x1="72" y1="42" x2="50" y2="60" stroke="#eb6834" strokeWidth="1.6" />
+          <circle cx="72" cy="42" r="3" fill="#0f172a" />
+        </g>
+      );
+    }
+    if (k === "scaling-chinchilla") {
+      return (
+        <g>
+          <path d="M 20 66 L 20 18 M 20 66 L 128 66" stroke="#334155" strokeWidth="1.3" />
+          <path d="M 26 24 Q 60 42, 122 60" fill="none" stroke={accent} strokeWidth="2.2" />
+          <circle cx="72" cy="42" r="4" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "parallel-mesh") {
+      return (
+        <g>
+          {[0, 1].map((r) =>
+            [0, 1, 2].map((c) => (
+              <rect
+                key={`${r}-${c}`}
+                x={28 + c * 32}
+                y={22 + r * 26}
+                width="26"
+                height="20"
+                rx="3"
+                fill={`${accent}20`}
+                stroke={accent}
+                strokeWidth="1.4"
+              />
+            ))
+          )}
+        </g>
+      );
+    }
+    if (k === "ssm-mamba") {
+      return (
+        <g>
+          <path d="M 16 42 Q 44 20, 72 42 T 128 42" fill="none" stroke={accent} strokeWidth="2" />
+          <rect x="60" y="30" width="24" height="24" rx="4" fill="#eb683425" stroke="#eb6834" strokeWidth="1.4" />
+        </g>
+      );
+    }
+    if (k === "moe-router") {
+      return (
+        <g>
+          <circle cx="32" cy="42" r="8" fill={accent} />
+          {[22, 42, 62].map((y, i) => (
+            <rect key={i} x="88" y={y} width="24" height="14" rx="3" fill="#f1f5f9" stroke="#334155" strokeWidth="1.2" />
+          ))}
+          <line x1="40" y1="42" x2="88" y2="28" stroke="#eb6834" strokeWidth="1.4" />
+          <line x1="40" y1="42" x2="88" y2="48" stroke="#334155" strokeWidth="1.2" />
+        </g>
+      );
+    }
+    if (k === "dpo-alignment") {
+      return (
+        <g>
+          <path d="M 16 60 Q 64 60, 124 20" fill="none" stroke={accent} strokeWidth="2" />
+          <line x1="64" y1="16" x2="64" y2="68" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="84" cy="34" r="4" fill="#eb6834" />
+        </g>
+      );
+    }
+    if (k === "detr-bev") {
+      return (
+        <g>
+          <rect x="24" y="22" width="92" height="40" rx="4" fill="#f8fafc" stroke="#334155" strokeWidth="1.4" />
+          <rect x="36" y="30" width="24" height="24" rx="3" fill={`${accent}25`} stroke={accent} strokeWidth="1.5" />
+          <rect x="76" y="34" width="20" height="20" rx="3" fill="#eb683425" stroke="#eb6834" strokeWidth="1.5" />
+        </g>
+      );
+    }
+
     // 0a. Airfoil (Kutta-Joukowski circulation & cambered wing)
     if (k.includes("airfoil")) {
       return (
