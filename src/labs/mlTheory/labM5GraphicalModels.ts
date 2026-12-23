@@ -13,6 +13,8 @@ import {
   PALETTE,
   clamp,
   computeResponsiveTwoPanels,
+  drawArrow,
+  drawDragHandle,
   drawPanelFrame
 } from "../../components/canvasPrimitives";
 import {
@@ -48,16 +50,18 @@ function toSimParams(params: LabParams) {
   const viewRaw = String(params.view ?? "dsep");
   const view: "dsep" | "bp" = viewRaw === "bp" ? "bp" : "dsep";
   const motifRaw = String(params.motif ?? "chain");
-  const motif: "chain" | "fork" | "collider" = motifRaw === "fork" || motifRaw === "collider" ? motifRaw : "chain";
+  const motif: "chain" | "fork" | "collider" =
+    motifRaw === "fork" || motifRaw === "collider" ? motifRaw : "chain";
   const observeMid = params.observeMid === true || params.observeMid === "true";
   const pRoot = clamp(Number(params.pRoot ?? 0.5), 0.1, 0.9);
   const strength = clamp(Number(params.strength ?? 0.85), 0.55, 0.95);
   const couplingJ = clamp(Number(params.couplingJ ?? 0.5), -1.2, 1.5);
   const clampRaw = Number(params.clampNode3 ?? -1);
   const clampNode3: -1 | 0 | 1 = clampRaw === 0 ? 0 : clampRaw === 1 ? 1 : -1;
-  const showMaxProduct = Boolean(params.showMaxProduct ?? false);
+  const showMaxProduct = params.showMaxProduct === true || params.showMaxProduct === "true";
   const layerRaw = String(params.activeLayer ?? "all");
-  const activeLayer: "all" | "messages" | "beliefs" | "map" = layerRaw === "messages" || layerRaw === "beliefs" || layerRaw === "map" ? layerRaw : "all";
+  const activeLayer: "all" | "messages" | "beliefs" | "map" =
+    layerRaw === "messages" || layerRaw === "beliefs" || layerRaw === "map" ? layerRaw : "all";
 
   return {
     view,
@@ -72,7 +76,98 @@ function toSimParams(params: LabParams) {
   };
 }
 
-const LabM5Inspector: React.FC<LabInspectorProps<LabM5Sim>> = ({ sim, params, setParam }) => {
+function getPanelPad(box: { w: number; h: number }): number {
+  if (box.h < 148) return box.h < 120 ? 6 : 8;
+  if (box.w < 460) return 10;
+  return 12;
+}
+
+interface M5HandleLayout {
+  handle: DragHandle;
+  trackX0: number;
+  trackX1: number;
+  trackY: number;
+  trackSpan: number;
+}
+
+function getM5HandleLayout(
+  panelBox: { x: number; y: number; w: number; h: number },
+  sim: LabM5Sim
+): M5HandleLayout {
+  const pad = getPanelPad(panelBox);
+  const isCompact = panelBox.h < 165;
+  const r = isCompact ? 7 : 10;
+  const innerBottom = panelBox.y + panelBox.h - pad;
+  const handleY = innerBottom - r - 2;
+  const cx = panelBox.x + panelBox.w * 0.5;
+  const trackHalfW = Math.min(82, Math.max(36, (panelBox.w - pad * 2) * 0.3));
+  const trackX0 = cx - trackHalfW;
+  const trackX1 = cx + trackHalfW;
+  const trackSpan = Math.max(20, trackX1 - trackX0);
+
+  if (sim.view === "dsep") {
+    const t = clamp((sim.strength - 0.55) / (0.95 - 0.55), 0, 1);
+    return {
+      handle: {
+        id: "strength-handle",
+        x: trackX0 + t * trackSpan,
+        y: handleY,
+        radius: r,
+        label: `Strength ${sim.strength.toFixed(2)}`
+      },
+      trackX0,
+      trackX1,
+      trackY: handleY,
+      trackSpan
+    };
+  }
+
+  const t = clamp((sim.couplingJ - -1.2) / (1.5 - -1.2), 0, 1);
+  return {
+    handle: {
+      id: "coupling-handle",
+      x: trackX0 + t * trackSpan,
+      y: handleY,
+      radius: r,
+      label: `Coupling J ${sim.couplingJ.toFixed(2)}`
+    },
+    trackX0,
+    trackX1,
+    trackY: handleY,
+    trackSpan
+  };
+}
+
+function drawDirectedEdge(
+  ctx: CanvasRenderingContext2D,
+  fromPos: { x: number; y: number },
+  toPos: { x: number; y: number },
+  nodeRadius: number,
+  active: boolean,
+  targetHasOuterRing: boolean,
+  headLen: number
+): void {
+  const dx = toPos.x - fromPos.x;
+  const dy = toPos.y - fromPos.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= nodeRadius * 2 + 4) return;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const startOffset = nodeRadius + 1.5;
+  const endOffset = nodeRadius + (targetHasOuterRing ? 5.5 : 2);
+  const x1 = fromPos.x + ux * startOffset;
+  const y1 = fromPos.y + uy * startOffset;
+  const x2 = toPos.x - ux * endOffset;
+  const y2 = toPos.y - uy * endOffset;
+
+  drawArrow(ctx, x1, y1, x2, y2, {
+    color: active ? PALETTE.blue : PALETTE.mute,
+    lineWidth: active ? 2.6 : 1.8,
+    headLen
+  });
+}
+
+const LabM5Inspector: React.FC<LabInspectorProps<LabM5Sim>> = ({ params, setParam }) => {
   const p = toSimParams(params);
 
   return React.createElement(
@@ -141,7 +236,7 @@ const LabM5Inspector: React.FC<LabInspectorProps<LabM5Sim>> = ({ sim, params, se
         React.createElement(
           "div",
           { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "4px" } },
-          React.createElement("span", { style: { color: PALETTE.sub } }, "Observe Mid Node"),
+          React.createElement("span", { style: { color: PALETTE.sub } }, "Observe Middle Node"),
           React.createElement(
             "button",
             {
@@ -162,7 +257,9 @@ const LabM5Inspector: React.FC<LabInspectorProps<LabM5Sim>> = ({ sim, params, se
         React.createElement(
           "div",
           null,
-          React.createElement("div", { style: { display: "flex", justifyContent: "space-between", color: PALETTE.sub, marginBottom: "2px" } },
+          React.createElement(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", color: PALETTE.sub, marginBottom: "2px" } },
             React.createElement("span", null, "Edge Strength"),
             React.createElement("span", null, p.strength.toFixed(2))
           ),
@@ -185,7 +282,9 @@ const LabM5Inspector: React.FC<LabInspectorProps<LabM5Sim>> = ({ sim, params, se
         React.createElement(
           "div",
           null,
-          React.createElement("div", { style: { display: "flex", justifyContent: "space-between", color: PALETTE.sub, marginBottom: "2px" } },
+          React.createElement(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", color: PALETTE.sub, marginBottom: "2px" } },
             React.createElement("span", null, "Coupling J"),
             React.createElement("span", null, p.couplingJ.toFixed(2))
           ),
@@ -202,7 +301,11 @@ const LabM5Inspector: React.FC<LabInspectorProps<LabM5Sim>> = ({ sim, params, se
         React.createElement(
           "div",
           null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Clamp Node 3: ${p.clampNode3 === -1 ? "Free" : p.clampNode3 === 0 ? "Minus" : "Plus"}`),
+          React.createElement(
+            "label",
+            { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+            `Clamp Node 3: ${p.clampNode3 === -1 ? "Free" : p.clampNode3 === 0 ? "Minus" : "Plus"}`
+          ),
           React.createElement(
             "div",
             { style: { display: "flex", gap: "6px" } },
@@ -313,7 +416,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     };
   },
 
-  stepSim(sim: LabM5Sim, dt: number, params: LabParams, time: number): void {
+  stepSim(sim: LabM5Sim, _dt: number, params: LabParams): void {
     const p = toSimParams(params);
     sim.view = p.view;
     sim.motif = p.motif;
@@ -328,64 +431,41 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
 
   getHandles(safe: SafeRect, state: LabRenderState<LabM5Sim>): DragHandle[] {
     const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
-    if (state.sim.view === "dsep") {
-      const cx = panels.left.x + panels.left.w * 0.5;
-      const cy = panels.left.y + panels.left.h * 0.5;
-      return [
-        {
-          id: "strength-handle",
-          x: cx + (state.sim.strength - 0.75) * 200,
-          y: cy + 40,
-          radius: 12,
-          label: `Strength ${state.sim.strength.toFixed(2)}`
-        }
-      ];
-    } else {
-      const cx = panels.left.x + panels.left.w * 0.5;
-      const cy = panels.left.y + panels.left.h * 0.5;
-      return [
-        {
-          id: "coupling-handle",
-          x: cx + state.sim.couplingJ * 80,
-          y: cy + 60,
-          radius: 12,
-          label: `Coupling J ${state.sim.couplingJ.toFixed(2)}`
-        }
-      ];
-    }
+    return [getM5HandleLayout(panels.left, state.sim).handle];
   },
 
   onDrag(handleId: string, ctx: PointerCtx, sim: LabM5Sim): void {
+    const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
+    const layout = getM5HandleLayout(panels.left, sim);
     if (handleId === "strength-handle") {
-      sim.strength = clamp(sim.strength + ctx.dx * 0.002, 0.55, 0.95);
+      sim.strength = clamp(sim.strength + (ctx.dx / layout.trackSpan) * (0.95 - 0.55), 0.55, 0.95);
+      ctx.setParam?.("strength", Number(sim.strength.toFixed(2)));
     } else if (handleId === "coupling-handle") {
-      sim.couplingJ = clamp(sim.couplingJ + ctx.dx * 0.005, -1.2, 1.5);
+      sim.couplingJ = clamp(sim.couplingJ + (ctx.dx / layout.trackSpan) * (1.5 - -1.2), -1.2, 1.5);
+      ctx.setParam?.("couplingJ", Number(sim.couplingJ.toFixed(2)));
     }
   },
 
-  getHud(sim: LabM5Sim, params: LabParams, stepIndex: number, time: number): HudMetric[] {
-    const p = toSimParams(params);
-    if (p.view === "dsep") {
-      const dsep = computeDSeparation({ motif: p.motif, observeMid: p.observeMid, strength: p.strength });
+  getHud(sim: LabM5Sim): HudMetric[] {
+    if (sim.view === "dsep") {
+      const dsep = computeDSeparation({ motif: sim.motif, observeMid: sim.observeMid, strength: sim.strength });
       return [
-        { label: "Motif", value: p.motif.toUpperCase() },
+        { label: "Motif", value: sim.motif.toUpperCase() },
         { label: "Active MI", value: dsep.activeMi.toFixed(3) },
-        { label: "p(A)", value: dsep.pA.toFixed(2) },
-        { label: "Mid State", value: p.observeMid ? "Obs" : "Free" }
-      ];
-    } else {
-      const bp = computeTreeBeliefPropagation({ couplingJ: p.couplingJ, clampNode3: p.clampNode3 });
-      return [
-        { label: "Log Z", value: bp.logZ.toFixed(2) },
-        { label: "Max Err", value: bp.maxBeliefError.toExponential(1) },
-        { label: "MAP Score", value: bp.mapLogScore.toFixed(2) },
-        { label: "Clamp 3", value: p.clampNode3 === -1 ? "Free" : String(p.clampNode3) }
+        { label: "p(X)", value: dsep.pA.toFixed(2) },
+        { label: "Mid State", value: sim.observeMid ? "Obs" : "Free" }
       ];
     }
+    const bp = computeTreeBeliefPropagation({ couplingJ: sim.couplingJ, clampNode3: sim.clampNode3 });
+    return [
+      { label: "Log Z", value: bp.logZ.toFixed(2) },
+      { label: "Max Err", value: bp.maxBeliefError.toExponential(1) },
+      { label: "MAP Score", value: bp.mapLogScore.toFixed(2) },
+      { label: "Clamp 3", value: sim.clampNode3 === -1 ? "Free" : sim.clampNode3 === 1 ? "+1" : "-1" }
+    ];
   },
 
   draw(ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabM5Sim>): void {
-    ctx.clearRect(safe.x, safe.y, safe.w, safe.h);
     const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
     const sim = state.sim;
 
@@ -406,63 +486,80 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       panels.right.y,
       panels.right.w,
       panels.right.h,
-      sim.view === "dsep" ? "Mutual Information & Explaining Away" : "Sum-Product Beliefs vs Brute Force",
+      sim.view === "dsep" ? "Mutual Information & Explaining Away" : "Sum-Product Beliefs vs Exact",
       undefined,
       PALETTE.orange
     );
 
+    const handleLayout = getM5HandleLayout(panels.left, sim);
+    const handle = handleLayout.handle;
+    const hRad = handle.radius ?? 8;
+    const handleLabelOffsetY = -(hRad + 12);
+    const handleTop = handle.y + handleLabelOffsetY - 12;
+
     if (sim.view === "dsep") {
       const dsep = computeDSeparation({ motif: sim.motif, observeMid: sim.observeMid, strength: sim.strength });
+      const isShort = panels.left.h < 165;
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      // Status caption cleanly at top of left inner SafeRect, strictly above DAG and handle
+      const statusY = left.y + (isShort ? 7 : 11);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isShort ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        `Motif: ${sim.motif.toUpperCase()}  |  Obs: ${sim.observeMid ? "YES" : "NO"}`,
+        left.x + left.w * 0.5,
+        statusY
+      );
+
+      const dagTop = statusY + (isShort ? 9 : 14);
+      const dagBot = Math.max(dagTop + 26, handleTop - (isShort ? 5 : 10));
+      const dagCy = (dagTop + dagBot) * 0.5;
+      const dagH = dagBot - dagTop;
       const dagCx = left.x + left.w * 0.5;
-      const isShort = left.h < 165;
-      const dagCy = left.y + (isShort ? (left.h - 24) * 0.5 : left.h * 0.43);
-      const r = isShort ? 19 : 26;
-      const dx = Math.min(isShort ? 70 : 88, Math.max(48, (left.w - r * 2 - 20) * 0.42));
-      const dy = isShort ? 21 : 38;
 
-      let posA = { x: dagCx - dx, y: dagCy + dy };
-      let posB = { x: dagCx, y: dagCy - dy };
-      let posC = { x: dagCx + dx, y: dagCy + dy };
+      const r = sim.motif === "chain"
+        ? clamp(Math.floor(Math.min(dagH * 0.36, left.w * 0.085)), 13, 25)
+        : clamp(Math.floor(Math.min(dagH * 0.27, left.w * 0.085)), 12, 24);
+      const dx = clamp((left.w - r * 2 - 20) * 0.38, 48, isShort ? 74 : 96);
+      const dy = sim.motif === "chain" ? 0 : Math.max(r * 0.72, Math.min(dagH * 0.5 - r - 2, 38));
 
-      if (sim.motif === "chain") {
-        posA = { x: dagCx - dx, y: dagCy };
-        posB = { x: dagCx, y: dagCy };
-        posC = { x: dagCx + dx, y: dagCy };
-      } else if (sim.motif === "fork") {
-        posA = { x: dagCx - dx, y: dagCy + dy };
-        posB = { x: dagCx, y: dagCy - dy };
-        posC = { x: dagCx + dx, y: dagCy + dy };
-      } else {
-        posA = { x: dagCx - dx, y: dagCy - dy };
-        posB = { x: dagCx + dx, y: dagCy - dy };
-        posC = { x: dagCx, y: dagCy + dy };
+      let posX = { x: dagCx - dx, y: dagCy };
+      let posZ = { x: dagCx, y: dagCy };
+      let posY = { x: dagCx + dx, y: dagCy };
+
+      if (sim.motif === "fork") {
+        posZ = { x: dagCx, y: dagCy - dy };
+        posX = { x: dagCx - dx, y: dagCy + dy };
+        posY = { x: dagCx + dx, y: dagCy + dy };
+      } else if (sim.motif === "collider") {
+        posX = { x: dagCx - dx, y: dagCy - dy };
+        posY = { x: dagCx + dx, y: dagCy - dy };
+        posZ = { x: dagCx, y: dagCy + dy };
       }
 
-      const drawArrow = (x1: number, y1: number, x2: number, y2: number, active: boolean) => {
-        ctx.strokeStyle = active ? PALETTE.blue : PALETTE.line;
-        ctx.lineWidth = active ? 3 : 2;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      };
-
+      const headLen = isShort ? 6.5 : 8.5;
       if (sim.motif === "chain") {
-        drawArrow(posA.x + r, posA.y, posB.x - r, posB.y, !sim.observeMid);
-        drawArrow(posB.x + r, posB.y, posC.x - r, posC.y, !sim.observeMid);
+        drawDirectedEdge(ctx, posX, posZ, r, !sim.observeMid, sim.observeMid, headLen);
+        drawDirectedEdge(ctx, posZ, posY, r, !sim.observeMid, false, headLen);
       } else if (sim.motif === "fork") {
-        drawArrow(posB.x, posB.y + r, posA.x, posA.y - r, !sim.observeMid);
-        drawArrow(posB.x, posB.y + r, posC.x, posC.y - r, !sim.observeMid);
+        drawDirectedEdge(ctx, posZ, posX, r, !sim.observeMid, false, headLen);
+        drawDirectedEdge(ctx, posZ, posY, r, !sim.observeMid, false, headLen);
       } else {
-        drawArrow(posA.x, posA.y + r, posC.x, posC.y - r, sim.observeMid);
-        drawArrow(posB.x, posB.y + r, posC.x, posC.y - r, sim.observeMid);
+        drawDirectedEdge(ctx, posX, posZ, r, sim.observeMid, sim.observeMid, headLen);
+        drawDirectedEdge(ctx, posY, posZ, r, sim.observeMid, sim.observeMid, headLen);
       }
 
       const drawNode = (pos: { x: number; y: number }, label: string, pVal: number, isMid: boolean) => {
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = isMid && sim.observeMid ? PALETTE.green : PALETTE.ink;
-        ctx.lineWidth = isMid && sim.observeMid ? 4 : 2;
+        ctx.lineWidth = isMid && sim.observeMid ? 3.2 : 2;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, r, 0, 2 * Math.PI);
         ctx.fill();
@@ -470,43 +567,56 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
 
         if (isMid && sim.observeMid) {
           ctx.strokeStyle = PALETTE.orange;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.arc(pos.x, pos.y, r + 4, 0, 2 * Math.PI);
+          ctx.arc(pos.x, pos.y, r + 3.5, 0, 2 * Math.PI);
           ctx.stroke();
         }
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isShort ? "bold 11px sans-serif" : "bold 13px sans-serif";
+        ctx.font = r < 16 ? "bold 10px sans-serif" : "bold 12px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, pos.x, pos.y - (isShort ? 5 : 6));
+        ctx.fillText(label, pos.x, pos.y - (r < 16 ? 4 : 6));
 
-        ctx.font = isShort ? "9px sans-serif" : "10px sans-serif";
+        ctx.font = r < 16 ? "8px sans-serif" : "9.5px sans-serif";
         ctx.fillStyle = PALETTE.sub;
-        ctx.fillText(`p=${pVal.toFixed(2)}`, pos.x, pos.y + (isShort ? 7 : 10));
+        ctx.fillText(`p=${pVal.toFixed(2)}`, pos.x, pos.y + (r < 16 ? 5.5 : 8.5));
       };
 
-      drawNode(posA, "E1", dsep.pA, false);
-      drawNode(posB, sim.motif === "collider" ? "E2" : "Mid", dsep.pB, sim.motif !== "collider");
-      drawNode(posC, sim.motif === "collider" ? "C" : "E2", dsep.pC, sim.motif === "collider");
+      drawNode(posX, "X", dsep.pA, false);
+      drawNode(posZ, "Z", sim.motif === "collider" ? dsep.pC : dsep.pB, true);
+      drawNode(posY, "Y", sim.motif === "collider" ? dsep.pB : dsep.pC, false);
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isShort ? "10px sans-serif" : "11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      if (isShort) {
-        ctx.fillText(`Motif: ${sim.motif.toUpperCase()}  |  Obs: ${sim.observeMid ? "YES" : "NO"}`, left.x + left.w * 0.5, left.y + left.h - 8);
-      } else {
-        ctx.fillText(`Motif: ${sim.motif.toUpperCase()}`, left.x + left.w * 0.5, left.y + left.h - 26);
-        ctx.fillText(`Obs: ${sim.observeMid ? "YES" : "NO"}`, left.x + left.w * 0.5, left.y + left.h - 12);
-      }
+      // Slider rail + drag handle cleanly below status and DAG
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(handleLayout.trackX0, handleLayout.trackY);
+      ctx.lineTo(handleLayout.trackX1, handleLayout.trackY);
+      ctx.stroke();
 
-      const padR = right.h < 130 ? 6 : 12;
+      drawDragHandle(ctx, handle, {
+        hovered: state.hoveredHandle === handle.id,
+        active: state.activeHandle === handle.id,
+        accent: PALETTE.blue,
+        labelOffsetY: handleLabelOffsetY,
+        bounds: left
+      });
+      ctx.restore();
+
+      // Right panel: Mutual Information Bar Gauge
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const padR = right.h < 130 ? 4 : 10;
       const chartX = right.x + padR;
-      const chartY = right.y + (right.h < 130 ? 4 : 14);
+      const chartY = right.y + (right.h < 130 ? 2 : 8);
       const chartW = Math.max(80, right.w - padR * 2);
-      const chartH = Math.max(52, right.h - (right.h < 130 ? 10 : 28));
+      const chartH = Math.max(52, right.h - (right.h < 130 ? 6 : 16));
 
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(chartX, chartY, chartW, chartH);
@@ -517,15 +627,23 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText("Mutual Info", chartX + 8, chartY + 5);
+      ctx.fillText("Mutual Info I(X; Y)", chartX + 8, chartY + 5);
 
-      const barGap = 12;
-      const barW = Math.max(28, Math.floor((chartW - 24 - barGap) / 2));
+      const barGap = 16;
+      const barW = clamp(Math.floor((chartW - 32 - barGap) / 2), 28, 72);
       const maxMi = 0.5;
       const labelY = chartY + chartH - 10;
-      const barBaseY = labelY - 14;
-      const valTopMinY = chartY + 22;
-      const maxBarH = Math.max(8, barBaseY - valTopMinY - 10);
+      const barBaseY = labelY - 13;
+      const valTopMinY = chartY + 20;
+      const maxBarH = Math.max(8, barBaseY - valTopMinY - 12);
+
+      // Baseline rule
+      ctx.strokeStyle = PALETTE.mute;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(chartX + 10, barBaseY);
+      ctx.lineTo(chartX + chartW - 10, barBaseY);
+      ctx.stroke();
 
       const drawBar = (x: number, val: number, label: string, color: string) => {
         const h = clamp((val / maxMi) * maxBarH, 0, maxBarH);
@@ -533,6 +651,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         if (h > 0.5) {
           ctx.fillRect(x, barBaseY - h, barW, h);
           ctx.strokeStyle = PALETTE.ink;
+          ctx.lineWidth = 1;
           ctx.strokeRect(x, barBaseY - h, barW, h);
         }
 
@@ -540,7 +659,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         ctx.font = "10px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
-        const valY = Math.max(valTopMinY + 6, barBaseY - h - 2);
+        const valY = Math.max(valTopMinY + 10, barBaseY - h - 2);
         ctx.fillText(val.toFixed(3), x + barW * 0.5, valY);
         ctx.textBaseline = "middle";
         ctx.fillText(label, x + barW * 0.5, labelY);
@@ -548,25 +667,49 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
 
       const startX = chartX + Math.max(8, (chartW - (barW * 2 + barGap)) * 0.5);
       drawBar(startX, dsep.miUncond, "Uncond", PALETTE.blue);
-      drawBar(startX + barW + barGap, dsep.miCondMid, sim.observeMid ? "Cond" : "Unobs", PALETTE.orange);
+      drawBar(startX + barW + barGap, dsep.miCondMid, sim.observeMid ? "Cond Z" : "Unobs", PALETTE.orange);
 
+      ctx.restore();
     } else {
       const bp = computeTreeBeliefPropagation({ couplingJ: sim.couplingJ, clampNode3: sim.clampNode3 });
+      const isShortTree = panels.left.h < 175;
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const statusY = left.y + (isShortTree ? 7 : 11);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isShortTree ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        `J: ${sim.couplingJ.toFixed(2)}  |  Clamp N3: ${sim.clampNode3 === -1 ? "Free" : sim.clampNode3 === 1 ? "+1" : "-1"}`,
+        left.x + left.w * 0.5,
+        statusY
+      );
+
+      const treeTop = statusY + (isShortTree ? 9 : 14);
+      const treeBot = Math.max(treeTop + 32, handleTop - (isShortTree ? 5 : 10));
+      const treeH = treeBot - treeTop;
       const treeCx = left.x + left.w * 0.5;
-      const isShortTree = left.h < 175;
-      const rTree = isShortTree ? 16 : 24;
-      const topY = left.y + rTree + (isShortTree ? 4 : 12);
-      const botY = left.y + left.h - rTree - (isShortTree ? 18 : 30);
+      const rTree = clamp(Math.floor(Math.min(treeH * 0.19, left.w * 0.08)), 10.5, 23);
+      const topY = treeTop + rTree + 1;
+      const botY = treeBot - rTree - 1;
       const midY = (topY + botY) * 0.5;
-      const xSpan = Math.min(isShortTree ? 72 : 96, Math.max(46, (left.w - rTree * 2 - 16) * 0.44));
+      const xSpan = clamp((left.w - rTree * 2 - 20) * 0.42, 46, isShortTree ? 72 : 96);
+
+      // On very compact mobile panels, horizontally stagger N0/N2 and N3 so circles stay cleanly separated
+      const n0X = treeH < 84 ? treeCx + xSpan * 0.34 : treeCx;
+      const n2X = treeH < 84 ? treeCx - xSpan * 0.46 : treeCx - xSpan;
 
       const nodePositions = [
-        { x: treeCx, y: topY },
+        { x: n0X, y: topY },
         { x: treeCx, y: midY },
-        { x: treeCx - xSpan, y: topY },
-        { x: treeCx - xSpan * 0.85, y: botY },
-        { x: treeCx + xSpan * 0.85, y: botY }
+        { x: n2X, y: topY },
+        { x: treeCx - xSpan * 0.9, y: botY },
+        { x: treeCx + xSpan * 0.9, y: botY }
       ];
 
       const treeEdges = [
@@ -579,8 +722,8 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       for (const [u, v] of treeEdges) {
         const p1 = nodePositions[u];
         const p2 = nodePositions[v];
-        ctx.strokeStyle = PALETTE.line;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = Math.abs(sim.couplingJ) > 0.6 ? PALETTE.blue : PALETTE.line;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y);
@@ -595,35 +738,54 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
 
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = isClamped ? PALETTE.green : PALETTE.blue;
-        ctx.lineWidth = isClamped ? 3.5 : 2;
+        ctx.lineWidth = isClamped ? 3 : 2;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, rTree, 0, 2 * Math.PI);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isShortTree ? "bold 10px sans-serif" : "bold 12px sans-serif";
+        ctx.font = rTree < 14 ? "bold 8.5px sans-serif" : "bold 11px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`N${i}`, pos.x, pos.y - (isShortTree ? 4 : 6));
+        ctx.fillText(`N${i}`, pos.x, pos.y - (rTree < 14 ? 3.5 : 5.5));
 
-        ctx.font = isShortTree ? "8.5px sans-serif" : "10px sans-serif";
+        ctx.font = rTree < 14 ? "7.5px sans-serif" : "9.5px sans-serif";
         ctx.fillStyle = PALETTE.sub;
-        const valText = sim.showMaxProduct ? `MAP:${mapS > 0 ? "+" : ""}${mapS}` : `${isShortTree ? "" : "p+:"}${pPosVal.toFixed(2)}`;
-        ctx.fillText(valText, pos.x, pos.y + (isShortTree ? 6 : 8));
+        const valText = sim.showMaxProduct
+          ? `${rTree < 14 ? "" : "MAP:"}${mapS > 0 ? "+" : ""}${mapS}`
+          : `${rTree < 14 ? "" : "p+:"}${pPosVal.toFixed(2)}`;
+        ctx.fillText(valText, pos.x, pos.y + (rTree < 14 ? 4.5 : 7.5));
       }
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isShortTree ? "10px sans-serif" : "11px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(`J: ${sim.couplingJ.toFixed(2)} | Clamp: ${sim.clampNode3 === -1 ? "Free" : sim.clampNode3}`, left.x + left.w * 0.5, left.y + left.h - (isShortTree ? 8 : 16));
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(handleLayout.trackX0, handleLayout.trackY);
+      ctx.lineTo(handleLayout.trackX1, handleLayout.trackY);
+      ctx.stroke();
 
-      const padR = right.h < 130 ? 6 : 12;
+      drawDragHandle(ctx, handle, {
+        hovered: state.hoveredHandle === handle.id,
+        active: state.activeHandle === handle.id,
+        accent: PALETTE.blue,
+        labelOffsetY: handleLabelOffsetY,
+        bounds: left
+      });
+      ctx.restore();
+
+      // Right panel: BP Beliefs vs Exact Brute Force
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const padR = right.h < 130 ? 4 : 10;
       const chartX = right.x + padR;
-      const chartY = right.y + (right.h < 130 ? 4 : 14);
+      const chartY = right.y + (right.h < 130 ? 2 : 8);
       const chartW = Math.max(80, right.w - padR * 2);
-      const chartH = Math.max(52, right.h - (right.h < 130 ? 10 : 28));
+      const chartH = Math.max(52, right.h - (right.h < 130 ? 6 : 16));
 
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(chartX, chartY, chartW, chartH);
@@ -631,16 +793,22 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       ctx.strokeRect(chartX, chartY, chartW, chartH);
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = "bold 10px sans-serif";
+      ctx.font = "bold 9.5px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText("BP Beliefs vs Brute Force", chartX + 8, chartY + 5);
+      ctx.fillText("p(+1) Marginals", chartX + 8, chartY + 5);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillText("BP", chartX + chartW - 44, chartY + 5);
+      ctx.fillStyle = PALETTE.orange;
+      ctx.fillText("Exact", chartX + chartW - 8, chartY + 5);
 
       const nCols = 5;
       const colW = (chartW - 16) / nCols;
       const labelY = chartY + chartH - 10;
-      const barBaseY = labelY - 14;
-      const maxBarH = Math.max(8, barBaseY - (chartY + 22));
+      const barBaseY = labelY - 13;
+      const maxBarH = Math.max(8, barBaseY - (chartY + 20));
 
       for (let i = 0; i < 5; i++) {
         const cxCol = chartX + 8 + (i + 0.5) * colW;
@@ -662,6 +830,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         ctx.textBaseline = "middle";
         ctx.fillText(`N${i}`, cxCol, labelY);
       }
+      ctx.restore();
     }
   },
 
@@ -670,7 +839,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       id: "intro-1",
       kicker: "Sprinkler and Rain Puzzle",
       title: "Probabilistic Reasoning under Uncertainty",
-      body: "In physical AI systems, sensors are noisy and causal mechanisms intertwine. Graphical models provide a principled mathematical language to represent conditional independence and factorize joint distributions.\n\nConsider the classic sprinkler and rain puzzle: does seeing the grass wet make us suspect rain, or did the sprinkler turn on? When a common effect is observed, discovering one cause reduces the probability of alternative competing causes.",
+      body: "Imagine an autonomous rover noticing wet pavement: did a street sprinkler activate, or did a rain cloud pass overhead? Graphical models encode causal dependencies in sparse directed graphs so noisy sensors can update beliefs consistently.\n\nOn the **left panel**, inspect the 3-node directed acyclic graph where edges carry causal influence between variables $X$, $Z$, and $Y$. On the **right panel**, track the mutual-information bar gauge comparing unconditional coupling against conditional coupling when node $Z$ is observed.",
       callout: "Explaining away couples competing causes when their common effect is observed.",
       presetPatch: { view: "dsep", motif: "collider", observeMid: true }
     },
@@ -678,7 +847,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       id: "intro-2",
       kicker: "Directed Acyclic Graphs",
       title: "Chains, Forks, and Colliders",
-      body: "DAGs factorize joint distributions into products of conditional distributions over parents. The flow of probabilistic influence between nodes depends entirely on graph topology and whether intermediate nodes are observed.\n\nIn a chain or fork, observing the middle node blocks the path, rendering endpoints conditionally independent. In a collider, unobserved colliders block paths, but observing the collider opens the path.",
+      body: "A directed acyclic graph factorizes a joint distribution into local conditionals $p(x_i \\mid \\mathrm{pa}(x_i))$. Whether influence flows between endpoints $X$ and $Y$ depends strictly on path topology and which variables are observed.\n\nIn a chain ($X \\to Z \\to Y$) or fork ($X \\leftarrow Z \\to Y$), observing $Z$ blocks the path. In a collider ($X \\to Z \\leftarrow Y$), an unobserved $Z$ keeps causes independent, whereas observing $Z$ opens the path, connecting directly to causal structural models in [Lab G.5](#lab=causal-scm-interventions-citris).",
       callout: "Graph topology dictates conditional independence and information flow.",
       presetPatch: { view: "dsep", motif: "chain", observeMid: false }
     },
@@ -686,7 +855,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       id: "intro-3",
       kicker: "Exact Inference in Trees",
       title: "Factor Graphs and Message Passing",
-      body: "Exact probabilistic inference in high-dimensional joint spaces quickly becomes intractable. However, for tree-structured graphs (such as kinematic chains or sparse sensor networks), local message-passing algorithms compute exact marginals and partition functions efficiently.\n\nThe sum-product algorithm accumulates incoming messages from neighboring subtrees to calculate exact posterior beliefs at every node.",
+      body: "Enumerating all $2^N$ joint states becomes intractable as sensor networks grow. On tree-structured factor graphs, local message passing replaces exponential search with linear-time dynamic programming.\n\nIn the sum-product algorithm, each node summarizes incoming messages from neighboring subtrees to compute exact posterior marginals, generalizing the forward-backward recursions in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
       callout: "Message passing computes exact marginals in trees without exponential search.",
       presetPatch: { view: "bp", couplingJ: 0.5, clampNode3: -1 }
     },
@@ -694,7 +863,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       id: "intro-4",
       kicker: "Sum-Product vs Max-Product",
       title: "Marginals and Maximum A Posteriori",
-      body: "While sum-product message passing computes exact marginal probabilities for every node, max-product message passing solves the global Maximum A Posteriori (MAP) configuration problem by replacing sums with maximization operations.\n\nBy clamping specific nodes or tuning coupling strengths, you can observe how local interactions propagate global consensus across the factor graph.",
+      body: "While sum-product message passing marginalizes over hidden variables to return per-node probabilities $p(s_i = +1)$, replacing sums with maximizations yields the max-product algorithm for the single most probable joint configuration.\n\nClamping evidence nodes and adjusting coupling strength $J$ shows how local factor potentials propagate global consensus across the tree.",
       callout: "Max-product message passing solves global MAP configurations on trees.",
       presetPatch: { view: "bp", couplingJ: 0.8, showMaxProduct: true }
     },
@@ -702,7 +871,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       id: "intro-5",
       kicker: "Physical AI Applications",
       title: "Factor Graphs in Robotics and SLAM",
-      body: "Modern robotics state estimation and Simultaneous Localization and Mapping rely heavily on factor graphs, where measurement constraints and motion priors form sparse graphical models solved via sparse Cholesky factorization and belief propagation.\n\nMastering these foundational probabilistic structures allows you to design robust perception and sensor-fusion pipelines.",
+      body: "Modern state estimation and Simultaneous Localization and Mapping formulate robot trajectories as sparse factor graphs linking odometry motions and landmark observations. Information-theoretic objectives like KL divergence in [Lab M.1](#lab=bayes-decision-kl-divergence) and local message passing turn intractable joint inference into real-time estimation.",
       callout: "Factor graphs power modern robotics SLAM and state estimation.",
       presetPatch: { view: "bp", couplingJ: 0.2, clampNode3: 0 }
     }
@@ -712,17 +881,18 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     {
       id: "step-1",
       title: "Explore 3-Node d-Separation Motifs",
-      body: "Select the collider motif and observe the middle node to activate explaining away. In physical AI systems, sensors are noisy and causal mechanisms intertwine. Graphical models provide a principled mathematical language to represent conditional independence and factorize joint distributions under uncertainty.",
-      tryPrompt: "Select collider and observe mid node.",
+      body: "Switch the DAG motif to the collider ($X \\to Z \\leftarrow Y$) and observe the middle effect node $Z$ to trigger explaining away. Notice how two independent causes $X$ and $Y$ share zero mutual information before $Z$ is observed, yet conditioning on the common child immediately couples them on the right bar gauge, echoing causal conditioning in [Lab G.5](#lab=causal-scm-interventions-citris).",
+      tryPrompt: "Select the collider motif and observe the middle node.",
       takeaway: "Observing a collider opens active paths between independent causes, inducing strong correlations.",
-      whyExplanation: "When exploring directed acyclic graph motifs, the chain and fork structures exhibit conditional independence when the middle node is observed. In stark contrast, the collider motif (A -> C <- B) represents explaining away: unobserved colliders block information flow, but conditioning on the common effect C couples previously independent parents A and B.",
+      whyExplanation: "We started with an unobserved chain where influence flows unconditionally from X to Y. Switching to the collider (X -> Z <- Y) and conditioning on Z solves for p(X, Y | Z): the orange Cond Z bar jumps from zero to a positive mutual information value because observing a common effect couples competing causes via Bayes' rule.",
+      presetPatch: { view: "dsep", motif: "chain", observeMid: false },
       visibleControls: ["view", "motif", "observeMid"],
       visibleLayers: ["dag", "mi-chart"],
       focusHandles: ["strength-handle"],
       formalization: {
         label: "Collider factorization",
-        formula: "p(A,B,C) = p(A)p(B)p(C|A,B)",
-        note: "Conditioning on C couples A and B.",
+        formula: "p(X, Z, Y) = p(X)p(Y)p(Z \\mid X, Y)",
+        note: "Conditioning on Z couples independent parents X and Y.",
         citations: ["bishop2006prml"]
       },
       microCheck: {
@@ -734,7 +904,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
           "All nodes become independent"
         ],
         correctIndex: 1,
-        hint: "Observe the common child node in the graph.",
+        hint: "Observe the common child node Z in the collider motif.",
         explanation: "Observing a collider opens the path between its parents, creating explaining away."
       },
       goal: {
@@ -745,17 +915,18 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     {
       id: "step-2",
       title: "Compare Unconditional vs Conditional Independence",
-      body: "Toggle the observe-mid switch on the chain motif to block information flow. In Markov chains and tree-structured DAGs, conditional independence properties dictate how information flows between nodes across the network graph topology without loss or ambiguity.",
-      tryPrompt: "Switch to chain and observe middle node.",
+      body: "Select the chain motif ($X \\to Z \\to Y$) and toggle the middle observation switch on to block information flow. Drag the edge strength handle to see how unconditional coupling grows with stronger links while conditional mutual information $I(X; Y \\mid Z)$ vanishes identically, connecting directly to the KL definition of mutual information in [Lab M.1](#lab=bayes-decision-kl-divergence).",
+      tryPrompt: "Switch to the chain motif and observe the middle node.",
       takeaway: "Conditioning on an intermediate node in a Markov chain blocks all information transmission between endpoints.",
-      whyExplanation: "In Markov chains and tree-structured DAGs, the conditional independence property states that given the middle variable B, the future C is independent of the past A. Observing B intercepts all causal influence, dropping the conditional mutual information I(A; C | B) to zero while the unconditional mutual information remains positive.",
+      whyExplanation: "We moved from a fork to a Markov chain and conditioned on the mediating variable Z. On the canvas, the edges turn muted gray to show the path is blocked, and the conditional mutual information bar drops to 0.000 because knowing Z completely screens off past state X from future state Y.",
+      presetPatch: { view: "dsep", motif: "fork", observeMid: false },
       visibleControls: ["view", "motif", "observeMid", "strength"],
       visibleLayers: ["dag", "mi-chart"],
       focusHandles: ["strength-handle"],
       formalization: {
         label: "Markov chain conditional independence",
-        formula: "I(A; C | B) = 0",
-        note: "B d-separates A and C.",
+        formula: "I(X; Y \\mid Z) = 0",
+        note: "Z d-separates X and Y in both chains and forks.",
         citations: ["bishop2006prml"]
       },
       microCheck: {
@@ -778,48 +949,66 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     {
       id: "step-3",
       title: "Run Tree Belief Propagation (Sum-Product)",
-      body: "Switch to the Belief Propagation view and adjust the coupling J parameter. Tree-structured factor graphs permit exact inference without looping artifacts. By passing messages inward to roots and outward to leaves, the sum-product algorithm computes exact marginal probabilities.",
-      tryPrompt: "Switch to BP view and set coupling J to 0.8.",
+      body: "Switch to the Belief Propagation view and increase coupling strength $J$ near $0.80$. Tree-structured factor graphs avoid loopy feedback cycles, allowing leaf-to-root and root-to-leaf messages to compute exact node marginals that match brute-force enumeration across all $2^5 = 32$ binary configurations, extending the chain smoothers of [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
+      tryPrompt: "Switch to Belief Prop view and set coupling J near 0.80.",
       takeaway: "Exact marginal beliefs on trees are computed efficiently via recursive sum-product message passing.",
-      whyExplanation: "Tree-structured factor graphs permit exact inference without looping artifacts. By passing messages inward to roots and outward to leaves, the sum-product algorithm computes exact marginal probabilities matching brute-force enumeration across exponential joint states to within machine precision.",
+      whyExplanation: "Increasing coupling J strengthens pairwise agreement between connected nodes in the 5-node Ising tree. On the right bar chart, both the blue sum-product belief bars and the orange exact brute-force bars rise or align in lockstep, demonstrating zero belief error without enumerating all joint configurations.",
+      presetPatch: { view: "bp", couplingJ: 0.2, clampNode3: -1, showMaxProduct: false },
+      bridgePages: [
+        {
+          id: "bridge-factor-graphs",
+          kicker: "From DAGs to Factor Graphs",
+          title: "Unifying Directed and Undirected Interactions",
+          body: "In the previous steps, d-separation told us which variables remain independent in a 3-node DAG. To compute exact numerical posterior beliefs on larger networks, we convert dependencies into factor potentials $\\phi_i(s_i)$ and $\\psi_{ij}(s_i, s_j)$ on an undirected tree, starting here with weak coupling $J = 0$.",
+          callout: "Factor graphs express joint probabilities as products of local node and edge potentials.",
+          presetPatch: { view: "bp", couplingJ: 0.0, clampNode3: -1, showMaxProduct: false }
+        },
+        {
+          id: "bridge-tree-messages",
+          kicker: "Local Message Passing",
+          title: "Replacing Exponential Search with Tree Recursions",
+          body: "Now with coupling $J = 0.50$, neighbors pull one another toward consensus. Instead of summing over all $2^5$ joint assignments, each edge passes a compact two-entry message vector between subtrees, matching the forward-backward message schedule in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
+          callout: "Two passes of local edge messages recover exact marginals on any tree.",
+          presetPatch: { view: "bp", couplingJ: 0.5, clampNode3: -1, showMaxProduct: false }
+        }
+      ],
       visibleControls: ["view", "couplingJ"],
       visibleLayers: ["tree", "beliefs-chart"],
       focusHandles: ["coupling-handle"],
       formalization: {
         label: "Sum-product message update",
-        formula: "m_{j \\to i}(s_i) = \\sum_{s_j} \\psi(s_i, s_j) \\phi(s_j) \\prod m",
+        formula: "m_{j \\to i}(s_i) = \\sum_{s_j} \\psi(s_i, s_j) \\phi(s_j) \\prod_{k \\in \\mathcal{N}(j)\\setminus i} m_{k \\to j}(s_j)",
         note: "Exact marginals on trees.",
         citations: ["bishop2006prml"]
       },
       goal: {
-        prompt: "Switch to BP view and set coupling J near 0.8.",
+        prompt: "Switch to Belief Prop view and set coupling J near 0.80.",
         check: (sim: LabM5Sim) => sim.view === "bp" && Math.abs(sim.couplingJ - 0.8) < 0.15
       }
     },
     {
       id: "step-4",
       title: "Evaluate Max-Product MAP and Clamping",
-      body: "Enable max-product mode and clamp node 3 to positive (+1). When seeking the most probable joint configuration rather than marginal probabilities, max-product message passing propagates maximum log-scores through the tree. Clamping evidence nodes constrains local potentials and forces global consensus.",
-      tryPrompt: "Enable max-product mode and clamp node 3 to plus.",
+      body: "Enable Max-Product mode and clamp Node 3 to Plus ($+1$). Instead of averaging over hidden assignments to produce marginal probabilities, max-product replaces sums with maximizations in log-potential space, identifying the single joint state assignment that maximizes total log-score under the hard evidence constraint at Node 3.",
+      tryPrompt: "Enable Max-Product mode and clamp Node 3 to Plus (+1).",
       takeaway: "Max-product message passing identifies the global MAP configuration by replacing summations with maximizations.",
-      whyExplanation: "When seeking the most probable joint configuration rather than marginal probabilities, max-product message passing propagates maximum log-scores through the tree. Clamping evidence nodes constrains local potentials and forces global consensus across connected factors.",
+      whyExplanation: "Clamping Node 3 to +1 acts as a hard delta potential that eliminates all configurations with s_3 = -1, while switching to Max-Product evaluates the highest-scoring assignment rather than marginal averages. On the tree canvas, node labels switch from probabilities to MAP states (+1 or -1) pulled toward alignment with the clamped evidence.",
+      presetPatch: { view: "bp", couplingJ: 0.8, clampNode3: -1, showMaxProduct: false },
       visibleControls: ["view", "couplingJ", "clampNode3", "showMaxProduct"],
       visibleLayers: ["tree", "map-states"],
       focusHandles: ["coupling-handle"],
       formalization: {
         label: "Max-product recurrence",
-        formula: "\\max_{s_j} [ \\ln \\psi + \\ln \\phi + \\sum m ]",
+        formula: "m_{j \\to i}^{\\max}(s_i) = \\max_{s_j} \\left[ \\ln \\psi(s_i, s_j) + \\ln \\phi(s_j) + \\sum_{k \\neq i} m_{k \\to j}^{\\max}(s_j) \\right]",
         note: "Global MAP configuration.",
         citations: ["bishop2006prml"]
       },
       goal: {
-        prompt: "Enable max-product mode and clamp node 3 to plus (+1).",
+        prompt: "Enable Max-Product mode and clamp Node 3 to Plus (+1).",
         check: (sim: LabM5Sim) => sim.view === "bp" && sim.showMaxProduct && sim.clampNode3 === 1
       }
     }
   ],
-
-
 
   masteryQuiz: [
     {
@@ -839,11 +1028,11 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     {
       id: "q2",
       title: "Explaining Away",
-      question: "What is 'explaining away' in a collider structure (A -> C <- B)?",
+      question: "What is explaining away in a collider structure ($X \\to Z \\leftarrow Y$)?",
       options: [
         "Dropping features that have zero variance",
         "Eliminating redundant nodes via message pruning",
-        "Observing a common effect C makes alternative unobserved causes (A and B) conditionally dependent",
+        "Observing a common effect Z makes alternative unobserved causes X and Y conditionally dependent",
         "Converting a directed graph into an undirected tree"
       ],
       correctIndex: 2,
@@ -856,7 +1045,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       question: "Why is exact belief propagation efficient on tree-structured graphs?",
       options: [
         "Because cycles allow infinite message recirculation",
-        "Because trees lack loops, preventing loopy propagation artifacts and enabling exact parallel updates",
+        "Because trees lack loops, preventing loopy propagation artifacts and enabling exact two-pass updates",
         "Because unary potentials become zero",
         "Because partition functions are always equal to 1"
       ],
@@ -869,13 +1058,13 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       title: "Sum-Product vs Max-Product",
       question: "What is the primary difference between sum-product and max-product message passing?",
       options: [
-        "Sum-product computes marginal probabilities, whereas max-product computes the global MAP configuration",
         "Sum-product only works on continuous Gaussian variables",
         "Max-product requires brute force search over all exponential states",
-        "There is no mathematical difference"
+        "There is no mathematical difference",
+        "Sum-product computes marginal probabilities, whereas max-product computes the global MAP configuration"
       ],
-      correctIndex: 0,
-      hint: "Sums versus maximum operations.",
+      correctIndex: 3,
+      hint: "Compare summing out hidden states versus maximizing over them.",
       explanation: "Sum-product evaluates marginals by summing out variables, while max-product maximizes to find MAP."
     },
     {
@@ -883,7 +1072,7 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       title: "Clamping Evidence",
       question: "How does clamping an evidence node affect belief propagation?",
       options: [
-        "It sets its potential to a delta function (hard constraint), constraining incoming messages",
+        "It fixes the node's state via a delta potential, filtering incoming and outgoing messages",
         "It deletes all incoming edges from the graph",
         "It resets the partition function Z to zero",
         "It converts the factor graph into a directed neural network"
@@ -899,19 +1088,20 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       id: "dive-1",
       title: "Bishop PRML Chapter 8: Graphical Models",
       category: "theory",
-      markdown: "Bishop's Chapter 8 establishes the equivalence between probabilistic factorization and conditional independence graphs. The factor graph formulation unifies directed and undirected models under a common message-passing framework."
+      markdown: "Bishop's Chapter 8 establishes the equivalence between probabilistic factorization and conditional independence graphs. The factor graph formulation unifies directed and undirected models under a common message-passing framework, connecting information flow to KL divergence in [Lab M.1](#lab=bayes-decision-kl-divergence) and causal interventions in [Lab G.5](#lab=causal-scm-interventions-citris).",
+      citations: ["bishop2006prml"]
     },
     {
       id: "dive-2",
       title: "Loopy Belief Propagation and Junction Trees",
       category: "theory",
-      markdown: "When graphs contain loops, direct sum-product passing is no longer exact but often yields excellent empirical approximations (loopy BP). For guaranteed exactness on arbitrary graphs, the junction tree algorithm clusters nodes into cliques."
+      markdown: "When graphs contain loops, direct sum-product passing is no longer exact but often yields accurate empirical approximations (loopy belief propagation). For guaranteed exactness on arbitrary graphs, the junction tree algorithm clusters cycles into cliques before running tree message passing."
     },
     {
       id: "dive-3",
       title: "Factor Graphs in Robotics SLAM",
       category: "systems",
-      markdown: "Robotics mapping and state estimation frame trajectory optimization as nonlinear least squares over factor graphs. Sparse Cholesky factorization solves large pose graphs in milliseconds."
+      markdown: "Robotics mapping and state estimation frame trajectory optimization as nonlinear least squares over factor graphs, extending the sequential filtering and smoothing recursions of [Lab R.1](#lab=hmm-forward-backward-kalman-rts) to full pose-graph SLAM solved via sparse Cholesky factorization."
     }
   ],
 

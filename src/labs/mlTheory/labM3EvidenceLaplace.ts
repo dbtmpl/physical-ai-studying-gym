@@ -4,26 +4,25 @@ import {
   clamp,
   computeResponsiveTwoPanels,
   drawDragHandle,
-  drawPanelFrame
+  drawPanelFrame,
+  drawPillRow,
+  isHandleFocused
 } from "../../components/canvasPrimitives";
 import type {
+  DragHandle,
   LabDefinition,
   LabInspectorProps,
   LabParams,
   LabRenderState,
   PointerCtx,
-  SafeRect,
-  DragHandle
+  SafeRect
 } from "../../types/lab";
 import {
-  computeBiasVariance,
   computeBayesianLinearRegression,
+  computeBiasVariance,
   computeLaplaceLogistic,
-  type EvidenceLaplaceParams,
-  type BiasVarianceResult,
-  type BayesianLinearRegressionResult,
-  type LaplaceLogisticResult,
-  type Vec2
+  createSeededRng,
+  seededNormal
 } from "../../sim/mlTheoryCore";
 
 export interface LabM3Sim {
@@ -34,6 +33,185 @@ export interface LabM3Sim {
   beta: number;
   showModerated: boolean;
   animTime: number;
+  _lastParams: {
+    view: string;
+    capacityM: number;
+    noiseStd: number;
+    alpha: number;
+    beta: number;
+    showModerated: boolean;
+  };
+}
+
+function readView(raw: unknown): "bv" | "evidence" | "laplace" {
+  return raw === "evidence" || raw === "laplace" ? raw : "bv";
+}
+
+function syncSimFromParams(sim: LabM3Sim, params: LabParams): void {
+  const nextView = readView(params.view ?? sim._lastParams.view);
+  if (nextView !== sim._lastParams.view) {
+    sim.view = nextView;
+    sim._lastParams.view = nextView;
+  }
+  const nextM = clamp(Math.round(Number(params.capacityM ?? sim._lastParams.capacityM)), 1, 12);
+  if (nextM !== sim._lastParams.capacityM) {
+    sim.capacityM = nextM;
+    sim._lastParams.capacityM = nextM;
+  }
+  const nextNoise = clamp(Number(params.noiseStd ?? sim._lastParams.noiseStd), 0.05, 0.5);
+  if (Math.abs(nextNoise - sim._lastParams.noiseStd) > 1e-9) {
+    sim.noiseStd = nextNoise;
+    sim._lastParams.noiseStd = nextNoise;
+  }
+  const nextAlpha = clamp(Number(params.alpha ?? sim._lastParams.alpha), 0.01, 4.0);
+  if (Math.abs(nextAlpha - sim._lastParams.alpha) > 1e-9) {
+    sim.alpha = nextAlpha;
+    sim._lastParams.alpha = nextAlpha;
+  }
+  const nextBeta = clamp(Number(params.beta ?? sim._lastParams.beta), 4.0, 50.0);
+  if (Math.abs(nextBeta - sim._lastParams.beta) > 1e-9) {
+    sim.beta = nextBeta;
+    sim._lastParams.beta = nextBeta;
+  }
+  const nextMod = Boolean(params.showModerated ?? sim._lastParams.showModerated);
+  if (nextMod !== sim._lastParams.showModerated) {
+    sim.showModerated = nextMod;
+    sim._lastParams.showModerated = nextMod;
+  }
+}
+
+function getDeterministicBvDataset(noiseStd: number): { xTrain: number[]; tTrain: number[] } {
+  const rng = createSeededRng(42);
+  const nPts = 16;
+  const xTrain = Array.from({ length: nPts }, (_, i) => (i + 0.5) / nPts + (rng() - 0.5) * 0.03);
+  const tTrain = xTrain.map((x) => Math.sin(2 * Math.PI * x) + seededNormal(rng) * noiseStd);
+  return { xTrain, tTrain };
+}
+
+interface M3PanelGeom {
+  leftPanel: SafeRect;
+  rightPanel: SafeRect;
+  bvTrack: { x: number; y: number; w: number };
+  evPlot: { x: number; y: number; w: number; h: number };
+  lapTrack: { x: number; y: number; w: number };
+}
+
+function approxInnerSafe(box: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  let pad = 12;
+  let headerH = 34;
+  if (isCompactH) {
+    const isUltra = box.h < 120;
+    pad = isUltra ? 6 : 8;
+    headerH = isUltra ? 19 : 22;
+  } else if (isNarrowW) {
+    pad = 10;
+    headerH = 30;
+  }
+  const innerX = box.x + pad;
+  const innerY = box.y + headerH;
+  const innerW = Math.max(20, box.w - pad * 2);
+  const innerH = Math.max(20, box.h - headerH - pad);
+  return {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: box.w,
+    fullH: box.h
+  };
+}
+
+function computeM3Geom(safe: SafeRect, leftOverride?: SafeRect, rightOverride?: SafeRect): M3PanelGeom {
+  const split = computeResponsiveTwoPanels(safe, true, true, {
+    pad: 8,
+    gap: 10,
+    leftFrac: 0.52,
+    topFrac: 0.52,
+    minSideBySideW: 460
+  });
+  const leftPanel = leftOverride ?? approxInnerSafe(split.left);
+  const rightPanel = rightOverride ?? approxInnerSafe(split.right);
+
+  const bvPadX = clamp(leftPanel.w * 0.08, 14, 28);
+  const bvTrack = {
+    x: leftPanel.x + bvPadX,
+    y: leftPanel.y + leftPanel.h - 14,
+    w: Math.max(40, leftPanel.w - bvPadX * 2)
+  };
+
+  const evPadX = clamp(rightPanel.w * 0.09, 14, 28);
+  const evPadTop = clamp(rightPanel.h * 0.12, 14, 24);
+  const evPadBot = clamp(rightPanel.h * 0.16, 20, 28);
+  const evPlot = {
+    x: rightPanel.x + evPadX,
+    y: rightPanel.y + evPadTop,
+    w: Math.max(40, rightPanel.w - evPadX * 1.5),
+    h: Math.max(30, rightPanel.h - evPadTop - evPadBot)
+  };
+
+  const lapPadX = clamp(rightPanel.w * 0.1, 14, 28);
+  const lapTrack = {
+    x: rightPanel.x + lapPadX,
+    y: rightPanel.y + rightPanel.h - 14,
+    w: Math.max(40, rightPanel.w - lapPadX * 2)
+  };
+
+  return { leftPanel, rightPanel, bvTrack, evPlot, lapTrack };
+}
+
+function drawCompactLegend(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  maxW: number,
+  items: { label: string; color: string; kind: "line" | "dashed" | "dot" | "band" }[]
+): void {
+  ctx.save();
+  ctx.font = "600 9.5px Inter, ui-sans-serif, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  let cursorX = x;
+  const centerY = y + 8;
+
+  for (const item of items) {
+    const labelW = ctx.measureText(item.label).width;
+    const itemW = 16 + labelW + 10;
+    if (cursorX + itemW - 8 > x + maxW) break;
+
+    if (item.kind === "dot") {
+      ctx.fillStyle = item.color;
+      ctx.beginPath();
+      ctx.arc(cursorX + 6, centerY, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else if (item.kind === "band") {
+      ctx.fillStyle = "rgba(42, 120, 214, 0.22)";
+      ctx.fillRect(cursorX, centerY - 4, 12, 8);
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cursorX, centerY - 4, 12, 8);
+    } else {
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = item.kind === "line" ? 2.2 : 1.6;
+      if (item.kind === "dashed") ctx.setLineDash([3, 2]);
+      ctx.beginPath();
+      ctx.moveTo(cursorX, centerY);
+      ctx.lineTo(cursorX + 12, centerY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = PALETTE.sub;
+    ctx.fillText(item.label, cursorX + 15, centerY);
+    cursorX += itemW;
+  }
+  ctx.restore();
 }
 
 export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
@@ -45,7 +223,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
   subtitle: "Decomposing generalisation error into bias and variance, computing MacKay Occam factors for Bayesian model selection, and approximating non-Gaussian posteriors.",
   tags: ["ML Theory", "Foundational"],
   previewKind: "laplace-evidence",
-  controlsSummary: "Explore ensemble bias-variance decomposition, Bayesian linear regression evidence peaks for M*, and Laplace probit moderation on logistic classification.",
+  controlsSummary: "Explore ensemble bias-variance decomposition, Bayesian linear regression evidence peaks, and Laplace probit moderation on logistic classification.",
   landmarkPapers: ["bishop2006prml", "mackay1992evidence"],
 
   defaultParams: {
@@ -57,23 +235,27 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     showModerated: true
   },
 
-  initSim: (params: LabParams): LabM3Sim => ({
-    view: (params.view as any) || "bv",
-    capacityM: Number(params.capacityM ?? 4),
-    noiseStd: Number(params.noiseStd ?? 0.2),
-    alpha: Number(params.alpha ?? 0.1),
-    beta: Number(params.beta ?? 25.0),
-    showModerated: Boolean(params.showModerated ?? true),
-    animTime: 0
-  }),
+  initSim: (params: LabParams): LabM3Sim => {
+    const view = readView(params.view ?? "bv");
+    const capacityM = clamp(Math.round(Number(params.capacityM ?? 4)), 1, 12);
+    const noiseStd = clamp(Number(params.noiseStd ?? 0.2), 0.05, 0.5);
+    const alpha = clamp(Number(params.alpha ?? 0.1), 0.01, 4.0);
+    const beta = clamp(Number(params.beta ?? 25.0), 4.0, 50.0);
+    const showModerated = Boolean(params.showModerated ?? true);
+    return {
+      view,
+      capacityM,
+      noiseStd,
+      alpha,
+      beta,
+      showModerated,
+      animTime: 0,
+      _lastParams: { view, capacityM, noiseStd, alpha, beta, showModerated }
+    };
+  },
 
   stepSim: (sim: LabM3Sim, dt: number, params: LabParams) => {
-    sim.view = (params.view as any) || sim.view;
-    sim.capacityM = Number(params.capacityM ?? sim.capacityM);
-    sim.noiseStd = Number(params.noiseStd ?? sim.noiseStd);
-    sim.alpha = Number(params.alpha ?? sim.alpha);
-    sim.beta = Number(params.beta ?? sim.beta);
-    sim.showModerated = Boolean(params.showModerated ?? sim.showModerated);
+    syncSimFromParams(sim, params);
     sim.animTime += dt;
   },
 
@@ -99,13 +281,13 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       id: "evidence-occam",
       label: "MacKay Evidence Peak M*",
-      description: "Bayesian model evidence balancing data fit against Occam complexity penalty at optimal M.",
+      description: "Bayesian model evidence balancing data fit against Occam complexity penalty at optimal capacity.",
       params: { view: "evidence", capacityM: 3, alpha: 0.1, beta: 25.0 }
     },
     {
       id: "laplace-probit",
       label: "Laplace Probit Moderation",
-      description: "Bishop Eq. 4.153 probit moderation smoothing logistic plugin confidence far from data.",
+      description: "Integrating over weight uncertainty softens overconfident logistic predictions far from data.",
       params: { view: "laplace", alpha: 0.5, showModerated: true }
     }
   ],
@@ -133,7 +315,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       kind: "slider",
       key: "noiseStd",
-      label: "Noise Std sigma_n",
+      label: "Noise Std",
       min: 0.05,
       max: 0.5,
       step: 0.02,
@@ -151,7 +333,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       kind: "slider",
       key: "alpha",
-      label: "Prior Precision alpha",
+      label: "Prior Precision",
       min: 0.01,
       max: 2.0,
       step: 0.02,
@@ -160,7 +342,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       kind: "slider",
       key: "beta",
-      label: "Noise Precision beta",
+      label: "Noise Precision",
       min: 4.0,
       max: 50.0,
       step: 2.0,
@@ -169,7 +351,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       kind: "slider",
       key: "alpha",
-      label: "Prior Precision alpha",
+      label: "Prior Precision",
       min: 0.05,
       max: 4.0,
       step: 0.05,
@@ -178,7 +360,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       kind: "toggle",
       key: "showModerated",
-      label: "Probit Moderation pLap",
+      label: "Probit Moderation",
       onLabel: "Moderated",
       offLabel: "Unmoderated",
       visibleWhen: (p: LabParams) => p.view === "laplace"
@@ -190,40 +372,40 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       id: "intro-1",
       kicker: "Curve Fitting Dilemma",
       title: "1. The Curve Fitting Puzzle",
-      body: "When fitting noisy observational data with polynomial models, choosing model complexity is critical. Too simple leads to high bias and systematic underfitting; too complex leads to wild oscillations and extreme variance. Understanding this tradeoff is fundamental to all machine learning architecture design.",
-      callout: "Right now on screen, you see noisy sinusoidal training observations alongside the ensemble mean prediction curve.",
+      body: "Imagine calibrating a robotic arm sensor from sixteen noisy bench measurements of a smooth periodic signal. Too simple a curve misses the oscillation entirely, while an overly flexible polynomial chases every measurement jitter. On the left panel right now, you see the sixteen noisy sinusoidal observations (orange dots), six individual dataset fits, the true sine wave, and their amber ensemble mean; on the right panel, a four-bar chart breaks total test error into squared bias, variance, and the irreducible noise floor.",
+      callout: "Right now on screen, the left panel shows noisy sinusoidal observations alongside individual fits and the ensemble mean, while the right panel decomposes total error.",
       presetPatch: { view: "bv", capacityM: 2, noiseStd: 0.25 }
     },
     {
       id: "intro-2",
       kicker: "Error Decomposition",
       title: "2. Bias, Variance & Noise",
-      body: "Expected squared generalisation error decomposes exactly into three distinct terms: Bias squared, Variance, and irreducible Noise floor.",
-      callout: "Observe the stacked bar chart on the right showing the exact contributions of bias squared and variance.",
+      body: "Expected squared generalisation error decomposes exactly into three distinct terms: squared bias ($\\mathrm{Bias}^2$), predictive variance, and the irreducible noise floor $\\sigma_n^2$. Raising polynomial capacity $M$ shrinks bias while amplifying sensitivity to finite training draws.",
+      callout: "Observe the error bar chart on the right showing the exact contributions of squared bias, variance, and noise.",
       presetPatch: { view: "bv", capacityM: 3, noiseStd: 0.2 }
     },
     {
       id: "intro-3",
       kicker: "Bayesian Evidence",
       title: "3. Bayesian Model Evidence & Occam's Razor",
-      body: "Rather than relying on cross-validation, Bayesian evidence evaluates the marginal likelihood of data given a model. The Occam factor automatically penalizes overly complex models without requiring held-out validation sets.",
-      callout: "Switching to the evidence view reveals how marginal likelihood peaks at an optimal capacity M*.",
+      body: "Rather than relying on held-out cross-validation splits, Bayesian model selection evaluates the marginal likelihood of the training data given prior precision $\\alpha$ and noise precision $\\beta$. Its Occam factor automatically penalizes overly complex models whose extra parameters spread probability mass too thinly.",
+      callout: "Switching to the evidence view reveals how marginal likelihood peaks at an optimal capacity $M^*$.",
       presetPatch: { view: "evidence", capacityM: 3, alpha: 0.1, beta: 25.0 }
     },
     {
       id: "intro-4",
       kicker: "Laplace Approximation",
       title: "4. Laplace Approximation for Non-Gaussian Posteriors",
-      body: "When posteriors are analytically intractable, such as in logistic regression, the Laplace approximation fits a Gaussian around the maximum a posteriori estimate using the Hessian matrix of second derivatives.",
-      callout: "The Laplace view displays 2D probability contours and weight posterior covariance ellipses.",
+      body: "When likelihoods are non-Gaussian, as in logistic classification, exact posterior integration becomes intractable. The Laplace approximation centers a Gaussian at the mode $w_{\\mathrm{MAP}}$ using the negative log-posterior Hessian to build the posterior covariance matrix $S_N$.",
+      callout: "The Laplace view displays 2D classification probability contours alongside the weight posterior covariance ellipse $S_N$.",
       presetPatch: { view: "laplace", alpha: 0.5, showModerated: true }
     },
     {
       id: "intro-5",
       kicker: "Probit Moderation",
       title: "5. Probit Moderation & Predictive Certainty",
-      body: "In logistic classification, plugging in the MAP weight vector overconfidently pushes decision probabilities to zero or one far from data. Bishop Eq. 4.153 derives the probit moderation factor which pulls predictive probabilities back toward 0.5 under high epistemic uncertainty.",
-      callout: "Toggle between unmoderated plugin and probit-moderated prediction probability contours.",
+      body: "Plugging a single mode estimate $w_{\\mathrm{MAP}}$ into a logistic sigmoid produces extreme confidence near $0$ or $1$ even far away from any training data. Averaging predictions over the Gaussian weight uncertainty via probit moderation scales down the activation by $\\kappa(s^2)$ so probabilities pull smoothly back toward $0.5$ in data-sparse regions.",
+      callout: "Toggle between unmoderated plugin contours and probit-moderated uncertainty contours.",
       presetPatch: { view: "laplace", alpha: 2.0, showModerated: true }
     }
   ],
@@ -232,20 +414,20 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       id: "step-1",
       title: "Decomposing Bias and Variance",
-      body: "Adjust polynomial capacity M from 1 to 12. Notice how M=1 yields high bias squared while M=10 produces near-zero bias but massive variance across datasets. The optimal MSE occurs at intermediate capacity M=3.",
-      tryPrompt: "Increase polynomial capacity M from 1 to 10 and observe how variance surges while bias squared drops.",
-      whyExplanation: "Flexible models can fit arbitrary noise patterns, trading systematic underfitting errors for high sample sensitivity.",
-      takeaway: "Total generalisation error is minimised where the sum of squared bias and variance reaches its inflection point.",
+      body: "Adjust polynomial capacity $M$ from $1$ to $12$ using the slider or by dragging the capacity handle on the left plot. Notice how $M=1$ leaves high squared bias because a line cannot bend with the sine wave, whereas $M=10$ eliminates bias but causes sample fits to swing wildly across datasets. Balanced capacity $M=3$ minimizes total MSE.",
+      tryPrompt: "Set polynomial capacity $M$ to $3$ (at noise std $0.2$) to see variance and squared bias balance cleanly.",
+      whyExplanation: "You balanced model flexibility against sample sensitivity by finding capacity $M=3$. On the canvas, the individual fits cluster closely around the true sine wave instead of oscillating wildly, collapsing the variance bar while keeping squared bias small so total MSE hits its minimum.",
+      takeaway: "Total generalisation error is minimised where the sum of squared bias and predictive variance reaches its valley.",
       visibleControls: ["view", "capacityM", "noiseStd"],
       visibleLayers: ["bv-curves", "bv-bars"],
-      focusHandles: ["handle-bv"],
+      focusHandles: ["handle-main"],
       goal: {
-        prompt: "Set capacity M to 3 and noise std to 0.2 to achieve balanced bias and variance.",
+        prompt: "Set capacity $M$ to $3$ in the Bias-Var view to balance squared bias and variance.",
         check: (sim: LabM3Sim) => sim.capacityM === 3 && sim.view === "bv"
       },
       formalization: {
         label: "Bias-Variance Decomposition",
-        formula: "E[(y - \\hat{y})^2] = (E[\\hat{y}] - y)^2 + E[(\\hat{y} - E[\\hat{y}])^2] + \\sigma^2",
+        formula: "E[(y - \\hat{y})^2] = (E[\\hat{y}] - y)^2 + E[(\\hat{y} - E[\\hat{y}])^2] + \\sigma_n^2",
         citations: ["bishop2006prml"]
       }
     },
@@ -257,64 +439,64 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
           id: "bridge-2",
           kicker: "Bridge to Bayesian Selection",
           title: "From Empirical Risk to Model Evidence",
-          body: "While cross-validation evaluates test error empirically, Bayesian evidence computes the marginal probability of the training dataset integrated over all parameter values.",
+          body: "While cross-validation estimates test error empirically from held-out splits, Bayesian evidence computes the marginal probability of the training dataset integrated over all parameter values.",
           callout: "Review [Lab M.2](#lab=gaussian-precision-exponential-family) for precision hyperparameter updates."
         }
       ],
-      body: "Switch to the evidence view. Notice how evidence curve rises with capacity M until hitting an optimal peak M*, after which complexity penalties outweigh data fit gains. The effective parameter count gamma reflects degrees of freedom actually constrained by data.",
-      tryPrompt: "Switch to evidence view and observe how evidence peaks at M* while gamma tracks effective parameter constraints.",
-      whyExplanation: "Bayesian integration automatically penalizes redundant parameters that do not improve marginal likelihood.",
-      takeaway: "Model evidence implements automatic Occam's razor penalising unwarranted parameter dimensionality.",
+      body: "Switch to the evidence view. Notice how the log-evidence curve rises with basis count $M$ until hitting an optimal peak $M^*$, after which Occam complexity penalties outweigh data fit gains. The effective parameter count $\\gamma$ tracks how many degrees of freedom are genuinely constrained by the observations.",
+      tryPrompt: "Switch to the Evidence view and inspect the marginal likelihood peak at $M^*$ alongside the effective count $\\gamma$.",
+      whyExplanation: "You entered the Bayesian model selection view, which integrates out weights rather than fitting a single point estimate. On the right panel, the green evidence curve peaks at $M^*$ and declines for larger $M$ because extra unconstrained parameters incur a volume penalty.",
+      takeaway: "Model evidence implements an automatic Occam's razor that penalises unwarranted parameter dimensionality without a validation split.",
       visibleControls: ["view", "capacityM", "alpha", "beta"],
       visibleLayers: ["evidence-curve", "fit-band"],
-      focusHandles: ["handle-evidence"],
+      focusHandles: ["handle-main"],
       goal: {
-        prompt: "Switch to the evidence view and observe the marginal likelihood peak at M*.",
+        prompt: "Switch to the Evidence view and observe the marginal likelihood peak at $M^*$.",
         check: (sim: LabM3Sim) => sim.view === "evidence"
       },
       formalization: {
         label: "MacKay Evidence Approximation",
-        formula: "p(t | \\alpha, \\beta, M) \\approx p(t | w_{MAP}) \\cdot \\frac{(2\\pi)^{M/2} |H|^{-1/2}}{(2\\pi)^{N/2} \\alpha^{-M/2}}",
+        formula: "p(t | \\alpha, \\beta, M) \\approx p(t | w_{\\mathrm{MAP}}) \\cdot \\frac{(2\\pi)^{M/2} |H|^{-1/2}}{(2\\pi)^{N/2} \\alpha^{-M/2}}",
         citations: ["mackay1992evidence", "bishop2006prml"]
       }
     },
     {
       id: "step-3",
-      title: "Hyperparameter Tuning with alpha and beta",
+      title: "Hyperparameter Tuning with Precision",
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Bridge to Hyperparameters",
           title: "Optimizing Precision Hyperparameters",
-          body: "Maximising evidence with respect to prior precision alpha and noise precision beta yields self-consistent re-estimation equations without manual validation sweeps.",
+          body: "Maximising evidence with respect to prior precision $\\alpha$ and noise precision $\\beta$ yields self-consistent re-estimation equations without manual grid sweeps.",
           callout: "Compare with [Lab 0.6](#lab=spectral-bias-fourier-features) for spectral frequency regularization."
         }
       ],
-      body: "Adjust alpha and beta in the evidence view. Notice how shifting noise precision beta rescales predictive uncertainty bands and alters the marginal likelihood peak location.",
-      tryPrompt: "Adjust prior precision alpha and noise precision beta to see how evidence curves shift.",
-      whyExplanation: "Hyperparameter optimization via evidence maximization balances prior regularization strength against observational noise.",
-      takeaway: "Evidence maximization provides rigorous objective functions for tuning continuous hyperparameters.",
+      body: "Adjust prior precision $\\alpha$ and noise precision $\\beta$ in the evidence view. Notice how raising noise precision $\\beta$ indicates cleaner measurements, tightening the $\\pm 2\\sigma$ predictive uncertainty band on the left and shifting both the evidence curve peak and $\\gamma$ on the right.",
+      tryPrompt: "Increase noise precision $\\beta$ to $30$ or higher in the Evidence view.",
+      whyExplanation: "You raised noise precision $\\beta$, telling the Bayesian model that observations carry lower measurement variance. As a result, the blue predictive uncertainty tube on the left narrows around the training points and the marginal likelihood curve shifts upward.",
+      takeaway: "Evidence maximization provides principled objective functions for tuning continuous regularization and noise hyperparameters.",
       visibleControls: ["view", "alpha", "beta"],
       visibleLayers: ["evidence-curve"],
-      focusHandles: ["handle-beta"],
+      focusHandles: ["handle-main"],
       goal: {
-        prompt: "Adjust noise precision beta above 30 in the evidence view.",
+        prompt: "Adjust noise precision $\\beta$ to $30$ or above in the Evidence view.",
         check: (sim: LabM3Sim) => sim.view === "evidence" && sim.beta >= 30.0
       },
       microCheck: {
-        question: "What does increasing prior precision alpha do to model weights?",
+        question: "What does increasing prior precision $\\alpha$ do to model weights?",
         options: [
           "It forces weights closer to zero, penalizing large magnitudes.",
-          "It increases noise variance sigma_n.",
-          "It expands posterior covariance S_N.",
-          "It maximizes marginal likelihood without penalty."
+          "It increases observational noise standard deviation $\\sigma_n$.",
+          "It expands posterior covariance $S_N$ indefinitely.",
+          "It maximizes marginal likelihood without any complexity penalty."
         ],
         correctIndex: 0,
-        hint: "Higher alpha corresponds to a tighter zero-mean Gaussian prior on weights.",
-        explanation: "Prior precision alpha penalizes large weight magnitudes, acting as a probabilistic weight decay regularizer."
+        hint: "Higher $\\alpha$ corresponds to a tighter zero-mean Gaussian prior on weights.",
+        explanation: "Prior precision $\\alpha$ narrows the zero-mean Gaussian prior, pulling weight magnitudes toward zero like probabilistic weight decay."
       },
       formalization: {
-        label: "Effective Parameter Count gamma",
+        label: "Effective Parameter Count",
         formula: "\\gamma = \\sum_{i=1}^{M} \\frac{\\lambda_i}{\\alpha + \\lambda_i}",
         citations: ["mackay1992evidence", "bishop2006prml"]
       }
@@ -327,23 +509,23 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
           id: "bridge-4",
           kicker: "Bridge to Laplace Approximations",
           title: "Intractable Posteriors and Hessian Curvature",
-          body: "Non-Gaussian likelihoods like logistic regression prevent analytical integration. The Laplace approximation builds a Gaussian centered at the MAP weight vector using the Hessian matrix.",
-          callout: "Examine posterior covariance ellipse S_N and probit moderation."
+          body: "Non-Gaussian likelihoods like logistic regression prevent analytical integration. The Laplace approximation fits a Gaussian centered at $w_{\\mathrm{MAP}}$ using the Hessian curvature matrix.",
+          callout: "Examine the posterior covariance ellipse $S_N$ alongside probit moderation."
         }
       ],
-      body: "Switch to the Laplace view. Toggle between unmoderated and probit-moderated prediction contours. Notice how probit moderation expands uncertainty far from training data, preventing overconfident classifier predictions.",
-      tryPrompt: "Switch to Laplace view, toggle probit moderation, and observe the uncertainty gap readout.",
-      whyExplanation: "Integrating over weight uncertainty dampens logistic sigmoids in regions devoid of training observations.",
-      takeaway: "Laplace approximation with probit moderation yields robust uncertainty estimates in non-Gaussian models.",
+      body: "Switch to the Laplace view and toggle between unmoderated plugin predictions and probit-moderated contours, or drag the prior precision handle on the right. Probit moderation convolves the sigmoid with the Gaussian weight posterior so uncertainty expands cleanly far from training data.",
+      tryPrompt: "Switch to the Laplace view with Probit Moderation enabled and compare the uncertainty gap.",
+      whyExplanation: "You activated Laplace probit moderation over the Gaussian weight posterior $S_N$. On the left grid, regions far from the two training clusters fade from saturated blue or orange back toward neutral 0.5 uncertainty instead of making overconfident extrapolations.",
+      takeaway: "Laplace approximation paired with probit moderation yields calibrated uncertainty estimates in non-Gaussian classifiers.",
       visibleControls: ["view", "alpha", "showModerated"],
       visibleLayers: ["laplace-grid", "weight-ellipse"],
-      focusHandles: ["handle-laplace"],
+      focusHandles: ["handle-main"],
       goal: {
-        prompt: "Enable probit moderation in the Laplace view.",
+        prompt: "Switch to the Laplace view with Probit Moderation enabled.",
         check: (sim: LabM3Sim) => sim.view === "laplace" && sim.showModerated
       },
       formalization: {
-        label: "Bishop Probit Moderation",
+        label: "Laplace Probit Moderation",
         formula: "\\sigma(\\kappa(s^2) \\mu_a), \\quad \\kappa(s^2) = \\left(1 + \\frac{\\pi s^2}{8}\\right)^{-1/2}",
         citations: ["bishop2006prml"]
       }
@@ -354,12 +536,12 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       id: "q1",
       title: "Bias-Variance Decomposition",
-      question: "In the expected squared error decomposition, what happens to variance as model capacity M increases?",
+      question: "In the expected squared error decomposition, what happens to predictive variance as polynomial capacity $M$ increases?",
       options: [
         "Variance decreases monotonically to zero.",
         "Variance remains constant regardless of capacity.",
         "Variance increases as flexible models become highly sensitive to training data noise.",
-        "Variance peaks at M=1 and drops to zero for high M."
+        "Variance peaks at $M=1$ and drops to zero for high $M$."
       ],
       correctIndex: 2,
       hint: "Think about how high-degree polynomials fluctuate wildly when fit to different noisy datasets.",
@@ -368,58 +550,58 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       id: "q2",
       title: "MacKay Evidence Peak",
-      question: "Why does the Bayesian model evidence curve exhibit a distinct peak at an intermediate capacity M*?",
+      question: "Why does the Bayesian model evidence curve exhibit a distinct peak at an intermediate capacity $M^*$?",
       options: [
-        "Because evidence balances data fit against the Occam factor penalty for unwarranted parameter dimensionality.",
         "Because training error always increases with capacity.",
-        "Because noise precision beta drops to zero at M*.",
+        "Because evidence balances data fit against the Occam factor penalty for unwarranted parameter dimensionality.",
+        "Because noise precision $\\beta$ drops to zero at $M^*$.",
         "Because cross-validation accuracy is constrained by dataset size."
       ],
-      correctIndex: 0,
-      hint: "Consider Occam's razor: simpler models are more probable a priori, but complex models fit data better.",
+      correctIndex: 1,
+      hint: "Consider Occam's razor: simpler models concentrate prior mass tightly, while overly complex models waste volume.",
       explanation: "MacKay evidence incorporates an Occam factor penalizing parameter volume; capacity too low underfits data, while capacity too high incurs severe complexity volume penalties."
     },
     {
       id: "q3",
-      title: "Effective Parameter Count gamma",
-      question: "What does the effective parameter count gamma measure in Bayesian linear regression?",
+      title: "Effective Parameter Count",
+      question: "What does the effective parameter count $\\gamma$ measure in Bayesian linear regression?",
       options: [
-        "The total number of basis functions M specified in code.",
-        "The signal-to-noise ratio sigma_n over alpha.",
+        "The total number of basis functions $M$ specified in code.",
+        "The signal-to-noise ratio $\\sigma_n$ over $\\alpha$.",
         "The log determinant of the Hessian matrix.",
-        "The number of parameters actually constrained by the data rather than prior bounds."
+        "The number of parameters well determined by the data rather than bounded solely by the prior."
       ],
       correctIndex: 3,
-      hint: "Examine the eigenvalue ratio lambda_i / (alpha + lambda_i).",
-      explanation: "Each eigenvalue contribution lambda_i / (alpha + lambda_i) measures how strongly that parameter is determined by data relative to the prior."
+      hint: "Examine the eigenvalue ratio $\\lambda_i / (\\alpha + \\lambda_i)$.",
+      explanation: "Each eigenvalue contribution $\\lambda_i / (\\alpha + \\lambda_i)$ measures how strongly that parameter direction is determined by data relative to the prior."
     },
     {
       id: "q4",
       title: "Laplace Approximation Hessian",
-      question: "In the Laplace approximation, what role does the Hessian matrix evaluated at the MAP weights play?",
+      question: "In the Laplace approximation, what role does the Hessian matrix evaluated at $w_{\\mathrm{MAP}}$ play?",
       options: [
-        "It defines the inverse covariance (precision) matrix of the Gaussian posterior over weights.",
-        "It determines the prior precision alpha.",
-        "It computes the exact marginal likelihood without quadrature.",
-        "It measures the irreducible noise variance sigma_n."
+        "It defines the inverse covariance (precision) matrix $S_N^{-1}$ of the Gaussian posterior over weights.",
+        "It sets the prior precision hyperparameter $\\alpha$.",
+        "It computes the exact marginal likelihood without Gaussian approximation.",
+        "It measures the irreducible observation noise standard deviation $\\sigma_n$."
       ],
       correctIndex: 0,
-      hint: "Remember second-order Taylor expansion of log posterior around the mode.",
-      explanation: "The negative Hessian of the log posterior evaluated at w_MAP serves as the precision matrix S_N^{-1} for the Laplace Gaussian posterior."
+      hint: "Recall the second-order Taylor expansion of the log posterior around its mode.",
+      explanation: "The negative Hessian of the log posterior evaluated at $w_{\\mathrm{MAP}}$ serves as the precision matrix $S_N^{-1}$ for the Laplace Gaussian posterior."
     },
     {
       id: "q5",
       title: "Probit Moderation in Logistic Regression",
-      question: "Why does Bishop Eq. 4.153 probit moderation pull logistic classification probabilities toward 0.5 far from data?",
+      question: "Why does probit moderation under the Laplace approximation pull logistic classification probabilities toward $0.5$ far from data?",
       options: [
-        "To enforce weight decay regularization.",
-        "To correct for biased class priors pi_1.",
-        "To eliminate the irreducible noise floor.",
-        "To account for epistemic weight uncertainty by dampening the effective input activation."
+        "To enforce stronger weight decay regularization during optimization.",
+        "To correct for imbalanced class priors $\\pi_1$.",
+        "To eliminate the irreducible observation noise floor.",
+        "To account for epistemic weight uncertainty by dampening the effective activation via $\\kappa(s^2)$."
       ],
       correctIndex: 3,
-      hint: "Consider what happens to predictive certainty when weight variance s^2 is large.",
-      explanation: "Weight uncertainty s^2 scales down the input activation via kappa(s^2), softening overconfident predictions in regions where data is sparse."
+      hint: "Consider what happens to predictive certainty when projected weight variance $s^2$ grows large.",
+      explanation: "Weight uncertainty $s^2$ scales down the logit mean via $\\kappa(s^2)$, softening overconfident predictions in regions where training observations are sparse."
     }
   ],
 
@@ -428,34 +610,35 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       id: "dive-bv",
       title: "Exact Bias-Variance Proof for Squared Error",
       category: "theory",
-      markdown: "Starting from expected squared error over datasets D: E_D[(y(x;D) - t(x))^2], where t(x) = f(x) + epsilon with E[epsilon]=0 and Var[epsilon]=sigma^2. Adding and subtracting expected prediction E_D[y(x;D)] yields:\n\nE_D[(y - t)^2] = E_D[(y - E[y] + E[y] - f - epsilon)^2]\n= (E[y] - f)^2 + E_D[(y - E[y])^2] + E[epsilon^2]\n\nThis cleanly separates into Bias^2, Variance, and Irreducible Noise.",
-      formula: "E[(y - t)^2] = (E[y] - f)^2 + E[(y - E[y])^2] + \\sigma^2",
+      markdown: "Starting from expected squared error over datasets $D$, $\\mathbb{E}_D[(y(x;D) - t(x))^2]$ where $t(x) = f(x) + \\varepsilon$ with $\\mathbb{E}[\\varepsilon]=0$ and $\\mathrm{Var}[\\varepsilon]=\\sigma_n^2$, adding and subtracting the ensemble mean prediction $\\bar{y}(x) = \\mathbb{E}_D[y(x;D)]$ eliminates the cross-term and yields $\\mathrm{Bias}^2 + \\mathrm{Variance} + \\sigma_n^2$.",
+      formula: "E[(y - t)^2] = (E[y] - f)^2 + E[(y - E[y])^2] + \\sigma_n^2",
       citations: ["bishop2006prml"]
     },
     {
       id: "dive-mac",
-      title: "MacKay Occam Factor & Eigen-spectrum gamma",
+      title: "MacKay Occam Factor & Effective Parameters",
       category: "theory",
-      markdown: "MacKay's evidence framework approximates marginal likelihood by integrating over parameter space using a Gaussian Laplace approximation around w_MAP. The Occam factor [alpha / (2 pi)]^(M/2) |H|^-1/2 measures the ratio of posterior volume to prior volume accessible to parameters.",
-      formula: "p(t|M) \\approx p(t|w_{MAP}) p(w_{MAP}) (2\\pi)^{M/2} |H|^{-1/2}",
+      markdown: "MacKay's evidence framework approximates the marginal likelihood by integrating over parameter space with a Gaussian Laplace approximation around $w_{\\mathrm{MAP}}$. The Occam factor $[\\alpha / (2\\pi)]^{M/2} |H|^{-1/2}$ measures the ratio of posterior volume to prior volume accessible to the $M$ parameters, while $\\gamma$ counts directions governed by the data.",
+      formula: "p(t|M) \\approx p(t|w_{\\mathrm{MAP}}) p(w_{\\mathrm{MAP}}) (2\\pi)^{M/2} |H|^{-1/2}",
       citations: ["mackay1992evidence", "bishop2006prml"]
     },
     {
       id: "dive-probit",
-      title: "Probit Moderation Derivation kappa(s^2)",
+      title: "Probit Moderation Derivation",
       category: "theory",
-      markdown: "For logistic regression, the marginal predictive distribution requires integrating sigmoid(w^T phi) over posterior Gaussian N(w | w_MAP, S_N). Approximating the integral via probit convolution replaces sigmoid(mu_a) with sigmoid(kappa(s^2) mu_a) where s^2 = phi^T S_N phi.",
+      markdown: "For logistic regression, computing the marginal predictive distribution requires integrating $\\sigma(w^T \\phi)$ against the Gaussian weight posterior $\\mathcal{N}(w \\mid w_{\\mathrm{MAP}}, S_N)$. Approximating the logistic sigmoid by a scaled probit function turns this convolution into $\\sigma(\\kappa(s^2)\\mu_a)$ where $\\mu_a = w_{\\mathrm{MAP}}^T \\phi$ and $s^2 = \\phi^T S_N \\phi$.",
       formula: "\\int \\sigma(w^T \\phi) N(w | \\mu_w, S_N) dw \\approx \\sigma(\\kappa(s^2) \\mu_w^T \\phi)",
       citations: ["bishop2006prml"]
     }
   ],
 
   getHud: (sim: LabM3Sim, params: LabParams) => {
+    syncSimFromParams(sim, params);
     if (sim.view === "bv") {
       const bv = computeBiasVariance({ capacityM: sim.capacityM, noiseStd: sim.noiseStd });
       return [
         { label: "Capacity M", value: `${sim.capacityM}`, tone: "blue" },
-        { label: "Bias^2", value: bv.bias2.toFixed(3), tone: "orange" },
+        { label: "Bias²", value: bv.bias2.toFixed(3), tone: "orange" },
         { label: "Variance", value: bv.variance.toFixed(3), tone: "purple" },
         { label: "Total MSE", value: bv.totalMse.toFixed(3), tone: "green" }
       ];
@@ -479,64 +662,149 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
   },
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabM3Sim>): DragHandle[] => {
-    return [
-      { id: "handle-main", x: safe.cx, y: safe.cy, radius: 12, label: "M.3 Stage" }
-    ];
+    syncSimFromParams(state.sim, state.params);
+    const sim = state.sim;
+    const geom = computeM3Geom(safe);
+
+    if (sim.view === "bv") {
+      const t = (clamp(sim.capacityM, 1, 12) - 1) / 11;
+      return [
+        {
+          id: "handle-main",
+          x: geom.bvTrack.x + t * geom.bvTrack.w,
+          y: geom.bvTrack.y,
+          radius: 12,
+          label: `Capacity M=${sim.capacityM}`
+        }
+      ];
+    } else if (sim.view === "evidence") {
+      const blr = computeBayesianLinearRegression({ capacityM: sim.capacityM, alpha: sim.alpha, beta: sim.beta });
+      const evs = blr.evidenceVsM;
+      const finiteEvs = evs.filter((e) => Number.isFinite(e.evidence)).map((e) => e.evidence);
+      const minEv = finiteEvs.length ? Math.min(...finiteEvs) : -20;
+      const maxEv = finiteEvs.length ? Math.max(...finiteEvs) : 0;
+      const evSpan = Math.max(10, maxEv - minEv);
+      const idx = clamp(sim.capacityM - 1, 0, evs.length - 1);
+      const ev = evs[idx];
+      const normEv = clamp((ev.evidence - minEv) / evSpan, 0, 1);
+      return [
+        {
+          id: "handle-main",
+          x: geom.evPlot.x + (idx / Math.max(1, evs.length - 1)) * geom.evPlot.w,
+          y: geom.evPlot.y + geom.evPlot.h - normEv * geom.evPlot.h,
+          radius: 12,
+          label: `Basis M=${sim.capacityM}`
+        }
+      ];
+    } else {
+      const t = (clamp(sim.alpha, 0.05, 4.0) - 0.05) / 3.95;
+      return [
+        {
+          id: "handle-main",
+          x: geom.lapTrack.x + t * geom.lapTrack.w,
+          y: geom.lapTrack.y,
+          radius: 12,
+          label: `Prior α=${sim.alpha.toFixed(2)}`
+        }
+      ];
+    }
   },
 
   onDrag: (handleId: string, ctx: PointerCtx, sim: LabM3Sim) => {
     if (handleId !== "handle-main") return;
-    if (sim.view === "laplace") {
-      const nextAlpha = clamp(sim.alpha + ctx.dx * 0.01, 0.05, 4.0);
-      sim.alpha = nextAlpha;
-    } else {
-      const nextM = clamp(Math.round(sim.capacityM + ctx.dx * 0.05), 1, sim.view === "bv" ? 12 : 10);
+    const geom = computeM3Geom(ctx.safe);
+
+    if (sim.view === "bv") {
+      const t = clamp((ctx.x - geom.bvTrack.x) / Math.max(1, geom.bvTrack.w), 0, 1);
+      const nextM = clamp(Math.round(1 + t * 11), 1, 12);
       sim.capacityM = nextM;
+      ctx.setParam?.("capacityM", nextM);
+    } else if (sim.view === "evidence") {
+      const t = clamp((ctx.x - geom.evPlot.x) / Math.max(1, geom.evPlot.w), 0, 1);
+      const nextM = clamp(Math.round(1 + t * 9), 1, 10);
+      sim.capacityM = nextM;
+      ctx.setParam?.("capacityM", nextM);
+    } else {
+      const t = clamp((ctx.x - geom.lapTrack.x) / Math.max(1, geom.lapTrack.w), 0, 1);
+      const nextAlpha = Math.round((0.05 + t * 3.95) * 20) / 20;
+      sim.alpha = clamp(nextAlpha, 0.05, 4.0);
+      ctx.setParam?.("alpha", sim.alpha);
     }
   },
 
   draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabM3Sim>) => {
+    syncSimFromParams(state.sim, state.params);
     const sim = state.sim;
     const split = computeResponsiveTwoPanels(safe, true, true, {
-      pad: 6,
+      pad: 8,
       gap: 10,
       leftFrac: 0.52,
       topFrac: 0.52,
       minSideBySideW: 460
     });
 
-    const leftFrame = split.left;
-    const rightFrame = split.right;
-
     const left = drawPanelFrame(
       ctx,
-      leftFrame.x,
-      leftFrame.y,
-      leftFrame.w,
-      leftFrame.h,
-      sim.view === "bv" ? "Bias-Variance Decomposition" : sim.view === "evidence" ? "Bayesian Regression & Evidence Curve" : "Laplace Probit Moderation Contours"
+      split.left.x,
+      split.left.y,
+      split.left.w,
+      split.left.h,
+      sim.view === "bv"
+        ? "Bias-Variance Ensemble"
+        : sim.view === "evidence"
+          ? "Bayesian Fit & Uncertainty"
+          : "Laplace Decision Contours",
+      undefined,
+      PALETTE.blue
     );
 
     const right = drawPanelFrame(
       ctx,
-      rightFrame.x,
-      rightFrame.y,
-      rightFrame.w,
-      rightFrame.h,
-      sim.view === "bv" ? "Error Decomposition Bar Chart" : sim.view === "evidence" ? "Occam Peak M* & Gamma" : "Weight Posterior Covariance S_N"
+      split.right.x,
+      split.right.y,
+      split.right.w,
+      split.right.h,
+      sim.view === "bv"
+        ? "Error Decomposition"
+        : sim.view === "evidence"
+          ? "Occam Peak M* & Gamma"
+          : "Weight Covariance Ellipse",
+      undefined,
+      PALETTE.purple
     );
+
+    const geom = computeM3Geom(safe, left, right);
 
     if (sim.view === "bv") {
       const bv = computeBiasVariance({ capacityM: sim.capacityM, noiseStd: sim.noiseStd });
+      const { xTrain, tTrain } = getDeterministicBvDataset(sim.noiseStd);
 
-      // Left Panel: True sin curve + individual fitted curves + mean pred
+      // Left Panel: True sin curve + sample fits + noisy obs + mean fit + capacity handle
       ctx.save();
       ctx.beginPath();
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
-      const pLeft = { x: left.x + 30, y: left.y + 30, w: left.w - 60, h: left.h - 60 };
-      // Axis grid
+      const legendH = 20;
+      drawCompactLegend(ctx, left.x + 6, left.y + 2, left.w - 12, [
+        { label: "True sin", color: PALETTE.ink, kind: "dashed" },
+        { label: "Sample fits", color: PALETTE.blue, kind: "line" },
+        { label: "Mean fit", color: PALETTE.amber, kind: "line" },
+        { label: "Obs", color: PALETTE.orange, kind: "dot" }
+      ]);
+
+      const padX = clamp(left.w * 0.06, 12, 24);
+      const trackReserve = 28;
+      const pLeft = {
+        x: left.x + padX,
+        y: left.y + legendH + 4,
+        w: Math.max(40, left.w - padX * 2),
+        h: Math.max(30, left.h - legendH - trackReserve - 6)
+      };
+
+      const yToPx = (yVal: number) => pLeft.y + pLeft.h * 0.5 - (yVal / 2.1) * (pLeft.h * 0.48);
+
+      // Subtle axis grid
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       for (let i = 0; i <= 4; i++) {
@@ -554,63 +822,140 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
         ctx.stroke();
       }
 
-      // True sin(2 pi x) curve
-      ctx.strokeStyle = PALETTE.ink;
-      ctx.lineWidth = 2.5;
+      // Clip curves strictly inside pLeft plot area
+      ctx.save();
       ctx.beginPath();
-      for (let i = 0; i <= 100; i++) {
-        const t = i / 100;
-        const xVal = -1 + t * 2;
-        const yVal = Math.sin(2 * Math.PI * xVal);
-        const px = pLeft.x + t * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - (yVal / 2) * (pLeft.h / 2);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
+      ctx.rect(pLeft.x, pLeft.y, pLeft.w, pLeft.h);
+      ctx.clip();
 
       // Individual dataset fits (translucent blue/coral)
-      bv.individualCurves.slice(0, 15).forEach((curve, idx) => {
-        ctx.strokeStyle = idx % 2 === 0 ? "rgba(59, 130, 246, 0.25)" : "rgba(239, 68, 68, 0.25)";
-        ctx.lineWidth = 1;
+      bv.individualCurves.forEach((curve, idx) => {
+        ctx.strokeStyle = idx % 2 === 0 ? "rgba(42, 120, 214, 0.28)" : "rgba(227, 73, 72, 0.24)";
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         curve.forEach((yVal, i) => {
-          const t = i / (curve.length - 1);
+          const t = i / Math.max(1, curve.length - 1);
           const px = pLeft.x + t * pLeft.w;
-          const py = pLeft.y + pLeft.h / 2 - (yVal / 2) * (pLeft.h / 2);
+          const py = yToPx(yVal);
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
         ctx.stroke();
       });
 
+      // True sin(2 pi x) curve over x in [0, 1]
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const t = i / 100;
+        const yVal = Math.sin(2 * Math.PI * t);
+        const px = pLeft.x + t * pLeft.w;
+        const py = yToPx(yVal);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       // Mean prediction curve (bold amber)
       ctx.strokeStyle = PALETTE.amber;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       bv.meanPred.forEach((yVal, i) => {
-        const t = i / (bv.meanPred.length - 1);
+        const t = i / Math.max(1, bv.meanPred.length - 1);
         const px = pLeft.x + t * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - (yVal / 2) * (pLeft.h / 2);
+        const py = yToPx(yVal);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
 
-      ctx.restore();
+      // Noisy sinusoidal training observation scatter points
+      xTrain.forEach((xt, i) => {
+        const px = pLeft.x + clamp(xt, 0, 1) * pLeft.w;
+        const py = yToPx(tTrain[i]);
+        ctx.fillStyle = PALETTE.orange;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.8, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
 
-      // Right Panel: Stacked Error Bar Chart (Bias^2, Variance, Noise Floor, Total MSE)
+      ctx.restore(); // unclip pLeft
+
+      // Interactive Capacity M track & drag handle at bottom of left panel
+      const tr = geom.bvTrack;
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(tr.x, tr.y);
+      ctx.lineTo(tr.x + tr.w, tr.y);
+      ctx.stroke();
+
+      const tM = (clamp(sim.capacityM, 1, 12) - 1) / 11;
+      const hx = tr.x + tM * tr.w;
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tr.x, tr.y);
+      ctx.lineTo(hx, tr.y);
+      ctx.stroke();
+      ctx.lineCap = "butt";
+
+      drawDragHandle(
+        ctx,
+        { id: "handle-main", x: hx, y: tr.y, radius: 10 },
+        {
+          accent: isHandleFocused(state, "handle-main") ? PALETTE.amber : PALETTE.blue,
+          hovered: state.hoveredHandle === "handle-main",
+          active: state.activeHandle === "handle-main"
+        }
+      );
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`M=${sim.capacityM}`, tr.x + tr.w, tr.y - 11);
+
+      ctx.restore(); // unclip left
+
+      // Right Panel: Error Bar Chart (Bias², Variance, Noise, Total MSE)
       ctx.save();
       ctx.beginPath();
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const pRight = { x: right.x + 30, y: right.y + 30, w: right.w - 60, h: right.h - 60 };
-      const barW = pRight.w / 5;
-      const maxVal = Math.max(0.8, bv.totalMse * 1.2);
+      const rPadX = clamp(right.w * 0.08, 12, 24);
+      const rPadTop = clamp(right.h * 0.14, 18, 26);
+      const rPadBot = clamp(right.h * 0.16, 20, 28);
+      const pRight = {
+        x: right.x + rPadX,
+        y: right.y + rPadTop,
+        w: Math.max(40, right.w - rPadX * 2),
+        h: Math.max(30, right.h - rPadTop - rPadBot)
+      };
+
+      const barW = clamp(pRight.w / 5.5, 16, 48);
+      const maxVal = Math.max(0.02, bv.totalMse * 1.2, bv.bias2 * 1.2, bv.variance * 1.2, bv.noiseFloor * 1.2);
+
+      // Horizontal reference lines
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 2; g++) {
+        const gy = pRight.y + pRight.h - (g / 2) * pRight.h;
+        ctx.beginPath();
+        ctx.moveTo(pRight.x, gy);
+        ctx.lineTo(pRight.x + pRight.w, gy);
+        ctx.stroke();
+      }
 
       const drawBar = (xCenter: number, val: number, color: string, label: string) => {
-        const barH = (val / maxVal) * pRight.h;
+        const barH = clamp((val / maxVal) * pRight.h, 2, pRight.h);
         const bx = xCenter - barW / 2;
         const by = pRight.y + pRight.h - barH;
         ctx.fillStyle = color;
@@ -620,19 +965,19 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
         ctx.strokeRect(bx, by, barW, barH);
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = "11px sans-serif";
+        ctx.font = "600 10px Inter, ui-sans-serif, system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(label, xCenter, pRight.y + pRight.h + 18);
-        ctx.fillText(val.toFixed(3), xCenter, by - 6);
+        ctx.fillText(label, xCenter, pRight.y + pRight.h + 13);
+        ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(val.toFixed(3), xCenter, Math.max(right.y + 10, by - 6));
       };
 
-      drawBar(pRight.x + pRight.w * 0.15, bv.bias2, PALETTE.orange, "Bias^2");
-      drawBar(pRight.x + pRight.w * 0.40, bv.variance, PALETTE.purple, "Variance");
-      drawBar(pRight.x + pRight.w * 0.65, bv.noiseFloor, PALETTE.blue, "Noise");
-      drawBar(pRight.x + pRight.w * 0.90, bv.totalMse, PALETTE.green, "Total MSE");
+      drawBar(pRight.x + pRight.w * 0.14, bv.bias2, PALETTE.orange, "Bias²");
+      drawBar(pRight.x + pRight.w * 0.38, bv.variance, PALETTE.purple, "Variance");
+      drawBar(pRight.x + pRight.w * 0.62, bv.noiseFloor, PALETTE.blue, "Noise");
+      drawBar(pRight.x + pRight.w * 0.86, bv.totalMse, PALETTE.green, "Total MSE");
 
       ctx.restore();
-
     } else if (sim.view === "evidence") {
       const blr = computeBayesianLinearRegression({ capacityM: sim.capacityM, alpha: sim.alpha, beta: sim.beta });
 
@@ -642,39 +987,77 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
-      const pLeft = { x: left.x + 30, y: left.y + 30, w: left.w - 60, h: left.h - 60 };
+      const legendH = 20;
+      drawCompactLegend(ctx, left.x + 6, left.y + 2, left.w - 12, [
+        { label: "True sin", color: PALETTE.ink, kind: "dashed" },
+        { label: "Post. mean", color: PALETTE.blue, kind: "line" },
+        { label: "±2σ", color: PALETTE.blue, kind: "band" },
+        { label: "Obs", color: PALETTE.orange, kind: "dot" }
+      ]);
 
-      // True curve
-      ctx.strokeStyle = PALETTE.sub;
-      ctx.lineWidth = 1.5;
+      const padX = clamp(left.w * 0.06, 12, 24);
+      const padBot = clamp(left.h * 0.08, 10, 18);
+      const pLeft = {
+        x: left.x + padX,
+        y: left.y + legendH + 4,
+        w: Math.max(40, left.w - padX * 2),
+        h: Math.max(30, left.h - legendH - padBot - 4)
+      };
+
+      const yToPx = (yVal: number) => pLeft.y + pLeft.h * 0.5 - (yVal / 2.2) * (pLeft.h * 0.48);
+
+      // Grid
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gx = pLeft.x + (i / 4) * pLeft.w;
+        ctx.beginPath();
+        ctx.moveTo(gx, pLeft.y);
+        ctx.lineTo(gx, pLeft.y + pLeft.h);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, yToPx(0));
+      ctx.lineTo(pLeft.x + pLeft.w, yToPx(0));
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pLeft.x, pLeft.y, pLeft.w, pLeft.h);
+      ctx.clip();
+
+      // True sin(2 pi x) curve on [0, 1]
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
       for (let i = 0; i <= 100; i++) {
         const t = i / 100;
-        const xVal = -1 + t * 2;
-        const yVal = Math.sin(2 * Math.PI * xVal);
+        const yVal = Math.sin(2 * Math.PI * t);
         const px = pLeft.x + t * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - (yVal / 2.5) * (pLeft.h / 2);
+        const py = yToPx(yVal);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
+      ctx.setLineDash([]);
 
       // Uncertainty band (+- 2 std)
-      ctx.fillStyle = "rgba(59, 130, 246, 0.15)";
+      ctx.fillStyle = "rgba(42, 120, 214, 0.16)";
       ctx.beginPath();
       blr.predictiveMean.forEach((mu, i) => {
-        const t = i / (blr.predictiveMean.length - 1);
-        const std = blr.predictiveStd[i];
+        const t = i / Math.max(1, blr.predictiveMean.length - 1);
+        const std = blr.predictiveStd[i] ?? 0;
         const px = pLeft.x + t * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - ((mu + 2 * std) / 2.5) * (pLeft.h / 2);
+        const py = yToPx(mu + 2 * std);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       for (let i = blr.predictiveMean.length - 1; i >= 0; i--) {
-        const t = i / (blr.predictiveMean.length - 1);
-        const std = blr.predictiveStd[i];
+        const t = i / Math.max(1, blr.predictiveMean.length - 1);
+        const std = blr.predictiveStd[i] ?? 0;
         const px = pLeft.x + t * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - ((blr.predictiveMean[i] - 2 * std) / 2.5) * (pLeft.h / 2);
+        const py = yToPx(blr.predictiveMean[i] - 2 * std);
         ctx.lineTo(px, py);
       }
       ctx.closePath();
@@ -685,83 +1068,115 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       blr.predictiveMean.forEach((mu, i) => {
-        const t = i / (blr.predictiveMean.length - 1);
+        const t = i / Math.max(1, blr.predictiveMean.length - 1);
         const px = pLeft.x + t * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - (mu / 2.5) * (pLeft.h / 2);
+        const py = yToPx(mu);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
 
-      // Train points
+      // Train points on [0, 1]
       blr.xTrain.forEach((xt, idx) => {
         const tt = blr.tTrain[idx];
-        const px = pLeft.x + ((xt + 1) / 2) * pLeft.w;
-        const py = pLeft.y + pLeft.h / 2 - (tt / 2.5) * (pLeft.h / 2);
+        const px = pLeft.x + clamp(xt, 0, 1) * pLeft.w;
+        const py = yToPx(tt);
         ctx.fillStyle = PALETTE.orange;
         ctx.beginPath();
-        ctx.arc(px, py, 5, 0, 2 * Math.PI);
+        ctx.arc(px, py, 4.2, 0, 2 * Math.PI);
         ctx.fill();
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 1.2;
         ctx.stroke();
       });
 
-      ctx.restore();
+      ctx.restore(); // unclip pLeft
+      ctx.restore(); // unclip left
 
-      // Right Panel: Evidence vs M curve highlighting M*
+      // Right Panel: Evidence vs M curve highlighting M* and interactive M handle
       ctx.save();
       ctx.beginPath();
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const pRight = { x: right.x + 30, y: right.y + 30, w: right.w - 60, h: right.h - 60 };
+      const pRight = geom.evPlot;
       const evs = blr.evidenceVsM;
-      const minEv = Math.min(...evs.map((e) => e.evidence));
-      const maxEv = Math.max(...evs.map((e) => e.evidence));
+      const finiteEvs = evs.filter((e) => Number.isFinite(e.evidence)).map((e) => e.evidence);
+      const minEv = finiteEvs.length ? Math.min(...finiteEvs) : -20;
+      const maxEv = finiteEvs.length ? Math.max(...finiteEvs) : 0;
       const evSpan = Math.max(10, maxEv - minEv);
+      const bestEvItem = evs.reduce((best, cur) => (cur.evidence > best.evidence ? cur : best), evs[0]);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      for (let i = 1; i <= 10; i++) {
-        const px = pRight.x + ((i - 1) / 9) * pRight.w;
+      for (let i = 0; i < evs.length; i++) {
+        const px = pRight.x + (i / Math.max(1, evs.length - 1)) * pRight.w;
         ctx.beginPath();
         ctx.moveTo(px, pRight.y);
         ctx.lineTo(px, pRight.y + pRight.h);
         ctx.stroke();
       }
+      ctx.beginPath();
+      ctx.moveTo(pRight.x, pRight.y + pRight.h);
+      ctx.lineTo(pRight.x + pRight.w, pRight.y + pRight.h);
+      ctx.stroke();
 
       ctx.strokeStyle = PALETTE.green;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       evs.forEach((ev, idx) => {
-        const px = pRight.x + (idx / (evs.length - 1)) * pRight.w;
-        const normEv = (ev.evidence - minEv) / evSpan;
+        const px = pRight.x + (idx / Math.max(1, evs.length - 1)) * pRight.w;
+        const normEv = clamp((ev.evidence - minEv) / evSpan, 0, 1);
         const py = pRight.y + pRight.h - normEv * pRight.h;
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
 
-      // Highlight current M and peak M*
+      const compactLabels = pRight.w < 240;
       evs.forEach((ev, idx) => {
-        const px = pRight.x + (idx / (evs.length - 1)) * pRight.w;
-        const normEv = (ev.evidence - minEv) / evSpan;
+        const px = pRight.x + (idx / Math.max(1, evs.length - 1)) * pRight.w;
+        const normEv = clamp((ev.evidence - minEv) / evSpan, 0, 1);
         const py = pRight.y + pRight.h - normEv * pRight.h;
+        const isCurrent = ev.m === sim.capacityM;
+        const isBest = ev.m === bestEvItem.m;
 
-        ctx.fillStyle = ev.m === sim.capacityM ? PALETTE.blue : PALETTE.sub;
-        ctx.beginPath();
-        ctx.arc(px, py, ev.m === sim.capacityM ? 7 : 4, 0, 2 * Math.PI);
-        ctx.fill();
+        if (isBest) {
+          ctx.strokeStyle = PALETTE.green;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(px, py, 8, 0, 2 * Math.PI);
+          ctx.stroke();
+          ctx.fillStyle = PALETTE.green;
+          ctx.font = "700 9.5px Inter, ui-sans-serif, system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`M*=${ev.m}`, px, Math.max(right.y + 9, py - 11));
+        }
 
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = "10px sans-serif";
+        if (isCurrent) {
+          drawDragHandle(
+            ctx,
+            { id: "handle-main", x: px, y: py, radius: 10 },
+            {
+              accent: isHandleFocused(state, "handle-main") ? PALETTE.amber : PALETTE.blue,
+              hovered: state.hoveredHandle === "handle-main",
+              active: state.activeHandle === "handle-main"
+            }
+          );
+        } else {
+          ctx.fillStyle = isBest ? PALETTE.green : PALETTE.sub;
+          ctx.beginPath();
+          ctx.arc(px, py, 4, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = isCurrent ? PALETTE.blue : PALETTE.ink;
+        ctx.font = isCurrent ? "700 9.5px sans-serif" : "9.5px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`M${ev.m}`, px, pRight.y + pRight.h + 16);
+        ctx.fillText(compactLabels ? `${ev.m}` : `M${ev.m}`, px, pRight.y + pRight.h + 13);
       });
 
       ctx.restore();
-
     } else {
       const lap = computeLaplaceLogistic({ alpha: sim.alpha });
 
@@ -771,19 +1186,47 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
-      const pLeft = { x: left.x + 30, y: left.y + 30, w: left.w - 60, h: left.h - 60 };
+      const headerStrip = 22;
+      drawPillRow(
+        ctx,
+        [
+          { text: sim.showModerated ? "Probit Moderated" : "Unmoderated Plugin", color: sim.showModerated ? PALETTE.blue : PALETTE.orange },
+          { text: `Prior α=${sim.alpha.toFixed(2)}` }
+        ],
+        left.x + 6,
+        left.y + 2,
+        Math.max(60, left.w - 12),
+        { align: "left" }
+      );
+
+      const padX = clamp(left.w * 0.06, 10, 22);
+      const padBot = clamp(left.h * 0.06, 8, 16);
+      const pLeft = {
+        x: left.x + padX,
+        y: left.y + headerStrip + 4,
+        w: Math.max(40, left.w - padX * 2),
+        h: Math.max(30, left.h - headerStrip - padBot - 4)
+      };
+
       const gridRes = 21;
       const cellW = pLeft.w / (gridRes - 1);
       const cellH = pLeft.h / (gridRes - 1);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pLeft.x, pLeft.y, pLeft.w, pLeft.h);
+      ctx.clip();
 
       lap.grid.forEach((pt) => {
         const px = pLeft.x + ((pt.x + 3) / 6) * pLeft.w;
         const py = pLeft.y + pLeft.h - ((pt.y + 3) / 6) * pLeft.h;
         const pVal = sim.showModerated ? pt.pLap : pt.pPlug;
-        const r = Math.round(255 * (1 - pVal));
-        const g = 100;
-        const b = Math.round(255 * pVal);
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.35)`;
+        const r = Math.round(235 * (1 - pVal) + 42 * pVal);
+        const g = Math.round(104 * (1 - pVal) + 120 * pVal);
+        const b = Math.round(52 * (1 - pVal) + 214 * pVal);
+        const cert = Math.abs(pVal - 0.5) * 2;
+        const alphaCell = 0.08 + cert * 0.34;
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alphaCell.toFixed(3)})`;
         ctx.fillRect(px - cellW / 2, py - cellH / 2, cellW + 1, cellH + 1);
       });
 
@@ -793,24 +1236,46 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
         const py = pLeft.y + pLeft.h - ((d.x[1] + 3) / 6) * pLeft.h;
         ctx.fillStyle = d.y === 1 ? PALETTE.blue : PALETTE.orange;
         ctx.beginPath();
-        ctx.arc(px, py, 6, 0, 2 * Math.PI);
+        ctx.arc(px, py, 5.2, 0, 2 * Math.PI);
         ctx.fill();
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 1.4;
         ctx.stroke();
       });
 
-      ctx.restore();
+      ctx.restore(); // unclip pLeft
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pLeft.x, pLeft.y, pLeft.w, pLeft.h);
+      ctx.restore(); // unclip left
 
-      // Right Panel: 2D Weight Covariance Ellipse S_N & Readouts
+      // Right Panel: 2D Weight Covariance Ellipse & Prior Alpha Handle
       ctx.save();
       ctx.beginPath();
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const pRight = { x: right.x + 30, y: right.y + 30, w: right.w - 60, h: right.h - 60 };
+      drawPillRow(
+        ctx,
+        [
+          { text: `λₘᵢₙ: ${lap.minEigenvalue.toFixed(2)}` },
+          { text: `Far Gap: ${lap.farModerationGap.toFixed(3)}` }
+        ],
+        right.x + 6,
+        right.y + 2,
+        Math.max(60, right.w - 12),
+        { align: "left" }
+      );
 
-      // Center crosshair for MAP weights (w1, w2)
+      const rPadX = clamp(right.w * 0.08, 12, 24);
+      const trackReserve = 28;
+      const pRight = {
+        x: right.x + rPadX,
+        y: right.y + 26,
+        w: Math.max(40, right.w - rPadX * 2),
+        h: Math.max(30, right.h - 26 - trackReserve - 4)
+      };
+
       const mapX = pRight.x + pRight.w / 2;
       const mapY = pRight.y + pRight.h / 2;
 
@@ -823,14 +1288,22 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.lineTo(mapX, pRight.y + pRight.h);
       ctx.stroke();
 
-      // Weight Ellipse S_N
+      // Auto-scale ellipse around MAP center (w1, w2)
+      const wMap1 = lap.wMap[1] ?? 0;
+      const wMap2 = lap.wMap[2] ?? 0;
+      let maxExtent = 0.25;
+      lap.weightEllipse.forEach((we) => {
+        maxExtent = Math.max(maxExtent, Math.abs(we[0] - wMap1), Math.abs(we[1] - wMap2));
+      });
+      const scalePx = (Math.min(pRight.w, pRight.h) * 0.38) / maxExtent;
+
       ctx.strokeStyle = PALETTE.purple;
       ctx.lineWidth = 2.5;
-      ctx.fillStyle = "rgba(147, 51, 234, 0.1)";
+      ctx.fillStyle = "rgba(98, 80, 214, 0.14)";
       ctx.beginPath();
       lap.weightEllipse.forEach((we, idx) => {
-        const px = mapX + we[0] * 40;
-        const py = mapY - we[1] * 40;
+        const px = mapX + (we[0] - wMap1) * scalePx;
+        const py = mapY - (we[1] - wMap2) * scalePx;
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
@@ -841,39 +1314,86 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       // MAP center point
       ctx.fillStyle = PALETTE.purple;
       ctx.beginPath();
-      ctx.arc(mapX, mapY, 6, 0, 2 * Math.PI);
+      ctx.arc(mapX, mapY, 5.5, 0, 2 * Math.PI);
       ctx.fill();
 
-      // Readouts
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "12px sans-serif";
-      ctx.fillText(`Min Eigenvalue: ${lap.minEigenvalue.toFixed(3)}`, pRight.x, pRight.y + 15);
-      ctx.fillText(`Far Moderation Gap: ${lap.farModerationGap.toFixed(3)}`, pRight.x, pRight.y + 35);
-      ctx.fillText(`Avg Uncertainty Gap: ${lap.uncertaintyGapAvg.toFixed(3)}`, pRight.x, pRight.y + 55);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "600 9.5px Inter, ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`MAP (${wMap1.toFixed(2)}, ${wMap2.toFixed(2)})`, pRight.x + 2, pRight.y + 10);
+
+      // Interactive Prior Alpha track & handle at bottom of right panel
+      const tr = geom.lapTrack;
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(tr.x, tr.y);
+      ctx.lineTo(tr.x + tr.w, tr.y);
+      ctx.stroke();
+
+      const tA = (clamp(sim.alpha, 0.05, 4.0) - 0.05) / 3.95;
+      const hx = tr.x + tA * tr.w;
+      ctx.strokeStyle = PALETTE.purple;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tr.x, tr.y);
+      ctx.lineTo(hx, tr.y);
+      ctx.stroke();
+      ctx.lineCap = "butt";
+
+      drawDragHandle(
+        ctx,
+        { id: "handle-main", x: hx, y: tr.y, radius: 10 },
+        {
+          accent: isHandleFocused(state, "handle-main") ? PALETTE.amber : PALETTE.purple,
+          hovered: state.hoveredHandle === "handle-main",
+          active: state.activeHandle === "handle-main"
+        }
+      );
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`α=${sim.alpha.toFixed(2)}`, tr.x + tr.w, tr.y - 11);
 
       ctx.restore();
     }
   },
 
-  Inspector: ({ sim, params, setParam }: LabInspectorProps<LabM3Sim>) => {
+  Inspector: ({ sim, setParam }: LabInspectorProps<LabM3Sim>) => {
     return React.createElement(
       "div",
       { style: { padding: "12px", background: PALETTE.soft, borderRadius: "8px", fontSize: "13px" } },
       React.createElement("div", { style: { fontWeight: "bold", marginBottom: "8px", color: PALETTE.ink } }, "Lab M.3 Quick Inspector"),
       React.createElement("div", { style: { color: PALETTE.sub, marginBottom: "6px" } }, `Current View: ${sim.view.toUpperCase()}`),
-      React.createElement("div", { style: { display: "flex", gap: "6px", marginTop: "8px" } },
-        React.createElement("button", {
-          onClick: () => setParam("view", "bv"),
-          style: { flex: 1, padding: "6px", background: sim.view === "bv" ? PALETTE.blue : PALETTE.white, color: sim.view === "bv" ? "#fff" : PALETTE.ink, border: `1px solid ${PALETTE.line}`, borderRadius: "4px", cursor: "pointer" }
-        }, "Bias-Var"),
-        React.createElement("button", {
-          onClick: () => setParam("view", "evidence"),
-          style: { flex: 1, padding: "6px", background: sim.view === "evidence" ? PALETTE.blue : PALETTE.white, color: sim.view === "evidence" ? "#fff" : PALETTE.ink, border: `1px solid ${PALETTE.line}`, borderRadius: "4px", cursor: "pointer" }
-        }, "Evidence"),
-        React.createElement("button", {
-          onClick: () => setParam("view", "laplace"),
-          style: { flex: 1, padding: "6px", background: sim.view === "laplace" ? PALETTE.blue : PALETTE.white, color: sim.view === "laplace" ? "#fff" : PALETTE.ink, border: `1px solid ${PALETTE.line}`, borderRadius: "4px", cursor: "pointer" }
-        }, "Laplace")
+      React.createElement(
+        "div",
+        { style: { display: "flex", gap: "6px", marginTop: "8px" } },
+        React.createElement(
+          "button",
+          {
+            onClick: () => setParam("view", "bv"),
+            style: { flex: 1, padding: "6px", background: sim.view === "bv" ? PALETTE.blue : PALETTE.white, color: sim.view === "bv" ? "#fff" : PALETTE.ink, border: `1px solid ${PALETTE.line}`, borderRadius: "4px", cursor: "pointer" }
+          },
+          "Bias-Var"
+        ),
+        React.createElement(
+          "button",
+          {
+            onClick: () => setParam("view", "evidence"),
+            style: { flex: 1, padding: "6px", background: sim.view === "evidence" ? PALETTE.blue : PALETTE.white, color: sim.view === "evidence" ? "#fff" : PALETTE.ink, border: `1px solid ${PALETTE.line}`, borderRadius: "4px", cursor: "pointer" }
+          },
+          "Evidence"
+        ),
+        React.createElement(
+          "button",
+          {
+            onClick: () => setParam("view", "laplace"),
+            style: { flex: 1, padding: "6px", background: sim.view === "laplace" ? PALETTE.blue : PALETTE.white, color: sim.view === "laplace" ? "#fff" : PALETTE.ink, border: `1px solid ${PALETTE.line}`, borderRadius: "4px", cursor: "pointer" }
+          },
+          "Laplace"
+        )
       )
     );
   }

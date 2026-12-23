@@ -7,6 +7,8 @@ import { labM5GraphicalModels } from "./labM5GraphicalModels";
 import { labM6EmVariationalPpca } from "./labM6EmVariationalPpca";
 import { labM7MdnBnnEnsembles } from "./labM7MdnBnnEnsembles";
 import { labM8ContrastivePgd } from "./labM8ContrastivePgd";
+import { labM9AdversarialFgsmPgd } from "./labM9AdversarialFgsmPgd";
+import { labM10VariationalEpSparseGp } from "./labM10VariationalEpSparseGp";
 
 export {
   labM1DecisionKl,
@@ -16,7 +18,9 @@ export {
   labM5GraphicalModels,
   labM6EmVariationalPpca,
   labM7MdnBnnEnsembles,
-  labM8ContrastivePgd
+  labM8ContrastivePgd,
+  labM9AdversarialFgsmPgd,
+  labM10VariationalEpSparseGp
 };
 
 export const ML_THEORY_LABS: LabDefinition[] = [
@@ -27,5 +31,7 @@ export const ML_THEORY_LABS: LabDefinition[] = [
   labM5GraphicalModels,
   labM6EmVariationalPpca,
   labM7MdnBnnEnsembles,
-  labM8ContrastivePgd
+  labM8ContrastivePgd,
+  labM9AdversarialFgsmPgd,
+  labM10VariationalEpSparseGp
 ];

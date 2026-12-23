@@ -15,46 +15,103 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
+  drawPillLabel,
   drawPillRow,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
+  computeFactorAnalysisAndIca,
   computeGmmEm,
-  computeViVsEp2D,
-  computePpca,
-  type GmmEmResult,
-  type ViVsEpResult,
-  type PpcaResult
+  computePpca
 } from "../../sim/mlTheoryPartB";
 
 export interface LabM6Sim {
-  view: "em" | "viep" | "ppca";
+  view: "em" | "ppca" | "fa_ica";
   emSteps: number;
   sep: number;
-  rho: number;
   noiseSigma2: number;
+  sensorNoiseY: number;
+  icaAngleDeg: number;
+  icaMixAngleDeg: number;
+  lastParamsKey: string;
 }
 
 const DEFAULT_PARAMS: LabParams = {
   view: "em",
   emSteps: 1,
   sep: 2.4,
-  rho: 0.75,
-  noiseSigma2: 0.4
+  noiseSigma2: 0.4,
+  sensorNoiseY: 1.4,
+  icaAngleDeg: 0,
+  icaMixAngleDeg: 35
 };
 
-function toSimParams(params: LabParams) {
+function toSimParams(params: LabParams): LabM6Sim {
   const viewRaw = String(params.view ?? "em");
-  const view = viewRaw === "viep" || viewRaw === "ppca" ? viewRaw : "em";
-  const emSteps = Math.max(0, Math.min(20, Math.round(Number(params.emSteps ?? 4))));
+  const view: "em" | "ppca" | "fa_ica" =
+    viewRaw === "ppca" || viewRaw === "fa_ica" ? viewRaw : "em";
+  const emSteps = Math.max(0, Math.min(20, Math.round(Number(params.emSteps ?? 1))));
   const sep = clamp(Number(params.sep ?? 2.4), 1.2, 3.6);
-  const rho = clamp(Number(params.rho ?? 0.75), -0.90, 0.90);
   const noiseSigma2 = clamp(Number(params.noiseSigma2 ?? 0.4), 0.05, 2.5);
-
-  return { view, emSteps, sep, rho, noiseSigma2 };
+  const sensorNoiseY = clamp(Number(params.sensorNoiseY ?? 1.4), 0.15, 2.0);
+  const icaAngleDeg = Math.round(clamp(Number(params.icaAngleDeg ?? 0), 0, 90));
+  const icaMixAngleDeg = Math.round(clamp(Number(params.icaMixAngleDeg ?? 35), -60, 60));
+  const lastParamsKey = `${view}|${emSteps}|${sep.toFixed(2)}|${noiseSigma2.toFixed(2)}|${sensorNoiseY.toFixed(2)}|${icaAngleDeg}|${icaMixAngleDeg}`;
+  return {
+    view,
+    emSteps,
+    sep,
+    noiseSigma2,
+    sensorNoiseY,
+    icaAngleDeg,
+    icaMixAngleDeg,
+    lastParamsKey
+  };
 }
 
-const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ sim, params, setParam }) => {
+function syncSimWithParams(sim: LabM6Sim, params: LabParams): void {
+  const next = toSimParams(params);
+  if (sim.lastParamsKey !== next.lastParamsKey) {
+    Object.assign(sim, next);
+  }
+}
+
+function getPanelTrackGeometry(panel: { x: number; y: number; w: number; h: number }) {
+  const isCompactH = panel.h < 148;
+  const pad = isCompactH ? (panel.h < 120 ? 6 : 8) : panel.w < 460 ? 10 : 12;
+  const x0 = panel.x + pad + 24;
+  const x1 = panel.x + panel.w - pad - 24;
+  const y = panel.y + panel.h - pad - 10;
+  return { x0, x1, span: Math.max(20, x1 - x0), y };
+}
+
+function drawSliderRail(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  y: number,
+  t: number,
+  accent: string
+): void {
+  ctx.save();
+  ctx.strokeStyle = PALETTE.line;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x0, y);
+  ctx.lineTo(x1, y);
+  ctx.stroke();
+
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x0, y);
+  ctx.lineTo(x0 + clamp(t, 0, 1) * (x1 - x0), y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ params, setParam }) => {
   const p = toSimParams(params);
 
   return React.createElement(
@@ -63,14 +120,14 @@ const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ sim, params, se
     React.createElement(
       "div",
       { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}` } },
-      React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Variational & EM View"),
+      React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Latent Model View"),
       React.createElement(
         "div",
         { style: { display: "flex", gap: "6px" } },
         [
           { id: "em", label: "EM GMM" },
-          { id: "viep", label: "VI vs EP" },
-          { id: "ppca", label: "PPCA" }
+          { id: "ppca", label: "PPCA" },
+          { id: "fa_ica", label: "FA & ICA" }
         ].map((v) =>
           React.createElement(
             "button",
@@ -78,7 +135,8 @@ const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ sim, params, se
               key: v.id,
               onClick: () => setParam("view", v.id),
               style: {
-                padding: "6px 12px",
+                flex: 1,
+                padding: "6px 10px",
                 borderRadius: "6px",
                 fontSize: "11px",
                 fontWeight: 600,
@@ -108,41 +166,21 @@ const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ sim, params, se
             max: 20,
             step: 1,
             value: p.emSteps,
-            onChange: (e: any) => setParam("emSteps", parseInt(e.target.value, 10)),
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("emSteps", parseInt(e.target.value, 10)),
             style: { width: "100%" }
           })
         ),
         React.createElement(
           "div",
           null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Cluster Separation: ${p.sep.toFixed(2)}`),
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Cluster Separation: ${p.sep.toFixed(1)}`),
           React.createElement("input", {
             type: "range",
             min: 1.2,
             max: 3.6,
             step: 0.1,
             value: p.sep,
-            onChange: (e: any) => setParam("sep", parseFloat(e.target.value)),
-            style: { width: "100%" }
-          })
-        )
-      ),
-    p.view === "viep" &&
-      React.createElement(
-        "div",
-        { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
-        React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "VI vs EP Controls"),
-        React.createElement(
-          "div",
-          null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Correlation Rho: ${p.rho.toFixed(2)}`),
-          React.createElement("input", {
-            type: "range",
-            min: -0.90,
-            max: 0.90,
-            step: 0.05,
-            value: p.rho,
-            onChange: (e: any) => setParam("rho", parseFloat(e.target.value)),
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("sep", parseFloat(e.target.value)),
             style: { width: "100%" }
           })
         )
@@ -155,14 +193,62 @@ const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ sim, params, se
         React.createElement(
           "div",
           null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Noise Variance sigma^2: ${p.noiseSigma2.toFixed(2)}`),
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Noise Variance: ${p.noiseSigma2.toFixed(2)}`),
           React.createElement("input", {
             type: "range",
             min: 0.05,
             max: 2.5,
             step: 0.05,
             value: p.noiseSigma2,
-            onChange: (e: any) => setParam("noiseSigma2", parseFloat(e.target.value)),
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("noiseSigma2", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      ),
+    p.view === "fa_ica" &&
+      React.createElement(
+        "div",
+        { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
+        React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "Factor Analysis & ICA Controls"),
+        React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Channel Y Noise: ${p.sensorNoiseY.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.15,
+            max: 2.0,
+            step: 0.05,
+            value: p.sensorNoiseY,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("sensorNoiseY", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        ),
+        React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Unmixing Angle: ${p.icaAngleDeg} deg`),
+          React.createElement("input", {
+            type: "range",
+            min: 0,
+            max: 90,
+            step: 1,
+            value: p.icaAngleDeg,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("icaAngleDeg", parseInt(e.target.value, 10)),
+            style: { width: "100%" }
+          })
+        ),
+        React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Source Mixing Angle: ${p.icaMixAngleDeg} deg`),
+          React.createElement("input", {
+            type: "range",
+            min: -60,
+            max: 60,
+            step: 5,
+            value: p.icaMixAngleDeg,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("icaMixAngleDeg", parseInt(e.target.value, 10)),
             style: { width: "100%" }
           })
         )
@@ -173,208 +259,312 @@ const LabM6Inspector: React.FC<LabInspectorProps<LabM6Sim>> = ({ sim, params, se
 export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
   slug: "em-variational-inference-ppca",
   code: "M.6",
-  title: "EM, Variational Inference & PPCA",
-  shortTitle: "EM, VI & PPCA",
-  subtitle: "Expectation-Maximization for GMMs, Mean-Field VI versus Expectation Propagation, and Probabilistic PCA factor shrinkage.",
+  title: "Latent Mixtures, EM, PPCA, Factor Analysis & ICA",
+  shortTitle: "EM, PPCA, FA & ICA",
+  subtitle: "Expectation-Maximization for Gaussian mixtures, isotropic PPCA shrinkage, heteroscedastic Factor Analysis, and FastICA source demixing.",
   pillarId: "ml_theory",
   tags: ["ML Theory", "Foundational"],
   previewKind: "variational-em",
-  controlsSummary: "Explore GMM EM iterations, cluster separation, VI vs EP divergences, and PPCA noise variance shrinkage.",
+  controlsSummary: "Step through GMM EM iterations, adjust PPCA isotropic noise shrinkage, compare Factor Analysis against PPCA under anisotropic sensor noise, and rotate FastICA demixing angles.",
   landmarkPapers: ["bishop2006prml"],
 
   defaultParams: DEFAULT_PARAMS,
 
-  initSim: (params: LabParams): LabM6Sim => ({
-    view: (params.view as any) || "em",
-    emSteps: Number(params.emSteps ?? 4),
-    sep: Number(params.sep ?? 2.4),
-    rho: Number(params.rho ?? 0.75),
-    noiseSigma2: Number(params.noiseSigma2 ?? 0.4)
-  }),
-
-  stepSim: (sim: LabM6Sim, dt: number, params: LabParams) => {
-    sim.view = (params.view as any) || sim.view;
-    sim.emSteps = Number(params.emSteps ?? sim.emSteps);
-    sim.sep = Number(params.sep ?? sim.sep);
-    sim.rho = Number(params.rho ?? sim.rho);
-    sim.noiseSigma2 = Number(params.noiseSigma2 ?? sim.noiseSigma2);
+  initSim: (params: LabParams): LabM6Sim => toSimParams(params),
+  resetSim: (sim: LabM6Sim, params: LabParams) => {
+    Object.assign(sim, toSimParams(params));
   },
 
   controls: [
-    { kind: "segment", key: "view", label: "View Mode", options: [{ value: "em", label: "EM GMM" }, { value: "viep", label: "VI vs EP" }, { value: "ppca", label: "PPCA" }] },
-    { kind: "slider", key: "emSteps", label: "EM Iterations", min: 0, max: 20, step: 1, visibleWhen: (p) => p.view === "em" },
-    { kind: "slider", key: "sep", label: "Cluster Sep", min: 1.2, max: 3.6, step: 0.1, visibleWhen: (p) => p.view === "em" },
-    { kind: "slider", key: "rho", label: "Correlation Rho", min: -0.90, max: 0.90, step: 0.05, visibleWhen: (p) => p.view === "viep" },
-    { kind: "slider", key: "noiseSigma2", label: "Noise Variance", min: 0.05, max: 2.5, step: 0.05, visibleWhen: (p) => p.view === "ppca" }
+    {
+      kind: "segment",
+      key: "view",
+      label: "Latent Model View",
+      options: [
+        { value: "em", label: "EM GMM" },
+        { value: "ppca", label: "PPCA" },
+        { value: "fa_ica", label: "FA & ICA" }
+      ]
+    },
+    {
+      kind: "slider",
+      key: "emSteps",
+      label: "EM Iterations",
+      min: 0,
+      max: 20,
+      step: 1,
+      visibleWhen: (p) => String(p.view ?? "em") === "em"
+    },
+    {
+      kind: "slider",
+      key: "sep",
+      label: "Cluster Separation",
+      min: 1.2,
+      max: 3.6,
+      step: 0.1,
+      visibleWhen: (p) => String(p.view ?? "em") === "em"
+    },
+    {
+      kind: "slider",
+      key: "noiseSigma2",
+      label: "Noise Variance",
+      min: 0.05,
+      max: 2.5,
+      step: 0.05,
+      visibleWhen: (p) => String(p.view ?? "em") === "ppca"
+    },
+    {
+      kind: "slider",
+      key: "sensorNoiseY",
+      label: "Channel Y Noise",
+      min: 0.15,
+      max: 2.0,
+      step: 0.05,
+      visibleWhen: (p) => String(p.view ?? "em") === "fa_ica"
+    },
+    {
+      kind: "slider",
+      key: "icaAngleDeg",
+      label: "Unmixing Angle",
+      min: 0,
+      max: 90,
+      step: 1,
+      unit: "deg",
+      visibleWhen: (p) => String(p.view ?? "em") === "fa_ica"
+    },
+    {
+      kind: "slider",
+      key: "icaMixAngleDeg",
+      label: "Mixing Angle",
+      min: -60,
+      max: 60,
+      step: 5,
+      unit: "deg",
+      visibleWhen: (p) => String(p.view ?? "em") === "fa_ica"
+    }
   ],
 
   presets: [
     {
       id: "em-preset",
       label: "GMM EM Convergence",
-      description: "Iterative soft assignment and parameter updating across 6 iterations.",
-      params: { view: "em", emSteps: 6, sep: 2.4 }
-    },
-    {
-      id: "viep-preset",
-      label: "VI vs EP Divergence",
-      description: "Contrasting mode-seeking VI with mass-covering EP.",
-      params: { view: "viep", rho: 0.75 }
+      description: "Soft cluster responsibilities and monotone ELBO ascent across 8 EM steps.",
+      params: { view: "em", emSteps: 8, sep: 2.4 }
     },
     {
       id: "ppca-preset",
       label: "PPCA Noise Shrinkage",
-      description: "Probabilistic factor shrinkage under isotropic observation noise.",
-      params: { view: "ppca", noiseSigma2: 0.4 }
+      description: "Isotropic sensor noise pulling latent factor reconstructions toward the sample mean.",
+      params: { view: "ppca", noiseSigma2: 1.2 }
+    },
+    {
+      id: "fa-ica-preset",
+      label: "FA vs. PPCA & FastICA",
+      description: "Heteroscedastic Factor Analysis resilience and non-Gaussian FastICA demixing.",
+      params: { view: "fa_ica", sensorNoiseY: 1.6, icaAngleDeg: 35, icaMixAngleDeg: 35 }
     }
   ],
 
   introPages: [
     {
       id: "intro-1",
-      kicker: "Sensor Cluster Sorting",
-      title: "1. Sorting Multi-Sensor Telemetry",
-      body: "Imagine receiving streams of multi-sensor telemetry without ground-truth labels. How do we discover underlying generative regimes? We turn to latent variable models and Expectation-Maximization [@bishop2006prml].",
-      callout: "Right now on screen, you see the 3-cluster EM scatter plot illustrating unsupervised regime discovery.",
-      presetPatch: { view: "em", emSteps: 0 }
+      kicker: "Unsupervised Telemetry",
+      title: "1. Discovering Hidden Regimes Without Labels",
+      body: "An autonomous robot logs unlabeled multi-sensor readings across distinct operating regimes. On the left panel right now, 36 telemetry points sit beneath three unaligned Gaussian ellipses at iteration 0; on the right panel, the Evidence Lower Bound curve waits at its initial log-likelihood dot.",
+      callout: "Expectation-Maximization discovers latent regimes and component covariances from unlabeled observations.",
+      presetPatch: { view: "em", emSteps: 0, sep: 2.4 }
     },
     {
       id: "intro-2",
       kicker: "Expectation-Maximization",
-      title: "2. Iterative Parameter Ascent",
-      body: "The EM algorithm alternates between computing expected responsibilities (E-step) and maximizing expected complete-data log likelihood (M-step), guaranteeing monotone ascent on the marginal likelihood [@bishop2006prml].",
-      callout: "Advance EM iterations to watch component means and covariance ellipses adapt to the clusters.",
-      presetPatch: { view: "em", emSteps: 4 }
+      title: "2. Soft Responsibilities and Monotone Ascent",
+      body: "Each EM cycle alternates an E-step that assigns soft posterior responsibilities $\\gamma_{nk}$ with an M-step that updates mixture weights, means, and covariances. Notice how the covariance ellipses snap onto the three clusters while the right-hand ELBO trajectory climbs monotonically.",
+      callout: "Advancing EM iterations guarantees non-decreasing marginal log-likelihood at every step.",
+      presetPatch: { view: "em", emSteps: 6, sep: 2.4 }
     },
     {
       id: "intro-3",
-      kicker: "Variational Inference",
-      title: "3. Approximating Intractable Posteriors",
-      body: "When exact Bayesian inference is intractable, Variational Inference optimizes a factorized distribution to lower bound the marginal likelihood by minimizing Kullback-Leibler divergence [@bishop2006prml].",
-      callout: "Switching to the VI vs EP view reveals the mode-seeking behavior of Mean-Field VI.",
-      presetPatch: { view: "viep", rho: 0.75 }
+      kicker: "Probabilistic PCA",
+      title: "3. Continuous Latents Under Isotropic Noise",
+      body: "Replacing discrete cluster indices with a continuous latent vector $z \\sim \\mathcal{N}(0, I)$ gives Probabilistic PCA. Because observation noise $\\sigma^2 I$ is modeled explicitly, PPCA posterior reconstructions shrink toward the data mean rather than projecting orthogonally.",
+      callout: "As isotropic noise grows, PPCA scales latent reconstructions down toward the sample mean.",
+      presetPatch: { view: "ppca", noiseSigma2: 0.4 }
     },
     {
       id: "intro-4",
-      kicker: "Expectation Propagation",
-      title: "4. Moment Matching & Mass Covering",
-      body: "Unlike mode-seeking Mean-Field VI, Expectation Propagation minimizes inclusive KL divergence, yielding mass-covering approximations that capture global covariance structures [@bishop2006prml].",
-      callout: "Observe how the teal EP ellipse covers the full target support compared to the orange VI ellipse.",
-      presetPatch: { view: "viep", rho: -0.75 }
+      kicker: "Factor Analysis",
+      title: "4. Diagonal Noise Defeats Anisotropic Skew",
+      body: "Real sensor arrays rarely share equal noise across channels. On the left panel now, noisy Y-axis measurements pull isotropic PPCA (orange) sharply away from the true 45-degree latent axis, whereas Factor Analysis (blue) absorbs per-channel noise into a diagonal matrix $\\Psi$.",
+      callout: "Factor Analysis separates unique per-sensor noise from shared latent covariance.",
+      presetPatch: { view: "fa_ica", sensorNoiseY: 1.6, icaAngleDeg: 0, icaMixAngleDeg: 35 }
     },
     {
       id: "intro-5",
-      kicker: "Probabilistic PCA",
-      title: "5. Latent Factor Shrinkage",
-      body: "Probabilistic Principal Component Analysis extends standard PCA into a generative Gaussian latent variable model with explicit isotropic noise, robustly handling variance shrinkage [@bishop2006prml].",
-      callout: "Inspect how noise variance pulls reconstructions toward the distribution mean.",
-      presetPatch: { view: "ppca", noiseSigma2: 0.4 }
+      kicker: "Independent Components",
+      title: "5. Beyond Covariance via Non-Gaussianity",
+      body: "Whitening removes second-order correlation, yet any orthogonal rotation leaves Gaussian variables uncorrelated. On the right panel, FastICA searches for the rotation angle that maximizes excess kurtosis on super-Gaussian sources, snapping the mixed arms onto clean independent axes.",
+      callout: "Non-Gaussianity breaks the rotational symmetry left unresolved by PCA and whitening.",
+      presetPatch: { view: "fa_ica", sensorNoiseY: 1.4, icaAngleDeg: 35, icaMixAngleDeg: 35 }
     }
   ],
 
   steps: [
     {
       id: "step-1",
-      title: "GMM Expectation Maximization",
-      body: "Iterative soft assignment and parameter updating. Observe how soft responsibilities cluster data points and drive parameter updates across successive iterations.",
-      tryPrompt: "Increase EM iterations to at least 4 to watch the clusters converge.",
+      title: "GMM Expectation-Maximization",
+      body: "Start from poorly placed isotropic ellipses at iteration 1 and advance the EM cycle. Each E-step evaluates soft component responsibilities $\\gamma_{nk}$, blending point colors on the left scatter plot, and each M-step recenters means and reshapes covariance ellipses to fit the local point cloud.",
+      tryPrompt: "Increase EM iterations to at least 5 (using the slider or dragging the Steps handle) to align all three ellipses.",
       visibleControls: ["view", "emSteps", "sep"],
       visibleLayers: ["points", "ellipses", "means"],
-      focusHandles: ["m6-stage"],
-      whyExplanation: "When latent component assignments are unobserved, direct optimization of marginal likelihood is difficult. EM introduces auxiliary responsibilities to iteratively maximize expected complete-data log likelihood.",
-      takeaway: "EM guarantees monotone ascent of log likelihood through alternating expectation and maximization.",
+      focusHandles: ["m6-em-steps"],
+      presetPatch: { view: "em", emSteps: 1, sep: 2.4 },
+      whyExplanation: "Because latent cluster labels are unobserved, marginal log-likelihood forms a log-sum-exp objective with no closed-form solution. Alternating E-step responsibilities with closed-form weighted M-step statistics turns each update into a tractable convex step on the lower bound.",
+      takeaway: "EM alternates soft responsibility estimation with weighted Gaussian updates to fit multi-modal data.",
       goal: {
-        prompt: "Set EM steps to 4 or more.",
-        check: (sim: LabM6Sim) => sim.view === "em" && sim.emSteps >= 4
+        prompt: "Set EM iterations to 5 or more.",
+        check: (sim: LabM6Sim) => sim.view === "em" && sim.emSteps >= 5
       },
       formalization: {
-        label: "EM Lower Bound",
-        formula: "\\ln p(X|\\theta) = \\mathcal{L}(q, \\theta) + \\text{KL}(q \\parallel p)",
+        label: "EM Lower Bound Identity",
+        formula: "\\ln p(X \\mid \\theta) = \\mathcal{L}(q, \\theta) + D_{\\text{KL}}(q \\parallel p)",
         citations: ["bishop2006prml"]
       },
       microCheck: {
         question: "What does the E-step compute in Gaussian Mixture EM?",
         options: [
-          "Expected responsibilities of components for each data point",
-          "Exact posterior covariance matrix across all parameters",
-          "Hard cluster assignments without overlap",
-          "Global noise variance parameter"
+          "Soft posterior responsibilities of each component for every data point",
+          "Exact posterior covariance across all model parameters jointly",
+          "Hard nearest-centroid assignments with zero overlap",
+          "A single isotropic noise variance shared across clusters"
         ],
         correctIndex: 0,
-        hint: "E-step evaluates latent responsibilities given current parameters.",
-        explanation: "The E-step calculates the posterior probability (responsibility) that each component generated each data point."
+        hint: "The E-step evaluates the posterior over discrete latent assignments given current parameters.",
+        explanation: "The E-step sets the variational distribution equal to the exact posterior over latent cluster assignments, yielding soft responsibilities between 0 and 1."
       }
     },
     {
       id: "step-2",
-      title: "Monotone ELBO Ascent and Log Likelihood Convergence History",
-      body: "Tracing evidence lower bound convergence across EM iterations. Examine the log likelihood history curve to verify stable optimization ascent without divergence across successive steps.",
-      tryPrompt: "Increase EM steps to 10 or more to inspect advanced convergence history.",
-      visibleControls: ["view", "emSteps"],
+      title: "Monotone ELBO Ascent and Cluster Separation",
+      body: "Now observe closely overlapping clusters at separation 1.6 after 2 EM steps. Watch the right panel's dot-marked log-likelihood curve as you both increase cluster separation and run further EM iterations: tighter cluster overlap lowers overall likelihood and slows convergence compared to well-separated regimes.",
+      tryPrompt: "Raise EM iterations to 10 or more and increase Cluster Separation to at least 2.6.",
+      visibleControls: ["view", "emSteps", "sep"],
       visibleLayers: ["elboCurve"],
-      focusHandles: ["m6-stage"],
-      whyExplanation: "Tracking ELBO values confirms that the optimization landscape behaves correctly without numerical divergence or pathological singularities.",
-      takeaway: "The Evidence Lower Bound rises monotonically with each complete EM cycle.",
+      focusHandles: ["m6-em-steps"],
+      presetPatch: { view: "em", emSteps: 2, sep: 1.6 },
+      bridgePages: [
+        {
+          id: "bridge-em-elbo",
+          kicker: "Bridge: Convergence Geometry",
+          title: "Why ELBO Never Steps Downward",
+          body: "Setting $q(Z) = p(Z \\mid X, \\theta^{(t)})$ in the E-step zeroes the KL gap so the ELBO touches the true log-likelihood tangentially. Maximizing the ELBO in the M-step therefore forces marginal log-likelihood upward until a local stationary point is reached, just as variational methods in [Lab M.10](#lab=variational-inference-ep-sparse-gp) generalize when $q$ is restricted.",
+          callout: "Notice how well-separated clusters converge rapidly while overlapping clusters plateau lower.",
+          presetPatch: { view: "em", emSteps: 8, sep: 1.5 }
+        }
+      ],
+      whyExplanation: "Increasing cluster separation reduces ambiguity in component responsibilities, driving $\\gamma_{nk}$ toward 0 or 1 and boosting complete-data likelihood. Plotting every iteration dot confirms monotone non-decrease of the ELBO without step-size tuning.",
+      takeaway: "Every complete E-M cycle raises or preserves the Evidence Lower Bound until convergence.",
       goal: {
-        prompt: "Set EM steps to 10 or more.",
-        check: (sim: LabM6Sim) => sim.view === "em" && sim.emSteps >= 10
+        prompt: "Reach at least 10 EM iterations with Cluster Separation at 2.6 or higher.",
+        check: (sim: LabM6Sim) => sim.view === "em" && sim.emSteps >= 10 && sim.sep >= 2.6
       },
       formalization: {
-        label: "Evidence Lower Bound",
-        formula: "\\mathcal{L}(q, \\theta) = \\sum_n \\sum_k \\gamma_{nk} \\ln \\left(\\frac{\\pi_k N(x_n | \\mu_k, \\Sigma_k)}{\\gamma_{nk}}\\right)",
+        label: "GMM Evidence Lower Bound",
+        formula: "\\mathcal{L}(q, \\theta) = \\sum_{n=1}^{N} \\sum_{k=1}^{K} \\gamma_{nk} \\ln \\left(\\frac{\\pi_k \\mathcal{N}(x_n \\mid \\mu_k, \\Sigma_k)}{\\gamma_{nk}}\\right)",
         citations: ["bishop2006prml"]
       }
     },
     {
       id: "step-3",
-      title: "Variational Inference vs Expectation Propagation",
-      body: "Mode-seeking versus mass-covering divergences. Contrast Mean-Field Variational Inference, which minimizes exclusive Kullback-Leibler divergence to achieve tight mode-seeking approximation, with Expectation Propagation, which minimizes inclusive KL divergence to achieve mass-covering dispersion across targets.",
-      tryPrompt: "Adjust correlation rho to 0.80 or higher to examine divergence discrepancies.",
-      visibleControls: ["view", "rho"],
-      visibleLayers: ["viEllipse", "epEllipse", "targetEllipse"],
-      focusHandles: ["m6-stage"],
-      whyExplanation: "Minimizing exclusive KL in VI penalizes placing probability mass where the true density is zero, leading to tight mode-seeking behavior. EP's moment matching captures full target dispersion.",
-      takeaway: "Mean-Field VI underestimates posterior variance, whereas EP preserves global support.",
+      title: "Probabilistic PCA Noise Shrinkage",
+      body: "Switch to the Probabilistic PCA view, where blue observed samples project onto a 1D principal subspace. Unlike standard PCA's orthogonal projection (gray segments), PPCA models isotropic observation noise $\\sigma^2 I$, shrinking purple latent reconstructions $W \\mathbb{E}[z \\mid x]$ toward the sample mean as noise increases.",
+      tryPrompt: "Increase Noise Variance to 1.5 or higher and watch the shrinkage gauge and purple reconstructions pull inward.",
+      visibleControls: ["view", "noiseSigma2"],
+      visibleLayers: ["ppcaRecon", "pcaRecon", "points"],
+      focusHandles: ["m6-ppca-noise"],
+      presetPatch: { view: "ppca", noiseSigma2: 0.4 },
+      bridgePages: [
+        {
+          id: "bridge-ppca",
+          kicker: "Bridge: Discrete to Continuous Latents",
+          title: "From Mixture Indices to Gaussian Subspaces",
+          body: "EM fits discrete latent classes; Probabilistic PCA replaces the discrete label with a continuous Gaussian factor $z \\sim \\mathcal{N}(0, I)$ mapped linearly through $W z + \\mu$. Using the Gaussian conditioning rules from [Lab M.2](#lab=gaussian-precision-exponential-family), the posterior mean over $z$ automatically attenuates noisy observations.",
+          callout: "When observation noise variance dominates signal eigenvalue $\\lambda_1$, the shrinkage factor drops toward zero.",
+          presetPatch: { view: "ppca", noiseSigma2: 0.2 }
+        }
+      ],
+      whyExplanation: "Raising isotropic noise $\\sigma^2$ shrinks the maximum-likelihood loading norm $\\|w_{\\text{ML}}\\|^2 = \\max(0, \\lambda_1 - \\sigma^2)$ and reduces the posterior gain $w^\\top (w w^\\top + \\sigma^2 I)^{-1}$. Consequently, PPCA shrinks reconstructions toward the mean to avoid fitting noise.",
+      takeaway: "PPCA performs Bayesian shrinkage along the principal subspace proportional to signal-to-noise ratio.",
       goal: {
-        prompt: "Set correlation rho to at least 0.80.",
-        check: (sim: LabM6Sim) => sim.view === "viep" && Math.abs(sim.rho) >= 0.80
+        prompt: "Set Noise Variance to 1.5 or higher.",
+        check: (sim: LabM6Sim) => sim.view === "ppca" && sim.noiseSigma2 >= 1.5
       },
       formalization: {
-        label: "Divergence Asymmetry in VI/EP",
-        formula: "\\text{KL}(q \\parallel p) \\quad \\text{vs} \\quad \\text{KL}(p \\parallel q)",
+        label: "PPCA Generative Model & Shrinkage",
+        formula: "x = W z + \\mu + \\epsilon, \\quad \\epsilon \\sim \\mathcal{N}(0, \\sigma^2 I), \\quad \\mathbb{E}[z \\mid x] = (W^\\top W + \\sigma^2 I)^{-1} W^\\top (x - \\mu)",
         citations: ["bishop2006prml"]
       },
       microCheck: {
-        question: "Why does Mean-Field VI tend to underestimate variance in correlated distributions?",
+        question: "Why do PPCA reconstructions move closer to the data mean as noise variance grows?",
         options: [
-          "Exclusive KL penalizes missing mass in regions where q is zero, forcing it to hug the dominant mode",
-          "Inclusive KL encourages wider dispersion than the target",
-          "Factorized q distributions explicitly enforce zero covariance",
-          "EM updates shrink component weights prematurely"
+          "PPCA discards the largest eigenvector and projects onto the smallest",
+          "The posterior mean shrinks latent projections by signal variance over total variance",
+          "Standard PCA automatically subtracts isotropic noise from data points",
+          "PPCA enforces zero correlation between observed dimensions"
         ],
-        correctIndex: 2,
-        hint: "Mean-field assumes factorized q(z) = product q_i(z_i).",
-        explanation: "Factorized mean-field approximating distributions assume independence between latent dimensions, artificially constraining covariance."
+        correctIndex: 1,
+        hint: "Look at the denominator (W^T W + sigma^2 I) in the latent posterior expectation.",
+        explanation: "Because observations combine true latent signal with noise variance sigma^2, the Bayes-optimal linear estimator attenuates projections by ||w||^2 / (||w||^2 + sigma^2)."
       }
     },
     {
       id: "step-4",
-      title: "Probabilistic PCA Shrinkage",
-      body: "Generative dimensionality reduction with explicit noise. Observe how isotropic noise variance shrinks PPCA reconstructions compared to orthogonal standard PCA projections.",
-      tryPrompt: "Increase noise variance above 1.5 to observe pronounced shrinkage behavior.",
-      visibleControls: ["view", "noiseSigma2"],
-      visibleLayers: ["ppcaRecon", "pcaRecon", "points"],
-      focusHandles: ["m6-stage"],
-      whyExplanation: "Standard PCA performs orthogonal projection without probabilistic noise models. PPCA models sensor noise explicitly, yielding analytically sound latent factor estimates.",
-      takeaway: "PPCA accounts for observation noise, shrinking latent projections toward the data mean when noise is high.",
+      title: "Factor Analysis vs. PPCA and FastICA Demixing",
+      body: "In the FA & ICA view, the left panel injects heavy noise into channel Y: isotropic PPCA tilts steeply toward the noisy Y-axis, while Factor Analysis absorbs per-channel noise into diagonal $\\Psi$ to track the true 45-degree loading. On the right panel, rotate the unmixing angle of whitened cocktail-party mixtures until excess kurtosis peaks and recovers the independent Laplace arms.",
+      tryPrompt: "Adjust Unmixing Angle until excess kurtosis matches the FastICA optimum (around 35 degrees for the default mixture).",
+      visibleControls: ["view", "sensorNoiseY", "icaAngleDeg", "icaMixAngleDeg"],
+      visibleLayers: ["fa", "ica"],
+      focusHandles: ["m6-fa-noise", "m6-ica-angle"],
+      presetPatch: { view: "fa_ica", sensorNoiseY: 1.4, icaAngleDeg: 0, icaMixAngleDeg: 35 },
+      bridgePages: [
+        {
+          id: "bridge-fa-ica",
+          kicker: "Bridge: Isotropic vs. Diagonal & Non-Gaussian",
+          title: "Fixing Heteroscedastic Noise and Rotational Ambiguity",
+          body: "Isotropic PPCA breaks when one sensor is noisier than another, and even Factor Analysis remains invariant to latent orthogonal rotations $W \\mapsto W R$ when $z$ is Gaussian. FastICA resolves that rotational ambiguity whenever sources are non-Gaussian, maximizing kurtosis or negentropy after whitening.",
+          callout: "Watch how Factor Analysis stays locked onto the true 45-degree signal while FastICA aligns the star arms.",
+          presetPatch: { view: "fa_ica", sensorNoiseY: 1.6, icaAngleDeg: 0, icaMixAngleDeg: 35 }
+        }
+      ],
+      whyExplanation: "Whitening sets the sample covariance to the identity matrix, leaving all orthogonal rotations indistinguishable by second-order statistics alone. Rotating to maximize excess kurtosis $\\mathbb{E}[u^4] - 3$ isolates the sparse super-Gaussian axes where the mixed channels decouple into independent sources.",
+      takeaway: "Factor Analysis models per-channel noise variance, while FastICA exploits non-Gaussianity to unmix orthogonal rotations.",
       goal: {
-        prompt: "Set noise variance sigma^2 to 1.5 or higher.",
-        check: (sim: LabM6Sim) => sim.view === "ppca" && sim.noiseSigma2 >= 1.5
+        prompt: "Tune Unmixing Angle within 0.15 kurtosis of the FastICA optimum.",
+        check: (sim: LabM6Sim) => {
+          if (sim.view !== "fa_ica") return false;
+          const res = computeFactorAnalysisAndIca({
+            sensorNoiseY: sim.sensorNoiseY,
+            icaAngleDeg: sim.icaAngleDeg,
+            icaMixAngleDeg: sim.icaMixAngleDeg
+          });
+          return Math.abs(res.ica.currentKurtosis - res.ica.optimalKurtosis) <= 0.15;
+        }
       },
       formalization: {
-        label: "PPCA Generative Model",
-        formula: "x = W z + \\mu + \\epsilon, \\quad \\epsilon \\sim \\mathcal{N}(0, \\sigma^2 I)",
+        label: "Factor Analysis & Excess Kurtosis",
+        formula: "x = W z + \\mu + \\epsilon, \\quad \\epsilon \\sim \\mathcal{N}(0, \\Psi), \\quad \\kappa(u) = \\mathbb{E}[u^4] - 3",
         citations: ["bishop2006prml"]
+      },
+      microCheck: {
+        question: "Why does Factor Analysis outperform isotropic PPCA when channel Y has much higher noise than channel X?",
+        options: [
+          "Factor Analysis applies a nonlinear kernel before eigendecomposition",
+          "Factor Analysis maximizes fourth-order kurtosis instead of likelihood",
+          "Factor Analysis fits a diagonal noise covariance Psi so channel-specific noise does not skew W",
+          "Factor Analysis forces the loading vector W to have unit L1 norm"
+        ],
+        correctIndex: 2,
+        hint: "Compare isotropic sigma^2 I in PPCA with diagonal Psi = diag(psi_1, psi_2) in Factor Analysis.",
+        explanation: "Factor Analysis allows each observed coordinate to have its own noise variance psi_i, preventing a single noisy sensor from rotating the inferred shared factor."
       }
     }
   ],
@@ -383,180 +573,228 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
     {
       id: "q1",
       title: "E-Step Purpose",
-      question: "What is the primary role of the E-step in Expectation-Maximization?",
+      question: "What is the primary role of the E-step in Gaussian Mixture Expectation-Maximization?",
       options: [
-        "Updating component covariance matrices directly",
-        "Maximizing expected complete-data log likelihood",
-        "Computing posterior responsibilities of latent variables given current parameters",
-        "Estimating noise variance shrinkage factors"
+        "Updating component covariance matrices via Cholesky factorization",
+        "Maximizing complete-data log-likelihood with fixed weights",
+        "Computing posterior responsibilities of latent components for each point",
+        "Estimating isotropic noise variance shrinkage factors"
       ],
       correctIndex: 2,
-      hint: "E stands for Expectation of latent variables.",
-      explanation: "The E-step evaluates posterior responsibilities for latent component assignments given current model parameters."
+      hint: "E stands for Expectation of the discrete latent component indicator.",
+      explanation: "The E-step evaluates the posterior probability (responsibility) that each Gaussian component generated each observed sample under current parameters."
     },
     {
       id: "q2",
-      title: "VI vs EP Divergence",
-      question: "How does Mean-Field Variational Inference differ from Expectation Propagation in terms of divergence?",
+      title: "EM Monotone Ascent",
+      question: "In GMM EM convergence, what guarantees that marginal log-likelihood never decreases across iterations?",
       options: [
-        "VI minimizes exclusive KL (mode-seeking), whereas EP minimizes inclusive KL (mass-covering)",
-        "VI uses maximum likelihood while EP uses MAP estimation",
-        "VI only applies to discrete variables",
-        "EP is deterministic while VI is purely stochastic"
+        "Convexity of the mixture proportions",
+        "Orthogonalization of component mean vectors",
+        "Clamping all eigenvalues to unit variance",
+        "Maximizing the tight Evidence Lower Bound in the M-step"
       ],
-      correctIndex: 0,
-      hint: "Check the direction of KL minimization.",
-      explanation: "VI minimizes KL(q||p) (mode-seeking), while EP minimizes KL(p||q) (mass-covering)."
+      correctIndex: 3,
+      hint: "After the E-step makes the bound tight, the M-step raises the bound.",
+      explanation: "Because the E-step matches q to the exact posterior (zero KL gap) and the M-step maximizes the ELBO over parameters, the marginal log-likelihood cannot decrease."
     },
     {
       id: "q3",
-      title: "PPCA vs Standard PCA",
+      title: "PPCA vs. Standard PCA",
       question: "What distinguishes Probabilistic PCA from standard orthogonal PCA?",
       options: [
-        "PPCA requires non-linear kernel functions",
-        "PPCA assumes a generative linear Gaussian model with explicit isotropic noise variance",
-        "PPCA avoids computing eigenvectors entirely",
-        "PPCA is restricted to one-dimensional latent spaces"
+        "PPCA requires non-linear RBF kernel mappings",
+        "PPCA defines a generative linear-Gaussian model with explicit isotropic noise variance",
+        "PPCA eliminates the need for covariance eigenvalues",
+        "PPCA restricts latent variables to discrete categorical states"
       ],
       correctIndex: 1,
-      hint: "PPCA introduces an explicit noise term epsilon.",
-      explanation: "PPCA defines an explicit generative Gaussian framework with isotropic noise variance sigma^2 I."
+      hint: "Think about the generative noise term epsilon added to Wz + mu.",
+      explanation: "PPCA formulates dimensionality reduction as a generative Gaussian latent variable model with isotropic observation noise $\\sigma^2 I$, inducing Bayesian shrinkage."
     },
     {
       id: "q4",
-      title: "EM Monotone Ascent",
-      question: "In GMM EM convergence, what guarantees monotone non-decrease of the marginal log likelihood?",
+      title: "Factor Analysis Resilience",
+      question: "When one sensor channel suffers much larger independent noise than others, why does Factor Analysis recover the latent axis better than PPCA?",
       options: [
-        "Convexity of the mixture weights",
-        "Orthogonalization of component means",
-        "Ensuring positive definite covariance matrices",
-        "Maximizing the lower bound (ELBO) in the M-step"
+        "Factor Analysis models separate diagonal noise variances for each sensor channel",
+        "Factor Analysis ignores sample cross-covariances completely",
+        "PPCA assumes zero mean while Factor Analysis centers the data",
+        "Factor Analysis whitens the data before computing cluster responsibilities"
       ],
-      correctIndex: 3,
-      hint: "ELBO maximization ensures log likelihood never decreases.",
-      explanation: "The M-step maximizes the ELBO with respect to parameters, which guarantees non-decrease of the true marginal log likelihood."
+      correctIndex: 0,
+      hint: "Compare $\\sigma^2 I$ against $\\Psi = \\operatorname{diag}(\\psi_1, \\dots, \\psi_D)$.",
+      explanation: "PPCA forces equal noise variance across all coordinates, mistaking high channel noise for shared signal variance, whereas Factor Analysis absorbs per-channel noise in $\\Psi$."
     },
     {
       id: "q5",
-      title: "Foundational Review",
-      question: "Which foundational lab should you review for Bayesian decision theory and entropy fundamentals?",
+      title: "FastICA Demixing Principle",
+      question: "After ZCA whitening removes all pairwise correlations between mixed signals, how does FastICA identify the true unmixing rotation?",
       options: [
-        "Lab M.1 Bayes Decision & KL Divergence",
-        "Lab M.3 Evidence & Laplace Approximation",
-        "Lab M.4 Kernels, SVM & GP",
-        "Lab 4.3 World Models"
+        "By choosing the eigenvector with the largest sample variance",
+        "By minimizing the diagonal elements of the residual noise matrix",
+        "By rotating the whitened signals to maximize non-Gaussianity such as excess kurtosis",
+        "By running k-means clustering on the whitened coordinates"
       ],
-      correctIndex: 0,
-      hint: "Look at the first lab in the ML theory pillar.",
-      explanation: "[Lab M.1](#lab=bayes-decision-kl-divergence) covers Bayesian decision theory, entropy, and KL divergence."
+      correctIndex: 2,
+      hint: "Second-order covariance is invariant to rotation after whitening, so higher-order statistics are required.",
+      explanation: "Because whitened variables already have identity covariance for any orthogonal rotation, FastICA maximizes non-Gaussianity (such as excess kurtosis $\\mathbb{E}[u^4] - 3$) to separate independent sources."
     }
   ],
 
   diveDeeper: [
     {
       id: "dd-1",
-      title: "EM and Variational Inference Connections",
+      title: "EM as Coordinate Ascent on the ELBO",
       category: "theory",
-      markdown: "Exploring how EM can be viewed as coordinate ascent on the evidence lower bound (ELBO) over variational distributions and model parameters [@bishop2006prml]."
+      markdown: "Expectation-Maximization alternates setting $q(Z) = p(Z \\mid X, \\theta)$ with maximizing the complete-data expected log-likelihood over $\\theta$. When the exact posterior $p(Z \\mid X, \\theta)$ itself becomes intractable, restricting $q$ to a factorized family yields Mean-Field Variational Inference and Expectation Propagation in [Lab M.10](#lab=variational-inference-ep-sparse-gp).",
+      formula: "\\mathcal{L}(q, \\theta) = \\mathbb{E}_{q}[\\ln p(X, Z \\mid \\theta)] - \\mathbb{E}_{q}[\\ln q(Z)]",
+      citations: ["bishop2006prml"]
     },
     {
       id: "dd-2",
-      title: "Advanced Deterministic Approximate Inference",
+      title: "PPCA, Factor Analysis, and Gaussian Conditioning",
       category: "theory",
-      markdown: "Deep dive into Expectation Propagation, Power Expectation Propagation, and variational message passing frameworks for complex graphical models [@bishop2006prml]."
+      markdown: "Both PPCA ($\\Psi = \\sigma^2 I$) and Factor Analysis ($\\Psi = \\operatorname{diag}(\\psi_1, \\dots, \\psi_D)$) induce a structured marginal Gaussian $\\mathcal{N}(\\mu, W W^\\top + \\Psi)$ and closed-form latent posterior via the Gaussian conditioning identities studied in [Lab M.2](#lab=gaussian-precision-exponential-family). While PPCA scales with the data covariance eigenspectrum, Factor Analysis is scale-covariant to per-channel measurement units.",
+      formula: "\\Sigma = W W^\\top + \\Psi, \\quad G = (I + W^\\top \\Psi^{-1} W)^{-1}",
+      citations: ["bishop2006prml"]
     },
     {
       id: "dd-3",
-      title: "Probabilistic Latent Variable Models",
-      category: "theory",
-      markdown: "Connecting PPCA, Factor Analysis, and Latent Variable Models to modern representation learning and variational autoencoders [see also [Lab 4.3](#lab=world-models-jepa-mpc)]."
+      title: "Independent Component Analysis and Cocktail-Party Demixing",
+      category: "systems",
+      markdown: "In blind source separation, sensors record linear mixtures $x = A s$ of independent non-Gaussian sources. Symmetric ZCA whitening transforms $x$ to unit covariance, leaving only an unknown orthogonal rotation matrix $R$. Maximizing fourth-order excess kurtosis $\\mathbb{E}[(w^\\top z)^4] - 3$ via fixed-point FastICA updates recovers the independent source axes up to sign and permutation.",
+      formula: "w \\leftarrow \\mathbb{E}[z (w^\\top z)^3] - 3 w, \\quad w \\leftarrow w / \\|w\\|",
+      citations: ["bishop2006prml"]
     }
   ],
 
-  getHud(sim: LabM6Sim, params: LabParams, stepIndex: number, time: number): HudMetric[] {
-    const p = toSimParams({ view: sim.view, emSteps: sim.emSteps, sep: sim.sep, rho: sim.rho, noiseSigma2: sim.noiseSigma2 });
-    if (p.view === "em") {
-      const emRes = computeGmmEm({ steps: p.emSteps, sep: p.sep });
+  getHud(sim: LabM6Sim, params: LabParams): HudMetric[] {
+    syncSimWithParams(sim, params);
+    if (sim.view === "em") {
+      const emRes = computeGmmEm({ steps: sim.emSteps, sep: sim.sep });
       const curLl = emRes.logLikelihoodHistory[emRes.logLikelihoodHistory.length - 1] ?? 0;
       return [
-        { label: "EM Iter", value: `${p.emSteps}` },
-        { label: "Log-Lik", value: curLl.toFixed(1) },
-        { label: "Clusters", value: "3" }
-      ];
-    } else if (p.view === "viep") {
-      const viRes = computeViVsEp2D({ rho: p.rho });
-      return [
-        { label: "Rho", value: p.rho.toFixed(2) },
-        { label: "VI Var", value: viRes.viVar.toFixed(2) },
-        { label: "EP Var", value: viRes.epVar.toFixed(2) }
-      ];
-    } else {
-      const ppRes = computePpca({ noiseSigma2: p.noiseSigma2 });
-      return [
-        { label: "Noise", value: p.noiseSigma2.toFixed(2) },
-        { label: "Shrink", value: ppRes.shrinkageFactor.toFixed(2) },
-        { label: "Eig 1", value: ppRes.eigenvalues[0].toFixed(1) }
+        { label: "EM Iter", value: `${sim.emSteps}`, tone: "blue" },
+        { label: "Log-Lik", value: curLl.toFixed(1), tone: "purple" },
+        { label: "Separation", value: sim.sep.toFixed(1), tone: "green" }
       ];
     }
+    if (sim.view === "ppca") {
+      const ppRes = computePpca({ noiseSigma2: sim.noiseSigma2 });
+      return [
+        { label: "Noise Var", value: sim.noiseSigma2.toFixed(2), tone: "orange" },
+        { label: "Shrinkage", value: `${(ppRes.shrinkageFactor * 100).toFixed(0)}%`, tone: "purple" },
+        { label: "Top Eigval", value: ppRes.eigenvalues[0].toFixed(2), tone: "blue" }
+      ];
+    }
+    const faIca = computeFactorAnalysisAndIca({
+      sensorNoiseY: sim.sensorNoiseY,
+      icaAngleDeg: sim.icaAngleDeg,
+      icaMixAngleDeg: sim.icaMixAngleDeg
+    });
+    return [
+      { label: "PPCA Err", value: `${faIca.fa.ppcaAngleErrorDeg.toFixed(1)} deg`, tone: "orange" },
+      { label: "FA Err", value: `${faIca.fa.faAngleErrorDeg.toFixed(1)} deg`, tone: "blue" },
+      { label: "Kurtosis", value: faIca.ica.currentKurtosis.toFixed(2), tone: "green" },
+      { label: "Demix Err", value: faIca.ica.demixError.toFixed(2), tone: "purple" }
+    ];
   },
 
   draw(ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabM6Sim>) {
-    const { sim } = state;
-    const p = toSimParams({ view: sim.view, emSteps: sim.emSteps, sep: sim.sep, rho: sim.rho, noiseSigma2: sim.noiseSigma2 });
+    syncSimWithParams(state.sim, state.params);
+    const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
 
-    ctx.clearRect(safe.x, safe.y, safe.w, safe.h);
-
-    const titleLeft = p.view === "em" ? "GMM EM Scatter & Clusters" : p.view === "viep" ? "VI vs EP Target Ellipse" : "PPCA Latent Projections";
-    const titleRight = p.view === "em" ? "Monotone ELBO Ascent" : p.view === "viep" ? "Variance & KL Comparison" : "Eigenvalues & Shrinkage Gauge";
+    const titleLeft =
+      sim.view === "em"
+        ? "GMM EM Scatter & Clusters"
+        : sim.view === "ppca"
+        ? "PPCA Latent Projections"
+        : "Factor Analysis vs. PPCA";
+    const titleRight =
+      sim.view === "em"
+        ? "Monotone ELBO Ascent"
+        : sim.view === "ppca"
+        ? "Eigenvalues & Shrinkage Gauge"
+        : "FastICA Cocktail-Party Demixing";
 
     const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, titleLeft, undefined, PALETTE.blue);
     const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, titleRight, undefined, PALETTE.orange);
 
-    if (p.view === "em") {
-      const emRes = computeGmmEm({ steps: p.emSteps, sep: p.sep });
+    const compactL = left.h < 135 || left.w < 260;
+    const compactR = right.h < 135 || right.w < 260;
 
-      const padX = 40;
-      const padY = 40;
-      const plotW = left.w - padX * 2;
-      const plotH = left.h - padY * 2;
+    if (sim.view === "em") {
+      const emRes = computeGmmEm({ steps: sim.emSteps, sep: sim.sep });
 
-      const minX = -4;
-      const maxX = 4;
-      const minY = -3;
-      const maxY = 3;
-      const transformPt = (pt: [number, number]): [number, number] => {
-        const x = left.x + padX + ((pt[0] - minX) / (maxX - minX)) * plotW;
-        const y = left.y + left.h - padY - ((pt[1] - minY) / (maxY - minY)) * plotH;
-        return [x, y];
-      };
+      let minX = -3.4;
+      let maxX = 3.4;
+      let minY = -2.2;
+      let maxY = 2.6;
+      for (const pt of emRes.points) {
+        minX = Math.min(minX, pt[0]);
+        maxX = Math.max(maxX, pt[0]);
+        minY = Math.min(minY, pt[1]);
+        maxY = Math.max(maxY, pt[1]);
+      }
+      for (const ell of emRes.ellipses) {
+        for (const pt of ell) {
+          minX = Math.min(minX, pt[0]);
+          maxX = Math.max(maxX, pt[0]);
+          minY = Math.min(minY, pt[1]);
+          maxY = Math.max(maxY, pt[1]);
+        }
+      }
+      const padSpanX = Math.max(0.5, (maxX - minX) * 0.12);
+      const padSpanY = Math.max(0.5, (maxY - minY) * 0.14);
+      minX -= padSpanX;
+      maxX += padSpanX;
+      minY -= padSpanY;
+      maxY += padSpanY;
+
+      const topReserve = compactL ? 4 : 24;
+      const botReserve = 28;
+      const sidePad = compactL ? 10 : 18;
+      const plotX = left.x + sidePad;
+      const plotY = left.y + topReserve;
+      const plotW = Math.max(40, left.w - sidePad * 2);
+      const plotH = Math.max(32, left.h - topReserve - botReserve);
+
+      const toPlot = (pt: [number, number]): [number, number] => [
+        plotX + ((pt[0] - minX) / Math.max(1e-6, maxX - minX)) * plotW,
+        plotY + plotH - ((pt[1] - minY) / Math.max(1e-6, maxY - minY)) * plotH
+      ];
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      for (let gx = -3; gx <= 3; gx += 1.5) {
-        const [x0] = transformPt([gx, minY]);
-        const [x1] = transformPt([gx, maxY]);
+      for (let gx = Math.ceil(minX); gx <= Math.floor(maxX); gx += 1.5) {
+        const [x0] = toPlot([gx, minY]);
         ctx.beginPath();
-        ctx.moveTo(x0, left.y + padY);
-        ctx.lineTo(x1, left.y + left.h - padY);
+        ctx.moveTo(x0, plotY);
+        ctx.lineTo(x0, plotY + plotH);
         ctx.stroke();
       }
-      for (let gy = -2; gy <= 2; gy += 1.0) {
-        const [, y0] = transformPt([minX, gy]);
-        const [, y1] = transformPt([maxX, gy]);
+      for (let gy = Math.ceil(minY); gy <= Math.floor(maxY); gy += 1) {
+        const [, y0] = toPlot([minX, gy]);
         ctx.beginPath();
-        ctx.moveTo(left.x + padX, y0);
-        ctx.lineTo(left.x + left.w - padX, y1);
+        ctx.moveTo(plotX, y0);
+        ctx.lineTo(plotX + plotW, y0);
         ctx.stroke();
       }
 
-      const compColors = ["#3b82f6", "#10b981", "#f59e0b"];
+      const compColors = [PALETTE.blue, PALETTE.green, PALETTE.amber];
       emRes.ellipses.forEach((ellipse, k) => {
         ctx.strokeStyle = compColors[k % compColors.length];
         ctx.lineWidth = 2;
         ctx.beginPath();
         ellipse.forEach((pt, i) => {
-          const [cx, cy] = transformPt(pt);
+          const [cx, cy] = toPlot(pt);
           if (i === 0) ctx.moveTo(cx, cy);
           else ctx.lineTo(cx, cy);
         });
@@ -565,210 +803,229 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
       });
 
       emRes.points.forEach((pt, n) => {
-        const [cx, cy] = transformPt(pt);
+        const [cx, cy] = toPlot(pt);
         const r = emRes.responsibilities[n] || [1 / 3, 1 / 3, 1 / 3];
-        const red = Math.round(r[0] * 59 + r[1] * 16 + r[2] * 245);
-        const green = Math.round(r[0] * 130 + r[1] * 185 + r[2] * 158);
-        const blue = Math.round(r[0] * 246 + r[1] * 129 + r[2] * 11);
+        const red = Math.round(r[0] * 42 + r[1] * 27 + r[2] * 237);
+        const green = Math.round(r[0] * 120 + r[1] * 175 + r[2] * 161);
+        const blue = Math.round(r[0] * 214 + r[1] * 122 + r[2] * 0);
         ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
         ctx.beginPath();
-        ctx.arc(cx, cy, 5, 0, 2 * Math.PI);
+        ctx.arc(cx, cy, compactL ? 3.5 : 4.5, 0, 2 * Math.PI);
         ctx.fill();
-        ctx.strokeStyle = "#ffffff";
+        ctx.strokeStyle = PALETTE.white;
         ctx.lineWidth = 1;
         ctx.stroke();
       });
 
       emRes.means.forEach((mean, k) => {
-        const [mx, my] = transformPt(mean);
+        const [mx, my] = toPlot(mean);
         ctx.strokeStyle = compColors[k % compColors.length];
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.5;
+        const cr = compactL ? 5 : 7;
         ctx.beginPath();
-        ctx.moveTo(mx - 8, my - 8);
-        ctx.lineTo(mx + 8, my + 8);
-        ctx.moveTo(mx - 8, my + 8);
-        ctx.lineTo(mx + 8, my - 8);
+        ctx.moveTo(mx - cr, my - cr);
+        ctx.lineTo(mx + cr, my + cr);
+        ctx.moveTo(mx - cr, my + cr);
+        ctx.lineTo(mx + cr, my - cr);
         ctx.stroke();
       });
-
-      const rPadX = 50;
-      const rPadY = 40;
-      const rPlotW = right.w - rPadX * 2;
-      const rPlotH = right.h - rPadY * 2;
-      const llHist = emRes.logLikelihoodHistory;
-      const minLl = Math.min(...llHist) - 10;
-      const maxLl = Math.max(...llHist) + 10;
+      ctx.restore();
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      for (let s = 0; s <= 20; s += 5) {
-        const rx = right.x + rPadX + (s / 20) * rPlotW;
-        ctx.beginPath();
-        ctx.moveTo(rx, right.y + rPadY);
-        ctx.lineTo(rx, right.y + right.h - rPadY);
-        ctx.stroke();
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+      if (!compactL) {
+        const llCur = emRes.logLikelihoodHistory[emRes.logLikelihoodHistory.length - 1] ?? 0;
+        drawPillRow(
+          ctx,
+          [
+            { text: `Steps: ${sim.emSteps}`, color: PALETTE.blue },
+            { text: `LL: ${llCur.toFixed(1)}`, color: PALETTE.purple },
+            { text: `Sep: ${sim.sep.toFixed(1)}`, color: PALETTE.green }
+          ],
+          left.x + 8,
+          left.y + 2,
+          Math.max(60, left.w - 16),
+          { align: "left", rowH: 18 }
+        );
       }
+
+      const track = getPanelTrackGeometry(panels.left);
+      drawSliderRail(ctx, track.x0, track.x1, track.y, sim.emSteps / 20, PALETTE.blue);
+
+      // Right panel: Monotone ELBO Ascent with explicit axes, ticks, and dot markers
+      const llHist = emRes.logLikelihoodHistory;
+      const minRaw = Math.min(...llHist);
+      const maxRaw = Math.max(...llHist);
+      const spanLl = Math.max(8, (maxRaw - minRaw) * 1.25);
+      const minLl = minRaw - spanLl * 0.12;
+      const maxLl = minLl + spanLl;
+
+      const rPadL = compactR ? 38 : 48;
+      const rPadR = compactR ? 12 : 16;
+      const rPadT = compactR ? 10 : 18;
+      const rPadB = compactR ? 22 : 28;
+      const rPlotX = right.x + rPadL;
+      const rPlotY = right.y + rPadT;
+      const rPlotW = Math.max(40, right.w - rPadL - rPadR);
+      const rPlotH = Math.max(32, right.h - rPadT - rPadB);
+
+      const xMaxAxis = Math.max(4, sim.emSteps);
+      const toElboX = (step: number) => rPlotX + (step / xMaxAxis) * rPlotW;
+      const toElboY = (ll: number) =>
+        rPlotY + rPlotH - ((ll - minLl) / Math.max(1e-6, maxLl - minLl)) * rPlotH;
+
+      ctx.save();
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      const yTicks = compactR ? 3 : 4;
+      ctx.font = compactR ? "9px ui-monospace, monospace" : "10px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < yTicks; i++) {
+        const frac = i / Math.max(1, yTicks - 1);
+        const val = minLl + frac * (maxLl - minLl);
+        const y = toElboY(val);
+        ctx.beginPath();
+        ctx.moveTo(rPlotX, y);
+        ctx.lineTo(rPlotX + rPlotW, y);
+        ctx.stroke();
+        ctx.fillText(val.toFixed(0), rPlotX - 5, y);
+      }
+
+      const xTickStep = xMaxAxis <= 6 ? 1 : xMaxAxis <= 12 ? 2 : 5;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let s = 0; s <= xMaxAxis; s += xTickStep) {
+        const x = toElboX(s);
+        ctx.beginPath();
+        ctx.moveTo(x, rPlotY);
+        ctx.lineTo(x, rPlotY + rPlotH);
+        ctx.stroke();
+        ctx.fillText(`${s}`, x, rPlotY + rPlotH + 4);
+      }
+
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(rPlotX, rPlotY);
+      ctx.lineTo(rPlotX, rPlotY + rPlotH);
+      ctx.lineTo(rPlotX + rPlotW, rPlotY + rPlotH);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rPlotX - 6, rPlotY - 6, rPlotW + 12, rPlotH + 12);
+      ctx.clip();
 
       ctx.strokeStyle = PALETTE.blue;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       llHist.forEach((ll, s) => {
-        const rx = right.x + rPadX + (s / Math.max(1, llHist.length - 1)) * rPlotW;
-        const ry = right.y + right.h - rPadY - ((ll - minLl) / Math.max(1, maxLl - minLl)) * rPlotH;
+        const rx = toElboX(s);
+        const ry = toElboY(ll);
         if (s === 0) ctx.moveTo(rx, ry);
         else ctx.lineTo(rx, ry);
       });
       ctx.stroke();
 
-      drawPillRow(
-        ctx,
-        [
-          { text: `Steps: ${p.emSteps}` },
-          { text: `Final LL: ${(llHist[llHist.length - 1] ?? 0).toFixed(1)}` },
-          { text: `Sep: ${p.sep.toFixed(1)}` }
-        ],
-        left.x + 12,
-        left.y + 8,
-        Math.max(60, left.w - 24),
-        { align: "left" }
-      );
+      llHist.forEach((ll, s) => {
+        const rx = toElboX(s);
+        const ry = toElboY(ll);
+        const isLast = s === llHist.length - 1;
+        ctx.fillStyle = isLast ? PALETTE.orange : PALETTE.blue;
+        ctx.beginPath();
+        ctx.arc(rx, ry, isLast ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+      ctx.restore();
 
-    } else if (p.view === "viep") {
-      const viRes = computeViVsEp2D({ rho: p.rho });
+      const lastLl = llHist[llHist.length - 1] ?? 0;
+      const lastX = toElboX(llHist.length - 1);
+      const lastY = toElboY(lastLl);
+      if (!compactR) {
+        drawPillLabel(ctx, `ELBO ${lastLl.toFixed(1)}`, lastX, lastY - 14, {
+          color: PALETTE.orange,
+          border: PALETTE.orange,
+          bounds: { x: rPlotX, y: rPlotY, w: rPlotW, h: rPlotH }
+        });
+      }
+      ctx.restore();
+    } else if (sim.view === "ppca") {
+      const ppRes = computePpca({ noiseSigma2: sim.noiseSigma2 });
 
-      const padX = 50;
-      const padY = 50;
-      const plotW = left.w - padX * 2;
-      const plotH = left.h - padY * 2;
+      let minX = -2.5;
+      let maxX = 2.5;
+      let minY = -2.5;
+      let maxY = 2.5;
+      for (const pt of [...ppRes.points, ...ppRes.pcaRecon, ...ppRes.ppcaRecon]) {
+        minX = Math.min(minX, pt[0]);
+        maxX = Math.max(maxX, pt[0]);
+        minY = Math.min(minY, pt[1]);
+        maxY = Math.max(maxY, pt[1]);
+      }
+      const padSpanX = Math.max(0.6, (maxX - minX) * 0.14);
+      const padSpanY = Math.max(0.6, (maxY - minY) * 0.16);
+      minX -= padSpanX;
+      maxX += padSpanX;
+      minY -= padSpanY;
+      maxY += padSpanY;
 
-      const toPlot = (pt: [number, number]): [number, number] => {
-        const x = left.x + padX + ((pt[0] + 2.5) / 5.0) * plotW;
-        const y = left.y + left.h - padY - ((pt[1] + 2.5) / 5.0) * plotH;
-        return [x, y];
-      };
+      const topReserve = compactL ? 4 : 24;
+      const botReserve = 28;
+      const sidePad = compactL ? 10 : 18;
+      const plotX = left.x + sidePad;
+      const plotY = left.y + topReserve;
+      const plotW = Math.max(40, left.w - sidePad * 2);
+      const plotH = Math.max(32, left.h - topReserve - botReserve);
+
+      const toPlot = (pt: [number, number]): [number, number] => [
+        plotX + ((pt[0] - minX) / Math.max(1e-6, maxX - minX)) * plotW,
+        plotY + plotH - ((pt[1] - minY) / Math.max(1e-6, maxY - minY)) * plotH
+      ];
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      for (let g = -2; g <= 2; g += 1) {
-        const [x0] = toPlot([g, -2.5]);
-        const [x1] = toPlot([g, 2.5]);
+      for (let gx = Math.ceil(minX); gx <= Math.floor(maxX); gx += 1.5) {
+        const [x0] = toPlot([gx, minY]);
         ctx.beginPath();
-        ctx.moveTo(x0, left.y + padY);
-        ctx.lineTo(x1, left.y + left.h - padY);
+        ctx.moveTo(x0, plotY);
+        ctx.lineTo(x0, plotY + plotH);
         ctx.stroke();
-
-        const [, y0] = toPlot([-2.5, g]);
-        const [, y1] = toPlot([2.5, g]);
+      }
+      for (let gy = Math.ceil(minY); gy <= Math.floor(maxY); gy += 1.5) {
+        const [, y0] = toPlot([minX, gy]);
         ctx.beginPath();
-        ctx.moveTo(left.x + padX, y0);
-        ctx.lineTo(left.x + left.w - padX, y1);
+        ctx.moveTo(plotX, y0);
+        ctx.lineTo(plotX + plotW, y0);
         ctx.stroke();
       }
 
-      ctx.strokeStyle = "#0d9488";
-      ctx.lineWidth = 2.5;
+      // Draw principal subspace line through sample mean
+      const dir = ppRes.principalDir;
+      const span = Math.max(maxX - minX, maxY - minY);
+      const [lx0, ly0] = toPlot([ppRes.mean[0] - dir[0] * span, ppRes.mean[1] - dir[1] * span]);
+      const [lx1, ly1] = toPlot([ppRes.mean[0] + dir[0] * span, ppRes.mean[1] + dir[1] * span]);
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      viRes.epEllipse.forEach((pt, i) => {
-        const [cx, cy] = toPlot(pt);
-        if (i === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      });
-      ctx.closePath();
+      ctx.moveTo(lx0, ly0);
+      ctx.lineTo(lx1, ly1);
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.strokeStyle = PALETTE.orange;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      viRes.viEllipse.forEach((pt, i) => {
-        const [cx, cy] = toPlot(pt);
-        if (i === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      });
-      ctx.closePath();
-      ctx.stroke();
-
-      ctx.strokeStyle = PALETTE.ink;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      viRes.targetEllipse.forEach((pt, i) => {
-        const [cx, cy] = toPlot(pt);
-        if (i === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      });
-      ctx.closePath();
-      ctx.stroke();
-
-      const barW = 80;
-      const maxBarH = right.h - 100;
-      const b1x = right.x + right.w * 0.3 - barW * 0.5;
-      const b2x = right.x + right.w * 0.7 - barW * 0.5;
-      const baseY = right.y + right.h - 50;
-
-      const viVarH = viRes.viVar * (maxBarH * 0.8);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(b1x, baseY - viVarH, barW * 0.4, viVarH);
-      const epVarH = viRes.epVar * (maxBarH * 0.8);
-      ctx.fillStyle = "#0d9488";
-      ctx.fillRect(b1x + barW * 0.5, baseY - epVarH, barW * 0.4, epVarH);
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "11px sans-serif";
-      ctx.fillText("Variance", b1x, baseY + 20);
-
-      const klViH = Math.min(maxBarH, viRes.klViQP * 40);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(b2x, baseY - klViH, barW * 0.4, klViH);
-      const klEpH = Math.min(maxBarH, viRes.klEpPQ * 40);
-      ctx.fillStyle = "#0d9488";
-      ctx.fillRect(b2x + barW * 0.5, baseY - klEpH, barW * 0.4, klEpH);
-
-      ctx.fillText("KL Divergence", b2x, baseY + 20);
-
-      drawPillRow(
-        ctx,
-        [
-          { text: `Rho: ${p.rho.toFixed(2)}` },
-          { text: `VI Var: ${viRes.viVar.toFixed(2)}` },
-          { text: `EP Var: ${viRes.epVar.toFixed(2)}` }
-        ],
-        left.x + 12,
-        left.y + 8,
-        Math.max(60, left.w - 24),
-        { align: "left" }
-      );
-
-    } else if (p.view === "ppca") {
-      const ppRes = computePpca({ noiseSigma2: p.noiseSigma2 });
-
-      const padX = 40;
-      const padY = 40;
-      const plotW = left.w - padX * 2;
-      const plotH = left.h - padY * 2;
-
-      const toPlot = (pt: [number, number]): [number, number] => {
-        const x = left.x + padX + ((pt[0] + 3) / 6.0) * plotW;
-        const y = left.y + left.h - padY - ((pt[1] + 3) / 6.0) * plotH;
-        return [x, y];
-      };
-
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1;
-      for (let g = -2; g <= 2; g += 1) {
-        const [x0] = toPlot([g, -3]);
-        const [x1] = toPlot([g, 3]);
-        ctx.beginPath();
-        ctx.moveTo(x0, left.y + padY);
-        ctx.lineTo(x1, left.y + left.h - padY);
-        ctx.stroke();
-
-        const [, y0] = toPlot([-3, g]);
-        const [, y1] = toPlot([3, g]);
-        ctx.beginPath();
-        ctx.moveTo(left.x + padX, y0);
-        ctx.lineTo(left.x + left.w - padX, y1);
-        ctx.stroke();
-      }
-
+      // Orthogonal PCA projection lines
       ppRes.points.forEach((pt, i) => {
         const [px, py] = toPlot(pt);
         const [rx, ry] = toPlot(ppRes.pcaRecon[i]);
@@ -780,82 +1037,383 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
         ctx.stroke();
       });
 
+      // PPCA shrunk reconstructions
       ppRes.ppcaRecon.forEach((pt) => {
         const [cx, cy] = toPlot(pt);
-        ctx.fillStyle = "#8b5cf6";
+        ctx.fillStyle = PALETTE.purple;
         ctx.beginPath();
-        ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
+        ctx.arc(cx, cy, compactL ? 3.2 : 4, 0, 2 * Math.PI);
         ctx.fill();
       });
 
+      // Observed points
       ppRes.points.forEach((pt) => {
         const [cx, cy] = toPlot(pt);
         ctx.fillStyle = PALETTE.blue;
         ctx.beginPath();
-        ctx.arc(cx, cy, 4.5, 0, 2 * Math.PI);
+        ctx.arc(cx, cy, compactL ? 3.5 : 4.2, 0, 2 * Math.PI);
         ctx.fill();
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
       });
 
-      const barW = 70;
-      const baseY = right.y + right.h - 60;
-      const maxL = Math.max(1, ppRes.eigenvalues[0]);
+      // Mean crosshair
+      const [mx, my] = toPlot(ppRes.mean);
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mx - 6, my);
+      ctx.lineTo(mx + 6, my);
+      ctx.moveTo(mx, my - 6);
+      ctx.lineTo(mx, my + 6);
+      ctx.stroke();
+      ctx.restore();
 
-      const h1 = (ppRes.eigenvalues[0] / maxL) * (right.h * 0.5);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(right.x + 50, baseY - h1, barW, h1);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText("Lambda 1", right.x + 50, baseY + 18);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
 
-      const h2 = (ppRes.eigenvalues[1] / maxL) * (right.h * 0.5);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(right.x + 140, baseY - h2, barW, h2);
-      ctx.fillText("Lambda 2", right.x + 140, baseY + 18);
+      if (!compactL) {
+        drawPillRow(
+          ctx,
+          [
+            { text: "Obs", color: PALETTE.blue },
+            { text: "PPCA Shrunk", color: PALETTE.purple },
+            { text: `Shrink: ${(ppRes.shrinkageFactor * 100).toFixed(0)}%`, color: PALETTE.orange }
+          ],
+          left.x + 8,
+          left.y + 2,
+          Math.max(60, left.w - 16),
+          { align: "left", rowH: 18 }
+        );
+      }
 
-      ctx.font = "13px sans-serif";
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Shrinkage Factor: ${(ppRes.shrinkageFactor * 100).toFixed(1)}%`, right.x + 50, right.y + 40);
-
-      drawPillRow(
+      const track = getPanelTrackGeometry(panels.left);
+      drawSliderRail(
         ctx,
-        [
-          { text: `Noise: ${p.noiseSigma2.toFixed(2)}` },
-          { text: `Shrink: ${ppRes.shrinkageFactor.toFixed(2)}` },
-          { text: `Lambda1: ${ppRes.eigenvalues[0].toFixed(1)}` }
-        ],
-        left.x + 12,
-        left.y + 8,
-        Math.max(60, left.w - 24),
-        { align: "left" }
+        track.x0,
+        track.x1,
+        track.y,
+        (sim.noiseSigma2 - 0.05) / 2.45,
+        PALETTE.orange
       );
+
+      // Right panel: Eigenvalues & Shrinkage Gauge (responsive layout)
+      ctx.save();
+      const maxVal = Math.max(2.6, ppRes.eigenvalues[0], sim.noiseSigma2);
+      const rx = right.x + 12;
+      const rw = Math.max(60, right.w - 24);
+      const barItems = [
+        { label: `Eig 1: ${ppRes.eigenvalues[0].toFixed(2)}`, val: ppRes.eigenvalues[0] / maxVal, color: PALETTE.blue },
+        { label: `Eig 2: ${ppRes.eigenvalues[1].toFixed(2)}`, val: ppRes.eigenvalues[1] / maxVal, color: PALETTE.slate },
+        { label: `Noise: ${sim.noiseSigma2.toFixed(2)}`, val: sim.noiseSigma2 / maxVal, color: PALETTE.orange },
+        { label: `Shrink: ${(ppRes.shrinkageFactor * 100).toFixed(1)}%`, val: ppRes.shrinkageFactor, color: PALETTE.purple }
+      ];
+      const rowStep = clamp((right.h - 12) / barItems.length, 22, 46);
+      const barH = compactR ? 8 : 12;
+      ctx.font = compactR ? "600 9.5px Inter, sans-serif" : "600 11px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+
+      barItems.forEach((item, idx) => {
+        const labelY = right.y + 16 + idx * rowStep;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.fillText(item.label, rx, labelY);
+        const by = labelY + 3;
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx, by, rw, barH);
+        ctx.fillStyle = item.color;
+        ctx.fillRect(rx, by, Math.max(3, clamp(item.val, 0, 1) * rw), barH);
+      });
+      ctx.restore();
+    } else {
+      // View: "fa_ica" -> Left: Factor Analysis vs PPCA, Right: FastICA Demixing
+      const faIca = computeFactorAnalysisAndIca({
+        sensorNoiseY: sim.sensorNoiseY,
+        icaAngleDeg: sim.icaAngleDeg,
+        icaMixAngleDeg: sim.icaMixAngleDeg
+      });
+
+      // Left Panel: Factor Analysis vs PPCA
+      let minX = -3.0;
+      let maxX = 3.0;
+      let minY = -3.0;
+      let maxY = 3.0;
+      for (const pt of faIca.fa.points) {
+        minX = Math.min(minX, pt[0]);
+        maxX = Math.max(maxX, pt[0]);
+        minY = Math.min(minY, pt[1]);
+        maxY = Math.max(maxY, pt[1]);
+      }
+      const padSpanX = Math.max(0.5, (maxX - minX) * 0.12);
+      const padSpanY = Math.max(0.5, (maxY - minY) * 0.12);
+      minX -= padSpanX;
+      maxX += padSpanX;
+      minY -= padSpanY;
+      maxY += padSpanY;
+
+      const topReserveL = compactL ? 4 : 24;
+      const botReserveL = 28;
+      const sidePadL = compactL ? 10 : 16;
+      const plotX = left.x + sidePadL;
+      const plotY = left.y + topReserveL;
+      const plotW = Math.max(40, left.w - sidePadL * 2);
+      const plotH = Math.max(32, left.h - topReserveL - botReserveL);
+
+      const toFaPlot = (pt: [number, number]): [number, number] => [
+        plotX + ((pt[0] - minX) / Math.max(1e-6, maxX - minX)) * plotW,
+        plotY + plotH - ((pt[1] - minY) / Math.max(1e-6, maxY - minY)) * plotH
+      ];
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
+
+      const [ax0, ay0] = toFaPlot([0, minY]);
+      const [ax1, ay1] = toFaPlot([0, maxY]);
+      const [bx0, by0] = toFaPlot([minX, 0]);
+      const [bx1, by1] = toFaPlot([maxX, 0]);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay0);
+      ctx.lineTo(ax1, ay1);
+      ctx.moveTo(bx0, by0);
+      ctx.lineTo(bx1, by1);
+      ctx.stroke();
+
+      for (const pt of faIca.fa.points) {
+        const [px, py] = toFaPlot(pt);
+        ctx.fillStyle = "rgba(71, 85, 105, 0.42)";
+        ctx.beginPath();
+        ctx.arc(px, py, compactL ? 2.5 : 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const drawAxisRay = (dir: [number, number], color: string, lw: number, dashed: boolean) => {
+        const norm = Math.max(1e-6, Math.hypot(dir[0], dir[1]));
+        const u: [number, number] = [dir[0] / norm, dir[1] / norm];
+        const rayLen = 2.7;
+        const [p0x, p0y] = toFaPlot([
+          faIca.fa.mean[0] - u[0] * rayLen,
+          faIca.fa.mean[1] - u[1] * rayLen
+        ]);
+        const [p1x, p1y] = toFaPlot([
+          faIca.fa.mean[0] + u[0] * rayLen,
+          faIca.fa.mean[1] + u[1] * rayLen
+        ]);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        if (dashed) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(p0x, p0y);
+        ctx.lineTo(p1x, p1y);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      drawAxisRay(faIca.fa.trueLoading, PALETTE.green, 2.2, true);
+      drawAxisRay(faIca.fa.ppcaDir, PALETTE.orange, 2.6, false);
+      drawAxisRay(faIca.fa.faDir, PALETTE.blue, 2.8, false);
+      ctx.restore();
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+      if (!compactL) {
+        drawPillRow(
+          ctx,
+          [
+            { text: "True 45 deg", color: PALETTE.green },
+            { text: `PPCA Err: ${faIca.fa.ppcaAngleErrorDeg.toFixed(1)} deg`, color: PALETTE.orange },
+            { text: `FA Err: ${faIca.fa.faAngleErrorDeg.toFixed(1)} deg`, color: PALETTE.blue }
+          ],
+          left.x + 8,
+          left.y + 2,
+          Math.max(60, left.w - 16),
+          { align: "left", rowH: 18 }
+        );
+      }
+
+      const trackFa = getPanelTrackGeometry(panels.left);
+      drawSliderRail(
+        ctx,
+        trackFa.x0,
+        trackFa.x1,
+        trackFa.y,
+        (sim.sensorNoiseY - 0.15) / 1.85,
+        PALETTE.orange
+      );
+
+      // Right Panel: FastICA Cocktail-Party Demixing
+      const topReserveR = compactR ? 4 : 24;
+      const botReserveR = 28;
+      const sidePadR = compactR ? 10 : 16;
+      const rPlotX = right.x + sidePadR;
+      const rPlotY = right.y + topReserveR;
+      const rPlotW = Math.max(40, right.w - sidePadR * 2);
+      const rPlotH = Math.max(32, right.h - topReserveR - botReserveR);
+
+      const icaRange = 3.2;
+      const toIcaPlot = (pt: [number, number]): [number, number] => [
+        rPlotX + ((pt[0] + icaRange) / (2 * icaRange)) * rPlotW,
+        rPlotY + rPlotH - ((pt[1] + icaRange) / (2 * icaRange)) * rPlotH
+      ];
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rPlotX, rPlotY, rPlotW, rPlotH);
+      ctx.clip();
+
+      const [cx0, cy0] = toIcaPlot([0, -icaRange]);
+      const [cx1, cy1] = toIcaPlot([0, icaRange]);
+      const [dx0, dy0] = toIcaPlot([-icaRange, 0]);
+      const [dx1, dy1] = toIcaPlot([icaRange, 0]);
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(cx0, cy0);
+      ctx.lineTo(cx1, cy1);
+      ctx.moveTo(dx0, dy0);
+      ctx.lineTo(dx1, dy1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const aligned = Math.abs(faIca.ica.currentKurtosis - faIca.ica.optimalKurtosis) <= 0.2;
+      ctx.fillStyle = aligned ? "rgba(27, 175, 122, 0.58)" : "rgba(98, 80, 214, 0.52)";
+      for (const pt of faIca.ica.unmixed) {
+        const [ux, uy] = toIcaPlot(pt);
+        ctx.beginPath();
+        ctx.arc(ux, uy, compactR ? 2.2 : 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rPlotX, rPlotY, rPlotW, rPlotH);
+
+      if (!compactR) {
+        drawPillRow(
+          ctx,
+          [
+            { text: `Kurt: ${faIca.ica.currentKurtosis.toFixed(2)}`, color: aligned ? PALETTE.green : PALETTE.purple },
+            { text: `Opt: ${faIca.ica.icaOptimalAngleDeg.toFixed(0)} deg`, color: PALETTE.ink },
+            { text: `Err: ${faIca.ica.demixError.toFixed(2)}`, color: PALETTE.blue }
+          ],
+          right.x + 8,
+          right.y + 2,
+          Math.max(60, right.w - 16),
+          { align: "left", rowH: 18 }
+        );
+      }
+
+      const trackIca = getPanelTrackGeometry(panels.right);
+      drawSliderRail(
+        ctx,
+        trackIca.x0,
+        trackIca.x1,
+        trackIca.y,
+        sim.icaAngleDeg / 90,
+        PALETTE.purple
+      );
+    }
+
+    const handles = labM6EmVariationalPpca.getHandles
+      ? labM6EmVariationalPpca.getHandles(safe, state)
+      : [];
+    for (const h of handles) {
+      const boundBox = h.id === "m6-ica-angle" ? right : left;
+      drawDragHandle(ctx, h, {
+        hovered: state.hoveredHandle === h.id || isHandleFocused(state, h.id),
+        active: state.activeHandle === h.id,
+        accent: h.id === "m6-ica-angle" ? PALETTE.purple : PALETTE.blue,
+        bounds: boundBox
+      });
     }
   },
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabM6Sim>): DragHandle[] => {
+    syncSimWithParams(state.sim, state.params);
+    const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
-    const pLeft = panels.left;
+    const leftTrack = getPanelTrackGeometry(panels.left);
+    const rightTrack = getPanelTrackGeometry(panels.right);
+
+    if (sim.view === "em") {
+      const t = sim.emSteps / 20;
+      return [
+        {
+          id: "m6-em-steps",
+          x: leftTrack.x0 + clamp(t, 0, 1) * leftTrack.span,
+          y: leftTrack.y,
+          radius: 10,
+          label: "Steps"
+        }
+      ];
+    }
+    if (sim.view === "ppca") {
+      const t = (sim.noiseSigma2 - 0.05) / 2.45;
+      return [
+        {
+          id: "m6-ppca-noise",
+          x: leftTrack.x0 + clamp(t, 0, 1) * leftTrack.span,
+          y: leftTrack.y,
+          radius: 10,
+          label: "Noise Var"
+        }
+      ];
+    }
+    const tFa = (sim.sensorNoiseY - 0.15) / 1.85;
+    const tIca = sim.icaAngleDeg / 90;
     return [
       {
-        id: "m6-stage",
-        x: pLeft.x + pLeft.w * 0.5,
-        y: pLeft.y + pLeft.h * 0.5,
-        radius: 14,
-        label: "Interactive Control"
+        id: "m6-fa-noise",
+        x: leftTrack.x0 + clamp(tFa, 0, 1) * leftTrack.span,
+        y: leftTrack.y,
+        radius: 10,
+        label: "Noise Y"
+      },
+      {
+        id: "m6-ica-angle",
+        x: rightTrack.x0 + clamp(tIca, 0, 1) * rightTrack.span,
+        y: rightTrack.y,
+        radius: 10,
+        label: "Unmix Deg"
       }
     ];
   },
 
   onDrag(handleId: string, ctx: PointerCtx, sim: LabM6Sim) {
-    if (handleId !== "m6-stage") return;
     const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.52 });
-    const pLeft = panels.left;
-    const relX = clamp((ctx.x - pLeft.x) / Math.max(1, pLeft.w), 0, 1);
+    const leftTrack = getPanelTrackGeometry(panels.left);
+    const rightTrack = getPanelTrackGeometry(panels.right);
 
-    if (sim.view === "em") {
-      sim.emSteps = Math.round(relX * 20);
-    } else if (sim.view === "viep") {
-      sim.rho = -0.90 + relX * 1.80;
-    } else if (sim.view === "ppca") {
-      sim.noiseSigma2 = 0.05 + relX * 2.45;
+    if (handleId === "m6-em-steps") {
+      const relX = clamp((ctx.x - leftTrack.x0) / leftTrack.span, 0, 1);
+      const val = Math.round(relX * 20);
+      sim.emSteps = val;
+      ctx.setParam?.("emSteps", val);
+    } else if (handleId === "m6-ppca-noise") {
+      const relX = clamp((ctx.x - leftTrack.x0) / leftTrack.span, 0, 1);
+      const val = Number((0.05 + relX * 2.45).toFixed(2));
+      sim.noiseSigma2 = val;
+      ctx.setParam?.("noiseSigma2", val);
+    } else if (handleId === "m6-fa-noise") {
+      const relX = clamp((ctx.x - leftTrack.x0) / leftTrack.span, 0, 1);
+      const val = Number((0.15 + relX * 1.85).toFixed(2));
+      sim.sensorNoiseY = val;
+      ctx.setParam?.("sensorNoiseY", val);
+    } else if (handleId === "m6-ica-angle") {
+      const relX = clamp((ctx.x - rightTrack.x0) / rightTrack.span, 0, 1);
+      const val = Math.round(relX * 90);
+      sim.icaAngleDeg = val;
+      ctx.setParam?.("icaAngleDeg", val);
     }
   },
 

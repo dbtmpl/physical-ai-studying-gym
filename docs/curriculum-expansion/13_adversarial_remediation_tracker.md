@@ -21,17 +21,17 @@ Tracks execution of all fixes surfaced by the three Neon adversarial reviews acr
 - [x] Verify Wave A unit tests, typecheck, and commit
 
 ## Wave B: `F1` Statistical ML Theory (`M.1`–`M.10`, `8 -> 10` Labs)
-- [ ] `M.1` `bayes-decision-kl-divergence`
-- [ ] `M.2` `gaussian-precision-exponential-family`
-- [ ] `M.3` `bias-variance-evidence-laplace`
-- [ ] `M.4` `kernels-svm-duality-ard-gp`
-- [ ] `M.5` `graphical-models-dsep-belief-prop`
-- [ ] `M.6` `em-variational-inference-ppca` (refocused: EM, PPCA, Factor Analysis & FastICA)
-- [ ] `M.7` `mdn-bnn-bayes-by-backprop-ensembles`
-- [ ] `M.8` `contrastive-infonce-adversarial-pgd` (refocused: InfoNCE Alignment & Uniformity)
-- [ ] `M.9` `adversarial-geometry-fgsm-pgd-robustness` (new split)
-- [ ] `M.10` `variational-inference-ep-sparse-gp` (new split + Sparse GP & GPC)
-- [ ] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave B
+- [x] `M.1` `bayes-decision-kl-divergence`
+- [x] `M.2` `gaussian-precision-exponential-family`
+- [x] `M.3` `bias-variance-evidence-laplace`
+- [x] `M.4` `kernels-svm-duality-ard-gp`
+- [x] `M.5` `graphical-models-dsep-belief-prop`
+- [x] `M.6` `em-variational-inference-ppca` (refocused: EM, PPCA, Factor Analysis & FastICA)
+- [x] `M.7` `mdn-bnn-bayes-by-backprop-ensembles`
+- [x] `M.8` `contrastive-infonce-adversarial-pgd` (refocused: InfoNCE Alignment & Uniformity)
+- [x] `M.9` `adversarial-geometry-fgsm-pgd-robustness` (new split)
+- [x] `M.10` `variational-inference-ep-sparse-gp` (new split + Sparse GP & GPC)
+- [x] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave B
 
 ## Wave C: `F2` Generative (`D.1`–`D.7`), `F3` Geometric (`G.1`–`G.5`), `F4` RL (`R.1`–`R.4`)
 - [ ] `D.1` `mcmc-gibbs-hmc-ebm-langevin`

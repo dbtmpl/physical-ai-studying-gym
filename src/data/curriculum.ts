@@ -273,7 +273,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 9,
     motivatedBy: {
       fromCode: "M.5",
-      bridge: "When graphs grow loopy or latent, exact inference gives way to EM, VI, EP, and PPCA"
+      bridge: "When latent variables are hidden or noisy across sensors, EM, PPCA, Factor Analysis, and FastICA recover structure"
     },
     prerequisites: [
       { code: "M.1", slug: "bayes-decision-kl-divergence" },
@@ -281,7 +281,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       { code: "M.5", slug: "graphical-models-dsep-belief-prop" }
     ],
     coreInsight:
-      "Expectation-Maximization iteratively increases the evidence lower bound, mean-field variational inference minimizes exclusive KL divergence for mode-seeking approximations, and Probabilistic PCA models isotropic latent factor shrinkage."
+      "Expectation-Maximization ascends the marginal likelihood via soft latent responsibilities, PPCA shrinks isotropic subspaces while Factor Analysis handles heteroscedastic sensor noise, and FastICA separates non-Gaussian mixtures."
   },
   {
     slug: "mdn-bnn-bayes-by-backprop-ensembles",
@@ -310,11 +310,44 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 8,
     motivatedBy: {
       fromCode: "M.1",
-      bridge: "Information bounds and input gradients expose contrastive representation structure and adversarial brittleness"
+      bridge: "Mutual information lower bounds shape self-supervised representations on the unit hypersphere"
     },
     prerequisites: [{ code: "M.1", slug: "bayes-decision-kl-divergence" }],
     coreInsight:
-      "InfoNCE contrastive learning aligns positive views while maximizing hyperspherical uniformity, and multi-step projected gradient descent traces worst-case L-inf adversarial trajectories."
+      "InfoNCE contrastive learning balances positive-pair alignment with hyperspherical uniformity, controlled directly by the softmax temperature parameter that emphasizes hard negatives."
+  },
+  {
+    slug: "adversarial-geometry-fgsm-pgd-robustness",
+    pillarId: "ml_theory",
+    trackIndex: 3,
+    trackTitle: "Deep Uncertainty & Representation Geometry",
+    orderInPillar: 9,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "M.8",
+      bridge: "Embedding geometry alone does not ensure input robustness against bounded worst-case perturbations"
+    },
+    prerequisites: [{ code: "M.8", slug: "contrastive-infonce-adversarial-pgd" }],
+    coreInsight:
+      "Single-step FGSM linearizes the loss surface and can overshoot curved boundaries, whereas multi-step projected gradient descent reliably finds worst-case perturbations inside the L-inf ball."
+  },
+  {
+    slug: "variational-inference-ep-sparse-gp",
+    pillarId: "ml_theory",
+    trackIndex: 2,
+    trackTitle: "Kernels, Graphical Models & Approximate Inference",
+    orderInPillar: 10,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "M.6",
+      bridge: "Intractable posteriors and O(N^3) Gaussian Processes motivate factorized VI, EP, inducing points, and Laplace GPC"
+    },
+    prerequisites: [
+      { code: "M.4", slug: "kernels-svm-duality-ard-gp" },
+      { code: "M.6", slug: "em-variational-inference-ppca" }
+    ],
+    coreInsight:
+      "Mean-field VI minimizes exclusive KL divergence for mode-seeking approximations while EP minimizes inclusive KL for moment matching, and inducing points cut Gaussian Process inference from O(N^3) to O(N M^2)."
   },
   {
     slug: "mcmc-gibbs-hmc-ebm-langevin",

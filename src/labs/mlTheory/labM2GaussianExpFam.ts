@@ -35,6 +35,143 @@ export interface LabM2Sim {
   trialsN: number;
   headsM: number;
   activeView: string;
+  lastParamView: string;
+  lastParamRho: number;
+  lastParamX2Val: number;
+  lastParamSigma1: number;
+  lastParamSigma2: number;
+  lastParamXOut: number;
+  lastParamNu: number;
+  lastParamAlpha0: number;
+  lastParamBeta0: number;
+  lastParamTrialsN: number;
+  lastParamHeadsM: number;
+  cachedLeftKey?: string;
+  cachedLeftInner?: SafeRect;
+}
+
+const M2_PANEL_OPTS = {
+  leftFrac: 0.52,
+  topFrac: 0.52
+} as const;
+
+function syncSimWithParams(sim: LabM2Sim, params: LabParams) {
+  const pView = String(params.view ?? "schur");
+  if (pView !== sim.lastParamView) {
+    sim.activeView = pView;
+    sim.lastParamView = pView;
+  }
+  const pRho = Number(params.rho ?? 0.1);
+  if (Math.abs(pRho - sim.lastParamRho) > 1e-6) {
+    sim.rho = clamp(pRho, -0.9, 0.9);
+    sim.lastParamRho = pRho;
+  }
+  const pX2 = Number(params.x2Val ?? 0.0);
+  if (Math.abs(pX2 - sim.lastParamX2Val) > 1e-6) {
+    sim.x2Val = clamp(pX2, -3.0, 3.0);
+    sim.lastParamX2Val = pX2;
+  }
+  const pS1 = Number(params.sigma1 ?? 1.0);
+  if (Math.abs(pS1 - sim.lastParamSigma1) > 1e-6) {
+    sim.sigma1 = clamp(pS1, 0.5, 2.0);
+    sim.lastParamSigma1 = pS1;
+  }
+  const pS2 = Number(params.sigma2 ?? 1.0);
+  if (Math.abs(pS2 - sim.lastParamSigma2) > 1e-6) {
+    sim.sigma2 = clamp(pS2, 0.5, 2.0);
+    sim.lastParamSigma2 = pS2;
+  }
+  const pOut = Number(params.xOut ?? 1.0);
+  if (Math.abs(pOut - sim.lastParamXOut) > 1e-6) {
+    sim.xOut = clamp(pOut, 0.0, 12.0);
+    sim.lastParamXOut = pOut;
+  }
+  const pNu = Number(params.nu ?? 15.0);
+  if (Math.abs(pNu - sim.lastParamNu) > 1e-6) {
+    sim.nu = clamp(pNu, 1.0, 30.0);
+    sim.lastParamNu = pNu;
+  }
+  const pA0 = Number(params.alpha0 ?? 2.0);
+  if (Math.abs(pA0 - sim.lastParamAlpha0) > 1e-6) {
+    sim.alpha0 = clamp(pA0, 0.5, 10.0);
+    sim.lastParamAlpha0 = pA0;
+  }
+  const pB0 = Number(params.beta0 ?? 2.0);
+  if (Math.abs(pB0 - sim.lastParamBeta0) > 1e-6) {
+    sim.beta0 = clamp(pB0, 0.5, 10.0);
+    sim.lastParamBeta0 = pB0;
+  }
+  const pN = Math.round(Number(params.trialsN ?? 5));
+  if (pN !== sim.lastParamTrialsN) {
+    sim.trialsN = clamp(pN, 1, 80);
+    sim.lastParamTrialsN = pN;
+  }
+  const pM = Math.round(Number(params.headsM ?? 2));
+  if (pM !== sim.lastParamHeadsM) {
+    sim.headsM = pM;
+    sim.lastParamHeadsM = pM;
+  }
+  sim.headsM = clamp(Math.round(sim.headsM), 0, sim.trialsN);
+}
+
+function approxPanelInner(box: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = box.h < 148;
+  const isUltraCompact = box.h < 120;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? (isUltraCompact ? 6 : 8) : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? (isUltraCompact ? 19 : 22) : isNarrowW ? 30 : 34;
+  const innerX = box.x + pad;
+  const innerY = box.y + headerH;
+  const innerW = Math.max(20, box.w - pad * 2);
+  const innerH = Math.max(20, box.h - headerH - pad);
+  return {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: box.w,
+    fullH: box.h
+  };
+}
+
+function getLeftInner(safe: SafeRect, sim: LabM2Sim): SafeRect {
+  const panels = computeResponsiveTwoPanels(safe, true, true, M2_PANEL_OPTS);
+  const key = `${sim.activeView}|${panels.left.x.toFixed(1)},${panels.left.y.toFixed(1)},${panels.left.w.toFixed(1)},${panels.left.h.toFixed(1)}`;
+  if (sim.cachedLeftKey === key && sim.cachedLeftInner) {
+    return sim.cachedLeftInner;
+  }
+  return approxPanelInner(panels.left);
+}
+
+function getSchurLeftGeom(lp: SafeRect, sim: LabM2Sim) {
+  const handleRailW = 36;
+  const cx = lp.x + Math.max(40, (lp.w - handleRailW) * 0.5);
+  const cy = lp.y + lp.h * 0.5;
+  const maxExtent = Math.max(3.2, 2.15 * Math.max(sim.sigma1, sim.sigma2));
+  const availHalfW = Math.max(28, (lp.w - handleRailW - 18) * 0.5);
+  const availHalfH = Math.max(22, (lp.h - 20) * 0.5);
+  const scale = Math.min(availHalfW / maxExtent, availHalfH / maxExtent);
+  const handleX = lp.x + lp.w - 20;
+  const sliceY = cy - sim.x2Val * scale;
+  const clampedSliceY = clamp(sliceY, lp.y + 14, lp.y + lp.h - 14);
+  return { cx, cy, scale, handleX, sliceY, clampedSliceY, handleRailW };
+}
+
+function getStudentLeftPlotBox(lp: SafeRect) {
+  const topBand = lp.h < 100 ? 20 : 24;
+  const botBand = lp.h < 100 ? 12 : 16;
+  const plotX = lp.x + 10;
+  const plotY = lp.y + topBand;
+  const plotW = Math.max(40, lp.w - 20);
+  const plotH = Math.max(26, lp.h - topBand - botBand);
+  return { plotX, plotY, plotW, plotH };
+}
+
+function getStudentToPlotX(plotX: number, plotW: number, gridMin: number, gridMax: number) {
+  const span = Math.max(1e-6, gridMax - gridMin);
+  return (x: number) => plotX + ((x - gridMin) / span) * plotW;
 }
 
 export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
@@ -43,11 +180,14 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
   pillarId: "ml_theory",
   title: "Multivariate Gaussians, Schur Precision & Exponential Families",
   shortTitle: "Gaussians & Precision",
-  subtitle: "How slicing a 2D Gaussian shrinks uncertainty via Schur precision, why Student-t shrugs off outliers, and how Beta priors update cleanly with data.",
+  subtitle:
+    "How slicing a 2D Gaussian shrinks uncertainty via Schur precision, why Student-t shrugs off outliers, and how Beta priors update cleanly with data.",
   tags: ["ML Theory", "Foundational"],
   previewKind: "gaussian-schur",
-  controlsSummary: "Explore 2D Gaussian conditional slicing, Schur precision complement, Student-t robustness vs outliers, and Beta-Bernoulli conjugate sequential updating.",
+  controlsSummary:
+    "Explore 2D Gaussian conditional slicing, Schur precision complement, Student-t robustness vs outliers, and Beta-Bernoulli conjugate sequential updating.",
   landmarkPapers: ["bishop2006prml"],
+
   defaultParams: {
     view: "schur",
     rho: 0.1,
@@ -61,6 +201,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     trialsN: 5,
     headsM: 2
   },
+
   controls: [
     {
       kind: "segment",
@@ -75,7 +216,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       kind: "slider",
       key: "rho",
-      label: "Correlation rho",
+      label: "Correlation ρ",
       min: -0.9,
       max: 0.9,
       step: 0.05,
@@ -93,7 +234,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       kind: "slider",
       key: "sigma1",
-      label: "Sigma 1",
+      label: "Marginal Std σ1",
       min: 0.5,
       max: 2.0,
       step: 0.1,
@@ -102,7 +243,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       kind: "slider",
       key: "sigma2",
-      label: "Sigma 2",
+      label: "Marginal Std σ2",
       min: 0.5,
       max: 2.0,
       step: 0.1,
@@ -120,7 +261,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       kind: "slider",
       key: "nu",
-      label: "Student-t d.o.f. nu",
+      label: "Student-t d.o.f. ν",
       min: 1.0,
       max: 30.0,
       step: 1.0,
@@ -129,7 +270,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       kind: "slider",
       key: "alpha0",
-      label: "Beta Prior Alpha0",
+      label: "Beta Prior α0",
       min: 0.5,
       max: 10.0,
       step: 0.5,
@@ -138,7 +279,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       kind: "slider",
       key: "beta0",
-      label: "Beta Prior Beta0",
+      label: "Beta Prior β0",
       min: 0.5,
       max: 10.0,
       step: 0.5,
@@ -163,67 +304,82 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       visibleWhen: (p) => String(p.view ?? "schur") === "beta"
     }
   ],
+
   presets: [
     {
       id: "schur-correlated",
       label: "Correlated Schur Slice",
-      description: "Examine conditional variance reduction in a strongly correlated 2D Gaussian.",
+      description:
+        "Examine conditional variance reduction in a strongly correlated 2D Gaussian.",
       params: { view: "schur", rho: 0.8, x2Val: 1.0, sigma1: 1.0, sigma2: 1.0 }
     },
     {
       id: "student-outlier",
       label: "Student-t Outlier Rejection",
-      description: "Compare Gaussian MLE vulnerability with heavy-tailed Student-t robustness.",
+      description:
+        "Compare Gaussian MLE vulnerability with heavy-tailed Student-t robustness.",
       params: { view: "student", xOut: 8.0, nu: 3.0 }
     },
     {
       id: "beta-posterior",
       label: "Beta Posterior Updating",
-      description: "Sequential Bayesian updating of conjugate Beta prior with Binomial trials.",
+      description:
+        "Sequential Bayesian updating of a conjugate Beta prior with Binomial trials.",
       params: { view: "beta", alpha0: 2.0, beta0: 2.0, trialsN: 30, headsM: 22 }
     }
   ],
-  initSim: (params: LabParams): LabM2Sim => ({
-    rho: Number(params.rho ?? 0.65),
-    x2Val: Number(params.x2Val ?? 1.2),
-    sigma1: Number(params.sigma1 ?? 1.0),
-    sigma2: Number(params.sigma2 ?? 1.0),
-    xOut: Number(params.xOut ?? 6.5),
-    nu: Number(params.nu ?? 4.0),
-    alpha0: Number(params.alpha0 ?? 2.0),
-    beta0: Number(params.beta0 ?? 2.0),
-    trialsN: Number(params.trialsN ?? 20),
-    headsM: Number(params.headsM ?? 14),
-    activeView: String(params.view ?? "schur")
-  }),
-  stepSim: (sim: LabM2Sim, dt: number, params: LabParams) => {
-    sim.rho = Number(params.rho ?? sim.rho);
-    sim.x2Val = Number(params.x2Val ?? sim.x2Val);
-    sim.sigma1 = Number(params.sigma1 ?? sim.sigma1);
-    sim.sigma2 = Number(params.sigma2 ?? sim.sigma2);
-    sim.xOut = Number(params.xOut ?? sim.xOut);
-    sim.nu = Number(params.nu ?? sim.nu);
-    sim.alpha0 = Number(params.alpha0 ?? sim.alpha0);
-    sim.beta0 = Number(params.beta0 ?? sim.beta0);
-    sim.trialsN = Math.round(Number(params.trialsN ?? sim.trialsN));
-    sim.headsM = clamp(Math.round(Number(params.headsM ?? sim.headsM)), 0, sim.trialsN);
-    sim.activeView = String(params.view ?? sim.activeView);
+
+  initSim: (params: LabParams): LabM2Sim => {
+    const activeView = String(params.view ?? "schur");
+    const rho = Number(params.rho ?? 0.1);
+    const x2Val = Number(params.x2Val ?? 0.0);
+    const sigma1 = Number(params.sigma1 ?? 1.0);
+    const sigma2 = Number(params.sigma2 ?? 1.0);
+    const xOut = Number(params.xOut ?? 1.0);
+    const nu = Number(params.nu ?? 15.0);
+    const alpha0 = Number(params.alpha0 ?? 2.0);
+    const beta0 = Number(params.beta0 ?? 2.0);
+    const trialsN = Math.round(Number(params.trialsN ?? 5));
+    const headsM = clamp(Math.round(Number(params.headsM ?? 2)), 0, trialsN);
+
+    return {
+      rho,
+      x2Val,
+      sigma1,
+      sigma2,
+      xOut,
+      nu,
+      alpha0,
+      beta0,
+      trialsN,
+      headsM,
+      activeView,
+      lastParamView: activeView,
+      lastParamRho: rho,
+      lastParamX2Val: x2Val,
+      lastParamSigma1: sigma1,
+      lastParamSigma2: sigma2,
+      lastParamXOut: xOut,
+      lastParamNu: nu,
+      lastParamAlpha0: alpha0,
+      lastParamBeta0: beta0,
+      lastParamTrialsN: trialsN,
+      lastParamHeadsM: headsM
+    };
   },
+
+  stepSim: (sim: LabM2Sim, _dt: number, params: LabParams) => {
+    syncSimWithParams(sim, params);
+  },
+
   resetSim: (sim: LabM2Sim, params: LabParams) => {
-    sim.rho = Number(params.rho ?? 0.65);
-    sim.x2Val = Number(params.x2Val ?? 1.2);
-    sim.sigma1 = Number(params.sigma1 ?? 1.0);
-    sim.sigma2 = Number(params.sigma2 ?? 1.0);
-    sim.xOut = Number(params.xOut ?? 6.5);
-    sim.nu = Number(params.nu ?? 4.0);
-    sim.alpha0 = Number(params.alpha0 ?? 2.0);
-    sim.beta0 = Number(params.beta0 ?? 2.0);
-    sim.trialsN = Number(params.trialsN ?? 20);
-    sim.headsM = Number(params.headsM ?? 14);
-    sim.activeView = String(params.view ?? "schur");
+    const fresh = labM2GaussianExpFam.initSim(params);
+    Object.assign(sim, fresh);
   },
+
   getHud: (sim: LabM2Sim, params: LabParams): HudMetric[] => {
-    const view = String(params.view ?? sim.activeView);
+    syncSimWithParams(sim, params);
+    const view = sim.activeView;
     if (view === "schur") {
       const part = computePartitionedGaussian({
         rho: sim.rho,
@@ -233,10 +389,10 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       });
       return [
         { label: "View", value: "Schur Precision", tone: "blue" },
-        { label: "Corr rho", value: sim.rho.toFixed(2), tone: "ink" },
+        { label: "Corr ρ", value: sim.rho.toFixed(2), tone: "ink" },
         { label: "Slice x2", value: sim.x2Val.toFixed(2), tone: "orange" },
-        { label: "Cond Var", value: part.conditional.variance.toFixed(3), tone: "green" },
-        { label: "Schur Prec", value: part.conditional.schurPrecisionVar.toFixed(3), tone: "purple" }
+        { label: "Cond Var", value: part.conditional.variance.toFixed(3), tone: "purple" },
+        { label: "Schur Prec", value: part.conditional.schurPrecisionVar.toFixed(3), tone: "blue" }
       ];
     } else if (view === "student") {
       const stud = computeStudentTVsGaussian({
@@ -246,7 +402,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       return [
         { label: "View", value: "Student-t Robust", tone: "blue" },
         { label: "Outlier x", value: sim.xOut.toFixed(1), tone: "red" },
-        { label: "DoF nu", value: sim.nu.toFixed(0), tone: "purple" },
+        { label: "DoF ν", value: sim.nu.toFixed(0), tone: "purple" },
         { label: "Gauss Mean", value: stud.gaussianMle.mean.toFixed(2), tone: "orange" },
         { label: "Student Est", value: stud.studentRobust.mu.toFixed(2), tone: "green" }
       ];
@@ -266,186 +422,252 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       ];
     }
   },
+
   introPages: [
     {
       id: "intro-1",
       kicker: "Two Sensors Puzzle",
-      title: "Barometer & Altimeter Fusion",
-      body: "Suppose a dual sensor suite measures altitude and vertical velocity simultaneously. When errors correlate strongly, knowing one measurement dramatically sharpens our uncertainty about the other.",
-      callout: "We investigate joint Gaussian distributions, precision matrix sparsity, and conditional slicing.",
+      title: "Barometer & Altimeter Sensor Fusion",
+      body: "Suppose a drone fuses two correlated sensors measuring altitude $x_1$ and vertical drift $x_2$. Right now, the left panel draws the 2D joint Gaussian covariance contours ($1\\sigma$ solid blue, $2\\sigma$ dashed grey) sliced by an orange horizontal line at $x_2$, while the right panel compares the dashed marginal $p(x_1)$ against the solid purple conditional $p(x_1 \\mid x_2)$.",
+      callout:
+        "When $\\rho = 0$, conditioning on $x_2$ leaves $p(x_1 \\mid x_2)$ identical to $p(x_1)$; nonzero correlation shifts and narrows it.",
       presetPatch: { view: "schur", rho: 0.0, x2Val: 0.0 }
     },
     {
       id: "intro-2",
       kicker: "Precision & Schur",
-      title: "Precision Matrix Lambda = Sigma^-1",
-      body: "In high-dimensional factor graphs and SLAM, working with the precision matrix Lambda = Sigma^-1 reveals conditional independencies as exact zero entries. The Schur complement governs marginalization and conditioning.",
-      callout: "Factor graphs exploit sparse precision matrices to solve massive robotics problems efficiently.",
+      title: "Precision Matrices & Schur Complements",
+      body: "In robotic factor graphs and SLAM, working with the precision matrix $\\Lambda = \\Sigma^{-1}$ turns conditional independence into exact zero entries. Conditioning on $x_2$ isolates the upper-left precision block $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ via the Schur complement, shrinking conditional variance $\\operatorname{Var}(x_1 \\mid x_2) = \\Lambda_{11}^{-1} = \\Sigma_{11}(1 - \\rho^2)$.",
+      callout:
+        "Notice on the right panel how positive correlation $\\rho = 0.7$ shifts the purple conditional peak and makes it taller and narrower.",
       presetPatch: { view: "schur", rho: 0.7, x2Val: 1.0 }
     },
     {
       id: "intro-3",
       kicker: "Heavy Tails",
-      title: "Student-t Robustness vs Outliers",
-      body: "Standard Gaussian maximum likelihood estimators are fragile when sensors experience corrupted outlier spikes. Student-t distributions model heavy tails via scale mixtures of Gaussians, automatically down-weighting outliers.",
-      callout: "Expectation maximization and IRLS reweight samples using data-dependent robust weights w_out.",
+      title: "Student-t Robustness vs Outlier Spikes",
+      body: "Standard Gaussian maximum likelihood minimizes squared residuals, so a single corrupted sensor glitch $x_{\\text{out}}$ drags the estimated mean far off target. Representing the Student-t density as an infinite scale mixture of Gaussians gives polynomial tails that assign a tiny EM responsibility weight $w_{\\text{out}}$ to distant spikes, keeping the green curve anchored on the clean cluster.",
+      callout:
+        "Compare the dashed orange Gaussian fit pulled toward the red outlier handle against the green Student-t curve.",
       presetPatch: { view: "student", xOut: 9.0, nu: 3.0 }
     },
     {
       id: "intro-4",
-      kicker: "Conjugate Priors",
-      title: "Beta-Bernoulli Sequential Updating",
-      body: "Exponential family distributions admit conjugate priors where posterior hyper-parameters update through simple arithmetic addition of sufficient statistics. Prior belief smoothly transitions to empirical MLE dominance.",
-      callout: "Trial counts N and success counts m accumulate directly into alpha and beta parameters.",
-      presetPatch: { view: "beta", trialsN: 20, headsM: 14 }
+      kicker: "Exponential Families",
+      title: "Conjugate Priors & Log-Partition Cumulants",
+      body: "Every exponential family density $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$ is governed by its log-partition (cumulant) function $A(\\theta)$: its first derivative $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ yields the expected sufficient statistics, and its second derivative $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$ yields their covariance. Because of this canonical structure, conjugate priors like Beta-Bernoulli update hyperparameters by adding $m$ successes and $N - m$ failures.",
+      callout:
+        "Look at the right panel: as trials $N$ accumulate, the purple posterior concentrates sharply around the empirical MLE.",
+      presetPatch: { view: "beta", alpha0: 2.0, beta0: 2.0, trialsN: 20, headsM: 14 }
     },
     {
       id: "intro-5",
       kicker: "Exploration Ready",
-      title: "Interactive Simulation Control",
-      body: "Switch between Schur Precision, Student-t Robustness, and Beta-Bernoulli views in the toolbar below. Drag handles directly on the canvas to explore uncertainty reduction and robust estimation live.",
-      callout: "All models are analytical and verified against rigorous statistical formulations.",
+      title: "Interactive Precision & Estimation Lab",
+      body: "You can switch across all three statistical mechanisms in the simulation toolbar: slice correlated 2D Gaussians vertically by dragging the orange $x_2$ handle, stress-test Gaussian vs Student-t estimators by dragging the red outlier handle, and watch conjugate Beta posteriors sharpen as trial counts grow from prior belief to data dominance.",
+      callout:
+        "Every curve, precision block, and EM weight updates analytically in real time as you drag.",
       presetPatch: { view: "schur", rho: 0.8, x2Val: 1.5 }
     }
   ],
+
   steps: [
     {
       id: "step-1",
       title: "Slice the 2D Gaussian",
-      body: "Observe the bivariate Gaussian joint distribution in the left panel and its marginal and conditional slices in the right panel. Drag the x2 slice handle vertically to see the conditional mean shift according to the correlation coefficient rho.",
-      tryPrompt: "Adjust the correlation rho slider and drag the x2 slice handle up and down.",
-      whyExplanation: "Correlation links variables; conditioning on x2 removes variance proportional to rho squared, yielding precise state estimates vital for sensor fusion.",
-      takeaway: "Conditional variance shrinks below marginal variance whenever variables are correlated.",
+      presetPatch: { view: "schur", rho: 0.1, x2Val: 0.0, sigma1: 1.0, sigma2: 1.0 },
+      body: "Inspect the bivariate Gaussian contours on the left and the marginal vs conditional densities on the right. Raise correlation $\\rho$ above $0.5$ to tilt the ellipse diagonally, then drag the orange slice handle upward past $x_2 = 1.0$ to watch the conditional mean $\\mu_{1\\mid 2}$ track along the tilted ridge.",
+      tryPrompt:
+        "Raise correlation $\\rho > 0.45$ and drag the orange slice handle above $x_2 = 0.8$.",
+      whyExplanation:
+        "Setting $\\rho > 0.45$ couples $x_1$ and $x_2$, tilting the covariance ellipse so conditioning on $x_2 > 0.8$ shifts $\\mu_{1\\mid 2} = \\rho(\\sigma_1/\\sigma_2)x_2$ rightward on the right panel while shrinking conditional variance below marginal variance.",
+      takeaway:
+        "Conditioning on a correlated measurement shifts the posterior mean and reduces uncertainty below the marginal variance.",
       visibleControls: ["view", "rho", "x2Val"],
       visibleLayers: ["ellipse", "sliceLine"],
       focusHandles: ["x2Handle"],
       goal: {
-        prompt: "Set correlation rho > 0.5 and drag slice handle above x2 = 1.0.",
+        prompt: "Set correlation $\\rho > 0.45$ and drag the slice handle above $x_2 = 0.8$.",
         check: (sim) => {
-          const part = computePartitionedGaussian({ rho: sim.rho, x2Val: sim.x2Val, sigma1: sim.sigma1, sigma2: sim.sigma2 });
-          return sim.rho > 0.45 && sim.x2Val > 0.8 && part.conditional.variance < part.marginal.variance;
+          const part = computePartitionedGaussian({
+            rho: sim.rho,
+            x2Val: sim.x2Val,
+            sigma1: sim.sigma1,
+            sigma2: sim.sigma2
+          });
+          return (
+            sim.activeView === "schur" &&
+            sim.rho > 0.45 &&
+            sim.x2Val > 0.8 &&
+            part.conditional.variance < part.marginal.variance
+          );
         }
       },
       formalization: {
         label: "Conditional Gaussian",
-        formula: "p(x_1 | x_2) = \\mathcal{N}(\\mu_1 + \\Sigma_{12}\\Sigma_{22}^{-1}(x_2 - \\mu_2), \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})",
+        formula:
+          "p(x_1 \\mid x_2) = \\mathcal{N}(\\mu_1 + \\Sigma_{12}\\Sigma_{22}^{-1}(x_2 - \\mu_2),\\; \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})",
         citations: ["bishop2006prml"]
       }
     },
     {
       id: "step-2",
       title: "Schur Precision & Sparsity",
+      presetPatch: { view: "schur", rho: 0.25, x2Val: 1.0, sigma1: 1.0, sigma2: 1.0 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Bridge to Robotics",
           title: "Precision Matrix Sparsity in SLAM",
-          body: "When building factor graphs and Simultaneous Localization and Mapping systems, precision matrices Lambda = Sigma^-1 represent sparse connectivity networks. Edge weights correspond to relative measurements.",
-          callout: "Explore [Lab 4.5](#lab=ekf-factor-graph-slam) to see factor graph precision structures in real mobile robots."
+          body: "When building factor graphs for Simultaneous Localization and Mapping, precision matrices $\\Lambda = \\Sigma^{-1}$ encode sparse connectivity graphs where edges link consecutive poses and landmarks. Zero entries denote conditional independence, keeping large-scale inference fast.",
+          callout:
+            "Explore [Lab 4.5](#lab=ekf-factor-graph-slam) to see factor graph precision structures in mobile robotics."
         }
       ],
-      body: "Increase the magnitude of correlation |rho| to observe how conditional variance collapses. The Schur complement formula Lambda_11 = 1 / Var(x1 | x2) demonstrates why precision matrices decouple independent spatial constraints.",
-      tryPrompt: "Increase |rho| towards 0.9 and inspect the variance reduction in the right panel.",
-      whyExplanation: "Inverting partitioned covariance matrices via the Schur complement enables O(N) sparse factor updates in large-scale state estimation.",
-      takeaway: "Precision matrices store conditional inverse covariances that highlight direct causal links.",
+      body: "Increase correlation magnitude $|\\rho|$ toward $0.9$ and adjust the marginal scales $\\sigma_1$ and $\\sigma_2$. Watch the purple conditional curve peak sharply as the Schur complement precision $\\Lambda_{11} = 1 / \\operatorname{Var}(x_1 \\mid x_2)$ climbs, demonstrating how blockwise precision captures remaining conditional certainty.",
+      tryPrompt:
+        "Push correlation magnitude $|\\rho| \\ge 0.78$ to watch conditional variance collapse via the Schur complement.",
+      whyExplanation:
+        "Driving $|\\rho| \\ge 0.78$ squeezes the 2D Gaussian into a narrow ridge, reducing $\\operatorname{Var}(x_1 \\mid x_2) = \\Sigma_{11}(1 - \\rho^2)$ and boosting Schur precision $\\Lambda_{11}$ on the right panel. In factor graphs, this exact Schur complement enables sparse block elimination.",
+      takeaway:
+        "Precision matrix diagonal blocks store conditional inverse covariances given by the Schur complement.",
       visibleControls: ["view", "rho", "sigma1", "sigma2"],
       visibleLayers: ["precisionMatrix", "conditionalPdf"],
       focusHandles: ["x2Handle"],
       goal: {
-        prompt: "Increase correlation |rho| >= 0.8.",
+        prompt: "Increase correlation magnitude $|\\rho| \\ge 0.78$.",
         check: (sim) => {
-          const part = computePartitionedGaussian({ rho: sim.rho, x2Val: sim.x2Val, sigma1: sim.sigma1, sigma2: sim.sigma2 });
-          return Math.abs(sim.rho) >= 0.78 && part.conditional.schurPrecisionVar > 0;
+          const part = computePartitionedGaussian({
+            rho: sim.rho,
+            x2Val: sim.x2Val,
+            sigma1: sim.sigma1,
+            sigma2: sim.sigma2
+          });
+          return (
+            sim.activeView === "schur" &&
+            Math.abs(sim.rho) >= 0.78 &&
+            part.conditional.schurPrecisionVar > 0
+          );
         }
       },
       formalization: {
         label: "Schur Complement",
-        formula: "(\\Lambda^{-1})_{11} = \\left( \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21} \\right)^{-1}",
+        formula:
+          "\\Lambda_{11} = \\left( \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21} \\right)^{-1}",
         citations: ["bishop2006prml"]
       }
     },
     {
       id: "step-3",
       title: "Student-t Outlier Rejection",
+      presetPatch: { view: "student", xOut: 1.0, nu: 15.0 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Bridge to Heavy Tails",
           title: "Robust Estimation Under Corrupted Data",
-          body: "Real sensor streams suffer from sporadic glitch outliers. Gaussian likelihoods suffer infinite penalty distortion, whereas Student-t distributions treat outliers as heavy-tail probability events.",
-          callout: "Lower degrees of freedom nu to increase robustness against extreme sensor noise."
+          body: "Real lidar and IMU streams experience occasional multi-path spikes. Because Gaussian negative log-likelihood grows quadratically, a single bad point pulls the MLE away from truth, whereas heavy-tailed Student-t distributions bound outlier influence automatically.",
+          callout:
+            "Lower the degrees of freedom $\\nu$ to thicken the Student-t tails against extreme sensor spikes."
         }
       ],
-      body: "Switch to the Student-t view, drag the outlier handle far to the right, and lower degrees of freedom nu. Watch how the robust Student-t curve remains anchored on the clean cluster while Gaussian MLE gets dragged away.",
-      tryPrompt: "Switch view to Student-t, drag outlier xOut to 10.0, and set nu = 3.",
-      whyExplanation: "Student-t distributions act as infinite scale mixtures of Gaussians, assigning lower responsibility weights w_out to distant points during EM updates.",
-      takeaway: "Heavy-tailed Student-t regression shields robotic state estimators from corrupted measurement spikes.",
+      body: "Switch to the Student-t Robust view, drag the red outlier handle past $8.5$, and lower degrees of freedom $\\nu$ to $3.5$ or below. Notice how the dashed orange Gaussian curve stretches and drifts rightward toward the spike, while the green Student-t density stays locked onto the blue clean cluster.",
+      tryPrompt:
+        "Switch to Student-t Robust, drag the red outlier handle to $\\ge 8.5$, and set degrees of freedom $\\nu \\le 3.5$.",
+      whyExplanation:
+        "Lowering $\\nu \\le 3.5$ thickens the polynomial tails of the Student-t scale mixture, driving the EM responsibility weight $w_{\\text{out}}$ of the distant outlier toward zero. On the canvas, the green Student-t mean shift stays small while the orange Gaussian MLE suffers large distortion.",
+      takeaway:
+        "Heavy-tailed Student-t estimation automatically down-weights extreme outliers via EM responsibility weights.",
       visibleControls: ["view", "xOut", "nu"],
       visibleLayers: ["studentPdf", "outlierPoints"],
       focusHandles: ["outlierHandle"],
       microCheck: {
-        question: "Why does the Student-t distribution provide robustness against outlier measurements compared to standard Gaussian distributions?",
+        question:
+          "Why does the Student-t distribution provide robustness against outlier measurements compared to standard Gaussian MLE?",
         options: [
-          "It uses heavy polynomial tails that down-weight distant outliers via EM responsibility weights.",
-          "It completely deletes all measurements located on the positive half-axis.",
-          "It forces the variance parameter to always equal zero.",
-          "It converts all input values into uniform random variables."
+          "It has heavy polynomial tails that down-weight distant outliers via EM responsibility weights.",
+          "It automatically deletes every measurement located on the positive half-axis.",
+          "It forces the scale parameter to equal zero whenever noise appears.",
+          "It replaces all observations with uniform random samples."
         ],
         correctIndex: 0,
-        hint: "Consider tail weight decay behavior.",
-        explanation: "Student-t heavy tails assign lower relative penalties and responsibility weights (w_out) to distant points, preventing outliers from distorting the location parameter."
+        hint: "Compare exponential Gaussian tail decay with polynomial Student-t tail decay.",
+        explanation:
+          "Student-t heavy tails act as an infinite scale mixture of Gaussians, assigning small EM responsibility weights $w_{\\text{out}}$ to distant residuals so outliers cannot hijack the location estimate."
       },
       goal: {
-        prompt: "Set view to student, outlier position >= 9.0, and nu <= 3.",
+        prompt: "Switch to Student-t Robust, set outlier position $\\ge 8.5$, and set $\\nu \\le 3.5$.",
         check: (sim) => {
           const stud = computeStudentTVsGaussian({ xOut: sim.xOut, nu: sim.nu });
-          return sim.activeView === "student" && sim.xOut >= 8.5 && sim.nu <= 3.5 && stud.meanShiftStudent < stud.meanShiftGaussian;
+          return (
+            sim.activeView === "student" &&
+            sim.xOut >= 8.5 &&
+            sim.nu <= 3.5 &&
+            stud.meanShiftStudent < stud.meanShiftGaussian
+          );
         }
       },
       formalization: {
         label: "Student-t Scale Mixture",
-        formula: "St(x | \\mu, \\sigma^2, \\nu) = \\int_0^\\infty \\mathcal{N}(x | \\mu, \\frac{\\sigma^2}{u}) G(u | \\frac{\\nu}{2}, \\frac{\\nu}{2}) du",
+        formula:
+          "\\mathrm{St}(x \\mid \\mu, \\sigma^2, \\nu) = \\int_0^\\infty \\mathcal{N}\\!\\left(x \\mid \\mu, \\frac{\\sigma^2}{u}\\right) \\mathrm{Gam}\\!\\left(u \\mid \\frac{\\nu}{2}, \\frac{\\nu}{2}\\right) du",
         citations: ["bishop2006prml"]
       }
     },
     {
       id: "step-4",
       title: "Beta-Bernoulli Conjugate Priors",
+      presetPatch: { view: "beta", alpha0: 2.0, beta0: 2.0, trialsN: 5, headsM: 2 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Bridge to Exponential Families",
-          title: "Conjugate Sequential Updating",
-          body: "Exponential family likelihoods admit conjugate priors where posterior hyper-parameters sum sufficient statistics directly. We observe how trial count N shifts prior uncertainty into sharp posterior peaks.",
-          callout: "Link forward to [Lab M.1](#lab=bayes-decision-kl-divergence) for Bayesian decision theory and KL divergence."
+          title: "Conjugate Updating & Log-Partition Cumulants",
+          body: "In any exponential family $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$, the log-partition function $A(\\theta)$ acts as a cumulant generator: $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ gives the mean sufficient statistics and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$ gives their covariance. Conjugate priors match this structure so posterior updates simply add sufficient statistics.",
+          callout:
+            "Link forward to [Lab M.1](#lab=bayes-decision-kl-divergence) for Bayesian decision theory and KL divergence."
         }
       ],
-      body: "Switch to the Beta-Bernoulli view and increase trial count N and successes m. Observe how the posterior Beta distribution transitions from prior shape alpha0, beta0 to concentrated MLE peaks.",
-      tryPrompt: "Switch view to Beta-Bernoulli and increase trials N to 50 with 35 successes.",
-      whyExplanation: "Conjugate updating avoids iterative gradient descent for exponential families, allowing real-time recursive belief updates in embedded controllers.",
-      takeaway: "Sufficient statistics accumulate linearly in exponential family conjugate updating schemes.",
+      body: "Switch to the Beta-Bernoulli view and raise Trial Count $N$ to at least $40$ while varying Successes $m$ and prior strength $\\alpha_0$. Watch the purple posterior Beta curve on the right sharpen far beyond the flat grey prior on the left, pulling the posterior mean smoothly toward the orange empirical MLE marker.",
+      tryPrompt:
+        "Switch to Beta-Bernoulli and raise Trial Count $N \\ge 40$ to concentrate the posterior Beta density.",
+      whyExplanation:
+        "Increasing trial count $N \\ge 40$ adds $m$ and $N - m$ directly to the prior pseudo-counts $\\alpha_0$ and $\\beta_0$, collapsing posterior variance below $0.1$. On the right panel, the purple posterior peak narrows tightly around the empirical success rate $m/N$.",
+      takeaway:
+        "Sufficient statistics accumulate by closed-form addition in exponential family conjugate updating.",
       visibleControls: ["view", "alpha0", "trialsN", "headsM"],
       visibleLayers: ["priorPdf", "posteriorPdf"],
       focusHandles: [],
       goal: {
-        prompt: "Set view to beta and trial count N >= 40.",
+        prompt: "Switch to Beta-Bernoulli and set Trial Count $N \\ge 40$.",
         check: (sim) => {
-          const betaRes = computeBetaBernoulli({ alpha0: sim.alpha0, beta0: sim.beta0, trialsN: sim.trialsN, headsM: sim.headsM });
-          return sim.activeView === "beta" && betaRes.trialsN >= 40 && betaRes.posteriorVariance < 0.1;
+          const betaRes = computeBetaBernoulli({
+            alpha0: sim.alpha0,
+            beta0: sim.beta0,
+            trialsN: sim.trialsN,
+            headsM: sim.headsM
+          });
+          return (
+            sim.activeView === "beta" &&
+            betaRes.trialsN >= 40 &&
+            betaRes.posteriorVariance < 0.1
+          );
         }
       },
       formalization: {
         label: "Beta Posterior Update",
-        formula: "p(\\theta | m, N) = \\text{Beta}(\\alpha_0 + m, \\beta_0 + N - m)",
+        formula: "p(\\theta \\mid m, N) = \\mathrm{Beta}(\\alpha_0 + m,\\; \\beta_0 + N - m)",
         citations: ["bishop2006prml"]
       }
     }
   ],
+
   masteryQuiz: [
     {
       id: "q1",
       title: "Conditional Variance vs Marginal Variance",
-      question: "In a bivariate Gaussian distribution with positive correlation rho > 0, how does the conditional variance Var(x1 | x2) compare to the marginal variance Var(x1)?",
+      question:
+        "In a bivariate Gaussian distribution with positive correlation $\\rho > 0$, how does the conditional variance $\\operatorname{Var}(x_1 \\mid x_2)$ compare to the marginal variance $\\operatorname{Var}(x_1)$?",
       options: [
         "Conditional variance is always equal to marginal variance.",
         "Conditional variance is strictly smaller than marginal variance.",
@@ -453,151 +675,212 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         "Conditional variance becomes zero regardless of correlation."
       ],
       correctIndex: 1,
-      hint: "Conditioning on correlated observations reduces remaining uncertainty.",
-      explanation: "The conditional variance is Var(x1 | x2) = Sigma_11 (1 - rho^2). Since rho^2 > 0 for non-zero correlation, conditional variance is strictly less than marginal variance Sigma_11."
+      hint: "Conditioning on correlated observations removes uncertainty proportional to $\\rho^2$.",
+      explanation:
+        "The conditional variance is $\\operatorname{Var}(x_1 \\mid x_2) = \\Sigma_{11}(1 - \\rho^2)$. Whenever $\\rho \\neq 0$, $1 - \\rho^2 < 1$, so conditional variance is strictly smaller than marginal variance $\\Sigma_{11}$."
     },
     {
       id: "q2",
       title: "Schur Complement Role",
-      question: "What is the primary role of the Schur complement when inverting block covariance matrices in Gaussian factor graphs?",
+      question:
+        "What is the primary role of the Schur complement when inverting block covariance matrices in Gaussian factor graphs?",
       options: [
         "It converts non-linear trajectories into linear ordinary differential equations.",
         "It guarantees positive semi-definiteness without matrix decomposition.",
         "It eliminates all cross-terms between sensor states instantly.",
-        "It provides exact blockwise inversion and Schur precision blocks for conditional independence."
+        "It provides exact blockwise inversion and conditional precision blocks."
       ],
       correctIndex: 3,
-      hint: "Think about block matrix inversion and precision matrices.",
-      explanation: "The Schur complement arises in block matrix inversion, allowing exact computation of conditional precisions and marginal covariances in large factor graphs."
+      hint: "Think about block matrix inversion and conditional inverse covariance $\\Lambda_{11}$.",
+      explanation:
+        "The Schur complement arises directly in block matrix inversion, giving exact conditional precisions $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ and marginal covariances in factor graphs."
     },
     {
       id: "q3",
       title: "Student-t Outlier Resistance",
-      question: "Why are Student-t regression models more robust to gross measurement outliers than standard Gaussian regression?",
+      question:
+        "Why are Student-t location models more robust to gross measurement outliers than standard Gaussian MLE?",
       options: [
         "Student-t distributions have heavy tails that assign higher relative likelihood to distant residuals and down-weight them via EM weights.",
         "Student-t models automatically discard all negative data points.",
-        "Gaussian models have infinite variance making them computationally unstable.",
-        "Student-t models enforce strict sparsity on the weight vector."
+        "Gaussian models have infinite variance, making them numerically unstable.",
+        "Student-t models enforce strict sparsity on the data vector."
       ],
       correctIndex: 0,
-      hint: "Consider tail decay rates (exponential vs polynomial power-law).",
-      explanation: "Heavy polynomial tails of Student-t distributions prevent distant outliers from exerting unbounded leverage on parameter estimates, unlike Gaussian quadratic penalties."
+      hint: "Consider tail decay rates (exponential quadratic vs polynomial power-law).",
+      explanation:
+        "Heavy polynomial tails prevent distant outliers from exerting unbounded quadratic leverage on the location estimate, down-weighting outliers via small EM weights $w_{\\text{out}}$."
     },
     {
       id: "q4",
       title: "Conjugate Prior Updating",
-      question: "What makes Beta-Bernoulli conjugate updating computationally efficient for sequential data streams?",
+      question:
+        "What makes Beta-Bernoulli conjugate updating computationally efficient for sequential data streams?",
       options: [
         "It requires full MCMC sampling for every incoming data point.",
         "It stores every historical data point in memory indefinitely.",
-        "Hyper-parameters update via simple addition of sufficient statistics (successes and failures) without iterative numerical integration.",
+        "Hyperparameters update via closed-form addition of sufficient statistics ($m$ and $N - m$) without numerical integration.",
         "It relies exclusively on neural network backpropagation."
       ],
       correctIndex: 2,
-      hint: "Look at how alpha and beta combine with m and N - m.",
-      explanation: "Conjugate priors allow closed-form algebraic updates where incoming sufficient statistics simply add to prior hyper-parameters."
+      hint: "Look at how $\\alpha_0$ and $\\beta_0$ combine with successes $m$ and failures $N - m$.",
+      explanation:
+        "Conjugate priors yield closed-form algebraic updates where incoming sufficient statistics simply add to prior hyperparameters: $\\alpha_N = \\alpha_0 + m$ and $\\beta_N = \\beta_0 + N - m$."
     },
     {
       id: "q5",
-      title: "Exponential Family Natural Parameters",
-      question: "What is a key property of the log-partition function (cumulant function) A(theta) in exponential family distributions?",
+      title: "Exponential Family Log-Partition Cumulants",
+      question:
+        "What is a key property of the log-partition (cumulant) function $A(\\theta)$ in exponential family distributions $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$?",
       options: [
-        "It is always constant and independent of the natural parameters.",
-        "Its first derivative yields the expected sufficient statistics, and its second derivative yields the covariance of sufficient statistics.",
+        "It is always constant and independent of the natural parameters $\\theta$.",
+        "Its first derivative yields the expected sufficient statistics $\\mathbb{E}[u(x)]$, and its second derivative yields $\\operatorname{Cov}[u(x)]$.",
         "It forces all probability mass to concentrate at zero.",
-        "It computes the exact determinant of the covariance matrix directly."
+        "It computes the exact determinant of the data matrix directly."
       ],
       correctIndex: 1,
-      hint: "Derivatives of the log-partition function generate cumulants.",
-      explanation: "In exponential families, derivatives of the log-partition function A(theta) generate cumulants of the sufficient statistics, with the Hessian equal to the covariance matrix."
+      hint: "Derivatives of the log-partition function generate cumulants of the sufficient statistics.",
+      explanation:
+        "Differentiating $A(\\theta) = \\ln \\int h(x)\\exp(\\theta^\\top u(x))\\,dx$ gives $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and Hessian $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$."
     }
   ],
+
   diveDeeper: [
     {
       id: "schur-proof",
       title: "Schur Complement & Block Matrix Inversion",
       category: "theory",
-      markdown: "Let a joint covariance matrix be partitioned into blocks Sigma = [[Sigma_11, Sigma_12], [Sigma_21, Sigma_22]]. Its inverse precision matrix Lambda = Sigma^-1 can be partitioned blockwise. The Schur complement S = Sigma_11 - Sigma_12 Sigma_22^-1 Sigma_21 appears directly in the inverse block Lambda_11 = S^-1. This exact algebraic reduction permits O(N^3) dense inversions to be replaced by sparse factor graph message passing in SLAM and robotics.",
+      markdown:
+        "Partitioning a joint covariance matrix $\\Sigma$ into blocks $\\Sigma_{11}, \\Sigma_{12}, \\Sigma_{21}, \\Sigma_{22}$ yields a blockwise inverse precision matrix $\\Lambda = \\Sigma^{-1}$. The Schur complement $S = \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21}$ appears directly as $\\Lambda_{11} = S^{-1}$, enabling sparse factor graph message passing in SLAM.",
       citations: ["bishop2006prml"]
     },
     {
       id: "student-mixture",
       title: "Student-t as an Infinite Gaussian Scale Mixture",
       category: "theory",
-      markdown: "The Student-t distribution can be represented exactly as an infinite scale mixture of Gaussians where the precision parameter u follows a Gamma distribution G(u | nu/2, nu/2). Integrating out u yields heavy polynomial tails. In expectation-maximization (EM) algorithms, the hidden weight w_i = E[u_i] automatically scales down the effective contribution of outlier data points.",
+      markdown:
+        "The Student-t distribution equals an infinite scale mixture of Gaussians whose precision scale $u$ follows a Gamma prior $\\mathrm{Gam}(u \\mid \\nu/2, \\nu/2)$. Integrating out $u$ produces heavy polynomial tails; in EM updates, the expected weight $w_i = \\mathbb{E}[u_i]$ down-weights corrupted outlier points.",
       citations: ["bishop2006prml"]
     },
     {
       id: "exp-family",
-      title: "Exponential Family Canonical Form & Maximum Entropy",
+      title: "Exponential Family Canonical Form & Cumulants",
       category: "theory",
-      markdown: "Exponential family distributions take the general form p(x | eta) = h(x) exp(eta^T u(x) - A(eta)). The natural parameter vector eta, sufficient statistics u(x), base measure h(x), and log-partition function A(eta) uniquely determine maximum entropy distributions under moment constraints. Conjugate priors exist for any member of the exponential family.",
+      markdown:
+        "Exponential family distributions take the canonical form $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$. The log-partition function $A(\\theta)$ acts as a cumulant generator: $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$, guaranteeing convexity and closed-form conjugate updates.",
       citations: ["bishop2006prml"]
     }
   ],
+
   Inspector: ({ sim, params }: LabInspectorProps<LabM2Sim>) => {
-    const view = String(params.view ?? sim.activeView);
-    const part = computePartitionedGaussian({ rho: sim.rho, x2Val: sim.x2Val, sigma1: sim.sigma1, sigma2: sim.sigma2 });
+    syncSimWithParams(sim, params);
+    const view = sim.activeView;
+    const part = computePartitionedGaussian({
+      rho: sim.rho,
+      x2Val: sim.x2Val,
+      sigma1: sim.sigma1,
+      sigma2: sim.sigma2
+    });
     const stud = computeStudentTVsGaussian({ xOut: sim.xOut, nu: sim.nu });
-    const betaRes = computeBetaBernoulli({ alpha0: sim.alpha0, beta0: sim.beta0, trialsN: sim.trialsN, headsM: sim.headsM });
+    const betaRes = computeBetaBernoulli({
+      alpha0: sim.alpha0,
+      beta0: sim.beta0,
+      trialsN: sim.trialsN,
+      headsM: sim.headsM
+    });
 
     return React.createElement(
       "div",
       { style: { padding: 12, fontSize: 12, color: PALETTE.ink, fontFamily: "sans-serif" } },
       [
-        React.createElement("div", { key: "title", style: { fontWeight: 700, marginBottom: 8, fontSize: 13 } }, "Matrix & Exponential Family Inspector"),
-        view === "schur" && React.createElement(
+        React.createElement(
           "div",
-          { key: "schur-box", style: { background: PALETTE.soft, padding: 8, borderRadius: 6 } },
-          [
-            React.createElement("div", { key: "s1", style: { fontWeight: 600, marginBottom: 4 } }, "Partitioned Covariance Sigma & Precision Lambda"),
-            React.createElement("div", { key: "matrix", style: { fontFamily: "monospace", fontSize: 11, lineHeight: 1.4 } }, [
-              `Det = ${part.sigma[0][0] * part.sigma[1][1] - part.sigma[0][1] * part.sigma[1][0] !== 0 ? "Valid" : "Singular"}`,
-              React.createElement("br", { key: "b1" }),
-              `Lambda[0][0] = ${part.precision[0][0].toFixed(3)}`,
-              React.createElement("br", { key: "b2" }),
-              `Var(x1|x2) = 1/Lambda[0][0] = ${part.conditional.schurPrecisionVar.toFixed(3)}`
-            ])
-          ]
+          { key: "title", style: { fontWeight: 700, marginBottom: 8, fontSize: 13 } },
+          "Matrix & Exponential Family Inspector"
         ),
-        view === "student" && React.createElement(
-          "div",
-          { key: "student-box", style: { background: PALETTE.soft, padding: 8, borderRadius: 6 } },
-          [
-            React.createElement("div", { key: "st1", style: { fontWeight: 600, marginBottom: 4 } }, "Student-t Robust Scale Mixture"),
-            React.createElement("div", { key: "stxt", style: { fontFamily: "monospace", fontSize: 11 } }, [
-              `Degrees of Freedom nu = ${stud.studentRobust.nu}`,
-              React.createElement("br", { key: "sb1" }),
-              `Outlier Position xOut = ${stud.outlierVal.toFixed(1)}`,
-              React.createElement("br", { key: "sb2" }),
-              `Outlier EM Weight w_out = ${stud.wOutlier.toFixed(3)}`
-            ])
-          ]
-        ),
-        view === "beta" && React.createElement(
-          "div",
-          { key: "beta-box", style: { background: PALETTE.soft, padding: 8, borderRadius: 6 } },
-          [
-            React.createElement("div", { key: "bt1", style: { fontWeight: 600, marginBottom: 4 } }, "Beta-Bernoulli Conjugate Update"),
-            React.createElement("div", { key: "bttxt", style: { fontFamily: "monospace", fontSize: 11 } }, [
-              `Prior: Beta(a0=${betaRes.alpha0.toFixed(1)}, b0=${betaRes.beta0.toFixed(1)})`,
-              React.createElement("br", { key: "bb1" }),
-              `Data: N=${betaRes.trialsN}, m=${betaRes.headsM}`,
-              React.createElement("br", { key: "bb2" }),
-              `Posterior: Beta(${betaRes.alphaN.toFixed(1)}, ${betaRes.betaN.toFixed(1)})`
-            ])
-          ]
-        )
+        view === "schur" &&
+          React.createElement(
+            "div",
+            { key: "schur-box", style: { background: PALETTE.soft, padding: 8, borderRadius: 6 } },
+            [
+              React.createElement(
+                "div",
+                { key: "s1", style: { fontWeight: 600, marginBottom: 4 } },
+                "Partitioned Covariance Σ & Precision Λ"
+              ),
+              React.createElement(
+                "div",
+                { key: "matrix", style: { fontFamily: "monospace", fontSize: 11, lineHeight: 1.4 } },
+                [
+                  `Det = ${
+                    part.sigma[0][0] * part.sigma[1][1] - part.sigma[0][1] * part.sigma[1][0] !== 0
+                      ? "Valid"
+                      : "Singular"
+                  }`,
+                  React.createElement("br", { key: "b1" }),
+                  `Λ[0][0] = ${part.precision[0][0].toFixed(3)}`,
+                  React.createElement("br", { key: "b2" }),
+                  `Var(x1|x2) = 1/Λ[0][0] = ${part.conditional.schurPrecisionVar.toFixed(3)}`
+                ]
+              )
+            ]
+          ),
+        view === "student" &&
+          React.createElement(
+            "div",
+            { key: "student-box", style: { background: PALETTE.soft, padding: 8, borderRadius: 6 } },
+            [
+              React.createElement(
+                "div",
+                { key: "st1", style: { fontWeight: 600, marginBottom: 4 } },
+                "Student-t Robust Scale Mixture"
+              ),
+              React.createElement(
+                "div",
+                { key: "stxt", style: { fontFamily: "monospace", fontSize: 11, lineHeight: 1.4 } },
+                [
+                  `Degrees of Freedom ν = ${stud.studentRobust.nu}`,
+                  React.createElement("br", { key: "sb1" }),
+                  `Outlier Position = ${stud.outlierVal.toFixed(1)}`,
+                  React.createElement("br", { key: "sb2" }),
+                  `Outlier EM Weight = ${stud.wOutlier.toFixed(3)}`
+                ]
+              )
+            ]
+          ),
+        view === "beta" &&
+          React.createElement(
+            "div",
+            { key: "beta-box", style: { background: PALETTE.soft, padding: 8, borderRadius: 6 } },
+            [
+              React.createElement(
+                "div",
+                { key: "bt1", style: { fontWeight: 600, marginBottom: 4 } },
+                "Beta-Bernoulli Conjugate Update"
+              ),
+              React.createElement(
+                "div",
+                { key: "bttxt", style: { fontFamily: "monospace", fontSize: 11, lineHeight: 1.4 } },
+                [
+                  `Prior: Beta(α0=${betaRes.alpha0.toFixed(1)}, β0=${betaRes.beta0.toFixed(1)})`,
+                  React.createElement("br", { key: "bb1" }),
+                  `Data: N=${betaRes.trialsN}, m=${betaRes.headsM}`,
+                  React.createElement("br", { key: "bb2" }),
+                  `Posterior: Beta(${betaRes.alphaN.toFixed(1)}, ${betaRes.betaN.toFixed(1)})`
+                ]
+              )
+            ]
+          )
       ]
     );
   },
+
   draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabM2Sim>) => {
     const sim = state.sim;
+    syncSimWithParams(sim, state.params);
     const view = sim.activeView;
-    const panels = computeResponsiveTwoPanels(safe, true, true, { leftFrac: 0.52 });
+    const panels = computeResponsiveTwoPanels(safe, true, true, M2_PANEL_OPTS);
 
-    // Draw background
     ctx.fillStyle = PALETTE.white;
     ctx.fillRect(safe.x, safe.y, safe.w, safe.h);
 
@@ -609,29 +892,41 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         sigma2: sim.sigma2
       });
 
-      // Left Panel: 2D Gaussian Ellipses & Slice Line
-      const lp = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "2D Joint Gaussian & x2 Slice Handle");
-      const cx = lp.x + lp.w * 0.5;
-      const cy = lp.y + lp.h * 0.5;
-      const scale = Math.min(lp.w, lp.h) * 0.16;
+      const lp = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "2D Joint Gaussian & Slice"
+      );
+      sim.cachedLeftKey = `schur|${panels.left.x.toFixed(1)},${panels.left.y.toFixed(1)},${panels.left.w.toFixed(1)},${panels.left.h.toFixed(1)}`;
+      sim.cachedLeftInner = lp;
 
-      // Draw grid axes
+      const { cx, cy, scale, handleX, sliceY, clampedSliceY } = getSchurLeftGeom(lp, sim);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(lp.x, lp.y, lp.w, lp.h);
+      ctx.clip();
+
+      // Grid axes inside left plot area
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(lp.x + 20, cy);
-      ctx.lineTo(lp.x + lp.w - 20, cy);
-      ctx.moveTo(cx, lp.y + 25);
-      ctx.lineTo(cx, lp.y + lp.h - 20);
+      ctx.moveTo(lp.x + 8, cy);
+      ctx.lineTo(lp.x + lp.w - 30, cy);
+      ctx.moveTo(cx, lp.y + 8);
+      ctx.lineTo(cx, lp.y + lp.h - 8);
       ctx.stroke();
 
-      // Draw real ellipse1Sigma & ellipse2Sigma
+      // 1-sigma and 2-sigma ellipses
       for (const [ell, col, dash] of [
         [part.ellipse1Sigma, PALETTE.blue, false],
         [part.ellipse2Sigma, PALETTE.mute, true]
       ] as const) {
         ctx.strokeStyle = col;
-        ctx.lineWidth = dash ? 1 : 2;
+        ctx.lineWidth = dash ? 1.25 : 2.2;
         ctx.setLineDash(dash ? [4, 4] : []);
         ctx.beginPath();
         ell.forEach(([x1, x2], idx) => {
@@ -645,150 +940,279 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       }
       ctx.setLineDash([]);
 
-      // Draw horizontal slice line at x2Val
-      const sliceY = cy - sim.x2Val * scale;
+      // Horizontal slice line at x2Val
       ctx.strokeStyle = PALETTE.orange;
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.moveTo(lp.x + 20, sliceY);
-      ctx.lineTo(lp.x + lp.w - 20, sliceY);
+      ctx.moveTo(lp.x + 8, clampedSliceY);
+      ctx.lineTo(handleX, clampedSliceY);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Clamp sliceY inside panel bounds
-      const clampedSliceY = clamp(sliceY, lp.y + 35, lp.y + lp.h - 25);
+      // Conditional mean intersection marker
+      const condScreenX = cx + part.conditional.mean * scale;
+      if (sliceY >= lp.y && sliceY <= lp.y + lp.h) {
+        ctx.fillStyle = PALETTE.purple;
+        ctx.beginPath();
+        ctx.arc(condScreenX, clampedSliceY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
       const isFocused = state.hoveredHandle === "x2Handle" || state.activeHandle === "x2Handle";
-      drawDragHandle(ctx, { id: "x2Handle", x: cx, y: clampedSliceY, radius: 12, label: "x2" }, { hovered: isFocused, active: state.activeHandle === "x2Handle", accent: PALETTE.orange });
+      drawDragHandle(
+        ctx,
+        { id: "x2Handle", x: handleX, y: clampedSliceY, radius: 11, label: "x2" },
+        { hovered: isFocused, active: state.activeHandle === "x2Handle", accent: PALETTE.orange, bounds: lp }
+      );
 
       // Right Panel: Marginal vs Conditional Slice
-      const rp = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Marginal vs Conditional");
-      const rcx = rp.x + rp.w * 0.15;
-      const rcy = rp.y + rp.h * 0.75;
-      const rscaleX = (rp.w - 40) / 6;
-      const rscaleY = rp.h * 0.5;
+      const rp = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Marginal vs Conditional"
+      );
+
+      const pillsH = drawPillRow(
+        ctx,
+        [
+          { text: "Dash p(x1)", color: PALETTE.slate },
+          { text: "Solid p(x1|x2)", color: PALETTE.purple },
+          { text: `Var: ${part.conditional.variance.toFixed(2)}`, color: PALETTE.purple },
+          { text: `Schur: ${part.conditional.schurPrecisionVar.toFixed(2)}`, color: PALETTE.blue }
+        ],
+        rp.x + 6,
+        rp.y + 3,
+        Math.max(40, rp.w - 12),
+        { align: "right" }
+      );
+
+      const plotX = rp.x + 10;
+      const plotY = rp.y + pillsH + 6;
+      const plotW = Math.max(40, rp.w - 20);
+      const plotH = Math.max(26, rp.h - pillsH - 20);
+      const baseY = plotY + plotH;
+
+      const gMin = part.grid1[0];
+      const gMax = part.grid1[part.grid1.length - 1];
+      const gSpan = Math.max(1e-6, gMax - gMin);
+      const toPlotX = (x: number) => plotX + ((x - gMin) / gSpan) * plotW;
+      const maxPdf = Math.max(...part.marginalPdf, ...part.conditionalPdf, 0.45) * 1.1;
+      const toPlotY = (pdfVal: number) => baseY - clamp(pdfVal / maxPdf, 0, 1) * (plotH - 4);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(rp.x + 20, rcy);
-      ctx.lineTo(rp.x + rp.w - 20, rcy);
-      ctx.stroke();
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
 
-      // Marginal p(x1) curve (dashed)
-      ctx.strokeStyle = PALETTE.mute;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
+      ctx.save();
       ctx.beginPath();
-      part.grid1.forEach((x1, idx) => {
-        const py = part.marginalPdf[idx];
-        const sx = rcx + (x1 + 3) * rscaleX;
-        const sy = rcy - py * rscaleY;
-        if (idx === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      });
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
+
+      // Conditional mean vertical guide
+      const condMeanX = toPlotX(part.conditional.mean);
+      ctx.strokeStyle = "rgba(98, 80, 214, 0.35)";
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(condMeanX, plotY + 2);
+      ctx.lineTo(condMeanX, baseY);
       ctx.stroke();
       ctx.setLineDash([]);
 
       // Conditional slice p(x1 | x2) (solid purple)
       ctx.strokeStyle = PALETTE.purple;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       part.grid1.forEach((x1, idx) => {
-        const py = part.conditionalPdf[idx];
-        const sx = rcx + (x1 + 3) * rscaleX;
-        const sy = rcy - py * rscaleY;
+        const sx = toPlotX(x1);
+        const sy = toPlotY(part.conditionalPdf[idx]);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
       ctx.stroke();
 
-      drawPillRow(ctx, [
-        { text: `Var: ${part.conditional.variance.toFixed(2)}`, color: PALETTE.purple },
-        { text: `Schur: ${part.conditional.schurPrecisionVar.toFixed(2)}`, color: PALETTE.blue }
-      ], rp.x + 12, rp.y + 24, rp.w - 24);
+      // Marginal p(x1) curve (dashed slate, drawn over solid so overlap at rho=0 remains distinct)
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      part.grid1.forEach((x1, idx) => {
+        const sx = toPlotX(x1);
+        const sy = toPlotY(part.marginalPdf[idx]);
+        if (idx === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
 
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "9px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(gMin.toFixed(1), plotX + 10, baseY + 2);
+      ctx.fillText("0.0", toPlotX(0), baseY + 2);
+      ctx.fillText(gMax.toFixed(1), plotX + plotW - 10, baseY + 2);
     } else if (view === "student") {
       const stud = computeStudentTVsGaussian({
         xOut: sim.xOut,
         nu: sim.nu
       });
 
-      // Left Panel: Data Points & Curves
-      const lp = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Robust Curves & Outlier");
-      const lcx = lp.x + lp.w * 0.1;
-      const lcy = lp.y + lp.h * 0.75;
-      const lscaleX = (lp.w - 40) / 14;
-      const lscaleY = lp.h * 0.5;
+      const lp = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Robust Curves & Outlier"
+      );
+      sim.cachedLeftKey = `student|${panels.left.x.toFixed(1)},${panels.left.y.toFixed(1)},${panels.left.w.toFixed(1)},${panels.left.h.toFixed(1)}`;
+      sim.cachedLeftInner = lp;
+
+      drawPillRow(
+        ctx,
+        [
+          { text: "Dash Gauss", color: PALETTE.orange },
+          { text: "Solid Student-t", color: PALETTE.green }
+        ],
+        lp.x + 6,
+        lp.y + 3,
+        Math.max(40, lp.w - 12),
+        { align: "right" }
+      );
+
+      const { plotX, plotY, plotW, plotH } = getStudentLeftPlotBox(lp);
+      const baseY = plotY + plotH;
+      const gMin = stud.grid[0];
+      const gMax = stud.grid[stud.grid.length - 1];
+      const toPlotX = getStudentToPlotX(plotX, plotW, gMin, gMax);
+      const maxPdf = Math.max(...stud.gaussianPdf, ...stud.studentPdf, 0.4) * 1.1;
+      const toPlotY = (pdfVal: number) => baseY - clamp(pdfVal / maxPdf, 0, 1) * (plotH - 4);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(lp.x + 20, lcy);
-      ctx.lineTo(lp.x + lp.w - 20, lcy);
-      ctx.stroke();
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
 
-      // Draw clean points
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
+
+      // Clean points along baseline
       ctx.fillStyle = PALETTE.blue;
       stud.cleanPoints.forEach((p) => {
-        const sx = lcx + (p + 3) * lscaleX;
+        const sx = toPlotX(p);
         ctx.beginPath();
-        ctx.arc(sx, lcy - 5, 4, 0, 2 * Math.PI);
+        ctx.arc(sx, baseY - 5, 3.5, 0, 2 * Math.PI);
         ctx.fill();
       });
 
-      // Draw outlier handle
-      const outX = lcx + (stud.outlierVal + 3) * lscaleX;
-      const clampedOutX = clamp(outX, lp.x + 20, lp.x + lp.w - 20);
-      const isOutFocused = state.hoveredHandle === "outlierHandle" || state.activeHandle === "outlierHandle";
-      drawDragHandle(ctx, { id: "outlierHandle", x: clampedOutX, y: lcy - 15, radius: 12, label: "Out" }, { hovered: isOutFocused, active: state.activeHandle === "outlierHandle", accent: PALETTE.red });
-
-      // Gaussian PDF (orange dashed) vs Student PDF (green solid)
+      // Gaussian PDF (orange dashed)
       ctx.strokeStyle = PALETTE.orange;
       ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
+      ctx.setLineDash([5, 4]);
       ctx.beginPath();
       stud.grid.forEach((x, idx) => {
-        const py = stud.gaussianPdf[idx];
-        const sx = lcx + (x + 4) * lscaleX;
-        const sy = lcy - py * lscaleY;
+        const sx = toPlotX(x);
+        const sy = toPlotY(stud.gaussianPdf[idx]);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Student-t PDF (green solid)
       ctx.strokeStyle = PALETTE.green;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       stud.grid.forEach((x, idx) => {
-        const py = stud.studentPdf[idx];
-        const sx = lcx + (x + 4) * lscaleX;
-        const sy = lcy - py * lscaleY;
+        const sx = toPlotX(x);
+        const sy = toPlotY(stud.studentPdf[idx]);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
       ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "9px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText("-4", toPlotX(-4) + 6, baseY + 2);
+      ctx.fillText("0", toPlotX(0), baseY + 2);
+      ctx.fillText("6", toPlotX(6), baseY + 2);
+      ctx.fillText("14", toPlotX(14) - 8, baseY + 2);
+
+      // Outlier drag handle
+      const outX = clamp(toPlotX(stud.outlierVal), plotX + 10, plotX + plotW - 10);
+      const outY = baseY - 14;
+      const isOutFocused =
+        state.hoveredHandle === "outlierHandle" || state.activeHandle === "outlierHandle";
+      drawDragHandle(
+        ctx,
+        { id: "outlierHandle", x: outX, y: outY, radius: 11, label: "Out" },
+        {
+          hovered: isOutFocused,
+          active: state.activeHandle === "outlierHandle",
+          accent: PALETTE.red,
+          bounds: lp
+        }
+      );
 
       // Right Panel: Estimates & EM Weight
-      const rp = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Robustness & EM Weights");
+      const rp = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Robustness & EM Weights"
+      );
+
+      const pillsH = drawPillRow(
+        ctx,
+        [
+          { text: `Shift G: ${stud.meanShiftGaussian.toFixed(2)}`, color: PALETTE.orange },
+          { text: `Shift S: ${stud.meanShiftStudent.toFixed(2)}`, color: PALETTE.green }
+        ],
+        rp.x + 6,
+        rp.y + 3,
+        Math.max(40, rp.w - 12),
+        { align: "center" }
+      );
+
+      const bodyTop = rp.y + pillsH + 8;
+      const bodyH = Math.max(30, rp.h - pillsH - 12);
       const rcx = rp.x + rp.w * 0.5;
-      const rcy = rp.y + rp.h * 0.6;
+      const lines = [
+        { label: `Gauss MLE Mean: ${stud.gaussianMle.mean.toFixed(2)}`, color: PALETTE.orange },
+        { label: `Student-t Mean: ${stud.studentRobust.mu.toFixed(2)}`, color: PALETTE.green },
+        { label: `Outlier EM Weight w: ${stud.wOutlier.toFixed(3)}`, color: PALETTE.purple }
+      ];
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "11px sans-serif";
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rp.x, bodyTop, rp.w, bodyH);
+      ctx.clip();
+
+      const fs = bodyH < 56 || rp.w < 220 ? 10 : 11.5;
+      ctx.font = `600 ${fs}px Inter, ui-sans-serif, system-ui, sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillText(`Gauss MLE: ${stud.gaussianMle.mean.toFixed(2)}`, rcx, rcy - 40);
-      ctx.fillText(`Student Mu: ${stud.studentRobust.mu.toFixed(2)}`, rcx, rcy - 10);
-      ctx.fillText(`Outlier w: ${stud.wOutlier.toFixed(3)}`, rcx, rcy + 20);
-
-      drawPillRow(ctx, [
-        { text: `Shift G: ${stud.meanShiftGaussian.toFixed(2)}`, color: PALETTE.orange },
-        { text: `Shift S: ${stud.meanShiftStudent.toFixed(2)}`, color: PALETTE.green }
-      ], rp.x + 12, rp.y + 24, rp.w - 24);
-
+      ctx.textBaseline = "middle";
+      const stepY = bodyH / lines.length;
+      lines.forEach((line, idx) => {
+        ctx.fillStyle = line.color;
+        ctx.fillText(line.label, rcx, bodyTop + stepY * (idx + 0.5));
+      });
+      ctx.restore();
     } else {
-      // Beta-Bernoulli View
       const betaRes = computeBetaBernoulli({
         alpha0: sim.alpha0,
         beta0: sim.beta0,
@@ -797,27 +1221,52 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       });
 
       // Left Panel: Prior & Likelihood
-      const lp = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Prior & Likelihood");
-      const lcx = lp.x + 20;
-      const lcy = lp.y + lp.h * 0.75;
-      const lscaleW = lp.w - 40;
-      const lscaleY = lp.h * 0.4;
+      const lp = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Prior & Likelihood"
+      );
+
+      const leftPillsH = drawPillRow(
+        ctx,
+        [
+          { text: "Prior Beta", color: PALETTE.slate },
+          { text: "Likelihood", color: PALETTE.orange }
+        ],
+        lp.x + 6,
+        lp.y + 3,
+        Math.max(40, lp.w - 12),
+        { align: "right" }
+      );
+
+      const lPlotX = lp.x + 10;
+      const lPlotY = lp.y + leftPillsH + 6;
+      const lPlotW = Math.max(40, lp.w - 20);
+      const lPlotH = Math.max(26, lp.h - leftPillsH - 20);
+      const lBaseY = lPlotY + lPlotH;
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(lp.x + 20, lcy);
-      ctx.lineTo(lp.x + lp.w - 20, lcy);
-      ctx.stroke();
+      ctx.strokeRect(lPlotX, lPlotY, lPlotW, lPlotH);
 
-      // Prior PDF (mute)
-      ctx.strokeStyle = PALETTE.mute;
+      const maxPrior = Math.max(...betaRes.priorPdf, 1.0) * 1.1;
+      const maxLik = Math.max(...betaRes.likelihoodShape, 1e-6) * 1.1;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(lPlotX, lPlotY, lPlotW, lPlotH);
+      ctx.clip();
+
+      // Prior PDF (slate)
+      ctx.strokeStyle = PALETTE.slate;
       ctx.lineWidth = 2;
       ctx.beginPath();
       betaRes.grid.forEach((th, idx) => {
-        const py = betaRes.priorPdf[idx];
-        const sx = lcx + th * lscaleW;
-        const sy = lcy - py * lscaleY * 0.2;
+        const sx = lPlotX + th * lPlotW;
+        const sy = lBaseY - clamp(betaRes.priorPdf[idx] / maxPrior, 0, 1) * (lPlotH - 4);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
@@ -825,106 +1274,149 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
 
       // Likelihood shape (orange)
       ctx.strokeStyle = PALETTE.orange;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       betaRes.grid.forEach((th, idx) => {
-        const py = betaRes.likelihoodShape[idx];
-        const maxL = Math.max(...betaRes.likelihoodShape, 1e-6);
-        const normY = py / maxL;
-        const sx = lcx + th * lscaleW;
-        const sy = lcy - normY * lscaleY;
+        const sx = lPlotX + th * lPlotW;
+        const sy = lBaseY - clamp(betaRes.likelihoodShape[idx] / maxLik, 0, 1) * (lPlotH - 4);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
       ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "9px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText("0.0", lPlotX + 8, lBaseY + 2);
+      ctx.fillText("0.5", lPlotX + lPlotW * 0.5, lBaseY + 2);
+      ctx.fillText("1.0", lPlotX + lPlotW - 8, lBaseY + 2);
 
       // Right Panel: Posterior Beta
-      const rp = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Posterior Beta");
-      const rcx = rp.x + 20;
-      const rcy = rp.y + rp.h * 0.75;
-      const rscaleW = rp.w - 40;
-      const rscaleY = rp.h * 0.4;
+      const rp = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Posterior Beta"
+      );
+
+      const rightPillsH = drawPillRow(
+        ctx,
+        [
+          { text: `Post Mean: ${betaRes.posteriorMean.toFixed(2)}`, color: PALETTE.purple },
+          { text: `MLE: ${betaRes.mle.toFixed(2)}`, color: PALETTE.orange }
+        ],
+        rp.x + 6,
+        rp.y + 3,
+        Math.max(40, rp.w - 12),
+        { align: "right" }
+      );
+
+      const rPlotX = rp.x + 10;
+      const rPlotY = rp.y + rightPillsH + 6;
+      const rPlotW = Math.max(40, rp.w - 20);
+      const rPlotH = Math.max(26, rp.h - rightPillsH - 20);
+      const rBaseY = rPlotY + rPlotH;
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
+      ctx.strokeRect(rPlotX, rPlotY, rPlotW, rPlotH);
+
+      const maxPost = Math.max(...betaRes.posteriorPdf, 1e-6) * 1.1;
+
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(rp.x + 20, rcy);
-      ctx.lineTo(rp.x + rp.w - 20, rcy);
+      ctx.rect(rPlotX, rPlotY, rPlotW, rPlotH);
+      ctx.clip();
+
+      // MLE dashed marker
+      const mleX = rPlotX + betaRes.mle * rPlotW;
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(mleX, rPlotY + 2);
+      ctx.lineTo(mleX, rBaseY);
       ctx.stroke();
+      ctx.setLineDash([]);
 
       // Posterior PDF (purple)
       ctx.strokeStyle = PALETTE.purple;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       betaRes.grid.forEach((th, idx) => {
-        const py = betaRes.posteriorPdf[idx];
-        const maxP = Math.max(...betaRes.posteriorPdf, 1e-6);
-        const normY = py / maxP;
-        const sx = rcx + th * rscaleW;
-        const sy = rcy - normY * rscaleY;
+        const sx = rPlotX + th * rPlotW;
+        const sy = rBaseY - clamp(betaRes.posteriorPdf[idx] / maxPost, 0, 1) * (rPlotH - 4);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
       ctx.stroke();
+      ctx.restore();
 
-      drawPillRow(ctx, [
-        { text: `Post Mean: ${betaRes.posteriorMean.toFixed(2)}`, color: PALETTE.purple },
-        { text: `MLE: ${betaRes.mle.toFixed(2)}`, color: PALETTE.orange }
-      ], rp.x + 12, rp.y + 24, rp.w - 24);
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "9px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText("0.0", rPlotX + 8, rBaseY + 2);
+      ctx.fillText("0.5", rPlotX + rPlotW * 0.5, rBaseY + 2);
+      ctx.fillText("1.0", rPlotX + rPlotW - 8, rBaseY + 2);
     }
   },
+
   getHandles: (safe: SafeRect, state: LabRenderState<LabM2Sim>): DragHandle[] => {
     const sim = state.sim;
+    syncSimWithParams(sim, state.params);
     const view = sim.activeView;
-    const panels = computeResponsiveTwoPanels(safe, true, true, { leftFrac: 0.52 });
     const handles: DragHandle[] = [];
 
     if (view === "schur") {
-      const lp = panels.left;
-      const cx = lp.x + lp.w * 0.5;
-      const cy = lp.y + lp.h * 0.5;
-      const scale = Math.min(lp.w, lp.h) * 0.16;
-      const sliceY = cy - sim.x2Val * scale;
-      const clampedSliceY = clamp(sliceY, lp.y + 35, lp.y + lp.h - 25);
+      const lp = getLeftInner(safe, sim);
+      const { handleX, clampedSliceY } = getSchurLeftGeom(lp, sim);
       handles.push({
         id: "x2Handle",
-        x: cx,
+        x: handleX,
         y: clampedSliceY,
-        radius: 12,
+        radius: 11,
         label: "x2"
       });
     } else if (view === "student") {
-      const lp = panels.left;
-      const lcx = lp.x + lp.w * 0.1;
-      const lcy = lp.y + lp.h * 0.75;
-      const lscaleX = (lp.w - 40) / 14;
-      const outX = lcx + (sim.xOut + 3) * lscaleX;
-      const clampedOutX = clamp(outX, lp.x + 20, lp.x + lp.w - 20);
+      const lp = getLeftInner(safe, sim);
+      const { plotX, plotY, plotW, plotH } = getStudentLeftPlotBox(lp);
+      const baseY = plotY + plotH;
+      const toPlotX = getStudentToPlotX(plotX, plotW, -4, 14);
+      const outX = clamp(toPlotX(sim.xOut), plotX + 10, plotX + plotW - 10);
       handles.push({
         id: "outlierHandle",
-        x: clampedOutX,
-        y: lcy - 15,
-        radius: 12,
+        x: outX,
+        y: baseY - 14,
+        radius: 11,
         label: "Out"
       });
     }
 
     return handles;
   },
+
   onDrag: (handleId: string, ctx: PointerCtx, sim: LabM2Sim) => {
-    const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { leftFrac: 0.52 });
-    if (handleId === "x2Handle") {
-      const lp = panels.left;
-      const cy = lp.y + lp.h * 0.5;
-      const scale = Math.min(lp.w, lp.h) * 0.16;
-      const newX2 = (cy - ctx.y) / scale;
-      sim.x2Val = clamp(newX2, -3.0, 3.0);
-    } else if (handleId === "outlierHandle") {
-      const lp = panels.left;
-      const lcx = lp.x + lp.w * 0.1;
-      const lscaleX = (lp.w - 40) / 14;
-      const newOut = (ctx.x - lcx) / lscaleX - 3;
-      sim.xOut = clamp(newOut, 0.0, 12.0);
+    if (handleId === "x2Handle" && sim.activeView === "schur") {
+      const lp = getLeftInner(ctx.safe, sim);
+      const { cy, scale } = getSchurLeftGeom(lp, sim);
+      const rawX2 = (cy - ctx.y) / Math.max(1e-6, scale);
+      const nextX2 = Math.round(clamp(rawX2, -3.0, 3.0) * 10) / 10;
+      sim.x2Val = nextX2;
+      ctx.setParam?.("x2Val", nextX2);
+    } else if (handleId === "outlierHandle" && sim.activeView === "student") {
+      const lp = getLeftInner(ctx.safe, sim);
+      const { plotX, plotW } = getStudentLeftPlotBox(lp);
+      const gMin = -4;
+      const gMax = 14;
+      const rawOut = gMin + ((ctx.x - plotX) / Math.max(1, plotW)) * (gMax - gMin);
+      const nextOut = Math.round(clamp(rawOut, 0.0, 12.0) * 2) / 2;
+      sim.xOut = nextOut;
+      ctx.setParam?.("xOut", nextOut);
     }
   }
 };

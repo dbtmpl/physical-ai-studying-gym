@@ -15,177 +15,235 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  drawPillRow,
+  drawPillLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
-import {
-  computeInfoNceRing,
-  computeFgsmVsPgd,
-  type InfoNceResult,
-  type AdversarialResult
-} from "../../sim/mlTheoryPartB";
+import { computeInfoNceRing, type InfoNceResult } from "../../sim/mlTheoryPartB";
 
 export interface LabM8Sim {
-  view: "infonce" | "pgd";
   tau: number;
   numNegatives: number;
   spread: number;
-  epsilon: number;
-  pgdSteps: number;
-  startX: number;
-  startY: number;
-  activeLayer: "all" | "attention" | "trajectory";
-  animTime: number;
+  showCollapsed: boolean;
+  lastParamsKey: string;
 }
 
 const DEFAULT_PARAMS: LabParams = {
-  view: "infonce",
-  tau: 0.2,
+  tau: 0.25,
   numNegatives: 8,
-  spread: 0.3,
-  epsilon: 0.25,
-  pgdSteps: 5,
-  startX: 0.55,
-  startY: 0.25,
-  activeLayer: "all"
+  spread: 0.55,
+  showCollapsed: false
 };
 
-function toSimParams(params: LabParams) {
-  const viewRaw = String(params.view ?? "infonce");
-  const view = viewRaw === "pgd" ? "pgd" : "infonce";
-  const tau = clamp(Number(params.tau ?? 0.2), 0.05, 1.5);
+function parseParams(params: LabParams): Omit<LabM8Sim, "lastParamsKey"> {
+  const tau = clamp(Number(params.tau ?? 0.25), 0.05, 1.5);
   const numNegatives = clamp(Math.round(Number(params.numNegatives ?? 8)), 2, 16);
-  const spread = clamp(Number(params.spread ?? 0.3), 0.05, 1.0);
-  const epsilon = clamp(Number(params.epsilon ?? 0.25), 0.05, 0.55);
-  const pgdSteps = clamp(Math.round(Number(params.pgdSteps ?? 5)), 1, 15);
-  const startX = clamp(Number(params.startX ?? 0.55), -1.1, 1.1);
-  const startY = clamp(Number(params.startY ?? 0.25), -1.1, 1.1);
-  const activeLayerRaw = String(params.activeLayer ?? "all");
-  const activeLayer = activeLayerRaw === "attention" || activeLayerRaw === "trajectory" ? activeLayerRaw : "all";
-
-  return { view, tau, numNegatives, spread, epsilon, pgdSteps, startX, startY, activeLayer };
+  const spread = clamp(Number(params.spread ?? 0.55), 0.05, 1.2);
+  const showCollapsed = params.showCollapsed === true || params.showCollapsed === "true";
+  return { tau, numNegatives, spread, showCollapsed };
 }
 
-const LabM8Inspector: React.FC<LabInspectorProps<LabM8Sim>> = ({ sim, params, setParam }) => {
-  const p = toSimParams(params);
+function buildParamsKey(p: Omit<LabM8Sim, "lastParamsKey">): string {
+  return `${p.tau.toFixed(3)}|${p.numNegatives}|${p.spread.toFixed(3)}|${p.showCollapsed ? 1 : 0}`;
+}
+
+function syncSimWithParams(sim: LabM8Sim, params: LabParams): void {
+  const next = parseParams(params);
+  const nextKey = buildParamsKey(next);
+  if (sim.lastParamsKey !== nextKey) {
+    sim.tau = next.tau;
+    sim.numNegatives = next.numNegatives;
+    sim.spread = next.spread;
+    sim.showCollapsed = next.showCollapsed;
+    sim.lastParamsKey = nextKey;
+  }
+}
+
+function getPanelInnerRect(
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): SafeRect {
+  const isCompactH = h < 148;
+  const isNarrowW = w < 460;
+  let pad = isCompactH || isNarrowW ? 10 : 12;
+  let headerH = 34;
+  if (isCompactH) {
+    const isUltraCompact = h < 120;
+    pad = isUltraCompact ? 6 : 8;
+    headerH = isUltraCompact ? 19 : 22;
+  } else if (isNarrowW) {
+    headerH = 30;
+  }
+  const innerX = x + pad;
+  const innerY = y + headerH;
+  const innerW = Math.max(20, w - pad * 2);
+  const innerH = Math.max(20, h - headerH - pad);
+  return {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: w,
+    fullH: h
+  };
+}
+
+function getRingGeometry(left: SafeRect) {
+  const isCompact = left.w < 260 || left.h < 180;
+  const bottomMargin = isCompact ? 20 : 26;
+  const cx = left.x + left.w * 0.44;
+  const cy = left.y + (left.h - bottomMargin) * 0.52;
+  const radius = Math.max(
+    26,
+    Math.min(left.w * 0.30, (left.h - bottomMargin - 16) * 0.42)
+  );
+  return { cx, cy, radius, isCompact };
+}
+
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  if (maxWidth <= 8) return "";
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let out = text;
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return `${out.trimEnd()}…`;
+}
+
+const LabM8Inspector: React.FC<LabInspectorProps<LabM8Sim>> = ({ params, setParam }) => {
+  const p = parseParams(params);
+  const info = computeInfoNceRing({
+    tau: p.tau,
+    numNegatives: p.numNegatives,
+    spread: p.spread
+  });
 
   return React.createElement(
     "div",
     { style: { display: "flex", flexDirection: "column", gap: "12px", fontSize: "12px" } },
     React.createElement(
       "div",
-      { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}` } },
-      React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Exploration View"),
+      {
+        style: {
+          padding: "10px",
+          background: "#f8fafc",
+          borderRadius: "8px",
+          border: `1px solid ${PALETTE.line}`,
+          display: "flex",
+          flexDirection: "column",
+          gap: "8px"
+        }
+      },
       React.createElement(
         "div",
-        { style: { display: "flex", gap: "6px" } },
-        [
-          { key: "infonce", label: "InfoNCE Ring" },
-          { key: "pgd", label: "Adversarial PGD" }
-        ].map((v) =>
-          React.createElement(
-            "button",
-            {
-              key: v.key,
-              onClick: () => setParam("view", v.key),
-              style: {
-                padding: "6px 12px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 600,
-                cursor: "pointer",
-                background: p.view === v.key ? PALETTE.blue : PALETTE.soft,
-                color: p.view === v.key ? "#ffffff" : PALETTE.ink,
-                border: `1px solid ${PALETTE.line}`
-              }
-            },
-            v.label
-          )
-        )
+        { style: { fontWeight: 600, color: PALETTE.ink } },
+        "Contrastive Hypersphere Controls"
+      ),
+      React.createElement(
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Positive Spread Angle: ${p.spread.toFixed(2)} rad`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.05,
+          max: 1.2,
+          step: 0.02,
+          value: p.spread,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("spread", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+      React.createElement(
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Temperature Tau: ${p.tau.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.05,
+          max: 1.5,
+          step: 0.05,
+          value: p.tau,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("tau", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+      React.createElement(
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Negative Keys K: ${p.numNegatives}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 2,
+          max: 16,
+          step: 1,
+          value: p.numNegatives,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("numNegatives", parseInt(e.target.value, 10)),
+          style: { width: "100%" }
+        })
+      ),
+      React.createElement(
+        "button",
+        {
+          onClick: () => setParam("showCollapsed", !p.showCollapsed),
+          style: {
+            padding: "6px 10px",
+            borderRadius: "6px",
+            fontSize: "11px",
+            fontWeight: 600,
+            cursor: "pointer",
+            background: p.showCollapsed ? PALETTE.red : PALETTE.soft,
+            color: p.showCollapsed ? "#ffffff" : PALETTE.ink,
+            border: `1px solid ${PALETTE.line}`
+          }
+        },
+        p.showCollapsed ? "Hide Collapse Baseline" : "Show Collapse Baseline"
       )
     ),
-    p.view === "infonce" &&
+    React.createElement(
+      "div",
+      {
+        style: {
+          padding: "10px",
+          background: "#f8fafc",
+          borderRadius: "8px",
+          border: `1px solid ${PALETTE.line}`,
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "6px"
+        }
+      },
+      React.createElement("div", { style: { color: PALETTE.sub } }, `Loss: ${info.infoNceLoss.toFixed(3)}`),
+      React.createElement("div", { style: { color: PALETTE.sub } }, `Align: ${info.alignment.toFixed(3)}`),
+      React.createElement("div", { style: { color: PALETTE.sub } }, `Unif: ${info.uniformity.toFixed(3)}`),
       React.createElement(
         "div",
-        { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
-        React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "Contrastive Parameters"),
-        React.createElement(
-          "div",
-          null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Temperature tau: ${p.tau.toFixed(2)}`),
-          React.createElement("input", {
-            type: "range",
-            min: 0.05,
-            max: 1.5,
-            step: 0.05,
-            value: p.tau,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("tau", parseFloat(e.target.value)),
-            style: { width: "100%" }
-          })
-        ),
-        React.createElement(
-          "div",
-          null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Negatives K: ${p.numNegatives}`),
-          React.createElement("input", {
-            type: "range",
-            min: 2,
-            max: 16,
-            step: 1,
-            value: p.numNegatives,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("numNegatives", parseInt(e.target.value, 10)),
-            style: { width: "100%" }
-          })
-        ),
-        React.createElement(
-          "div",
-          null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Spread Angle: ${p.spread.toFixed(2)} rad`),
-          React.createElement("input", {
-            type: "range",
-            min: 0.05,
-            max: 1.0,
-            step: 0.02,
-            value: p.spread,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("spread", parseFloat(e.target.value)),
-            style: { width: "100%" }
-          })
-        )
-      ),
-    p.view === "pgd" &&
-      React.createElement(
-        "div",
-        { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
-        React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "Adversarial Robustness"),
-        React.createElement(
-          "div",
-          null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Epsilon Budget: ${p.epsilon.toFixed(2)}`),
-          React.createElement("input", {
-            type: "range",
-            min: 0.05,
-            max: 0.55,
-            step: 0.02,
-            value: p.epsilon,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("epsilon", parseFloat(e.target.value)),
-            style: { width: "100%" }
-          })
-        ),
-        React.createElement(
-          "div",
-          null,
-          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `PGD Steps: ${p.pgdSteps}`),
-          React.createElement("input", {
-            type: "range",
-            min: 1,
-            max: 15,
-            step: 1,
-            value: p.pgdSteps,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("pgdSteps", parseInt(e.target.value, 10)),
-            style: { width: "100%" }
-          })
-        )
+        { style: { color: PALETTE.sub } },
+        `Collapse Loss: ${Math.log(p.numNegatives + 1).toFixed(3)}`
       )
+    )
   );
 };
 
@@ -193,647 +251,681 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
   slug: "contrastive-infonce-adversarial-pgd",
   code: "M.8",
   pillarId: "ml_theory",
-  title: "Contrastive InfoNCE & Adversarial PGD",
-  shortTitle: "Contrastive & PGD",
-  subtitle: "Explore self-supervised InfoNCE representation rings and multi-step PGD adversarial robustness.",
+  title: "Contrastive InfoNCE, Alignment & Uniformity",
+  shortTitle: "Contrastive InfoNCE",
+  subtitle:
+    "Explore InfoNCE positive alignment, hard-negative temperature sharpening, and hypersphere uniformity versus dimensional collapse.",
   tags: ["ML Theory", "Foundational"],
   previewKind: "contrastive-pgd",
-  controlsSummary: "Adjust temperature tau, positive spread angle, L-inf epsilon budgets, and PGD iteration steps.",
+  controlsSummary:
+    "Adjust positive spread angle, temperature tau, negative key count K, and the dimensional collapse overlay.",
   landmarkPapers: ["lippe2025uvadlc"],
   defaultParams: DEFAULT_PARAMS,
   controls: [
-    {
-      kind: "segment",
-      key: "view",
-      label: "Simulation View",
-      options: [
-        { value: "infonce", label: "InfoNCE Ring" },
-        { value: "pgd", label: "Adversarial PGD" }
-      ]
-    },
-    {
-      kind: "slider",
-      key: "tau",
-      label: "Temperature tau",
-      min: 0.05,
-      max: 1.5,
-      step: 0.05,
-      visibleWhen: (p) => String(p.view ?? "infonce") === "infonce"
-    },
-    {
-      kind: "slider",
-      key: "numNegatives",
-      label: "Negatives K",
-      min: 2,
-      max: 16,
-      step: 1,
-      visibleWhen: (p) => String(p.view ?? "infonce") === "infonce"
-    },
     {
       kind: "slider",
       key: "spread",
       label: "Spread Angle",
       min: 0.05,
-      max: 1.0,
-      step: 0.02,
-      visibleWhen: (p) => String(p.view ?? "infonce") === "infonce"
+      max: 1.2,
+      step: 0.02
     },
     {
       kind: "slider",
-      key: "epsilon",
-      label: "Epsilon Budget",
+      key: "tau",
+      label: "Temperature Tau",
       min: 0.05,
-      max: 0.55,
-      step: 0.02,
-      visibleWhen: (p) => String(p.view ?? "infonce") === "pgd"
+      max: 1.5,
+      step: 0.05
     },
     {
       kind: "slider",
-      key: "pgdSteps",
-      label: "PGD Steps",
-      min: 1,
-      max: 15,
-      step: 1,
-      visibleWhen: (p) => String(p.view ?? "infonce") === "pgd"
+      key: "numNegatives",
+      label: "Negative Keys K",
+      min: 2,
+      max: 16,
+      step: 1
+    },
+    {
+      kind: "toggle",
+      key: "showCollapsed",
+      label: "Collapse Overlay",
+      onLabel: "Collapse Shown",
+      offLabel: "Uniform Circle"
     }
   ],
   presets: [
     {
-      id: "preset-infonce",
-      label: "InfoNCE Ring",
-      description: "Standard contrastive ring with balanced temperature and positive spread.",
-      params: { view: "infonce", tau: 0.2, numNegatives: 8, spread: 0.3 }
-    },
-    {
-      id: "preset-pgd",
-      label: "Adversarial PGD",
-      description: "Multi-step projected gradient descent over classifier contours.",
-      params: { view: "pgd", epsilon: 0.25, pgdSteps: 5 }
+      id: "preset-infonce-balanced",
+      label: "Balanced InfoNCE Ring",
+      description: "Moderate temperature and spread showing clear positive alignment and negative separation.",
+      params: { tau: 0.25, numNegatives: 8, spread: 0.45, showCollapsed: false }
     },
     {
       id: "preset-infonce-sharp",
-      label: "Sharp InfoNCE Tau",
-      description: "Low temperature contrastive learning for sharp negative rejection.",
-      params: { view: "infonce", tau: 0.1, numNegatives: 12, spread: 0.15 }
+      label: "Sharp Hard-Negative Tau",
+      description: "Low temperature concentrates softmax mass onto the closest negative distractors.",
+      params: { tau: 0.08, numNegatives: 12, spread: 0.22, showCollapsed: false }
+    },
+    {
+      id: "preset-collapse-contrast",
+      label: "Collapse vs Uniformity",
+      description: "Overlays a collapsed constant-vector encoder onto the uniform unit circle.",
+      params: { tau: 0.2, numNegatives: 12, spread: 0.35, showCollapsed: true }
     }
   ],
   Inspector: LabM8Inspector,
 
   initSim: (params: LabParams): LabM8Sim => {
-    const p = toSimParams(params);
+    const p = parseParams(params);
     return {
-      view: p.view as any,
-      tau: p.tau,
-      numNegatives: p.numNegatives,
-      spread: p.spread,
-      epsilon: p.epsilon,
-      pgdSteps: p.pgdSteps,
-      startX: p.startX,
-      startY: p.startY,
-      activeLayer: p.activeLayer as any,
-      animTime: 0
+      ...p,
+      lastParamsKey: buildParamsKey(p)
     };
   },
 
-  stepSim: (sim: LabM8Sim, dt: number, params: LabParams) => {
-    const p = toSimParams(params);
-    sim.view = p.view as any;
+  stepSim: (sim: LabM8Sim, _dt: number, params: LabParams) => {
+    syncSimWithParams(sim, params);
+  },
+
+  resetSim: (sim: LabM8Sim, params: LabParams) => {
+    const p = parseParams(params);
     sim.tau = p.tau;
     sim.numNegatives = p.numNegatives;
     sim.spread = p.spread;
-    sim.epsilon = p.epsilon;
-    sim.pgdSteps = p.pgdSteps;
-    sim.activeLayer = p.activeLayer as any;
-    sim.animTime += dt;
+    sim.showCollapsed = p.showCollapsed;
+    sim.lastParamsKey = buildParamsKey(p);
   },
 
-  getHud: (sim: LabM8Sim, params: LabParams, stepIndex: number, time: number): HudMetric[] => {
-    if (sim.view === "infonce") {
-      const info = computeInfoNceRing({ tau: sim.tau, numNegatives: sim.numNegatives, spread: sim.spread });
-      return [
-        { label: "InfoNCE Loss", value: info.infoNceLoss.toFixed(3), tone: "blue" },
-        { label: "Alignment", value: info.alignment.toFixed(3), tone: "green" },
-        { label: "Uniformity", value: info.uniformity.toFixed(3), tone: "orange" },
-        { label: "Tau", value: sim.tau.toFixed(2), tone: "ink" }
-      ];
-    } else {
-      const adv = computeFgsmVsPgd({ epsilon: sim.epsilon, pgdSteps: sim.pgdSteps, startX: sim.startX, startY: sim.startY });
-      return [
-        { label: "Clean Loss", value: adv.cleanLoss.toFixed(3), tone: "blue" },
-        { label: "FGSM Loss", value: adv.fgsmLoss.toFixed(3), tone: "orange" },
-        { label: "PGD Loss", value: adv.pgdLoss.toFixed(3), tone: "red" },
-        { label: "Epsilon", value: sim.epsilon.toFixed(2), tone: "ink" }
-      ];
-    }
+  getHud: (sim: LabM8Sim, params: LabParams): HudMetric[] => {
+    syncSimWithParams(sim, params);
+    const info = computeInfoNceRing({
+      tau: sim.tau,
+      numNegatives: sim.numNegatives,
+      spread: sim.spread
+    });
+    return [
+      { label: "InfoNCE Loss", value: info.infoNceLoss.toFixed(3), tone: "blue" },
+      { label: "Alignment", value: info.alignment.toFixed(3), tone: "green" },
+      { label: "Uniformity", value: info.uniformity.toFixed(3), tone: "orange" },
+      { label: "Temp Tau", value: sim.tau.toFixed(2), tone: "ink" }
+    ];
   },
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabM8Sim>): DragHandle[] => {
+    syncSimWithParams(state.sim, state.params);
     const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true);
-    const left = panels.left;
-    if (sim.view === "infonce") {
-      const cx = left.x + left.w / 2;
-      const cy = left.y + left.h / 2 + 10;
-      const radius = Math.min(left.w, left.h) * 0.32;
-      const hx = cx + radius * Math.cos(sim.spread);
-      const hy = cy + radius * Math.sin(sim.spread);
-      return [
-        {
-          id: "spread",
-          x: hx,
-          y: hy,
-          radius: 10,
-          label: "Positive z_p"
-        }
-      ];
-    } else {
-      const cx = left.x + left.w / 2;
-      const cy = left.y + left.h / 2 + 10;
-      const scale = Math.min(left.w, left.h) * 0.32 / 1.5;
-      const px = cx + sim.startX * scale;
-      const py = cy - sim.startY * scale;
-      return [
-        {
-          id: "anchor",
-          x: px,
-          y: py,
-          radius: 10,
-          label: "Clean x0"
-        }
-      ];
-    }
+    const leftInner = getPanelInnerRect(
+      panels.left.x,
+      panels.left.y,
+      panels.left.w,
+      panels.left.h
+    );
+    const { cx, cy, radius } = getRingGeometry(leftInner);
+    const hx = cx + radius * Math.cos(sim.spread);
+    const hy = cy + radius * Math.sin(sim.spread);
+    return [
+      {
+        id: "spread",
+        x: hx,
+        y: hy,
+        radius: 10,
+        label: "Positive z_p"
+      }
+    ];
   },
 
-  onDrag: (handleId: string, ctx: PointerCtx, sim: LabM8Sim) => {
-    const panels = computeResponsiveTwoPanels(ctx.safe, true, true);
-    const left = panels.left;
-    if (sim.view === "infonce" && handleId === "spread") {
-      const cx = left.x + left.w / 2;
-      const cy = left.y + left.h / 2 + 10;
-      const absX = ctx.x;
-      const absY = ctx.y;
-      const angle = Math.atan2(absY - cy, absX - cx);
-      sim.spread = clamp(angle, 0.05, 1.2);
-    } else if (sim.view === "pgd" && handleId === "anchor") {
-      const cx = left.x + left.w / 2;
-      const cy = left.y + left.h / 2 + 10;
-      const scale = Math.min(left.w, left.h) * 0.32 / 1.5;
-      const newX = (ctx.x - cx) / scale;
-      const newY = (cy - ctx.y) / scale;
-      sim.startX = clamp(newX, -1.1, 1.1);
-      sim.startY = clamp(newY, -1.1, 1.1);
-    }
+  onDrag: (handleId: string, pointer: PointerCtx, sim: LabM8Sim) => {
+    if (handleId !== "spread") return;
+    const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+    const leftInner = getPanelInnerRect(
+      panels.left.x,
+      panels.left.y,
+      panels.left.w,
+      panels.left.h
+    );
+    const { cx, cy } = getRingGeometry(leftInner);
+    const angle = Math.atan2(pointer.y - cy, pointer.x - cx);
+    const nextSpread = Number(clamp(angle, 0.05, 1.2).toFixed(3));
+    sim.spread = nextSpread;
+    sim.lastParamsKey = buildParamsKey({
+      tau: sim.tau,
+      numNegatives: sim.numNegatives,
+      spread: sim.spread,
+      showCollapsed: sim.showCollapsed
+    });
+    pointer.setParam?.("spread", nextSpread);
   },
 
-  draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabM8Sim>): void => {
+  draw: (
+    ctx: CanvasRenderingContext2D,
+    safe: SafeRect,
+    state: LabRenderState<LabM8Sim>
+  ): void => {
+    syncSimWithParams(state.sim, state.params);
     const sim = state.sim;
-    const width = safe.w;
-    const height = safe.h;
-    ctx.clearRect(safe.x, safe.y, width, height);
     const panels = computeResponsiveTwoPanels(safe, true, true);
     const leftRect = panels.left;
     const rightRect = panels.right;
 
-    if (sim.view === "infonce") {
-      const info: InfoNceResult = computeInfoNceRing({
-        tau: sim.tau,
-        numNegatives: sim.numNegatives,
-        spread: sim.spread
-      });
+    const info: InfoNceResult = computeInfoNceRing({
+      tau: sim.tau,
+      numNegatives: sim.numNegatives,
+      spread: sim.spread
+    });
 
-      // Left Panel: Unit Circle Ring
-      const left = drawPanelFrame(ctx, leftRect.x, leftRect.y, leftRect.w, leftRect.h, "InfoNCE Hypersphere Ring", undefined, PALETTE.blue);
-      const cx = left.x + left.w / 2;
-      const cy = left.y + left.h / 2 + 15;
-      const radius = Math.min(left.w, left.h - 30) * 0.38;
+    // Left Panel: Unit Circle Ring
+    const left = drawPanelFrame(
+      ctx,
+      leftRect.x,
+      leftRect.y,
+      leftRect.w,
+      leftRect.h,
+      "InfoNCE Unit Circle",
+      `K=${sim.numNegatives}`,
+      PALETTE.blue
+    );
 
-      // Draw unit circle
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left.x, left.y, left.w, left.h);
+    ctx.clip();
 
-      // Anchor z_a at (1,0)
+    const { cx, cy, radius, isCompact } = getRingGeometry(left);
+
+    // Subtle coordinate crosshair inside S^1
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius - 8, cy);
+    ctx.lineTo(cx + radius + 8, cy);
+    ctx.moveTo(cx, cy - radius - 8);
+    ctx.lineTo(cx, cy + radius + 8);
+    ctx.stroke();
+
+    // Unit circle S^1
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 1.75;
+    ctx.stroke();
+
+    // Optional collapse overlay: all representations collapsed near (1, 0)
+    if (sim.showCollapsed) {
+      const collapseRingR = Math.max(10, radius * 0.22);
       const ax = cx + radius;
       const ay = cy;
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(ax, ay, 6, 0, 2 * Math.PI);
-      ctx.fillStyle = PALETTE.blue;
+      ctx.arc(ax, ay, collapseRingR, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(227, 73, 72, 0.14)";
       ctx.fill();
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "11px sans-serif";
-      ctx.fillText("Anchor z_a", ax + 10, ay + 4);
-
-      // Positive z_p
-      const px = cx + radius * Math.cos(sim.spread);
-      const py = cy + radius * Math.sin(sim.spread);
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(px, py);
-      ctx.strokeStyle = PALETTE.green;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.beginPath();
-      ctx.arc(px, py, 6, 0, 2 * Math.PI);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fill();
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText("Positive z_p", px + 10, py + 4);
-
-      // Negatives around circle
-      const logits = [info.sPos / sim.tau, ...info.sNeg.map((sn: number) => sn / sim.tau)];
-      const maxLogit = Math.max(...logits);
-      const expLogits = logits.map((l: number) => Math.exp(l - maxLogit));
-      const Z = expLogits.reduce((a: number, b: number) => a + b, 0);
-      const weights = expLogits.map((e: number) => e / Z);
-
-      for (let j = 0; j < sim.numNegatives; j++) {
-        const angle = ((j + 1) * 2 * Math.PI) / sim.numNegatives + 0.5;
-        const nx = cx + radius * Math.cos(angle);
-        const ny = cy + radius * Math.sin(angle);
-        const w = weights[j + 1] || (1 / sim.numNegatives);
-        const nodeRadius = 3 + w * 12;
-
-        ctx.beginPath();
-        ctx.arc(nx, ny, nodeRadius, 0, 2 * Math.PI);
-        ctx.fillStyle = PALETTE.orange;
-        ctx.fill();
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "10px sans-serif";
-      ctx.fillText(`Negatives (K = ${sim.numNegatives}) sized by softmax weight`, left.x + 12, left.y + left.h - 12);
-
-      // Right Panel: Tau Sweep & Metrics
-      const right = drawPanelFrame(ctx, rightRect.x, rightRect.y, rightRect.w, rightRect.h, "Temperature Sweep & Quality", undefined, PALETTE.orange);
-      const rx = right.x + 20;
-      const ry = right.y + 40;
-      const rw = right.w - 40;
-      const rh = 130;
-
-      // Axis
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(rx, ry + rh);
-      ctx.lineTo(rx + rw, ry + rh);
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx, ry + rh);
-      ctx.stroke();
-
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "10px sans-serif";
-      ctx.fillText("Temperature tau", rx + rw / 2 - 30, ry + rh + 24);
-      ctx.fillText("Loss", rx - 28, ry + 10);
-
-      // Plot tau sweep
-      if (info.tauSweep && info.tauSweep.length > 0) {
-        const maxLoss = Math.max(...info.tauSweep.map((s: { tau: number; loss: number }) => s.loss), 2.5);
-        ctx.beginPath();
-        info.tauSweep.forEach((pt: { tau: number; loss: number }, i: number) => {
-          const xPlot = rx + ((pt.tau - 0.01) / 1.49) * rw;
-          const yPlot = ry + rh - (pt.loss / maxLoss) * rh;
-          if (i === 0) ctx.moveTo(xPlot, yPlot);
-          else ctx.lineTo(xPlot, yPlot);
-        });
-        ctx.strokeStyle = PALETTE.blue;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Highlight current tau
-        const curX = rx + ((sim.tau - 0.01) / 1.49) * rw;
-        const curY = ry + rh - (info.infoNceLoss / maxLoss) * rh;
-        ctx.beginPath();
-        ctx.arc(curX, curY, 6, 0, 2 * Math.PI);
-        ctx.fillStyle = PALETTE.orange;
-        ctx.fill();
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.stroke();
-      }
-
-      // Readouts box below chart
-      const boxY = ry + rh + 40;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(right.x + 15, boxY, right.w - 30, 80);
-      ctx.strokeStyle = PALETTE.line;
-      ctx.strokeRect(right.x + 15, boxY, right.w - 30, 80);
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "bold 12px sans-serif";
-      ctx.fillText("Representation Metrics", right.x + 25, boxY + 22);
-      ctx.font = "11px sans-serif";
-      ctx.fillText(`InfoNCE Loss: ${info.infoNceLoss.toFixed(3)}`, right.x + 25, boxY + 44);
-      ctx.fillText(`Alignment (d_pos^2): ${info.alignment.toFixed(3)}`, right.x + 25, boxY + 62);
-      ctx.fillText(`Uniformity: ${info.uniformity.toFixed(3)}`, right.x + 160, boxY + 44);
-      ctx.fillText(`Temperature tau: ${sim.tau.toFixed(2)}`, right.x + 160, boxY + 62);
-
-      const handles = labM8ContrastivePgd.getHandles!(safe, state);
-      const isFocused = handles.some((h) => isHandleFocused(state, h.id));
-      if (handles.length > 0) {
-        drawDragHandle(ctx, handles[0], { hovered: isFocused });
-      }
-    } else {
-      const adv: AdversarialResult = computeFgsmVsPgd({
-        epsilon: sim.epsilon,
-        pgdSteps: sim.pgdSteps,
-        startX: sim.startX,
-        startY: sim.startY
-      });
-
-      // Left Panel: 25x25 Classifier Probability Contour & Adversarial Paths
-      const left = drawPanelFrame(ctx, leftRect.x, leftRect.y, leftRect.w, leftRect.h, "Adversarial Geometry: FGSM vs PGD", undefined, PALETTE.blue);
-      const cx = left.x + left.w / 2;
-      const cy = left.y + left.h / 2 + 15;
-      const gridRadius = Math.min(left.w, left.h - 30) * 0.36;
-      const cellSz = (gridRadius * 2) / 25;
-
-      // Draw 25x25 grid
-      for (let i = 0; i < 25; i++) {
-        for (let j = 0; j < 25; j++) {
-          const prob = adv.grid25.prob[i][j];
-          const gx = cx - gridRadius + i * cellSz;
-          const gy = cy + gridRadius - (j + 1) * cellSz;
-          ctx.fillStyle = prob > 0.5 ? `rgba(59, 130, 246, ${0.15 + prob * 0.25})` : `rgba(239, 68, 68, ${0.15 + (1 - prob) * 0.25})`;
-          ctx.fillRect(gx, gy, cellSz + 0.5, cellSz + 0.5);
-        }
-      }
-
-      // Draw axes and bounding box
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cx - gridRadius, cy - gridRadius, gridRadius * 2, gridRadius * 2);
-
-      const scale = gridRadius / 1.5;
-
-      // L_inf box around clean point x0
-      const x0Px = cx + sim.startX * scale;
-      const y0Px = cy - sim.startY * scale;
-      const epsPx = sim.epsilon * scale;
-
-      ctx.strokeStyle = PALETTE.orange;
-      ctx.lineWidth = 1.5;
       ctx.setLineDash([3, 3]);
-      ctx.strokeRect(x0Px - epsPx, y0Px - epsPx, epsPx * 2, epsPx * 2);
+      ctx.strokeStyle = PALETTE.red;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
       ctx.setLineDash([]);
-
-      // PGD trajectory
-      if (adv.pgdPath && adv.pgdPath.length > 0) {
+      for (let j = 0; j < Math.min(sim.numNegatives, 8); j++) {
+        const jAng = ((j + 1) / 9) * Math.PI * 2;
+        const kx = ax + Math.cos(jAng) * (collapseRingR * 0.45);
+        const ky = ay + Math.sin(jAng) * (collapseRingR * 0.45);
         ctx.beginPath();
-        adv.pgdPath.forEach((pt: any, idx: number) => {
-          const px = cx + pt[0] * scale;
-          const py = cy - pt[1] * scale;
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // PGD final point
-        const finalPt = adv.pgdPath[adv.pgdPath.length - 1];
-        const fpx = cx + finalPt[0] * scale;
-        const fpy = cy - finalPt[1] * scale;
-        ctx.beginPath();
-        ctx.arc(fpx, fpy, 5, 0, 2 * Math.PI);
-        ctx.fillStyle = "#dc2626";
+        ctx.arc(kx, ky, 3, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.red;
         ctx.fill();
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.stroke();
       }
+      drawPillLabel(
+        ctx,
+        "Collapsed Cluster (Unif=0)",
+        cx - radius * 0.15,
+        cy - radius - 6,
+        {
+          color: PALETTE.red,
+          border: PALETTE.red,
+          font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          bounds: left
+        }
+      );
+      ctx.restore();
+    }
 
-      // FGSM point
-      const fgsmPx = cx + adv.fgsmPoint[0] * scale;
-      const fgsmPy = cy - adv.fgsmPoint[1] * scale;
+    // Anchor z_a at (1, 0)
+    const ax = cx + radius;
+    const ay = cy;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 6.5, 0, 2 * Math.PI);
+    ctx.fillStyle = PALETTE.blue;
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.white;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Place "Anchor z_a" cleanly ABOVE-RIGHT of (ax, ay) so it never collides with "Positive z_p" below-right
+    drawPillLabel(
+      ctx,
+      "Anchor z_a",
+      ax + 8,
+      ay - (isCompact ? 16 : 20),
+      {
+        align: "left",
+        color: PALETTE.blue,
+        border: PALETTE.blue + "66",
+        font: isCompact
+          ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+          : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace',
+        padX: isCompact ? 5 : 6,
+        padY: 2,
+        bounds: left
+      }
+    );
+
+    // Positive z_p chord and marker
+    const px = cx + radius * Math.cos(sim.spread);
+    const py = cy + radius * Math.sin(sim.spread);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = PALETTE.green;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Highlight positive spread arc
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(14, radius * 0.45), 0, sim.spread);
+    ctx.strokeStyle = PALETTE.green;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Negative keys around circle sized by softmax weight
+    const logits = [
+      info.sPos / sim.tau,
+      ...info.sNeg.map((sn: number) => sn / sim.tau)
+    ];
+    const maxLogit = Math.max(...logits);
+    const expLogits = logits.map((l: number) => Math.exp(l - maxLogit));
+    const Z = expLogits.reduce((a: number, b: number) => a + b, 0);
+    const weights = expLogits.map((e: number) => e / Z);
+
+    for (let j = 0; j < sim.numNegatives; j++) {
+      const angle = ((j + 1) * 2 * Math.PI) / sim.numNegatives + 0.5;
+      const nx = cx + radius * Math.cos(angle);
+      const ny = cy + radius * Math.sin(angle);
+      const w = weights[j + 1] ?? 1 / sim.numNegatives;
+      const nodeRadius = clamp(3 + w * 14, 3, 12);
+
       ctx.beginPath();
-      ctx.arc(fgsmPx, fgsmPy, 5, 0, 2 * Math.PI);
+      ctx.arc(nx, ny, nodeRadius, 0, 2 * Math.PI);
       ctx.fillStyle = PALETTE.orange;
       ctx.fill();
       ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Draw Positive z_p drag handle (label positioned below-right to stay clear of Anchor z_a)
+    const handles = labM8ContrastivePgd.getHandles!(safe, state);
+    if (handles.length > 0) {
+      const h = handles[0];
+      const isFocused = isHandleFocused(state, h.id);
+      const isActive = state.activeHandle === h.id;
+      const minBelowAnchorY = ay + (isCompact ? 16 : 20);
+      const desiredLabelY = Math.max(h.y + (isCompact ? 16 : 19), minBelowAnchorY);
+      drawDragHandle(ctx, h, {
+        hovered: isFocused || state.hoveredHandle === h.id,
+        active: isActive,
+        accent: PALETTE.green,
+        labelOffsetY: desiredLabelY - h.y,
+        bounds: left
+      });
+    }
+
+    // Footer legend inside clipped left panel
+    ctx.fillStyle = PALETTE.sub;
+    ctx.font = isCompact ? "9.5px sans-serif" : "10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const footerText = fitText(
+      ctx,
+      isCompact
+        ? `K=${sim.numNegatives} negatives sized by softmax weight`
+        : `Negatives (K = ${sim.numNegatives}) sized by softmax penalty weight`,
+      left.w - 12
+    );
+    ctx.fillText(footerText, left.x + left.w * 0.5, left.y + left.h - 9);
+
+    ctx.restore();
+
+    // Right Panel: Temperature Sweep & Quality Metrics
+    const right = drawPanelFrame(
+      ctx,
+      rightRect.x,
+      rightRect.y,
+      rightRect.w,
+      rightRect.h,
+      "Temperature Sweep & Quality",
+      `tau=${sim.tau.toFixed(2)}`,
+      PALETTE.orange
+    );
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(right.x, right.y, right.w, right.h);
+    ctx.clip();
+
+    const rCompact = right.h < 210 || right.w < 300;
+    const padL = rCompact ? 34 : 42;
+    const padR = 14;
+    const rx = right.x + padL;
+    const ry = right.y + (rCompact ? 10 : 16);
+    const rw = Math.max(60, right.w - padL - padR);
+    const rh = Math.max(48, right.h - (rCompact ? 86 : 120));
+
+    // Chart axes
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry + rh);
+    ctx.lineTo(rx + rw, ry + rh);
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx, ry + rh);
+    ctx.stroke();
+
+    // Plot tau sweep curve from real computeInfoNceRing solver
+    const collapseLoss = Math.log(sim.numNegatives + 1);
+    const sweepMax =
+      info.tauSweep && info.tauSweep.length > 0
+        ? Math.max(...info.tauSweep.map((s) => s.loss))
+        : 2.5;
+    const maxLoss = Math.max(sweepMax, collapseLoss * 1.08, 2.5);
+
+    // Reference collapse baseline ln(K + 1)
+    const collapseY = ry + rh - (collapseLoss / maxLoss) * rh;
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([4, 3]);
+    ctx.moveTo(rx, collapseY);
+    ctx.lineTo(rx + rw, collapseY);
+    ctx.strokeStyle = sim.showCollapsed ? PALETTE.red : "rgba(148, 163, 184, 0.7)";
+    ctx.lineWidth = sim.showCollapsed ? 1.6 : 1;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = sim.showCollapsed ? PALETTE.red : PALETTE.mute;
+    ctx.font = rCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(`ln(K+1)=${collapseLoss.toFixed(2)}`, rx + rw - 2, Math.max(ry + 11, collapseY - 2));
+
+    if (info.tauSweep && info.tauSweep.length > 0) {
+      ctx.beginPath();
+      info.tauSweep.forEach((pt, i) => {
+        const xPlot = rx + ((pt.tau - 0.01) / 1.49) * rw;
+        const yPlot = ry + rh - (pt.loss / maxLoss) * rh;
+        if (i === 0) ctx.moveTo(xPlot, yPlot);
+        else ctx.lineTo(xPlot, yPlot);
+      });
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Clean point x0 marker
+      // Current tau marker
+      const curX = clamp(rx + ((sim.tau - 0.01) / 1.49) * rw, rx, rx + rw);
+      const curY = clamp(ry + rh - (info.infoNceLoss / maxLoss) * rh, ry, ry + rh);
       ctx.beginPath();
-      ctx.arc(x0Px, y0Px, 6, 0, 2 * Math.PI);
-      ctx.fillStyle = PALETTE.blue;
+      ctx.arc(curX, curY, rCompact ? 4.5 : 5.5, 0, 2 * Math.PI);
+      ctx.fillStyle = PALETTE.orange;
       ctx.fill();
       ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.25;
       ctx.stroke();
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "9.5px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const legendText = left.w < 260 ? "x0 (Blue) | FGSM | PGD" : "x0 (Blue)  |  FGSM (Amber)  |  PGD (Crimson)";
-      ctx.fillText(legendText, left.x + left.w * 0.5, left.y + left.h - 10);
-
-      // Right Panel: Loss Bar Chart & Readouts
-      const right = drawPanelFrame(ctx, rightRect.x, rightRect.y, rightRect.w, rightRect.h, "Adversarial Loss Comparison", undefined, PALETTE.orange);
-      const barY = right.y + 60;
-      const barH = 120;
-      const barW = 45;
-      const maxL = Math.max(adv.cleanLoss, adv.fgsmLoss, adv.pgdLoss, 2.0);
-
-      const losses = [
-        { label: "Clean", val: adv.cleanLoss, color: PALETTE.blue },
-        { label: "FGSM", val: adv.fgsmLoss, color: PALETTE.orange },
-        { label: "PGD", val: adv.pgdLoss, color: "#dc2626" }
-      ];
-
-      losses.forEach((b, idx) => {
-        const bx = right.x + 35 + idx * 75;
-        const bHComputed = (b.val / maxL) * barH;
-        const by = barY + barH - bHComputed;
-
-        ctx.fillStyle = b.color;
-        ctx.fillRect(bx, by, barW, bHComputed);
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx, by, barW, bHComputed);
-
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = "11px sans-serif";
-        ctx.fillText(b.label, bx + 6, barY + barH + 16);
-        ctx.fillText(b.val.toFixed(2), bx + 6, by - 6);
-      });
-
-      // Stats box
-      const statY = barY + barH + 35;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(right.x + 15, statY, right.w - 30, 85);
-      ctx.strokeStyle = PALETTE.line;
-      ctx.strokeRect(right.x + 15, statY, right.w - 30, 85);
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "bold 12px sans-serif";
-      ctx.fillText("Robustness Summary", right.x + 25, statY + 20);
-      ctx.font = "11px sans-serif";
-      ctx.fillText(`Epsilon Budget: ${sim.epsilon.toFixed(2)}`, right.x + 25, statY + 40);
-      ctx.fillText(`PGD Steps: ${sim.pgdSteps}`, right.x + 25, statY + 58);
-      ctx.fillText(`Max L-inf Dist: ${adv.maxLInfDist.toFixed(3)}`, right.x + 160, statY + 40);
-      ctx.fillText(`PGD Loss: ${adv.pgdLoss.toFixed(3)}`, right.x + 160, statY + 58);
-
-      const handles = labM8ContrastivePgd.getHandles!(safe, state);
-      const isFocused = handles.some((h) => isHandleFocused(state, h.id));
-      if (handles.length > 0) {
-        drawDragHandle(ctx, handles[0], { hovered: isFocused });
-      }
     }
+
+    // Axis labels
+    ctx.fillStyle = PALETTE.sub;
+    ctx.font = rCompact ? "9px sans-serif" : "10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText("Temperature tau", rx + rw * 0.5, ry + rh + 4);
+
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText("Loss", rx - 6, ry);
+    ctx.textBaseline = "bottom";
+    ctx.fillText("0", rx - 6, ry + rh);
+
+    // Responsive readout box strictly inside remaining right panel height
+    const boxY = ry + rh + (rCompact ? 20 : 28);
+    const boxH = Math.max(38, right.y + right.h - boxY - 4);
+    const boxX = right.x + 8;
+    const boxW = Math.max(80, right.w - 16);
+
+    ctx.fillStyle = PALETTE.soft;
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    // Two non-overlapping columns scaled dynamically to boxW
+    const colPad = rCompact ? 8 : 12;
+    const col1X = boxX + colPad;
+    const col2X = boxX + Math.floor(boxW * 0.51);
+    const colMaxW = Math.max(40, Math.floor(boxW * 0.45));
+
+    const showHeader = boxH >= 58;
+    const row1Y = showHeader ? boxY + Math.floor(boxH * 0.52) : boxY + Math.floor(boxH * 0.34);
+    const row2Y = showHeader ? boxY + Math.floor(boxH * 0.80) : boxY + Math.floor(boxH * 0.72);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+
+    if (showHeader) {
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = rCompact ? "bold 10.5px sans-serif" : "bold 11.5px sans-serif";
+      ctx.fillText(
+        fitText(ctx, "Representation Metrics", boxW - colPad * 2),
+        col1X,
+        boxY + 13
+      );
+    }
+
+    const narrowCols = boxW < 280;
+    const lossStr = narrowCols
+      ? `Loss: ${info.infoNceLoss.toFixed(3)}`
+      : `InfoNCE Loss: ${info.infoNceLoss.toFixed(3)}`;
+    const alignStr = narrowCols
+      ? `Align: ${info.alignment.toFixed(3)}`
+      : `Alignment: ${info.alignment.toFixed(3)}`;
+    const unifStr = narrowCols
+      ? `Unif: ${info.uniformity.toFixed(3)}`
+      : `Uniformity: ${info.uniformity.toFixed(3)}`;
+    const tempStr = narrowCols
+      ? `Temp tau: ${sim.tau.toFixed(2)}`
+      : `Temperature: ${sim.tau.toFixed(2)}`;
+
+    ctx.font = rCompact ? "10px sans-serif" : "11px sans-serif";
+    ctx.fillStyle = PALETTE.blue;
+    ctx.fillText(fitText(ctx, lossStr, colMaxW), col1X, row1Y);
+    ctx.fillStyle = PALETTE.green;
+    ctx.fillText(fitText(ctx, alignStr, colMaxW), col1X, row2Y);
+
+    ctx.fillStyle = PALETTE.orange;
+    ctx.fillText(fitText(ctx, unifStr, colMaxW), col2X, row1Y);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText(fitText(ctx, tempStr, colMaxW), col2X, row2Y);
+
+    ctx.restore();
   },
 
   introPages: [
     {
       id: "intro-1",
-      title: "Self-Supervised Contrastive Learning",
-      body: "In self-supervised representation learning, how do we train encoder networks without human labels? Contrastive learning pulls different augmented views of the same anchor sample together while pushing away random negative samples on the unit hypersphere.",
-      callout: "Explore the matching camera views and self-supervised representation puzzle on screen right now.",
-      presetPatch: { view: "infonce", tau: 0.2, numNegatives: 8, spread: 0.3 },
+      kicker: "Self-Supervised Perception",
+      title: "Learning Representations Without Labels",
+      body: "An autonomous robot records millions of camera frames each week without manual bounding-box labels. InfoNCE contrastive learning pairs two crops of the same scene as an anchor and positive view while pushing unrelated scenes apart. On screen right now, the left panel plots the unit circle with a blue anchor $z_a$, a green positive view $z_p$, and $K$ orange negative keys sized by softmax weight; the right panel charts InfoNCE loss across temperature $\\tau$ above live alignment and uniformity readouts.",
+      callout: "Drag the green positive handle or compare the left unit circle with the right loss curve.",
+      presetPatch: { tau: 0.25, numNegatives: 8, spread: 0.55, showCollapsed: false },
       visibleLayers: ["ring"],
-      canvasStage: "infonce"
+      canvasStage: "ring"
     },
     {
       id: "intro-2",
-      title: "The Hypersphere Embedding Ring",
-      body: "On screen right now, the unit circle displays an anchor vector in blue, a positive view at angle spread in green connected by an alignment arc, and K negative keys around the circle sized by softmax attention weight.",
-      callout: "Observe how anchor and positive views are positioned on the unit circle.",
-      presetPatch: { view: "infonce", tau: 0.2, numNegatives: 8, spread: 0.3 },
-      visibleLayers: ["ring", "negatives"],
-      canvasStage: "infonce"
+      kicker: "Positive Alignment",
+      title: "Pulling Augmented Views Together",
+      body: "Because encoder outputs are $L_2$-normalized onto the unit hypersphere $S^1$, cosine similarity depends only on the angle between embeddings. Reducing the angular spread between anchor $z_a$ and positive view $z_p$ shrinks their squared chord distance $\\|z_a - z_p\\|^2$, forcing the encoder to stay invariant to lighting and viewpoint crops.",
+      callout: "Notice how shrinking the spread angle shortens the dashed green alignment chord.",
+      presetPatch: { tau: 0.25, numNegatives: 8, spread: 0.18, showCollapsed: false },
+      visibleLayers: ["ring", "alignment"],
+      canvasStage: "alignment"
     },
     {
       id: "intro-3",
-      title: "InfoNCE Loss & Temperature Scaling",
-      body: "The InfoNCE loss normalizes similarity scores using a temperature parameter tau. Lower temperatures sharpen the softmax distribution, heavily penalizing hard negative keys that fall too close to the anchor.",
-      callout: "Notice how the temperature sweep curve highlights the loss against temperature tau.",
-      presetPatch: { view: "infonce", tau: 0.15, numNegatives: 8, spread: 0.3 },
-      visibleLayers: ["ring", "sweep"],
-      canvasStage: "infonce"
+      kicker: "Hard-Negative Contrast",
+      title: "Why Softmax Weights Concentrate on Neighbors",
+      body: "Not all negative samples contribute equally to the gradient. In the InfoNCE denominator, negatives lying close to the anchor earn larger exponential weights $p_j$, growing larger on the left circle so gradient updates push the hardest distractors away first.",
+      callout: "Observe the varying orange node radii around the circle indicating softmax penalty weights.",
+      presetPatch: { tau: 0.18, numNegatives: 12, spread: 0.45, showCollapsed: false },
+      visibleLayers: ["ring", "negatives"],
+      canvasStage: "negatives"
     },
     {
       id: "intro-4",
-      title: "Adversarial Robustness & Vulnerability",
-      body: "While contrastive models learn powerful features, neural classifiers remain vulnerable to worst-case adversarial perturbations bounded within an L-inf ball epsilon.",
-      callout: "Inspect the probability contour grid and the dashed L-inf bounding box.",
-      presetPatch: { view: "pgd", epsilon: 0.25, pgdSteps: 5, startX: 0.55, startY: 0.25 },
-      visibleLayers: ["grid", "box"],
-      canvasStage: "pgd"
+      kicker: "Temperature Sharpening",
+      title: "Tuning Temperature Tau on the Loss Landscape",
+      body: "Dividing cosine similarities by a smaller temperature $\\tau$ amplifies differences between the positive score and the nearest negative keys. On the right curve, lowering $\\tau$ drops the InfoNCE loss steeply whenever the positive pair aligns closer than the closest negative.",
+      callout: "Follow the amber marker sliding down the temperature sweep curve as tau decreases.",
+      presetPatch: { tau: 0.09, numNegatives: 10, spread: 0.30, showCollapsed: false },
+      visibleLayers: ["ring", "sweep"],
+      canvasStage: "sweep"
     },
     {
       id: "intro-5",
-      title: "Single-Step FGSM vs Multi-Step PGD",
-      body: "Single-step FGSM often overshoots the local adversarial loss landscape. Projected Gradient Descent takes multi-step gradient ascents projected back into the L-inf box, finding the true worst-case adversary.",
-      callout: "Observe the crimson PGD trajectory tracing step-by-step toward the loss peak.",
-      presetPatch: { view: "pgd", epsilon: 0.25, pgdSteps: 8, startX: 0.55, startY: 0.25 },
-      visibleLayers: ["grid", "trajectory"],
-      canvasStage: "pgd"
+      kicker: "Uniformity vs Collapse",
+      title: "Avoiding Constant-Vector Collapse",
+      body: "Minimizing positive alignment alone has a trivial failure mode: mapping every input to the exact same vector yields zero alignment error but destroys semantic information. Repulsion from $K$ negative keys enforces uniformity around $S^1$, keeping InfoNCE loss well below the collapse ceiling $\\ln(K+1)$. For how smooth contrastive features defend classifiers against worst-case attacks, continue to [Lab M.9](#lab=adversarial-geometry-fgsm-pgd-robustness), or see latent prediction in [Lab 4.3](#lab=world-models-jepa-mpc).",
+      callout: "Inspect the red collapse cluster overlay against the uniform negative distribution on the circle.",
+      presetPatch: { tau: 0.22, numNegatives: 12, spread: 0.35, showCollapsed: true },
+      visibleLayers: ["ring", "collapse", "sweep"],
+      canvasStage: "collapse"
     }
   ],
 
   steps: [
     {
       id: "step-1",
-      title: "InfoNCE Ring Alignment",
-      body: "Let us examine how alignment between positive pairs governs representation quality on the unit circle. Adjust the spread angle below 0.2 rad to maximize positive alignment.",
-      tryPrompt: "Adjust spread angle below 0.2 rad to maximize positive alignment.",
-      whyExplanation: "Contrastive representation learning relies on pulling augmented views together. If positive views drift apart, downstream linear classifiers suffer from poor representation quality and low separability across semantic categories.",
-      takeaway: "Smaller spread angles bring positive pairs into tight alignment on the hypersphere.",
+      title: "Positive Pair Alignment",
+      body: "Begin by aligning two augmented views of the same observation on the unit circle. Drag the green positive handle or adjust the spread angle below 0.20 rad so that the positive embedding $z_p$ closely matches the blue anchor $z_a$ and minimizes squared chord alignment error.",
+      tryPrompt: "Drag Positive z_p or lower the spread angle below 0.20 rad.",
+      whyExplanation:
+        "Tightening the spread angle reduces the squared Euclidean chord distance between $z_a$ and $z_p$ on the unit circle, which raises cosine similarity $s_{\\text{pos}} = \\cos(\\theta)$ and lowers the numerator penalty in InfoNCE. On the canvas, the green dashed chord shrinks and the orange marker drops along the loss axis.",
+      takeaway:
+        "Tight alignment maps augmented views of the same scene to nearly identical unit vectors.",
+      presetPatch: { tau: 0.30, numNegatives: 8, spread: 0.55, showCollapsed: false },
       visibleControls: ["spread"],
-      visibleLayers: ["ring"],
+      visibleLayers: ["ring", "alignment"],
       focusHandles: ["spread"],
       goal: {
-        prompt: "Set spread angle below 0.2 rad to maximize positive alignment.",
-        check: (sim: LabM8Sim) => sim.view === "infonce" && sim.spread < 0.2
+        prompt: "Lower spread angle below 0.20 rad to align positive views.",
+        check: (sim: LabM8Sim) => sim.spread < 0.2
       },
       microCheck: {
-        question: "What is the primary role of positive pairs in InfoNCE contrastive learning?",
+        question:
+          "What is the primary role of positive pairs in InfoNCE contrastive learning?",
         options: [
-          "To pull semantic representations together on the hypersphere",
-          "To maximize gradient noise during backpropagation",
-          "To enforce zero variance across feature dimensions",
-          "To eliminate the need for negative samples entirely"
+          "To pull augmented semantic views together on the unit hypersphere",
+          "To maximize gradient variance during encoder backpropagation",
+          "To force every distinct object class onto a single constant point",
+          "To eliminate the normalization denominator from softmax logits"
         ],
         correctIndex: 0,
-        explanation: "Positive pairs pull matching semantic views together in latent space."
+        explanation:
+          "Positive pairs encourage invariance across augmentations by pulling matching embeddings closer together on the hypersphere."
       },
       formalization: {
         label: "InfoNCE Loss",
-        formula: "L = -\\ln \\frac{\\exp(z_a^\\top z_p / \\tau)}{\\exp(z_a^\\top z_p / \\tau) + \\sum \\exp(z_a^\\top z_{n} / \\tau)}",
+        formula:
+          "L_{\\text{InfoNCE}} = -\\ln \\frac{\\exp(z_a^\\top z_p / \\tau)}{\\exp(z_a^\\top z_p / \\tau) + \\sum_{j=1}^K \\exp(z_a^\\top z_{n,j} / \\tau)}",
         citations: ["lippe2025uvadlc"]
       }
     },
     {
       id: "step-2",
-      title: "Temperature Scaling tau",
-      body: "Now let us tune temperature tau to observe how softmax entropy penalizes hard negative keys across representation spheres. Adjust temperature tau below 0.15 to sharpen negative contrast and isolate semantic boundaries.",
-      tryPrompt: "Adjust temperature tau below 0.15 to sharpen negative contrast.",
-      whyExplanation: "Temperature scaling acts as an inverse hardness filter. A high temperature treats all negatives equally, whereas a low temperature forces the encoder to discriminate against the most confusing negative samples.",
-      takeaway: "Lower temperature tau concentrates probability mass on the hardest negative keys.",
-      visibleControls: ["tau"],
-      visibleLayers: ["sweep"],
+      title: "Hard-Negative Temperature Sharpening",
+      bridgePages: [
+        {
+          id: "bridge-m8-2",
+          kicker: "Softmax Hardness Filter",
+          title: "How Temperature Controls Gradient Focus",
+          body: "In robotic perception and latent world models such as [Lab 4.3](#lab=world-models-jepa-mpc), visually similar scenes act as hard negatives. Scaling similarity logits by $1/\\tau$ decides whether the loss treats all negatives uniformly or concentrates gradients on the closest distractors.",
+          callout: "Lower temperature tau in the next step to watch softmax weights shift onto nearby keys."
+        }
+      ],
+      body: "Now examine how temperature $\\tau$ reshapes the penalty across negative keys on the unit circle. Lower temperature $\\tau$ below 0.15 to sharpen the softmax distribution, concentrating node radius and repulsion weight onto the hardest negatives closest to the anchor.",
+      tryPrompt: "Adjust temperature tau below 0.15 to sharpen hard-negative contrast.",
+      whyExplanation:
+        "Lowering $\\tau$ multiplies every cosine logit by a larger $1/\\tau$ factor, causing the softmax weights $p_j$ to decay exponentially for distant negatives and concentrate on keys nearest $z_a$. On the canvas, nearby orange keys grow larger while distant keys shrink and InfoNCE loss drops on the sweep plot.",
+      takeaway:
+        "Low temperature tau acts as an automatic hard-negative mining filter in softmax space.",
+      presetPatch: { tau: 0.45, numNegatives: 10, spread: 0.32, showCollapsed: false },
+      visibleControls: ["tau", "numNegatives"],
+      visibleLayers: ["ring", "negatives", "sweep"],
       focusHandles: [],
       goal: {
-        prompt: "Adjust temperature tau below 0.15 to sharpen negative contrast.",
-        check: (sim: LabM8Sim) => sim.view === "infonce" && sim.tau < 0.15
+        prompt: "Set temperature tau below 0.15 to sharpen negative weights.",
+        check: (sim: LabM8Sim) => sim.tau < 0.15
+      },
+      microCheck: {
+        question:
+          "As temperature $\\tau$ decreases toward 0.05 while $s_{\\text{pos}} > s_{\\text{neg}}$, what happens to the negative softmax weights?",
+        options: [
+          "Every negative key receives an identical uniform weight $1/K$",
+          "Distant antipodal negatives receive the largest gradient penalty",
+          "Probability mass concentrates sharply onto the closest hard negatives",
+          "Positive alignment distance automatically doubles on the unit circle"
+        ],
+        correctIndex: 2,
+        explanation:
+          "Small temperature amplifies logit gaps, concentrating softmax probability mass and gradient repulsion onto the closest hard negatives."
       },
       formalization: {
         label: "Temperature Gradient",
-        formula: "\\nabla_{z_a} L = \\frac{1}{\\tau} \\sum p_j (z_{n,j} - z_p)",
+        formula:
+          "\\nabla_{z_a} L_{\\text{InfoNCE}} = \\frac{1}{\\tau} \\sum_{j=1}^K p_j (z_{n,j} - z_p)",
         citations: ["lippe2025uvadlc"]
       }
     },
     {
       id: "step-3",
-      title: "Single-Step FGSM Perturbations",
-      body: "Switching to adversarial geometry, let us examine single-step Fast Gradient Sign Method attacks. Switch to adversarial view and set epsilon budget to 0.30 to inspect immediate boundary stress under linear gradient sign approximation.",
-      tryPrompt: "Switch to adversarial view and set epsilon budget to 0.30.",
-      whyExplanation: "The Fast Gradient Sign Method linearizes the loss landscape around the clean input, taking a single step of size epsilon along the sign of the gradient. While fast, it often overshoots in highly curved decision boundaries.",
-      takeaway: "FGSM takes a single gradient sign step toward the worst-case boundary.",
-      visibleControls: ["epsilon"],
-      visibleLayers: ["box"],
-      focusHandles: ["anchor"],
+      title: "Uniformity vs. Dimensional Collapse",
+      bridgePages: [
+        {
+          id: "bridge-m8-3",
+          kicker: "Information Capacity",
+          title: "Why Alignment Alone Fails Without Uniformity",
+          body: "Without negative repulsion or variance regularization, an encoder minimizes alignment error trivially by collapsing all inputs to one vector. Contrastive repulsion preserves angular diversity around $S^1$, yielding smooth geometry that also aids downstream robustness in [Lab M.9](#lab=adversarial-geometry-fgsm-pgd-robustness).",
+          callout: "Toggle off the collapse baseline and increase negative keys to verify uniform circle coverage."
+        }
+      ],
+      body: "Inspect the red collapse cluster overlay against the uniform unit circle. When all vectors collapse onto $z_a$, alignment becomes zero yet InfoNCE loss rises to the random-guess ceiling $\\ln(K+1)$. Increase negative keys $K$ to at least 12 and hide the collapse overlay to inspect full-circle uniformity.",
+      tryPrompt: "Set negative keys K to at least 12 and turn off the collapse overlay.",
+      whyExplanation:
+        "Increasing $K$ densely samples directions around $S^1$, raising the mutual information lower bound $\\ln(K+1) - L_{\\text{InfoNCE}}$ while keeping the Gaussian uniformity potential strongly negative relative to the collapsed value $0.000$. Removing the collapse overlay reveals the unobstructed uniform negative ring and clean loss curve below $\\ln(K+1)$.",
+      takeaway:
+        "Contrastive learning succeeds by balancing tight positive alignment against uniform hypersphere spread.",
+      presetPatch: { tau: 0.20, numNegatives: 4, spread: 0.30, showCollapsed: true },
+      visibleControls: ["numNegatives", "showCollapsed"],
+      visibleLayers: ["ring", "collapse", "sweep"],
+      focusHandles: [],
       goal: {
-        prompt: "Switch to adversarial view and set epsilon budget to 0.30.",
-        check: (sim: LabM8Sim) => sim.view === "pgd" && sim.epsilon >= 0.28
-      },
-      microCheck: {
-        question: "Why can single-step FGSM fail in highly non-linear loss landscapes?",
-        options: [
-          "It linearizes the loss and can overshoot optimal adversarial points",
-          "It requires infinite computational memory",
-          "It only works on unsupervised contrastive models",
-          "It restricts perturbations to spherical L-2 balls only"
-        ],
-        correctIndex: 0,
-        explanation: "FGSM relies on a linear approximation of the local loss surface."
+        prompt: "Raise negative keys K to 12 or more and disable the collapse overlay.",
+        check: (sim: LabM8Sim) => sim.numNegatives >= 12 && !sim.showCollapsed
       },
       formalization: {
-        label: "FGSM Attack",
-        formula: "x_{\\text{FGSM}} = x_0 + \\epsilon \\operatorname{sign}(\\nabla_{x_0} L)",
-        citations: ["lippe2025uvadlc"]
-      }
-    },
-    {
-      id: "step-4",
-      title: "Multi-Step PGD Trajectory",
-      body: "Finally, let us increase PGD steps to trace the complete iterative ascent trajectory across non-linear decision boundaries. Set PGD steps to at least 8 to trace the complete iterative worst-case adversary trajectory.",
-      tryPrompt: "Set PGD steps to at least 8 to trace the complete iterative trajectory.",
-      whyExplanation: "Projected Gradient Descent performs iterative gradient ascent with clipping projections onto the L-inf ball. It serves as the universal first-order adversary for evaluating robust neural network training.",
-      takeaway: "Multi-step PGD reliably finds the worst-case adversary within the L-inf constraint set.",
-      visibleControls: ["pgdSteps"],
-      visibleLayers: ["trajectory"],
-      focusHandles: ["anchor"],
-      goal: {
-        prompt: "Set PGD steps to at least 8 to trace the complete iterative trajectory.",
-        check: (sim: LabM8Sim) => sim.view === "pgd" && sim.pgdSteps >= 8
-      },
-      formalization: {
-        label: "Projected Gradient Descent",
-        formula: "x^{t+1} = \\Pi_{x_0 + \\mathcal{S}}(x^t + \\alpha \\operatorname{sign}(\\nabla_{x^t} L))",
+        label: "Hypersphere Uniformity",
+        formula:
+          "L_{\\text{unif}} = \\ln \\mathbb{E}_{x, y \\sim p_{\\text{data}}} \\left[ e^{-2 \\|f(x) - f(y)\\|^2} \\right]",
         citations: ["lippe2025uvadlc"]
       }
     }
@@ -843,21 +935,24 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
     {
       id: "quiz-1",
       title: "Negative Samples Purpose",
-      question: "What is the primary purpose of negative samples in InfoNCE contrastive learning?",
+      question:
+        "What is the primary purpose of negative samples in InfoNCE contrastive learning?",
       options: [
         "To prevent representation collapse by pushing non-matching embeddings apart",
         "To increase the learning rate during backpropagation",
         "To align all classes into a single point on the hypersphere",
         "To replace the cross-entropy loss in supervised classifiers"
       ],
-      correctIndex: 3,
-      hint: "Think about representation collapse.",
-      explanation: "Negative samples ensure embeddings are uniformly spread out rather than collapsing to a constant vector."
+      correctIndex: 0,
+      hint: "Think about what happens to a constant-output encoder without negatives.",
+      explanation:
+        "Negative samples prevent trivial collapse by spreading unrelated embeddings uniformly around the hypersphere."
     },
     {
       id: "quiz-2",
-      title: "Temperature tau Effect",
-      question: "How does lowering temperature tau affect the InfoNCE loss landscape?",
+      title: "Temperature Tau Effect",
+      question:
+        "How does lowering temperature $\\tau$ affect the InfoNCE loss landscape?",
       options: [
         "It flattens the softmax distribution across all samples",
         "It concentrates penalty weight on hard negative keys close to the anchor",
@@ -865,50 +960,57 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
         "It guarantees zero alignment error"
       ],
       correctIndex: 1,
-      hint: "Lower tau sharpens softmax logits.",
-      explanation: "Low temperature scales logits up, amplifying the penalty on the closest negative keys."
+      hint: "Lower temperature scales cosine logits up before the exponential.",
+      explanation:
+        "Low temperature scales logits up, amplifying the softmax penalty on the closest hard negative keys."
     },
     {
       id: "quiz-3",
-      title: "PGD vs FGSM",
-      question: "What distinguishes multi-step PGD from single-step FGSM?",
+      title: "Dimensional Collapse",
+      question:
+        "What happens if a contrastive encoder achieves zero alignment loss $\\|z_a - z_p\\|^2 = 0$ while uniformity degrades to $L_{\\text{unif}} = 0$?",
       options: [
-        "PGD performs iterative gradient steps with projection back into the L-inf ball",
-        "PGD only operates on linear regression models",
-        "FGSM uses second-order Hessian matrices while PGD uses random walk",
-        "PGD requires human supervision labels for every iteration"
+        "The encoder achieves maximum mutual information across classes",
+        "All negative keys sit antipodal to the anchor on the unit circle",
+        "All inputs have collapsed to a single constant vector with zero separability",
+        "InfoNCE loss drops strictly below zero for every batch size"
       ],
-      correctIndex: 0,
-      hint: "Think about iterations and projection.",
-      explanation: "PGD iterates gradient updates and projects back into the perturbation ball at each step."
+      correctIndex: 2,
+      hint: "Both alignment and pairwise distance become zero when every point coincides.",
+      explanation:
+        "Zero alignment combined with zero uniformity means every input maps to the same point, yielding InfoNCE loss equal to $\\ln(K+1)$ and zero class separability."
     },
     {
       id: "quiz-4",
       title: "KL Divergence Link",
-      question: "In [Lab M.1](#lab=bayes-decision-kl-divergence), how does KL divergence relate to InfoNCE?",
+      question:
+        "In [Lab M.1](#lab=bayes-decision-kl-divergence), how does KL divergence relate to InfoNCE?",
       options: [
         "KL divergence measures distribution separation, foundational to mutual information bounds",
         "KL divergence is only used in support vector machines",
         "KL divergence replaces gradient descent entirely",
         "They are completely unrelated mathematical concepts"
       ],
-      correctIndex: 2,
+      correctIndex: 0,
       hint: "Mutual information maximization connects directly to divergence bounds.",
-      explanation: "InfoNCE optimizes a lower bound on mutual information, closely tied to KL divergence."
+      explanation:
+        "InfoNCE optimizes a lower bound on mutual information, which is the KL divergence between joint and product marginal distributions."
     },
     {
       id: "quiz-5",
-      title: "JEPA World Models",
-      question: "How do joint representations in [Lab 4.3](#lab=world-models-jepa-mpc) utilize contrastive objectives?",
+      title: "Alignment vs. Uniformity Balance",
+      question:
+        "Why can setting an excessively tiny temperature $\\tau$ hurt downstream transfer even when it lowers training loss?",
       options: [
-        "JEPA architectures leverage predictive latent embeddings trained via self-supervised alignment",
-        "World models rely exclusively on raw pixel reconstruction without latent spaces",
-        "Contrastive losses are forbidden in model predictive control",
-        "JEPA requires 100% human annotation for latent transitions"
+        "It forces every positive pair apart toward antipodal corners of the circle",
+        "It makes the InfoNCE objective independent of the number of negatives $K$",
+        "It turns cosine similarity into an unbounded unnormalized Euclidean norm",
+        "It over-penalizes nearby false negatives and fractures smooth semantic clusters"
       ],
-      correctIndex: 0,
-      hint: "JEPA predicts in latent space.",
-      explanation: "JEPA trains joint embedding predictive architectures using self-supervised alignment."
+      correctIndex: 3,
+      hint: "Consider what happens when semantically related instances happen to appear as batch negatives.",
+      explanation:
+        "When $\\tau$ is too small, InfoNCE puts nearly all gradient weight on the closest neighbors, pushing away semantically similar batch negatives and harming uniformity tolerance."
     }
   ],
 
@@ -917,24 +1019,27 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       id: "dd-1",
       title: "Alignment and Uniformity on Hyperspheres",
       category: "theory",
-      markdown: "As demonstrated by Wang & Isola (2020), contrastive learning can be rigorously understood through two key properties: alignment (positive pairs mapped close together) and uniformity (features uniformly distributed on the unit hypersphere to preserve maximal information capacity). This dual perspective explains why InfoNCE outperforms traditional reconstruction losses.",
-      formula: "L_{\\text{align}} = \\mathbb{E}[||z_a - z_p||^2]",
+      markdown:
+        "Contrastive learning can be decomposed into two geometric properties on the $L_2$-normalized hypersphere: alignment (mapping augmented positive pairs close together) and uniformity (distributing embeddings evenly to preserve maximal entropy and prevent dimensional collapse). Balancing both terms explains why InfoNCE transfers cleanly to linear probes without reconstruction decoders.",
+      formula: "L_{\\text{align}} = \\mathbb{E}[\\|z_a - z_p\\|^2], \\quad L_{\\text{unif}} = \\ln \\mathbb{E}[e^{-2\\|z_i - z_j\\|^2}]",
       citations: ["lippe2025uvadlc"]
     },
     {
       id: "dd-2",
-      title: "Adversarial Robustness via Min-Max Optimization",
+      title: "Mutual Information Lower Bound",
       category: "theory",
-      markdown: "Madry et al. (2018) framed adversarial robustness as a saddle-point problem: minimizing empirical risk where the inner maximization finds the worst-case perturbation within an L-inf ball. Projected Gradient Descent (PGD) emerges as the canonical first-order solver for this inner maximization problem.",
-      formula: "\\min_\\theta \\mathbb{E}_{(x,y)} [ \\max_{\\delta \\in \\mathcal{S}} L(f_\\theta(x+\\delta), y) ]",
+      markdown:
+        "Minimizing InfoNCE over $K$ negative keys maximizes a tractable variational lower bound on the mutual information $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\text{InfoNCE}}$. Increasing batch negatives $K$ tightens the bound, while temperature $\\tau$ calibrates the density ratio estimator between positive joint pairs and negative marginals.",
+      formula: "I(z_a; z_p) \\ge \\ln(K + 1) - L_{\\text{InfoNCE}}",
       citations: ["lippe2025uvadlc"]
     },
     {
       id: "dd-3",
-      title: "Connecting Contrastive Representation and Robustness",
+      title: "Contrastive Pre-Training and Adversarial Smoothness",
       category: "systems",
-      markdown: "Recent theoretical and empirical studies (e.g., Lippe et al., 2025) reveal that self-supervised contrastive pre-training shapes smoother Lipschitz-bounded feature spaces, naturally mitigating gradient explosion and improving resistance against PGD adversarial attacks compared to random initialization.",
-      formula: "||f(x_1) - f(x_2)|| \\le L ||x_1 - x_2||",
+      markdown:
+        "Normalized hypersphere representations trained with well-calibrated temperature $\\tau$ encourage smoother input-to-feature Lipschitz constants and larger class margins. Continue to [Lab M.9](#lab=adversarial-geometry-fgsm-pgd-robustness) to see how boundary curvature and margin geometry govern vulnerability to FGSM and PGD perturbations, or visit [Lab 4.3](#lab=world-models-jepa-mpc) for latent predictive world models.",
+      formula: "\\|f(x_1) - f(x_2)\\|_2 \\le L \\|x_1 - x_2\\|_2",
       citations: ["lippe2025uvadlc"]
     }
   ]
