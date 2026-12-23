@@ -1605,5 +1605,55 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:2406.07524",
     url: "https://arxiv.org/abs/2406.07524",
     kind: "foundational"
+  },
+  weiler2019e2cnn: {
+    key: "weiler2019e2cnn",
+    title: "General E(2)-Equivariant Steerable CNNs",
+    authors: "Maurice Weiler, Gabriele Cesa",
+    year: 2019,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1911.08251",
+    url: "https://arxiv.org/abs/1911.08251",
+    kind: "foundational"
+  },
+  kipf2017gcn: {
+    key: "kipf2017gcn",
+    title: "Semi-Supervised Classification with Graph Convolutional Networks",
+    authors: "Thomas N. Kipf, Max Welling",
+    year: 2017,
+    venue: "ICLR",
+    idLabel: "arXiv:1609.02907",
+    url: "https://arxiv.org/abs/1609.02907",
+    kind: "foundational"
+  },
+  xu2019gin: {
+    key: "xu2019gin",
+    title: "How Powerful are Graph Neural Networks?",
+    authors: "Keyulu Xu, Weihua Hu, Jure Leskovec, Stefanie Jegelka",
+    year: 2019,
+    venue: "ICLR",
+    idLabel: "arXiv:1810.00826",
+    url: "https://arxiv.org/abs/1810.00826",
+    kind: "foundational"
+  },
+  nickel2017poincare: {
+    key: "nickel2017poincare",
+    title: "Poincare Embeddings for Learning Hierarchical Representations",
+    authors: "Maximilian Nickel, Douwe Kiela",
+    year: 2017,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1705.08039",
+    url: "https://arxiv.org/abs/1705.08039",
+    kind: "foundational"
+  },
+  kalman1960filter: {
+    key: "kalman1960filter",
+    title: "A New Approach to Linear Filtering and Prediction Problems",
+    authors: "R. E. Kalman",
+    year: 1960,
+    venue: "ASME Journal of Basic Engineering",
+    idLabel: "DOI:10.1115/1.3662552",
+    url: "https://doi.org/10.1115/1.3662552",
+    kind: "foundational"
   }
 };
