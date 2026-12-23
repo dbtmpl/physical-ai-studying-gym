@@ -1776,6 +1776,16 @@ export const CITATIONS: Record<string, Citation> = {
     url: "https://arxiv.org/abs/2106.09685",
     kind: "foundational"
   },
+  lin2023awq: {
+    key: "lin2023awq",
+    title: "AWQ: Activation-aware Weight Quantization for On-Device LLM Compression and Acceleration",
+    authors: "Ji Lin, Jiaming Tang, Haotian Tang, Shang Yang, Wei-Ming Chen, Wei-Chen Wang, Guangxuan Xiao, Xingyu Dang, Chuang Gan, Song Han",
+    year: 2024,
+    venue: "MLSys",
+    idLabel: "arXiv:2306.00978",
+    url: "https://arxiv.org/abs/2306.00978",
+    kind: "foundational"
+  },
   ouyang2022instructgpt: {
     key: "ouyang2022instructgpt",
     title: "Training Language Models to Follow Instructions with Human Feedback",

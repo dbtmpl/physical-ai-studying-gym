@@ -1023,7 +1023,8 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     },
     prerequisites: [
       { code: "D.4", slug: "autoregressive-masked-discrete-diffusion" },
-      { code: "G.5", slug: "causal-scm-interventions-citris" }
+      { code: "G.5", slug: "causal-scm-interventions-citris" },
+      { code: "L.4", slug: "subquadratic-ssm-mamba-deltanet-ttt" }
     ],
     coreInsight:
       "Latent action quantization extracts controllable verbs from unlabeled video while variance-covariance penalties prevent representation collapse."
@@ -1128,6 +1129,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "5.2",
       bridge: "Fitting VLAs inside Jetson DRAM walls & surviving 200 ms dropouts"
     },
+    prerequisites: [
+      { code: "L.6", slug: "llm-serving-paged-kv-speculative-peft-ptq" }
+    ],
     coreInsight:
       "Splitting semantic VLM planning off-board from an onboard quantized flow head survives 200 ms network dropouts safely."
   },
@@ -1167,6 +1171,79 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 10,
     coreInsight:
       "Chinchilla isoFLOP frontiers balance model parameters and training tokens evenly, muP stabilizes feature updates across width for zero-shot LR transfer, and nonlinear metrics turn smooth loss decay into sharp emergence."
+  },
+  {
+    slug: "distributed-5d-parallelism-zero-fsdp",
+    pillarId: "pillar6_llm",
+    trackIndex: 2,
+    trackTitle: "Parallel Systems & Subquadratic Architectures",
+    orderInPillar: 3,
+    motivatedBy: {
+      fromCode: "L.2",
+      bridge: "Scaling compute-optimal models beyond single-GPU HBM limits across multi-node clusters"
+    },
+    prerequisites: [
+      { code: "0.9", slug: "gpu-roofline-kernels-aoti" },
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "ZeRO/FSDP eliminates duplicate optimizer, gradient, and parameter bytes across DP ranks while 1F1B pipelining shrinks idle bubbles to (p-1)/(m+p-1)."
+  },
+  {
+    slug: "subquadratic-ssm-mamba-deltanet-ttt",
+    pillarId: "pillar6_llm",
+    trackIndex: 2,
+    trackTitle: "Parallel Systems & Subquadratic Architectures",
+    orderInPillar: 4,
+    motivatedBy: {
+      fromCode: "L.3",
+      bridge: "Escaping quadratic attention FLOPs and growing KV caches with constant-state recurrent layers"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "R.1", slug: "hmm-forward-backward-kalman-rts" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Input-selective ZOH gating lets Mamba latch salient tokens past distractors, while DeltaNet subtracts stale key projections to prevent associative crosstalk."
+  },
+  {
+    slug: "sparse-moe-routing-hybrids",
+    pillarId: "pillar6_llm",
+    trackIndex: 2,
+    trackTitle: "Parallel Systems & Subquadratic Architectures",
+    orderInPillar: 5,
+    motivatedBy: {
+      fromCode: "L.4",
+      bridge: "Decoupling total parameter capacity from active per-token FLOPs via sparse expert routing"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "D.5", slug: "gumbel-softmax-subset-graph-sampling" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Switch load-balancing losses prevent routing collapse onto popular experts while capacity factors bound hardware buffer overflows."
+  },
+  {
+    slug: "llm-serving-paged-kv-speculative-peft-ptq",
+    pillarId: "pillar6_llm",
+    trackIndex: 2,
+    trackTitle: "Parallel Systems & Subquadratic Architectures",
+    orderInPillar: 6,
+    motivatedBy: {
+      fromCode: "L.5",
+      bridge: "Serving massive models cheaply under memory-bandwidth-bound autoregressive decode"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "L.3", slug: "distributed-5d-parallelism-zero-fsdp" },
+      { code: "0.9", slug: "gpu-roofline-kernels-aoti" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "PagedAttention cuts KV fragmentation, speculative decoding amortizes target reads across verified drafts, AWQ protects outlier channels in INT4, and LoRA adapts rank-r subspaces."
   }
 ];
 

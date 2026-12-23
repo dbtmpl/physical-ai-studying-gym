@@ -40,7 +40,7 @@ const EXPECTED_PILLAR_COUNTS: Record<PillarId, number> = {
   pillar3: 6,
   pillar4: 8,
   pillar5: 7,
-  pillar6_llm: 2,
+  pillar6_llm: 6,
   pillar7_cv: 0
 };
 
@@ -261,7 +261,7 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
 describe("Physical AI Studying Gym content integrity", () => {
   it("registers all labs in order with unique slugs and codes and exact per-pillar counts", () => {
     expect(ALL_LABS).toHaveLength(expectedTotalLabs);
-    expect(expectedTotalLabs).toBe(75);
+    expect(expectedTotalLabs).toBe(79);
 
     const slugs = ALL_LABS.map((l) => l.slug);
     const codes = ALL_LABS.map((l) => l.code);
@@ -279,7 +279,7 @@ describe("Physical AI Studying Gym content integrity", () => {
       "3.1", "3.2", "3.3", "3.4", "3.5", "3.6",
       "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8",
       "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7",
-      "L.1", "L.2"
+      "L.1", "L.2", "L.3", "L.4", "L.5", "L.6"
     ]);
 
     for (const pid of PILLAR_IDS) {

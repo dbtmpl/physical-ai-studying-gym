@@ -68,11 +68,11 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `L.1` `transformer-attention-rope-gqa-modern-decoder`
 - [x] `L.2` `chinchilla-scaling-laws-mup-emergence`
 
-## Wave 7: `P6` LLM Systems, SSMs, MoE & Serving (`75 -> 79` Labs) (Pending)
-- [ ] `L.3` `distributed-5d-parallelism-zero-fsdp`
-- [ ] `L.4` `subquadratic-ssm-mamba-deltanet-ttt`
-- [ ] `L.5` `sparse-moe-routing-hybrids`
-- [ ] `L.6` `llm-serving-paged-kv-speculative-peft-ptq`
+## Wave 7: `P6` LLM Systems, SSMs, MoE & Serving (`75 -> 79` Labs) (Completed)
+- [x] `L.3` `distributed-5d-parallelism-zero-fsdp`
+- [x] `L.4` `subquadratic-ssm-mamba-deltanet-ttt`
+- [x] `L.5` `sparse-moe-routing-hybrids`
+- [x] `L.6` `llm-serving-paged-kv-speculative-peft-ptq`
 
 ## Wave 8: `P6` Alignment, Reasoning & Multimodal/Agents/SAEs (`79 -> 82` Labs) (Pending)
 - [ ] `L.7` `rlhf-ppo-boltzmann-dpo-alignment`
