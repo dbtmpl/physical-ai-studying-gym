@@ -439,4 +439,64 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
     expect(r46.texts.some((t) => /4DGS/i.test(t.text)), "Lab 4.6 (c) 4DGS rendered on mobile").toBe(true);
     expect(findSevereOverlaps(r46.texts), "Lab 4.6 mobile 3-panel text overlaps").toEqual([]);
   });
+
+  it("audits ML_THEORY_LABS for zero overlaps and zero NaN/Infinity coordinates across all lesson pages and viewports", () => {
+    const viewports = [
+      { name: "desktop-1440", w: 1440, h: 900, isMobile: false, bottomReserved: 0 },
+      { name: "mobile-390-guided", w: 390, h: 844, isMobile: true, bottomReserved: 310 }
+    ];
+
+    const mlLabs = ALL_LABS.filter((l) => l.pillarId === "ml_theory");
+    expect(mlLabs.length).toBe(4);
+
+    for (const lab of mlLabs) {
+      const pages = buildLessonPages(lab);
+      for (const vp of viewports) {
+        const safeRect = computeSafeRect(
+          vp.w,
+          vp.h,
+          vp.isMobile,
+          "guided",
+          vp.bottomReserved,
+          { top: vp.isMobile ? 230 : 72, right: 0, bottom: vp.bottomReserved, left: 0 }
+        );
+        const params = { ...lab.defaultParams };
+        const sim = lab.initSim(params);
+
+        for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+          const rec = createRecordingCtx(vp.w, vp.h);
+          const stepIndex = Math.min(pageIdx, lab.steps.length - 1);
+          lab.draw(rec.ctx, safeRect, {
+            sim,
+            params,
+            stepIndex,
+            time: 0,
+            dt: 0.016,
+            playing: false,
+            hoveredHandle: null,
+            activeHandle: null,
+            mode: "guided",
+            visibleLayers: [],
+            focusHandles: []
+          });
+
+          expect(
+            rec.badCoords,
+            `${lab.code} (${vp.name}) page ${pageIdx} has non-finite coords: ${rec.badCoords.join(", ")}`
+          ).toEqual([]);
+
+          expect(
+            rec.rawEnums,
+            `${lab.code} (${vp.name}) page ${pageIdx} has raw snake_case enums: ${rec.rawEnums.join(", ")}`
+          ).toEqual([]);
+
+          const overlaps = findSevereOverlaps(rec.texts);
+          expect(
+            overlaps,
+            `${lab.code} (${vp.name}) page ${pageIdx} text overlaps:\n${overlaps.join("\n")}`
+          ).toEqual([]);
+        }
+      }
+    }
+  });
 });

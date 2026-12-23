@@ -17,24 +17,24 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `11_master_curriculum_blueprint.md` (12-pillar architecture & 35 net-new lab specifications)
 - [x] `12_wave_progress_tracker.md` (this tracker)
 
-## Wave 0: Platform Infrastructure Upgrade (In Progress)
-- [ ] Extend `PillarId` and `LabTag` in `src/types/lab.ts`
-- [ ] Upgrade `src/data/pillars.ts` (`tier`, `informsPillarIds`, 4 groups, `PILLAR_EDGES`)
-- [ ] Add inline `[Lab X.Y](#lab=slug)` link support in `src/components/Rich.tsx` & `src/styles/explorer.css`
-- [ ] Add `prerequisites` & `getInformsLabCodes` in `src/data/curriculum.ts`
-- [ ] Upgrade `src/components/OverviewMap.tsx` to responsive Two-Tier Constellation + horizontal mobile filter pills
-- [ ] Add 25 new SVG preview kinds in `src/components/LabPreviewSvg.tsx`
-- [ ] Add verified citations in `src/data/citations.ts`
-- [ ] Dynamic populated-pillar checks & inline lab-link checks in `src/data/__tests__/content.test.ts`
+## Wave 0: Platform Infrastructure Upgrade (Completed)
+- [x] Extend `PillarId` and `LabTag` in `src/types/lab.ts`
+- [x] Upgrade `src/data/pillars.ts` (`tier`, `informsPillarIds`, 4 groups, `PILLAR_EDGES`)
+- [x] Add inline `[Lab X.Y](#lab=slug)` link support in `src/components/Rich.tsx` & `src/styles/explorer.css`
+- [x] Add `prerequisites` & `getInformsLabCodes` in `src/data/curriculum.ts`
+- [x] Upgrade `src/components/OverviewMap.tsx` to responsive Two-Tier Constellation + horizontal mobile filter pills
+- [x] Add 25 new SVG preview kinds in `src/components/LabPreviewSvg.tsx`
+- [x] Add verified citations in `src/data/citations.ts`
+- [x] Dynamic populated-pillar checks & inline lab-link checks in `src/data/__tests__/content.test.ts`
 
-## Wave 1: `F1` ML Theory Part A (`51 -> 55` Labs) (In Progress)
-- [ ] Kernel `src/sim/mlTheoryCore.ts` + `src/sim/__tests__/mlTheoryCore.test.ts`
-- [ ] `M.1` `bayes-decision-kl-divergence`
-- [ ] `M.2` `gaussian-precision-exponential-family`
-- [ ] `M.3` `bias-variance-evidence-laplace`
-- [ ] `M.4` `kernels-svm-duality-ard-gp`
-- [ ] Wire `src/labs/mlTheory/index.ts`, `src/labs/registry.ts`, `src/data/curriculum.ts`
-- [ ] Verify `typecheck`, `test`, `build`, hygiene checks, hand back to Carbon
+## Wave 1: `F1` ML Theory Part A (51 -> 55 Labs) (Completed)
+- [x] Kernel `src/sim/mlTheoryCore.ts` + `src/sim/__tests__/mlTheoryCore.test.ts`
+- [x] `M.1` `bayes-decision-kl-divergence`
+- [x] `M.2` `gaussian-precision-exponential-family`
+- [x] `M.3` `bias-variance-evidence-laplace`
+- [x] `M.4` `kernels-svm-duality-ard-gp`
+- [x] Wire `src/labs/mlTheory/index.ts`, `src/labs/registry.ts`, `src/data/curriculum.ts`
+- [x] Verify `typecheck`, `test`, `build`, hygiene checks, hand back to Carbon
 
 ## Wave 2: `F1` ML Theory Part B (`55 -> 59` Labs) (Pending)
 - [ ] `M.5` `graphical-models-dsep-belief-prop`

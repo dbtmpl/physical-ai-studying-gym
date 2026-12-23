@@ -85,6 +85,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "0.6",
       bridge: "When futures bifurcate, MSE averages into obstacles"
     },
+    prerequisites: [{ code: "M.1", slug: "bayes-decision-kl-divergence" }],
     coreInsight:
       "Mean-squared regression averages multi-modal trajectories straight into obstacles, whereas flow matching follows crisp conditional velocity paths."
   },
@@ -181,6 +182,69 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     },
     coreInsight:
       "Most physics and attention kernels hit DRAM bandwidth ceilings long before peak FLOPs, making operator fusion and tiling decisive."
+  },
+
+  // =========================================================
+  // ML Theory & Statistical Learning Foundations (4 labs)
+  // =========================================================
+  {
+    slug: "bayes-decision-kl-divergence",
+    pillarId: "ml_theory",
+    trackIndex: 1,
+    trackTitle: "Probabilistic Foundations & Model Selection",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 8,
+    coreInsight:
+      "Bayes decision theory balances expected classification risk with abstention zones, entropy quantifies surprise, and forward versus reverse KL capture moment matching versus mode seeking."
+  },
+  {
+    slug: "gaussian-precision-exponential-family",
+    pillarId: "ml_theory",
+    trackIndex: 1,
+    trackTitle: "Probabilistic Foundations & Model Selection",
+    orderInPillar: 2,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "M.1",
+      bridge: "Entropy and KL motivate Gaussian conditionals and exponential families"
+    },
+    prerequisites: [{ code: "M.1", slug: "bayes-decision-kl-divergence" }],
+    coreInsight:
+      "Gaussian precision matrices via Schur complements decouple marginal conditional updates, while exponential family natural parameters linearize conjugate updates."
+  },
+  {
+    slug: "bias-variance-evidence-laplace",
+    pillarId: "ml_theory",
+    trackIndex: 1,
+    trackTitle: "Probabilistic Foundations & Model Selection",
+    orderInPillar: 3,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "M.2",
+      bridge: "Gaussian conjugate posteriors unlock exact Bayesian model evidence and Laplace Hessians"
+    },
+    prerequisites: [
+      { code: "M.2", slug: "gaussian-precision-exponential-family" },
+      { code: "0.6", slug: "spectral-bias-fourier-features" }
+    ],
+    coreInsight:
+      "The bias-variance tradeoff governs model capacity, and Laplace approximations around maximum a posteriori parameters compute exact Bayesian model evidence via parameter curvature."
+  },
+  {
+    slug: "kernels-svm-duality-ard-gp",
+    pillarId: "ml_theory",
+    trackIndex: 2,
+    trackTitle: "Kernels & Sparse Probabilistic Models",
+    orderInPillar: 4,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "M.3",
+      bridge: "Dualizing Bayesian basis regression yields Mercer kernels, ARD sparsity, and Gaussian Processes"
+    },
+    prerequisites: [{ code: "M.3", slug: "bias-variance-evidence-laplace" }],
+    coreInsight:
+      "Kernel duality enables infinite-dimensional feature spaces via Mercer kernels, support vector machines maximize margins through dual KKT sparsity, and Gaussian processes provide exact non-parametric posterior uncertainty."
   },
 
   // =========================================================
@@ -401,6 +465,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "2.2",
       bridge: "Navigating non-convex Pareto indents & active GP uncertainty"
     },
+    prerequisites: [{ code: "M.4", slug: "kernels-svm-duality-ard-gp" }],
     coreInsight:
       "Scalar weighted sums skip non-convex Pareto indents that hypervolume-driven Bayesian optimization explores directly."
   },
@@ -553,6 +618,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "4.1",
       bridge: "Closing corridor drift with Joseph EKF & Huber pose graphs"
     },
+    prerequisites: [{ code: "M.2", slug: "gaussian-precision-exponential-family" }],
     coreInsight:
       "Loop closures snap accumulated odometry drift back onto a globally consistent map when paired with robust Huber kernels."
   },

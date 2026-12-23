@@ -31,7 +31,7 @@ const PILLAR_IDS: PillarId[] = [
 
 const EXPECTED_PILLAR_COUNTS: Record<PillarId, number> = {
   foundations: 12,
-  ml_theory: 0,
+  ml_theory: 4,
   gen_diffusion: 0,
   geom_dynamical: 0,
   rl_sequential: 0,
@@ -261,15 +261,16 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
 describe("Physical AI Studying Gym content integrity", () => {
   it("registers all labs in order with unique slugs and codes and exact per-pillar counts", () => {
     expect(ALL_LABS).toHaveLength(expectedTotalLabs);
-    expect(expectedTotalLabs).toBe(51);
+    expect(expectedTotalLabs).toBe(55);
 
     const slugs = ALL_LABS.map((l) => l.slug);
     const codes = ALL_LABS.map((l) => l.code);
-    expect(new Set(slugs).size).toBe(51);
-    expect(new Set(codes).size).toBe(51);
+    expect(new Set(slugs).size).toBe(55);
+    expect(new Set(codes).size).toBe(55);
 
     expect(codes).toEqual([
       "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
+      "M.1", "M.2", "M.3", "M.4",
       "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12",
       "2.1", "2.2", "2.3", "2.4", "2.5", "2.6",
       "3.1", "3.2", "3.3", "3.4", "3.5", "3.6",
@@ -306,8 +307,8 @@ describe("Physical AI Studying Gym content integrity", () => {
     }
   });
 
-  it("provides complete 3-track curriculum metadata for all 51 labs across all 6 pillars", () => {
-    expect(CURRICULUM_LIST).toHaveLength(51);
+  it("provides complete 3-track curriculum metadata for all 55 labs across all 7 populated pillars", () => {
+    expect(CURRICULUM_LIST).toHaveLength(55);
 
     const ordersByPillar = new Map<PillarId, Set<number>>();
     const startHereCounts = new Map<PillarId, number>();
@@ -773,8 +774,8 @@ describe("Physical AI Studying Gym content integrity", () => {
     ).toEqual([]);
   });
 
-  it("enforces textbook intro depth (4..7 intros), 4-option checks, and >= 5 varied mastery quizzes across all 51 labs", () => {
-    expect(ALL_LABS).toHaveLength(51);
+  it("enforces textbook intro depth (4..7 intros), 4-option checks, and >= 5 varied mastery quizzes across all 55 labs", () => {
+    expect(ALL_LABS).toHaveLength(55);
 
     for (const lab of ALL_LABS) {
       const intros = lab.introPages ?? [];
