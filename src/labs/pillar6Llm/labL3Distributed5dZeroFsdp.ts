@@ -957,8 +957,13 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         id: "sim-handle",
         x: trackX + frac * trackW,
         y: trackY,
-        radius: 8,
-        label: sim.view === "memory" ? `${sim.modelParamsB}B` : `M=${sim.microbatchesM}`
+        radius: leftInner.h < 130 ? 6 : 8,
+        label:
+          sim.view === "memory"
+            ? leftInner.h < 130
+              ? ""
+              : `${sim.modelParamsB}B`
+            : `M=${sim.microbatchesM}`
       }
     ];
   },

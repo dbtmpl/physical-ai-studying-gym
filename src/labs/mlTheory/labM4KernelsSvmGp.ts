@@ -834,7 +834,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
           { text: `Margin: ${svmRes.marginWidth.toFixed(2)}` }
         ],
         left.x + 4,
-        left.y + 2,
+        left.y + (left.h < 120 ? 2 : 11),
         Math.max(60, left.w - 8),
         { align: "left" }
       );
@@ -1044,7 +1044,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
           { text: `Pruned: ${(rvmRes.prunedFraction * 100).toFixed(0)}%` }
         ],
         left.x + 4,
-        left.y + 2,
+        left.y + (left.h < 120 ? 2 : 11),
         Math.max(60, left.w - 8),
         { align: "left" }
       );
@@ -1243,7 +1243,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
           { text: `Noise σ: ${sim.sigmaN.toFixed(3)}` }
         ],
         left.x + 4,
-        left.y + 2,
+        left.y + (left.h < 120 ? 2 : 11),
         Math.max(60, left.w - 8),
         { align: "left" }
       );
@@ -1344,7 +1344,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
           { text: "Sample 3", color: PALETTE.green }
         ],
         right.x + 4,
-        right.y + 2,
+        right.y + (right.h < 120 ? 2 : 11),
         Math.max(60, right.w - 8),
         { align: "left" }
       );

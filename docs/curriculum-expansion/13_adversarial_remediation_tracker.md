@@ -80,8 +80,8 @@ Tracks execution of all fixes surfaced by the three Neon adversarial reviews acr
 - [x] Verify Wave E tests, build, and commit
 
 ## Wave F: Full 96-Lab Playwright E2E, Visual Check, `README.md`, Push & CI/Pages
-- [ ] Update `e2e/explorer.spec.ts` for 96 labs, `375x667` & `844x390` checks, and drag-to-slider sync
-- [ ] Update `README.md` (`96` labs across 12 pillars)
-- [ ] Run `pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e`
-- [ ] Visually inspect desktop, mobile, landscape, and new-lab screenshots
-- [ ] Run hygiene checks, commit, `git push origin main`, and confirm `CI` + `Deploy GitHub Pages` green + HTTP 200
+- [x] Update `e2e/explorer.spec.ts` for 96 labs, `375x667` & `844x390` checks, and drag-to-slider sync
+- [x] Update `README.md` (`96` labs across 12 pillars)
+- [x] Run `pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e`
+- [x] Visually inspect desktop, mobile, landscape, and new-lab screenshots
+- [x] Run hygiene checks, commit, `git push origin main`, and confirm `CI` + `Deploy GitHub Pages` green + HTTP 200

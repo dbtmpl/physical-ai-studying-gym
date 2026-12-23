@@ -19,7 +19,7 @@ const ALL_SLUGS: string[] = [
   "pinns-vs-diffphys-solver-in-loop",
   "scale-invariant-half-inverse-gradients",
   "diffphys-control-vs-ppo-rl",
-  // ML Theory (M.1 - M.8)
+  // ML Theory (M.1 - M.10)
   "bayes-decision-kl-divergence",
   "gaussian-precision-exponential-family",
   "bias-variance-evidence-laplace",
@@ -28,23 +28,27 @@ const ALL_SLUGS: string[] = [
   "em-variational-inference-ppca",
   "mdn-bnn-bayes-by-backprop-ensembles",
   "contrastive-infonce-adversarial-pgd",
-  // Generative & Diffusion (D.1 - D.6)
+  "adversarial-geometry-fgsm-pgd-robustness",
+  "variational-inference-ep-sparse-gp",
+  // Generative & Diffusion (D.1 - D.7)
   "mcmc-gibbs-hmc-ebm-langevin",
   "vae-hierarchical-iwae-flow-priors",
   "score-sdes-probability-flow-cfg-dit",
   "autoregressive-masked-discrete-diffusion",
   "gumbel-softmax-subset-graph-sampling",
   "sinkhorn-birkhoff-ot-permutations",
+  "discrete-graph-sampling-nri-interaction-discovery",
   // Geometric & Dynamical (G.1 - G.5)
   "group-convolutions-steerable-irreps",
   "message-passing-gnn-spectral-oversmoothing",
   "hyperbolic-poincare-lorentz-hierarchies",
   "neural-odes-adjoint-sindy-discovery",
   "causal-scm-interventions-citris",
-  // RL & Sequential (R.1 - R.3)
+  // RL & Sequential (R.1 - R.4)
   "hmm-forward-backward-kalman-rts",
   "mdp-bellman-td-gae-actor-critic",
   "meta-learning-protonet-maml-bilevel",
+  "particle-filters-smc-multimodal-localization",
   // Pillar 1 (1.1 - 1.12)
   "compressible-mach-yplus",
   "neural-operators-mesh",
@@ -89,7 +93,7 @@ const ALL_SLUGS: string[] = [
   "tactile-visuotactile-slip",
   "act-diffusion-policy-lineage",
   "edge-split-compute-determinism",
-  // Pillar 6: LLMs & Foundation Models (L.1 - L.9)
+  // Pillar 6: LLMs & Foundation Models (L.1 - L.13)
   "transformer-attention-rope-gqa-modern-decoder",
   "chinchilla-scaling-laws-mup-emergence",
   "distributed-5d-parallelism-zero-fsdp",
@@ -99,11 +103,17 @@ const ALL_SLUGS: string[] = [
   "rlhf-ppo-boltzmann-dpo-alignment",
   "reasoning-rlvr-test-time-compute-adaptive-depth",
   "multimodal-vlm-rag-agents-sae-interpretability",
-  // Pillar 7: Spatial CV & Perception (V.1 - V.4)
+  "peft-lora-qlora-quantization-model-merging",
+  "superposition-sparse-autoencoders-mechanistic-interp",
+  "tokenization-bpe-long-context-yarn-data-collapse",
+  "in-context-learning-induction-heads-fim-code",
+  // Pillar 7: Spatial CV & Perception (V.1 - V.6)
   "detr-set-prediction-dinov2-open-vocab",
   "potts-mask-sam-temporal-memory",
   "lidar-sparse-conv-bev-occupancy-fusion",
-  "generative-perception-active-eig-world-eval"
+  "generative-perception-active-eig-world-eval",
+  "epipolar-geometry-optical-flow-monocular-depth-pointmaps",
+  "pointnet-deep-sets-weakly-supervised-3d-masks"
 ];
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -200,8 +210,8 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
 
-    await expect(page.getByRole("button", { name: "All 86 Labs" })).toBeVisible();
-    await expect(page.locator(".pe-progress-pill")).toContainText("0/86 mastered");
+    await expect(page.getByRole("button", { name: "All 96 Labs" })).toBeVisible();
+    await expect(page.locator(".pe-progress-pill")).toContainText("0/96 mastered");
     await expect(page.locator(".pe-pillar-node")).toHaveCount(12);
     await expect(page.locator(".pe-pillar-node.dimmed")).toHaveCount(0);
 
@@ -222,7 +232,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await expect(filteredSection).toBeVisible();
     const roboticsCount = await filteredSection.locator(".pe-lab-card").count();
     expect(roboticsCount).toBeGreaterThan(0);
-    expect(roboticsCount).toBeLessThan(86);
+    expect(roboticsCount).toBeLessThan(96);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "00_overview_filter_robotics.png")
@@ -235,7 +245,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await expect(page.locator(".pe-pillar-node.dimmed")).toHaveCount(0);
     const mlCount = await filteredSection.locator(".pe-lab-card").count();
     expect(mlCount).toBeGreaterThan(0);
-    expect(mlCount).toBeLessThan(86);
+    expect(mlCount).toBeLessThan(96);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "00_overview_filter_ml.png")
@@ -255,11 +265,11 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await expect(page.locator(".pe-pillar-node.dimmed")).toHaveCount(0);
       const cnt = await filteredSection.locator(".pe-lab-card").count();
       expect(cnt, `Tag ${tagLabel} count`).toBeGreaterThan(0);
-      expect(cnt, `Tag ${tagLabel} count < 86`).toBeLessThan(86);
+      expect(cnt, `Tag ${tagLabel} count < 96`).toBeLessThan(96);
     }
 
-    // Restore All 86 Labs
-    await page.getByRole("button", { name: "All 86 Labs" }).click();
+    // Restore All 96 Labs
+    await page.getByRole("button", { name: "All 96 Labs" }).click();
     await expect(page.locator(".pe-pillar-node")).toHaveCount(12);
     await expect(filteredSection).toHaveCount(0);
 
@@ -290,34 +300,34 @@ test.describe("Physical AI Studying Gym E2E", () => {
       path: path.join(SCREENSHOT_DIR, "00_overview_pillar1_tracks.png")
     });
 
-    // Expand Pillar 6 (LLMs & FMs) and verify 9 labs, 3 tracks, L.1 Start Here
+    // Expand Pillar 6 (LLMs & FMs) and verify 13 labs, 3 tracks, L.1 Start Here
     await page.locator(".pe-pillar-node.pe-node-pillar6_llm").first().click();
     await expect(tray).toBeVisible();
     await expect(tray.locator(".pe-track-group")).toHaveCount(3);
-    await expect(tray.locator(".pe-lab-card")).toHaveCount(9);
+    await expect(tray.locator(".pe-lab-card")).toHaveCount(13);
     await expect(tray.locator(".pe-lab-card").first().locator(".pe-code-chip")).toContainText("L.1");
     await expect(tray.locator(".pe-lab-card").first().locator(".pe-start-here-chip")).toContainText("Start Here");
 
-    // Expand Pillar 7 (Spatial CV) and verify 4 labs, 2 tracks, V.1 Start Here
+    // Expand Pillar 7 (Spatial CV) and verify 6 labs, 3 tracks, V.1 Start Here
     await page.locator(".pe-pillar-node.pe-node-pillar7_cv").first().click();
     await expect(tray).toBeVisible();
-    await expect(tray.locator(".pe-track-group")).toHaveCount(2);
-    await expect(tray.locator(".pe-lab-card")).toHaveCount(4);
+    await expect(tray.locator(".pe-track-group")).toHaveCount(3);
+    await expect(tray.locator(".pe-lab-card")).toHaveCount(6);
     await expect(tray.locator(".pe-lab-card").first().locator(".pe-code-chip")).toContainText("V.1");
     await expect(tray.locator(".pe-lab-card").first().locator(".pe-start-here-chip")).toContainText("Start Here");
 
-    // Switch to Grid view: assert 86 cards & search filtering
+    // Switch to Grid view: assert 96 cards & search filtering
     await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Grid" }).click();
     const gridCards = page.locator(".pe-grid-view .pe-lab-card");
-    await expect(gridCards).toHaveCount(86);
+    await expect(gridCards).toHaveCount(96);
 
     const searchInput = page.getByRole("searchbox", { name: "Search labs" });
     await searchInput.fill("Turbulence");
     const turbCount = await gridCards.count();
     expect(turbCount).toBeGreaterThan(0);
-    expect(turbCount).toBeLessThan(86);
+    expect(turbCount).toBeLessThan(96);
     await searchInput.fill("");
-    await expect(gridCards).toHaveCount(86);
+    await expect(gridCards).toHaveCount(96);
 
     expect(errors, `Overview errors: ${errors.join(" | ")}`).toEqual([]);
   });
@@ -533,12 +543,12 @@ test.describe("Physical AI Studying Gym E2E", () => {
     expect(errors, `Brilliant Flow E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });
 
-  test("All 86 Labs Regression Sweep: full-bleed canvas, intros, no dropdown/transport, zero errors", async ({
+  test("All 96 Labs Regression Sweep: full-bleed canvas, intros, no dropdown/transport, zero errors", async ({
     page
   }) => {
-    test.setTimeout(540_000);
+    test.setTimeout(600_000);
     const errors = attachErrorCollector(page);
-    expect(ALL_SLUGS).toHaveLength(86);
+    expect(ALL_SLUGS).toHaveLength(96);
 
     for (let i = 0; i < ALL_SLUGS.length; i++) {
       const slug = ALL_SLUGS[i];
@@ -605,7 +615,123 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await expect(page.locator(".katex-error")).toHaveCount(0);
     }
 
-    expect(errors, `All 86 Labs E2E errors: ${errors.join(" | ")}`).toEqual([]);
+    expect(errors, `All 96 Labs E2E errors: ${errors.join(" | ")}`).toEqual([]);
+  });
+
+  test("Adversarial Remediation Regressions: Canvas drag-to-slider sync (D.2), iPhone SE 375x667 uncrush (L.3), and Landscape 844x390 multi-control (L.3)", async ({
+    page
+  }) => {
+    test.setTimeout(90_000);
+    const errors = attachErrorCollector(page);
+
+    // 1. Canvas drag-to-slider & HUD sync on D.2 (1440x900)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/#lab=vae-hierarchical-iwae-flow-priors");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+    await advancePastIntros(page);
+    await page.waitForTimeout(300);
+
+    const shearSlider = page.locator('.pe-step-controls-bar input[type="range"]').nth(1);
+    const sliderBefore = await shearSlider.inputValue();
+    const hudBefore = await page.locator(".pe-hud-corner").innerText();
+
+    const canvas = page.locator("canvas.pe-canvas");
+    let handlePt: { x: number; y: number } | null = null;
+    for (let y = 735; y >= 590 && !handlePt; y -= 12) {
+      for (let x = 110; x <= 680 && !handlePt; x += 16) {
+        await page.mouse.move(x, y);
+        const cur = await canvas.evaluate((el) => getComputedStyle(el).cursor);
+        if (cur === "grab") {
+          handlePt = { x, y };
+        }
+      }
+    }
+    expect(handlePt, "D.2 should expose a draggable grab handle in left panel").not.toBeNull();
+    await page.mouse.move(handlePt!.x, handlePt!.y);
+    await page.mouse.down();
+    await page.mouse.move(handlePt!.x + 120, handlePt!.y, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(260);
+
+    const sliderAfter = await shearSlider.inputValue();
+    const hudAfter = await page.locator(".pe-hud-corner").innerText();
+    expect(
+      sliderAfter !== sliderBefore,
+      `D.2 canvas drag should sync slider (before=${sliderBefore}, after=${sliderAfter})`
+    ).toBe(true);
+    expect(
+      hudAfter !== hudBefore,
+      `D.2 canvas drag should update HUD (before=${hudBefore}, after=${hudAfter})`
+    ).toBe(true);
+
+    // 2. iPhone SE (375x667) Guided Mode dual-panel uncrush on L.3
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/#lab=distributed-5d-parallelism-zero-fsdp");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+    await advancePastIntros(page);
+    await page.waitForTimeout(300);
+
+    const seMetrics = await page.evaluate(() => {
+      const r = (sel: string) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom };
+      };
+      const prompt = r(".pe-prompt-card");
+      const hud = r(".pe-hud-corner");
+      const controls = r(".pe-step-controls-bar");
+      const dock = r(".pe-action-dock");
+      const topBottom = Math.max(prompt?.bottom ?? 0, hud?.bottom ?? 0);
+      const bottomTop = Math.min(controls?.top ?? 9999, dock?.top ?? 9999);
+      return {
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        topBottom,
+        bottomTop,
+        gap: bottomTop - topBottom
+      };
+    });
+    expect(seMetrics.overflowX, "375x667 L.3 horizontal overflow").toBeLessThanOrEqual(2);
+    expect(
+      seMetrics.gap,
+      `375x667 L.3 middle canvas gap should be >= 150px (got ${Math.round(seMetrics.gap)}px)`
+    ).toBeGreaterThanOrEqual(150);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_375_labL3_guided.png") });
+
+    // 3. Short Landscape Phone (844x390) multi-control Guided Mode on L.3
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto("/#lab=distributed-5d-parallelism-zero-fsdp");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+    await advancePastIntros(page);
+    await page.waitForTimeout(300);
+
+    const lsL3 = await page.evaluate(() => {
+      const p = document.querySelector(".pe-prompt-card")?.getBoundingClientRect();
+      const c = document.querySelector(".pe-step-controls-bar")?.getBoundingClientRect();
+      const d = document.querySelector(".pe-action-dock")?.getBoundingClientRect();
+      const overlapPD =
+        p && d ? p.right > d.left + 2 && p.left < d.right - 2 && p.bottom > d.top + 2 && p.top < d.bottom - 2 : false;
+      const overlapPC =
+        p && c ? p.right > c.left + 2 && p.left < c.right - 2 && p.bottom > c.top + 2 && p.top < c.bottom - 2 : false;
+      return {
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        promptW: p ? p.width : 999,
+        controlsTop: c ? c.top : 999,
+        overlapPD,
+        overlapPC
+      };
+    });
+    expect(lsL3.overflowX, "844x390 L.3 horizontal overflow").toBeLessThanOrEqual(2);
+    expect(lsL3.promptW, "844x390 L.3 prompt rail <= 380px").toBeLessThanOrEqual(380);
+    expect(lsL3.controlsTop, "844x390 L.3 controls bar should stay in bottom band (>= 250px)").toBeGreaterThanOrEqual(250);
+    expect(lsL3.overlapPD, "844x390 L.3 prompt must not overlap action dock").toBe(false);
+    expect(lsL3.overlapPC, "844x390 L.3 prompt must not overlap controls bar").toBe(false);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_844x390_labL3_landscape.png") });
+
+    expect(errors, `Adversarial Regression E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });
 
   test("Responsive Mobile & Tablet Viewports: Overview, Guided HUD, Touch Pinch-Zoom, Sandbox 3-Snap Sheet & Short Landscape", async ({
