@@ -36,11 +36,11 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] Wire `src/labs/mlTheory/index.ts`, `src/labs/registry.ts`, `src/data/curriculum.ts`
 - [x] Verify `typecheck`, `test`, `build`, hygiene checks, hand back to Carbon
 
-## Wave 2: `F1` ML Theory Part B (`55 -> 59` Labs) (Pending)
-- [ ] `M.5` `graphical-models-dsep-belief-prop`
-- [ ] `M.6` `em-variational-inference-ppca`
-- [ ] `M.7` `mdn-bnn-bayes-by-backprop-ensembles`
-- [ ] `M.8` `contrastive-infonce-adversarial-pgd`
+## Wave 2: `F1` ML Theory Part B (`55 -> 59` Labs) (Completed)
+- [x] `M.5` `graphical-models-dsep-belief-prop`
+- [x] `M.6` `em-variational-inference-ppca`
+- [x] `M.7` `mdn-bnn-bayes-by-backprop-ensembles`
+- [x] `M.8` `contrastive-infonce-adversarial-pgd`
 
 ## Wave 3: `F2` Generative & Diffusion Part A (`59 -> 62` Labs) (Pending)
 - [ ] `D.1` `mcmc-gibbs-hmc-ebm-langevin`

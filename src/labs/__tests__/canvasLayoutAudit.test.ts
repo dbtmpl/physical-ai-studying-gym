@@ -447,7 +447,7 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
     ];
 
     const mlLabs = ALL_LABS.filter((l) => l.pillarId === "ml_theory");
-    expect(mlLabs.length).toBe(4);
+    expect(mlLabs.length).toBe(8);
 
     for (const lab of mlLabs) {
       const pages = buildLessonPages(lab);

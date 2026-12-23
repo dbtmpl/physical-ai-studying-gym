@@ -235,7 +235,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     slug: "kernels-svm-duality-ard-gp",
     pillarId: "ml_theory",
     trackIndex: 2,
-    trackTitle: "Kernels & Sparse Probabilistic Models",
+    trackTitle: "Kernels, Graphical Models & Approximate Inference",
     orderInPillar: 4,
     estimatedMinutes: 9,
     motivatedBy: {
@@ -246,6 +246,75 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     coreInsight:
       "Kernel duality enables infinite-dimensional feature spaces via Mercer kernels, support vector machines maximize margins through dual KKT sparsity, and Gaussian processes provide exact non-parametric posterior uncertainty."
   },
+  {
+    slug: "graphical-models-dsep-belief-prop",
+    pillarId: "ml_theory",
+    trackIndex: 2,
+    trackTitle: "Kernels, Graphical Models & Approximate Inference",
+    orderInPillar: 5,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "M.2",
+      bridge: "Sparse Gaussian precision generalizes to conditional independence in graphical models"
+    },
+    prerequisites: [{ code: "M.2", slug: "gaussian-precision-exponential-family" }],
+    coreInsight:
+      "d-Separation characterizes conditional independence in directed graphs, while sum-product message passing computes exact marginals across tree-structured factor graphs without exponential search."
+  },
+  {
+    slug: "em-variational-inference-ppca",
+    pillarId: "ml_theory",
+    trackIndex: 2,
+    trackTitle: "Kernels, Graphical Models & Approximate Inference",
+    orderInPillar: 6,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "M.5",
+      bridge: "When graphs grow loopy or latent, exact inference gives way to EM, VI, EP, and PPCA"
+    },
+    prerequisites: [
+      { code: "M.1", slug: "bayes-decision-kl-divergence" },
+      { code: "M.2", slug: "gaussian-precision-exponential-family" },
+      { code: "M.5", slug: "graphical-models-dsep-belief-prop" }
+    ],
+    coreInsight:
+      "Expectation-Maximization iteratively increases the evidence lower bound, mean-field variational inference minimizes exclusive KL divergence for mode-seeking approximations, and Probabilistic PCA models isotropic latent factor shrinkage."
+  },
+  {
+    slug: "mdn-bnn-bayes-by-backprop-ensembles",
+    pillarId: "ml_theory",
+    trackIndex: 3,
+    trackTitle: "Deep Uncertainty & Representation Geometry",
+    orderInPillar: 7,
+    estimatedMinutes: 9,
+    motivatedBy: {
+      fromCode: "M.6",
+      bridge: "Variational and ensemble ideas scale into deep networks for multimodal outputs and OOD uncertainty"
+    },
+    prerequisites: [
+      { code: "M.3", slug: "bias-variance-evidence-laplace" },
+      { code: "M.6", slug: "em-variational-inference-ppca" }
+    ],
+    coreInsight:
+      "Mixture density networks resolve multivalued inverse mappings by parameterizing Gaussian mixture parameters, while deep ensembles and Bayes-by-Backprop separate aleatoric noise from epistemic OOD uncertainty."
+  },
+  {
+    slug: "contrastive-infonce-adversarial-pgd",
+    pillarId: "ml_theory",
+    trackIndex: 3,
+    trackTitle: "Deep Uncertainty & Representation Geometry",
+    orderInPillar: 8,
+    estimatedMinutes: 8,
+    motivatedBy: {
+      fromCode: "M.1",
+      bridge: "Information bounds and input gradients expose contrastive representation structure and adversarial brittleness"
+    },
+    prerequisites: [{ code: "M.1", slug: "bayes-decision-kl-divergence" }],
+    coreInsight:
+      "InfoNCE contrastive learning aligns positive views while maximizing hyperspherical uniformity, and multi-step projected gradient descent traces worst-case L-inf adversarial trajectories."
+  },
+
+
 
   // =========================================================
   // Pillar 1: CFD & Neural Operators (12 labs: Pedagogical Order)
@@ -480,6 +549,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "2.5",
       bridge: "Handling multimodal inverse ambiguity with exact flows & SMDP"
     },
+    prerequisites: [{ code: "M.7", slug: "mdn-bnn-bayes-by-backprop-ensembles" }],
     coreInsight:
       "Bayesian UQ separates epistemic gaps from aleatoric noise, RealNVP computes exact log-det densities, and SMDP reverses bimodal physical decay."
   },
@@ -671,6 +741,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "4.2",
       bridge: "Planning in V-JEPA latent space without wasting bits on pixel noise"
     },
+    prerequisites: [
+      { code: "M.6", slug: "em-variational-inference-ppca" },
+      { code: "M.8", slug: "contrastive-infonce-adversarial-pgd" }
+    ],
     coreInsight:
       "Predicting abstract visual representations lets JEPA world models plan goal-reaching MPC trajectories without wasting capacity on pixel clutter."
   },
