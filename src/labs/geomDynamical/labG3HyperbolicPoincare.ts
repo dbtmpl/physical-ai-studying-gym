@@ -5,9 +5,14 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  isHandleFocused
+  drawPillLabel,
+  isHandleFocused,
+  type PanelBox
 } from "../../components/canvasPrimitives";
-import { computeHyperbolicPoincare } from "../../sim/geomDynamicalCore";
+import {
+  computeHyperbolicPoincare,
+  computeLorentzHyperboloidView
+} from "../../sim/geomDynamicalCore";
 import type {
   DragHandle,
   HudMetric,
@@ -20,7 +25,7 @@ import type {
 } from "../../types/lab";
 
 export interface LabG3Sim {
-  view: "geodesic" | "tree";
+  view: "geodesic" | "tree" | "lorentz";
   curvatureK: number;
   p1x: number;
   p1y: number;
@@ -36,14 +41,21 @@ const DEFAULT_PARAMS: LabParams = {
   treeSpread: 0.85
 };
 
+const P2_FIXED: [number, number] = [-0.5, 0.4];
+
+function buildParamsKey(sim: Omit<LabG3Sim, "lastParamsKey">): string {
+  return `${sim.view}|${sim.curvatureK.toFixed(3)}|${sim.p1x.toFixed(3)}|${sim.p1y.toFixed(3)}|${sim.treeSpread.toFixed(3)}`;
+}
+
 function toSimParams(params: LabParams): LabG3Sim {
   const viewRaw = String(params.view ?? "geodesic");
-  const view: "geodesic" | "tree" = viewRaw === "tree" ? "tree" : "geodesic";
+  const view: "geodesic" | "tree" | "lorentz" =
+    viewRaw === "tree" ? "tree" : viewRaw === "lorentz" ? "lorentz" : "geodesic";
   const curvatureK = clamp(Number(params.curvatureK ?? -1.0), -3.5, -0.05);
   const p1x = clamp(Number(params.p1x ?? 0.45), -0.8, 0.8);
   const p1y = clamp(Number(params.p1y ?? 0.35), -0.8, 0.8);
   const treeSpread = clamp(Number(params.treeSpread ?? 0.85), 0.4, 1.2);
-  const lastParamsKey = `${view}|${curvatureK.toFixed(3)}|${p1x.toFixed(3)}|${p1y.toFixed(3)}|${treeSpread.toFixed(3)}`;
+  const lastParamsKey = buildParamsKey({ view, curvatureK, p1x, p1y, treeSpread });
   return { view, curvatureK, p1x, p1y, treeSpread, lastParamsKey };
 }
 
@@ -54,6 +66,130 @@ function syncSimWithParams(sim: LabG3Sim, params: LabParams): void {
   }
 }
 
+function estimatePanelInnerRect(box: PanelBox): SafeRect {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? (box.h < 120 ? 6 : 8) : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? (box.h < 120 ? 19 : 22) : isNarrowW ? 30 : 34;
+  const innerX = box.x + pad;
+  const innerY = box.y + headerH;
+  const innerW = Math.max(20, box.w - pad * 2);
+  const innerH = Math.max(20, box.h - headerH - pad);
+  return {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: box.w,
+    fullH: box.h
+  };
+}
+
+function getDiskGeom(
+  panel: SafeRect,
+  hasBottomStrip: boolean
+): { cx: number; cy: number; diskR: number; sideReadout: boolean } {
+  const sideReadout = hasBottomStrip && panel.h < 110 && panel.w >= 210;
+  if (sideReadout) {
+    const diskR = Math.max(20, Math.min(panel.w * 0.22, (panel.h - 6) * 0.45));
+    return {
+      cx: panel.x + panel.w * 0.28,
+      cy: panel.cy,
+      diskR,
+      sideReadout
+    };
+  }
+  const bottomReserve = hasBottomStrip ? 26 : 4;
+  const availH = Math.max(40, panel.h - bottomReserve);
+  const diskR = Math.max(24, Math.min(panel.w - 20, availH - 8) * 0.44);
+  return {
+    cx: panel.cx,
+    cy: panel.y + availH * 0.5,
+    diskR,
+    sideReadout: false
+  };
+}
+
+function drawDiskWithGeodesic(
+  ctx: CanvasRenderingContext2D,
+  panel: SafeRect,
+  geom: { cx: number; cy: number; diskR: number },
+  res: ReturnType<typeof computeHyperbolicPoincare>
+): void {
+  const { cx, cy, diskR } = geom;
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.strokeStyle = PALETTE.sub;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy, diskR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = PALETTE.line;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - diskR, cy);
+  ctx.lineTo(cx + diskR, cy);
+  ctx.moveTo(cx, cy - diskR);
+  ctx.lineTo(cx, cy + diskR);
+  ctx.stroke();
+
+  const p1sx = cx + res.p1[0] * diskR;
+  const p1sy = cy + res.p1[1] * diskR;
+  const p2sx = cx + res.p2[0] * diskR;
+  const p2sy = cy + res.p2[1] * diskR;
+
+  // Dashed Euclidean straight chord
+  ctx.strokeStyle = PALETTE.sub;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(p1sx, p1sy);
+  ctx.lineTo(p2sx, p2sy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Exact Poincare circular-arc geodesic in blue
+  ctx.strokeStyle = PALETTE.blue;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  res.geodesicPoints.forEach((pt, i) => {
+    const psx = cx + pt[0] * diskR;
+    const psy = cy + pt[1] * diskR;
+    if (i === 0) ctx.moveTo(psx, psy);
+    else ctx.lineTo(psx, psy);
+  });
+  ctx.stroke();
+
+  // Fixed anchor p2 with collision-aware pill positioned away from p1
+  ctx.fillStyle = PALETTE.purple;
+  ctx.beginPath();
+  ctx.arc(p2sx, p2sy, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const dx = p2sx - p1sx;
+  const dy = p2sy - p1sy;
+  const d = Math.hypot(dx, dy);
+  const awayX = d > 1 ? dx / d : -0.7;
+  const awayY = d > 1 ? dy / d : -0.7;
+  const labelX = p2sx + awayX * 20;
+  const labelY = p2sy + awayY * 18;
+  drawPillLabel(ctx, "p2", labelX, labelY, {
+    color: PALETTE.purple,
+    border: PALETTE.purple + "55",
+    font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+    padX: 5,
+    padY: 2,
+    bounds: panel
+  });
+}
+
 const LabG3Inspector: React.FC<LabInspectorProps<LabG3Sim>> = ({ params, setParam }) => {
   const p = toSimParams(params);
   return React.createElement(
@@ -61,10 +197,11 @@ const LabG3Inspector: React.FC<LabInspectorProps<LabG3Sim>> = ({ params, setPara
     { style: { display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" } },
     React.createElement(
       "div",
-      { style: { display: "flex", gap: "6px" } },
+      { style: { display: "flex", gap: "4px" } },
       [
-        { key: "geodesic", label: "Geodesic View" },
-        { key: "tree", label: "Hierarchy Tree" }
+        { key: "geodesic", label: "Geodesic" },
+        { key: "tree", label: "Tree" },
+        { key: "lorentz", label: "Lorentz" }
       ].map((v) =>
         React.createElement(
           "button",
@@ -73,7 +210,7 @@ const LabG3Inspector: React.FC<LabInspectorProps<LabG3Sim>> = ({ params, setPara
             onClick: () => setParam("view", v.key),
             style: {
               flex: 1,
-              padding: "6px 10px",
+              padding: "6px 8px",
               borderRadius: "6px",
               fontSize: "11px",
               fontWeight: 600,
@@ -155,7 +292,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
   subtitle: "Constant negative curvature, orthogonal Poincare geodesics, Lorentz hyperboloid sheet, and low-distortion tree embeddings.",
   tags: ["ML Theory", "LLMs & FMs", "2026 Frontier"],
   previewKind: "hyperbolic-poincare",
-  controlsSummary: "Switch between geodesic and hierarchy tree views, sweep negative curvature K, drag points p1 and p2 across the disk.",
+  controlsSummary: "Switch between Geodesic, Tree Hierarchy, and Lorentz Sheet views, sweep curvature K, or drag point p1 across the unit disk.",
   landmarkPapers: ["nickel2017poincare", "snoek2026uvafomo"],
 
   defaultParams: DEFAULT_PARAMS,
@@ -187,8 +324,14 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     {
       id: "steep-tree",
       label: "Steep Tree",
-      description: "High curvature tree embedding packing exponential leaf volume near the boundary ring.",
+      description: "High-curvature tree embedding packing exponential leaf volume near the boundary ring.",
       params: { view: "tree", curvatureK: -2.5, p1x: 0.45, p1y: 0.35, treeSpread: 1.0 }
+    },
+    {
+      id: "lorentz-sheet",
+      label: "Lorentz Sheet",
+      description: "Upper hyperboloid sheet paired isometrically with its stereographic Poincare disk projection.",
+      params: { view: "lorentz", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     }
   ],
 
@@ -199,7 +342,8 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       label: "View Mode",
       options: [
         { label: "Geodesic", value: "geodesic" },
-        { label: "Tree Hierarchy", value: "tree" }
+        { label: "Tree Hierarchy", value: "tree" },
+        { label: "Lorentz Sheet", value: "lorentz" }
       ]
     },
     {
@@ -208,7 +352,8 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       label: "Curvature K",
       min: -3.5,
       max: -0.05,
-      step: 0.05
+      step: 0.05,
+      visibleWhen: (p: LabParams) => String(p.view ?? "geodesic") !== "lorentz"
     },
     {
       kind: "slider",
@@ -217,7 +362,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       min: -0.8,
       max: 0.8,
       step: 0.05,
-      visibleWhen: (p: LabParams) => String(p.view ?? "geodesic") === "geodesic"
+      visibleWhen: (p: LabParams) => String(p.view ?? "geodesic") !== "tree"
     },
     {
       kind: "slider",
@@ -226,7 +371,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       min: -0.8,
       max: 0.8,
       step: 0.05,
-      visibleWhen: (p: LabParams) => String(p.view ?? "geodesic") === "geodesic"
+      visibleWhen: (p: LabParams) => String(p.view ?? "geodesic") !== "tree"
     },
     {
       kind: "slider",
@@ -235,7 +380,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       min: 0.4,
       max: 1.2,
       step: 0.05,
-      visibleWhen: (p: LabParams) => String(p.view ?? "tree") === "tree"
+      visibleWhen: (p: LabParams) => String(p.view ?? "geodesic") === "tree"
     }
   ],
 
@@ -244,41 +389,41 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       id: "intro-1",
       kicker: "Exponential Growth",
       title: "Why Hierarchies Break Euclidean Space",
-      body: "Euclidean spaces grow volume polynomially with radius $r^d$, whereas trees and taxonomic hierarchies expand exponentially with depth $b^d$. Trying to embed trees into Euclidean space forces severe metric distortion, crowding nodes near the origin or outer bounds.",
-      callout: "Trees require exponential volume growth that flat Euclidean geometry cannot provide.",
-      presetPatch: { view: "tree", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
+      body: "Imagine laying out a branching river delta, a multi-jointed robot kinematic tree, or a deep taxonomy on flat paper: every generation doubles the branches while flat circumference grows only linearly, forcing outer leaves to collide. Negative curvature solves this crowding by expanding perimeter exponentially with radius. On the canvas right now, the left panel shows the Poincare unit disk where a curved blue geodesic bows toward the origin between $p_1$ and $p_2$, contrasting with the dashed straight Euclidean chord, while the right panel compares hyperbolic and Euclidean lengths.",
+      callout: "Curved hyperbolic space creates exponential room where flat geometry runs out of space.",
+      presetPatch: { view: "geodesic", curvatureK: -1.5, p1x: 0.55, p1y: 0.45, treeSpread: 0.85 }
     },
     {
       id: "intro-2",
-      kicker: "Poincare Disk",
+      kicker: "Tree Capacity",
       title: "Constant Negative Curvature",
-      body: "Hyperbolic space possesses a constant negative curvature $K = -c < 0$. The Poincare disk model confines this infinite geometry inside a finite unit disk $|x| < 1$, where distance grows exponentially as points approach the circular boundary ring.",
-      callout: "The unit disk compresses an infinite hyperbolic universe into a finite visual boundary.",
-      presetPatch: { view: "geodesic", curvatureK: -1.5, p1x: 0.55, p1y: 0.45, treeSpread: 0.85 }
+      body: "Hyperbolic space possesses a constant negative curvature $K = -c < 0$. The Poincare disk model maps this infinite geometry inside a finite unit disk $|x| < 1$, giving binary trees and hierarchies room to fan out exponentially toward the circular boundary without crowding.",
+      callout: "The unit disk packs an exponentially growing tree cleanly inside a finite visual boundary.",
+      presetPatch: { view: "tree", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     },
     {
       id: "intro-3",
       kicker: "Orthogonal Geodesics",
       title: "Circular Arcs and Mobius Addition",
-      body: "Shortest paths (geodesics) between points in the Poincare disk are circular arcs that intersect the unit boundary orthogonally at 90 degrees. Mobius vector addition translates these non-Euclidean movements smoothly across the manifold.",
-      callout: "Geodesics in hyperbolic space curve away from straight Euclidean chords.",
+      body: "Shortest paths (geodesics) between points in the Poincare disk are circular arcs that intersect the unit boundary orthogonally at $90^\\circ$. Mobius vector addition translates points smoothly across the curved manifold while preserving exact hyperbolic distances.",
+      callout: "Geodesics in hyperbolic space curve inward relative to straight Euclidean chords.",
       presetPatch: { view: "geodesic", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     },
     {
       id: "intro-4",
       kicker: "Lorentz Sheet",
       title: "The Hyperboloid Model and Minkowski Space",
-      body: "The Lorentz (hyperboloid) model embeds hyperbolic space as the upper sheet of a two-sheet hyperboloid in Minkowski space with metric $-x_0^2 + c(x_1^2 + x_2^2) = -1$. Linear transformations on this sheet preserve hyperbolic inner products.",
-      callout: "Minkowski spacetime inner products naturally describe hyperbolic manifolds.",
-      presetPatch: { view: "geodesic", curvatureK: -2.0, p1x: 0.3, p1y: 0.3, treeSpread: 0.85 }
+      body: "The Lorentz (hyperboloid) model embeds hyperbolic space as the upper sheet of a two-sheet hyperboloid in Minkowski spacetime satisfying $-x_0^2 + x_1^2 + x_2^2 = -1$. Stereographic projection maps this 3D curved sheet isometrically onto the flat 2D Poincare disk with identical geodesic distances.",
+      callout: "Every distance on the 3D Lorentz sheet matches the 2D Poincare disk to machine precision.",
+      presetPatch: { view: "lorentz", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     },
     {
       id: "intro-5",
       kicker: "Graph Representations",
       title: "Connecting Graph Embeddings to GNNs",
-      body: "Low-distortion hierarchical embeddings in hyperbolic space solve oversmoothing bottlenecks in graph neural networks, serving as foundational latent representations explored further in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing).",
-      callout: "Hyperbolic latent spaces prevent structural collapse in deep graph architectures.",
-      presetPatch: { view: "tree", curvatureK: -1.5, p1x: 0.45, p1y: 0.35, treeSpread: 0.95 }
+      body: "Low-distortion hierarchical embeddings in hyperbolic space relieve structural bottlenecks in deep graph neural networks, complementing the spectral oversmoothing analysis explored in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing).",
+      callout: "Hyperbolic latent spaces prevent structural collapse in hierarchical graph architectures.",
+      presetPatch: { view: "tree", curvatureK: -2.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.95 }
     }
   ],
 
@@ -286,18 +431,18 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     {
       id: "step-1",
       title: "Bending Geodesics via Negative Curvature",
-      body: "In the left panel, the purple curve traces the orthogonal Poincare geodesic between draggable point p1 and the fixed origin p2, while the dashed gray line shows the Euclidean straight chord. Steepen curvature to K <= -1.2 to bend the geodesic sharply toward the center.",
-      tryPrompt: "Steepen curvature K to -1.2 or lower in Geodesic view.",
+      body: "In the left panel, the blue arc traces the orthogonal Poincare geodesic between draggable point $p_1$ and anchor $p_2$, while the dashed gray segment shows the straight Euclidean chord. Steepen Curvature $K$ to $-1.2$ or lower to pull the shortest path sharply inward toward the center.",
+      tryPrompt: "Steepen Curvature K to -1.2 or lower in Geodesic view.",
       presetPatch: { view: "geodesic", curvatureK: -0.05, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 },
       visibleControls: ["curvatureK", "p1x", "p1y"],
       visibleLayers: ["geodesic"],
       focusHandles: ["p1-handle"],
-      whyExplanation: "As negative curvature K becomes more negative, the hyperbolic metric tensor scales up near the boundary, forcing shortest paths into bowed circular arcs.",
-      takeaway: "Stronger negative curvature increases geodesic bending relative to Euclidean chords.",
+      whyExplanation: "As negative curvature $K$ deepens, the hyperbolic metric scales up rapidly near the rim, making a detour inward toward the origin strictly shorter than a straight chord near the edge.",
+      takeaway: "Stronger negative curvature bends shortest paths inward relative to Euclidean chords.",
       goal: {
-        prompt: "Steepen curvature K to -1.2 or lower in Geodesic view.",
+        prompt: "Steepen Curvature K to -1.2 or lower in Geodesic view.",
         check: (sim: LabG3Sim) => sim.view === "geodesic" && sim.curvatureK <= -1.2,
-        progressText: (sim: LabG3Sim) => `K = ${sim.curvatureK.toFixed(2)} (target <= -1.2)`
+        progressText: (sim: LabG3Sim) => `K = ${sim.curvatureK.toFixed(2)} (target <= -1.20)`
       },
       formalization: {
         label: "Poincare Metric Tensor",
@@ -319,25 +464,25 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     {
       id: "step-2",
       title: "Hyperbolic Distance Explosion Near Boundary",
-      body: "Drag point p1 further toward the disk boundary (Math.hypot(p1x, p1y) >= 0.65). Notice how the hyperbolic distance bar on the right panel shoots up drastically compared to the linear Euclidean distance, illustrating the vast volume expansion near infinity.",
-      tryPrompt: "Move point p1 outward so its radial distance from origin exceeds 0.65.",
+      body: "Drag point $p_1$ outward toward the disk rim (radial distance $r \\ge 0.65$). Watch the purple Hyperbolic Distance bar on the right panel surge far past the blue Euclidean Distance bar, illustrating how space stretches exponentially near infinity.",
+      tryPrompt: "Move point p1 outward so its radial distance from origin reaches 0.65 or higher.",
       presetPatch: { view: "geodesic", curvatureK: -1.5, p1x: 0.25, p1y: 0.2, treeSpread: 0.85 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Distance Metric",
           title: "Stretching Space Near the Boundary",
-          body: "The conformal factor $2 / (1 - |x|^2)$ diverges as $|x| \\to 1$, making distances near the edge astronomically larger than they appear visually.",
-          callout: "Watch the Hyperbolic Distance readout expand rapidly."
+          body: "In the Poincare disk, visual pixel spacing shrinks near the rim even though true hyperbolic distance expands rapidly. The conformal factor $2 / (1 - |x|^2)$ diverges as $|x| \\to 1$, packing an infinite perimeter into a finite circle.",
+          callout: "Watch the Hyperbolic Distance bar outpace Euclidean distance near the rim."
         }
       ],
       visibleControls: ["p1x", "p1y", "curvatureK"],
       visibleLayers: ["distance"],
       focusHandles: ["p1-handle"],
-      whyExplanation: "Integrating the conformal metric tensor along radial paths yields an inverse logarithmic divergence, causing hyperbolic distance to approach infinity at the boundary ring.",
+      whyExplanation: "Integrating the conformal metric tensor along radial paths yields an inverse hyperbolic tangent divergence, causing hyperbolic path length to approach infinity as points approach the unit circle.",
       takeaway: "Hyperbolic distance grows exponentially as points approach the unit disk boundary.",
       goal: {
-        prompt: "Move point p1 outward so radial distance >= 0.65.",
+        prompt: "Move point p1 outward so radial distance reaches 0.65 or higher.",
         check: (sim: LabG3Sim) => sim.view === "geodesic" && Math.hypot(sim.p1x, sim.p1y) >= 0.65,
         progressText: (sim: LabG3Sim) => `r = ${Math.hypot(sim.p1x, sim.p1y).toFixed(2)} (target >= 0.65)`
       },
@@ -347,41 +492,41 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         citations: ["nickel2017poincare", "snoek2026uvafomo"]
       },
       microCheck: {
-        question: "What happens to the calculated hyperbolic distance between two points as they approach the disk boundary?",
+        question: "What happens to the hyperbolic distance between two points as they approach the disk boundary?",
         options: [
           "It approaches zero",
           "It remains constant regardless of position",
-          "It explodes toward infinity logarithmically",
+          "It grows without bound toward infinity",
           "It becomes negative"
         ],
         correctIndex: 2,
-        explanation: "Due to the conformal factor divergence, hyperbolic distance diverges to infinity as points near the boundary $|x| \\to 1$."
+        explanation: "Because the conformal factor diverges as $|x| \\to 1$, hyperbolic distance grows without bound near the unit boundary."
       }
     },
     {
       id: "step-3",
       title: "Low-Distortion Tree Hierarchy Embeddings",
-      body: "Switch to Tree Hierarchy view. A 15-node binary tree is embedded in the Poincare disk. Steepening curvature K <= -1.0 compresses metric distortion, making hyperbolic tree distance closely match graph path distance compared to Euclidean distortion.",
-      tryPrompt: "Switch to Tree view and steepen curvature K to -1.0 or lower.",
+      body: "Switch View Mode to Tree Hierarchy. A 15-node binary tree is embedded inside the Poincare disk. Steepen Curvature $K$ to $-1.0$ or lower to match tree path distances closely, driving hyperbolic distortion far below Euclidean distortion on the right panel.",
+      tryPrompt: "Switch to Tree Hierarchy view and steepen Curvature K to -1.0 or lower.",
       presetPatch: { view: "tree", curvatureK: -0.1, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Tree Distortion",
-          title: "Embedding Trees Without Distortion",
-          body: "Hyperbolic spaces can embed large trees with arbitrarily low distortion, whereas Euclidean embeddings suffer from severe crowding.",
-          callout: "Compare the hyperbolic vs Euclidean distortion bars on the right panel."
+          title: "Embedding Trees Without Crowding",
+          body: "In flat 2D space, a complete binary tree forces distant cousin branches to fold back near one another, distorting graph hop ratios. Negative curvature gives each outward step exponentially more room so parent-child edges stay uniform.",
+          callout: "Compare the green hyperbolic vs red Euclidean distortion bars on the right panel."
         }
       ],
       visibleControls: ["view", "curvatureK", "treeSpread"],
       visibleLayers: ["tree"],
       focusHandles: [],
-      whyExplanation: "Negative curvature provides exponential room for child nodes at each tree depth, eliminating the congestion that plagues Euclidean tree layouts.",
+      whyExplanation: "Negative curvature expands circumference exponentially with radius, giving every child branch sufficient separation so continuous geodesic lengths remain proportional to discrete tree hop counts.",
       takeaway: "Hyperbolic embeddings capture hierarchical tree structures with near-zero metric distortion.",
       goal: {
-        prompt: "Switch to Tree view and set curvature K <= -1.0.",
+        prompt: "Switch to Tree Hierarchy view and set Curvature K to -1.0 or lower.",
         check: (sim: LabG3Sim) => sim.view === "tree" && sim.curvatureK <= -1.0,
-        progressText: (sim: LabG3Sim) => `view=${sim.view}, K=${sim.curvatureK.toFixed(2)} (target <= -1.0)`
+        progressText: (sim: LabG3Sim) => `View: ${sim.view}, K = ${sim.curvatureK.toFixed(2)} (target <= -1.00)`
       },
       formalization: {
         label: "Tree Distortion Metric",
@@ -392,38 +537,38 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         question: "Why does hyperbolic geometry achieve lower distortion for hierarchical trees than Euclidean space?",
         options: [
           "Hyperbolic space has fewer dimensions",
-          "Hyperbolic volume grows exponentially with radius, matching tree node expansion",
+          "Hyperbolic volume grows exponentially with radius, matching tree branching",
           "Euclidean space prohibits tree structures entirely",
           "Distortion is always zero in any metric space"
         ],
         correctIndex: 1,
-        explanation: "Exponential volume growth in hyperbolic space matches the exponential fan-out of binary trees, avoiding crowding."
+        explanation: "Exponential volume growth in hyperbolic space matches the exponential fan-out of binary trees, preventing leaf crowding."
       }
     },
     {
       id: "step-4",
       title: "Leaf Crowding and Tree Spread",
-      body: "In Tree view with curvature K <= -1.2, raise treeSpread >= 0.95 to inspect leaf crowding near the boundary ring. Notice how leaf nodes pack tightly along the outer perimeter while root and parent nodes stay comfortably near the center.",
-      tryPrompt: "Raise Tree Spread to 0.95 or higher in Tree view.",
+      body: "In Tree Hierarchy view with Curvature $K = -1.2$, raise Tree Spread to $0.95$ or higher. Observe how outer leaf nodes spread cleanly along the high-capacity perimeter ring while the root and upper ancestors stay anchored near the center.",
+      tryPrompt: "Raise Tree Spread to 0.95 or higher in Tree Hierarchy view.",
       presetPatch: { view: "tree", curvatureK: -1.2, p1x: 0.45, p1y: 0.35, treeSpread: 0.6 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Perimeter Packing",
           title: "Leaf Nodes at the Boundary",
-          body: "As tree spread increases, leaf nodes are pushed closer to the unit circle where exponential volume allows deep branches to coexist without colliding.",
-          callout: "Observe the outer boundary density of leaf nodes."
+          body: "Increasing tree spread scales the hyperbolic step length of each edge outward. Because metric capacity grows exponentially with radius, pushing leaves closer to the rim unlocks vast angular separation between sibling subtrees.",
+          callout: "Watch the outer leaf ring expand smoothly toward the Poincare boundary."
         }
       ],
       visibleControls: ["treeSpread", "curvatureK"],
       visibleLayers: ["tree"],
       focusHandles: [],
-      whyExplanation: "Higher tree spread scales radial coordinates outward, forcing descendant leaves into the high-capacity boundary zone of the Poincare disk.",
-      takeaway: "Deep tree leaves naturally congregate near the Poincare boundary ring.",
+      whyExplanation: "Increasing radial tree spread moves descendant leaves into the exponentially dilated outer annulus of the disk, reducing sibling interference while preserving short ancestor paths through the center.",
+      takeaway: "Deep tree leaves naturally occupy the high-capacity Poincare boundary ring.",
       goal: {
-        prompt: "Raise Tree Spread to 0.95 or higher in Tree view.",
+        prompt: "Raise Tree Spread to 0.95 or higher in Tree Hierarchy view.",
         check: (sim: LabG3Sim) => sim.view === "tree" && sim.treeSpread >= 0.95,
-        progressText: (sim: LabG3Sim) => `treeSpread = ${sim.treeSpread.toFixed(2)} (target >= 0.95)`
+        progressText: (sim: LabG3Sim) => `Tree Spread = ${sim.treeSpread.toFixed(2)} (target >= 0.95)`
       },
       formalization: {
         label: "Radial Leaf Scaling",
@@ -441,6 +586,48 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         correctIndex: 1,
         explanation: "Because volume expands exponentially toward the edge, leaf nodes naturally occupy the outer boundary region."
       }
+    },
+    {
+      id: "step-5",
+      title: "Isometry: Lorentz Sheet to Poincare Disk",
+      body: "Switch View Mode to Lorentz Sheet. The left panel renders the 2.5D upper hyperboloid sheet $-x_0^2 + x_1^2 + x_2^2 = -1$, and the right panel shows its stereographic projection onto the Poincare disk. Drag $p_1$ outward so its radial distance reaches $0.65$ or higher and verify that both geodesic distances remain identical.",
+      tryPrompt: "Switch to Lorentz Sheet view and drag p1 outward to radial distance >= 0.65.",
+      presetPatch: { view: "geodesic", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 },
+      bridgePages: [
+        {
+          id: "bridge-5",
+          kicker: "Concept Bridge",
+          title: "Unfolding the Disk onto the Lorentz Hyperboloid",
+          body: "In the Poincare disk, points near the boundary look squashed together, making numerical optimization fragile near $|x| = 1$. Inverse stereographic projection from the south pole $(-1, 0, 0)$ lifts every point cleanly onto the unbounded 3D hyperboloid sheet $-x_0^2 + x_1^2 + x_2^2 = -1$ ($x_0 \\ge 1$), preserving every geodesic distance identically.",
+          callout: "Watch L(p1) climb the 3D hyperboloid sheet while Lorentz and Poincare distances stay locked."
+        }
+      ],
+      visibleControls: ["view", "p1x", "p1y"],
+      visibleLayers: ["lorentz"],
+      focusHandles: ["p1-handle"],
+      whyExplanation: "The Poincare disk and the Lorentz upper hyperboloid sheet are isometric representations of the same hyperbolic manifold, connected by stereographic projection so Minkowski and Poincare geodesic lengths agree to machine precision.",
+      takeaway: "Inverse stereographic projection maps the bounded Poincare disk isometrically onto the Lorentz sheet.",
+      goal: {
+        prompt: "Switch to Lorentz Sheet view and move p1 to radial distance >= 0.65.",
+        check: (sim: LabG3Sim) => sim.view === "lorentz" && Math.hypot(sim.p1x, sim.p1y) >= 0.65,
+        progressText: (sim: LabG3Sim) => `View: ${sim.view}, r = ${Math.hypot(sim.p1x, sim.p1y).toFixed(2)} (target >= 0.65)`
+      },
+      formalization: {
+        label: "Lorentz-Poincare Isometry",
+        formula: "d_{\\mathcal{L}}(u, v) = \\operatorname{arcosh}(-\\langle u, v \\rangle_{\\mathcal{L}}) = d_{\\mathbb{B}}(\\Pi(u), \\Pi(v))",
+        citations: ["nickel2017poincare", "snoek2026uvafomo"]
+      },
+      microCheck: {
+        question: "Why do hyperbolic neural networks often optimize parameters on the Lorentz hyperboloid rather than directly on the Poincare disk?",
+        options: [
+          "The Lorentz model eliminates all curvature from the manifold",
+          "It avoids numerical boundary crowding near |x| = 1 while preserving exact hyperbolic distances",
+          "The Lorentz sheet has zero geodesic paths",
+          "Poincare distances cannot be computed in 2D"
+        ],
+        correctIndex: 1,
+        explanation: "Stereographic projection stretches the crowded Poincare rim onto the smooth unbounded hyperboloid sheet, stabilizing gradients while keeping distances identical."
+      }
     }
   ],
 
@@ -451,13 +638,13 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       kicker: "Fundamentals",
       question: "What characterizes the Gaussian curvature $K$ of hyperbolic space?",
       options: [
-        "Constant positive curvature ($K > 0$)",
-        "Zero flat curvature ($K = 0$)",
-        "Constant negative curvature ($K < 0$)",
+        "Constant positive curvature (K > 0)",
+        "Zero flat curvature (K = 0)",
+        "Constant negative curvature (K < 0)",
         "Variable curvature that changes sign randomly"
       ],
       correctIndex: 2,
-      hint: "Hyperbolic space is the model space for constant negative curvature.",
+      hint: "Hyperbolic space is the canonical model for saddle-like constant negative curvature.",
       explanation: "Hyperbolic space is defined by a constant negative sectional curvature $K = -c < 0$."
     },
     {
@@ -467,7 +654,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       question: "How do geodesics in the Poincare disk model intersect the unit boundary circle?",
       options: [
         "At zero degrees (tangent)",
-        "At 90 degrees (orthogonal / right angles)",
+        "At 90 degrees (orthogonal right angles)",
         "They never touch the boundary",
         "At 45 degrees"
       ],
@@ -481,14 +668,14 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       kicker: "Models",
       question: "Which Minkowski spacetime constraint defines the upper hyperboloid sheet model?",
       options: [
-        "$x_0^2 + x_1^2 + x_2^2 = 1$",
-        "$-x_0^2 + c(x_1^2 + x_2^2) = -1$ with $x_0 > 0$",
-        "$x_0^2 - x_1^2 - x_2^2 = 0$",
-        "$x_0 + x_1 + x_2 = 1$"
+        "x₀² + x₁² + x₂² = 1",
+        "-x₀² + x₁² + x₂² = -1 with x₀ > 0",
+        "x₀² - x₁² - x₂² = 0",
+        "x₀ + x₁ + x₂ = 1"
       ],
       correctIndex: 1,
-      hint: "Look at the Minkowski quadratic form signature $(-, +, +)$.",
-      explanation: "The hyperboloid model resides on the upper sheet ($x_0 > 0$) of $-x_0^2 + c(x_1^2 + x_2^2) = -1$."
+      hint: "Look at the Minkowski quadratic form signature (-, +, +) on the upper sheet.",
+      explanation: "The hyperboloid model resides on the upper sheet ($x_0 > 0$) of $-x_0^2 + x_1^2 + x_2^2 = -1$."
     },
     {
       id: "quiz-4",
@@ -502,8 +689,8 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         "They embed hierarchical tree structures with exponentially lower distortion"
       ],
       correctIndex: 3,
-      hint: "Relate tree growth rate to spatial volume growth.",
-      explanation: "Hyperbolic space matches tree volume growth, avoiding the severe metric distortion seen in Euclidean embeddings."
+      hint: "Relate tree branching rate to spatial circumference growth.",
+      explanation: "Hyperbolic space matches exponential tree growth, avoiding the severe crowding distortion seen in Euclidean embeddings."
     },
     {
       id: "quiz-5",
@@ -517,7 +704,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         "Division by zero in the Euclidean norm"
       ],
       correctIndex: 0,
-      hint: "Examine the denominator $(1 - |x|^2)$ in the metric tensor.",
+      hint: "Examine the denominator $(1 - |x|^2)$ in the Poincare metric tensor.",
       explanation: "The conformal factor $2 / (1 - |x|^2)$ blows up as $|x| \\to 1$, causing distance integrals to diverge."
     }
   ],
@@ -553,47 +740,58 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     syncSimWithParams(state.sim, state.params);
     if (state.sim.view === "tree") return [];
     const panels = computeResponsiveTwoPanels(safe, true, true);
-    const innerTop = panels.left.y + 34;
-    const innerH = Math.max(80, panels.left.h - 44);
-    const diskR = Math.min(panels.left.w - 24, innerH - 16) * 0.44;
-    const cx = panels.left.x + panels.left.w * 0.5;
-    const cy = innerTop + innerH * 0.5;
+    const isLorentz = state.sim.view === "lorentz";
+    const diskPanel = estimatePanelInnerRect(isLorentz ? panels.right : panels.left);
+    const { cx, cy, diskR } = getDiskGeom(diskPanel, isLorentz);
     return [
       {
         id: "p1-handle",
         x: cx + state.sim.p1x * diskR,
         y: cy + state.sim.p1y * diskR,
-        radius: 10
+        radius: 9,
+        label: "p1"
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabG3Sim) => {
-    if (handleId === "p1-handle") {
-      const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
-      const innerTop = panels.left.y + 34;
-      const innerH = Math.max(80, panels.left.h - 44);
-      const diskR = Math.min(panels.left.w - 24, innerH - 16) * 0.44;
-      const cx = panels.left.x + panels.left.w * 0.5;
-      const cy = innerTop + innerH * 0.5;
-      const nx = (pointer.x - cx) / diskR;
-      const ny = (pointer.y - cy) / diskR;
-      const r = Math.hypot(nx, ny);
-      if (r < 0.85) {
-        sim.p1x = nx;
-        sim.p1y = ny;
-      } else {
-        sim.p1x = (nx / r) * 0.85;
-        sim.p1y = (ny / r) * 0.85;
-      }
-    }
+    if (handleId !== "p1-handle" || sim.view === "tree") return;
+    const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+    const isLorentz = sim.view === "lorentz";
+    const diskPanel = estimatePanelInnerRect(isLorentz ? panels.right : panels.left);
+    const { cx, cy, diskR } = getDiskGeom(diskPanel, isLorentz);
+    const nx = (pointer.x - cx) / Math.max(1, diskR);
+    const ny = (pointer.y - cy) / Math.max(1, diskR);
+    const r = Math.hypot(nx, ny);
+    const clampedX = r <= 0.85 ? nx : (nx / r) * 0.85;
+    const clampedY = r <= 0.85 ? ny : (ny / r) * 0.85;
+    sim.p1x = Number(clamp(clampedX, -0.85, 0.85).toFixed(3));
+    sim.p1y = Number(clamp(clampedY, -0.85, 0.85).toFixed(3));
+    sim.lastParamsKey = buildParamsKey(sim);
+    pointer.setParam?.("p1x", sim.p1x);
+    pointer.setParam?.("p1y", sim.p1y);
   },
 
   getHud: (sim: LabG3Sim, params: LabParams): HudMetric[] => {
     syncSimWithParams(sim, params);
+    if (sim.view === "lorentz") {
+      const resL = computeLorentzHyperboloidView({
+        p1x: sim.p1x,
+        p1y: sim.p1y,
+        p2x: P2_FIXED[0],
+        p2y: P2_FIXED[1]
+      });
+      return [
+        { label: "Lorentz Dist", value: resL.lorentzDist.toFixed(2), tone: "purple" },
+        { label: "Poincare Dist", value: resL.poincareDist.toFixed(2), tone: "blue" },
+        { label: "Parity Err", value: resL.distParityErr.toExponential(1), tone: "green" },
+        { label: "Minkowski Err", value: resL.minkowskiInvariantErr.toExponential(1), tone: "ink" }
+      ];
+    }
+
     const res = computeHyperbolicPoincare({
       p1: [sim.p1x, sim.p1y],
-      p2: [-0.5, 0.4],
+      p2: P2_FIXED,
       curvatureK: sim.curvatureK,
       treeSpread: sim.treeSpread
     });
@@ -610,126 +808,364 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true);
 
-    const p2Fixed: [number, number] = [-0.5, 0.4];
     const res = computeHyperbolicPoincare({
       p1: [sim.p1x, sim.p1y],
-      p2: p2Fixed,
+      p2: P2_FIXED,
       curvatureK: sim.curvatureK,
       treeSpread: sim.treeSpread
     });
 
     if (sim.view === "geodesic") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Poincare Disk & Geodesic", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Hyperbolic vs Euclidean", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Poincare Disk & Geodesic",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Hyperbolic vs Euclidean",
+        undefined,
+        PALETTE.purple
+      );
+      const isCompact = left.w < 260 || left.h < 185;
+      const diskGeom = getDiskGeom(left, false);
 
-      const cx = left.cx;
-      const cy = left.cy;
-      const diskR = Math.min(left.w - 24, left.h - 16) * 0.44;
-
+      // Left panel (clipped inside left)
       ctx.save();
-      ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = PALETTE.sub;
-      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(cx, cy, diskR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+      drawDiskWithGeodesic(ctx, left, diskGeom, res);
+      ctx.restore();
 
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1;
+      // Right panel (clipped inside right)
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(cx - diskR, cy);
-      ctx.lineTo(cx + diskR, cy);
-      ctx.moveTo(cx, cy - diskR);
-      ctx.lineTo(cx, cy + diskR);
-      ctx.stroke();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
 
-      const p1sx = cx + res.p1[0] * diskR;
-      const p1sy = cy + res.p1[1] * diskR;
-      const p2sx = cx + res.p2[0] * diskR;
-      const p2sy = cy + res.p2[1] * diskR;
-
-      ctx.strokeStyle = PALETTE.sub;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(p1sx, p1sy);
-      ctx.lineTo(p2sx, p2sy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.strokeStyle = PALETTE.purple;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      res.geodesicPoints.forEach((pt, i) => {
-        const psx = cx + pt[0] * diskR;
-        const psy = cy + pt[1] * diskR;
-        if (i === 0) ctx.moveTo(psx, psy);
-        else ctx.lineTo(psx, psy);
-      });
-      ctx.stroke();
-
-      ctx.fillStyle = PALETTE.blue;
-      ctx.beginPath();
-      ctx.arc(p2sx, p2sy, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText("p2", p2sx + 8, p2sy - 6);
-
-      const rx = right.x + 14;
-      const rw = Math.max(80, right.w - 28);
-      let ry = right.y + (isCompact ? 18 : 24);
+      const rx = right.x + 12;
+      const rw = Math.max(80, right.w - 24);
+      let ry = right.y + (isCompact ? 15 : 22);
 
       ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
       ctx.fillText(`Curvature K = ${sim.curvatureK.toFixed(2)}`, rx, ry);
-      ry += isCompact ? 18 : 24;
+      ry += isCompact ? 19 : 24;
 
       const maxDist = Math.max(2.0, res.hyperbolicDist, res.euclideanDist);
       const hypW = Math.max(4, Math.min(rw, (res.hyperbolicDist / maxDist) * rw));
       const eucW = Math.max(4, Math.min(rw, (res.euclideanDist / maxDist) * rw));
 
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = "9.5px sans-serif";
+      ctx.fillText(`Hyperbolic Dist: ${res.hyperbolicDist.toFixed(2)}`, rx, ry);
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
+      ctx.fillRect(rx, ry + 3, rw, isCompact ? 10 : 13);
       ctx.fillStyle = PALETTE.purple;
-      ctx.fillRect(rx, ry, hypW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.fillText(`Hyperbolic Dist: ${res.hyperbolicDist.toFixed(2)}`, rx, ry - 3);
-      ry += isCompact ? 28 : 34;
+      ctx.fillRect(rx, ry + 3, hypW, isCompact ? 10 : 13);
+      ry += isCompact ? 26 : 34;
 
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx, ry, eucW, 14);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Euclidean Dist: ${res.euclideanDist.toFixed(2)}`, rx, ry - 3);
-      ry += isCompact ? 28 : 34;
+      ctx.fillText(`Euclidean Dist: ${res.euclideanDist.toFixed(2)}`, rx, ry);
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(rx, ry + 3, rw, isCompact ? 10 : 13);
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillRect(rx, ry + 3, eucW, isCompact ? 10 : 13);
+      ry += isCompact ? 26 : 34;
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      if (ry + 12 < right.y + right.h) {
-        ctx.fillText(`Lorentz: (${res.lorentzP1[0].toFixed(2)}, ${res.lorentzP1[1].toFixed(2)}, ${res.lorentzP1[2].toFixed(2)})`, rx, ry);
+      if (ry + 10 < right.y + right.h) {
+        ctx.fillText(
+          `Lorentz: (${res.lorentzP1[0].toFixed(2)}, ${res.lorentzP1[1].toFixed(2)}, ${res.lorentzP1[2].toFixed(2)})`,
+          rx,
+          ry
+        );
       }
-      ry += isCompact ? 14 : 18;
-      if (ry + 12 < right.y + right.h) {
+      ry += isCompact ? 13 : 17;
+      if (ry + 10 < right.y + right.h) {
         ctx.fillText(`Minkowski err: ${res.minkowskiCheck.toExponential(1)}`, rx, ry);
       }
       ctx.restore();
-    } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Poincare Binary Tree", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Real Metric Distortion", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
 
-      const cx = left.cx;
-      const cy = left.cy;
-      const diskR = Math.min(left.w - 24, left.h - 16) * 0.44;
+      const handles = labG3HyperbolicPoincare.getHandles
+        ? labG3HyperbolicPoincare.getHandles(safe, state)
+        : [];
+      const p2sy = diskGeom.cy + res.p2[1] * diskGeom.diskR;
+      for (const h of handles) {
+        // Flip p1 pill opposite to p2 or top edge so p1 & p2 pills never touch
+        const labelOffsetY = h.y < p2sy && Math.abs(h.y - p2sy) < 34 ? -20 : h.y - diskGeom.cy < -diskGeom.diskR * 0.55 ? 20 : -20;
+        drawDragHandle(ctx, h, {
+          hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+          labelOffsetY,
+          bounds: left
+        });
+      }
+    } else if (sim.view === "lorentz") {
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Lorentz Upper Sheet H²",
+        undefined,
+        PALETTE.purple
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Stereographic Poincare Disk",
+        undefined,
+        PALETTE.blue
+      );
+      const isCompact = left.w < 260 || left.h < 185;
+
+      const resL = computeLorentzHyperboloidView({
+        p1x: sim.p1x,
+        p1y: sim.p1y,
+        p2x: P2_FIXED[0],
+        p2y: P2_FIXED[1]
+      });
+      const resUnit = computeHyperbolicPoincare({
+        p1: [sim.p1x, sim.p1y],
+        p2: P2_FIXED,
+        curvatureK: -1.0,
+        treeSpread: sim.treeSpread
+      });
+
+      // Left panel: 2.5D perspective rendering of upper hyperboloid sheet (-x0^2 + x1^2 + x2^2 = -1)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const maxX0 = Math.max(4.7, resL.lorentzP1[0], resL.lorentzP2[0]);
+      const maxRad = Math.sqrt(Math.max(1, maxX0 * maxX0 - 1));
+      const padH = isCompact ? 16 : 22;
+      const availH = Math.max(40, left.h - padH);
+      const vScale = availH / (maxX0 + 0.6);
+      const hScale = Math.min((left.w - 28) / (2.2 * maxRad), vScale * 1.12);
+      const yaw = 0.42;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const baseX = left.cx;
+      const baseY = left.y + left.h - (isCompact ? 12 : 18);
+
+      const proj3d = (pt: [number, number, number]): [number, number] => {
+        const [x0, x1, x2] = pt;
+        const u = x1 * cosY - x2 * sinY;
+        const d = x1 * sinY + x2 * cosY;
+        const sx = baseX + u * hScale;
+        const sy = baseY - (x0 - 0.1) * vScale + d * hScale * 0.24;
+        return [sx, sy];
+      };
+
+      // Faint Poincare base plane ring (x0 = 0, unit radius) to ground stereographic projection
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      for (let k = 0; k <= 32; k++) {
+        const th = (k / 32) * Math.PI * 2;
+        const [sx, sy] = proj3d([0.1, Math.cos(th), Math.sin(th)]);
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Wireframe hyperboloid rings at constant hyperbolic radii
+      ctx.strokeStyle = "rgba(42, 120, 214, 0.26)";
+      ctx.lineWidth = 1;
+      for (const ring of resL.sheetRings) {
+        ctx.beginPath();
+        ring.forEach((pt, idx) => {
+          const [sx, sy] = proj3d(pt);
+          if (idx === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+      }
+
+      // 6 meridian ribs up the hyperboloid sheet
+      ctx.strokeStyle = "rgba(98, 80, 214, 0.2)";
+      ctx.lineWidth = 1;
+      for (let m = 0; m < 6; m++) {
+        const th = (m / 6) * Math.PI * 2;
+        ctx.beginPath();
+        for (let s = 0; s <= 12; s++) {
+          const eta = (s / 12) * 2.2;
+          const [sx, sy] = proj3d([Math.cosh(eta), Math.sinh(eta) * Math.cos(th), Math.sinh(eta) * Math.sin(th)]);
+          if (s === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+      }
+
+      // Stereographic projection drop lines from Lorentz points down to unit disk plane
+      const [p1L3x, p1L3y] = proj3d(resL.lorentzP1);
+      const [p2L3x, p2L3y] = proj3d(resL.lorentzP2);
+      const [p1BaseX, p1BaseY] = proj3d([0.1, sim.p1x, sim.p1y]);
+      const [p2BaseX, p2BaseY] = proj3d([0.1, P2_FIXED[0], P2_FIXED[1]]);
+
+      ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(p1L3x, p1L3y);
+      ctx.lineTo(p1BaseX, p1BaseY);
+      ctx.moveTo(p2L3x, p2L3y);
+      ctx.lineTo(p2BaseX, p2BaseY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 33-point geodesic curve on the 3D hyperboloid sheet
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      resL.geodesic3d.forEach((pt, idx) => {
+        const [sx, sy] = proj3d(pt);
+        if (idx === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+      ctx.stroke();
+
+      // Lorentz points L(p2) and L(p1)
+      ctx.fillStyle = PALETTE.purple;
+      ctx.beginPath();
+      ctx.arc(p2L3x, p2L3y, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = PALETTE.orange;
+      ctx.beginPath();
+      ctx.arc(p1L3x, p1L3y, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      drawPillLabel(ctx, "L(p2)", p2L3x - 18, p2L3y - 12, {
+        color: PALETTE.purple,
+        border: PALETTE.purple + "55",
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+        padX: 4,
+        padY: 1,
+        bounds: left
+      });
+      drawPillLabel(ctx, "L(p1)", p1L3x + 18, p1L3y - 12, {
+        color: PALETTE.orange,
+        border: PALETTE.orange + "55",
+        font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',
+        padX: 4,
+        padY: 1,
+        bounds: left
+      });
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Minkowski d = ${resL.lorentzDist.toFixed(3)}`, left.x + 8, left.y + 13);
+      ctx.restore();
+
+      // Right panel: Stereographic Poincare disk + isometric parity strip
+      const diskGeom = getDiskGeom(right, true);
+      const diskBounds = diskGeom.sideReadout
+        ? { x: right.x, y: right.y, w: Math.floor(right.w * 0.56), h: right.h }
+        : { x: right.x, y: right.y, w: right.w, h: Math.max(30, right.h - 20) };
 
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+      drawDiskWithGeodesic(ctx, diskBounds as SafeRect, diskGeom, resUnit);
+
+      if (diskGeom.sideReadout) {
+        const rx = right.x + right.w * 0.58;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = PALETTE.purple;
+        ctx.font = "bold 9.5px sans-serif";
+        ctx.fillText(`Lorentz d = ${resL.lorentzDist.toFixed(3)}`, rx, right.cy - 10);
+        ctx.fillStyle = PALETTE.blue;
+        ctx.fillText(`Poincare d = ${resL.poincareDist.toFixed(3)}`, rx, right.cy + 4);
+        ctx.fillStyle = PALETTE.green;
+        ctx.font = "9px sans-serif";
+        ctx.fillText(`Parity Δ = ${resL.distParityErr.toExponential(0)}`, rx, right.cy + 18);
+      } else {
+        ctx.fillStyle = PALETTE.green;
+        ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(
+          `d_L=${resL.lorentzDist.toFixed(3)} | d_B=${resL.poincareDist.toFixed(3)} | Δ=${resL.distParityErr.toExponential(0)}`,
+          right.cx,
+          right.y + right.h - 6
+        );
+      }
+      ctx.restore();
+
+      const handles = labG3HyperbolicPoincare.getHandles
+        ? labG3HyperbolicPoincare.getHandles(safe, state)
+        : [];
+      const p2sy = diskGeom.cy + resUnit.p2[1] * diskGeom.diskR;
+      for (const h of handles) {
+        const labelOffsetY = h.y < p2sy && Math.abs(h.y - p2sy) < 34 ? -20 : h.y - diskGeom.cy < -diskGeom.diskR * 0.55 ? 20 : -20;
+        drawDragHandle(ctx, h, {
+          hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+          labelOffsetY,
+          bounds: diskBounds
+        });
+      }
+    } else {
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Poincare Binary Tree",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Metric Distortion",
+        undefined,
+        PALETTE.purple
+      );
+      const isCompact = left.w < 260 || left.h < 185;
+      const { cx, cy, diskR } = getDiskGeom(left, false);
+
+      // Left panel (clipped inside left)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = PALETTE.sub;
       ctx.lineWidth = 1.8;
@@ -760,16 +1196,24 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         ctx.arc(cx + pos[0] * diskR, cy + pos[1] * diskR, depth === 0 ? 5.5 : depth === 1 ? 4.2 : 3.2, 0, Math.PI * 2);
         ctx.fill();
       });
+      ctx.restore();
 
-      const rx = right.x + 14;
-      const rw = Math.max(80, right.w - 28);
-      let ry = right.y + (isCompact ? 18 : 24);
+      // Right panel (clipped inside right)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 12;
+      const rw = Math.max(80, right.w - 24);
+      let ry = right.y + (isCompact ? 15 : 22);
 
       ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
       ctx.fillText(`Spread = ${sim.treeSpread.toFixed(2)} | K = ${sim.curvatureK.toFixed(2)}`, rx, ry);
-      ry += isCompact ? 18 : 24;
+      ry += isCompact ? 19 : 24;
 
       const hypDistortion = res.hypDistortion;
       const eucDistortion = res.eucDistortion;
@@ -777,40 +1221,33 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       const hypW = Math.max(4, Math.min(rw, (hypDistortion / maxDist) * rw));
       const eucW = Math.max(4, Math.min(rw, (eucDistortion / maxDist) * rw));
 
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = "9.5px sans-serif";
+      ctx.fillText(`Hyperbolic Distort: ${hypDistortion.toFixed(3)}`, rx, ry);
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
+      ctx.fillRect(rx, ry + 3, rw, isCompact ? 10 : 13);
       ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rx, ry, hypW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.fillText(`Hyperbolic Distort: ${hypDistortion.toFixed(3)}`, rx, ry - 3);
-      ry += isCompact ? 30 : 36;
+      ctx.fillRect(rx, ry + 3, hypW, isCompact ? 10 : 13);
+      ry += isCompact ? 26 : 34;
 
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(rx, ry, eucW, 14);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Euclidean Distort: ${eucDistortion.toFixed(3)}`, rx, ry - 3);
-      ry += isCompact ? 30 : 36;
+      ctx.fillText(`Euclidean Distort: ${eucDistortion.toFixed(3)}`, rx, ry);
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(rx, ry + 3, rw, isCompact ? 10 : 13);
+      ctx.fillStyle = PALETTE.red;
+      ctx.fillRect(rx, ry + 3, eucW, isCompact ? 10 : 13);
+      ry += isCompact ? 26 : 34;
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      if (ry + 12 < right.y + right.h) {
+      if (ry + 10 < right.y + right.h) {
         ctx.fillText("Sarkar Mobius tree keeps edge", rx, ry);
       }
-      ry += isCompact ? 14 : 18;
-      if (ry + 12 < right.y + right.h) {
-        ctx.fillText("lengths equal in Poincare B_c^2.", rx, ry);
+      ry += isCompact ? 13 : 17;
+      if (ry + 10 < right.y + right.h) {
+        ctx.fillText("lengths uniform in Poincare disk.", rx, ry);
       }
       ctx.restore();
-    }
-
-    const handles = labG3HyperbolicPoincare.getHandles
-      ? labG3HyperbolicPoincare.getHandles(safe, state)
-      : [];
-    for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
     }
   },
 

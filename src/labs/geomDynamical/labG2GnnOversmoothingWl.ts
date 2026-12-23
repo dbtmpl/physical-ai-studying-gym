@@ -5,7 +5,8 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  isHandleFocused
+  isHandleFocused,
+  type PanelBox
 } from "../../components/canvasPrimitives";
 import { computeGnnOversmoothingAndWl } from "../../sim/geomDynamicalCore";
 import type {
@@ -36,6 +37,10 @@ const DEFAULT_PARAMS: LabParams = {
   attnSharpness: 1.5
 };
 
+function buildParamsKey(sim: Omit<LabG2Sim, "lastParamsKey">): string {
+  return `${sim.view}|${sim.aggregation}|${sim.depthL}|${sim.residualAlpha.toFixed(2)}|${sim.attnSharpness.toFixed(2)}`;
+}
+
 function toSimParams(params: LabParams): LabG2Sim {
   const viewRaw = String(params.view ?? "smooth");
   const view: "smooth" | "wl" = viewRaw === "wl" ? "wl" : "smooth";
@@ -45,7 +50,7 @@ function toSimParams(params: LabParams): LabG2Sim {
   const depthL = clamp(Math.round(Number(params.depthL ?? 12)), 1, 16);
   const residualAlpha = clamp(Number(params.residualAlpha ?? 0.0), 0, 0.85);
   const attnSharpness = clamp(Number(params.attnSharpness ?? 1.5), 0.2, 4.0);
-  const lastParamsKey = `${view}|${aggregation}|${depthL}|${residualAlpha.toFixed(2)}|${attnSharpness.toFixed(2)}`;
+  const lastParamsKey = buildParamsKey({ view, aggregation, depthL, residualAlpha, attnSharpness });
   return { view, aggregation, depthL, residualAlpha, attnSharpness, lastParamsKey };
 }
 
@@ -54,6 +59,35 @@ function syncSimWithParams(sim: LabG2Sim, params: LabParams): void {
   if (sim.lastParamsKey !== next.lastParamsKey) {
     Object.assign(sim, next);
   }
+}
+
+function estimatePanelInnerRect(box: PanelBox): SafeRect {
+  const isCompactH = box.h < 148;
+  const isNarrowW = box.w < 460;
+  const pad = isCompactH ? (box.h < 120 ? 6 : 8) : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? (box.h < 120 ? 19 : 22) : isNarrowW ? 30 : 34;
+  const innerX = box.x + pad;
+  const innerY = box.y + headerH;
+  const innerW = Math.max(20, box.w - pad * 2);
+  const innerH = Math.max(20, box.h - headerH - pad);
+  return {
+    x: innerX,
+    y: innerY,
+    w: innerW,
+    h: innerH,
+    cx: innerX + innerW * 0.5,
+    cy: innerY + innerH * 0.5,
+    fullW: box.w,
+    fullH: box.h
+  };
+}
+
+function getDepthTrackGeom(left: SafeRect): { trackX: number; trackW: number; trackY: number } {
+  const trackPad = Math.min(34, Math.max(16, left.w * 0.12));
+  const trackX = left.x + trackPad;
+  const trackW = Math.max(60, left.w - trackPad * 2);
+  const trackY = left.y + left.h - 15;
+  return { trackX, trackW, trackY };
 }
 
 const LabG2Inspector: React.FC<LabInspectorProps<LabG2Sim>> = ({ params, setParam }) => {
@@ -135,7 +169,7 @@ const LabG2Inspector: React.FC<LabInspectorProps<LabG2Sim>> = ({ params, setPara
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Residual Skip alpha: ${p.residualAlpha.toFixed(2)}`),
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Residual Skip α: ${p.residualAlpha.toFixed(2)}`),
       React.createElement("input", {
         type: "range",
         min: 0.0,
@@ -172,7 +206,7 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
   subtitle: "Laplacian smoothing and Dirichlet energy decay on graphs, residual mitigation, GAT attention, and the 1-WL limit.",
   tags: ["ML Theory", "ML Architecture", "Foundational"],
   previewKind: "factor-graph",
-  controlsSummary: "Switch between oversmoothing and 1-WL expressivity views, select aggregation rule, depth L, and residual skip weight.",
+  controlsSummary: "Switch between oversmoothing and 1-WL expressivity views, select aggregation rule, layer depth L, and residual skip weight.",
   landmarkPapers: ["kipf2017gcn", "xu2019gin", "lippe2025uvadlc"],
 
   defaultParams: DEFAULT_PARAMS,
@@ -243,7 +277,7 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
     {
       kind: "slider",
       key: "residualAlpha",
-      label: "Residual Skip alpha",
+      label: "Residual Skip α",
       min: 0.0,
       max: 0.85,
       step: 0.05,
@@ -265,31 +299,31 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       id: "intro-1",
       kicker: "Neighborhood Aggregation",
       title: "Message Passing on Graphs",
-      body: "Graph Neural Networks compute node representations by iteratively aggregating features from local graph neighborhoods. While powerful, repeated local averaging acts as a low-pass graph filter.",
-      callout: "Message passing iteratively mixes features across graph edges.",
+      body: "Think of heat spreading across two insulated copper blocks connected by a single thin wire: at first each block keeps its own temperature, but repeated thermal diffusion slowly averages the assembly into one lukewarm equilibrium. Message passing in Graph Neural Networks behaves the same way. On the canvas right now, the left panel shows an 8-node barbell graph with a blue cluster (`v0` to `v3`) and an orange cluster (`v4` to `v7`) linked by one bridge edge, while the right panel plots the purple Dirichlet energy curve with a red dot at layer depth $L = 2$.",
+      callout: "Repeated neighborhood averaging diffuses node signals across edges like heat conduction.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 2, residualAlpha: 0.0, attnSharpness: 1.5 }
     },
     {
       id: "intro-2",
       kicker: "Spectral Filtering",
       title: "Graph Laplacian Smoothing",
-      body: "As shown in [Lab M.2](#lab=gaussian-precision-exponential-family), symmetric normalization divides signals by square root degrees. Repeated multiplication by the normalized adjacency matrix contracts high-frequency graph variations.",
-      callout: "GCN aggregation dampens high-frequency graph signals like a diffusion operator.",
+      body: "As shown in [Lab M.2](#lab=gaussian-precision-exponential-family), symmetric normalization scales neighbor messages by inverse square-root node degrees. Repeated multiplication by the normalized adjacency matrix acts as a low-pass filter, contracting high-frequency signal differences across edges.",
+      callout: "GCN aggregation dampens high-frequency graph variations like a diffusion operator.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 6, residualAlpha: 0.0, attnSharpness: 1.5 }
     },
     {
       id: "intro-3",
       kicker: "Dirichlet Energy Decay",
       title: "The Spectral Oversmoothing Collapse",
-      body: "As layer depth $L$ grows, Dirichlet energy $E(X^{(l)}) = \\frac{1}{2} \\sum_{(u,v)} \\|x_u^{(l)} - x_v^{(l)}\\|^2$ decays exponentially toward zero, causing all node embeddings to collapse into a single indistinguishable vector.",
-      callout: "Deep message passing wipes out all cluster separation as Dirichlet energy vanishes.",
+      body: "As layer depth $L$ grows, Dirichlet energy $E(X^{(l)}) = \\frac{1}{2} \\sum_{(u,v)} \\|x_u^{(l)} - x_v^{(l)}\\|^2$ decays exponentially toward zero, causing all node embeddings to collapse onto a single indistinguishable point.",
+      callout: "Deep message passing erases cluster separation as Dirichlet energy vanishes.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 16, residualAlpha: 0.0, attnSharpness: 1.5 }
     },
     {
       id: "intro-4",
       kicker: "Mitigation Strategies",
       title: "Residual Skips and Attention",
-      body: "To prevent oversmoothing, architectures employ residual skip connections $x^{(l+1)} = (1-\\alpha) \\text{Agg}(x^{(l)}) + \\alpha x^{(l)}$ or Graph Attention Networks (GAT) that assign dynamic similarity weights to neighbors.",
+      body: "To prevent oversmoothing, architectures blend in residual skip connections $x^{(l+1)} = (1-\\alpha) \\text{Agg}(x^{(l)}) + \\alpha x^{(l)}$ or use Graph Attention Networks (GAT) that assign dynamic similarity weights to neighbors instead of uniform averaging.",
       callout: "Residual skips retain local anchor features while GAT sharpens neighbor focus.",
       presetPatch: { view: "smooth", aggregation: "gat", depthL: 12, residualAlpha: 0.6, attnSharpness: 3.0 }
     },
@@ -297,8 +331,8 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       id: "intro-5",
       kicker: "Expressivity Limit",
       title: "The 1-Weisfeiler-Lehman Isomorphism Test",
-      body: "Beyond spectral smoothing, standard message passing is bounded in graph isomorphism expressivity by the 1-WL color refinement test, failing on regular graphs with identical degree profiles just like physical diffusion operators in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2).",
-      callout: "Message passing cannot distinguish regular graphs that share local subtree neighborhoods.",
+      body: "Beyond spectral smoothing, standard message passing is bounded in graph isomorphism expressivity by the 1-WL color refinement test, failing on regular graphs with identical degree profiles just like diffusion operators in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2).",
+      callout: "Message passing cannot distinguish regular graphs with matching local subtree neighborhoods.",
       presetPatch: { view: "wl", aggregation: "gcn", depthL: 4, residualAlpha: 0.0, attnSharpness: 1.5 }
     }
   ],
@@ -307,18 +341,18 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
     {
       id: "step-1",
       title: "Preventing Oversmoothing with Residual Skips",
-      body: "In the left panel, an 8-node barbell graph embeds two clusters (blue vs orange). At deep layer $L = 16$ with zero residual skip, representations collapse. Raise the residual skip weight alpha to $0.50$ or higher in the inspector to keep Dirichlet energy above $2.5$ and preserve community separation.",
-      tryPrompt: "Raise residualAlpha to 0.50 or higher to maintain Dirichlet energy above 2.5.",
+      body: "In the left panel, an 8-node barbell graph starts collapsed at deep layer $L = 16$ with zero residual skip ($\\alpha = 0$), compressing both clusters (blue and orange) together. Raise Residual Skip $\\alpha$ to $0.50$ or higher to keep Dirichlet energy above $2.5$ and preserve cluster separation.",
+      tryPrompt: "Raise Residual Skip to 0.50 or higher to maintain Dirichlet energy above 2.5.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 16, residualAlpha: 0.0, attnSharpness: 1.5 },
       visibleControls: ["residualAlpha", "depthL"],
       visibleLayers: ["smooth"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Skipping local aggregation preserves the identity of previous layer features, preventing Dirichlet energy from decaying to zero.",
+      whyExplanation: "Blending each node's previous embedding with weight $\\alpha$ injects a persistent local anchor at every layer, bounding the smoothing operator away from zero-energy consensus even across deep message-passing stacks.",
       takeaway: "Residual connections anchor node representations against spectral oversmoothing.",
       goal: {
-        prompt: "Raise residualAlpha to 0.50 or higher in Oversmoothing view.",
+        prompt: "Raise Residual Skip to 0.50 or higher in Oversmoothing view.",
         check: (sim: LabG2Sim) => sim.view === "smooth" && sim.residualAlpha >= 0.5,
-        progressText: (sim: LabG2Sim) => `alpha = ${sim.residualAlpha.toFixed(2)} (target >= 0.50)`
+        progressText: (sim: LabG2Sim) => `Skip α = ${sim.residualAlpha.toFixed(2)} (target >= 0.50)`
       },
       formalization: {
         label: "Residual GNN Layer",
@@ -340,27 +374,27 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
     {
       id: "step-2",
       title: "GAT Attention and Selective Aggregation",
-      body: "Switch the aggregation rule from GCN to GAT, and raise GAT Sharpness to $2.2$ or higher. Observe how attention weights selectively isolate intra-community neighbors while downweighting cross-bridge connections.",
-      tryPrompt: "Switch aggregation to GAT and set attnSharpness to 2.2 or higher.",
+      body: "Switch Aggregation from Mean to GAT, and raise GAT Sharpness to $2.2$ or higher. Watch how attention weights selectively amplify intra-community neighbors while downweighting the single cross-bridge edge between the blue and orange blocks.",
+      tryPrompt: "Switch Aggregation to GAT and set GAT Sharpness to 2.2 or higher.",
       presetPatch: { view: "smooth", aggregation: "mean", depthL: 12, residualAlpha: 0.0, attnSharpness: 1.5 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Attention Weights",
           title: "Dynamic Neighborhood Filtering",
-          body: "Graph attention calculates feature similarity coefficients, allowing nodes to ignore irrelevant neighbors and mitigate oversmoothing.",
-          callout: "Notice how GAT sharpness focuses message passing on cluster members."
+          body: "Uniform GCN and Mean aggregators treat every incoming edge with fixed topology weights, forcing cross-bridge mixing. Graph Attention computes feature-similarity scores on each edge so nodes can gate out dissimilar bridge neighbors and slow cross-cluster diffusion.",
+          callout: "Notice how higher GAT Sharpness isolates the two communities across the bridge."
         }
       ],
       visibleControls: ["aggregation", "attnSharpness"],
       visibleLayers: ["smooth"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Attention mechanisms make message passing non-linear and feature-dependent, preventing uniform low-pass collapse.",
+      whyExplanation: "Data-dependent attention makes the effective graph Laplacian nonlinear and state-dependent, sharply downweighting edges across dissimilar clusters so intra-community structure survives deep stacking.",
       takeaway: "GAT attention sharpens neighborhood boundaries and preserves cluster distinctness.",
       goal: {
-        prompt: "Switch aggregation to GAT and set attnSharpness to 2.2 or higher.",
+        prompt: "Switch Aggregation to GAT and set GAT Sharpness to 2.2 or higher.",
         check: (sim: LabG2Sim) => sim.view === "smooth" && sim.aggregation === "gat" && sim.attnSharpness >= 2.2,
-        progressText: (sim: LabG2Sim) => `Agg: GAT, Sharpness = ${sim.attnSharpness.toFixed(1)} (target >= 2.2)`
+        progressText: (sim: LabG2Sim) => `Agg: ${sim.aggregation.toUpperCase()}, Sharpness = ${sim.attnSharpness.toFixed(1)} (target >= 2.2)`
       },
       formalization: {
         label: "Graph Attention Coefficient",
@@ -376,13 +410,13 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
           "It increases the graph diameter to infinity"
         ],
         correctIndex: 0,
-        explanation: "GAT weights neighbor contributions based on feature similarity, preventing indiscriminate uniform averaging."
+        explanation: "GAT weights neighbor contributions based on feature similarity, preventing indiscriminate uniform averaging across cluster bridges."
       }
     },
     {
       id: "step-3",
       title: "Observing Community Collapse Across Depth L",
-      body: "Start with a shallow GCN stack at depth $L = 2$. Now increase Layer Depth $L$ to $10$ or higher and watch the right-panel Dirichlet energy curve plunge toward zero as the two clusters merge into a single point.",
+      body: "Start with a shallow GCN stack at layer depth $L = 2$. Raise Layer Depth $L$ to $10$ or higher (using the slider or bottom depth handle) and watch the right-panel Dirichlet energy curve plunge toward zero as the blue and orange clusters converge.",
       tryPrompt: "Raise Layer Depth L to 10 or higher in Oversmoothing view.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 2, residualAlpha: 0.0, attnSharpness: 1.5 },
       bridgePages: [
@@ -390,14 +424,14 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
           id: "bridge-3",
           kicker: "Dirichlet Decay",
           title: "Exponential Energy Vanishing",
-          body: "Each successive layer contracts the span of node representations, causing Dirichlet energy to decay exponentially with depth $L$.",
-          callout: "Track the active depth marker along the Dirichlet energy decay curve."
+          body: "Every unregularized message-passing layer shrinks non-constant eigenvectors of the normalized graph Laplacian by their sub-unit eigenvalues. Over $L$ layers, the squared difference across edges decays geometrically, pulling distinct communities together.",
+          callout: "Track the red marker sliding down the Dirichlet energy curve as depth L grows."
         }
       ],
       visibleControls: ["depthL", "aggregation"],
       visibleLayers: ["smooth"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Repeated stochastic matrix multiplication contracts all vectors toward the stationary distribution of the random walk.",
+      whyExplanation: "Repeated multiplication by a row-stochastic smoothing matrix damps every non-stationary graph mode exponentially in depth $L$, driving pairwise node differences and Dirichlet energy toward zero.",
       takeaway: "Deep GCN stacks suffer inevitable spectral collapse unless regularized.",
       goal: {
         prompt: "Raise Layer Depth L to 10 or higher in Oversmoothing view.",
@@ -418,31 +452,31 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
           "It remains exactly equal to its initial value"
         ],
         correctIndex: 1,
-        explanation: "Graph Laplacian smoothing contracts all node embeddings toward the local mean, driving Dirichlet energy to zero."
+        explanation: "Graph Laplacian smoothing contracts all node embeddings toward the stationary equilibrium, driving Dirichlet energy monotonically toward zero."
       }
     },
     {
       id: "step-4",
       title: "The 1-WL Isomorphism Collision Test",
-      body: "Switch the view mode to 1-WL Test. The left panel renders a 6-cycle ($C_6$) and the right panel renders two disjoint 3-cycles ($2 \\times C_3$). Observe how both graphs produce identical 1-WL color histograms and Fiedler value badges, demonstrating the expressivity limit of standard message passing.",
-      tryPrompt: "Switch view mode to 1-WL Test to inspect structural isomorphism collisions.",
+      body: "Switch View Mode to 1-WL Test. The left panel draws a single 6-cycle ($C_6$) and the right panel draws two disjoint 3-cycles ($2 \\times C_3$). Notice that both graphs yield identical 1-WL color histograms even though their Fiedler connectivity values differ ($1.00$ vs $0.00$), exposing the expressivity ceiling of standard message passing.",
+      tryPrompt: "Switch View Mode to 1-WL Test to inspect structural isomorphism collisions.",
       presetPatch: { view: "smooth", aggregation: "sum", depthL: 6, residualAlpha: 0.2, attnSharpness: 1.5 },
       bridgePages: [
         {
           id: "bridge-4",
-          kicker: "Expressivity Limit",
-          title: "Beyond 1-WL via Subgraph Counts",
-          body: "While 1-WL fails to distinguish $C_6$ from $2 \\times C_3$, augmenting message passing with cycle counts or higher-order relational structures overcomes the limit.",
-          callout: "Compare the Fiedler eigenvalue and triangle counts between panels."
+          kicker: "Concept Bridge",
+          title: "From Spectral Oversmoothing to the 1-WL Limit",
+          body: "Oversmoothing is a continuous dynamical failure: as depth $L$ grows, edge averaging collapses distinct embeddings together. Yet even if you prevent collapse with skip connections or shallow depth, message-passing GNNs still hit a discrete combinatorial wall: the 1-Weisfeiler-Lehman (1-WL) graph isomorphism test. Because each layer only hashes a node's rooted tree of neighbor colors, two completely different regular graphs like $C_6$ and $2 \\times C_3$ look identical at every step.",
+          callout: "Even without oversmoothing, local neighborhood trees blind 1-WL GNNs to global cycles."
         }
       ],
       visibleControls: ["view"],
       visibleLayers: ["wl"],
-      focusHandles: ["sim-handle"],
-      whyExplanation: "Standard neighborhood aggregation is bounded by the Weisfeiler-Lehman subtree refinement hierarchy.",
+      focusHandles: [],
+      whyExplanation: "Standard message passing aggregates local neighbor multisets identically to 1-WL color refinement, so any two regular graphs whose nodes share identical degree-2 rooted subtree expansions produce identical embeddings.",
       takeaway: "Standard GNNs cannot distinguish non-isomorphic regular graphs with matching local neighborhoods.",
       goal: {
-        prompt: "Switch view mode to 1-WL Test.",
+        prompt: "Switch View Mode to 1-WL Test.",
         check: (sim: LabG2Sim) => sim.view === "wl",
         progressText: (sim: LabG2Sim) => `View: ${sim.view === "wl" ? "1-WL Test" : "Oversmoothing"}`
       },
@@ -454,7 +488,7 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       microCheck: {
         question: "Why does the 1-Weisfeiler-Lehman test fail to distinguish a 6-cycle from two disjoint 3-cycles?",
         options: [
-          "Because both graphs are 2-regular and every node has identical 2-hop neighborhood trees",
+          "Because both graphs are 2-regular and every node has identical rooted neighborhood trees",
           "Because 1-WL only operates on directed acyclic graphs",
           "Because the number of nodes differs between the two graphs",
           "Because Fiedler values are identical for all graphs"
@@ -478,7 +512,7 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         "Non-linear activation functions destroying feature norms"
       ],
       correctIndex: 1,
-      hint: "Think about how neighborhood averaging affects high-frequency graph signals.",
+      hint: "Think about how repeated neighborhood averaging affects high-frequency differences across edges.",
       explanation: "Message passing acts as graph Laplacian smoothing, which dampens high frequencies and collapses all node features into a uniform subspace."
     },
     {
@@ -493,8 +527,8 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         "It remains constant across all layers"
       ],
       correctIndex: 2,
-      hint: "As representations become identical across nodes, what happens to pairwise differences?",
-      explanation: "As node embeddings converge to a common value, pairwise differences vanish, driving Dirichlet energy to zero."
+      hint: "As representations become identical across nodes, consider what happens to pairwise differences.",
+      explanation: "As node embeddings converge toward a common value, pairwise differences across edges vanish, driving Dirichlet energy toward zero."
     },
     {
       id: "quiz-3",
@@ -508,8 +542,8 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         "By enforcing orthogonal weight initializations"
       ],
       correctIndex: 0,
-      hint: "Residuals add a direct path from input $X^{(l)}$ to $X^{(l+1)}$",
-      explanation: "Blending aggregated neighbor features with original features preserves local cluster separation and prevents energy collapse."
+      hint: "Residuals add a direct weighted path from input $X^{(l)}$ to $X^{(l+1)}$.",
+      explanation: "Blending aggregated neighbor features with original node features preserves local cluster separation and prevents energy collapse."
     },
     {
       id: "quiz-4",
@@ -523,7 +557,7 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         "The Courant-Fischer minimax theorem"
       ],
       correctIndex: 1,
-      hint: "Named after two Soviet mathematicians and a German mathematician.",
+      hint: "Think of the iterative color-refinement algorithm on neighborhood multisets.",
       explanation: "Standard neighborhood aggregation is at most as powerful as the 1-WL color refinement algorithm in distinguishing non-isomorphic graphs."
     },
     {
@@ -538,8 +572,8 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         "Random dropout applied to adjacency matrix entries"
       ],
       correctIndex: 1,
-      hint: "GAT computes dynamic weights using a shared attention mechanism.",
-      explanation: "GAT evaluates feature-based attention weights for each neighbor, enabling selective filtering and suppressing oversmoothing."
+      hint: "GAT computes dynamic edge weights using feature similarity rather than fixed degrees.",
+      explanation: "GAT evaluates feature-based attention weights for each neighbor, enabling selective filtering and suppressing cross-bridge oversmoothing."
     }
   ],
 
@@ -574,22 +608,30 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
     syncSimWithParams(state.sim, state.params);
     if (state.sim.view === "wl") return [];
     const panels = computeResponsiveTwoPanels(safe, true, true);
+    const left = estimatePanelInnerRect(panels.left);
+    const { trackX, trackW, trackY } = getDepthTrackGeom(left);
+    const frac = (state.sim.depthL - 1) / 15;
     return [
       {
         id: "sim-handle",
-        x: panels.left.x + panels.left.w * 0.5,
-        y: panels.left.y + panels.left.h - 20,
-        radius: 10,
-        label: `depth: L=${state.sim.depthL}`
+        x: trackX + frac * trackW,
+        y: trackY,
+        radius: 9,
+        label: `Depth L=${state.sim.depthL}`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabG2Sim) => {
-    if (handleId === "sim-handle") {
-      sim.depthL = clamp(Math.round(sim.depthL + pointer.dx * 0.05), 1, 16);
-      sim.residualAlpha = clamp(sim.residualAlpha - pointer.dy * 0.005, 0, 0.85);
-    }
+    if (handleId !== "sim-handle" || sim.view !== "smooth") return;
+    const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+    const left = estimatePanelInnerRect(panels.left);
+    const { trackX, trackW } = getDepthTrackGeom(left);
+    const frac = clamp((pointer.x - trackX) / Math.max(1, trackW), 0, 1);
+    const nextDepthL = clamp(Math.round(1 + frac * 15), 1, 16);
+    sim.depthL = nextDepthL;
+    sim.lastParamsKey = buildParamsKey(sim);
+    pointer.setParam?.("depthL", nextDepthL);
   },
 
   getHud: (sim: LabG2Sim, params: LabParams): HudMetric[] => {
@@ -630,53 +672,139 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
     });
 
     if (sim.view === "smooth") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Barbell Embedding Space", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Dirichlet Energy Decay", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Barbell Embedding Space",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Dirichlet Energy Decay",
+        undefined,
+        PALETTE.purple
+      );
+      const isCompact = left.w < 260 || left.h < 175;
+      const { trackX, trackW, trackY } = getDepthTrackGeom(left);
 
-      // Left panel: 8-node barbell embedding scatter
-      const cx = left.x + left.w * 0.5;
-      const cy = left.y + left.h * 0.5;
-      const scale = Math.min(left.w, left.h) * 0.22;
-
+      // Left panel (clipped inside left inner rect)
       ctx.save();
-      // Draw edges
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const plotTop = left.y + 18;
+      const plotBot = trackY - 22;
+      const plotH = Math.max(36, plotBot - plotTop);
+      const cx = left.cx;
+      const cy = plotTop + plotH * 0.5;
+      const scaleX = (left.w - 32) / 3.8;
+      const scaleY = (plotH - 16) / 1.7;
+      const scale = Math.max(12, Math.min(scaleX, scaleY));
+
       const emb = res.embeddings;
       const initEmb = res.initialFeatures;
 
-      for (const [u, v] of res.edges) {
-        const p1 = emb[u];
-        const p2 = emb[v];
+      // Subtle ghost rings for initial cluster positions
+      for (let i = 0; i < 8; i++) {
+        const ix = cx + initEmb[i][0] * scale;
+        const iy = cy + initEmb[i][1] * scale;
+        ctx.strokeStyle = i < 4 ? "rgba(42, 120, 214, 0.22)" : "rgba(235, 104, 52, 0.22)";
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(cx + p1[0] * scale, cy + p1[1] * scale);
-        ctx.lineTo(cx + p2[0] * scale, cy + p2[1] * scale);
+        ctx.arc(ix, iy, isCompact ? 4 : 5, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Draw nodes with collision-aware labels
+      // Compute raw screen positions and separate overlapping collapsed nodes so all 8 stay countable
+      const nodeR = isCompact ? 5.2 : 6.6;
+      const minSep = nodeR * 2 + 2.5;
+      const dispX = emb.map((p) => cx + p[0] * scale);
+      const dispY = emb.map((p) => cy + p[1] * scale);
+      const anchorX = [...dispX];
+      const anchorY = [...dispY];
+
+      for (let iter = 0; iter < 8; iter++) {
+        for (let i = 0; i < 8; i++) {
+          for (let j = i + 1; j < 8; j++) {
+            const dx = dispX[j] - dispX[i];
+            const dy = dispY[j] - dispY[i];
+            const dist = Math.hypot(dx, dy);
+            if (dist < minSep) {
+              // Deterministic separation direction when collapsed to identical coordinates
+              const fallbackAngle = ((i * 3 + j) * Math.PI) / 4;
+              const ux = dist > 0.25 ? dx / dist : Math.cos(fallbackAngle);
+              const uy = dist > 0.25 ? dy / dist : Math.sin(fallbackAngle);
+              const push = (minSep - dist) * 0.5;
+              dispX[i] -= ux * push;
+              dispY[i] -= uy * push;
+              dispX[j] += ux * push;
+              dispY[j] += uy * push;
+            }
+          }
+        }
+        // Keep separated nodes tightly anchored near their true collapsed centroid
+        for (let i = 0; i < 8; i++) {
+          const ox = dispX[i] - anchorX[i];
+          const oy = dispY[i] - anchorY[i];
+          const od = Math.hypot(ox, oy);
+          const maxDrift = minSep * 1.15;
+          if (od > maxDrift) {
+            dispX[i] = anchorX[i] + (ox / od) * maxDrift;
+            dispY[i] = anchorY[i] + (oy / od) * maxDrift;
+          }
+          dispX[i] = clamp(dispX[i], left.x + nodeR + 4, left.x + left.w - nodeR - 4);
+          dispY[i] = clamp(dispY[i], plotTop + nodeR + 2, plotBot - nodeR - 2);
+        }
+      }
+
+      // Draw edges between separated display positions
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1.4;
+      const seenEdge = new Set<string>();
+      for (const [u, v] of res.edges) {
+        const key = u < v ? `${u}-${v}` : `${v}-${u}`;
+        if (seenEdge.has(key)) continue;
+        seenEdge.add(key);
+        ctx.beginPath();
+        ctx.moveTo(dispX[u], dispY[u]);
+        ctx.lineTo(dispX[v], dispY[v]);
+        ctx.stroke();
+      }
+
+      // Draw nodes with crisp white rings and collision-free labels
       const placedLabels: { x: number; y: number }[] = [];
       for (let i = 0; i < 8; i++) {
-        const p = emb[i];
-        const px = cx + p[0] * scale;
-        const py = cy + p[1] * scale;
+        const px = dispX[i];
+        const py = dispY[i];
         const isComm0 = i < 4;
 
         ctx.fillStyle = isComm0 ? PALETTE.blue : PALETTE.orange;
         ctx.beginPath();
-        ctx.arc(px, py, 7, 0, Math.PI * 2);
+        ctx.arc(px, py, nodeR, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
 
         const lx = px;
-        const ly = py - 10;
-        if (!placedLabels.some((pl) => Math.abs(pl.x - lx) < 16 && Math.abs(pl.y - ly) < 11)) {
+        const ly = py - nodeR - 3;
+        if (
+          ly > plotTop + 6 &&
+          !placedLabels.some((pl) => Math.abs(pl.x - lx) < 16 && Math.abs(pl.y - ly) < 11)
+        ) {
           ctx.fillStyle = PALETTE.ink;
           ctx.font = "9px sans-serif";
           ctx.textAlign = "center";
+          ctx.textBaseline = "alphabetic";
           ctx.fillText(`v${i}`, lx, ly);
           placedLabels.push({ x: lx, y: ly });
         }
@@ -685,20 +813,35 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`L=${sim.depthL} | alpha=${sim.residualAlpha.toFixed(2)}`, left.x + 12, left.y + 22);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`L=${sim.depthL} | α=${sim.residualAlpha.toFixed(2)}`, left.x + 8, left.y + 13);
 
-      // Right panel: Dirichlet energy curve for l = 0..16
-      const rx = right.x + 24;
-      const ry = right.y + 30;
-      const rw = Math.max(100, right.w - 48);
-      const rh = Math.max(80, right.h - 60);
+      // Depth track docked cleanly below plot area
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(trackX, trackY);
+      ctx.lineTo(trackX + trackW, trackY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Right panel: Dirichlet energy curve for l = 0..16 (clipped inside right)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + (isCompact ? 18 : 24);
+      const ry = right.y + (isCompact ? 20 : 26);
+      const rw = Math.max(80, right.w - (isCompact ? 32 : 44));
+      const rh = Math.max(46, right.h - (isCompact ? 38 : 50));
 
       const maxEnergy = Math.max(10.0, ...res.dirichletHistory);
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(rx, ry, rw, rh);
 
-      // Draw curve
       ctx.strokeStyle = PALETTE.purple;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -711,7 +854,6 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       }
       ctx.stroke();
 
-      // Active depth marker
       const activeL = clamp(sim.depthL, 0, 16);
       const activeE = res.dirichletHistory[activeL] ?? 0;
       const markerX = rx + (activeL / 16) * rw;
@@ -719,44 +861,83 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
 
       ctx.fillStyle = PALETTE.red;
       ctx.beginPath();
-      ctx.arc(markerX, markerY, 5, 0, Math.PI * 2);
+      ctx.arc(markerX, markerY, 4.8, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`Dirichlet E(X^${activeL}) = ${activeE.toFixed(2)}`, rx, ry - 10);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Dirichlet E(X^${activeL}) = ${activeE.toFixed(2)}`, rx, ry - 6);
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = "9px sans-serif";
-      ctx.fillText("Layer Depth l (0 -> 16)", rx + rw * 0.3, ry + rh + 18);
+      ctx.textAlign = "center";
+      ctx.fillText("Layer Depth l (0 to 16)", rx + rw * 0.5, ry + rh + 13);
       ctx.restore();
-    } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "C6 Ring Graph", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "2 x C3 Disjoint Triangles", undefined, PALETTE.orange);
-      const isCompact = left.w < 260 || left.h < 220;
 
-      // Draw C6 on left panel and 2xC3 on right panel
-      function drawRingGraph(
+      const handles = labG2GnnOversmoothingWl.getHandles
+        ? labG2GnnOversmoothingWl.getHandles(safe, state)
+        : [];
+      for (const h of handles) {
+        drawDragHandle(ctx, h, {
+          hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+          bounds: left
+        });
+      }
+    } else {
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "C6 Ring Graph",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "2 x C3 Disjoint Triangles",
+        undefined,
+        PALETTE.orange
+      );
+      const isCompact = left.w < 260 || left.h < 180;
+
+      const drawRingGraph = (
         panel: SafeRect,
         edges: [number, number][],
         colors: number[],
         fiedler: number,
         titleBadge: string,
         isTwoTriangles: boolean
-      ) {
+      ) => {
         ctx.save();
-        const cx = panel.x + panel.w * 0.5;
-        const graphAreaH = Math.max(40, panel.h - 48);
-        const cy = panel.y + 8 + graphAreaH * 0.5;
-        const r = Math.max(18, Math.min(panel.w * 0.32, graphAreaH * 0.38));
-        const nodeR = isTwoTriangles ? Math.min(9, r * 0.32) : Math.min(10, r * 0.28);
+        ctx.beginPath();
+        ctx.rect(panel.x, panel.y, panel.w, panel.h);
+        ctx.clip();
+
+        const sideBadge = panel.h < 105 && panel.w >= 210;
+        const cx = sideBadge ? panel.x + panel.w * 0.27 : panel.x + panel.w * 0.5;
+        const badgeReserve = sideBadge ? 4 : isCompact ? 28 : 34;
+        const graphAreaH = Math.max(30, panel.h - badgeReserve);
+        const cy = sideBadge ? panel.cy : panel.y + 4 + graphAreaH * 0.5;
+        const maxRByH = Math.max(10, (graphAreaH - 18) * 0.44);
+        const maxRByW = sideBadge ? panel.w * 0.19 : panel.w * 0.3;
+        const r = Math.min(maxRByW, maxRByH);
+        const nodeR = isTwoTriangles
+          ? Math.max(5.5, Math.min(9.5, r * 0.34))
+          : Math.max(6, Math.min(10.5, r * 0.3));
         const n = colors.length;
 
         const coords: [number, number][] = [];
         if (isTwoTriangles) {
-          const c1x = cx - r * 0.68;
-          const c2x = cx + r * 0.68;
+          const c1x = cx - r * 0.72;
+          const c2x = cx + r * 0.72;
           const rTri = r * 0.48;
           for (let i = 0; i < 3; i++) {
             const ang = (i * 2 * Math.PI) / 3 - Math.PI * 0.5;
@@ -773,7 +954,6 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
           }
         }
 
-        // Draw edges
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 2;
         const seen = new Set<string>();
@@ -787,7 +967,6 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
           ctx.stroke();
         }
 
-        // Draw nodes with color badges
         const paletteColors = [PALETTE.blue, PALETTE.purple, PALETTE.green, PALETTE.orange, PALETTE.red, PALETTE.amber];
         for (let i = 0; i < n; i++) {
           const [px, py] = coords[i];
@@ -798,37 +977,39 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
           ctx.arc(px, py, nodeR, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8;
           ctx.stroke();
 
           ctx.fillStyle = "#ffffff";
-          ctx.font = isCompact ? "bold 8px sans-serif" : "bold 10px sans-serif";
+          ctx.font = isCompact ? "bold 7.5px sans-serif" : "bold 9.5px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(`c${colors[i]}`, px, py + 3);
+          ctx.textBaseline = "middle";
+          ctx.fillText(`c${colors[i]}`, px, py + 0.5);
         }
 
-        // Badges at bottom of panel
+        ctx.textBaseline = "alphabetic";
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isCompact ? "bold 9px sans-serif" : "bold 11px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(titleBadge, cx, panel.y + panel.h - 22);
+        if (sideBadge) {
+          const bx = panel.x + panel.w * 0.72;
+          ctx.fillText(titleBadge, bx, panel.cy - 4);
+          ctx.fillStyle = PALETTE.sub;
+          ctx.font = "8.5px sans-serif";
+          ctx.fillText(`Fiedler λ₂ = ${fiedler.toFixed(2)}`, bx, panel.cy + 11);
+        } else {
+          ctx.fillText(titleBadge, cx, panel.y + panel.h - (isCompact ? 15 : 19));
 
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.fillText(`Fiedler lambda_2 = ${fiedler.toFixed(2)}`, cx, panel.y + panel.h - 8);
+          ctx.fillStyle = PALETTE.sub;
+          ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
+          ctx.fillText(`Fiedler λ₂ = ${fiedler.toFixed(2)}`, cx, panel.y + panel.h - 4);
+        }
 
         ctx.restore();
-      }
+      };
 
       drawRingGraph(left, res.edgesC6, res.wlColorsC6, res.fiedlerC6, "C6: 6-Cycle (1-WL Collision)", false);
       drawRingGraph(right, res.edges2C3, res.wlColors2C3, res.fiedler2C3, "2 x C3: Disjoint Triangles", true);
-    }
-
-    const handles = labG2GnnOversmoothingWl.getHandles
-      ? labG2GnnOversmoothingWl.getHandles(safe, state)
-      : [];
-    for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
     }
   },
 

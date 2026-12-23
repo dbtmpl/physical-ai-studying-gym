@@ -453,6 +453,24 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     coreInsight:
       "Sinkhorn-Knopp matrix scaling computes regularized optimal transport plans that converge to doubly stochastic permutation matrices on the Birkhoff polytope."
   },
+  {
+    slug: "discrete-graph-sampling-nri-interaction-discovery",
+    pillarId: "gen_diffusion",
+    trackIndex: 2,
+    trackTitle: "Discrete Generative & Combinatorial Sampling",
+    orderInPillar: 7,
+    motivatedBy: {
+      fromCode: "D.5",
+      bridge: "Inferring hidden discrete interaction graphs directly from continuous particle trajectories"
+    },
+    prerequisites: [
+      { code: "D.5", slug: "gumbel-softmax-subset-graph-sampling" },
+      { code: "G.2", slug: "message-passing-gnn-spectral-oversmoothing" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Neural Relational Inference combines Gumbel-Softmax edge sampling with sparsity KL regularization to uncover latent physical interaction graphs from observed trajectories alone."
+  },
 
   // =========================================================
   // Pillar F3: Geometric, Dynamical & Causal DL (Track 1: G.1..G.3)
@@ -594,6 +612,23 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 9,
     coreInsight:
       "Prototypical Networks partition embedding spaces into centroid Voronoi cells for few-shot inference, while MAML optimizes initial weights through bilevel inner-outer updates for fast gradient adaptation."
+  },
+  {
+    slug: "particle-filters-smc-multimodal-localization",
+    pillarId: "rl_sequential",
+    trackIndex: 1,
+    trackTitle: "State-Space Filtering, RL & Meta-Learning",
+    orderInPillar: 4,
+    motivatedBy: {
+      fromCode: "R.1",
+      bridge: "Tracking multimodal hypotheses across symmetric landmarks where unimodal Kalman filters fail"
+    },
+    prerequisites: [
+      { code: "R.1", slug: "hmm-forward-backward-kalman-rts" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Sequential Monte Carlo maintains competing state hypotheses via weighted particles, curing weight degeneracy with systematic resampling and motion roughening until symmetry breaks."
   },
 
 

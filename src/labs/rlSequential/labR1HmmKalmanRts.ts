@@ -7,9 +7,7 @@ import {
   drawPanelFrame,
   isHandleFocused
 } from "../../components/canvasPrimitives";
-import {
-  computeHmmAndKalmanRts
-} from "../../sim/dynamicalCausalSeqCore";
+import { computeHmmAndKalmanRts } from "../../sim/dynamicalCausalSeqCore";
 import type {
   DragHandle,
   HudMetric,
@@ -42,7 +40,7 @@ function toSimParams(params: LabParams): LabR1Sim {
   const obsNoise = clamp(Number(params.obsNoise ?? 0.8), 0.2, 1.8);
   const processNoise = clamp(Number(params.processNoise ?? 0.15), 0.02, 0.6);
   const hmmSwitchProb = clamp(Number(params.hmmSwitchProb ?? 0.18), 0.04, 0.5);
-  const lastParamsKey = `${view}|${obsNoise.toFixed(2)}|${processNoise.toFixed(2)}|${hmmSwitchProb.toFixed(2)}`;
+  const lastParamsKey = `${view}|${obsNoise.toFixed(3)}|${processNoise.toFixed(3)}|${hmmSwitchProb.toFixed(3)}`;
   return { view, obsNoise, processNoise, hmmSwitchProb, lastParamsKey };
 }
 
@@ -103,7 +101,7 @@ const LabR1Inspector: React.FC<LabInspectorProps<LabR1Sim>> = ({ params, setPara
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Observation Noise: ${p.obsNoise.toFixed(2)}`),
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Sensor Noise: ${p.obsNoise.toFixed(2)}`),
       React.createElement("input", {
         type: "range",
         min: 0.2,
@@ -219,8 +217,8 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     {
       id: "intro-1",
       kicker: "Sequential Chains",
-      title: "Temporal Latent-State Chains",
-      body: "Sequential modeling generalizes static graphical models explored in [Lab M.5](#lab=graphical-models-dsep-belief-prop) by introducing time dynamics. Latent states $z_t$ evolve through Markov transitions while emitting noisy observations $x_t$.",
+      title: "Tracking a Noisy Beacon Across Time",
+      body: "Suppose a warehouse robot moves between three zones while reading a noisy radio beacon that randomly flips zones. On the canvas right now, the left panel displays a $10 \\times 3$ smoothed posterior heatmap (blue, orange, green) overlaid with an orange Viterbi path, while the right panel charts the marginal state-belief distribution across time steps alongside sequence log-evidence. Extending static graphs from [Lab M.5](#lab=graphical-models-dsep-belief-prop), Markov transitions chain latent states $z_t$ forward in time.",
       callout: "Time evolution couples successive latent states into a directed Markov chain.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.06, obsNoise: 0.8, processNoise: 0.15 }
     },
@@ -262,13 +260,13 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     {
       id: "step-1",
       title: "Discrete HMM Transition Rate",
-      body: "In the left panel, the $10 \\times 3$ heatmap displays smoothed posterior probabilities $\\gamma_t(s)$ across three discrete states over time, overlaid with the orange Viterbi maximum-likelihood path. Raise the HMM switch probability to 0.25 or higher to observe faster regime switches and sequence log-evidence changes.",
+      body: "In the left panel, the $10 \\times 3$ heatmap shows smoothed posterior probabilities $\\gamma_t(s)$ across three discrete states over time, overlaid with the orange Viterbi path. The right panel stacks the posterior belief across all 10 steps alongside sequence log-evidence. Raise the HMM switch probability to 0.25 or higher to observe faster regime switches.",
       tryPrompt: "Raise HMM Switch Prob to 0.25 or higher in Discrete HMM view.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.06, obsNoise: 0.8, processNoise: 0.15 },
       visibleControls: ["hmmSwitchProb", "obsNoise"],
       visibleLayers: ["hmm"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Higher transition probabilities permit more frequent latent state jumps, shifting the Viterbi path and posterior marginal heatmap.",
+      whyExplanation: "Raising the transition switch probability reduces the penalty for jumping between latent zones across consecutive steps, allowing both the marginal posterior mass and the globally optimal Viterbi path to track rapid observation shifts and altering total log-evidence.",
       takeaway: "HMM transition parameters govern the expected duration and frequency of latent regime changes.",
       goal: {
         prompt: "Raise HMM Switch Prob to 0.25 or higher.",
@@ -283,8 +281,8 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       microCheck: {
         question: "What does the backward pass message $\\beta_t(i)$ represent in a hidden Markov model?",
         options: [
-          "The prior probability of starting in state $i$",
-          "The probability of future observations given latent state $s_t = i$",
+          "The prior probability of starting in state i",
+          "The probability of future observations given latent state i at time t",
           "The sensor noise variance matrix",
           "The optimal Viterbi path score"
         ],
@@ -303,19 +301,19 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           id: "bridge-2",
           kicker: "Continuous Dynamics",
           title: "From Discrete Trellises to Linear-Gaussian State Space",
-          body: "While HMMs handle discrete categorical states, continuous robotics problems employ linear-Gaussian state-space models governed by transition matrices and covariance noise.",
+          body: "While discrete hidden Markov models track categorical regimes over finite state alphabets, continuous robotics estimation requires linear-Gaussian state-space models. Here, transition matrices propagate position and velocity while covariance matrices capture spreading uncertainty between noisy measurements.",
           callout: "Switch view mode to explore continuous filtering."
         }
       ],
       visibleControls: ["view", "obsNoise", "processNoise"],
       visibleLayers: ["kalman"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Switching view modes activates the linear-Gaussian simulation pipeline, plotting true position, noisy observations, filter estimates, and RTS smoothing.",
+      whyExplanation: "Switching to the continuous Kalman and RTS view activates the 24-step kinematic estimator, plotting the true trajectory, scattered sensor dots, causal forward filter tracking, and backward smoothed estimates with their 95% uncertainty envelope.",
       takeaway: "Linear-Gaussian state estimation models continuous kinematics with recursive Gaussian updates.",
       goal: {
         prompt: "Switch view mode to Kalman & RTS.",
         check: (sim: LabR1Sim) => sim.view === "kalman",
-        progressText: (sim: LabR1Sim) => `Current view: ${sim.view}`
+        progressText: (sim: LabR1Sim) => `Current view: ${sim.view === "kalman" ? "Kalman & RTS" : "Discrete HMM"}`
       },
       formalization: {
         label: "Kalman State Prediction",
@@ -323,7 +321,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
         citations: ["kalman1960filter"]
       },
       microCheck: {
-        question: "What role does the process noise covariance matrix Q play in the Kalman filter prediction step?",
+        question: "What role does the process noise covariance matrix $Q$ play in the Kalman filter prediction step?",
         options: [
           "It measures the sensor measurement error variance",
           "It accounts for unmodeled dynamics and disturbances injected into the latent state transition",
@@ -331,13 +329,13 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           "It computes the Viterbi backtracking path"
         ],
         correctIndex: 1,
-        explanation: "Process noise Q adds uncertainty during state prediction to account for stochastic disturbances and unmodeled acceleration dynamics."
+        explanation: "Process noise $Q$ adds uncertainty during state prediction to account for stochastic disturbances and unmodeled acceleration dynamics."
       }
     },
     {
       id: "step-3",
       title: "Sensor Noise Reduction",
-      body: "In the Kalman view, noisy observations are plotted as orange dots around the true green trajectory. Lower the sensor observation noise slider to 0.6 or below so the filter tracking MSE drops below 0.25.",
+      body: "In the Kalman view, noisy observations are plotted as orange dots around the true green trajectory. Lower the sensor noise slider to 0.6 or below so the filter tracking MSE drops below 0.25.",
       tryPrompt: "Lower Sensor Noise to 0.6 or below in Kalman view.",
       presetPatch: { view: "kalman", obsNoise: 1.5, processNoise: 0.15, hmmSwitchProb: 0.18 },
       bridgePages: [
@@ -345,14 +343,14 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           id: "bridge-3",
           kicker: "Sensor Precision",
           title: "Balancing Observation Trust and Prior Dynamics",
-          body: "The optimal Kalman gain adjusts dynamically based on the ratio between sensor noise R and prediction covariance P. Lower sensor noise increases observation trust.",
+          body: "The optimal Kalman gain dynamically blends the prior prediction with each incoming observation according to the ratio between sensor noise variance $R$ and predicted state covariance $P$. When sensor precision improves, measurements carry greater statistical weight in every recursive update.",
           callout: "Watch filter tracking error shrink as sensor noise decreases."
         }
       ],
       visibleControls: ["obsNoise", "processNoise"],
       visibleLayers: ["kalman"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Smaller observation noise gives measurements higher statistical weight in the Kalman gain, pulling filter estimates closer to sensor readings.",
+      whyExplanation: "Lowering sensor noise shrinks the observation variance $R$ inside the Kalman gain denominator, causing the filter to trust incoming measurements more strongly and pull both filtered and smoothed estimates tightly toward the true trajectory.",
       takeaway: "High sensor precision enables tighter state tracking when observation noise is small.",
       goal: {
         prompt: "Lower Sensor Noise to 0.6 or below in Kalman view.",
@@ -362,7 +360,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
         },
         progressText: (sim: LabR1Sim) => {
           const res = computeHmmAndKalmanRts({ obsNoise: sim.obsNoise, processNoise: sim.processNoise, hmmSwitchProb: sim.hmmSwitchProb });
-          return `obsNoise = ${sim.obsNoise.toFixed(2)}, filterMse = ${res.kalman.filterMse.toFixed(3)} (target <= 0.25)`;
+          return `Sensor noise = ${sim.obsNoise.toFixed(2)}, Filter MSE = ${res.kalman.filterMse.toFixed(3)} (target < 0.25)`;
         }
       },
       formalization: {
@@ -371,7 +369,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
         citations: ["kalman1960filter"]
       },
       microCheck: {
-        question: "As sensor noise variance R approaches zero, what happens to the Kalman gain K_t?",
+        question: "As sensor noise variance $R$ approaches zero, what happens to the Kalman gain $K_t$?",
         options: [
           "It goes to zero, causing the filter to ignore measurements entirely",
           "It approaches a weight that trusts the observation completely",
@@ -379,7 +377,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           "It diverges to infinity without affecting state updates"
         ],
         correctIndex: 1,
-        explanation: "When sensor noise R is negligible, innovation covariance S is dominated by R, making the Kalman gain weight measurements fully."
+        explanation: "When sensor noise $R$ is negligible, innovation covariance $S$ is dominated by $R$, making the Kalman gain weight measurements fully."
       }
     },
     {
@@ -393,19 +391,19 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           id: "bridge-4",
           kicker: "Acausal Smoothing",
           title: "Incorporating Future Lookahead",
-          body: "While forward filtering only sees past data up to time t, RTS smoothing leverages the complete trajectory data to reduce estimation variance across all intermediate steps.",
+          body: "Because a causal forward filter only conditions on observations received up to time $t$, its estimate lags behind sudden turns. The Rauch-Tung-Striebel smoother runs a backward pass from the final step to condition every state on the entire trajectory.",
           callout: "Observe how smoothing uncertainty is narrower than forward filtering."
         }
       ],
       visibleControls: ["processNoise", "obsNoise"],
       visibleLayers: ["kalman"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Lower process noise increases model confidence over temporal steps, allowing the backward RTS smoother to refine state estimates with minimal uncertainty.",
+      whyExplanation: "Reducing process noise increases confidence in the constant-velocity transition dynamics between measurements, enabling the backward RTS pass to propagate future observations backward and tighten the purple 95% uncertainty band.",
       takeaway: "RTS smoothing achieves lower mean squared error than forward filtering by utilizing acausal future information.",
       goal: {
         prompt: "Lower Process Noise to 0.16 or lower in Kalman view.",
         check: (sim: LabR1Sim) => sim.view === "kalman" && sim.processNoise <= 0.16,
-        progressText: (sim: LabR1Sim) => `processNoise = ${sim.processNoise.toFixed(2)} (target <= 0.16)`
+        progressText: (sim: LabR1Sim) => `Process noise = ${sim.processNoise.toFixed(2)} (target <= 0.16)`
       },
       formalization: {
         label: "RTS Smoother Gain",
@@ -439,7 +437,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
         "To compute the exact Viterbi path directly"
       ],
       correctIndex: 1,
-      hint: "Multiplying dozens of probabilities in [0,1] quickly underflows floating point representation.",
+      hint: "Multiplying dozens of probabilities in $[0, 1]$ quickly underflows floating point representation.",
       explanation: "Scaling forward messages by inverse sum probabilities prevents numerical underflow while allowing exact log-evidence computation."
     },
     {
@@ -461,7 +459,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       id: "quiz-3",
       title: "Kalman Gain Balance",
       kicker: "Estimation",
-      question: "In a linear-Gaussian Kalman filter, how does the Kalman gain respond when sensor noise variance R is very large relative to prediction variance?",
+      question: "In a linear-Gaussian Kalman filter, how does the Kalman gain respond when sensor noise variance $R$ is very large relative to prediction variance?",
       options: [
         "It increases so the filter trusts the noisy sensor measurement completely",
         "It sets all state variables to zero",
@@ -478,14 +476,14 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       kicker: "Smoothing",
       question: "In what temporal direction does the Rauch-Tung-Striebel smoothing pass operate?",
       options: [
-        "Forward from $t = 0$ to $T$",
-        "Only at the final time step $T$",
+        "Forward from t = 0 to T",
+        "Only at the final time step T",
         "Randomly across time steps",
-        "Backward from $t = T-1$ down to $0$"
+        "Backward from t = T - 1 down to 0"
       ],
       correctIndex: 3,
       hint: "Smoothing incorporates future data by working backwards from the end.",
-      explanation: "RTS smoothing runs a backward recursion starting from the final filtered estimate at time T down to 0."
+      explanation: "RTS smoothing runs a backward recursion starting from the final filtered estimate at time $T$ down to $0$."
     },
     {
       id: "quiz-5",
@@ -499,7 +497,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
         "They assume all variables are independent and identically distributed"
       ],
       correctIndex: 1,
-      hint: "Think about temporal transition links z_{t-1} -> z_t.",
+      hint: "Think about temporal transition links $z_{t-1} \\to z_t$.",
       explanation: "Sequential models extend static graphical models by chaining latent states forward in time via Markov transition kernels."
     }
   ],
@@ -537,8 +535,8 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     return [
       {
         id: "sim-handle",
-        x: panels.left.x + panels.left.w - 48,
-        y: panels.left.y + panels.left.h - 14,
+        x: clamp(panels.left.x + panels.left.w - 38, panels.left.x + 24, panels.left.x + panels.left.w - 18),
+        y: clamp(panels.left.y + panels.left.h - 14, panels.left.y + 32, panels.left.y + panels.left.h - 12),
         radius: 10,
         label: "drag noise"
       }
@@ -547,8 +545,19 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabR1Sim) => {
     if (handleId === "sim-handle") {
-      sim.obsNoise = clamp(sim.obsNoise + pointer.dx * 0.005, 0.2, 1.8);
-      sim.hmmSwitchProb = clamp(sim.hmmSwitchProb - pointer.dy * 0.002, 0.04, 0.5);
+      const nextObs = Number(clamp(sim.obsNoise + pointer.dx * 0.005, 0.2, 1.8).toFixed(3));
+      sim.obsNoise = nextObs;
+      pointer.setParam?.("obsNoise", Number(nextObs.toFixed(2)));
+      if (sim.view === "hmm") {
+        const nextSwitch = Number(clamp(sim.hmmSwitchProb - pointer.dy * 0.002, 0.04, 0.5).toFixed(3));
+        sim.hmmSwitchProb = nextSwitch;
+        pointer.setParam?.("hmmSwitchProb", Number(nextSwitch.toFixed(2)));
+      } else {
+        const nextProc = Number(clamp(sim.processNoise - pointer.dy * 0.002, 0.02, 0.6).toFixed(3));
+        sim.processNoise = nextProc;
+        pointer.setParam?.("processNoise", Number(nextProc.toFixed(2)));
+      }
+      sim.lastParamsKey = `${sim.view}|${sim.obsNoise.toFixed(3)}|${sim.processNoise.toFixed(3)}|${sim.hmmSwitchProb.toFixed(3)}`;
     }
   },
 
@@ -587,44 +596,54 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     });
 
     if (sim.view === "hmm") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "HMM Smoothed Posterior gamma[t][s]", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Viterbi Path & Log Evidence", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "HMM Posterior Heatmap & Viterbi", undefined, PALETTE.blue);
+      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Posterior State-Belief & Evidence", undefined, PALETTE.purple);
+      const isCompact = left.w < 260 || left.h < 180;
+      const isRightCompact = right.w < 260 || right.h < 160;
 
       // Left panel: 10 x 3 smoothed posterior heatmap + Viterbi path
       ctx.save();
       const T_hmm = res.hmm.gamma.length;
       const numStates = 3;
-      const topPad = 24;
-      const botPad = 32;
-      const leftPad = 36;
-      const rightPad = 16;
-      const cellW = Math.max(12, (left.w - leftPad - rightPad) / T_hmm);
-      const cellH = Math.max(16, (left.h - topPad - botPad) / numStates);
+      const topPad = isCompact ? 6 : 12;
+      const botPad = isCompact ? 20 : 26;
+      const leftPad = isCompact ? 38 : 46;
+      const rightPad = 10;
+      const availW = Math.max(40, left.w - leftPad - rightPad);
+      const availH = Math.max(30, left.h - topPad - botPad);
+      const cellW = availW / T_hmm;
+      const cellH = availH / numStates;
+      const gridX = left.x + leftPad;
+      const gridY = left.y + topPad;
 
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const stateColors = ["42, 120, 214", "235, 104, 52", "27, 175, 122"];
       for (let t = 0; t < T_hmm; t++) {
         for (let s = 0; s < numStates; s++) {
-          const x = left.x + leftPad + t * cellW;
-          const y = left.y + topPad + s * cellH;
+          const x = gridX + t * cellW;
+          const y = gridY + s * cellH;
           const val = res.hmm.gamma[t][s];
 
-          ctx.fillStyle = s === 0 ? `rgba(59, 130, 246, ${Math.max(0.1, val)})` : s === 1 ? `rgba(249, 115, 22, ${Math.max(0.1, val)})` : `rgba(16, 185, 129, ${Math.max(0.1, val)})`;
-          ctx.fillRect(x, y, cellW - 1, cellH - 1);
+          ctx.fillStyle = `rgba(${stateColors[s]}, ${Math.max(0.1, val).toFixed(3)})`;
+          ctx.fillRect(x, y, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
 
           ctx.strokeStyle = PALETTE.line;
           ctx.lineWidth = 0.5;
-          ctx.strokeRect(x, y, cellW - 1, cellH - 1);
+          ctx.strokeRect(x, y, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
         }
       }
 
       // Draw Viterbi path overlay
       ctx.strokeStyle = PALETTE.orange;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = isCompact ? 2.0 : 2.5;
       ctx.beginPath();
       for (let t = 0; t < T_hmm; t++) {
         const s = res.hmm.viterbiPath[t];
-        const x = left.x + leftPad + t * cellW + cellW * 0.5;
-        const y = left.y + topPad + s * cellH + cellH * 0.5;
+        const x = gridX + t * cellW + cellW * 0.5;
+        const y = gridY + s * cellH + cellH * 0.5;
         if (t === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -634,46 +653,118 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Time steps t ->", left.x + leftPad, left.y + left.h - 12);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("Time steps t (0..9)", gridX, left.y + left.h - 6);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
       for (let s = 0; s < numStates; s++) {
-        ctx.textAlign = "right";
-        ctx.fillText(`State ${s}`, left.x + leftPad - 6, left.y + topPad + s * cellH + cellH * 0.6);
+        ctx.fillText(isCompact ? `S${s}` : `State ${s}`, gridX - 6, gridY + s * cellH + cellH * 0.5);
+      }
+      ctx.restore();
+
+      // Right panel: Posterior state-belief stacked bar chart + Log-Evidence readout
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 10;
+      const rw = Math.max(40, right.w - 20);
+      const headerY = right.y + (isRightCompact ? 12 : 16);
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isRightCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(`Log Evid: ${res.hmm.logEvidence.toFixed(2)}`, rx, headerY);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillText(`Switch: ${sim.hmmSwitchProb.toFixed(2)}`, rx + rw, headerY);
+
+      const showLegend = right.h >= 120;
+      const chartTop = headerY + (isRightCompact ? 8 : 12);
+      const chartBotPad = showLegend ? 26 : 16;
+      const chartH = Math.max(24, right.y + right.h - chartTop - chartBotPad);
+      const chartLeft = rx + (isRightCompact ? 20 : 26);
+      const chartW = Math.max(30, rx + rw - chartLeft);
+
+      // Background and gridlines
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(chartLeft, chartTop, chartW, chartH);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(chartLeft, chartTop, chartW, chartH);
+
+      // Y axis labels (0 and 1)
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("1.0", chartLeft - 3, chartTop + 4);
+      ctx.fillText("0.0", chartLeft - 3, chartTop + chartH - 3);
+
+      // Stacked posterior bars for t = 0..9
+      const barColors = [PALETTE.blue, PALETTE.orange, PALETTE.green];
+      const slotW = chartW / T_hmm;
+      const barW = Math.max(4, slotW * 0.68);
+      for (let t = 0; t < T_hmm; t++) {
+        const bx = chartLeft + t * slotW + (slotW - barW) * 0.5;
+        let accY = chartTop + chartH;
+        for (let s = 0; s < numStates; s++) {
+          const p = res.hmm.gamma[t][s];
+          const segH = p * chartH;
+          accY -= segH;
+          ctx.fillStyle = barColors[s];
+          ctx.fillRect(bx, accY, barW, Math.max(0.5, segH));
+        }
+        // Step tick
+        if (!isRightCompact || t % 2 === 0) {
+          ctx.fillStyle = PALETTE.sub;
+          ctx.font = "8px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(String(t), bx + barW * 0.5, chartTop + chartH + 2);
+        }
       }
 
-      // Right panel: Log Evidence & Final Readouts
-      const rx = right.x + 14;
-      let ry = right.y + 24;
-      ctx.textAlign = "left";
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Sequence Log Evidence: ${res.hmm.logEvidence.toFixed(3)}`, rx, ry);
-      ry += 22;
-
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`Switch Prob: ${sim.hmmSwitchProb.toFixed(2)}`, rx, ry);
-      ry += 18;
-      ctx.fillText("Obs: [0,0,1,1,1,2,2,1,0,0]", rx, ry);
-      ry += 18;
-      ctx.fillText(`Viterbi: [${res.hmm.viterbiPath.join(",")}]`, rx, ry);
-      ry += 18;
-      ctx.fillText("Orange line = Viterbi max path", rx, ry);
-      ry += 18;
-      ctx.fillText("Heatmap = gamma[t][s] posterior", rx, ry);
+      if (showLegend) {
+        const legY = right.y + right.h - 6;
+        const labels = ["S0", "S1", "S2"];
+        let lx = chartLeft;
+        ctx.font = "9px sans-serif";
+        ctx.textBaseline = "alphabetic";
+        for (let s = 0; s < 3; s++) {
+          ctx.fillStyle = barColors[s];
+          ctx.fillRect(lx, legY - 7, 8, 8);
+          ctx.fillStyle = PALETTE.sub;
+          ctx.textAlign = "left";
+          ctx.fillText(labels[s], lx + 11, legY);
+          lx += 34;
+        }
+      }
       ctx.restore();
     } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Kalman Filter & RTS Smoother Trajectory", undefined, PALETTE.blue);
+      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Kalman Filter & RTS Trajectory", undefined, PALETTE.blue);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Tracking Performance MSE", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const isCompact = left.w < 260 || left.h < 180;
+      const isRightCompact = right.w < 260 || right.h < 160;
 
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
       const T_k = res.kalman.truePos.length;
-      const topPad = 24;
-      const botPad = 32;
-      const leftPad = 36;
-      const rightPad = 16;
-      const plotW = left.w - leftPad - rightPad;
-      const plotH = left.h - topPad - botPad;
+      const topPad = isCompact ? 8 : 12;
+      const botPad = isCompact ? 20 : 26;
+      const leftPad = isCompact ? 28 : 34;
+      const rightPad = 10;
+      const plotW = Math.max(40, left.w - leftPad - rightPad);
+      const plotH = Math.max(30, left.h - topPad - botPad);
+      const plotX = left.x + leftPad;
+      const plotY = left.y + topPad;
 
       let minP = Infinity;
       let maxP = -Infinity;
@@ -683,12 +774,18 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       }
       const rangeP = Math.max(1e-3, maxP - minP);
 
-      const getX = (t: number) => left.x + leftPad + (t / (T_k - 1)) * plotW;
-      const getY = (val: number) => left.y + topPad + plotH - ((val - minP) / rangeP) * plotH;
+      const getX = (t: number) => plotX + (t / (T_k - 1)) * plotW;
+      const getY = (val: number) => plotY + plotH - ((val - minP) / rangeP) * plotH;
 
-      // Draw uncertainty band for smoothVar vs filterVar
-      const yMinBand = left.y + topPad;
-      const yMaxBand = left.y + topPad + plotH;
+      // Clip trajectory plot inside plot box
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX - 2, plotY - 2, plotW + 4, plotH + 4);
+      ctx.clip();
+
+      // Draw uncertainty band for smoothVar
+      const yMinBand = plotY;
+      const yMaxBand = plotY + plotH;
       ctx.fillStyle = "rgba(124, 58, 237, 0.15)";
       ctx.beginPath();
       for (let t = 0; t < T_k; t++) {
@@ -705,7 +802,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       ctx.closePath();
       ctx.fill();
 
-      // Draw true position (green)
+      // True position (green)
       ctx.strokeStyle = PALETTE.green;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -717,17 +814,17 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       }
       ctx.stroke();
 
-      // Draw noisy observations (orange dots)
+      // Noisy observations (orange dots)
       ctx.fillStyle = PALETTE.orange;
       for (let t = 0; t < T_k; t++) {
         const x = getX(t);
         const y = getY(res.kalman.observations[t]);
         ctx.beginPath();
-        ctx.arc(x, y, 3.0, 0, Math.PI * 2);
+        ctx.arc(x, y, isCompact ? 2.4 : 3.0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Draw filterPos (blue)
+      // Filter position (blue)
       ctx.strokeStyle = PALETTE.blue;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -739,7 +836,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       }
       ctx.stroke();
 
-      // Draw smoothPos (purple)
+      // Smooth position (purple)
       ctx.strokeStyle = PALETTE.purple;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -750,59 +847,72 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
+      ctx.restore();
 
       // Axis labels
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Time steps t ->", left.x + leftPad, left.y + left.h - 10);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("Time steps t (0..23)", plotX, left.y + left.h - 6);
+      ctx.restore();
 
-      // Right panel: MSE comparison bars
-      const rx = right.x + 14;
-      const rw = Math.max(80, right.w - 28);
-      let ry = right.y + 24;
+      // Right panel: MSE comparison bars bounded strictly inside right rect
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
 
+      const rx = right.x + 12;
+      const rw = Math.max(60, right.w - 24);
+      const availH = Math.max(40, right.h - 10);
+      const titleH = isRightCompact ? 16 : 22;
+      const showFooter = availH >= 148;
+      const footerH = showFooter ? 30 : 0;
+      const slotH = clamp(Math.floor((availH - titleH - footerH) / 3), 18, 36);
+      const barH = clamp(Math.floor(slotH * 0.36), 5, 13);
+
+      let ry = right.y + (isRightCompact ? 13 : 16);
       ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText("Mean Squared Error (MSE)", rx, ry);
-      ry += 22;
+      ctx.font = isRightCompact ? "600 10px sans-serif" : "600 11px sans-serif";
+      ctx.fillText("Mean Squared Error", rx, ry);
+      ry += titleH - 6;
 
       const maxMse = Math.max(0.5, res.kalman.rawMse, res.kalman.filterMse, res.kalman.smoothMse);
-      const rawW = Math.max(4, Math.min(rw, (res.kalman.rawMse / maxMse) * rw));
-      const filtW = Math.max(4, Math.min(rw, (res.kalman.filterMse / maxMse) * rw));
-      const smW = Math.max(4, Math.min(rw, (res.kalman.smoothMse / maxMse) * rw));
+      const bars = [
+        { label: "Raw Obs MSE", val: res.kalman.rawMse, color: PALETTE.orange },
+        { label: "Filter MSE", val: res.kalman.filterMse, color: PALETTE.blue },
+        { label: "RTS Smooth MSE", val: res.kalman.smoothMse, color: PALETTE.purple }
+      ];
 
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(rx, ry, rawW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.fillText(`Raw Obs MSE: ${res.kalman.rawMse.toFixed(3)}`, rx, ry - 3);
-      ry += 32;
+      for (const b of bars) {
+        const labelY = ry + Math.min(10, Math.floor(slotH * 0.38));
+        const barY = labelY + 3;
+        const bw = Math.max(3, Math.min(rw, (b.val / maxMse) * rw));
 
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx, ry, filtW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Filter MSE: ${res.kalman.filterMse.toFixed(3)}`, rx, ry - 3);
-      ry += 32;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(b.label, rx, labelY);
+        ctx.textAlign = "right";
+        ctx.fillText(b.val.toFixed(3), rx + rw, labelY);
 
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.purple;
-      ctx.fillRect(rx, ry, smW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`RTS Smooth MSE: ${res.kalman.smoothMse.toFixed(3)}`, rx, ry - 3);
-      ry += 32;
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx, barY, rw, barH);
+        ctx.fillStyle = b.color;
+        ctx.fillRect(rx, barY, bw, barH);
 
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`Sensor Noise R: ${sim.obsNoise.toFixed(2)}`, rx, ry);
-      ry += 16;
-      ctx.fillText(`Process Noise Q: ${sim.processNoise.toFixed(2)}`, rx, ry);
+        ry += slotH;
+      }
+
+      if (showFooter) {
+        ctx.textAlign = "left";
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9.5px sans-serif";
+        ctx.fillText(`R = ${sim.obsNoise.toFixed(2)}  |  Q = ${sim.processNoise.toFixed(2)}`, rx, ry + 12);
+      }
       ctx.restore();
     }
 

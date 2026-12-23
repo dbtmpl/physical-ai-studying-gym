@@ -55,6 +55,18 @@ function syncSimWithParams(sim: LabD5Sim, params: LabParams): void {
   }
 }
 
+function getHandleTrack(panel: { x: number; y: number; w: number; h: number }): {
+  x0: number;
+  x1: number;
+  y: number;
+} {
+  const padX = Math.min(40, Math.max(24, panel.w * 0.12));
+  const x0 = panel.x + padX;
+  const x1 = Math.max(x0 + 24, panel.x + panel.w - padX);
+  const y = panel.y + panel.h - 16;
+  return { x0, x1, y };
+}
+
 const LabD5Inspector: React.FC<LabInspectorProps<LabD5Sim>> = ({ params, setParam }) => {
   const p = toSimParams(params);
   return React.createElement(
@@ -206,16 +218,16 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
     {
       id: "intro-1",
       kicker: "Discrete Bottleneck",
-      title: "Why Argmax Blocks Backpropagation",
-      body: "When neural networks make discrete choices such as token sampling, routing, or categorical actions, the core step is an argmax over logits $s_i$. Because argmax is piecewise constant, its gradient is zero almost everywhere and undefined at ties, blocking standard backpropagation.",
-      callout: "Hard discrete decisions break smooth chain-rule gradients.",
+      title: "Routing Gradients Through Discrete Choices",
+      body: "Suppose a differentiable robot controller must pick one of three discrete actuators or select a sparse subset of $k$ sensors. Standard argmax has zero slope almost everywhere, starving upstream weights of gradients. Right now, the left (top) panel plots 50 purple Gumbel-Softmax samples inside the 2-simplex triangle with an orange sample mean and a draggable blue temperature handle, while the right (bottom) panel compares amber REINFORCE vs blue pathwise variance and categorical probability bars (or relaxed top-$k$ subset bars when switched).",
+      callout: "Relaxing discrete decisions onto the simplex restores smooth gradient flow.",
       presetPatch: { view: "simplex", tau: 2.2, logit0: 1.0, kSelect: 3 }
     },
     {
       id: "intro-2",
       kicker: "Reparameterization",
       title: "The Gumbel-Max Trick",
-      body: "Adding independent Gumbel noise $g_i = -\\ln(-\\ln u_i)$ with $u_i \\sim \\text{Uniform}(0,1)$ to logits turns categorical sampling into a deterministic $\\arg\\max_i (s_i + g_i)$. This separates stochasticity from parameters, just like Gaussian reparameterization in VAEs.",
+      body: "Adding independent Gumbel noise $g_i = -\\ln(-\\ln u_i)$ with $u_i \\sim \\text{Uniform}(0,1)$ to logits turns categorical sampling into a deterministic $\\arg\\max_i (s_i + g_i)$. This separates stochasticity from parameters, just like Gaussian reparameterization in variational autoencoders.",
       callout: "Gumbel noise isolates randomness outside the logit node.",
       presetPatch: { view: "simplex", tau: 1.2, logit0: 1.2, kSelect: 3 }
     },
@@ -250,12 +262,12 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "step-1",
       title: "Cool Temperature to Vertex Concentration",
       body: "In the left panel, each purple dot is a Gumbel-Softmax sample drawn on the equilateral 2-simplex representing probabilities over three discrete categories. At high temperature $\\tau = 2.2$, samples gather in the interior. Cool $\\tau$ down to $0.45$ or lower to watch samples migrate into the three discrete corners.",
-      tryPrompt: "Lower Temperature tau to 0.45 or below so samples concentrate near simplex vertices.",
+      tryPrompt: "Lower temperature tau to 0.45 or below so samples concentrate near simplex vertices.",
       presetPatch: { view: "simplex", tau: 2.2, logit0: 1.0, kSelect: 3 },
       visibleControls: ["tau", "logit0"],
       visibleLayers: ["simplex"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "As temperature shrinks, the largest noisy logit dominates the exponential numerator, snapping the softmax vector toward a one-hot corner.",
+      whyExplanation: "Dividing the noisy logits by a smaller temperature $\\tau$ widens exponential gaps between the winning category and runners-up, pulling the purple simplex dots and orange mean ring tightly toward discrete corners.",
       takeaway: "Annealing $\\tau$ transitions training from smooth continuous optimization to sharp discrete decisions.",
       goal: {
         prompt: "Cool temperature tau to 0.45 or lower in Simplex view.",
@@ -268,11 +280,11 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What happens to Gumbel-Softmax samples as temperature $\\tau$ approaches zero?",
+        question: "What happens to Gumbel-Softmax samples as temperature tau approaches zero?",
         options: [
           "Samples spread uniformly across the interior of the triangle",
           "Samples concentrate at the discrete one-hot vertices of the simplex",
-          "Samples collapse to the exact center $(1/3, 1/3, 1/3)$",
+          "Samples collapse to the exact center (1/3, 1/3, 1/3)",
           "Gumbel noise disappears completely"
         ],
         correctIndex: 1,
@@ -283,21 +295,21 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "step-2",
       title: "Pathwise 1/tau Variance Blowup",
       body: "The right panel compares empirical gradient variance between the unbiased REINFORCE score-function estimator and the Gumbel-Softmax pathwise gradient with true $1/\\tau$ chain-rule scaling. Starting at sharp $\\tau = 0.35$, raise $\\tau$ to $0.90$ or above and watch Gumbel gradient variance drop dramatically.",
-      tryPrompt: "Raise Temperature tau to 0.90 or higher to lower pathwise gradient variance.",
+      tryPrompt: "Raise temperature tau to 0.90 or higher to lower pathwise gradient variance.",
       presetPatch: { view: "simplex", tau: 0.35, logit0: 1.2, kSelect: 3 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Jacobian Scaling",
           title: "Why Very Low Temperature Hurts Gradients",
-          body: "The exact logit derivative contains a $1/\\tau$ multiplier, so aggressively cold temperatures spike pathwise variance just like steep step functions.",
-          callout: "Compare the blue Gumbel bar against amber REINFORCE."
+          body: "Differentiating the relaxed sample $y(\\theta, g; \\tau)$ with respect to the logits multiplies the payoff residual by $y_i / \\tau$. Aggressively cold temperatures inflate this Jacobian multiplier and spike pathwise variance above REINFORCE, whereas warmer $\\tau$ stabilizes updates.",
+          callout: "Compare the blue Gumbel pathwise bar against the amber REINFORCE bar."
         }
       ],
       visibleControls: ["tau", "logit0"],
       visibleLayers: ["variance"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Because the softmax derivative scales inversely with temperature, warming $\\tau$ smooths the Jacobian and suppresses gradient variance at the cost of relaxation bias.",
+      whyExplanation: "Because the softmax Jacobian carries an explicit $1/\\tau$ factor, raising $\\tau$ from 0.35 to 0.90 shrinks the blue pathwise variance bar sharply below amber REINFORCE while introducing smooth relaxation bias.",
       takeaway: "Warm temperatures stabilize pathwise gradients while cold temperatures reduce bias.",
       goal: {
         prompt: "Raise temperature tau to 0.90 or higher in Simplex view.",
@@ -310,10 +322,10 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Why does lowering $\\tau$ too far destabilize Gumbel-Softmax training?",
+        question: "Why does lowering tau too far destabilize Gumbel-Softmax training?",
         options: [
           "It removes the bias term permanently",
-          "The $1/\\tau$ Jacobian factor inflates pathwise gradient variance sharply",
+          "The 1/tau Jacobian factor inflates pathwise gradient variance sharply",
           "It converts logits into negative probabilities",
           "It prevents the simplex coordinates from summing to 1"
         ],
@@ -324,22 +336,22 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
     {
       id: "step-3",
       title: "Relaxed Top-K Subset Matching",
-      body: "Switching to the Top-K Subset view shows eight candidate items scored in descending order. Each cyan bar plots its continuous inclusion probability $p_i \\in [0, 1]$, and orange outlines mark the true discrete top-$k$ set. Cool $\\tau$ to $0.35$ or below so the relaxed probabilities lock sharply onto the hard mask.",
-      tryPrompt: "Lower Temperature tau to 0.35 or below in Top-K view.",
+      body: "Switching to the Top-K Subset view shows eight candidate items scored in descending order. Each blue bar plots its continuous inclusion probability $p_i \\in [0, 1]$, and orange outlines mark the true discrete top-$k$ set. Cool $\\tau$ to $0.35$ or below so the relaxed probabilities lock sharply onto the hard mask.",
+      tryPrompt: "Lower temperature tau to 0.35 or below in Top-K view.",
       presetPatch: { view: "topk", tau: 1.2, logit0: 1.2, kSelect: 3 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Subsets",
           title: "Selecting k Items Differentiably",
-          body: "Iteratively applying temperature-scaled softmax without replacement yields continuous marginal inclusion scores for each item.",
-          callout: "Watch probability mass concentrate inside the orange outlines."
+          body: "Instead of picking a single category, many routing and attention tasks must choose $k$ distinct items without replacement. Iteratively applying temperature-scaled softmax while masking prior mass produces smooth marginal inclusion scores for every candidate.",
+          callout: "Watch blue probability bars concentrate inside the orange exact-mask outlines."
         }
       ],
       visibleControls: ["view", "tau", "kSelect"],
       visibleLayers: ["topk"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Lower temperatures sharpen each sequential softmax pass so the relaxed top-k weights align closely with exact combinatorial ranking.",
+      whyExplanation: "Cooling $\\tau$ sharpens each sequential softmax pass without replacement, driving the blue inclusion bars toward 1.0 inside the orange top-$k$ boxes and toward 0.0 for lower-ranked candidates.",
       takeaway: "Differentiable top-k layers approximate hard subset selection with smooth gradients.",
       goal: {
         prompt: "Lower temperature tau to 0.35 or below in Top-K view.",
@@ -374,14 +386,14 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
           id: "bridge-4",
           kicker: "Budget Conservation",
           title: "Scaling Relaxed Inclusion Mass",
-          body: "Normalizing the relaxed marginal inclusion vector preserves exact expected subset cardinality across any budget $k$.",
-          callout: "Notice Sum of Inclusion always tracks k exactly."
+          body: "Normalizing the relaxed marginal inclusion vector ensures that continuous weights never exceed valid probability bounds while preserving exact expected subset cardinality across any resource budget $k$.",
+          callout: "Notice Sum of Prob always tracks target budget k exactly."
         }
       ],
       visibleControls: ["kSelect", "tau"],
       visibleLayers: ["topk"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Enforcing $\\sum_i p_i = k$ keeps relaxed layers consistent with downstream routing and resource-budget constraints.",
+      whyExplanation: "Normalizing marginal inclusion probabilities so $\\sum_i p_i = k$ expands the orange exact-mask frames and redistributes continuous mass across the top $k$ bars while respecting hard unit upper bounds.",
       takeaway: "Top-k relaxations maintain exact expected cardinality across every temperature.",
       goal: {
         prompt: "Raise Subset Size k to 4 or higher in Top-K view.",
@@ -390,7 +402,7 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       },
       formalization: {
         label: "Expected Cardinality",
-        formula: "\\sum_{i=1}^N \\bar{p}_i = k_{\\text{select}}",
+        formula: "\\sum_{i=1}^N \\bar{p}_i = k",
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
@@ -427,12 +439,12 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "quiz-2",
       title: "Gumbel Sampling Formula",
       kicker: "Reparameterization",
-      question: "Which transformation generates standard Gumbel(0, 1) noise from $u \\sim \\text{Uniform}(0, 1)$?",
+      question: "Which transformation generates standard Gumbel(0, 1) noise from uniform samples $u$ in $(0, 1)$?",
       options: [
-        "$g = \\ln u$",
-        "$g = -\\ln u$",
-        "$g = u^2 - 1$",
-        "$g = -\\ln(-\\ln u)$"
+        "g = ln(u)",
+        "g = -ln(u)",
+        "g = u^2 - 1",
+        "g = -ln(-ln(u))"
       ],
       correctIndex: 3,
       hint: "Invert the double-exponential CDF $F(g) = \\exp(-\\exp(-g))$.",
@@ -461,7 +473,7 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       options: [
         "REINFORCE is biased while Gumbel-Softmax is strictly unbiased at all temperatures",
         "Both estimators have zero variance for small sample counts",
-        "Gumbel-Softmax trades small relaxation bias at positive $\\tau$ for pathwise gradient flow",
+        "Gumbel-Softmax trades small relaxation bias at positive temperature for pathwise gradient flow",
         "REINFORCE requires taking derivatives through argmax"
       ],
       correctIndex: 2,
@@ -474,10 +486,10 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       kicker: "Subsets",
       question: "In relaxed top-k subset sampling over $N$ items, what exact sum do the inclusion probabilities $p_i$ maintain?",
       options: [
-        "Always $1.0$",
-        "The target subset cardinality $k$",
-        "The total number of items $N$",
-        "The temperature $\\tau$"
+        "Always 1.0",
+        "The target subset cardinality k",
+        "The total number of items N",
+        "The temperature parameter tau"
       ],
       correctIndex: 1,
       hint: "Each selected slot contributes expected mass 1.",
@@ -490,7 +502,7 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "dd-1",
       title: "Categorical Reparameterization with Gumbel-Softmax",
       category: "theory",
-      markdown: "Jang, Gu, and Poole (2017) introduced the Concrete / Gumbel-Softmax distribution as a continuous differentiable relaxation of categorical sampling, enabling pathwise backpropagation across discrete latent bottlenecks.",
+      markdown: "Jang, Gu, and Poole (2017) [@jang2017gumbel] introduced the Concrete / Gumbel-Softmax distribution as a continuous differentiable relaxation of categorical sampling, enabling pathwise backpropagation across discrete latent bottlenecks.",
       formula: "y_i = \\frac{\\exp((\\log \\pi_i + g_i) / \\tau)}{\\sum_{j=1}^K \\exp((\\log \\pi_j + g_j) / \\tau)}",
       citations: ["jang2017gumbel"]
     },
@@ -498,7 +510,7 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "dd-2",
       title: "Straight-Through Estimators & Annealing Schedules",
       category: "architecture",
-      markdown: "Straight-Through Gumbel-Softmax emits exact one-hot vectors in the forward pass while substituting the continuous softmax Jacobian in the backward pass, pairing discrete decisions with smooth gradient flow.",
+      markdown: "Straight-Through Gumbel-Softmax [@jang2017gumbel; @lippe2025uvadlc] emits exact one-hot vectors in the forward pass while substituting the continuous softmax Jacobian in the backward pass, pairing discrete decisions with smooth gradient flow.",
       formula: "\\nabla_\\theta z_{\\text{ST}} \\approx \\nabla_\\theta y(\\theta, g; \\tau)",
       citations: ["jang2017gumbel", "lippe2025uvadlc"]
     },
@@ -506,7 +518,7 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "dd-3",
       title: "Differentiable Subset & Graph Sampling",
       category: "systems",
-      markdown: "UvA Deep Learning II covers relaxing top-k subsets and spanning trees via Gumbel perturbations without replacement, supporting differentiable routing and sparse graph structure learning.",
+      markdown: "UvA Deep Learning II [@lippe2025uvadlc] covers relaxing top-k subsets and spanning trees via Gumbel perturbations without replacement, supporting differentiable routing and sparse graph structure learning.",
       formula: "\\sum_{i=1}^N \\mathbb{E}[m_i] = k",
       citations: ["lippe2025uvadlc"]
     }
@@ -515,11 +527,13 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
   getHandles: (safe: SafeRect, state: LabRenderState<LabD5Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
     const panels = computeResponsiveTwoPanels(safe, true, true);
+    const track = getHandleTrack(panels.left);
+    const frac = clamp((state.sim.tau - 0.1) / 2.9, 0, 1);
     return [
       {
         id: "sim-handle",
-        x: panels.left.x + panels.left.w * 0.5,
-        y: panels.left.y + panels.left.h - 20,
+        x: track.x0 + frac * (track.x1 - track.x0),
+        y: track.y,
         radius: 10,
         label: `tau: ${state.sim.tau.toFixed(2)}`
       }
@@ -528,8 +542,21 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabD5Sim) => {
     if (handleId === "sim-handle") {
-      sim.tau = clamp(sim.tau + pointer.dx * 0.01, 0.1, 3.0);
-      sim.logit0 = clamp(sim.logit0 - pointer.dy * 0.01, -1.5, 2.5);
+      const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+      const track = getHandleTrack(panels.left);
+      const frac = clamp((pointer.x - track.x0) / Math.max(1, track.x1 - track.x0), 0, 1);
+      const nextTau = Number(clamp(0.1 + frac * 2.9, 0.1, 3.0).toFixed(2));
+      const nextLogit0 = Number(clamp(sim.logit0 - pointer.dy * 0.015, -1.5, 2.5).toFixed(2));
+      const next = toSimParams({
+        ...pointer.params,
+        view: sim.view,
+        tau: nextTau,
+        logit0: nextLogit0,
+        kSelect: sim.kSelect
+      });
+      Object.assign(sim, next);
+      pointer.setParam?.("tau", next.tau);
+      pointer.setParam?.("logit0", next.logit0);
     }
   },
 
@@ -538,12 +565,13 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
     const res = computeGumbelSimplex({
       logits: [sim.logit0, 0.4, -0.8],
       tau: sim.tau,
-      numSamples: 50
+      numSamples: 50,
+      seed: 42
     });
     return [
       { label: "Temperature tau", value: sim.tau.toFixed(2), tone: "blue" },
       { label: "Primary Logit", value: sim.logit0.toFixed(2), tone: "ink" },
-      { label: "Gumbel Var", value: res.gumbelGradVar.toFixed(2), tone: "purple" },
+      { label: "Pathwise Var", value: res.gumbelGradVar.toFixed(3), tone: "purple" },
       { label: "Subset Size k", value: String(sim.kSelect), tone: "orange" }
     ];
   },
@@ -566,21 +594,41 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       tau: sim.tau
     });
 
-    if (sim.view === "simplex") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Gumbel-Softmax 2-Simplex", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Gradient Variance & Means", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+    let leftBounds = panels.left;
 
+    if (sim.view === "simplex") {
+      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Gumbel-Softmax 2-Simplex", `tau=${sim.tau.toFixed(2)}`, PALETTE.blue);
+      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Variance & Cat Probabilities", undefined, PALETTE.purple);
+      leftBounds = left;
+      const isCompact = left.w < 260 || left.h < 180;
+      const isRightCompact = right.w < 260 || right.h < 170;
+
+      const handleReserve = isCompact ? 46 : 48;
+      const track = getHandleTrack(panels.left);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      // Subtle slider track for tau handle at bottom of left panel
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(track.x0, track.y);
+      ctx.lineTo(track.x1, track.y);
+      ctx.stroke();
+
+      const availH = Math.max(36, left.h - handleReserve - 20);
+      const triR = Math.min(left.w * 0.32, availH * 0.56);
       const cx = left.x + left.w * 0.5;
-      const triH = Math.max(54, left.h - (isCompact ? 62 : 76));
-      const triR = Math.min(left.w * 0.36, triH * 0.56);
-      const cy = left.y + Math.round(triH * 0.55) + 12;
+      const cy = left.y + 11 + triR * 1.02;
 
       const v0 = [cx, cy - triR];
       const v1 = [cx - triR * 0.866, cy + triR * 0.5];
       const v2 = [cx + triR * 0.866, cy + triR * 0.5];
 
-      ctx.save();
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = PALETTE.sub;
       ctx.lineWidth = 1.5;
@@ -595,18 +643,18 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("Cat 0", v0[0], Math.max(left.y + 10, v0[1] - 6));
+      ctx.fillText("Cat 0", v0[0], Math.max(left.y + 10, v0[1] - 5));
       ctx.textAlign = "right";
-      ctx.fillText("Cat 1", v1[0] - 4, Math.min(left.y + left.h - 32, v1[1] + 10));
+      ctx.fillText("Cat 1", v1[0] - 4, Math.min(left.y + left.h - handleReserve - 4, v1[1] + 9));
       ctx.textAlign = "left";
-      ctx.fillText("Cat 2", v2[0] + 4, Math.min(left.y + left.h - 32, v2[1] + 10));
+      ctx.fillText("Cat 2", v2[0] + 4, Math.min(left.y + left.h - handleReserve - 4, v2[1] + 9));
 
       for (const sample of gumbelRes.simplexSamples) {
         const sx = sample[1] * v1[0] + sample[2] * v2[0] + sample[0] * v0[0];
         const sy = sample[1] * v1[1] + sample[2] * v2[1] + sample[0] * v0[1];
-        ctx.fillStyle = "rgba(124, 58, 237, 0.55)";
+        ctx.fillStyle = "rgba(124, 58, 237, 0.58)";
         ctx.beginPath();
-        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+        ctx.arc(sx, sy, 3.1, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -618,62 +666,130 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       ctx.beginPath();
       ctx.arc(smx, smy, 5.5, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
 
-      // Right panel: Variance comparison bars + summary
-      const rx = right.x + 14;
-      const rw = Math.max(80, right.w - 28);
-      let ry = right.y + (isCompact ? 16 : 22);
+      // Right panel: Variance comparison bars + exact/pathwise gradient & categorical probs
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 10;
+      const rw = Math.max(80, right.w - 20);
+      let ry = right.y + (isRightCompact ? 12 : 16);
       ctx.textAlign = "left";
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText(`Gradient Variance (tau=${sim.tau.toFixed(2)})`, rx, ry);
-      ry += isCompact ? 14 : 20;
+      ctx.font = isRightCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
+      ctx.fillText(
+        isRightCompact
+          ? `Grad Var (tau=${sim.tau.toFixed(2)}, 1/tau=${(1 / sim.tau).toFixed(1)})`
+          : `Gradient Variance (tau = ${sim.tau.toFixed(2)}, 1/tau = ${(1 / sim.tau).toFixed(2)})`,
+        rx,
+        ry
+      );
+      ry += isRightCompact ? 15 : 21;
 
-      const maxVar = Math.max(0.5, gumbelRes.reinforceGradVar, gumbelRes.gumbelGradVar);
+      const maxVar = Math.max(0.25, gumbelRes.reinforceGradVar, gumbelRes.gumbelGradVar);
       const rW = Math.max(2, Math.min(rw, (gumbelRes.reinforceGradVar / maxVar) * rw));
       const gW = Math.max(2, Math.min(rw, (gumbelRes.gumbelGradVar / maxVar) * rw));
+      const barH = isRightCompact ? 10 : 13;
 
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillText(`REINFORCE Var: ${gumbelRes.reinforceGradVar.toFixed(3)}`, rx, ry);
+      ry += 3;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
+      ctx.fillRect(rx, ry, rw, barH);
       ctx.fillStyle = PALETTE.amber;
-      ctx.fillRect(rx, ry, rW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.fillText(`REINFORCE: ${gumbelRes.reinforceGradVar.toFixed(2)}`, rx, ry - 3);
-      ry += isCompact ? 28 : 34;
+      ctx.fillRect(rx, ry, rW, barH);
+      ry += barH + (isRightCompact ? 13 : 17);
 
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(`Gumbel Pathwise Var: ${gumbelRes.gumbelGradVar.toFixed(3)}`, rx, ry);
+      ry += 3;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
+      ctx.fillRect(rx, ry, rw, barH);
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx, ry, gW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Gumbel (1/tau): ${gumbelRes.gumbelGradVar.toFixed(2)}`, rx, ry - 3);
-      ry += isCompact ? 28 : 34;
+      ctx.fillRect(rx, ry, gW, barH);
+      ry += barH + (isRightCompact ? 14 : 18);
 
+      const gMag = Math.hypot(
+        gumbelRes.gumbelGradMean[0],
+        gumbelRes.gumbelGradMean[1],
+        gumbelRes.gumbelGradMean[2]
+      );
       ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      if (ry + 10 < right.y + right.h) {
-        ctx.fillText(`Hard Argmax: [${gumbelRes.hardArgmaxCounts.join(", ")}]`, rx, ry);
+      ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+      if (ry + 6 <= right.y + right.h) {
+        ctx.fillText(
+          `Exact g0: ${gumbelRes.exactGrad[0].toFixed(3)} | Pathwise g0: ${gumbelRes.gumbelGradMean[0].toFixed(3)}`,
+          rx,
+          ry
+        );
       }
-      ry += isCompact ? 14 : 18;
-      if (ry + 10 < right.y + right.h) {
-        ctx.fillText(`Exact g0: ${gumbelRes.exactGrad[0].toFixed(2)} | Gumbel g0: ${gumbelRes.gumbelGradMean[0].toFixed(2)}`, rx, ry);
+      ry += isRightCompact ? 12 : 15;
+      if (ry + 6 <= right.y + right.h) {
+        ctx.fillText(
+          `|E[grad]| Mag: ${gMag.toFixed(3)} | Argmax: [${gumbelRes.hardArgmaxCounts.join(",")}]`,
+          rx,
+          ry
+        );
+      }
+      ry += isRightCompact ? 14 : 18;
+
+      // Mini categorical sample-mean probability bars when space allows
+      if (ry + 32 <= right.y + right.h) {
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isRightCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
+        ctx.fillText("Sample Mean Cat Probs", rx, ry);
+        ry += 6;
+        const gap = 6;
+        const colW = Math.max(24, (rw - gap * 2) / 3);
+        const catLabels = ["Cat 0", "Cat 1", "Cat 2"];
+        const catColors = [PALETTE.blue, PALETTE.purple, PALETTE.green];
+        const maxBarH = Math.max(8, Math.min(20, right.y + right.h - ry - 14));
+        for (let i = 0; i < 3; i++) {
+          const bx = rx + i * (colW + gap);
+          const pVal = clamp(gumbelRes.softmaxMean[i], 0, 1);
+          ctx.fillStyle = PALETTE.soft;
+          ctx.fillRect(bx, ry, colW, maxBarH);
+          ctx.fillStyle = catColors[i];
+          ctx.fillRect(bx, ry, colW * pVal, maxBarH);
+          ctx.fillStyle = PALETTE.sub;
+          ctx.font = "8.5px sans-serif";
+          ctx.fillText(`${catLabels[i]}:${pVal.toFixed(2)}`, bx, ry + maxBarH + 9);
+        }
       }
       ctx.restore();
     } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, `Top-K Inclusion (k=${sim.kSelect})`, undefined, PALETTE.blue);
+      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, `Top-K Inclusion (k=${sim.kSelect})`, `tau=${sim.tau.toFixed(2)}`, PALETTE.blue);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Budget Conservation", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      leftBounds = left;
+      const isCompact = left.w < 260 || left.h < 180;
+      const handleReserve = isCompact ? 46 : 48;
+      const track = getHandleTrack(panels.left);
 
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(track.x0, track.y);
+      ctx.lineTo(track.x1, track.y);
+      ctx.stroke();
+
       const N = topkRes.itemScores.length;
-      const topPad = 14;
-      const botPad = 36;
-      const rowH = Math.max(10, (left.h - topPad - botPad) / N);
-      const labelW = isCompact ? 42 : 76;
+      const topPad = 4;
+      const availBarH = Math.max(24, left.h - topPad - handleReserve);
+      const rowH = availBarH / N;
+      const labelW = isCompact ? 34 : 74;
       const valW = 30;
-      const barMaxW = Math.max(40, left.w - labelW - valW - 28);
-      const startX = left.x + 10;
+      const barMaxW = Math.max(40, left.w - labelW - valW - 22);
+      const startX = left.x + 8;
 
       for (let i = 0; i < N; i++) {
         const y = left.y + topPad + i * rowH;
@@ -681,51 +797,63 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         const hard = topkRes.exactHardMask[i];
 
         ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
+        ctx.font = rowH < 8 ? "7px sans-serif" : isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
         ctx.textAlign = "right";
-        ctx.fillText(isCompact ? `I${i}` : `Item ${i} (${topkRes.itemScores[i].toFixed(1)})`, startX + labelW - 4, y + rowH * 0.65);
+        ctx.textBaseline = "middle";
+        if (rowH >= 7 || i % 2 === 0 || i === N - 1) {
+          ctx.fillText(isCompact ? `I${i}` : `Item ${i} (${topkRes.itemScores[i].toFixed(1)})`, startX + labelW - 4, y + rowH * 0.5);
+        }
 
         const bx = startX + labelW;
-        const bh = Math.max(6, rowH - 4);
+        const bh = Math.max(3, rowH - 2.5);
+        const by = y + (rowH - bh) * 0.5;
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(bx, y + 2, barMaxW, bh);
+        ctx.fillRect(bx, by, barMaxW, bh);
         ctx.fillStyle = PALETTE.blue;
-        ctx.fillRect(bx, y + 2, barMaxW * inc, bh);
+        ctx.fillRect(bx, by, barMaxW * inc, bh);
 
         if (hard === 1) {
           ctx.strokeStyle = PALETTE.orange;
-          ctx.lineWidth = 1.6;
-          ctx.strokeRect(bx - 1, y + 1, barMaxW + 2, bh + 2);
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(bx - 1, by - 1, barMaxW + 2, bh + 2);
         }
 
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
-        ctx.fillText(inc.toFixed(2), bx + barMaxW + 4, y + rowH * 0.65);
+        if (rowH >= 7 || i % 2 === 0 || i === N - 1) {
+          ctx.fillText(inc.toFixed(2), bx + barMaxW + 4, y + rowH * 0.5);
+        }
       }
+      ctx.restore();
 
-      const rx = right.x + 14;
-      let ry = right.y + 22;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 12;
+      let ry = right.y + (isCompact ? 16 : 22);
       const sumInc = topkRes.relaxedInclusion.reduce((a, b) => a + b, 0);
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.font = isCompact ? "bold 10px sans-serif" : "bold 12px sans-serif";
       ctx.fillText(`Target Budget k: ${sim.kSelect}`, rx, ry);
-      ry += 18;
+      ry += isCompact ? 16 : 19;
       ctx.fillStyle = PALETTE.green;
       ctx.fillText(`Sum of Prob: ${sumInc.toFixed(3)}`, rx, ry);
-      ry += 22;
+      ry += isCompact ? 18 : 22;
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      if (ry + 12 < right.y + right.h) {
+      if (ry + 10 <= right.y + right.h) {
         ctx.fillText("High tau: smooth overlap", rx, ry);
       }
-      ry += 15;
-      if (ry + 12 < right.y + right.h) {
+      ry += isCompact ? 13 : 16;
+      if (ry + 10 <= right.y + right.h) {
         ctx.fillText("Low tau: crisp top-k mask", rx, ry);
       }
-      ry += 15;
-      if (ry + 12 < right.y + right.h) {
+      ry += isCompact ? 13 : 16;
+      if (ry + 10 <= right.y + right.h) {
         ctx.fillText("Orange box = exact hard top-k", rx, ry);
       }
       ctx.restore();
@@ -735,7 +863,12 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       ? labD5GumbelSubsetSampling.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        accent: PALETTE.blue,
+        bounds: leftBounds
+      });
     }
   },
 

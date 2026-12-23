@@ -7,13 +7,7 @@ import type {
   LabParams,
   LabRenderState,
   PointerCtx,
-  SafeRect,
-  LabIntroPage,
-  LabQuizPage,
-  LabStep,
-  ControlDef,
-  LabPreset,
-  DiveDeeperItem
+  SafeRect
 } from "../../types/lab";
 import {
   PALETTE,
@@ -21,14 +15,12 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  drawPillRow,
+  drawPillLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
   computeArVsMaskedDiffusion,
-  computeVqCodebook,
-  ArMaskedDiffusionResult,
-  VqCodebookResult
+  computeVqCodebook
 } from "../../sim/discreteSamplingCore";
 
 export interface LabD4Sim {
@@ -56,6 +48,10 @@ const DEFAULT_PARAMS: LabParams = {
   vqSteps: 20
 };
 
+function buildParamsKey(p: Omit<LabD4Sim, "lastParamsKey">): string {
+  return `${p.view}|${p.mode}|${p.lengthL}|${p.unmaskSteps}|${p.temp.toFixed(2)}|${p.commitmentBeta.toFixed(2)}|${p.useEma}|${p.deadReset}|${p.vqSteps}`;
+}
+
 function toSimParams(params: LabParams): LabD4Sim {
   const viewRaw = String(params.view ?? "unmask");
   const view: "unmask" | "vq" = viewRaw === "vq" ? "vq" : "unmask";
@@ -72,7 +68,17 @@ function toSimParams(params: LabParams): LabD4Sim {
   const deadReset = Boolean(params.deadReset ?? false);
   const vqSteps = clamp(Math.round(Number(params.vqSteps ?? 20)), 5, 50);
 
-  const lastParamsKey = `${view}|${mode}|${lengthL}|${unmaskSteps}|${temp.toFixed(2)}|${commitmentBeta.toFixed(2)}|${useEma}|${deadReset}|${vqSteps}`;
+  const lastParamsKey = buildParamsKey({
+    view,
+    mode,
+    lengthL,
+    unmaskSteps,
+    temp,
+    commitmentBeta,
+    useEma,
+    deadReset,
+    vqSteps
+  });
 
   return {
     view,
@@ -95,7 +101,41 @@ function syncSimWithParams(sim: LabD4Sim, params: LabParams): void {
   }
 }
 
-const LabD4Inspector: React.FC<LabInspectorProps<LabD4Sim>> = ({ sim, params, setParam }) => {
+interface D4LeftLayout {
+  isCompact: boolean;
+  inner: SafeRect;
+  contentMaxY: number;
+  track: { x0: number; x1: number; y: number };
+}
+
+function getD4LeftLayout(safe: SafeRect): D4LeftLayout {
+  const panels = computeResponsiveTwoPanels(safe, true, true);
+  const p = panels.left;
+  const pad = p.h < 148 || p.w < 460 ? (p.h < 120 ? 6 : 10) : 12;
+  const headerH = p.h < 148 ? (p.h < 120 ? 19 : 22) : p.w < 460 ? 30 : 34;
+  const inner: SafeRect = {
+    x: p.x + pad,
+    y: p.y + headerH,
+    w: Math.max(40, p.w - pad * 2),
+    h: Math.max(40, p.h - headerH - pad),
+    cx: p.x + p.w * 0.5,
+    cy: p.y + headerH + Math.max(40, p.h - headerH - pad) * 0.5,
+    fullW: p.w,
+    fullH: p.h
+  };
+  const isCompact = inner.w < 260 || inner.h < 185;
+  const sliderAreaH = isCompact ? 30 : 48;
+  const contentMaxY = inner.y + inner.h - sliderAreaH;
+  const sideInset = isCompact ? 24 : 34;
+  const track = {
+    x0: inner.x + sideInset,
+    x1: inner.x + inner.w - sideInset,
+    y: inner.y + inner.h - (isCompact ? 12 : 16)
+  };
+  return { isCompact, inner, contentMaxY, track };
+}
+
+const LabD4Inspector: React.FC<LabInspectorProps<LabD4Sim>> = ({ params, setParam }) => {
   const p = toSimParams(params);
 
   return React.createElement(
@@ -171,7 +211,7 @@ const LabD4Inspector: React.FC<LabInspectorProps<LabD4Sim>> = ({ sim, params, se
           React.createElement(
             "div",
             null,
-            React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Unmasking Steps: ${p.unmaskSteps}`),
+            React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Unmask Steps: ${p.unmaskSteps}`),
             React.createElement("input", {
               type: "range",
               min: 2,
@@ -252,7 +292,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
   subtitle: "Causal left-to-right token generation, absorbing-state masked discrete diffusion, and VQ-VAE codebook dynamics.",
   tags: ["ML Theory", "LLMs & FMs", "2026 Frontier"],
   previewKind: "score-dit",
-  controlsSummary: "Switch between discrete generation unmasking and VQ codebook training, adjust unmasking mode, NFE steps, commitment beta, EMA updates, and dead-code resets.",
+  controlsSummary: "Switch between Masked Diffusion and VQ Codebook views, choose causal or parallel unmasking mode, adjust unmask steps, commitment beta, EMA updates, and dead-code resets.",
   landmarkPapers: ["vandenoord2017vqvae", "sahoo2024mdlm", "lippe2025uvadlc"],
 
   defaultParams: DEFAULT_PARAMS,
@@ -275,7 +315,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         { value: "ar", label: "Causal AR" },
         { value: "masked_random", label: "Random" },
         { value: "masked_confident", label: "Confident" }
-      ]
+      ],
+      visibleWhen: (p) => String(p.view ?? "unmask") !== "vq"
     },
     {
       kind: "slider",
@@ -283,7 +324,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       label: "Unmask Steps",
       min: 2,
       max: 16,
-      step: 1
+      step: 1,
+      visibleWhen: (p) => String(p.view ?? "unmask") !== "vq"
     },
     {
       kind: "slider",
@@ -291,17 +333,20 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       label: "Commitment Beta",
       min: 0.05,
       max: 1.5,
-      step: 0.05
+      step: 0.05,
+      visibleWhen: (p) => String(p.view ?? "unmask") === "vq"
     },
     {
       kind: "toggle",
       key: "useEma",
-      label: "EMA Updates"
+      label: "EMA Updates",
+      visibleWhen: (p) => String(p.view ?? "unmask") === "vq"
     },
     {
       kind: "toggle",
       key: "deadReset",
-      label: "Dead Reset"
+      label: "Dead Reset",
+      visibleWhen: (p) => String(p.view ?? "unmask") === "vq"
     }
   ],
 
@@ -336,41 +381,41 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "intro-1",
       kicker: "Foundations",
-      title: "Discrete Tokens vs Continuous Vectors",
-      body: "Modern generative AI bridges continuous physical and sensory signals with discrete token spaces. While continuous models rely on Gaussian or flow paths, discrete tokenizers convert perception into codebook indices, enabling causal LLMs and masked generative models.",
-      callout: "Understanding discrete representation is essential for multimodal perception and action generation.",
-      presetPatch: { view: "unmask", mode: "masked_random" }
+      title: "Parallel Discrete Tokens & Phase-Mismatch Seams",
+      body: "Can a generative model write an action sequence in parallel without left-to-right delay? Here, valid sequences follow a cyclic 4-symbol grammar $x_{i+1} = (x_i + 1) \\bmod 4$, stepping around $0 \\to 1 \\to 2 \\to 3 \\to 0$. In the left panel (top on mobile), you see the grammar rule box, active Random MDLM state, and bottom step slider. In the right panel (bottom on mobile), rows `S0` to `S6` show grey masked slots filling into colored islands that clash at red phase-mismatch seams when independent offsets meet.",
+      callout: "Two unmasked token islands with misaligned cyclic offsets collide at a phase-mismatch seam when they merge.",
+      presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 6, temp: 0.9 }
     },
     {
       id: "intro-2",
       kicker: "Autoregressive Baseline",
       title: "Causal Factorization and Continuous Contrast",
-      body: "Autoregressive models factorize joint distributions via chain rule: $P(x_1, \\dots, x_T) = \\prod_t P(x_t \\mid x_{<t})$. While robust, strict causal ordering restricts parallel decoding, contrasting with the continuous score trajectories explored in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit).",
-      callout: "Causal factorization guarantees valid left-to-right generation but introduces sequential generation latency.",
+      body: "Autoregressive models factorize joint distributions via the chain rule $P(x_1, \\dots, x_L) = \\prod_i P(x_i \\mid x_{<i})$. Generating one token after another from index $0$ guarantees valid cyclic transitions, unlike continuous vector trajectories in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit), but sequential dependency forces $O(L)$ latency.",
+      callout: "Causal left-to-right generation avoids seams at the cost of linear step latency.",
       presetPatch: { view: "unmask", mode: "ar", unmaskSteps: 12 }
     },
     {
       id: "intro-3",
       kicker: "Masked Diffusion",
       title: "Absorbing State MDLM Dynamics",
-      body: "Masked Discrete Diffusion Language Models (MDLM) replace noise addition with absorbing MASK tokens. Instead of gradual corruption in continuous space, tokens are unmasked iteratively over discrete denoising steps.",
-      callout: "MDLM offers non-autoregressive parallel generation by predicting multiple tokens simultaneously.",
+      body: "Masked Discrete Diffusion Language Models (MDLM) replace Gaussian noise with an absorbing `[MASK]` state (`-` on the grid). Starting from an anchor at index $0$, reverse denoising reveals multiple positions in parallel over a fixed step budget, trading strict causal order for speed.",
+      callout: "MDLM enables parallel multi-token decoding across far fewer steps than sequence length.",
       presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 6 }
     },
     {
       id: "intro-4",
       kicker: "Decoding Strategies",
       title: "Random Seams vs Confident Propagation",
-      body: "Unstructured random unmasking creates isolated token islands that collide with phase mismatches, producing seams. Confidence-guided unmasking prioritizes high-certainty tokens adjacent to anchors, ensuring flawless syntactic propagation.",
-      callout: "Confidence scoring prevents grammar violations by expanding from established contextual boundaries.",
+      body: "Under Random unmasking, isolated positions guess arbitrary offsets around the cycle $0 \\to 1 \\to 2 \\to 3 \\to 0$ before seeing a neighbor, creating phase-mismatch seams. Confident unmasking scores every `[MASK]` site and reveals high-certainty tokens next to unmasked anchors first.",
+      callout: "Confidence-guided unmasking expands outward from established boundaries to eliminate seams.",
       presetPatch: { view: "unmask", mode: "masked_confident", unmaskSteps: 6 }
     },
     {
       id: "intro-5",
       kicker: "Vector Quantization",
       title: "VQ-VAE Codebook Collapse and Revival",
-      body: "Vector quantization maps continuous latents to discrete codebook entries using straight-through estimators. Without commitment loss weighting, exponential moving averages, and dead-code resets, unused codes collapse, linking directly to KL divergence in [Lab M.1](#lab=bayes-decision-kl-divergence) and discrete latent action tokenizers in [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals).",
-      callout: "EMA updates and dead-code resets maintain high codebook perplexity and prevent representation collapse.",
+      body: "Before discrete diffusion can operate on images or robot actions, a VQ-VAE encoder maps continuous vectors into discrete codebook symbols using a straight-through estimator. Without EMA centroid tracking and dead-code resets, unvisited symbols collapse, linking to entropy and KL objectives in [Lab M.1](#lab=bayes-decision-kl-divergence) and latent action tokenizers in [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals).",
+      callout: "EMA updates and dead-code resets preserve full discrete codebook capacity.",
       presetPatch: { view: "vq", commitmentBeta: 0.25, useEma: true, deadReset: true }
     }
   ],
@@ -379,48 +424,48 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "step-1",
       title: "From Random Seams to Confident MDLM",
-      body: "Random unmasking fills tokens independently without contextual awareness, resulting in phase collisions and grammatical seams. Switch the generation mode to confident unmasking to propagate tokens coherently from anchor boundaries and achieve perfect grammar validity.",
-      tryPrompt: "Switch to Confident mode and observe grammar validity reach 1.0.",
-      presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 6, temp: 0.9 },
+      body: "Valid tokens obey the cyclic grammar $x_{i+1} = (x_i + 1) \\bmod 4$, cycling through $0 \\to 1 \\to 2 \\to 3 \\to 0$. In Random mode, unmasked islands appear far from index $0$ with random cyclic offsets, leaving red mismatch seams where islands collide. Switch Mode to Confident so unmasking propagates outward from known neighbors.",
+      tryPrompt: "Switch Mode to Confident and watch Grammar Valid reach 100%.",
+      presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 11, temp: 0.9 },
       visibleControls: ["mode", "unmaskSteps"],
       visibleLayers: ["unmask"],
       focusHandles: ["d4-handle"],
       goal: {
-        prompt: "Switch mode to Confident and achieve grammar validity === 1.0.",
-        check: (sim: LabD4Sim, params: LabParams) => {
+        prompt: "Switch Mode to Confident to reach 100% grammar validity.",
+        check: (sim: LabD4Sim) => {
           const res = computeArVsMaskedDiffusion({ lengthL: sim.lengthL, unmaskSteps: sim.unmaskSteps, temp: sim.temp, mode: sim.mode });
           return sim.view === "unmask" && sim.mode === "masked_confident" && res.grammarValidity === 1.0;
         },
         progressText: (sim: LabD4Sim) => {
           const res = computeArVsMaskedDiffusion({ lengthL: sim.lengthL, unmaskSteps: sim.unmaskSteps, temp: sim.temp, mode: sim.mode });
           const label = sim.mode === "ar" ? "Causal AR" : sim.mode === "masked_random" ? "Random" : "Confident";
-          return `Mode: ${label}, Grammar Validity: ${(res.grammarValidity * 100).toFixed(0)}%`;
+          return `Mode: ${label}, Grammar Valid: ${(res.grammarValidity * 100).toFixed(0)}%`;
         },
-        insight: "Confidence-guided unmasking prevents phase collision by filling highest-certainty positions first."
+        insight: "Confidence-guided unmasking prevents cyclic phase collisions by growing outward from anchors."
       },
       microCheck: {
-        question: "Why does random unmasking produce phase-mismatch seams in absorbing masked diffusion?",
+        question: "Why does random unmasking create phase-mismatch seams under the cyclic mod-4 grammar?",
         options: [
-          "It always picks tokens left to right",
-          "Isolated unmasked islands pick conflicting phases before meeting at a seam",
-          "It freezes token 0 to [MASK] forever",
-          "It sets temperature to infinity"
+          "It always decodes strictly left to right from index 0",
+          "Isolated unmasked islands pick conflicting cyclic offsets before meeting at a boundary",
+          "It leaves token 0 permanently masked",
+          "It turns discrete tokens into continuous Gaussians"
         ],
         correctIndex: 1,
-        explanation: "Unmasking positions disconnected from known context creates ambiguous local phases that clash when islands merge."
+        explanation: "Positions unmasked without an adjacent neighbor have uniform uncertainty across 0, 1, 2, 3 and clash when growing islands merge."
       },
-      takeaway: "Confidence scoring ensures robust syntactic alignment across non-autoregressive generation steps.",
-      whyExplanation: "Random unmasking leaves isolated token islands that violate grammar rules when neighboring islands merge.",
+      takeaway: "Confidence scoring expands context coherently across parallel unmasking steps.",
+      whyExplanation: "Switching from Random to Confident prioritizes masked slots adjacent to already unmasked tokens, removing isolated guesses so every transition follows the mod-4 cycle and red seam markers vanish.",
       formalization: {
-        formula: "P(\\text{unmask} \\mid \\text{context}) = \\arg\\max_i \\text{Conf}(x_i \\mid x_{\\backslash i})",
+        formula: "i^* = \\arg\\max_{i \\in \\mathcal{M}} \\text{Conf}(x_i \\mid x_{\\backslash \\mathcal{M}}), \\quad x_{i+1} = (x_i + 1) \\bmod 4",
         citations: ["sahoo2024mdlm"]
       }
     },
     {
       id: "step-2",
       title: "Comparing Causal AR and Masked Diffusion",
-      body: "Causal autoregressive models enforce strict left-to-right generation, requiring $L-1$ sequential steps. Masked discrete diffusion models achieve parallel generation in far fewer NFE steps. Switch to Confident masked diffusion with at most 6 unmask steps to observe valid parallel decoding.",
-      tryPrompt: "Switch to Confident masked diffusion with unmaskSteps <= 6.",
+      body: "Causal autoregressive generation enforces strict left-to-right decoding across $L - 1$ sequential passes. Masked discrete diffusion decouples sequence length $L$ from inference steps by revealing multiple high-confidence tokens per forward pass, trading a small seam risk at very low step budgets for parallel speed.",
+      tryPrompt: "Switch Mode to Confident and set Unmask Steps to 6 or fewer.",
       presetPatch: { view: "unmask", mode: "ar", unmaskSteps: 11, temp: 0.9 },
       visibleControls: ["mode", "unmaskSteps"],
       visibleLayers: ["unmask"],
@@ -429,49 +474,67 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         {
           id: "bridge-2",
           kicker: "Parallel Decoding",
-          title: "Decoupling Sequence Length from Steps",
-          body: "Causal decoders spend one forward pass per token, while masked diffusion unmasks multiple confident positions simultaneously.",
-          callout: "Watch NFE steps drop below sequence length L."
+          title: "Decoupling Sequence Length from Inference Steps",
+          body: "Causal decoders spend one sequential forward pass per token, scaling inference latency linearly as $O(L)$. By unmasking multiple confident boundary tokens simultaneously per iteration, masked diffusion cuts NFE step count cleanly below sequence length $L$.",
+          callout: "Watch snapshot row count shrink by nearly half in the right panel as steps drop to 6."
         }
       ],
       goal: {
-        prompt: "Switch to Confident masked diffusion with unmaskSteps <= 6.",
+        prompt: "Select Confident mode with Unmask Steps at most 6.",
         check: (sim: LabD4Sim) => {
           return sim.view === "unmask" && sim.mode === "masked_confident" && sim.unmaskSteps <= 6;
         },
         progressText: (sim: LabD4Sim) => {
           const label = sim.mode === "ar" ? "Causal AR" : sim.mode === "masked_random" ? "Random" : "Confident";
-          return `Mode: ${label}, steps: ${sim.unmaskSteps}`;
+          return `Mode: ${label}, Steps: ${sim.unmaskSteps}`;
         },
-        insight: "Masked diffusion achieves parallel decoding in fewer steps than causal autoregression."
+        insight: "Masked diffusion achieves valid parallel decoding in half as many steps as causal autoregression."
       },
-      takeaway: "MDLM decouples generation length from inference step count.",
-      whyExplanation: "Autoregressive generation demands linear time complexity O(L), whereas MDLM allows multi-token parallel unmasking per pass.",
+      microCheck: {
+        question: "How does Confident MDLM reduce inference latency relative to causal autoregressive decoding?",
+        options: [
+          "By unmasking multiple confident positions in parallel on each forward pass",
+          "By skipping token embeddings completely",
+          "By forcing random transitions regardless of context",
+          "By training with zero sequence length"
+        ],
+        correctIndex: 0,
+        explanation: "Parallel unmasking reveals several tokens per pass, decoupling inference steps from sequence length $L$."
+      },
+      takeaway: "MDLM decouples sequence length from forward-pass step count.",
+      whyExplanation: "Changing from Causal AR at 11 steps to Confident MDLM at 6 or fewer steps unmasks multiple tokens per snapshot row in the right panel, halving forward passes with roughly half as many snapshot rows.",
       formalization: {
-        formula: "T_{\\text{inf}} \\ll L \\quad \\text{vs} \\quad T_{\\text{inf}} = L",
+        formula: "T_{\\text{inf}} \\ll L \\quad \\text{vs} \\quad T_{\\text{inf}} = O(L)",
         citations: ["sahoo2024mdlm", "vandenoord2017vqvae"]
       }
     },
     {
       id: "step-3",
       title: "Preventing VQ Codebook Collapse",
-      body: "Vector quantization maps continuous encoder latents to discrete codebook entries. Without exponential moving averages and dead-code resets, unvisited codebook vectors drift and collapse in the corner. Enable EMA updates and dead-resets to keep active codes robust.",
-      tryPrompt: "Enable EMA Updates and Dead Reset in VQ view.",
+      body: "Masked discrete diffusion relies on a discrete vocabulary, which for images and actions comes from a VQ-VAE codebook. Without exponential moving average (EMA) updates and dead-code resets, unvisited codebook squares cluster uselessly in the corner of latent space, starving the diffusion model of active symbols.",
+      tryPrompt: "Enable both EMA Updates and Dead Reset so at least 5 of 8 codebook vectors stay active.",
       presetPatch: { view: "vq", commitmentBeta: 0.5, useEma: false, deadReset: false, vqSteps: 20 },
       visibleControls: ["useEma", "deadReset", "commitmentBeta"],
       visibleLayers: ["vq"],
       focusHandles: ["d4-handle"],
       bridgePages: [
         {
-          id: "bridge-3",
+          id: "bridge-3-mdlm-vq",
+          kicker: "Concept Bridge: MDLM to VQ-VAE",
+          title: "Why Discrete Diffusion Depends on Healthy VQ Codebooks",
+          body: "Masked discrete diffusion (MDLM) operates over finite categorical tokens, whereas physical world signals start as continuous vectors. A VQ-VAE bridges those worlds by quantizing continuous latents onto $K$ discrete codebook vectors. If unvisited codewords go dead and collapse, the effective vocabulary shrinks and downstream discrete diffusion loses spatial and behavioral precision.",
+          callout: "Healthy EMA updates and dead-code resets keep the full discrete vocabulary alive for MDLM."
+        },
+        {
+          id: "bridge-3-revival",
           kicker: "Codebook Health",
-          title: "When Discrete Embeddings Go Dead",
-          body: "Poorly initialized codewords receive zero nearest-neighbor assignments and never receive gradient updates unless revived.",
-          callout: "Compare active codes before and after dead reset."
+          title: "Reviving Dead Discrete Embeddings",
+          body: "Poorly initialized codebook vectors receive zero nearest-neighbor assignments from the blue latent clusters, so gradient descent leaves them frozen forever. Tracking cluster counts with EMA and resetting idle codewords near active encoder latents restores full vocabulary utilization.",
+          callout: "Watch purple codebook squares migrate from the corner into all three blue data clusters."
         }
       ],
       goal: {
-        prompt: "Enable useEma and deadReset so activeCodes >= 5.",
+        prompt: "Enable EMA Updates and Dead Reset so at least 5 of 8 codes are active.",
         check: (sim: LabD4Sim) => {
           const res = computeVqCodebook({ commitmentBeta: sim.commitmentBeta, useEma: sim.useEma, deadReset: sim.deadReset, steps: sim.vqSteps });
           return sim.view === "vq" && sim.useEma && sim.deadReset && res.activeCodes >= 5;
@@ -480,10 +543,21 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
           const res = computeVqCodebook({ commitmentBeta: sim.commitmentBeta, useEma: sim.useEma, deadReset: sim.deadReset, steps: sim.vqSteps });
           return `Active Codes: ${res.activeCodes}/8, EMA: ${sim.useEma ? "On" : "Off"}`;
         },
-        insight: "EMA cluster center updates and dead-code revival ensure high codebook utilization."
+        insight: "EMA centroid tracking and dead-code revival spread codebook vectors across all latent modes."
       },
-      takeaway: "Active codebook management prevents representation collapse during discrete bottleneck training.",
-      whyExplanation: "Dead codes occur when vector assignment gradients starve unvisited vectors; EMA and dead resets dynamically reassign them to active latent clusters.",
+      microCheck: {
+        question: "Why do unvisited VQ codebook vectors fail to recover under standard nearest-neighbor lookup alone?",
+        options: [
+          "Dead vectors receive zero assigned latents and therefore zero gradient updates",
+          "Their commitment weight automatically drops to negative infinity",
+          "They are masked out by causal left-to-right attention",
+          "Their perplexity exceeds the total number of training samples"
+        ],
+        correctIndex: 0,
+        explanation: "Because only the winning nearest codeword receives gradients on each sample, unused codewords stay starved unless revived."
+      },
+      takeaway: "EMA updates and dead-code resets prevent discrete vocabulary collapse.",
+      whyExplanation: "Enabling EMA Updates smooths centroid tracking toward assigned blue latent clouds, while Dead Reset teleports starved purple squares back onto populated clusters, raising Active Codes and Perplexity.",
       formalization: {
         formula: "m_k^{(t)} = \\gamma m_k^{(t-1)} + (1-\\gamma) \\sum_{i \\in C_k} z_i",
         citations: ["vandenoord2017vqvae", "lippe2025uvadlc"]
@@ -492,8 +566,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "step-4",
       title: "Balancing Commitment Loss and Perplexity",
-      body: "The VQ commitment loss penalty $\\beta \\|\\text{sg}[z(x)] - e\\|^2$ controls how tightly encoder outputs bind to codebook vectors. Lower commitment beta while maintaining high codebook perplexity to achieve optimal representation entropy without excessive encoder constraint.",
-      tryPrompt: "Lower commitmentBeta <= 0.4 while keeping perplexity >= 4.0 with EMA enabled.",
+      body: "The VQ commitment penalty $\\beta \\|\\operatorname{sg}[z(x)] - e\\|_2^2$ pulls continuous encoder latents $z(x)$ toward their chosen codebook entry $e$. Too large a weight $\\beta$ over-constrains encoder geometry, whereas balanced $\\beta$ with EMA keeps perplexity high and quantization error low.",
+      tryPrompt: "Lower Commitment Beta to 0.40 or below while keeping perplexity at least 4.0.",
       presetPatch: { view: "vq", commitmentBeta: 1.2, useEma: true, deadReset: true, vqSteps: 25 },
       visibleControls: ["commitmentBeta", "useEma", "deadReset"],
       visibleLayers: ["vq"],
@@ -502,27 +576,38 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         {
           id: "bridge-4",
           kicker: "Stop-Gradient Balance",
-          title: "Tuning Commitment Strength",
-          body: "Stop-gradient separates encoder commitment from dictionary updates so both latent space and codebook remain stable.",
-          callout: "Lower beta while preserving active perplexity."
+          title: "Tuning Commitment Strength Without Crushing Latents",
+          body: "The stop-gradient operator decouples codebook centroid updates from encoder commitment so the discrete bottleneck stays differentiable. Keeping commitment weight $\\beta$ moderate lets encoder outputs explore natural clusters instead of collapsing prematurely.",
+          callout: "Lower Commitment Beta while keeping Perplexity high across active codes."
         }
       ],
       goal: {
-        prompt: "Lower commitmentBeta <= 0.4 while keeping perplexity >= 4.0.",
-        check: (sim: LabD4Sim, params: LabParams) => {
+        prompt: "Lower Commitment Beta to 0.40 or below while keeping perplexity at least 4.0.",
+        check: (sim: LabD4Sim) => {
           const res = computeVqCodebook({ commitmentBeta: sim.commitmentBeta, useEma: sim.useEma, deadReset: sim.deadReset, steps: sim.vqSteps });
           return sim.view === "vq" && sim.commitmentBeta <= 0.4 && res.perplexity >= 4.0;
         },
-        progressText: (sim: LabD4Sim, params: LabParams) => {
+        progressText: (sim: LabD4Sim) => {
           const res = computeVqCodebook({ commitmentBeta: sim.commitmentBeta, useEma: sim.useEma, deadReset: sim.deadReset, steps: sim.vqSteps });
           return `Beta: ${sim.commitmentBeta.toFixed(2)}, Perplexity: ${res.perplexity.toFixed(2)}`;
         },
-        insight: "Balanced commitment loss preserves latent expressive capacity without codebook fragmentation."
+        insight: "Moderate commitment regularization keeps codebook assignments balanced and expressive."
       },
-      takeaway: "Proper commitment regularization aligns encoder output variance with discrete codebook granularity.",
-      whyExplanation: "Excessive beta restricts encoder representation flexibility, whereas insufficient beta causes codebook instability.",
+      microCheck: {
+        question: "What role does the commitment term beta ||sg[z(x)] - e||^2 play in VQ-VAE training?",
+        options: [
+          "It prevents encoder outputs from drifting arbitrarily far from discrete codebook vectors",
+          "It forces all codebook vectors to merge into one centroid",
+          "It replaces the straight-through estimator with random unmasking",
+          "It removes the reconstruction loss term completely"
+        ],
+        correctIndex: 0,
+        explanation: "Commitment loss anchors encoder outputs $z(x)$ to their quantized entries $e$ while stop-gradient isolates dictionary updates."
+      },
+      takeaway: "Balanced commitment regularization aligns encoder variance with discrete codebook granularity.",
+      whyExplanation: "Lowering Commitment Beta from 1.20 to 0.40 relaxes excessive pull on the encoder, letting blue latent clouds spread naturally across purple centroids so quantization MSE stays tight and perplexity stays above 4.0.",
       formalization: {
-        formula: "L_VQ = ||z(x) - sg[e]||_2^2 + beta ||sg[z(x)] - e||_2^2",
+        formula: "\\mathcal{L}_{\\text{VQ}} = \\|z(x) - \\operatorname{sg}[e]\\|_2^2 + \\beta \\|\\operatorname{sg}[z(x)] - e\\|_2^2",
         citations: ["vandenoord2017vqvae"]
       }
     }
@@ -533,76 +618,76 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "q1",
       title: "Autoregressive vs Masked Diffusion",
       kicker: "Architecture Comparison",
-      question: "Why do Masked Discrete Diffusion Language Models (MDLM) achieve faster inference than standard causal autoregressive models for long sequences?",
+      question: "Why do Masked Discrete Diffusion Language Models (MDLM) achieve faster inference than causal autoregressive models for long sequences?",
       options: [
-        "They utilize continuous Gaussian noise rather than discrete tokens.",
-        "They predict multiple unmasked tokens in parallel across iterative denoising steps rather than strictly one token at a time.",
-        "They eliminate the need for embedding layers entirely.",
-        "They require zero training data compared to AR models."
+        "They replace discrete tokens with continuous Gaussian velocity vectors.",
+        "They unmask multiple confident tokens in parallel across iterative denoising passes rather than strictly one token at a time.",
+        "They eliminate embedding layers and attention blocks completely.",
+        "They require zero training examples compared to causal models."
       ],
       correctIndex: 1,
-      hint: "Consider how tokens are revealed during generation.",
-      explanation: "MDLM permits non-autoregressive parallel generation by unmasking multiple confident tokens per iteration, reducing NFE steps below sequence length L."
+      hint: "Consider how many tokens are revealed per forward pass.",
+      explanation: "MDLM permits parallel generation by unmasking multiple confident positions per iteration, reducing forward passes below sequence length $L$."
     },
     {
       id: "q2",
       title: "Random Unmasking Seams",
       kicker: "Diffusion Dynamics",
-      question: "What causes phase-mismatch seams when using random unmasking in discrete diffusion?",
+      question: "What causes phase-mismatch seams under random unmasking in the cyclic grammar $x_{i+1} = (x_i + 1) \\bmod 4$?",
       options: [
-        "Temperature is set exactly to zero.",
-        "The codebook size is too large.",
-        "Isolated unmasked token islands evolve independently without contextual boundary synchronization, causing syntactic collisions.",
-        "The model uses causal left-to-right masking."
+        "Sampling temperature is set exactly to zero.",
+        "The discrete codebook contains too many active clusters.",
+        "Isolated unmasked token islands choose conflicting cyclic offsets before colliding where they meet.",
+        "The decoder enforces strict causal left-to-right masking."
       ],
       correctIndex: 2,
-      hint: "Think about independent islands merging.",
-      explanation: "Random unmasking fills tokens without spatial awareness of neighboring anchor states, creating phase collisions when separate token islands merge."
+      hint: "Think about independent islands merging without shared context.",
+      explanation: "Random unmasking reveals disconnected positions lacking neighbor context, creating incompatible cyclic offsets where islands merge."
     },
     {
       id: "q3",
       title: "VQ Codebook Collapse",
       kicker: "Vector Quantization",
-      question: "What is codebook collapse in VQ-VAE models, and what mechanism prevents it?",
+      question: "What is codebook collapse in VQ-VAE models, and which mechanisms prevent it?",
       options: [
-        "Encoder weights exploding; prevented by gradient clipping.",
-        "Loss dropping to zero; prevented by adding Gaussian noise.",
-        "Token lengths exceeding sequence limits; prevented by attention masking.",
-        "Codebook vectors becoming unvisited and inactive; prevented by EMA cluster center updates and dead-code resets."
+        "Encoder weights exploding; prevented by gradient clipping alone.",
+        "Reconstruction loss hitting zero; prevented by adding Brownian noise.",
+        "Sequence lengths exceeding context limits; prevented by causal masking.",
+        "Codebook vectors becoming unvisited and dead; prevented by EMA centroid updates and dead-code resets."
       ],
       correctIndex: 3,
-      hint: "Consider unvisited codewords.",
-      explanation: "Codebook collapse occurs when certain codebook vectors receive zero assignments during training. EMA updates and dead-code resets revive dead vectors by reassigning them to active latent clusters."
+      hint: "Consider starved codewords receiving zero assignments.",
+      explanation: "Codebook collapse happens when idle vectors receive zero assignments. EMA updates and dead-code resets reassign starved codes to active clusters."
     },
     {
       id: "q4",
       title: "Commitment Loss Role",
       kicker: "VQ Regularization",
-      question: "What is the primary purpose of the commitment loss term beta ||sg[z(x)] - e||^2 in VQ-VAE?",
+      question: "What is the primary purpose of the commitment loss term $\\beta \\|\\operatorname{sg}[z(x)] - e\\|_2^2$ in a VQ-VAE?",
       options: [
-        "To force the encoder output to commit to the chosen codebook vector without backpropagating quantization error directly through the non-differentiable argmin.",
-        "To maximize codebook vector magnitudes.",
-        "To convert discrete tokens into continuous probability distributions.",
-        "To regulate learning rate decay."
+        "To keep encoder outputs bound close to chosen codebook entries without differentiating through argmin.",
+        "To maximize codebook vector norms toward infinity.",
+        "To convert discrete indices into continuous Gaussian flows.",
+        "To anneal learning rates during parallel unmasking."
       ],
       correctIndex: 0,
-      hint: "Look at the stop-gradient operator.",
-      explanation: "The commitment loss keeps encoder outputs close to the chosen codebook vector, facilitating stable embedding updates via stop-gradient."
+      hint: "Look at how stop-gradient separates encoder and dictionary updates.",
+      explanation: "The commitment penalty anchors encoder latents $z(x)$ to selected codebook entries $e$ while stop-gradient preserves stable codebook updates."
     },
     {
       id: "q5",
       title: "Perplexity Metric",
       kicker: "Codebook Utilization",
-      question: "How is codebook perplexity defined, and what does a high perplexity value indicate?",
+      question: "What does a high VQ codebook perplexity close to codebook size $K$ indicate?",
       options: [
-        "The ratio of encoder parameters to decoder parameters; higher means faster execution.",
-        "The exponential of the categorical entropy of codebook assignments (exp(-sum p_k ln p_k)); higher values indicate uniform codebook utilization.",
-        "The average distance between latent vectors and codebook centroids.",
-        "The token error rate during generation."
+        "The ratio of encoder parameters to decoder parameters is very large.",
+        "Codebook assignments are spread evenly across nearly all discrete entries without collapse.",
+        "The average Euclidean distance between latent clusters is growing.",
+        "The cyclic grammar error rate has reached its maximum."
       ],
       correctIndex: 1,
       hint: "Perplexity measures effective discrete vocabulary usage.",
-      explanation: "Perplexity measures effective active codebook usage. A high perplexity close to codebook size K indicates that all codewords are actively utilized."
+      explanation: "Perplexity equals the exponential of assignment entropy; a value near $K$ indicates uniform utilization across the full discrete vocabulary."
     }
   ],
 
@@ -611,24 +696,24 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "dd-1",
       title: "Masked Discrete Diffusion Language Models (MDLM)",
       category: "architecture",
-      markdown: "Masked Discrete Diffusion Language Models formulate generative modeling over discrete token spaces by defining forward corruption as an absorbing Markov chain transitioning tokens to MASK. The reverse process denoises by predicting original token distributions conditioned on masked context. Unlike continuous diffusion operating in Gaussian latent spaces, MDLM bridges the gap between non-autoregressive parallel generation and categorical language modeling.",
-      formula: "q(x_t | x_0) = Categorical(x_t; alpha_t x_0 + (1-alpha_t) m)",
+      markdown: "Masked Discrete Diffusion Language Models formulate generative modeling over discrete token spaces by defining forward corruption as an absorbing Markov chain transitioning tokens to `[MASK]`. The reverse process denoises by predicting original token distributions conditioned on unmasked context, bridging non-autoregressive parallel generation and categorical sequence modeling.",
+      formula: "q(x_t \\mid x_0) = \\operatorname{Cat}(x_t; \\alpha_t x_0 + (1-\\alpha_t) m)",
       citations: ["sahoo2024mdlm"]
     },
     {
       id: "dd-2",
       title: "Neural Discrete Representation Learning (VQ-VAE)",
       category: "theory",
-      markdown: "Vector Quantized Variational Autoencoders augment standard VAEs with a discrete bottleneck. By mapping continuous encoder outputs to the nearest embedding in a discrete codebook via nearest-neighbor lookup, VQ-VAEs avoid posterior collapse and integrate seamlessly with autoregressive or diffusion priors. Straight-through estimation copies gradients directly from decoder inputs to encoder outputs.",
-      formula: "e_k = argmin_j ||z_e(x) - e_j||_2",
+      markdown: "Vector Quantized Variational Autoencoders augment continuous autoencoders with a discrete bottleneck. By mapping encoder outputs to the nearest embedding in a finite codebook, VQ-VAEs avoid posterior collapse and produce discrete token vocabularies suitable for both autoregressive transformers and masked discrete diffusion.",
+      formula: "e_k = \\arg\\min_j \\|z_e(x) - e_j\\|_2",
       citations: ["vandenoord2017vqvae"]
     },
     {
       id: "dd-3",
       title: "Unified Variational Diffusion & Codebook Dynamics",
       category: "systems",
-      markdown: "Recent theoretical frameworks unify continuous score-based generative models, discrete diffusion, and vector quantization under generalized variational energy bounds. Understanding codebook dynamics, commitment regularization, and EMA revival mechanisms is critical for scaling foundation models in multimodal perception and embodied AI.",
-      formula: "L_total = L_recon + beta L_commit + lambda L_diffusion",
+      markdown: "Modern generative frameworks unify continuous score-based models, discrete absorbing diffusion, and vector quantization under variational energy bounds. Maintaining active, high-perplexity codebooks through EMA updates and dead-code resets is essential whenever discrete diffusion models tokenize multimodal perception and embodied actions.",
+      formula: "\\mathcal{L}_{\\text{total}} = \\mathcal{L}_{\\text{recon}} + \\beta \\mathcal{L}_{\\text{commit}} + \\lambda \\mathcal{L}_{\\text{diffusion}}",
       citations: ["lippe2025uvadlc"]
     }
   ],
@@ -640,28 +725,65 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabD4Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
-    const panels = computeResponsiveTwoPanels(safe, true, true);
-    const handleX = panels.left.x + panels.left.w * 0.5;
-    const handleY = panels.left.y + panels.left.h - 20;
+    const sim = state.sim;
+    const layout = getD4LeftLayout(safe);
+    const { track, isCompact } = layout;
+
+    const frac =
+      sim.view === "unmask"
+        ? clamp((sim.unmaskSteps - 2) / Math.max(1, sim.lengthL - 2), 0, 1)
+        : clamp((sim.commitmentBeta - 0.05) / 1.45, 0, 1);
+
+    const handleX = track.x0 + frac * Math.max(1, track.x1 - track.x0);
     return [
       {
         id: "d4-handle",
-        x: handleX,
-        y: handleY,
-        radius: 10,
-        label: state.sim.view === "unmask" ? `Steps: ${state.sim.unmaskSteps}` : `Beta: ${state.sim.commitmentBeta.toFixed(2)}`
+        x: clamp(handleX, track.x0, track.x1),
+        y: track.y,
+        radius: isCompact ? 7 : 9,
+        label: isCompact
+          ? undefined
+          : sim.view === "unmask"
+            ? `Steps: ${sim.unmaskSteps}`
+            : `Beta: ${sim.commitmentBeta.toFixed(2)}`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabD4Sim) => {
     if (handleId === "d4-handle") {
-      const rect = pointer.safe;
-      const frac = clamp((pointer.x - rect.x) / Math.max(1, rect.w), 0, 1);
+      const { track } = getD4LeftLayout(pointer.safe);
+      const frac = clamp((pointer.x - track.x0) / Math.max(1, track.x1 - track.x0), 0, 1);
       if (sim.view === "unmask") {
-        sim.unmaskSteps = Math.round(2 + frac * (sim.lengthL - 2));
+        const nextSteps = clamp(Math.round(2 + frac * (sim.lengthL - 2)), 2, sim.lengthL);
+        sim.unmaskSteps = nextSteps;
+        sim.lastParamsKey = buildParamsKey({
+          view: sim.view,
+          mode: sim.mode,
+          lengthL: sim.lengthL,
+          unmaskSteps: sim.unmaskSteps,
+          temp: sim.temp,
+          commitmentBeta: sim.commitmentBeta,
+          useEma: sim.useEma,
+          deadReset: sim.deadReset,
+          vqSteps: sim.vqSteps
+        });
+        pointer.setParam?.("unmaskSteps", nextSteps);
       } else {
-        sim.commitmentBeta = Number((0.05 + frac * 1.45).toFixed(2));
+        const nextBeta = clamp(Number((0.05 + Math.round((frac * 1.45) / 0.05) * 0.05).toFixed(2)), 0.05, 1.5);
+        sim.commitmentBeta = nextBeta;
+        sim.lastParamsKey = buildParamsKey({
+          view: sim.view,
+          mode: sim.mode,
+          lengthL: sim.lengthL,
+          unmaskSteps: sim.unmaskSteps,
+          temp: sim.temp,
+          commitmentBeta: sim.commitmentBeta,
+          useEma: sim.useEma,
+          deadReset: sim.deadReset,
+          vqSteps: sim.vqSteps
+        });
+        pointer.setParam?.("commitmentBeta", nextBeta);
       }
     }
   },
@@ -702,45 +824,18 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     const sim = state.sim;
     syncSimWithParams(sim, state.params);
 
+    ctx.save();
+    ctx.clearRect(0, 0, safe.fullW, safe.fullH);
+
     const title = sim.view === "unmask" ? "Masked Discrete Diffusion & AR" : "VQ Codebook Dynamics";
     const panels = computeResponsiveTwoPanels(safe, true, true);
     const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, title, undefined, PALETTE.blue);
     const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, sim.view === "unmask" ? "Token Snapshot Trajectory" : "Codebook Latent Space", undefined, PALETTE.purple);
 
-    const isCompact = left.w < 260 || left.h < 220;
+    const layout = getD4LeftLayout(safe);
+    const { isCompact, contentMaxY, track } = layout;
 
     if (sim.view === "unmask") {
-      // Left panel: Simulation overview & parameters
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 13px sans-serif";
-      ctx.fillText("Discrete Generation State", left.x + 12, left.y + 18);
-
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "10px sans-serif" : "11px sans-serif";
-      ctx.fillText(`Length L = ${sim.lengthL} | Steps = ${sim.unmaskSteps}`, left.x + 12, left.y + (isCompact ? 34 : 40));
-      ctx.fillText(`Temp T = ${sim.temp.toFixed(1)}`, left.x + 12, left.y + (isCompact ? 48 : 58));
-
-      const modeText = sim.mode === "ar" ? "Causal AR" : sim.mode === "masked_random" ? "Random MDLM" : "Confident MDLM";
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillText(`Engine: ${modeText}`, left.x + 12, left.y + (isCompact ? 64 : 80));
-
-      const boxY = left.y + (isCompact ? 74 : 96);
-      const boxH = Math.min(54, Math.max(36, left.y + left.h - boxY - 38));
-      if (boxH >= 36) {
-        ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(left.x + 12, boxY, Math.max(80, left.w - 24), boxH);
-        ctx.strokeStyle = PALETTE.line;
-        ctx.strokeRect(left.x + 12, boxY, Math.max(80, left.w - 24), boxH);
-
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = "bold 10px sans-serif";
-        ctx.fillText("Rule: t[i+1] = (t[i]+1) mod 4", left.x + 18, boxY + 16);
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.fillText("0:A  1:B  2:C  3:D  -:MASK", left.x + 18, boxY + 32);
-      }
-
-      // Right panel: Token snapshots over time
       const res = computeArVsMaskedDiffusion({
         lengthL: sim.lengthL,
         unmaskSteps: sim.unmaskSteps,
@@ -748,53 +843,163 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         mode: sim.mode
       });
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Snapshots (${res.snapshots.length} rows)`, right.x + 12, right.y + 18);
+      const modeText = sim.mode === "ar" ? "Causal AR" : sim.mode === "masked_random" ? "Random MDLM" : "Confident MDLM";
 
-      const startY = right.y + 28;
-      const rowH = Math.min(24, Math.max(11, (right.h - 36) / Math.max(1, res.snapshots.length)));
-      const labelW = 28;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, Math.max(20, contentMaxY - left.y));
+      ctx.clip();
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(`L = ${sim.lengthL}  |  Steps = ${sim.unmaskSteps}  |  T = ${sim.temp.toFixed(1)}`, left.x + 8, left.y + (isCompact ? 10 : 14));
+
+      if (isCompact) {
+        drawPillLabel(ctx, `Steps: ${sim.unmaskSteps}`, left.x + left.w - 4, left.y + 10, {
+          align: "right",
+          color: PALETTE.blue,
+          border: PALETTE.blue + "55",
+          font: "600 9px ui-monospace, monospace",
+          padX: 5,
+          padY: 2,
+          bounds: left
+        });
+      }
+
+      ctx.fillStyle = PALETTE.blue;
+      ctx.font = isCompact ? "600 10px sans-serif" : "600 11.5px sans-serif";
+      ctx.fillText(`Engine: ${modeText}  (${(res.grammarValidity * 100).toFixed(0)}% valid)`, left.x + 8, left.y + (isCompact ? 24 : 32));
+
+      const boxY = left.y + (isCompact ? 34 : 44);
+      const boxH = Math.min(44, Math.max(30, contentMaxY - boxY - 6));
+      if (boxH >= 28) {
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(left.x + 8, boxY, Math.max(60, left.w - 16), boxH);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.strokeRect(left.x + 8, boxY, Math.max(60, left.w - 16), boxH);
+
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+        ctx.fillText("Rule: x[i+1] = (x[i] + 1) mod 4", left.x + 14, boxY + (boxH < 36 ? 12 : 15));
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isCompact ? "8.5px monospace" : "9.5px monospace";
+        ctx.fillText("Cycle 0->1->2->3->0  (- = MASK)", left.x + 14, boxY + (boxH < 36 ? 24 : 31));
+      }
+
+      // On non-compact viewports, fill middle space with step confidence & mask fraction bars
+      const chartTop = boxY + boxH + 10;
+      const chartH = contentMaxY - chartTop - 6;
+      if (!isCompact && chartH >= 52 && res.maskFractionHistory.length > 1) {
+        ctx.fillStyle = "#fafbfc";
+        ctx.fillRect(left.x + 8, chartTop, left.w - 16, chartH);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.strokeRect(left.x + 8, chartTop, left.w - 16, chartH);
+
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = "600 10px sans-serif";
+        ctx.fillText("Masked Fraction & Mean Confidence by Step", left.x + 14, chartTop + 13);
+
+        const bars = res.maskFractionHistory.length;
+        const innerW = Math.max(40, left.w - 36);
+        const colW = innerW / bars;
+        const barW = Math.min(18, colW * 0.6);
+        const baseY = chartTop + chartH - 14;
+        const maxH = Math.max(12, chartH - 34);
+
+        res.maskFractionHistory.forEach((mf, idx) => {
+          const bx = left.x + 18 + idx * colW + (colW - barW) * 0.5;
+          const bh = mf * maxH;
+          ctx.fillStyle = "rgba(98, 80, 214, 0.35)";
+          ctx.fillRect(bx, baseY - bh, barW, bh);
+
+          const conf = res.stepConfidences[idx] ?? 1;
+          const cy = baseY - conf * maxH;
+          ctx.fillStyle = PALETTE.blue;
+          ctx.beginPath();
+          ctx.arc(bx + barW * 0.5, cy, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (bars <= 13 || idx % 2 === 0) {
+            ctx.fillStyle = PALETTE.sub;
+            ctx.font = "8.5px monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(`S${idx}`, bx + barW * 0.5, chartTop + chartH - 4);
+          }
+        });
+        ctx.textAlign = "left";
+      }
+      ctx.restore();
+
+      // Dedicated bottom slider track inside left panel (guaranteed below contentMaxY)
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(track.x0, track.y);
+      ctx.lineTo(track.x1, track.y);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "9px monospace";
+      ctx.textAlign = "right";
+      ctx.fillText("2", track.x0 - 6, track.y + 3);
+      ctx.textAlign = "left";
+      ctx.fillText(String(sim.lengthL), track.x1 + 6, track.y + 3);
+
+      // Right panel: Token snapshots over time
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "600 10px sans-serif" : "600 11.5px sans-serif";
+      ctx.fillText(`Snapshots (${res.snapshots.length} rows)`, right.x + 10, right.y + 13);
+
+      const startY = right.y + 22;
+      const rowH = Math.min(24, Math.max(10, (right.h - 28) / Math.max(1, res.snapshots.length)));
+      const labelW = 26;
       const gap = 2;
-      const cellW = Math.max(10, Math.min(30, (right.w - labelW - 22 - gap * (sim.lengthL - 1)) / sim.lengthL));
+      const cellW = Math.max(8, Math.min(30, (right.w - labelW - 20 - gap * (sim.lengthL - 1)) / sim.lengthL));
 
       res.snapshots.forEach((snap, stepIdx) => {
         const y = startY + stepIdx * rowH;
-        if (y + rowH > right.y + right.h - 6) return;
+        if (y + rowH > right.y + right.h - 3) return;
 
         ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.fillText(`S${stepIdx}`, right.x + 10, y + rowH * 0.65);
+        ctx.font = "9px monospace";
+        ctx.fillText(`S${stepIdx}`, right.x + 8, y + rowH * 0.66);
 
         snap.forEach((tok, i) => {
-          const x = right.x + 12 + labelW + i * (cellW + gap);
+          const x = right.x + 10 + labelW + i * (cellW + gap);
           const isMask = tok === -1;
           ctx.fillStyle = isMask ? "#e2e8f0" : tok === 0 ? "#93c5fd" : tok === 1 ? "#c4b5fd" : tok === 2 ? "#fde68a" : "#fca5a5";
-          ctx.fillRect(x, y + 1, cellW, Math.max(8, rowH - 3));
+          ctx.fillRect(x, y + 1, cellW, Math.max(7, rowH - 3));
           ctx.strokeStyle = PALETTE.line;
-          ctx.strokeRect(x, y + 1, cellW, Math.max(8, rowH - 3));
+          ctx.strokeRect(x, y + 1, cellW, Math.max(7, rowH - 3));
 
-          if (cellW >= 13 && rowH >= 13) {
+          if (cellW >= 11 && rowH >= 12) {
             ctx.fillStyle = PALETTE.ink;
-            ctx.font = "9px sans-serif";
+            ctx.font = "600 9px monospace";
             ctx.textAlign = "center";
-            ctx.fillText(isMask ? "-" : String(tok), x + cellW / 2, y + rowH * 0.66);
+            ctx.fillText(isMask ? "-" : String(tok), x + cellW * 0.5, y + rowH * 0.68);
             ctx.textAlign = "left";
+          }
+
+          // Highlight cyclic phase-mismatch seams between adjacent unmasked tokens
+          if (i < snap.length - 1) {
+            const nextTok = snap[i + 1];
+            if (tok !== -1 && nextTok !== -1 && (nextTok - tok + 4) % 4 !== 1) {
+              ctx.fillStyle = PALETTE.red;
+              ctx.fillRect(x + cellW, y + 1, Math.max(2, gap), Math.max(7, rowH - 3));
+            }
           }
         });
       });
 
+      ctx.restore();
     } else {
       // VQ View
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 13px sans-serif";
-      ctx.fillText("VQ-VAE Codebook State", left.x + 12, left.y + 18);
-
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "10px sans-serif" : "11px sans-serif";
-      ctx.fillText(`Beta = ${sim.commitmentBeta.toFixed(2)} | EMA = ${sim.useEma ? "On" : "Off"}`, left.x + 12, left.y + (isCompact ? 34 : 40));
-      ctx.fillText(`Dead Reset = ${sim.deadReset ? "On" : "Off"}`, left.x + 12, left.y + (isCompact ? 48 : 58));
-
       const vqRes = computeVqCodebook({
         commitmentBeta: sim.commitmentBeta,
         useEma: sim.useEma,
@@ -802,36 +1007,114 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         steps: sim.vqSteps
       });
 
-      ctx.fillStyle = vqRes.activeCodes >= 6 ? PALETTE.green : PALETTE.orange;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Active Codes: ${vqRes.activeCodes} / 8`, left.x + 12, left.y + (isCompact ? 68 : 88));
-      ctx.fillText(`Perplexity: ${vqRes.perplexity.toFixed(2)}`, left.x + 12, left.y + (isCompact ? 84 : 108));
-      ctx.fillText(`Quant MSE: ${vqRes.quantizationMse.toFixed(3)}`, left.x + 12, left.y + (isCompact ? 100 : 128));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, Math.max(20, contentMaxY - left.y));
+      ctx.clip();
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(`Beta = ${sim.commitmentBeta.toFixed(2)}  |  EMA = ${sim.useEma ? "On" : "Off"}  |  Reset = ${sim.deadReset ? "On" : "Off"}`, left.x + 8, left.y + (isCompact ? 10 : 14));
+
+      if (isCompact) {
+        drawPillLabel(ctx, `Beta: ${sim.commitmentBeta.toFixed(2)}`, left.x + left.w - 4, left.y + 10, {
+          align: "right",
+          color: PALETTE.purple,
+          border: PALETTE.purple + "55",
+          font: "600 9px ui-monospace, monospace",
+          padX: 5,
+          padY: 2,
+          bounds: left
+        });
+      }
+
+      ctx.fillStyle = vqRes.activeCodes >= 5 ? PALETTE.green : PALETTE.orange;
+      ctx.font = isCompact ? "bold 10.5px sans-serif" : "bold 12px sans-serif";
+      ctx.fillText(`Active Codes: ${vqRes.activeCodes} / 8`, left.x + 8, left.y + (isCompact ? 28 : 34));
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "600 10px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(`Perplexity: ${vqRes.perplexity.toFixed(2)}   |   Quant MSE: ${vqRes.quantizationMse.toFixed(3)}`, left.x + 8, left.y + (isCompact ? 43 : 54));
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText(`Commitment Loss: ${vqRes.commitmentLoss.toFixed(3)}`, left.x + 8, left.y + (isCompact ? 57 : 72));
+
+      // Perplexity history chart on non-compact viewports
+      const histTop = left.y + 84;
+      const histH = contentMaxY - histTop - 6;
+      if (!isCompact && histH >= 52 && vqRes.perplexityHistory.length > 1) {
+        ctx.fillStyle = "#fafbfc";
+        ctx.fillRect(left.x + 8, histTop, left.w - 16, histH);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.strokeRect(left.x + 8, histTop, left.w - 16, histH);
+
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = "600 10px sans-serif";
+        ctx.fillText("Codebook Perplexity Across Training Steps (max 8.0)", left.x + 14, histTop + 13);
+
+        const px0 = left.x + 16;
+        const px1 = left.x + left.w - 16;
+        const py0 = histTop + 22;
+        const py1 = histTop + histH - 10;
+
+        ctx.strokeStyle = PALETTE.purple;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        vqRes.perplexityHistory.forEach((perp, idx) => {
+          const x = px0 + (idx / Math.max(1, vqRes.perplexityHistory.length - 1)) * (px1 - px0);
+          const y = py1 - clamp((perp - 1) / 7, 0, 1) * Math.max(10, py1 - py0);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+      ctx.restore();
+
+      // Dedicated bottom slider track for Commitment Beta
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(track.x0, track.y);
+      ctx.lineTo(track.x1, track.y);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "9px monospace";
+      ctx.textAlign = "right";
+      ctx.fillText("0.05", track.x0 - 5, track.y + 3);
+      ctx.textAlign = "left";
+      ctx.fillText("1.50", track.x1 + 5, track.y + 3);
 
       // Right panel: scatter plot of latents & codebook centroids
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText("Latent Space & Centroids", right.x + 12, right.y + 18);
+      ctx.font = isCompact ? "600 10px sans-serif" : "600 11.5px sans-serif";
+      ctx.fillText("Latent Clouds (Blue) & Codebook Centroids (Purple)", right.x + 10, right.y + 13);
 
-      const plotX = right.x + 18;
-      const plotY = right.y + 28;
-      const plotW = Math.max(60, right.w - 36);
-      const plotH = Math.max(60, right.h - 40);
+      const plotX = right.x + 10;
+      const plotY = right.y + 22;
+      const plotW = Math.max(50, right.w - 20);
+      const plotH = Math.max(50, right.h - 28);
 
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(plotX, plotY, plotW, plotH);
       ctx.strokeStyle = PALETTE.line;
       ctx.strokeRect(plotX, plotY, plotW, plotH);
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
+
       const toScreen = (v: [number, number]): [number, number] => {
-        const sx = plotX + clamp((v[0] + 3) / 6, 0.04, 0.96) * plotW;
-        const sy = plotY + plotH - clamp((v[1] + 3) / 6, 0.04, 0.96) * plotH;
+        const sx = plotX + clamp((v[0] + 3) / 6, 0.05, 0.95) * plotW;
+        const sy = plotY + plotH - clamp((v[1] + 3) / 6, 0.05, 0.95) * plotH;
         return [sx, sy];
       };
 
       vqRes.latents.forEach((lat) => {
         const [sx, sy] = toScreen(lat);
-        ctx.fillStyle = "rgba(59, 130, 246, 0.4)";
+        ctx.fillStyle = "rgba(59, 130, 246, 0.42)";
         ctx.beginPath();
         ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -849,20 +1132,30 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
 
         const lx = clamp(sx + 7, plotX + 4, plotX + plotW - 18);
         const ly = clamp(sy + 3, plotY + 11, plotY + plotH - 5);
-        const collides = placedLabels.some((p) => Math.abs(p.x - lx) < 18 && Math.abs(p.y - ly) < 12);
+        const collides = placedLabels.some((pt) => Math.abs(pt.x - lx) < 18 && Math.abs(pt.y - ly) < 12);
         if (!collides && (!isCompact || k % 2 === 0)) {
           ctx.fillStyle = PALETTE.ink;
-          ctx.font = "9px sans-serif";
+          ctx.font = "9px monospace";
           ctx.fillText(`e${k}`, lx, ly);
           placedLabels.push({ x: lx, y: ly });
         }
       });
+      ctx.restore();
     }
 
-    // Draw drag handle
-    const handles = labD4AutoregressiveMaskedDiffusion.getHandles ? labD4AutoregressiveMaskedDiffusion.getHandles(safe, state) : [];
+    ctx.restore();
+
+    const handles = labD4AutoregressiveMaskedDiffusion.getHandles
+      ? labD4AutoregressiveMaskedDiffusion.getHandles(safe, state)
+      : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        accent: sim.view === "vq" ? PALETTE.purple : PALETTE.blue,
+        labelOffsetY: -18,
+        bounds: panels.left
+      });
     }
   },
 

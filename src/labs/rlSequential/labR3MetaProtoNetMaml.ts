@@ -40,6 +40,10 @@ const DEFAULT_PARAMS: LabParams = {
   useSecondOrder: true
 };
 
+const PROTO_DOMAIN_MIN = -2.6;
+const PROTO_DOMAIN_MAX = 2.6;
+const PROTO_DOMAIN_SPAN = PROTO_DOMAIN_MAX - PROTO_DOMAIN_MIN;
+
 function toSimParams(params: LabParams): LabR3Sim {
   const viewRaw = String(params.view ?? "protonet");
   const view: "protonet" | "maml" = viewRaw === "maml" ? "maml" : "protonet";
@@ -50,7 +54,7 @@ function toSimParams(params: LabParams): LabR3Sim {
   const innerSteps = clamp(Math.round(Number(params.innerSteps ?? 2)), 1, 5);
   const useSecondOrder = Boolean(params.useSecondOrder ?? true);
 
-  const lastParamsKey = `${view}|${supportSpread.toFixed(3)}|${queryX.toFixed(2)}|${queryY.toFixed(2)}|${innerLr.toFixed(2)}|${innerSteps}|${useSecondOrder}`;
+  const lastParamsKey = `${view}|${supportSpread.toFixed(3)}|${queryX.toFixed(3)}|${queryY.toFixed(3)}|${innerLr.toFixed(3)}|${innerSteps}|${useSecondOrder}`;
   return {
     view,
     supportSpread,
@@ -68,6 +72,29 @@ function syncSimWithParams(sim: LabR3Sim, params: LabParams): void {
   if (sim.lastParamsKey !== next.lastParamsKey) {
     Object.assign(sim, next);
   }
+}
+
+function getInnerPlotRect(inner: { x: number; y: number; w: number; h: number }) {
+  const padX = inner.w < 260 ? 6 : 12;
+  const topPad = inner.h < 140 ? 2 : 8;
+  const botPad = inner.h < 140 ? 2 : 10;
+  return {
+    plotX: inner.x + padX,
+    plotY: inner.y + topPad,
+    plotW: Math.max(40, inner.w - padX * 2),
+    plotH: Math.max(36, inner.h - topPad - botPad)
+  };
+}
+
+function estimateInnerBox(panel: { x: number; y: number; w: number; h: number }) {
+  const headerH = panel.h < 148 ? (panel.h < 120 ? 19 : 22) : panel.w < 460 ? 30 : 34;
+  const pad = panel.h < 148 ? (panel.h < 120 ? 6 : 8) : panel.w < 460 ? 10 : 12;
+  return {
+    x: panel.x + pad,
+    y: panel.y + headerH,
+    w: Math.max(40, panel.w - pad * 2),
+    h: Math.max(36, panel.h - headerH - pad)
+  };
 }
 
 const LabR3Inspector: React.FC<LabInspectorProps<LabR3Sim>> = ({ params, setParam }) => {
@@ -124,7 +151,7 @@ const LabR3Inspector: React.FC<LabInspectorProps<LabR3Sim>> = ({ params, setPara
           React.createElement(
             "div",
             null,
-            React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Query X: ${p.queryX.toFixed(2)}`),
+            React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Query X Pos: ${p.queryX.toFixed(2)}`),
             React.createElement("input", {
               type: "range",
               min: -1.8,
@@ -288,8 +315,8 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "intro-1",
       kicker: "Few-Shot Episodes",
-      title: "Learning to Learn from Sparse Data",
-      body: "Standard neural networks require thousands of examples to generalize. Meta-learning trains models on distributions of tasks, dividing each episode into a support set for rapid adaptation and a query set for evaluating generalization. This builds upon foundational concepts covered in [Lab M.3](#lab=bias-variance-evidence-laplace).",
+      title: "Learning to Classify from Four Snapshots",
+      body: "Suppose a field robot must recognize three unfamiliar terrain hazards after seeing only four labeled examples of each. On the canvas right now, the left panel plots a 2D embedding box holding three colored support clusters (blue, green, red), white-centered diamond class prototypes, shaded Voronoi decision cells, and an orange query star, while the right panel bars display live class probabilities. Building on uncertainty foundations from [Lab M.3](#lab=bias-variance-evidence-laplace), meta-learning splits episodes into support and query sets for fast few-shot adaptation.",
       callout: "Episodes split tasks into support adaptation and query evaluation sets.",
       presetPatch: { view: "protonet", supportSpread: 0.45, queryX: 0.15, queryY: 0.2 }
     },
@@ -297,7 +324,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       id: "intro-2",
       kicker: "Metric Prototyping",
       title: "Prototypical Networks & Voronoi Partitions",
-      body: "Prototypical Networks compute a class prototype as the mean embedding of its support samples. Query points are classified by computing squared Euclidean distances to each prototype, inducing crisp Voronoi decision boundaries across the embedding space.",
+      body: "Prototypical Networks compute a class prototype $c_k$ as the mean embedding of its support samples. Query points are classified by computing negative squared Euclidean distances to each prototype, inducing crisp Voronoi decision boundaries across the embedding space.",
       callout: "Prototypes define class centroids for distance-based softmax classification.",
       presetPatch: { view: "protonet", supportSpread: 0.2, queryX: -0.5, queryY: -0.5 }
     },
@@ -313,7 +340,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       id: "intro-4",
       kicker: "Bilevel Optimization",
       title: "Model-Agnostic Meta-Learning (MAML)",
-      body: "MAML optimizes a meta-initialization vector such that a small number of gradient descent steps on task support data yields maximal performance on task query data. This bilevel objective trains the model specifically for fast adaptability.",
+      body: "MAML optimizes a meta-initialization vector $\\theta$ such that a small number of gradient descent steps on task support data yields maximal performance on task query data. This bilevel objective trains the model specifically for fast adaptability.",
       callout: "The outer loop optimizes initial parameters for rapid inner-loop adaptation.",
       presetPatch: { view: "maml", innerSteps: 2, useSecondOrder: true, innerLr: 0.25 }
     },
@@ -331,18 +358,18 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-1",
       title: "Tighten ProtoNet Support Dispersion",
-      body: "In the Prototypical Networks view, the left panel displays support points for three classes, diamond prototype centroids, and a movable query star. The right panel plots posterior classification probabilities. Tighten supportSpread from its wide starting value down to 0.30 or below to witness clustering clarity.",
+      body: "In the Prototypical Networks view, the left panel displays support points for three classes, diamond prototype centroids, and a movable query star. The right panel plots posterior classification probabilities. Tighten Support Spread from its wide starting dispersion down to 0.30 or below to sharpen cluster separation.",
       tryPrompt: "Lower Support Spread to 0.30 or below in ProtoNet view.",
       presetPatch: { view: "protonet", supportSpread: 0.85, queryX: 0.15, queryY: 0.2 },
       visibleControls: ["supportSpread", "queryX"],
       visibleLayers: ["protonet"],
       focusHandles: ["query-handle"],
-      whyExplanation: "Narrower support clusters reduce intra-class variance, sharpening prototype centroids and separating Voronoi partition boundaries.",
+      whyExplanation: "Reducing support dispersion pulls same-class embeddings tightly around their true centers, shrinking prototype estimation variance and stabilizing the linear Voronoi bisectors between competing class regions.",
       takeaway: "Low support dispersion sharpens prototypical classification confidence.",
       goal: {
         prompt: "Lower Support Spread to 0.30 or lower in ProtoNet view.",
         check: (sim: LabR3Sim) => sim.view === "protonet" && sim.supportSpread <= 0.3,
-        progressText: (sim: LabR3Sim) => `supportSpread = ${sim.supportSpread.toFixed(2)} (target <= 0.30)`
+        progressText: (sim: LabR3Sim) => `Support spread = ${sim.supportSpread.toFixed(2)} (target <= 0.30)`
       },
       formalization: {
         label: "Prototypical Distance Softmax",
@@ -364,32 +391,32 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-2",
       title: "Shift Query Position for Class 0 Confidence",
-      body: "Drag the query star in the left panel or adjust Query X slider to the left (<= -0.75) towards Class 0. Observe how the Class 0 probability bar in the right panel surges above 0.55 as the query crosses the Voronoi boundary.",
-      tryPrompt: "Shift Query X to -0.75 or below so Class 0 probability exceeds 0.55.",
-      presetPatch: { view: "protonet", supportSpread: 0.25, queryX: 0.15, queryY: 0.2 },
+      body: "Drag the orange query star in the left panel or slide Query X Pos left to -0.75 or below toward Class 0. Observe how the Class 0 probability bar in the right panel surges above 55% as the query crosses the Voronoi boundary.",
+      tryPrompt: "Shift Query X Pos to -0.75 or below so Class 0 probability exceeds 55%.",
+      presetPatch: { view: "protonet", supportSpread: 0.25, queryX: 0.15, queryY: -0.4 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Voronoi Geometry",
           title: "Decision Boundaries in Metric Space",
-          body: "Equidistant hyperplanes form convex Voronoi cells around each prototype centroid.",
+          body: "Because squared Euclidean distance grows quadratically away from each prototype mean, the set of points equidistant between any two class centroids forms a straight hyperplane. Together, these bisectors partition the embedding space into convex Voronoi cells.",
           callout: "Watch query probabilities update instantly as you cross cell borders."
         }
       ],
       visibleControls: ["supportSpread", "queryX"],
       visibleLayers: ["protonet"],
       focusHandles: ["query-handle"],
-      whyExplanation: "Moving closer to a prototype centroid diminishes squared Euclidean distance, exponentially dominating the softmax denominator.",
+      whyExplanation: "Moving the query point deeper inside the Class 0 Voronoi basin reduces its squared Euclidean distance to the Class 0 centroid relative to other prototypes, exponentially concentrating softmax probability mass onto Class 0.",
       takeaway: "Query classification reflects relative proximity to class prototype vectors.",
       goal: {
-        prompt: "Shift Query X to -0.75 or lower in ProtoNet view.",
+        prompt: "Shift Query X Pos to -0.75 or lower in ProtoNet view.",
         check: (sim: LabR3Sim) => {
           const res = computeProtoNetAndMaml(sim);
           return sim.view === "protonet" && sim.queryX <= -0.75 && res.queryProbs[0] > 0.55;
         },
         progressText: (sim: LabR3Sim) => {
           const res = computeProtoNetAndMaml(sim);
-          return `queryX = ${sim.queryX.toFixed(2)}, Class 0 Prob = ${(res.queryProbs[0] * 100).toFixed(1)}% (target > 55%)`;
+          return `Query X = ${sim.queryX.toFixed(2)}, Class 0 Prob = ${(res.queryProbs[0] * 100).toFixed(1)}% (target > 55%)`;
         }
       },
       formalization: {
@@ -412,32 +439,32 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-3",
       title: "Raise Inner Adaptation Steps in MAML",
-      body: "Switch to the MAML Bilevel view. The left panel shows 2D parameter space with three task optima dots, joint compromise trajectories (orange dashed), and MAML trajectories (blue solid). Raise innerSteps from 1 to 3 or higher so MAML adapted loss drops below joint adapted loss.",
-      tryPrompt: "Switch to MAML view and raise Inner Steps to 3 or higher.",
+      body: "In the MAML Bilevel view, the left panel shows 2D parameter space with three task optima dots, joint compromise paths (orange dashed), and MAML paths (blue solid). Raise Inner Steps from 1 to 3 or higher so MAML adapted loss drops below joint adapted loss.",
+      tryPrompt: "Raise Inner Steps to 3 or higher in MAML Bilevel view.",
       presetPatch: { view: "maml", innerSteps: 1, useSecondOrder: true, innerLr: 0.25 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Bilevel Adaptation",
           title: "Adapting in Few Gradient Steps",
-          body: "MAML optimizes initialization parameters so a few gradient updates steer the model directly to task-specific optima.",
+          body: "Standard multi-task training converges to a joint compromise parameter vector weighted by average curvature, which often sits far from stiff task axes. MAML instead finds an initialization specifically positioned so a handful of inner gradient steps reach every task optimum rapidly.",
           callout: "Compare the blue MAML trajectories against orange joint compromise paths."
         }
       ],
-      visibleControls: ["innerSteps", "innerLr", "useSecondOrder"],
+      visibleControls: ["view", "innerSteps", "innerLr", "useSecondOrder"],
       visibleLayers: ["maml"],
       focusHandles: ["maml-handle"],
-      whyExplanation: "More inner adaptation steps allow the adapted parameters to traverse further down task loss surfaces from the meta-initialization point.",
+      whyExplanation: "Increasing the number of inner gradient steps allows the meta-learned initialization to descend further along each task's anisotropic loss valley, outperforming the static joint initialization in post-adaptation query loss.",
       takeaway: "Multi-step inner adaptation enables rapid task-specific fine-tuning.",
       goal: {
-        prompt: "Raise Inner Steps to 3 or higher in MAML view.",
+        prompt: "Raise Inner Steps to 3 or higher in MAML Bilevel view.",
         check: (sim: LabR3Sim) => {
           const res = computeProtoNetAndMaml(sim);
           return sim.view === "maml" && sim.innerSteps >= 3 && res.mamlAdaptedLoss < res.jointAdaptedLoss;
         },
         progressText: (sim: LabR3Sim) => {
           const res = computeProtoNetAndMaml(sim);
-          return `innerSteps = ${sim.innerSteps}, MAML Loss = ${res.mamlAdaptedLoss.toFixed(2)}, Joint Loss = ${res.jointAdaptedLoss.toFixed(2)}`;
+          return `Inner steps = ${sim.innerSteps}, MAML Loss = ${res.mamlAdaptedLoss.toFixed(2)}, Joint Loss = ${res.jointAdaptedLoss.toFixed(2)}`;
         }
       },
       formalization: {
@@ -449,7 +476,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
         question: "What is the primary objective of the MAML outer loop?",
         options: [
           "To maximize the training loss on all tasks simultaneously",
-          "To optimize the meta-initialization parameters $\\theta$ for rapid adaptation after inner steps",
+          "To optimize the meta-initialization parameters for rapid adaptation after inner steps",
           "To compute exact class prototype centroids",
           "To eliminate all gradient updates entirely"
         ],
@@ -460,27 +487,27 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-4",
       title: "Enable Second-Order Hessian Meta-Gradient",
-      body: "Toggle Second-Order Hessian from false (FOMAML) to true in the MAML view. Notice how exact Hessian-vector products accurately account for how the inner gradient direction changes with respect to meta-parameters.",
-      tryPrompt: "Toggle Second-Order Hessian to true in MAML view.",
+      body: "Toggle Second-Order Hessian from FOMAML to Exact H-Vector in the MAML Bilevel view. Notice how exact Hessian-vector products account for how the inner gradient direction curves with respect to meta-parameters.",
+      tryPrompt: "Toggle Second-Order Hessian to Exact H-Vector in MAML view.",
       presetPatch: { view: "maml", innerSteps: 2, useSecondOrder: false, innerLr: 0.25 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Exact Bilevel Gradients",
           title: "Hessian-Vector Products vs FOMAML",
-          body: "Second-order MAML differentiates through the inner gradient update, capturing curvature via Jacobian-vector products.",
+          body: "Differentiating the post-adaptation query loss back through an inner gradient step introduces the Jacobian factor $(I - \\alpha \\nabla^2_\\theta \\mathcal{L})$. First-order MAML drops the Hessian term for speed, whereas exact second-order MAML captures task curvature to align the initialization accurately.",
           callout: "Observe the trajectory refinement when second-order Hessians are active."
         }
       ],
       visibleControls: ["innerSteps", "innerLr", "useSecondOrder"],
       visibleLayers: ["maml"],
       focusHandles: ["maml-handle"],
-      whyExplanation: "Ignoring second-order Hessian terms in FOMAML introduces approximation error when task loss surfaces have high curvature.",
+      whyExplanation: "Restoring second-order Hessian terms preserves the curvature correction along each inner gradient step, steering the meta-initialization away from steep anisotropic directions where first-order FOMAML drifts.",
       takeaway: "Second-order meta-gradients capture task curvature for optimal initialization.",
       goal: {
-        prompt: "Toggle Second-Order Hessian to true in MAML view.",
+        prompt: "Toggle Second-Order Hessian to Exact H-Vector in MAML view.",
         check: (sim: LabR3Sim) => sim.view === "maml" && sim.useSecondOrder === true,
-        progressText: (sim: LabR3Sim) => `useSecondOrder = ${sim.useSecondOrder}`
+        progressText: (sim: LabR3Sim) => `Second-order Hessian: ${sim.useSecondOrder ? "Exact H-Vector" : "FOMAML"}`
       },
       formalization: {
         label: "MAML Outer Meta-Gradient",
@@ -554,13 +581,13 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       question: "What makes MAML a bilevel optimization problem?",
       options: [
         "It uses two separate neural network architectures simultaneously",
-        "The outer loop optimizes meta-parameters $\\theta$ while the inner loop adapts parameters $\\theta'$ on task support data",
+        "The outer loop optimizes meta-parameters while the inner loop adapts task parameters on support data",
         "It trains on two datasets at alternating time steps",
         "It requires two GPUs to run forward passes"
       ],
       correctIndex: 1,
       hint: "Inner adaptation feeds into outer evaluation.",
-      explanation: "Bilevel structure involves an inner gradient optimization nested inside an outer meta-initialization update."
+      explanation: "Bilevel structure involves an inner gradient optimization on $\\theta'$ nested inside an outer meta-initialization update on $\\theta$."
     },
     {
       id: "quiz-5",
@@ -611,13 +638,10 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true);
     if (sim.view === "protonet") {
-      const left = panels.left;
-      const plotX = left.x + 16;
-      const plotY = left.y + 48;
-      const plotW = left.w - 32;
-      const plotH = left.h - 62;
-      const hx = plotX + ((sim.queryX + 1.8) / 3.6) * plotW;
-      const hy = plotY + ((1.8 - sim.queryY) / 3.6) * plotH;
+      const innerLeft = estimateInnerBox(panels.left);
+      const { plotX, plotY, plotW, plotH } = getInnerPlotRect(innerLeft);
+      const hx = plotX + ((sim.queryX - PROTO_DOMAIN_MIN) / PROTO_DOMAIN_SPAN) * plotW;
+      const hy = plotY + ((PROTO_DOMAIN_MAX - sim.queryY) / PROTO_DOMAIN_SPAN) * plotH;
       return [
         {
           id: "query-handle",
@@ -632,8 +656,8 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       return [
         {
           id: "maml-handle",
-          x: left.x + left.w - 48,
-          y: left.y + left.h - 14,
+          x: clamp(left.x + left.w - 42, left.x + 28, left.x + left.w - 18),
+          y: clamp(left.y + left.h - 14, left.y + 32, left.y + left.h - 12),
           radius: 10,
           label: "drag inner lr"
         }
@@ -643,11 +667,23 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabR3Sim) => {
     if (handleId === "query-handle") {
-      sim.queryX = clamp(sim.queryX + pointer.dx * 0.02, -1.8, 1.8);
-      sim.queryY = clamp(sim.queryY + pointer.dy * 0.02, -1.8, 1.8);
+      const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+      const innerLeft = estimateInnerBox(panels.left);
+      const { plotX, plotY, plotW, plotH } = getInnerPlotRect(innerLeft);
+      const rawX = PROTO_DOMAIN_MIN + ((pointer.x - plotX) / Math.max(20, plotW)) * PROTO_DOMAIN_SPAN;
+      const rawY = PROTO_DOMAIN_MAX - ((pointer.y - plotY) / Math.max(20, plotH)) * PROTO_DOMAIN_SPAN;
+      const nextX = Number(clamp(rawX, -1.8, 1.8).toFixed(2));
+      const nextY = Number(clamp(rawY, -1.8, 1.8).toFixed(2));
+      sim.queryX = nextX;
+      sim.queryY = nextY;
+      pointer.setParam?.("queryX", nextX);
+      pointer.setParam?.("queryY", nextY);
     } else if (handleId === "maml-handle") {
-      sim.innerLr = clamp(sim.innerLr + pointer.dx * 0.005, 0.05, 0.35);
+      const nextLr = Number(clamp(sim.innerLr + pointer.dx * 0.004, 0.05, 0.35).toFixed(3));
+      sim.innerLr = nextLr;
+      pointer.setParam?.("innerLr", Number(nextLr.toFixed(2)));
     }
+    sim.lastParamsKey = `${sim.view}|${sim.supportSpread.toFixed(3)}|${sim.queryX.toFixed(3)}|${sim.queryY.toFixed(3)}|${sim.innerLr.toFixed(3)}|${sim.innerSteps}|${sim.useSecondOrder}`;
   },
 
   getHud: (sim: LabR3Sim, params: LabParams): HudMetric[] => {
@@ -679,43 +715,51 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     if (sim.view === "protonet") {
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "ProtoNet Support & Voronoi", undefined, PALETTE.blue);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Query Probabilities", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const isCompact = left.w < 260 || left.h < 180;
+      const isRightCompact = right.w < 260 || right.h < 160;
 
       // Left panel: Voronoi grid & support clusters & prototypes & query star
-      ctx.save();
-      const plotX = left.x + 16;
-      const plotY = left.y + 26;
-      const plotW = left.w - 32;
-      const plotH = left.h - 40;
+      const { plotX, plotY, plotW, plotH } = getInnerPlotRect(left);
 
-      // Background grid box
+      ctx.save();
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.fillRect(plotX, plotY, plotW, plotH);
-      ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+      // Clip everything inside the Voronoi plot box [-2.6, 2.6]^2
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
 
       const toScreen = (vx: number, vy: number): [number, number] => {
-        const sx = plotX + (vx + 1.8) / 3.6 * plotW;
-        const sy = plotY + (1.8 - vy) / 3.6 * plotH;
+        const sx = plotX + ((vx - PROTO_DOMAIN_MIN) / PROTO_DOMAIN_SPAN) * plotW;
+        const sy = plotY + ((PROTO_DOMAIN_MAX - vy) / PROTO_DOMAIN_SPAN) * plotH;
         return [sx, sy];
       };
 
-      // Draw soft Voronoi background tint from kernel voronoiGrid
+      // Map kernel voronoiGrid (covering [-2.2, 2.2]) cleanly onto [-2.6, 2.6] tiles
       const vGrid = res.voronoiGrid;
       const gRows = vGrid.length;
       const gCols = vGrid[0]?.length ?? 14;
-      const cellW = plotW / gCols;
-      const cellH = plotH / gRows;
-      const vorColors = ["rgba(59, 130, 246, 0.10)", "rgba(16, 185, 129, 0.10)", "rgba(239, 68, 68, 0.10)"];
-      for (let r = 0; r < gRows; r++) {
-        for (let c = 0; c < gCols; c++) {
-          ctx.fillStyle = vorColors[vGrid[r][c]] ?? vorColors[0];
-          ctx.fillRect(plotX + c * cellW, plotY + r * cellH, cellW + 0.5, cellH + 0.5);
+      const tileN = 22;
+      const tileW = plotW / tileN;
+      const tileH = plotH / tileN;
+      const vorColors = ["rgba(59, 130, 246, 0.11)", "rgba(16, 185, 129, 0.11)", "rgba(239, 68, 68, 0.11)"];
+      for (let tr = 0; tr < tileN; tr++) {
+        const wy = PROTO_DOMAIN_MAX - ((tr + 0.5) / tileN) * PROTO_DOMAIN_SPAN;
+        const gr = clamp(Math.round(((2.2 - wy) / 4.4) * (gRows - 1)), 0, gRows - 1);
+        for (let tc = 0; tc < tileN; tc++) {
+          const wx = PROTO_DOMAIN_MIN + ((tc + 0.5) / tileN) * PROTO_DOMAIN_SPAN;
+          const gc = clamp(Math.round(((wx + 2.2) / 4.4) * (gCols - 1)), 0, gCols - 1);
+          const cls = vGrid[gr]?.[gc] ?? 0;
+          ctx.fillStyle = vorColors[cls] ?? vorColors[0];
+          ctx.fillRect(plotX + tc * tileW, plotY + tr * tileH, tileW + 0.6, tileH + 0.6);
         }
       }
 
-      // Draw support points
+      // Support points + Prototype diamonds + labels (clipped inside Voronoi box)
       const classColors = [PALETTE.blue, PALETTE.green, PALETTE.red];
       for (let c = 0; c < 3; c++) {
         const pts = res.supportPoints[c];
@@ -723,43 +767,46 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
         for (const pt of pts) {
           const [sx, sy] = toScreen(pt[0], pt[1]);
           ctx.beginPath();
-          ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+          ctx.arc(sx, sy, isCompact ? 3.2 : 4, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Prototype diamond
         const proto = res.prototypes[c];
         const [psx, psy] = toScreen(proto[0], proto[1]);
+        const dSize = isCompact ? 5.5 : 7;
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = classColors[c];
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(psx, psy - 7);
-        ctx.lineTo(psx + 7, psy);
-        ctx.lineTo(psx, psy + 7);
-        ctx.lineTo(psx - 7, psy);
+        ctx.moveTo(psx, psy - dSize);
+        ctx.lineTo(psx + dSize, psy);
+        ctx.lineTo(psx, psy + dSize);
+        ctx.lineTo(psx - dSize, psy);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
+        const labelText = isCompact ? `C${c}` : `C${c} Proto`;
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.textAlign = c === 1 ? "right" : "left";
-        ctx.textBaseline = "alphabetic";
-        const pxLabel = c === 1 ? psx - 10 : psx + 10;
-        ctx.fillText(isCompact ? `C${c}` : `C${c} Proto`, pxLabel, psy + 3);
+        ctx.font = isCompact ? "600 8.5px sans-serif" : "600 10px sans-serif";
+        ctx.textBaseline = "middle";
+        const placeLeft = psx > plotX + plotW * 0.62 || (c === 2 && plotH < 100);
+        ctx.textAlign = placeLeft ? "right" : "left";
+        const lxRaw = placeLeft ? psx - dSize - 4 : psx + dSize + 4;
+        const lx = clamp(lxRaw, plotX + 4, plotX + plotW - 4);
+        const ly = clamp(psy, plotY + 9, plotY + plotH - 9);
+        ctx.fillText(labelText, lx, ly);
       }
 
       // Query star
-      const [qsx, qsy] = toScreen(res.prototypes ? sim.queryX : 0, res.prototypes ? sim.queryY : 0);
+      const [qsx, qsy] = toScreen(sim.queryX, sim.queryY);
       ctx.fillStyle = PALETTE.orange;
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      // Draw star
       for (let i = 0; i < 5; i++) {
         const angle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
-        const rOuter = 8;
-        const rInner = 3.5;
+        const rOuter = isCompact ? 6.5 : 8;
+        const rInner = isCompact ? 2.8 : 3.5;
         const xOuter = qsx + rOuter * Math.cos(angle);
         const yOuter = qsy + rOuter * Math.sin(angle);
         const xInner = qsx + rInner * Math.cos(angle + Math.PI / 5);
@@ -773,107 +820,120 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       ctx.stroke();
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText("Query", qsx + 10, qsy - 4);
+      ctx.font = isCompact ? "600 9px sans-serif" : "600 10px sans-serif";
+      const qLabelLeft = qsx > plotX + plotW * 0.72;
+      ctx.textAlign = qLabelLeft ? "right" : "left";
+      ctx.textBaseline = "middle";
+      const qLabelY = qsy < plotY + plotH * 0.58 ? qsy + 9 : qsy - 8;
+      ctx.fillText(
+        "Query",
+        clamp(qLabelLeft ? qsx - 10 : qsx + 10, plotX + 4, plotX + plotW - 4),
+        clamp(qLabelY, plotY + 9, plotY + plotH - 9)
+      );
       ctx.restore();
 
-      // Right panel: 3 horizontal probability bars
-      ctx.save();
-      const rx = right.x + 16;
-      let ry = right.y + 28;
-      const rw = Math.max(80, right.w - 32);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
+      ctx.restore();
 
+      // Right panel: 3 horizontal probability bars bounded inside right inner rect
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 12;
+      const rw = Math.max(60, right.w - 24);
+      const availH = Math.max(40, right.h - 8);
+      const titleH = isRightCompact ? 16 : 22;
+      const showFooter = availH >= 150;
+      const footerH = showFooter ? 18 : 0;
+      const slotH = clamp(Math.floor((availH - titleH - footerH) / 3), 18, 38);
+      const barH = clamp(Math.floor(slotH * 0.36), 5, 13);
+
+      let ry = right.y + (isRightCompact ? 12 : 16);
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
+      ctx.font = isRightCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillText("Query Class Probabilities", rx, ry);
-      ry += isCompact ? 18 : 24;
+      ry += titleH - 4;
 
       const probs = res.queryProbs;
       for (let c = 0; c < 3; c++) {
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = "10px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(`Class ${c}`, rx, ry);
+        const labelY = ry + Math.min(10, Math.floor(slotH * 0.4));
+        const barY = labelY + 3;
+        const pWidth = Math.max(3, Math.min(rw, probs[c] * rw));
 
-        const barY = ry + 4;
-        const barH = 14;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`Class ${c}`, rx, labelY);
+        ctx.textAlign = "right";
+        ctx.fillText(`${(probs[c] * 100).toFixed(1)}%`, rx + rw, labelY);
+
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, barY, rw, barH);
-
-        const pWidth = Math.max(2, Math.min(rw, probs[c] * rw));
         ctx.fillStyle = classColors[c];
         ctx.fillRect(rx, barY, pWidth, barH);
 
-        ctx.fillStyle = PALETTE.ink;
-        ctx.textAlign = "right";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(`${(probs[c] * 100).toFixed(1)}%`, rx + rw, barY - 2);
-
-        ry += isCompact ? 32 : 38;
+        ry += slotH;
       }
 
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      if (ry + 14 < right.y + right.h) {
-        ctx.fillText("Softmax over -||x - proto||^2", rx, ry);
+      if (showFooter) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("Softmax over negative squared distance", rx, ry + 10);
       }
       ctx.restore();
-
     } else {
       // MAML View
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "MAML Parameter Space [-2, 2]", undefined, PALETTE.purple);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Bilevel Loss & Distance", undefined, PALETTE.blue);
-      const isCompact = left.w < 260 || left.h < 220;
+      const isCompact = left.w < 260 || left.h < 180;
+      const isRightCompact = right.w < 260 || right.h < 160;
 
-      // Left panel: 2D parameter space
+      // Left panel: 2D parameter space clipped strictly inside plot box
+      const { plotX, plotY, plotW, plotH } = getInnerPlotRect(left);
+
       ctx.save();
-      const plotX = left.x + 16;
-      const plotY = left.y + 26;
-      const plotW = left.w - 32;
-      const plotH = left.h - 40;
-
       ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1;
       ctx.fillRect(plotX, plotY, plotW, plotH);
-      ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
 
       const toScreenMaml = (vx: number, vy: number): [number, number] => {
-        const sx = plotX + (vx + 2.0) / 4.0 * plotW;
-        const sy = plotY + (2.0 - vy) / 4.0 * plotH;
+        const sx = plotX + ((vx + 2.0) / 4.0) * plotW;
+        const sy = plotY + ((2.0 - vy) / 4.0) * plotH;
         return [sx, sy];
       };
 
-      // Draw task optima dots matching kernel taskOptima
       const taskOptima: [number, number][] = [[-1.2, 0.8], [1.3, 0.7], [0.0, -1.2]];
       const taskColors = [PALETTE.blue, PALETTE.green, PALETTE.red];
       for (let t = 0; t < 3; t++) {
         const [tsx, tsy] = toScreenMaml(taskOptima[t][0], taskOptima[t][1]);
         ctx.fillStyle = taskColors[t];
         ctx.beginPath();
-        ctx.arc(tsx, tsy, 6, 0, Math.PI * 2);
+        ctx.arc(tsx, tsy, isCompact ? 4.5 : 6, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+        ctx.font = isCompact ? "600 8.5px sans-serif" : "600 10px sans-serif";
         ctx.textAlign = t === 1 ? "right" : "left";
-        ctx.textBaseline = "alphabetic";
-        const labelX = t === 1 ? tsx - 8 : tsx + 8;
-        ctx.fillText(isCompact ? `T${t}` : `Task ${t}`, labelX, tsy + 3);
+        ctx.textBaseline = "middle";
+        const labelX = clamp(t === 1 ? tsx - 8 : tsx + 8, plotX + 4, plotX + plotW - 4);
+        ctx.fillText(isCompact ? `T${t}` : `Task ${t}`, labelX, clamp(tsy, plotY + 9, plotY + plotH - 9));
       }
 
-      // Draw joint trajectories (orange dashed)
-      const jointTrajs = res.jointTrajectories;
+      // Joint trajectories (orange dashed)
       ctx.strokeStyle = PALETTE.orange;
       ctx.lineWidth = 1.8;
       ctx.setLineDash([4, 3]);
-      for (const traj of jointTrajs) {
+      for (const traj of res.jointTrajectories) {
         if (traj.length < 2) continue;
         ctx.beginPath();
         const [startx, starty] = toScreenMaml(traj[0][0], traj[0][1]);
@@ -886,11 +946,10 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       }
       ctx.setLineDash([]);
 
-      // Draw maml trajectories (blue solid)
-      const mamlTrajs = res.mamlTrajectories;
+      // MAML trajectories (blue solid)
       ctx.strokeStyle = PALETTE.blue;
       ctx.lineWidth = 2.2;
-      for (const traj of mamlTrajs) {
+      for (const traj of res.mamlTrajectories) {
         if (traj.length < 2) continue;
         ctx.beginPath();
         const [startx, starty] = toScreenMaml(traj[0][0], traj[0][1]);
@@ -902,77 +961,84 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
         ctx.stroke();
       }
 
-      // Meta init point from actual computed trajectory start
+      // Meta init point
       const metaInitPt = res.mamlTrajectories[0]?.[0] ?? [0.0, 0.0];
       const [mix, miy] = toScreenMaml(metaInitPt[0], metaInitPt[1]);
       ctx.fillStyle = PALETTE.purple;
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(mix, miy, 6.5, 0, Math.PI * 2);
+      ctx.arc(mix, miy, isCompact ? 5 : 6.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
+      ctx.font = isCompact ? "600 8.5px sans-serif" : "600 10px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText(isCompact ? "Init" : "Meta Init theta", mix, miy - 10);
+      ctx.fillText(isCompact ? "Init" : "Meta Init", mix, clamp(miy - 9, plotY + 11, plotY + plotH - 4));
       ctx.restore();
 
-      // Right panel: Comparison bars for adapted loss and meta init distance
-      ctx.save();
-      const rx = right.x + 16;
-      let ry = right.y + 28;
-      const rw = Math.max(80, right.w - 32);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(plotX, plotY, plotW, plotH);
+      ctx.restore();
 
+      // Right panel: Comparison bars bounded inside right inner rect
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 12;
+      const rw = Math.max(60, right.w - 24);
+      const availH = Math.max(40, right.h - 8);
+      const titleH = isRightCompact ? 16 : 22;
+      const showFooter = availH >= 132;
+      const footerH = showFooter ? 32 : 0;
+      const slotH = clamp(Math.floor((availH - titleH - footerH) / 2), 20, 40);
+      const barH = clamp(Math.floor(slotH * 0.36), 5, 13);
+
+      let ry = right.y + (isRightCompact ? 12 : 16);
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
+      ctx.font = isRightCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillText("Adapted Loss Comparison", rx, ry);
-      ry += isCompact ? 18 : 24;
+      ry += titleH - 4;
 
       const maxLoss = Math.max(2.5, res.jointAdaptedLoss, res.mamlAdaptedLoss);
-      const jLossW = Math.max(4, Math.min(rw, (res.jointAdaptedLoss / maxLoss) * rw));
-      const mLossW = Math.max(4, Math.min(rw, (res.mamlAdaptedLoss / maxLoss) * rw));
+      const lossBars = [
+        { label: "Joint Adapted Loss", val: res.jointAdaptedLoss, color: PALETTE.orange },
+        { label: "MAML Adapted Loss", val: res.mamlAdaptedLoss, color: PALETTE.blue }
+      ];
 
-      // Joint Loss Bar
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(rx, ry, jLossW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(`Joint Adapted Loss: ${res.jointAdaptedLoss.toFixed(2)}`, rx, ry - 3);
-      ry += isCompact ? 28 : 34;
+      for (const lb of lossBars) {
+        const labelY = ry + Math.min(10, Math.floor(slotH * 0.4));
+        const barY = labelY + 3;
+        const bw = Math.max(4, Math.min(rw, (lb.val / maxLoss) * rw));
 
-      // MAML Loss Bar
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx, ry, mLossW, 14);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`MAML Adapted Loss: ${res.mamlAdaptedLoss.toFixed(2)}`, rx, ry - 3);
-      ry += isCompact ? 28 : 34;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(lb.label, rx, labelY);
+        ctx.textAlign = "right";
+        ctx.fillText(lb.val.toFixed(2), rx + rw, labelY);
 
-      // Meta Init Distance & Inner LR
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      if (ry + 14 < right.y + right.h) {
-        ctx.fillText(`Meta Init Distance: ${res.metaInitDistance.toFixed(2)}`, rx, ry);
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx, barY, rw, barH);
+        ctx.fillStyle = lb.color;
+        ctx.fillRect(rx, barY, bw, barH);
+
+        ry += slotH;
       }
-      ry += isCompact ? 16 : 20;
-      if (ry + 14 < right.y + right.h) {
-        ctx.fillText(`Inner LR alpha: ${sim.innerLr.toFixed(2)} | Steps: ${sim.innerSteps}`, rx, ry);
-      }
-      ry += isCompact ? 16 : 20;
-      if (ry + 14 < right.y + right.h) {
-        ctx.fillText(`Second Order Hessian: ${sim.useSecondOrder ? "Enabled (Exact)" : "Disabled (FOMAML)"}`, rx, ry);
+
+      if (showFooter) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`Meta Dist: ${res.metaInitDistance.toFixed(2)} | Steps: ${sim.innerSteps}`, rx, ry + 11);
+        ctx.fillText(`Mode: ${sim.useSecondOrder ? "Exact Second-Order" : "FOMAML First-Order"}`, rx, ry + 25);
       }
       ctx.restore();
     }

@@ -3,6 +3,7 @@ import {
   PALETTE,
   clamp,
   computeResponsiveTwoPanels,
+  drawArrow,
   drawDragHandle,
   drawPanelFrame,
   isHandleFocused
@@ -35,8 +36,19 @@ const DEFAULT_PARAMS: LabParams = {
   confounderStrength: 1.1,
   doX: 1.0,
   mixAngle: 0.65,
-  interventionRate: 0.1
+  interventionRate: 0.0
 };
+
+function buildParamsKey(p: Omit<LabG5Sim, "lastParamsKey">): string {
+  return [
+    p.view,
+    p.causalBeta.toFixed(2),
+    p.confounderStrength.toFixed(2),
+    p.doX.toFixed(2),
+    p.mixAngle.toFixed(2),
+    p.interventionRate.toFixed(2)
+  ].join("|");
+}
 
 function toSimParams(params: LabParams): LabG5Sim {
   const viewRaw = String(params.view ?? "scm");
@@ -45,9 +57,9 @@ function toSimParams(params: LabParams): LabG5Sim {
   const confounderStrength = clamp(Number(params.confounderStrength ?? 1.1), 0.0, 1.8);
   const doX = clamp(Number(params.doX ?? 1.0), -1.5, 1.5);
   const mixAngle = clamp(Number(params.mixAngle ?? 0.65), 0.1, 1.4);
-  const interventionRate = clamp(Number(params.interventionRate ?? 0.1), 0.05, 0.8);
-  const lastParamsKey = `${view}|${causalBeta.toFixed(2)}|${confounderStrength.toFixed(2)}|${doX.toFixed(2)}|${mixAngle.toFixed(2)}|${interventionRate.toFixed(2)}`;
-  return { view, causalBeta, confounderStrength, doX, mixAngle, interventionRate, lastParamsKey };
+  const interventionRate = clamp(Number(params.interventionRate ?? 0.0), 0.0, 0.8);
+  const core = { view, causalBeta, confounderStrength, doX, mixAngle, interventionRate };
+  return { ...core, lastParamsKey: buildParamsKey(core) };
 }
 
 function syncSimWithParams(sim: LabG5Sim, params: LabParams): void {
@@ -93,56 +105,95 @@ const LabG5Inspector: React.FC<LabInspectorProps<LabG5Sim>> = ({ params, setPara
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Causal Effect beta: ${p.causalBeta.toFixed(2)}`),
+      React.createElement(
+        "label",
+        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+        `Causal Effect β: ${p.causalBeta.toFixed(2)}`
+      ),
       React.createElement("input", {
         type: "range",
         min: -1.2,
         max: 1.2,
         step: 0.1,
         value: p.causalBeta,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("causalBeta", parseFloat(e.target.value)),
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+          setParam("causalBeta", parseFloat(e.target.value)),
         style: { width: "100%" }
       })
     ),
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Confounder Strength c: ${p.confounderStrength.toFixed(2)}`),
+      React.createElement(
+        "label",
+        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+        `Confounder Strength c: ${p.confounderStrength.toFixed(2)}`
+      ),
       React.createElement("input", {
         type: "range",
         min: 0.0,
         max: 1.8,
         step: 0.1,
         value: p.confounderStrength,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("confounderStrength", parseFloat(e.target.value)),
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+          setParam("confounderStrength", parseFloat(e.target.value)),
         style: { width: "100%" }
       })
     ),
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Probe do(X = x): ${p.doX.toFixed(2)}`),
+      React.createElement(
+        "label",
+        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+        `Intervention do(X = x): ${p.doX.toFixed(2)}`
+      ),
       React.createElement("input", {
         type: "range",
         min: -1.5,
         max: 1.5,
         step: 0.1,
         value: p.doX,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("doX", parseFloat(e.target.value)),
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+          setParam("doX", parseFloat(e.target.value)),
         style: { width: "100%" }
       })
     ),
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Intervention Rate: ${p.interventionRate.toFixed(2)}`),
+      React.createElement(
+        "label",
+        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+        `Intervention Rate: ${p.interventionRate.toFixed(2)}`
+      ),
       React.createElement("input", {
         type: "range",
-        min: 0.05,
+        min: 0.0,
         max: 0.8,
         step: 0.05,
         value: p.interventionRate,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("interventionRate", parseFloat(e.target.value)),
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+          setParam("interventionRate", parseFloat(e.target.value)),
+        style: { width: "100%" }
+      })
+    ),
+    React.createElement(
+      "div",
+      null,
+      React.createElement(
+        "label",
+        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+        `Observation Mix Angle: ${p.mixAngle.toFixed(2)} rad`
+      ),
+      React.createElement("input", {
+        type: "range",
+        min: 0.1,
+        max: 1.4,
+        step: 0.05,
+        value: p.mixAngle,
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+          setParam("mixAngle", parseFloat(e.target.value)),
         style: { width: "100%" }
       })
     )
@@ -155,10 +206,12 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
   pillarId: "geom_dynamical",
   title: "Structural Causal Models, do-Interventions & CITRIS",
   shortTitle: "Causal SCMs & CITRIS",
-  subtitle: "Observational confounding versus Pearl's do-operator, Simpson sign reversal, and CITRIS temporal causal identifiability.",
+  subtitle:
+    "Observational confounding versus Pearl's do-operator, Simpson sign reversal, and CITRIS temporal causal identifiability.",
   tags: ["ML Theory", "Foundational"],
   previewKind: "causal-dag",
-  controlsSummary: "Switch between confounded SCM and CITRIS views, vary confounder strength, causal effect beta, do(X) probe, and intervention rate.",
+  controlsSummary:
+    "Switch between confounded SCM and CITRIS views; adjust causal effect, confounder strength, intervention probe, and temporal intervention rate.",
   landmarkPapers: ["lippe2022citris", "bishop2006prml", "lippe2025uvadlc"],
 
   defaultParams: DEFAULT_PARAMS,
@@ -172,25 +225,25 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "simpson-flip",
       label: "Simpson Sign Reversal",
-      description: "Confounder Z induces positive observational correlation while true causal beta is negative.",
-      params: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.2 }
+      description: "Confounder Z induces positive observational correlation while true causal effect is negative.",
+      params: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 }
     },
     {
       id: "unconfounded",
       label: "Unconfounded Direct",
-      description: "Confounder strength zero, making observational slope match true causal beta identically.",
-      params: { view: "scm", causalBeta: -0.6, confounderStrength: 0.0, doX: 1.0, interventionRate: 0.2 }
+      description: "Zero confounding strength makes observational slope match true causal effect identically.",
+      params: { view: "scm", causalBeta: -0.6, confounderStrength: 0.0, doX: 1.0, interventionRate: 0.0 }
     },
     {
       id: "citris-low-int",
-      label: "CITRIS Low Intervention",
-      description: "Sparse interventions yield high latent entanglement and cross-correlated observation mixing.",
-      params: { view: "citris", interventionRate: 0.05, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
+      label: "CITRIS Unidentifiable",
+      description: "Zero temporal interventions leave mixed sensor observations entangled with 50/50 factor ambiguity.",
+      params: { view: "citris", interventionRate: 0.0, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
     },
     {
       id: "citris-disentangled",
       label: "CITRIS Disentangled",
-      description: "Frequent interventions identify independent temporal causal factors and diagonalize assignments.",
+      description: "Frequent interventions identify independent temporal causal blocks and diagonalize assignments.",
       params: { view: "citris", interventionRate: 0.6, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
     }
   ],
@@ -208,7 +261,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       kind: "slider",
       key: "causalBeta",
-      label: "Causal Effect beta",
+      label: "Causal Effect β",
       min: -1.2,
       max: 1.2,
       step: 0.1
@@ -225,7 +278,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       kind: "slider",
       key: "doX",
-      label: "Probe do(X = x)",
+      label: "Intervention do(X = x)",
       min: -1.5,
       max: 1.5,
       step: 0.1,
@@ -235,10 +288,10 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       kind: "slider",
       key: "interventionRate",
       label: "Intervention Rate",
-      min: 0.05,
+      min: 0.0,
       max: 0.8,
       step: 0.05,
-      visibleWhen: (p: LabParams) => String(p.view ?? "citris") === "citris"
+      visibleWhen: (p: LabParams) => String(p.view ?? "scm") === "citris"
     }
   ],
 
@@ -247,40 +300,40 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "intro-1",
       kicker: "Correlation vs Causation",
       title: "Observational Confounding in Causal Graphs",
-      body: "Standard observational data aggregates across all hidden paths, confusing genuine causal mechanisms with spurious confounding. In a 3-variable fork and chain structural causal model where $Z$ causes both $X$ and $Y$, the observational regression slope mixes direct causal effects with backdoor confounding paths, linking directly to conditional independence tests in [Lab M.5](#lab=graphical-models-dsep-belief-prop).",
-      callout: "Association is not causation when unobserved confounders bridge treatment and outcome.",
-      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.2 }
+      body: "Suppose a robot fleet log shows that turning on a cooling fan ($X$) correlates with hotter motors ($Y$), even though the fan actually cools the motor ($\\beta = -0.6$). A hidden heatwave ($Z$) drives both: hot ambient air forces the controller to spin the fan while heating the motor. On screen right now, the left scatter plot shows blue passive observations sloping upward, while orange active interventions ($do(X)$) slope downward at $-0.60$. On the right, directional arrows draw the 3-node causal graph ($Z \\to X$, $Z \\to Y$, $X \\to Y$) above slope bars.",
+      callout: "Passive correlation mixes direct physics with hidden common causes; interventions isolate causality.",
+      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 }
     },
     {
       id: "intro-2",
       kicker: "Simpson's Paradox",
       title: "Sign Reversal from Confounder Bias",
-      body: "When confounder strength $c$ is sufficiently large relative to the noise variance, the observational regression slope can completely reverse sign compared to the true causal effect $\\beta$. A treatment that actually reduces outcome $Y$ can appear beneficial in observational data solely because it correlates with favorable background confounder states.",
-      callout: "Confounding can invert observational slopes relative to true causal mechanisms.",
-      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.4, doX: 1.0, interventionRate: 0.2 }
+      body: "When confounder strength $c$ grows large relative to sensor noise, the observational regression slope flips sign completely relative to the true causal effect $\\beta$. An action that actually lowers $Y$ appears to raise $Y$ in passive logs solely because high $X$ occurs alongside high $Z$. This reversal connects to conditional independence structure explored in [Lab M.5](#lab=graphical-models-dsep-belief-prop).",
+      callout: "Strong hidden confounding can invert the sign of an observed trend relative to true causality.",
+      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.4, doX: 1.0, interventionRate: 0.0 }
     },
     {
       id: "intro-3",
       kicker: "Pearl's do-Operator",
       title: "Graph Mutilation and Interventional Distributions",
-      body: "Pearl's do-operator $do(X = x)$ severs all incoming arrows pointing into $X$ in the structural causal model, forcing $X$ to take value $x$ independently of confounder $Z$. This isolates the true causal effect $\\beta$ by cutting the backdoor path $X \\leftarrow Z \\to Y$, turning biased observational regression into valid causal inference.",
-      callout: "The do-operator mutilates the causal graph by deleting incoming edges to the intervened variable.",
-      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.2 }
+      body: "Pearl's do-operator $do(X = x)$ severs all incoming arrows pointing into $X$, setting $X$ manually without listening to confounder $Z$. Cutting the backdoor arrow $Z \\to X$ removes the spurious correlation path $X \\leftarrow Z \\to Y$, so the orange interventional regression recovers the exact causal slope $\\beta$ regardless of confounder strength.",
+      callout: "Intervening with do(X) severs incoming arrows into X and blocks the backdoor confounding path.",
+      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 }
     },
     {
       id: "intro-4",
       kicker: "Latent Temporal Factors",
-      title: "CITRIS Causal Identifiability from Interventions",
-      body: "When observing high-dimensional image or sensor streams generated by hidden temporal factors, standard autoencoders entangle latent representations. Causal Identifiability through Interventions (CITRIS) leverages temporal sequences with sparse interventions to identify true underlying causal factors and their assignment matrices.",
-      callout: "Interventions across time steps break observational entanglement and identify independent causal factors.",
+      title: "CITRIS Causal Blocks from Interventions",
+      body: "In raw video or sensor streams, two independent physical variables (such as motor spin and slider position) get mixed together in every frame. Causal Identifiability through Interventions (CITRIS) groups latent variables into temporal causal blocks. When sparse interventions nudge one physical factor at a time, its innovation variance shifts sharply at that step, letting CITRIS separate the mixed signals into a clean diagonal assignment matrix.",
+      callout: "Occasional targeted interventions break rotational ambiguity and separate mixed latent factors.",
       presetPatch: { view: "citris", interventionRate: 0.5, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
     },
     {
       id: "intro-5",
       kicker: "World Models",
-      title: "Causal World Models and Generative Planning",
-      body: "Identifying independent causal factors in temporal dynamics provides robust representations for counterfactual planning and video generation, connecting to generative dynamics models explored in [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals).",
-      callout: "Identifiable causal representations anchor reliable video prediction and policy planning.",
+      title: "Causal Representations for Reliable Planning",
+      body: "Once a world model isolates independent causal blocks instead of entangled pixels, an agent can predict what changes when it acts versus what stays invariant. Identifiable temporal causal factors anchor counterfactual rollouts and video world models like those explored in [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals).",
+      callout: "Disentangled causal factors keep world-model predictions stable under novel agent actions.",
       presetPatch: { view: "citris", interventionRate: 0.6, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
     }
   ],
@@ -289,58 +342,58 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "step-1",
       title: "Eliminating Confounding Bias",
-      body: "In the left panel, the blue scatter plot shows confounded observational samples where $Z$ drives both $X$ and $Y$, resulting in a positive observational slope despite a negative causal effect $\\beta = -0.6$. The right panel shows the 3-node causal DAG $Z \\to X \\to Y$ and $Z \\to Y$. Lower confounder strength $c$ to $0.25$ or below so the observational slope matches the true negative causal slope.",
-      tryPrompt: "Lower Confounder Strength c to 0.25 or below so observational and do-intervention slopes align.",
-      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.2 },
+      body: "In the left scatter plot, blue observational samples tilt upward because hidden confounder $Z$ pushes both $X$ and $Y$ together, masking the true negative effect $\\beta = -0.6$. The right panel shows the directed causal graph ($Z \\to X$, $Z \\to Y$, $X \\to Y$) and slope bars. Lower Confounder Strength $c$ to $0.25$ or below and watch the blue observational line align with the orange causal line.",
+      tryPrompt: "Lower Confounder Strength c to 0.25 or below so observational and interventional slopes align.",
+      presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 },
       visibleControls: ["confounderStrength", "causalBeta", "doX"],
       visibleLayers: ["scm"],
       focusHandles: ["scm-handle"],
-      whyExplanation: "Removing backdoor confounding paths eliminates spurious correlation, letting observational regression correctly recover the true causal effect.",
-      takeaway: "Unconfounded SCMs equate observational associations with true causal effects.",
+      whyExplanation: "We weakened the hidden common cause $Z$ in the linear structural causal model. Reducing $c$ shrinks the backdoor bias term $c^2 / (c^2 + \\sigma_x^2)$ toward zero, so passive correlation converges back to the true causal slope $\\beta$.",
+      takeaway: "Without backdoor confounding, passive observational regression agrees with active do-interventions.",
       goal: {
-        prompt: "Lower confounder strength c to 0.25 or below in SCM view.",
+        prompt: "Lower Confounder Strength c to 0.25 or below in SCM view.",
         check: (sim: LabG5Sim) => sim.view === "scm" && sim.confounderStrength <= 0.25,
         progressText: (sim: LabG5Sim) => `confounder c = ${sim.confounderStrength.toFixed(2)} (target <= 0.25)`
       },
       formalization: {
-        label: "Observational vs Interventional Regression",
+        label: "Observational vs Interventional Slope",
         formula: "\\text{ObsSlope} = \\beta + \\frac{c^2}{c^2 + \\sigma_x^2}, \\quad \\text{DoSlope} = \\beta",
         citations: ["bishop2006prml", "lippe2025uvadlc"]
       },
       microCheck: {
         question: "Why does an unobserved confounder $Z$ distort the observational regression slope between $X$ and $Y$?",
         options: [
-          "It adds random Gaussian noise that zeroes out all correlations",
-          "It opens a backdoor path $X \\leftarrow Z \\to Y$ that blends confounding with causation",
+          "It adds zero-mean sensor noise that zeroes out all correlations",
+          "It opens a backdoor path X <- Z -> Y that blends confounding with causation",
           "It converts linear structural equations into nonlinear polynomials",
-          "It prevents the intervention do-operator from executing"
+          "It prevents interventions from changing variable X"
         ],
         correctIndex: 1,
-        explanation: "Confounder $Z$ creates a common cause backdoor path that adds spurious correlation to the direct causal effect."
+        explanation: "Confounder $Z$ creates a common-cause backdoor path that adds spurious association onto the direct causal effect."
       }
     },
     {
       id: "step-2",
       title: "Inducing Simpson's Sign Reversal",
-      body: "Starting from unconfounded data, raise confounder strength $c$ to $1.1$ or above. Watch how the blue observational regression slope flips from negative to positive while the orange do-intervention regression slope remains strictly negative at $\\beta = -0.6$, illustrating Simpson's paradox in structural causal models.",
-      tryPrompt: "Raise Confounder Strength c to 1.1 or higher to induce Simpson sign reversal.",
-      presetPatch: { view: "scm", causalBeta: -0.5, confounderStrength: 0.0, doX: 1.0, interventionRate: 0.2 },
+      body: "In Step 1, removing the confounder brought the blue and orange lines together. Now test the reverse: starting from unconfounded data ($c = 0$), raise Confounder Strength $c$ to $1.1$ or higher. Watch the blue observational slope flip from negative to positive while the orange interventional line stays anchored at $\\beta = -0.5$, demonstrating Simpson's paradox.",
+      tryPrompt: "Raise Confounder Strength c to 1.1 or higher to flip the observational slope sign.",
+      presetPatch: { view: "scm", causalBeta: -0.5, confounderStrength: 0.0, doX: 1.0, interventionRate: 0.0 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Backdoor Paths",
           title: "When Association Inverts Causation",
-          body: "A strong confounder can completely overpower the direct negative treatment effect, making an adverse treatment appear beneficial in observational data.",
-          callout: "Observe the opposing slopes between observational blue and do-intervention orange."
+          body: "In real engineering logs, a safety override or cooling controller fires hardest under extreme load. Because load hurts performance far more than the controller helps, passive logs can show a positive correlation between the fix and failure even when the fix genuinely helps.",
+          callout: "Observe the blue observational slope invert sign relative to the orange causal slope."
         }
       ],
       visibleControls: ["confounderStrength", "causalBeta"],
       visibleLayers: ["scm"],
       focusHandles: ["scm-handle"],
-      whyExplanation: "When the backdoor confounding term exceeds the direct causal effect magnitude, the aggregate observational regression slope reverses sign.",
-      takeaway: "Simpson's paradox proves that observational associations can directly contradict causal interventions.",
+      whyExplanation: "We amplified the confounder weight $c$ until the backdoor bias exceeded the magnitude of $\\beta$. When $c^2 / (c^2 + \\sigma_x^2) > |\\beta|$, passive regression reverses sign and contradicts the true physical mechanism.",
+      takeaway: "Simpson's paradox proves that strong confounding can make helpful interventions look harmful in passive data.",
       goal: {
-        prompt: "Raise confounder strength c to 1.1 or higher in SCM view.",
+        prompt: "Raise Confounder Strength c to 1.1 or higher in SCM view.",
         check: (sim: LabG5Sim) => sim.view === "scm" && sim.confounderStrength >= 1.1,
         progressText: (sim: LabG5Sim) => `confounder c = ${sim.confounderStrength.toFixed(2)} (target >= 1.1)`
       },
@@ -353,8 +406,8 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
         question: "What does Pearl's do-operator do to resolve Simpson's paradox?",
         options: [
           "It averages data across all confounding sub-populations",
-          "It severs incoming arrows to $X$, eliminating the backdoor confounding path",
-          "It amplifies the noise variance until correlation vanishes",
+          "It severs incoming arrows into X, eliminating the backdoor confounding path",
+          "It amplifies sensor noise until correlation vanishes",
           "It multiplies observational slopes by minus one"
         ],
         correctIndex: 1,
@@ -364,27 +417,45 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "step-3",
       title: "CITRIS Temporal Causal Identifiability",
-      body: "Switch to the CITRIS view. The left panel shows the $2 \\times 2$ unintervened cross-correlation matrix of mixed sensor observations, and the right panel displays the CITRIS assignment matrix and identifiability score. Raise the intervention rate to $0.40$ or above so the CITRIS identifiability score reaches $0.65$ or higher.",
-      tryPrompt: "Raise Intervention Rate to 0.40 or higher in CITRIS view to identify latent causal factors.",
-      presetPatch: { view: "citris", interventionRate: 0.05, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 },
+      body: "Now switch to the CITRIS view, where two hidden temporal factors ($z_1, z_2$) are rotated together into mixed sensor readings ($x_1, x_2$). Think of CITRIS as sorting the mixed readings into separate causal latent blocks over time: with zero interventions, the assignment matrix stays stuck at $0.50$ everywhere (complete ambiguity). Raise Intervention Rate to $0.40$ or above so targeted nudges sharpen the assignment diagonal and push identifiability past $0.75$.",
+      tryPrompt: "Raise Intervention Rate to 0.40 or higher in CITRIS view so identifiability exceeds 0.75.",
+      presetPatch: { view: "citris", interventionRate: 0.0, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 },
       bridgePages: [
         {
           id: "bridge-3",
-          kicker: "Intervention Rate",
-          title: "Breaking Entanglement via Interventions",
-          body: "Sparse interventional shifts across time steps provide the supervision needed to disentangle mixed sensor observations into independent causal factors.",
-          callout: "Watch identifiability rise as intervention rate increases."
+          kicker: "Latent Causal Blocks",
+          title: "How CITRIS Untangles Mixed Temporal Streams",
+          body: "Without interventions, any orthogonal rotation of two latent variables produces identical passive correlations, leaving an autoencoder unable to tell which sensor component belongs to which physical cause. CITRIS organizes the latent space into causal blocks across time steps and tracks which block's prediction-error variance jumps whenever an intervention targets a specific factor.",
+          callout: "Sparse targeted interventions over time break rotational symmetry and lock each block to its true factor."
         }
       ],
       visibleControls: ["view", "interventionRate"],
       visibleLayers: ["citris"],
       focusHandles: ["citris-handle"],
-      whyExplanation: "Frequent independent interventions alter innovation variances across latent dimensions, enabling identifiable matrix factorization of mixed observations.",
-      takeaway: "CITRIS proves that temporal interventions enable identifiability of entangled latent causal factors.",
+      whyExplanation: "We increased the frequency of independent temporal interventions on the two latent blocks. Each intervention shifts the innovation variance of only its target factor, letting CITRIS match each latent block uniquely to the true causal variable.",
+      takeaway: "Temporal interventions break rotational indeterminacy and make mixed latent causal blocks identifiable.",
       goal: {
-        prompt: "Raise intervention rate to 0.40 or higher in CITRIS view.",
-        check: (sim: LabG5Sim) => sim.view === "citris" && sim.interventionRate >= 0.4,
-        progressText: (sim: LabG5Sim) => `intervention rate = ${sim.interventionRate.toFixed(2)} (target >= 0.40)`
+        prompt: "Switch to CITRIS Temporal view and raise Intervention Rate to 0.40 or higher.",
+        check: (sim: LabG5Sim) => {
+          const res = computeCausalScmAndCitris({
+            causalBeta: sim.causalBeta,
+            confounderStrength: sim.confounderStrength,
+            doX: sim.doX,
+            mixAngle: sim.mixAngle,
+            interventionRate: sim.interventionRate
+          });
+          return sim.view === "citris" && sim.interventionRate >= 0.4 && res.citrisIdentifiability >= 0.75;
+        },
+        progressText: (sim: LabG5Sim) => {
+          const res = computeCausalScmAndCitris({
+            causalBeta: sim.causalBeta,
+            confounderStrength: sim.confounderStrength,
+            doX: sim.doX,
+            mixAngle: sim.mixAngle,
+            interventionRate: sim.interventionRate
+          });
+          return `rate = ${sim.interventionRate.toFixed(2)}, identifiability = ${res.citrisIdentifiability.toFixed(2)} (target >= 0.75)`;
+        }
       },
       formalization: {
         label: "CITRIS Identifiability Criterion",
@@ -405,28 +476,28 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     },
     {
       id: "step-4",
-      title: "Probing do(X) Interventional Divergence",
-      body: "Switch back to the SCM view with active confounding. Adjust the probe slider so that $do(X = x) \\ge 1.0$. Inspect how the expected outcome under observational conditioning $E[Y \\mid X = x]$ diverges sharply from the true causal intervention outcome $E[Y \\mid do(X = x)]$, highlighting why policy decisions must rely on do-calculus rather than observational correlations.",
-      tryPrompt: "Set Probe do(X = x) to 1.0 or higher in SCM view and compare expected outcomes.",
+      title: "Probing Interventional Divergence",
+      body: "Switch back to the SCM view with active confounding and inspect the live probe marker on the scatter plot. Move the Intervention $do(X = x)$ slider to $1.0$ or higher. Compare the blue ring showing passive expectation $E[Y \\mid X = x]$ against the orange ring showing causal expectation $E[Y \\mid do(X = x)]$: acting on the system shifts expectations onto the orange causal line rather than the confounded blue curve.",
+      tryPrompt: "Switch to SCM view and set Intervention do(X = x) to 1.0 or higher to inspect the divergence.",
       presetPatch: { view: "scm", causalBeta: 0.6, confounderStrength: 1.2, doX: -0.5, interventionRate: 0.5 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Counterfactual Divergence",
-          title: "Observational vs Interventional Predictions",
-          body: "Using observational regression for decision making leads to suboptimal policies when confounders bias expectations.",
-          callout: "Compare observational $E[Y \\mid X = x]$ and interventional $E[Y \\mid do(X = x)]$ in the panels."
+          title: "Passive Conditioning vs Active Policy Predictions",
+          body: "In Step 3, interventions untangled latent blocks over time. Back in a single-step causal graph, an agent choosing an action $X = x$ does not observe $X$ passively; it forces $X$ via $do(X = x)$. Using passive conditional expectations for control overestimates or mispredicts outcomes whenever confounders remain active.",
+          callout: "Watch the vertical gap widen between Observed E[Y|X] and Causal E[Y|do(X)] as the probe moves."
         }
       ],
-      visibleControls: ["doX", "confounderStrength", "causalBeta"],
+      visibleControls: ["view", "doX", "confounderStrength", "causalBeta"],
       visibleLayers: ["scm"],
       focusHandles: ["scm-handle"],
-      whyExplanation: "Observational conditional expectation $E[Y \\mid X = x]$ includes confounding backdoor flow, whereas interventional expectation $E[Y \\mid do(X = x)]$ isolates the causal effect.",
-      takeaway: "Interventional predictions correctly guide optimal policy interventions whereas observational associations mislead.",
+      whyExplanation: "We evaluated expected outcome at $X = x$ under both passive conditioning and active intervention. Conditioning incorporates spurious correlation from $Z$, whereas $do(X = x)$ cuts the backdoor link and isolates $\\beta x$.",
+      takeaway: "Policy decisions must evaluate interventional expectations E[Y | do(X)] rather than passive correlations E[Y | X].",
       goal: {
-        prompt: "Set probe do(X = x) to 1.0 or higher in SCM view.",
+        prompt: "Switch to SCM Confounding view and set Intervention do(X = x) to 1.0 or higher.",
         check: (sim: LabG5Sim) => sim.view === "scm" && sim.doX >= 1.0,
-        progressText: (sim: LabG5Sim) => `doX = ${sim.doX.toFixed(2)} (target >= 1.0)`
+        progressText: (sim: LabG5Sim) => `do(X) = ${sim.doX.toFixed(2)} (target >= 1.0)`
       },
       formalization: {
         label: "Interventional Expectation",
@@ -434,15 +505,15 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
         citations: ["bishop2006prml", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What is the primary danger of using observational conditional expectations for policy interventions?",
+        question: "What is the primary danger of using observational conditional expectations for policy decisions?",
         options: [
           "Computations require infinite sample sizes",
-          "They fail to account for backdoor confounding shifts induced by actions",
+          "They fail to account for backdoor confounding shifts induced by active interventions",
           "They violate the law of total probability",
           "They only function in linear Gaussian systems"
         ],
         correctIndex: 1,
-        explanation: "Actions change the system via $do$-interventions, whereas observational conditioning assumes passive observation of existing confounder flows."
+        explanation: "Actions change the system via $do$-interventions, whereas passive conditioning assumes observed confounder correlations remain intact."
       }
     }
   ],
@@ -454,13 +525,13 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       kicker: "SCM",
       question: "What defines a confounder in a structural causal model between treatment $X$ and outcome $Y$?",
       options: [
-        "A variable caused jointly by $X$ and $Y$",
-        "A common cause of both $X$ and $Y$ that opens a backdoor path",
-        "An intermediate mediator lying strictly on the path from $X$ to $Y$",
+        "A variable caused jointly by X and Y",
+        "A common cause of both X and Y that opens a backdoor path",
+        "An intermediate mediator lying strictly on the path from X to Y",
         "Additive Gaussian noise added to the measurement sensor"
       ],
       correctIndex: 1,
-      hint: "Think of a fork graph $X \\leftarrow Z \\to Y$.",
+      hint: "Think of a fork graph X <- Z -> Y.",
       explanation: "A confounder is a common cause of treatment and outcome, creating spurious statistical association."
     },
     {
@@ -469,14 +540,14 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       kicker: "Interventions",
       question: "Geometrically, what does applying Pearl's do-operator $do(X = x)$ do to the structural causal model graph?",
       options: [
-        "It adds a directed edge from $Y$ back to $X$",
+        "It adds a directed edge from Y back to X",
         "It scales all edge weights by the noise variance",
-        "It deletes all incoming edges pointing into $X$",
-        "It merges nodes $X$ and $Y$ into a single composite variable"
+        "It deletes all incoming edges pointing into X",
+        "It merges nodes X and Y into a single composite variable"
       ],
       correctIndex: 2,
       hint: "Think about graph mutilation severing incoming causal arrows into X.",
-      explanation: "The do-operator severs all incoming arrows into the intervened variable, removing dependency on parents."
+      explanation: "The do-operator severs all incoming arrows into the intervened variable, removing dependency on its parents."
     },
     {
       id: "quiz-3",
@@ -490,23 +561,23 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
         "When observations are collected at discrete time intervals"
       ],
       correctIndex: 0,
-      hint: "Compare $\\beta$ and $c^2 / (c^2 + \\sigma_x^2)$.",
+      hint: "Compare β against the backdoor term c^2 / (c^2 + σ_x^2).",
       explanation: "A strong confounding path can invert the apparent sign of the observational regression slope relative to causality."
     },
     {
       id: "quiz-4",
       title: "CITRIS Identifiability",
       kicker: "CITRIS",
-      question: "What key mechanism enables CITRIS to identify independent latent causal factors from mixed observations?",
+      question: "What key mechanism enables CITRIS to identify independent latent causal blocks from mixed observations?",
       options: [
         "Unsupervised clustering of static image frames",
         "Minimizing reconstruction loss in a standard autoencoder",
-        "Assuming that all latent dimensions are perfectly orthogonal without noise",
-        "Sparse temporal interventions that shift innovation variances across latent dimensions"
+        "Assuming that all latent dimensions are orthogonal without noise",
+        "Sparse temporal interventions that shift innovation variances across causal latent blocks"
       ],
       correctIndex: 3,
-      hint: "Interventions across time steps.",
-      explanation: "CITRIS leverages sparse temporal interventions to break rotational indeterminacy and identify true causal factors."
+      hint: "Think about targeted nudges across time steps.",
+      explanation: "CITRIS leverages sparse temporal interventions to break rotational indeterminacy and identify true causal blocks."
     },
     {
       id: "quiz-5",
@@ -515,7 +586,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       question: "Why must autonomous agents rely on causal models rather than observational correlations for robust control?",
       options: [
         "Observational models cannot be evaluated on GPUs",
-        "Actions actively intervene on the environment, altering backdoor paths and invalidating passive conditional correlations",
+        "Actions actively intervene on the environment, severing backdoor paths and invalidating passive correlations",
         "Causal models require fewer training parameters",
         "Correlations are always equal to zero in dynamic environments"
       ],
@@ -530,23 +601,26 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "dd-1",
       title: "Causal Identifiability through Interventions (CITRIS)",
       category: "theory",
-      markdown: "Lippe et al. (2022) established CITRIS, showing that temporal sequences with sparse interventions enable full identifiability of latent causal factors and their structural assignment matrices from high-dimensional observations.",
+      markdown:
+        "Lippe et al. (2022) established CITRIS [@lippe2022citris], showing that temporal sequences with sparse interventions enable full identifiability of latent causal factors and their structural assignment matrices from high-dimensional observations.",
       formula: "p(z_t \\mid z_{t-1}, I_t) = \\prod_{i=1}^d p(z_{i,t} \\mid z_{pa(i), t-1}, I_{i,t})",
       citations: ["lippe2022citris"]
     },
     {
       id: "dd-2",
-      title: "Pearl's Causality: Models, Reasoning and Inference",
+      title: "Structural Causal Models and Graph Mutilation",
       category: "theory",
-      markdown: "Pearl (2009) formalized structural causal models, the do-calculus, and graphical criteria (such as the backdoor and frontdoor criteria) for identifying causal effects from observational and interventional data.",
-      formula: "P(y \\mid do(x)) = \\sum_z P(y \\mid x, z) P(z)",
+      markdown:
+        "Graphical models and Bayesian inference [@bishop2006prml] frame structural causal models, the do-operator, and backdoor adjustment formulas for separating causal mechanisms from confounding associations.",
+      formula: "P(y \\mid do(x)) = \\sum_z P(y \\mid x, z)\\, P(z)",
       citations: ["bishop2006prml"]
     },
     {
       id: "dd-3",
-      title: "UvA Deep Learning Curriculum: Causal Machine Learning",
+      title: "UvA Deep Learning II: Causal Machine Learning",
       category: "architecture",
-      markdown: "UvA Deep Learning II (Lippe, 2025) covers structural causal models, counterfactual reasoning, normalizing flows for causal discovery, and invariant risk minimization for robust generalization.",
+      markdown:
+        "UvA Deep Learning II [@lippe2025uvadlc] covers structural causal models, counterfactual reasoning, normalizing flows for causal discovery, and invariant risk minimization for robust generalization.",
       formula: "\\min_\\theta \\max_{e \\in \\mathcal{E}} \\mathbb{R}^e(\\theta)",
       citations: ["lippe2025uvadlc"]
     }
@@ -558,21 +632,42 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     return [
       {
         id: state.sim.view === "scm" ? "scm-handle" : "citris-handle",
-        x: panels.left.x + panels.left.w - 48,
-        y: panels.left.y + panels.left.h - 14,
+        x: panels.left.x + panels.left.w - 58,
+        y: panels.left.y + panels.left.h - 18,
         radius: 9,
-        label: state.sim.view === "scm" ? `beta: ${state.sim.causalBeta.toFixed(2)}` : `rate: ${state.sim.interventionRate.toFixed(2)}`
+        label:
+          state.sim.view === "scm"
+            ? `β: ${state.sim.causalBeta.toFixed(2)}`
+            : `rate: ${state.sim.interventionRate.toFixed(2)}`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabG5Sim) => {
     if (handleId === "scm-handle") {
-      sim.causalBeta = clamp(sim.causalBeta + pointer.dx * 0.005, -1.2, 1.2);
-      sim.confounderStrength = clamp(sim.confounderStrength - pointer.dy * 0.005, 0.0, 1.8);
+      const nextBeta = Number(
+        clamp(Math.round((sim.causalBeta + pointer.dx * 0.005) * 10) / 10, -1.2, 1.2).toFixed(2)
+      );
+      const nextConf = Number(
+        clamp(Math.round((sim.confounderStrength - pointer.dy * 0.005) * 10) / 10, 0.0, 1.8).toFixed(2)
+      );
+      sim.causalBeta = nextBeta;
+      sim.confounderStrength = nextConf;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("causalBeta", nextBeta);
+      pointer.setParam?.("confounderStrength", nextConf);
     } else if (handleId === "citris-handle") {
-      sim.interventionRate = clamp(sim.interventionRate + pointer.dx * 0.003, 0.05, 0.8);
-      sim.mixAngle = clamp(sim.mixAngle + pointer.dy * 0.003, 0.1, 1.4);
+      const nextRate = Number(
+        clamp(Math.round((sim.interventionRate + pointer.dx * 0.003) * 20) / 20, 0.0, 0.8).toFixed(2)
+      );
+      const nextAngle = Number(
+        clamp(Math.round((sim.mixAngle + pointer.dy * 0.003) * 20) / 20, 0.1, 1.4).toFixed(2)
+      );
+      sim.interventionRate = nextRate;
+      sim.mixAngle = nextAngle;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("interventionRate", nextRate);
+      pointer.setParam?.("mixAngle", nextAngle);
     }
   },
 
@@ -587,19 +682,18 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     });
     if (sim.view === "scm") {
       return [
-        { label: "Causal beta", value: sim.causalBeta.toFixed(2), tone: "blue" },
+        { label: "Causal Effect β", value: sim.causalBeta.toFixed(2), tone: "blue" },
         { label: "Confounder c", value: sim.confounderStrength.toFixed(2), tone: "orange" },
-        { label: "Obs Slope", value: res.obsSlope.toFixed(2), tone: "amber" },
-        { label: "Do Slope", value: res.doSlope.toFixed(2), tone: "purple" }
-      ];
-    } else {
-      return [
-        { label: "Int Rate", value: sim.interventionRate.toFixed(2), tone: "blue" },
-        { label: "Mix Angle", value: sim.mixAngle.toFixed(2), tone: "orange" },
-        { label: "Identifiability", value: res.citrisIdentifiability.toFixed(2), tone: "green" },
-        { label: "Entanglement", value: res.entanglementScore.toFixed(2), tone: "purple" }
+        { label: "Observed Slope", value: res.obsSlope.toFixed(2), tone: "amber" },
+        { label: "Causal Do Slope", value: res.doSlope.toFixed(2), tone: "purple" }
       ];
     }
+    return [
+      { label: "Interv. Rate", value: sim.interventionRate.toFixed(2), tone: "blue" },
+      { label: "Mix Angle", value: sim.mixAngle.toFixed(2), tone: "orange" },
+      { label: "Identifiability", value: res.citrisIdentifiability.toFixed(2), tone: "green" },
+      { label: "Entanglement", value: res.entanglementScore.toFixed(2), tone: "purple" }
+    ];
   },
 
   draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabG5Sim>) => {
@@ -616,128 +710,219 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     });
 
     if (sim.view === "scm") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Observational vs do(X) Scatter", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Causal DAG & Slope Comparison", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Observational vs do(X) Scatter",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Causal DAG & Slope Comparison",
+        undefined,
+        PALETTE.purple
+      );
+      const isCompact = left.w < 260 || left.h < 220 || right.h < 200;
 
-      // Left panel: Scatter plot of obsSamples (blue) and doSamples (orange) + regression lines
-      const plotX = left.x + 36;
-      const plotY = left.y + 26;
-      const plotW = Math.max(100, left.w - 52);
-      const plotH = Math.max(100, left.h - 56);
+      // Left panel: top slope bar above plotY, clipped [-3.2, 3.2] scatter plot
+      const topBarH = isCompact ? 16 : 20;
+      const plotX = left.x + (isCompact ? 24 : 30);
+      const plotY = left.y + topBarH + 4;
+      const botPad = isCompact ? 26 : 32;
+      const plotW = Math.max(80, left.w - (isCompact ? 34 : 44));
+      const plotH = Math.max(60, left.h - topBarH - botPad - 4);
+      const domainLim = 3.2;
 
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      // Top readout bar strictly above plotY
+      ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillText(`Obs Slope: ${res.obsSlope.toFixed(2)}`, plotX, left.y + (isCompact ? 11 : 14));
+      ctx.fillStyle = PALETTE.orange;
+      const doLabel = `Do Slope: ${res.doSlope.toFixed(2)}`;
+      const doTextX = Math.min(plotX + plotW - ctx.measureText(doLabel).width, plotX + (isCompact ? 96 : 124));
+      ctx.fillText(doLabel, Math.max(plotX + 86, doTextX), left.y + (isCompact ? 11 : 14));
+
+      // Plot frame
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.fillRect(plotX, plotY, plotW, plotH);
       ctx.strokeRect(plotX, plotY, plotW, plotH);
 
-      // Grid lines
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1;
-      for (let gx = -2; gx <= 2; gx += 1) {
-        const px = plotX + ((gx + 2) / 4) * plotW;
+      const toPx = (x: number, y: number): [number, number] => [
+        plotX + ((x + domainLim) / (2 * domainLim)) * plotW,
+        plotY + plotH - ((y + domainLim) / (2 * domainLim)) * plotH
+      ];
+
+      // Clip scatter points and regression lines inside plot box
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, plotY, plotW, plotH);
+      ctx.clip();
+
+      // Grid lines across [-3, 3]
+      for (let g = -3; g <= 3; g += 1) {
+        const [gx] = toPx(g, 0);
+        const [, gy] = toPx(0, g);
+        ctx.strokeStyle = g === 0 ? "#cbd5e1" : "#e2e8f0";
+        ctx.lineWidth = g === 0 ? 1.2 : 1;
         ctx.beginPath();
-        ctx.moveTo(px, plotY);
-        ctx.lineTo(px, plotY + plotH);
-        ctx.stroke();
-      }
-      for (let gy = -2; gy <= 2; gy += 1) {
-        const py = plotY + plotH - ((gy + 2) / 4) * plotH;
-        ctx.beginPath();
-        ctx.moveTo(plotX, py);
-        ctx.lineTo(plotX + plotW, py);
+        ctx.moveTo(gx, plotY);
+        ctx.lineTo(gx, plotY + plotH);
+        ctx.moveTo(plotX, gy);
+        ctx.lineTo(plotX + plotW, gy);
         ctx.stroke();
       }
 
-      // Map function from coordinate [-2, 2] to pixel
-      const toPx = (x: number, y: number): [number, number] => {
-        const px = plotX + ((clamp(x, -2, 2) + 2) / 4) * plotW;
-        const py = plotY + plotH - ((clamp(y, -2, 2) + 2) / 4) * plotH;
-        return [px, py];
-      };
-
-      // Draw obsSamples (blue)
+      // Observational samples (blue)
       for (const pt of res.obsSamples) {
         const [px, py] = toPx(pt[0], pt[1]);
-        ctx.fillStyle = "rgba(37, 99, 235, 0.65)";
+        ctx.fillStyle = "rgba(37, 99, 235, 0.58)";
         ctx.beginPath();
-        ctx.arc(px, py, 3.0, 0, Math.PI * 2);
+        ctx.arc(px, py, isCompact ? 2.4 : 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Draw doSamples (orange)
+      // Interventional do(X) samples (orange)
       for (const pt of res.doSamples) {
         const [px, py] = toPx(pt[0], pt[1]);
         ctx.fillStyle = "rgba(217, 119, 6, 0.65)";
         ctx.beginPath();
-        ctx.arc(px, py, 3.0, 0, Math.PI * 2);
+        ctx.arc(px, py, isCompact ? 2.4 : 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Obs regression line
-      const [p1x, p1y] = toPx(-2, res.obsSlope * -2);
-      const [p2x, p2y] = toPx(2, res.obsSlope * 2);
+      // Observational regression line
+      const [p1x, p1y] = toPx(-domainLim, res.obsSlope * -domainLim);
+      const [p2x, p2y] = toPx(domainLim, res.obsSlope * domainLim);
       ctx.strokeStyle = PALETTE.blue;
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
       ctx.moveTo(p1x, p1y);
       ctx.lineTo(p2x, p2y);
       ctx.stroke();
 
-      // Do regression line
-      const [d1x, d1y] = toPx(-2, res.doSlope * -2);
-      const [d2x, d2y] = toPx(2, res.doSlope * 2);
+      // Interventional regression line
+      const [d1x, d1y] = toPx(-domainLim, res.doSlope * -domainLim);
+      const [d2x, d2y] = toPx(domainLim, res.doSlope * domainLim);
       ctx.strokeStyle = PALETTE.orange;
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
       ctx.moveTo(d1x, d1y);
       ctx.lineTo(d2x, d2y);
       ctx.stroke();
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(`Obs Slope: ${res.obsSlope.toFixed(2)} (Blue)`, plotX + 6, plotY + 16);
-      ctx.fillText(`Do Slope: ${res.doSlope.toFixed(2)} (Orange)`, plotX + 6, plotY + 30);
+      // Probe vertical line and expectation markers at x = sim.doX
+      const [probePx, obsExpPy] = toPx(sim.doX, res.obsExpectedY);
+      const [, doExpPy] = toPx(sim.doX, res.doExpectedY);
+      ctx.strokeStyle = PALETTE.purple;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(probePx, plotY);
+      ctx.lineTo(probePx, plotY + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(probePx, obsExpPy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.beginPath();
+      ctx.arc(probePx, doExpPy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.restore();
 
-      // Right panel: Causal DAG + Slope comparison bars + expected outcomes
-      const rx = right.x + 14;
-      let ry = right.y + 20;
-      const rw = Math.max(80, right.w - 28);
+      // Axis tick labels
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("+3", plotX - 3, toPx(0, 3)[1] + 3);
+      ctx.fillText("-3", plotX - 3, toPx(0, -3)[1] + 3);
+      ctx.textAlign = "left";
+      ctx.fillText("X in [-3.2, 3.2]", plotX, plotY + plotH + 11);
+      ctx.restore();
 
+      // Right panel: Causal DAG with crisp arrowheads + compact Slope & Expectation readout
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 10;
+      const rw = Math.max(80, right.w - 20);
+      let ry = right.y + (isCompact ? 11 : 15);
+
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
       ctx.textAlign = "left";
       ctx.fillText("Structural Causal Model DAG", rx, ry);
-      ry += isCompact ? 18 : 24;
 
-      // Draw simple 3-node DAG: Z at top, X and Y at bottom
+      const nodeR = isCompact ? 10 : 12;
+      const dagDx = isCompact ? 34 : 42;
+      const dagDy = isCompact ? 26 : 34;
       const dagCx = rx + rw * 0.5;
-      const dagCy = ry + (isCompact ? 18 : 22);
-      const nodeR = isCompact ? 14 : 16;
+      const dagCy = ry + (isCompact ? 16 : 20);
 
-      const zNode = [dagCx, dagCy];
-      const xNode = [dagCx - (isCompact ? 38 : 44), dagCy + (isCompact ? 36 : 42)];
-      const yNode = [dagCx + (isCompact ? 38 : 44), dagCy + (isCompact ? 36 : 42)];
+      const zNode: [number, number] = [dagCx, dagCy];
+      const xNode: [number, number] = [dagCx - dagDx, dagCy + dagDy];
+      const yNode: [number, number] = [dagCx + dagDx, dagCy + dagDy];
 
-      // Arrows: Z -> X, Z -> Y, X -> Y
-      const drawArrow = (x1: number, y1: number, x2: number, y2: number, color: string) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
+      const drawEdgeArrow = (
+        src: [number, number],
+        dst: [number, number],
+        color: string,
+        dashed = false
+      ) => {
+        const dx = dst[0] - src[0];
+        const dy = dst[1] - src[1];
+        const len = Math.max(1e-3, Math.hypot(dx, dy));
+        const ux = dx / len;
+        const uy = dy / len;
+        const padStart = nodeR + 2;
+        const padEnd = nodeR + 2;
+        drawArrow(
+          ctx,
+          src[0] + ux * padStart,
+          src[1] + uy * padStart,
+          dst[0] - ux * padEnd,
+          dst[1] - uy * padEnd,
+          {
+            color,
+            lineWidth: dashed ? 1.3 : 1.8,
+            headLen: isCompact ? 6.5 : 8,
+            dash: dashed ? [3, 3] : undefined,
+            alpha: dashed ? 0.45 : 1.0
+          }
+        );
       };
-      drawArrow(zNode[0], zNode[1] + nodeR, xNode[0], xNode[1] - nodeR, PALETTE.orange);
-      drawArrow(zNode[0], zNode[1] + nodeR, yNode[0], yNode[1] - nodeR, PALETTE.orange);
-      drawArrow(xNode[0] + nodeR, xNode[1], yNode[0] - nodeR, yNode[1], PALETTE.blue);
 
-      // Draw nodes
+      const confActive = sim.confounderStrength > 0.05;
+      drawEdgeArrow(zNode, xNode, confActive ? PALETTE.orange : PALETTE.mute, !confActive);
+      drawEdgeArrow(zNode, yNode, confActive ? PALETTE.orange : PALETTE.mute, !confActive);
+      drawEdgeArrow(xNode, yNode, PALETTE.blue, false);
+
       const drawCircleNode = (pos: [number, number], label: string, color: string) => {
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = color;
@@ -747,79 +932,119 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = "bold 11px sans-serif";
+        ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(label, pos[0], pos[1]);
       };
-      drawCircleNode([zNode[0], zNode[1]], "Z", PALETTE.orange);
-      drawCircleNode([xNode[0], xNode[1]], "X", PALETTE.blue);
-      drawCircleNode([yNode[0], yNode[1]], "Y", PALETTE.blue);
+      drawCircleNode(zNode, "Z", confActive ? PALETTE.orange : PALETTE.mute);
+      drawCircleNode(xNode, "X", PALETTE.blue);
+      drawCircleNode(yNode, "Y", PALETTE.blue);
 
-      ry = xNode[1] + nodeR + 18;
+      ry = xNode[1] + nodeR + (isCompact ? 13 : 16);
 
       // Slope comparison bars
       ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText("Slope & Expectation Comparison", rx, ry);
-      ry += 16;
+      if (ry + 12 < right.y + right.h) {
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("Slope & Expectation Comparison", rx, ry);
+      }
+      ry += isCompact ? 10 : 14;
 
       const maxSlope = Math.max(1.5, Math.abs(res.obsSlope), Math.abs(res.doSlope));
-      const barMaxW = rw - 80;
+      const barMaxW = Math.max(40, rw - 76);
       const obsW = Math.max(4, Math.min(barMaxW, (Math.abs(res.obsSlope) / maxSlope) * barMaxW));
       const doW = Math.max(4, Math.min(barMaxW, (Math.abs(res.doSlope) / maxSlope) * barMaxW));
+      const barH = isCompact ? 9 : 11;
 
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "10px sans-serif";
-      ctx.fillText("Obs", rx, ry + 10);
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx + 36, ry, barMaxW, 12);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx + 36, ry, obsW, 12);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(res.obsSlope.toFixed(2), rx + 40 + barMaxW, ry + 10);
-      ry += 20;
-
-      ctx.fillStyle = PALETTE.sub;
-      ctx.fillText("Do", rx, ry + 10);
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx + 36, ry, barMaxW, 12);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(rx + 36, ry, doW, 12);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(res.doSlope.toFixed(2), rx + 40 + barMaxW, ry + 10);
-      ry += 26;
-
-      if (ry + 24 < right.y + right.h) {
+      if (ry + barH < right.y + right.h) {
         ctx.fillStyle = PALETTE.sub;
         ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.fillText(`doX Probe = ${sim.doX.toFixed(2)}`, rx, ry);
-        ry += 15;
-        ctx.fillText(`obsExpectedY: ${res.obsExpectedY.toFixed(2)}`, rx, ry);
-        ry += 15;
-        ctx.fillText(`doExpectedY: ${res.doExpectedY.toFixed(2)}`, rx, ry);
+        ctx.fillText("Obs", rx, ry + barH - 1);
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx + 32, ry, barMaxW, barH);
+        ctx.fillStyle = PALETTE.blue;
+        ctx.fillRect(rx + 32, ry, obsW, barH);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.fillText(res.obsSlope.toFixed(2), rx + 36 + barMaxW, ry + barH - 1);
+      }
+      ry += isCompact ? 14 : 17;
+
+      if (ry + barH < right.y + right.h) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+        ctx.fillText("Do", rx, ry + barH - 1);
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx + 32, ry, barMaxW, barH);
+        ctx.fillStyle = PALETTE.orange;
+        ctx.fillRect(rx + 32, ry, doW, barH);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.fillText(res.doSlope.toFixed(2), rx + 36 + barMaxW, ry + barH - 1);
+      }
+      ry += isCompact ? 18 : 22;
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+      if (ry + 8 < right.y + right.h) {
+        ctx.fillText(`Intervention do(X) = ${sim.doX.toFixed(2)}`, rx, ry);
+        ry += isCompact ? 11 : 14;
+      }
+      if (ry + 8 < right.y + right.h) {
+        ctx.fillStyle = PALETTE.blue;
+        ctx.fillText(`Observed E[Y|X]: ${res.obsExpectedY.toFixed(2)}`, rx, ry);
+        ry += isCompact ? 11 : 14;
+      }
+      if (ry + 8 < right.y + right.h) {
+        ctx.fillStyle = PALETTE.orange;
+        ctx.fillText(`Causal E[Y|do(X)]: ${res.doExpectedY.toFixed(2)}`, rx, ry);
       }
       ctx.restore();
     } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Unintervened Cross-Correlation", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "CITRIS Assignment Matrix", undefined, PALETTE.green);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "Unintervened Cross-Correlation",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "CITRIS Assignment Matrix",
+        undefined,
+        PALETTE.green
+      );
+      const isCompact = left.w < 260 || left.h < 200;
 
-      // Left panel: 2x2 cross-correlation matrix heatmap
-      const padL = isCompact ? 10 : 18;
-      const topL = isCompact ? 22 : 34;
-      const botL = isCompact ? 26 : 36;
+      // Left panel: 2x2 cross-correlation matrix heatmap clipped to inner bounds
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const padL = isCompact ? 8 : 16;
+      const topL = isCompact ? 20 : 30;
+      const botL = isCompact ? 28 : 38;
       const lw = Math.max(40, left.w - padL * 2);
       const lh = Math.max(36, left.h - topL - botL);
       const cellSz = Math.max(18, Math.min(lw * 0.42, lh * 0.48));
 
-      ctx.save();
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "bold 9px sans-serif" : "bold 11px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(isCompact ? "corr(x1, x2)" : "Cross-Corr Matrix corr(x1, x2)", left.x + padL, left.y + (isCompact ? 14 : 20));
+      ctx.fillText(
+        isCompact ? "corr(x1, x2)" : "Cross-Corr Matrix corr(x1, x2)",
+        left.x + padL,
+        left.y + (isCompact ? 12 : 18)
+      );
 
       const startMatX = left.x + padL + (lw - cellSz * 2) * 0.5;
       const startMatY = left.y + topL + Math.max(0, (lh - cellSz * 2) * 0.5);
@@ -830,7 +1055,8 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
           const cx = startMatX + c * cellSz;
           const cy = startMatY + r * cellSz;
           const intensity = clamp(val, 0, 1);
-          ctx.fillStyle = r === c ? "rgba(37, 99, 235, 0.85)" : `rgba(217, 119, 6, ${0.2 + intensity * 0.7})`;
+          ctx.fillStyle =
+            r === c ? "rgba(37, 99, 235, 0.85)" : `rgba(217, 119, 6, ${0.2 + intensity * 0.7})`;
           ctx.fillRect(cx, cy, cellSz - 4, cellSz - 4);
           ctx.strokeStyle = PALETTE.line;
           ctx.strokeRect(cx, cy, cellSz - 4, cellSz - 4);
@@ -843,27 +1069,39 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
         }
       }
 
-      if (!isCompact || left.h >= 120) {
+      if (!isCompact || left.h >= 115) {
         ctx.textBaseline = "alphabetic";
         ctx.fillStyle = PALETTE.sub;
         ctx.font = isCompact ? "8px sans-serif" : "10px sans-serif";
         ctx.textAlign = "left";
-        ctx.fillText(isCompact ? "Off-diag = mix" : "High off-diagonal = entangled observations", left.x + padL, left.y + left.h - 10);
+        ctx.fillText(
+          isCompact ? "Off-diag = mixed" : "Off-diagonal coupling = mixed sensors",
+          left.x + padL,
+          left.y + left.h - 10
+        );
       }
       ctx.restore();
 
       // Right panel: 2x2 CITRIS assignment matrix + Identifiability bar
-      const padR = isCompact ? 10 : 18;
-      const topR = isCompact ? 22 : 34;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const padR = isCompact ? 8 : 16;
+      const topR = isCompact ? 20 : 30;
       const rw = Math.max(40, right.w - padR * 2);
-      const availMatH = Math.max(36, right.h - topR - (isCompact ? 46 : 84));
+      const availMatH = Math.max(36, right.h - topR - (isCompact ? 42 : 76));
       const cellSz2 = Math.max(18, Math.min(rw * 0.42, availMatH * 0.48));
 
-      ctx.save();
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "bold 9px sans-serif" : "bold 11px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(isCompact ? "Assignment A" : "CITRIS Assignment Matrix A", right.x + padR, right.y + (isCompact ? 14 : 20));
+      ctx.fillText(
+        isCompact ? "Assignment Matrix" : "CITRIS Block Assignment Matrix",
+        right.x + padR,
+        right.y + (isCompact ? 12 : 18)
+      );
 
       const startMatX2 = right.x + padR + (rw - cellSz2 * 2) * 0.5;
       const startMatY2 = right.y + topR;
@@ -873,7 +1111,10 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
           const val = res.citrisAssignMatrix[r][c];
           const cx = startMatX2 + c * cellSz2;
           const cy = startMatY2 + r * cellSz2;
-          ctx.fillStyle = r === c ? `rgba(16, 185, 129, ${0.3 + val * 0.7})` : `rgba(124, 58, 237, ${0.1 + val * 0.5})`;
+          ctx.fillStyle =
+            r === c
+              ? `rgba(16, 185, 129, ${0.3 + val * 0.7})`
+              : `rgba(124, 58, 237, ${0.1 + val * 0.5})`;
           ctx.fillRect(cx, cy, cellSz2 - 4, cellSz2 - 4);
           ctx.strokeStyle = PALETTE.line;
           ctx.strokeRect(cx, cy, cellSz2 - 4, cellSz2 - 4);
@@ -887,27 +1128,35 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       }
 
       const rx = right.x + padR;
-      let ry = startMatY2 + cellSz2 * 2 + (isCompact ? 14 : 18);
+      let ry = startMatY2 + cellSz2 * 2 + (isCompact ? 12 : 16);
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "bold 9px sans-serif" : "bold 11px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`Identifiability: ${res.citrisIdentifiability.toFixed(2)}`, rx, ry);
-      ry += isCompact ? 6 : 10;
+      if (ry < right.y + right.h - 14) {
+        ctx.fillText(`Identifiability: ${res.citrisIdentifiability.toFixed(2)}`, rx, ry);
+      }
+      ry += isCompact ? 5 : 8;
 
       const idBarW = rw;
-      const barH = isCompact ? 10 : 14;
-      const fillW = Math.max(4, Math.min(idBarW, res.citrisIdentifiability * idBarW));
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, idBarW, barH);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rx, ry, fillW, barH);
-      ry += barH + (isCompact ? 12 : 16);
+      const barH = isCompact ? 9 : 13;
+      if (ry + barH < right.y + right.h - 4) {
+        const fillW = Math.max(4, Math.min(idBarW, res.citrisIdentifiability * idBarW));
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx, ry, idBarW, barH);
+        ctx.fillStyle = res.citrisIdentifiability >= 0.75 ? PALETTE.green : PALETTE.amber;
+        ctx.fillRect(rx, ry, fillW, barH);
+      }
+      ry += barH + (isCompact ? 11 : 14);
 
-      if (ry + 10 < right.y + right.h) {
+      if (ry + 8 < right.y + right.h) {
         ctx.fillStyle = PALETTE.sub;
         ctx.font = isCompact ? "8px sans-serif" : "10px sans-serif";
-        ctx.fillText(`Int Rate: ${sim.interventionRate.toFixed(2)} | Entangle: ${res.entanglementScore.toFixed(2)}`, rx, ry);
+        ctx.fillText(
+          `Int Rate: ${sim.interventionRate.toFixed(2)} | Entanglement: ${res.entanglementScore.toFixed(2)}`,
+          rx,
+          ry
+        );
       }
       ctx.restore();
     }
@@ -916,7 +1165,9 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       ? labG5CausalScmCitris.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id
+      });
     }
   },
 

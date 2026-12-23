@@ -21,32 +21,52 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  drawPillRow,
+  drawPillLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
-  computeScoreSdeVsOdeVsRf,
-  ScoreSdeResult
+  computeDitPatchScaling,
+  computeScoreSdeVsOdeVsRf
 } from "../../sim/genDiffusionCore";
 
 export interface LabD3Sim {
+  view: "sampler" | "dit";
   sampler: "rectified" | "pf_ode" | "sde";
   nfeSteps: number;
   cfgScale: number;
   timeT: number;
   targetClass: 0 | 1;
+  patchSize: 2 | 4 | 8 | 16;
   lastParamsKey: string;
 }
 
 const DEFAULT_PARAMS: LabParams = {
+  view: "sampler",
   sampler: "rectified",
   nfeSteps: 12,
   cfgScale: 1.5,
   timeT: 0.5,
-  targetClass: 0
+  targetClass: 0,
+  patchSize: "4"
 };
 
+const DIT_IMAGE_RES = 64;
+const DIT_MODEL_DIM = 768;
+const DIT_NUM_LAYERS = 12;
+
+function parsePatchSize(raw: unknown): 2 | 4 | 8 | 16 {
+  const n = Math.round(Number(raw ?? 4));
+  if (n === 2 || n === 4 || n === 8 || n === 16) return n;
+  return 4;
+}
+
+function buildParamsKey(p: Omit<LabD3Sim, "lastParamsKey">): string {
+  return `${p.view}|${p.sampler}|${p.nfeSteps}|${p.cfgScale.toFixed(2)}|${p.timeT.toFixed(3)}|${p.targetClass}|${p.patchSize}`;
+}
+
 function toSimParams(params: LabParams): LabD3Sim {
+  const viewRaw = String(params.view ?? "sampler");
+  const view: "sampler" | "dit" = viewRaw === "dit" ? "dit" : "sampler";
   const samplerRaw = String(params.sampler ?? "rectified");
   const sampler: "rectified" | "pf_ode" | "sde" =
     samplerRaw === "pf_ode" || samplerRaw === "sde" ? samplerRaw : "rectified";
@@ -55,9 +75,18 @@ function toSimParams(params: LabParams): LabD3Sim {
   const timeT = clamp(Number(params.timeT ?? 0.5), 0.08, 0.92);
   const targetClassRaw = Number(params.targetClass ?? 0);
   const targetClass: 0 | 1 = targetClassRaw === 1 ? 1 : 0;
-  const lastParamsKey = `${sampler}|${nfeSteps}|${cfgScale.toFixed(2)}|${timeT.toFixed(3)}|${targetClass}`;
+  const patchSize = parsePatchSize(params.patchSize);
+  const lastParamsKey = buildParamsKey({
+    view,
+    sampler,
+    nfeSteps,
+    cfgScale,
+    timeT,
+    targetClass,
+    patchSize
+  });
 
-  return { sampler, nfeSteps, cfgScale, timeT, targetClass, lastParamsKey };
+  return { view, sampler, nfeSteps, cfgScale, timeT, targetClass, patchSize, lastParamsKey };
 }
 
 function syncSimWithParams(sim: LabD3Sim, params: LabParams): void {
@@ -67,7 +96,64 @@ function syncSimWithParams(sim: LabD3Sim, params: LabParams): void {
   }
 }
 
-const LabD3Inspector: React.FC<LabInspectorProps<LabD3Sim>> = ({ sim, params, setParam }) => {
+interface D3RightLayout {
+  isCompact: boolean;
+  topBox: { x: number; y: number; w: number; h: number };
+  botBox: { x: number; y: number; w: number; h: number };
+  snrPlot: { x0: number; x1: number; y0: number; y1: number; axisY: number };
+  nfePlot: { x0: number; x1: number; y0: number; y1: number; axisY: number };
+}
+
+function getD3RightLayout(safe: SafeRect): D3RightLayout {
+  const panels = computeResponsiveTwoPanels(safe, true, true);
+  const pad = panels.right.h < 148 || panels.right.w < 460 ? 10 : 12;
+  const headerH = panels.right.h < 148 ? (panels.right.h < 120 ? 19 : 22) : panels.right.w < 460 ? 30 : 34;
+  const inner = {
+    x: panels.right.x + pad,
+    y: panels.right.y + headerH,
+    w: Math.max(40, panels.right.w - pad * 2),
+    h: Math.max(40, panels.right.h - headerH - pad)
+  };
+  const isCompact = inner.h < 190 || inner.w < 280;
+  const gap = isCompact ? 6 : 10;
+  const topPad = isCompact ? 2 : 6;
+  const botPad = isCompact ? 2 : 4;
+  const availH = Math.max(60, inner.h - topPad - botPad - gap);
+  const topH = Math.max(44, Math.floor(availH * (isCompact ? 0.52 : 0.54)));
+  const botH = Math.max(44, availH - topH);
+
+  const rx0 = inner.x + (isCompact ? 4 : 8);
+  const rW = Math.max(48, inner.w - (isCompact ? 8 : 16));
+  const ry0 = inner.y + topPad;
+  const rBy0 = ry0 + topH + gap;
+
+  const axisOffset = isCompact ? 10 : 14;
+  const snrPlot = {
+    x0: rx0 + (isCompact ? 14 : 20),
+    x1: rx0 + rW - (isCompact ? 14 : 20),
+    y0: ry0 + (isCompact ? 18 : 22),
+    y1: ry0 + topH - (isCompact ? 16 : 30),
+    axisY: ry0 + topH - axisOffset
+  };
+
+  const nfePlot = {
+    x0: rx0 + (isCompact ? 14 : 22),
+    x1: rx0 + rW - (isCompact ? 14 : 20),
+    y0: rBy0 + (isCompact ? 18 : 22),
+    y1: rBy0 + botH - (isCompact ? 16 : 28),
+    axisY: rBy0 + botH - axisOffset
+  };
+
+  return {
+    isCompact,
+    topBox: { x: rx0, y: ry0, w: rW, h: topH },
+    botBox: { x: rx0, y: rBy0, w: rW, h: botH },
+    snrPlot,
+    nfePlot
+  };
+}
+
+const LabD3Inspector: React.FC<LabInspectorProps<LabD3Sim>> = ({ params, setParam }) => {
   const p = toSimParams(params);
 
   return React.createElement(
@@ -76,28 +162,28 @@ const LabD3Inspector: React.FC<LabInspectorProps<LabD3Sim>> = ({ sim, params, se
     React.createElement(
       "div",
       { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}` } },
-      React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Diffusion Sampler"),
+      React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Workspace View"),
       React.createElement(
         "div",
         { style: { display: "flex", gap: "6px" } },
         [
-          { key: "rectified", label: "Rectified Flow" },
-          { key: "pf_ode", label: "PF ODE" },
-          { key: "sde", label: "Score SDE" }
+          { key: "sampler", label: "Vector Field" },
+          { key: "dit", label: "DiT Scaling" }
         ].map((v) =>
           React.createElement(
             "button",
             {
               key: v.key,
-              onClick: () => setParam("sampler", v.key),
+              onClick: () => setParam("view", v.key),
               style: {
+                flex: 1,
                 padding: "6px 10px",
                 borderRadius: "6px",
                 fontSize: "11px",
                 fontWeight: 600,
                 cursor: "pointer",
-                background: p.sampler === v.key ? PALETTE.blue : PALETTE.soft,
-                color: p.sampler === v.key ? "#ffffff" : PALETTE.ink,
+                background: p.view === v.key ? PALETTE.blue : PALETTE.soft,
+                color: p.view === v.key ? "#ffffff" : PALETTE.ink,
                 border: `1px solid ${PALETTE.line}`
               }
             },
@@ -106,85 +192,169 @@ const LabD3Inspector: React.FC<LabInspectorProps<LabD3Sim>> = ({ sim, params, se
         )
       )
     ),
-    React.createElement(
-      "div",
-      { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
-      React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "Sampler Hyperparameters"),
-      React.createElement(
-        "div",
-        null,
-        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `NFE Steps: ${p.nfeSteps}`),
-        React.createElement("input", {
-          type: "range",
-          min: 2,
-          max: 40,
-          step: 1,
-          value: p.nfeSteps,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("nfeSteps", parseInt(e.target.value, 10)),
-          style: { width: "100%" }
-        })
-      ),
-      React.createElement(
-        "div",
-        null,
-        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `CFG Scale: ${p.cfgScale.toFixed(1)}`),
-        React.createElement("input", {
-          type: "range",
-          min: 0,
-          max: 6,
-          step: 0.2,
-          value: p.cfgScale,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("cfgScale", parseFloat(e.target.value)),
-          style: { width: "100%" }
-        })
-      ),
-      React.createElement(
-        "div",
-        null,
-        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Time t: ${p.timeT.toFixed(2)}`),
-        React.createElement("input", {
-          type: "range",
-          min: 0.08,
-          max: 0.92,
-          step: 0.02,
-          value: p.timeT,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("timeT", parseFloat(e.target.value)),
-          style: { width: "100%" }
-        })
-      )
-    ),
-    React.createElement(
-      "div",
-      { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}` } },
-      React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Target Class"),
-      React.createElement(
-        "div",
-        { style: { display: "flex", gap: "8px" } },
-        [
-          { key: 0, label: "Class 0 (c0)" },
-          { key: 1, label: "Class 1 (c1)" }
-        ].map((v) =>
+    p.view === "sampler"
+      ? React.createElement(
+          React.Fragment,
+          null,
           React.createElement(
-            "button",
-            {
-              key: v.key,
-              onClick: () => setParam("targetClass", v.key),
-              style: {
-                padding: "6px 12px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 600,
-                cursor: "pointer",
-                background: p.targetClass === v.key ? PALETTE.orange : PALETTE.soft,
-                color: p.targetClass === v.key ? "#ffffff" : PALETTE.ink,
-                border: `1px solid ${PALETTE.line}`
-              }
-            },
-            v.label
+            "div",
+            { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}` } },
+            React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Diffusion Sampler"),
+            React.createElement(
+              "div",
+              { style: { display: "flex", gap: "6px" } },
+              [
+                { key: "rectified", label: "Rectified Flow" },
+                { key: "pf_ode", label: "PF ODE" },
+                { key: "sde", label: "Score SDE" }
+              ].map((v) =>
+                React.createElement(
+                  "button",
+                  {
+                    key: v.key,
+                    onClick: () => setParam("sampler", v.key),
+                    style: {
+                      flex: 1,
+                      padding: "6px 8px",
+                      borderRadius: "6px",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      background: p.sampler === v.key ? PALETTE.blue : PALETTE.soft,
+                      color: p.sampler === v.key ? "#ffffff" : PALETTE.ink,
+                      border: `1px solid ${PALETTE.line}`
+                    }
+                  },
+                  v.label
+                )
+              )
+            )
+          ),
+          React.createElement(
+            "div",
+            { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
+            React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "Sampler Hyperparameters"),
+            React.createElement(
+              "div",
+              null,
+              React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `NFE Steps: ${p.nfeSteps}`),
+              React.createElement("input", {
+                type: "range",
+                min: 2,
+                max: 40,
+                step: 1,
+                value: p.nfeSteps,
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("nfeSteps", parseInt(e.target.value, 10)),
+                style: { width: "100%" }
+              })
+            ),
+            React.createElement(
+              "div",
+              null,
+              React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `CFG Scale: ${p.cfgScale.toFixed(1)}`),
+              React.createElement("input", {
+                type: "range",
+                min: 0,
+                max: 6,
+                step: 0.2,
+                value: p.cfgScale,
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("cfgScale", parseFloat(e.target.value)),
+                style: { width: "100%" }
+              })
+            ),
+            React.createElement(
+              "div",
+              null,
+              React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Time t: ${p.timeT.toFixed(2)}`),
+              React.createElement("input", {
+                type: "range",
+                min: 0.08,
+                max: 0.92,
+                step: 0.02,
+                value: p.timeT,
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("timeT", parseFloat(e.target.value)),
+                style: { width: "100%" }
+              })
+            )
+          ),
+          React.createElement(
+            "div",
+            { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}` } },
+            React.createElement("div", { style: { fontWeight: 600, marginBottom: "6px", color: PALETTE.ink } }, "Target Class"),
+            React.createElement(
+              "div",
+              { style: { display: "flex", gap: "8px" } },
+              [
+                { key: 0, label: "Class 0" },
+                { key: 1, label: "Class 1" }
+              ].map((v) =>
+                React.createElement(
+                  "button",
+                  {
+                    key: v.key,
+                    onClick: () => setParam("targetClass", v.key),
+                    style: {
+                      flex: 1,
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      background: p.targetClass === v.key ? PALETTE.orange : PALETTE.soft,
+                      color: p.targetClass === v.key ? "#ffffff" : PALETTE.ink,
+                      border: `1px solid ${PALETTE.line}`
+                    }
+                  },
+                  v.label
+                )
+              )
+            )
           )
         )
-      )
-    )
+      : React.createElement(
+          "div",
+          { style: { padding: "10px", background: "#f8fafc", borderRadius: "8px", border: `1px solid ${PALETTE.line}`, display: "flex", flexDirection: "column", gap: "8px" } },
+          React.createElement("div", { style: { fontWeight: 600, color: PALETTE.ink } }, "DiT Patch Tokenization"),
+          React.createElement(
+            "div",
+            { style: { display: "flex", gap: "6px" } },
+            [2, 4, 8, 16].map((ps) =>
+              React.createElement(
+                "button",
+                {
+                  key: ps,
+                  onClick: () => setParam("patchSize", String(ps)),
+                  style: {
+                    flex: 1,
+                    padding: "6px 8px",
+                    borderRadius: "6px",
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: p.patchSize === ps ? PALETTE.blue : PALETTE.soft,
+                    color: p.patchSize === ps ? "#ffffff" : PALETTE.ink,
+                    border: `1px solid ${PALETTE.line}`
+                  }
+                },
+                `${ps}x${ps}`
+              )
+            )
+          ),
+          React.createElement(
+            "div",
+            null,
+            React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `NFE Steps: ${p.nfeSteps}`),
+            React.createElement("input", {
+              type: "range",
+              min: 2,
+              max: 40,
+              step: 1,
+              value: p.nfeSteps,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("nfeSteps", parseInt(e.target.value, 10)),
+              style: { width: "100%" }
+            })
+          )
+        )
   );
 };
 
@@ -192,148 +362,141 @@ const INTRO_PAGES: LabIntroPage[] = [
   {
     id: "intro-1",
     title: "Score Vector Fields & Diffusion Unblurring",
-    body: "Welcome to Lab D.3! In generative diffusion models, cleaning up Gaussian noise is like clearing a heavy fog. Instead of predicting raw pixels in one shot, models learn vector fields (scores or velocities) pointing toward data manifolds. On your right, you can see the 2D vector field guiding particles from noise toward two distinct class modes.",
-    callout: "Diffusion unblurring maps Gaussian noise to clustered multi-modal data.",
-    presetPatch: { sampler: "sde", nfeSteps: 20, cfgScale: 0.5, timeT: 0.65, targetClass: 0 }
+    body: "How does a robot policy or image generator turn pure Gaussian static back into a crisp target state? Instead of guessing clean coordinates in one leap, diffusion models learn a velocity or score field pointing toward dense data clusters. In the left panel (top on mobile), grey field arrows and blue or orange particle paths flow toward modes $c_0$ and $c_1$. In the right panel (bottom on mobile), you see the variance-preserving SNR schedule with its draggable time slider above independent Curvature and Hit Rate gauges.",
+    callout: "Diffusion unblurring steers isotropic noise particles along learned fields toward valid data modes.",
+    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 0.5, timeT: 0.65, targetClass: 0 }
   },
   {
     id: "intro-2",
-    title: "Score SDEs and Probability Flow ODEs",
-    body: "Song et al. (2021) unified diffusion models under Stochastic Differential Equations (SDEs). Every diffusion SDE has a corresponding deterministic Probability Flow ODE that shares the exact same marginal distributions while offering deterministic trajectories and exact likelihood computation.",
-    callout: "Probability Flow ODEs remove stochastic noise while preserving score distributions.",
-    presetPatch: { sampler: "pf_ode", nfeSteps: 16, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
+    title: "Tweedie's Formula & Probability Flow ODEs",
+    body: "When Gaussian noise corrupts a clean sample $x_0$ into $x_t$, the gradient of the log noisy density $\\nabla_x \\log p_t(x_t)$ directly estimates the clean posterior mean $\\mathbb{E}[x_0 \\mid x_t]$, a classic identity called Tweedie's formula. Every noisy Score SDE built on this field also has a deterministic Probability Flow ODE that removes Brownian jitter while keeping identical marginal densities $p_t(x)$.",
+    callout: "Tweedie's formula links the log-density gradient directly to the denoised posterior mean.",
+    presetPatch: { view: "sampler", sampler: "pf_ode", nfeSteps: 16, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
   },
   {
     id: "intro-3",
     title: "Classifier-Free Guidance (CFG)",
-    body: "To steer generation toward desired classes without trained classifiers, Classifier-Free Guidance (Ho & Salimans, 2021) extrapolates between unconditional and conditional score estimates: $\\tilde{s} = s_{\\text{uncond}} + w(s_{\\text{cond}} - s_{\\text{uncond}})$.",
-    callout: "CFG weights conditional vector fields to steer sample modes.",
-    presetPatch: { sampler: "sde", nfeSteps: 20, cfgScale: 4.0, timeT: 0.4, targetClass: 1 }
+    body: "To steer generation toward a chosen class without training a separate classifier, Classifier-Free Guidance extrapolates away from the unconditional score toward the conditional score: $\\tilde{s} = s_{\\text{uncond}} + (1 + w)(s_{\\text{cond}} - s_{\\text{uncond}})$. Raising guidance weight $w$ pulls trajectories sharply onto the requested mode.",
+    callout: "CFG amplifies conditional score differences to concentrate samples on the target mode.",
+    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 4.0, timeT: 0.4, targetClass: 1 }
   },
   {
     id: "intro-4",
-    title: "Rectified Flows & Straight Trajectories",
-    body: "Standard diffusion trajectories curve through latent space, requiring many function evaluations (NFE). Rectified Flow (RectifiedFlow / Flow Matching) straightens transport paths by regressing velocity directly onto linear interpolations between noise and data, enabling high sample quality in fewer than 10 steps.",
-    callout: "Rectified flows achieve straight transport paths for ultra-fast sampling.",
-    presetPatch: { sampler: "rectified", nfeSteps: 8, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
-  },
-  {
-    id: "intro-5",
-    title: "Interactive Lab Navigation",
-    body: "Use the interactive controls to switch between Rectified Flow, Probability Flow ODE, and Score SDE samplers. Inspect vector field curvature, trajectory straightness, and target mode hit rates in real time!",
-    callout: "Explore samplers, NFE budgets, and guidance scales interactively.",
-    presetPatch: { sampler: "rectified", nfeSteps: 12, cfgScale: 2.5, timeT: 0.3, targetClass: 1 }
+    title: "Rectified Flows & DiT Patch Scaling",
+    body: "Curved diffusion paths require many function evaluations (NFE) to integrate accurately. Rectified Flow straightens transport by regressing velocity directly onto linear noise-to-data chords, cutting steps below 10. Paired with Diffusion Transformers (DiT), smaller spatial patches boost fidelity at quadratic attention cost, making few-step transport critical for compute efficiency.",
+    callout: "Straight transport paths and right-sized DiT patches jointly determine inference cost and quality.",
+    presetPatch: { view: "sampler", sampler: "rectified", nfeSteps: 8, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
   }
 ];
 
 const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-1",
-    title: "Score Vector Fields & Tweedie Formula",
-    body: "The left panel displays the 2D score vector field $\\nabla_x \\log p_t(x)$ evaluated at noise time $t$ alongside sample trajectories moving toward modes $c_0$ and $c_1$. The right panel plots the cosine variance-preserving SNR curve in decibels and marks the active time slice $t$.",
-    tryPrompt: "Set sampler to Score SDE and adjust time t to observe vector field gradients.",
-    presetPatch: { sampler: "rectified", nfeSteps: 12, cfgScale: 1.0, timeT: 0.5, targetClass: 0 },
-    whyExplanation: "Tweedie's formula relates score estimation directly to conditional expectation of clean data given noisy observations, forming the theoretical backbone of score-based generative modeling.",
-    takeaway: "Score vectors point from isotropic noise toward the high-density data manifold.",
+    title: "Score Vector Fields & Tweedie's Formula",
+    body: "Recall Tweedie's formula: the score vector $\\nabla_x \\log p_t(x)$ points toward the clean posterior mean $\\mathbb{E}[x_0 \\mid x_t]$ given noisy sample $x_t$. In the left panel, arrows trace that score field around modes $c_0$ and $c_1$; in the right panel, the cosine variance-preserving SNR curve plots log signal-to-noise ratio across noise time $t$.",
+    tryPrompt: "Switch Sampler to Score SDE and drag the time handle $t$ across high and low SNR regimes.",
+    presetPatch: { view: "sampler", sampler: "rectified", nfeSteps: 12, cfgScale: 1.0, timeT: 0.5, targetClass: 0 },
+    whyExplanation: "Switching to Score SDE replaces straight linear chords with Tweedie score gradients plus Brownian jitter, visibly curving particle trajectories and fanning field arrows outward when time $t$ moves toward lower SNR.",
+    takeaway: "Score vectors point from isotropic noise toward the clean posterior mean along the data manifold.",
     visibleControls: ["sampler", "timeT"],
     visibleLayers: ["vectorField"],
     focusHandles: ["timeHandle"],
     goal: {
-      prompt: "Select Score SDE sampler.",
-      check: (sim: LabD3Sim) => sim.sampler === "sde"
+      prompt: "Select the Score SDE sampler.",
+      check: (sim: LabD3Sim) => sim.view === "sampler" && sim.sampler === "sde"
     },
     microCheck: {
-      question: "What does the score function $\\nabla_x \\log p_t(x)$ represent?",
+      question: "According to Tweedie's formula, what does the score $\\nabla_x \\log p_t(x_t)$ allow a diffusion model to estimate?",
       options: [
-        "The gradient of log probability density pointing toward higher data density",
-        "The exact velocity vector of linear interpolation",
-        "The reconstruction loss of an autoencoder",
-        "The classifier probability output"
+        "The clean conditional posterior mean E[x_0 | x_t] given the noisy state",
+        "The exact hash index of the training sample",
+        "A discrete token mask with zero Gaussian noise",
+        "The inverse Jacobian of a coupling layer"
       ],
       correctIndex: 0,
-      explanation: "The score function points in the direction of steepest increase in data log-density."
+      explanation: "Tweedie's formula relates the score of a Gaussian-corrupted density directly to the minimum-MSE denoiser $\\mathbb{E}[x_0 \\mid x_t]$."
     },
     formalization: {
-      label: "Score Matching",
-      formula: "s_\\theta(x, t) \\approx \\nabla_x \\log p_t(x)",
+      label: "Tweedie Score Matching",
+      formula: "\\mathbb{E}[x_0 \\mid x_t] = \\frac{1}{\\sqrt{\\bar{\\alpha}_t}} \\left( x_t + (1 - \\bar{\\alpha}_t) \\nabla_x \\log p_t(x_t) \\right)",
       citations: ["ho2020", "song2021"]
     }
   },
   {
     id: "step-2",
     title: "Classifier-Free Guidance (CFG)",
-    body: "Classifier-Free Guidance eliminates external classifiers by linearly extrapolating between unconditional and conditional score estimates using scale $w$. Push $w$ higher while watching the target mode hit-rate bar in the bottom-right panel climb sharply toward the chosen class mode.",
-    tryPrompt: "Increase CFG Scale to 4.0 to observe sharper conditional steering toward target class.",
-    presetPatch: { sampler: "sde", nfeSteps: 20, cfgScale: 1.5, timeT: 0.45, targetClass: 1 },
+    body: "Classifier-Free Guidance removes external classifiers by extrapolating between unconditional and conditional score predictions using scale $w$. Push $w$ higher and switch between Class 0 and Class 1 while watching the Hit Rate gauge climb as particles lock onto the selected class dot.",
+    tryPrompt: "Increase CFG Scale to 3.0 or higher to concentrate trajectories onto the target mode.",
+    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 1.5, timeT: 0.45, targetClass: 1 },
     bridgePages: [
       {
         id: "bridge-2",
-        kicker: "Guidance",
-        title: "Steering Without a Classifier",
-        body: "By dropping class labels randomly during training, one network learns both conditional and unconditional scores needed for extrapolated steering.",
-        callout: "Watch hit rate climb as CFG weight grows."
+        kicker: "Conditional Steering",
+        title: "Extrapolating Without an External Classifier",
+        body: "By randomly dropping class labels during training, a single score network learns both conditional and unconditional vector fields. Subtracting the unconditional drift removes shared background pull so guidance amplifies only class-specific features.",
+        callout: "Watch the Hit Rate gauge climb toward 100% as CFG Scale grows."
       }
     ],
-    whyExplanation: "CFG amplifies conditional score differences relative to unconditional scores, trading diversity for sample fidelity and class alignment.",
-    takeaway: "Higher CFG scales sharpen generation toward the specified class mode.",
+    whyExplanation: "Raising CFG Scale scales the vector difference between conditional and unconditional scores, visually bending trajectories away from the rival cluster so nearly every particle lands in the target class circle.",
+    takeaway: "Higher CFG scales sharpen target mode adherence at the cost of sample diversity.",
     visibleControls: ["cfgScale", "targetClass"],
     visibleLayers: ["conditioning"],
     focusHandles: ["timeHandle"],
     goal: {
       prompt: "Set CFG Scale to at least 3.0.",
-      check: (sim: LabD3Sim) => sim.cfgScale >= 3.0
+      check: (sim: LabD3Sim) => sim.view === "sampler" && sim.cfgScale >= 3.0
     },
     microCheck: {
-      question: "How does CFG modify score guidance?",
+      question: "How does Classifier-Free Guidance steer samples toward a target condition?",
       options: [
-        "It extrapolates between unconditional and conditional scores using guidance scale w",
-        "It replaces the neural network with a random number generator",
-        "It forces all trajectories to be perfectly straight lines",
-        "It computes exact maximum likelihood without score estimation"
+        "It extrapolates between unconditional and conditional scores using guidance weight w",
+        "It replaces the score network with a random uniform sampler",
+        "It forces every trajectory to have zero curvature",
+        "It freezes the noise level at t = 1"
       ],
       correctIndex: 0,
-      explanation: "CFG uses $(1+w) s_{\\text{cond}} - w s_{\\text{uncond}}$ or equivalent formulations."
+      explanation: "CFG adds $w(s_{\\text{cond}} - s_{\\text{uncond}})$ to the conditional score to amplify class-specific drift."
     },
     formalization: {
       label: "Classifier-Free Guidance",
-      formula: "\\tilde{s}_t(x) = (1 + w) s_t(x | c) - w s_t(x)",
+      formula: "\\tilde{s}_t(x) = (1 + w) s_t(x \\mid c) - w s_t(x)",
       citations: ["ho2020", "song2021"]
     }
   },
   {
     id: "step-3",
     title: "Probability Flow ODE vs Stochastic SDE",
-    body: "While reverse SDEs inject Langevin Brownian noise at every step, the deterministic Probability Flow ODE removes the noise term and halves the score drift coefficient. Compare trajectory smoothness and arc-to-chord curvature bars between the two samplers on identical marginal densities.",
-    tryPrompt: "Switch sampler to Probability Flow ODE and compare trajectory curvature against SDE.",
-    presetPatch: { sampler: "sde", nfeSteps: 16, cfgScale: 2.0, timeT: 0.5, targetClass: 0 },
+    body: "While reverse SDEs inject Brownian noise at every step, the deterministic Probability Flow ODE drops the diffusion noise term and halves the score drift factor. Compare the jagged Score SDE trajectories and high Curvature gauge against the smooth deterministic paths of the PF ODE.",
+    tryPrompt: "Switch Sampler to PF ODE and watch the Curvature gauge drop.",
+    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 16, cfgScale: 2.0, timeT: 0.5, targetClass: 0 },
     bridgePages: [
       {
         id: "bridge-3",
-        kicker: "Deterministic Flow",
-        title: "Removing Diffusion Noise",
-        body: "Replacing stochastic Brownian steps with half the score drift produces smooth deterministic paths with identical time-marginals.",
-        callout: "Notice curvature drops sharply relative to SDE."
+        kicker: "Deterministic Transport",
+        title: "Matching Marginals Without Random Walk Jitter",
+        body: "When you remove stochastic Brownian injections and halve the score coefficient in the Fokker-Planck drift, individual sample paths stop zig-zagging while the ensemble density at every time slice remains unchanged.",
+        callout: "Notice how Curvature drops sharply once random walk jitter disappears."
       }
     ],
-    whyExplanation: "Probability Flow ODEs enable deterministic encoding, latent manipulation, and exact likelihood evaluation via the instantaneous change of variables formula.",
-    takeaway: "Probability Flow ODEs remove stochastic diffusion during sampling while preserving marginal distributions.",
+    whyExplanation: "Dropping the stochastic Brownian term removes step-to-step zig-zags along each trajectory, causing the arc-to-chord Curvature gauge to fall cleanly while preserving identical marginal class hit rates.",
+    takeaway: "Probability Flow ODEs remove stochastic jitter while preserving exact marginal distributions.",
     visibleControls: ["sampler", "nfeSteps"],
     visibleLayers: ["odeSde"],
     focusHandles: ["timeHandle"],
     goal: {
-      prompt: "Select Probability Flow ODE sampler.",
-      check: (sim: LabD3Sim) => sim.sampler === "pf_ode"
+      prompt: "Select the PF ODE sampler.",
+      check: (sim: LabD3Sim) => sim.view === "sampler" && sim.sampler === "pf_ode"
     },
     microCheck: {
-      question: "What is the key advantage of Probability Flow ODEs over SDEs?",
+      question: "What key property distinguishes the Probability Flow ODE from the reverse Score SDE?",
       options: [
-        "Deterministic trajectories and exact likelihood computation",
-        "Requires zero neural network function evaluations",
-        "Guarantees zero curvature under all time steps",
-        "Eliminates the need for training data"
+        "Deterministic trajectories with identical time marginals and exact likelihood evaluation",
+        "Zero neural network evaluations during inference",
+        "Perfectly straight linear chords between noise and data",
+        "Discrete categorical masking instead of continuous states"
       ],
       correctIndex: 0,
-      explanation: "PF-ODEs are deterministic and allow exact likelihood evaluation."
+      explanation: "The PF ODE shares the same marginal densities $p_t(x)$ as the SDE while providing deterministic, invertible trajectories."
     },
     formalization: {
       label: "Probability Flow ODE",
@@ -344,31 +507,83 @@ const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-4",
     title: "Rectified Flow Straight Transport",
-    body: "Rectified Flow regresses velocity directly onto straight linear interpolations $x_1 - x_0$ between Gaussian noise and clean data. Lower the NFE step budget and watch the curvature bar stay near 1.00, allowing accurate transport with far fewer neural network evaluations.",
-    tryPrompt: "Switch sampler to Rectified Flow and reduce NFE steps to 4 to observe high-fidelity low-NFE generation.",
-    presetPatch: { sampler: "rectified", nfeSteps: 10, cfgScale: 2.0, timeT: 0.5, targetClass: 0 },
+    body: "Even deterministic PF ODE trajectories curve near data modes, causing Euler integration errors at low step budgets. Rectified Flow regresses velocity directly onto straight linear interpolations $x_1 - x_0$, keeping the Curvature gauge pinned near 1.00 even when NFE Steps drop dramatically.",
+    tryPrompt: "Keep Rectified Flow selected and reduce NFE Steps to 6 or fewer.",
+    presetPatch: { view: "sampler", sampler: "rectified", nfeSteps: 10, cfgScale: 2.0, timeT: 0.5, targetClass: 0 },
     bridgePages: [
       {
         id: "bridge-4",
-        kicker: "Straight Paths",
-        title: "Few-Step Sampling via Rectified Flow",
-        body: "Linear paths eliminate Euler truncation error caused by curved score trajectories, cutting required inference steps dramatically.",
-        callout: "Curvature near 1.00 means almost straight transport."
+        kicker: "Straight Chords",
+        title: "Why Low Curvature Unlocks Few-Step Sampling",
+        body: "Numerical ODE solvers accumulate discretization error proportional to path curvature. By training on straight noise-to-data velocities, Rectified Flow makes a handful of large Euler steps land accurately on target clusters.",
+        callout: "Curvature near 1.00 means arc length matches straight chord length."
       }
     ],
-    whyExplanation: "Rectified flows straighten transport paths, minimizing curvature and allowing numerical integration in very few steps (NFE < 10).",
-    takeaway: "Rectified flows achieve straight trajectories for ultra-fast few-step generation.",
+    whyExplanation: "Because Rectified Flow aligns velocity arrows directly along straight chords to the target mode, cutting NFE Steps to 6 or fewer leaves trajectories straight with Curvature near 1.00 and high Hit Rate.",
+    takeaway: "Rectified flows straighten transport trajectories for fast few-step generation.",
     visibleControls: ["sampler", "nfeSteps"],
     visibleLayers: ["rectifiedFlow"],
     focusHandles: ["timeHandle"],
     goal: {
-      prompt: "Select Rectified Flow sampler with NFE <= 6.",
-      check: (sim: LabD3Sim) => sim.sampler === "rectified" && sim.nfeSteps <= 6
+      prompt: "Use Rectified Flow with NFE Steps at most 6.",
+      check: (sim: LabD3Sim) => sim.view === "sampler" && sim.sampler === "rectified" && sim.nfeSteps <= 6
+    },
+    microCheck: {
+      question: "Why can Rectified Flow maintain high quality with fewer than 10 NFE steps?",
+      options: [
+        "Straightened transport paths minimize Euler truncation error across large step sizes",
+        "It replaces all neural network layers with a lookup table",
+        "It injects extra Brownian noise to average out errors",
+        "It uses an infinite guidance scale"
+      ],
+      correctIndex: 0,
+      explanation: "Linear transport paths have near-unit curvature, so coarse Euler steps stay accurate."
     },
     formalization: {
       label: "Rectified Flow Velocity",
-      formula: "v_\\theta(x, t) = x_1 - x_0",
+      formula: "v_\\theta(x_t, t) \\approx x_1 - x_0",
       citations: ["meanflow2025", "snoek2026uvafomo"]
+    }
+  },
+  {
+    id: "step-5",
+    title: "DiT Patch Scaling & Compute Pareto",
+    body: "Modern Diffusion Transformers (DiT) patchify latent grids of side $H$ into $T = (H/p)^2$ tokens. Halving patch size $p$ quadruples token count $T$ and multiplies self-attention compute $O(T^2)$ by 16x! Switch to DiT Scaling view to inspect the latent grid, per-patch FLOPs Pareto sweep, and Quality vs NFE curve.",
+    tryPrompt: "Switch Workspace View to DiT Scaling and select 2x2 patches to observe token and FLOPs scaling.",
+    presetPatch: { view: "sampler", patchSize: "8", nfeSteps: 24 },
+    bridgePages: [
+      {
+        id: "bridge-5",
+        kicker: "Architecture & Compute",
+        title: "Pairing Fine DiT Patches with Few-Step Flows",
+        body: "Shrinking DiT patch size sharpens spatial detail, but quadratic self-attention quickly dominates total GFLOPs. Because total inference cost scales linearly with NFE steps, straight Rectified Flow paths let practitioners afford finer patches.",
+        callout: "Compare 2x2 vs 8x8 patches on the compute-quality Pareto chart."
+      }
+    ],
+    whyExplanation: "Switching to DiT Scaling with 2x2 patches splits the 64x64 latent grid into 1024 tokens, spiking the Attention Share and Total GFLOPs bars compared to 8x8 patches for only a modest quality jump.",
+    takeaway: "Halving DiT patch size quadruples tokens and increases attention FLOPs 16x, making low-NFE samplers essential.",
+    visibleControls: ["view", "patchSize", "nfeSteps"],
+    visibleLayers: ["ditScaling"],
+    focusHandles: ["nfeHandle"],
+    goal: {
+      prompt: "Switch Workspace View to DiT Scaling and set Patch Size to 2x2.",
+      check: (sim: LabD3Sim) => sim.view === "dit" && sim.patchSize === 2
+    },
+    microCheck: {
+      question: "If you halve a DiT model's spatial patch size p on a fixed latent grid, what happens to token count T and attention FLOPs?",
+      options: [
+        "Token count increases 4x and self-attention FLOPs increase 16x",
+        "Token count doubles and self-attention FLOPs double",
+        "Token count stays constant while MLP FLOPs drop by half",
+        "Token count drops 4x and memory increases 2x"
+      ],
+      correctIndex: 0,
+      explanation: "A 2D grid has $T = (H/p)^2$ tokens, so halving $p$ gives $4T$ tokens and $O(T^2)$ self-attention scales by $4^2 = 16\\times$."
+    },
+    formalization: {
+      label: "DiT Token & Compute Scaling",
+      formula: "T = (H/p)^2, \\quad \\text{FLOPs}_{\\text{attn}} \\propto L \\cdot T^2 \\cdot d",
+      citations: ["peebles2023dit", "meanflow2025"]
     }
   }
 ];
@@ -376,104 +591,113 @@ const STEPS: LabStep<LabD3Sim>[] = [
 const MASTERY_QUIZ: LabQuizPage[] = [
   {
     id: "quiz-1",
-    title: "Score SDE Foundation",
-    question: "What do score-based SDE models learn during training?",
+    title: "Score SDE & Tweedie Foundation",
+    question: "What does a score-based diffusion network learn across continuous noise levels $t$?",
     options: [
-      "The score function $\\nabla_x \\log p_t(x)$ across noise levels",
-      "Exact posterior probabilities using MCMC sampling",
-      "Deterministic classification boundaries",
-      "Raw discrete tokens via autoregressive cross-entropy"
+      "The score function estimating gradients of log noisy density toward clean data",
+      "Exact posterior probabilities via Markov chain Monte Carlo alone",
+      "Hard nearest-neighbor decision boundaries between training samples",
+      "Autoregressive next-token indices from left to right"
     ],
     correctIndex: 0,
-    hint: "Denoising score matching targets gradients of log density.",
-    explanation: "Score models are trained via denoising score matching to estimate $\\nabla_x \\log p_t(x)$."
+    hint: "Denoising score matching targets the gradient of log density.",
+    explanation: "Score models learn $\\nabla_x \\log p_t(x)$ via denoising score matching, which links directly to the clean posterior mean by Tweedie's formula."
   },
   {
     id: "quiz-2",
     title: "Probability Flow ODE Equivalence",
-    question: "How do Probability Flow ODEs relate to Score SDEs?",
+    question: "How does the Probability Flow ODE relate to its corresponding Score SDE?",
     options: [
-      "They require twice as many neural network parameters",
-      "They share identical marginal distributions $p_t(x)$ without stochastic noise",
-      "They can only be evaluated at $t = 0$",
-      "They eliminate the score function entirely"
+      "It requires twice as many neural network weights per layer",
+      "It produces identical marginal distributions at every time t without stochastic Brownian noise",
+      "It can only evaluate samples at noise level t = 0",
+      "It removes the score vector field completely"
     ],
     correctIndex: 1,
-    hint: "Both share the same marginals.",
-    explanation: "The PF-ODE produces the same marginal distributions as the corresponding SDE."
+    hint: "Both share the same time-dependent marginal densities.",
+    explanation: "Removing Brownian diffusion and halving the score drift yields a deterministic ODE with the exact same marginal densities $p_t(x)$ as the SDE."
   },
   {
     id: "quiz-3",
     title: "Classifier-Free Guidance Mechanism",
-    question: "How does Classifier-Free Guidance (CFG) steer generation?",
+    question: "How does Classifier-Free Guidance (CFG) steer generation toward a requested class?",
     options: [
-      "Training an external classifier on latent space embeddings",
-      "Adding random Gaussian noise during ODE integration",
-      "Extrapolating between unconditional and conditional score predictions",
-      "Projecting samples into an L-infinity ball"
+      "By training a separate noisy-image classifier after diffusion training",
+      "By injecting extra Brownian noise during final integration steps",
+      "By extrapolating from the unconditional score toward the conditional score",
+      "By clipping coordinates onto a fixed hypercube boundary"
     ],
     correctIndex: 2,
-    hint: "CFG uses conditional and unconditional score estimates.",
-    explanation: "CFG combines unconditional and conditional scores to amplify class adherence."
+    hint: "CFG combines conditional and unconditional predictions from one network.",
+    explanation: "CFG forms $(1 + w)s_t(x \\mid c) - w s_t(x)$ to amplify class-conditional score components without an external classifier."
   },
   {
     id: "quiz-4",
     title: "Rectified Flow Advantages",
-    question: "What is the primary benefit of Rectified Flows ([Lab 0.2](#lab=flow-matching-vs-mse)) over traditional diffusion?",
+    question: "What is the primary numerical benefit of Rectified Flows ([Lab 0.2](#lab=flow-matching-vs-mse)) over curved diffusion paths?",
     options: [
-      "Infinite capacity without neural network approximation",
-      "Elimination of all training data requirements",
-      "Deterministic likelihood bounds without ODE integration",
-      "Straight transport paths enabling high-quality sampling in few NFE steps"
+      "Infinite representational capacity regardless of parameter count",
+      "Elimination of training datasets during optimization",
+      "Exact density evaluation without solving any differential equation",
+      "Straight transport chords that minimize Euler error in very few NFE steps"
     ],
     correctIndex: 3,
-    hint: "Think about trajectory straightness and NFE.",
-    explanation: "Rectified flows straighten trajectories, drastically reducing required inference steps."
+    hint: "Think about trajectory curvature and step budget.",
+    explanation: "Regressing velocity onto straight noise-to-data interpolations minimizes path curvature, enabling high-fidelity generation in under 10 NFE steps."
   },
   {
     id: "quiz-5",
-    title: "Downstream Robotic Diffusion Policies",
-    question: "How do [Lab 5.2](#lab=vlm-to-flow-vla-rtc) and [Lab 5.6](#lab=act-diffusion-policy-lineage) utilize diffusion and flow matching?",
+    title: "DiT Patch-Token Scaling",
+    question: "In a Diffusion Transformer (DiT), why does shrinking patch size p from 4 to 2 dramatically raise inference GFLOPs?",
     options: [
-      "To perform rigid-body kinematics solving without neural networks",
-      "To model multi-modal continuous robot action distributions conditioned on visual tokens",
-      "To enforce strict impedance control limits on robotic joints",
-      "To compute convex collision-free trajectories in simulation"
+      "It doubles the number of diffusion time steps automatically",
+      "It quadruples token count T, causing quadratic self-attention compute to jump 16x",
+      "It forces the model to switch from deterministic ODEs to stochastic SDEs",
+      "It converts every linear projection into a discrete VQ lookup"
     ],
     correctIndex: 1,
-    hint: "Robot actions are multi-modal.",
-    explanation: "Diffusion and flow policies capture multi-modal action distributions for robotic manipulation."
+    hint: "Count 2D grid tokens as a function of patch size p.",
+    explanation: "Because $T = (H/p)^2$, halving $p$ yields $4\\times$ as many tokens, which multiplies $O(T^2)$ self-attention FLOPs by $16\\times$."
   }
 ];
 
 const DIVE_DEEPER: DiveDeeperItem[] = [
   {
     id: "dd-1",
-    title: "Stochastic Differential Equations and Score Matching",
+    title: "Tweedie's Formula, Score SDEs, and Probability Flow ODEs",
     category: "theory",
-    markdown: "Song et al. (2021) demonstrated that score-based generative models generalize continuous diffusion processes via Ito SDEs. By estimating $\\nabla_x \\log p_t(x)$ via denoising score matching (Ho et al., 2020), reverse-time SDEs and probability flow ODEs synthesize novel samples from Gaussian noise.",
-    formula: "dx = \\left[ f(x,t) - \\frac{1}{2} g(t)^2 \\nabla_x \\log p_t(x) \\right] dt + g(t) d\\bar{w}",
+    markdown: "Song et al. (2021) unified denoising diffusion models under continuous-time Ito SDEs. By learning $\\nabla_x \\log p_t(x)$ through denoising score matching (Ho et al., 2020), Tweedie's formula yields the conditional expectation $\\mathbb{E}[x_0 \\mid x_t]$ at any noise level, and the Fokker-Planck equation gives a deterministic Probability Flow ODE sharing the exact marginal distributions $p_t(x)$.",
+    formula: "dx = \\left[ f(x,t) - \\frac{1}{2} g(t)^2 \\nabla_x \\log p_t(x) \\right] dt",
     citations: ["ho2020", "song2021"]
   },
   {
     id: "dd-2",
     title: "Rectified Flows and Optimal Transport",
     category: "theory",
-    markdown: "Rectified Flow (Flow Matching) constructs ordinary differential equations with straight transport paths between noise and data distributions. By minimizing velocity field regression loss, rectified flows achieve superior sample quality in fewer than 10 function evaluations (NFE), connecting generative modeling to optimal transport theory.",
-    formula: "\\min_\\theta \\int_0^1 \\mathbb{E}_{x_0, x_1} [ ||v_\\theta(x_t, t) - (x_1 - x_0)||^2 ] dt",
+    markdown: "Rectified Flow (Flow Matching) constructs ordinary differential equations with straight transport paths between noise and data distributions. Minimizing velocity regression along linear interpolations reduces curvature near unity, achieving strong sample quality in fewer than 10 function evaluations (NFE).",
+    formula: "\\min_\\theta \\int_0^1 \\mathbb{E}_{x_0, x_1} \\left[ \\|v_\\theta(x_t, t) - (x_1 - x_0)\\|_2^2 \\right] dt",
     citations: ["meanflow2025", "snoek2026uvafomo"]
   },
   {
     id: "dd-3",
-    title: "Frontier Applications in Physical AI & Robotics",
+    title: "Diffusion Transformer (DiT) Patch Scaling & Embodied Control",
     category: "systems",
-    markdown: "Modern physical AI architectures ([Lab 5.2](#lab=vlm-to-flow-vla-rtc), [Lab 5.6](#lab=act-diffusion-policy-lineage)) deploy diffusion and flow matching policies for robotic manipulation. Because robot actions are multi-modal and contact-rich, flow-based policies trained with classifier-free guidance execute robust closed-loop dexterous behaviors at high control frequencies.",
-    formula: "a_t \\sim \\pi_\\theta(a | s_t, \\text{instruction})",
-    citations: ["snoek2026uvafomo", "meanflow2025"]
+    markdown: "Peebles & Xie (2023) replaced U-Net backbones with isotropic transformers operating on latent patches. Decreasing patch size $p$ increases token count $T = (H/p)^2$ and drives quadratic attention cost, so pairing DiT architectures with low-NFE flow samplers is vital when deploying continuous generative policies ([Lab 5.2](#lab=vlm-to-flow-vla-rtc), [Lab 5.6](#lab=act-diffusion-policy-lineage)).",
+    formula: "\\text{Total FLOPs} = \\text{NFE} \\cdot \\left( 4 L T^2 d + \\text{MLP}(L, T, d) \\right)",
+    citations: ["peebles2023dit", "snoek2026uvafomo"]
   }
 ];
 
 const CONTROLS: ControlDef[] = [
+  {
+    kind: "segment",
+    key: "view",
+    label: "Workspace View",
+    options: [
+      { value: "sampler", label: "Vector Field" },
+      { value: "dit", label: "DiT Scaling" }
+    ]
+  },
   {
     kind: "segment",
     key: "sampler",
@@ -482,7 +706,20 @@ const CONTROLS: ControlDef[] = [
       { value: "rectified", label: "Rectified Flow" },
       { value: "pf_ode", label: "PF ODE" },
       { value: "sde", label: "Score SDE" }
-    ]
+    ],
+    visibleWhen: (p) => String(p.view ?? "sampler") !== "dit"
+  },
+  {
+    kind: "segment",
+    key: "patchSize",
+    label: "Patch Size",
+    options: [
+      { value: "2", label: "2x2" },
+      { value: "4", label: "4x4" },
+      { value: "8", label: "8x8" },
+      { value: "16", label: "16x16" }
+    ],
+    visibleWhen: (p) => String(p.view ?? "sampler") === "dit"
   },
   {
     kind: "slider",
@@ -498,7 +735,8 @@ const CONTROLS: ControlDef[] = [
     label: "CFG Scale",
     min: 0,
     max: 6,
-    step: 0.2
+    step: 0.2,
+    visibleWhen: (p) => String(p.view ?? "sampler") !== "dit"
   },
   {
     kind: "slider",
@@ -506,7 +744,8 @@ const CONTROLS: ControlDef[] = [
     label: "Time t",
     min: 0.08,
     max: 0.92,
-    step: 0.02
+    step: 0.02,
+    visibleWhen: (p) => String(p.view ?? "sampler") !== "dit"
   },
   {
     kind: "segment",
@@ -515,7 +754,8 @@ const CONTROLS: ControlDef[] = [
     options: [
       { value: "0", label: "Class 0" },
       { value: "1", label: "Class 1" }
-    ]
+    ],
+    visibleWhen: (p) => String(p.view ?? "sampler") !== "dit"
   }
 ];
 
@@ -524,19 +764,25 @@ const PRESETS: LabPreset[] = [
     id: "preset-rectified",
     label: "Rectified Flow (Fast)",
     description: "Straight transport paths with low NFE steps.",
-    params: { sampler: "rectified", nfeSteps: 6, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
+    params: { view: "sampler", sampler: "rectified", nfeSteps: 6, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
   },
   {
     id: "preset-pf-ode",
     label: "PF-ODE (Deterministic)",
     description: "Deterministic probability flow sharing exact diffusion marginals.",
-    params: { sampler: "pf_ode", nfeSteps: 14, cfgScale: 2.0, timeT: 0.5, targetClass: 0 }
+    params: { view: "sampler", sampler: "pf_ode", nfeSteps: 14, cfgScale: 2.0, timeT: 0.5, targetClass: 0 }
   },
   {
     id: "preset-sde",
     label: "Score SDE (Stochastic)",
     description: "Stochastic diffusion with Langevin noise and CFG.",
-    params: { sampler: "sde", nfeSteps: 20, cfgScale: 3.0, timeT: 0.5, targetClass: 1 }
+    params: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 3.0, timeT: 0.5, targetClass: 1 }
+  },
+  {
+    id: "preset-dit-fine",
+    label: "DiT 2x2 Patch Scaling",
+    description: "Fine spatial tokenization showing quadratic attention compute scaling.",
+    params: { view: "dit", patchSize: "2", nfeSteps: 12 }
   }
 ];
 
@@ -546,11 +792,11 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
   pillarId: "gen_diffusion",
   title: "Score SDEs, PF-ODE, CFG, & Rectified Flows",
   shortTitle: "Score SDE & Rectified Flow",
-  subtitle: "Explore score-based SDEs, probability flow ODEs, classifier-free guidance, and rectified flow straight trajectories.",
+  subtitle: "Explore score-based SDEs, probability flow ODEs, classifier-free guidance, rectified flow straight trajectories, and DiT patch scaling.",
   tags: ["ML Theory", "ML Architecture", "2026 Frontier"],
   previewKind: "score-dit",
-  controlsSummary: "Switch samplers, adjust NFE steps, classifier-free guidance scales, time horizons, and target classes.",
-  landmarkPapers: ["ho2020", "song2021", "snoek2026uvafomo", "meanflow2025"],
+  controlsSummary: "Switch between Vector Field and DiT Scaling views, compare samplers, adjust NFE steps, CFG scale, noise time t, target class, and patch size.",
+  landmarkPapers: ["ho2020", "song2021", "peebles2023dit", "snoek2026uvafomo", "meanflow2025"],
   defaultParams: DEFAULT_PARAMS,
   controls: CONTROLS,
   presets: PRESETS,
@@ -571,173 +817,417 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
   draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabD3Sim>) => {
     syncSimWithParams(state.sim, state.params);
     const p = state.sim;
-    const res = computeScoreSdeVsOdeVsRf({
-      sampler: p.sampler,
-      nfeSteps: p.nfeSteps,
-      cfgScale: p.cfgScale,
-      timeT: p.timeT,
-      targetClass: p.targetClass
-    });
 
     ctx.save();
     ctx.clearRect(0, 0, safe.fullW, safe.fullH);
 
     const panels = computeResponsiveTwoPanels(safe, true, true);
-    const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Vector Field & Trajectories", undefined, PALETTE.blue);
-    const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "SNR Schedule & Metrics", undefined, PALETTE.orange);
+    const leftTitle = p.view === "dit" ? "DiT Patch Grid & Tokenization" : "Vector Field & Trajectories";
+    const rightTitle = p.view === "dit" ? "Patch Scaling & Compute Pareto" : "SNR Schedule & Metrics";
+    const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, leftTitle, undefined, PALETTE.blue);
+    const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, rightTitle, undefined, PALETTE.orange);
+    const rLayout = getD3RightLayout(safe);
 
-    // Left Panel: Vector Field & Trajectories
-    const lBoxW = left.w - 24;
-    const lBoxH = left.h - 40;
-    const lSize = Math.min(lBoxW, lBoxH);
-    const lCx = left.x + left.w / 2;
-    const lCy = left.y + 24 + lBoxH / 2;
-    const lx0 = lCx - lSize / 2;
-    const ly0 = lCy - lSize / 2;
-
-    ctx.fillStyle = "#fafbfc";
-    ctx.strokeStyle = PALETTE.line;
-    ctx.fillRect(lx0, ly0, lSize, lSize);
-    ctx.strokeRect(lx0, ly0, lSize, lSize);
-
-    const scaleL = (v: number) => lx0 + ((v + 3) / 6) * lSize;
-    const scaleLY = (v: number) => ly0 + ((v + 3) / 6) * lSize;
-
-    res.gridVecs.forEach((gv) => {
-      const px = scaleL(gv.x);
-      const py = scaleLY(gv.y);
-      const mag = Math.hypot(gv.vx, gv.vy);
-      if (mag < 1e-5) return;
-      const cellSpacing = lSize / 15;
-      const len = Math.min(cellSpacing * 0.8, mag * 3.5);
-      const dx = (gv.vx / mag) * len;
-      const dy = (gv.vy / mag) * len;
-
-      ctx.strokeStyle = "rgba(100, 116, 139, 0.4)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px + dx, py + dy);
-      ctx.stroke();
-    });
-
-    const c0Screen = { x: scaleL(-1.5), y: scaleLY(-0.6) };
-    const c1Screen = { x: scaleL(1.5), y: scaleLY(0.6) };
-
-    ctx.fillStyle = p.targetClass === 0 ? PALETTE.blue : "rgba(59, 130, 246, 0.4)";
-    ctx.beginPath();
-    ctx.arc(c0Screen.x, c0Screen.y, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "10px sans-serif";
-    ctx.fillText("c0", c0Screen.x - 6, c0Screen.y + 3);
-
-    ctx.fillStyle = p.targetClass === 1 ? PALETTE.orange : "rgba(249, 115, 22, 0.4)";
-    ctx.beginPath();
-    ctx.arc(c1Screen.x, c1Screen.y, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("c1", c1Screen.x - 6, c1Screen.y + 3);
-
-    res.trajectories.forEach((traj, idx) => {
-      if (traj.length < 2) return;
-      ctx.strokeStyle = idx % 2 === 0 ? PALETTE.blue : PALETTE.orange;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      traj.forEach((pt, k) => {
-        const x = scaleL(pt[0]);
-        const y = scaleLY(pt[1]);
-        if (k === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    if (p.view === "sampler") {
+      const res = computeScoreSdeVsOdeVsRf({
+        sampler: p.sampler,
+        nfeSteps: p.nfeSteps,
+        cfgScale: p.cfgScale,
+        timeT: p.timeT,
+        targetClass: p.targetClass
       });
-      ctx.stroke();
-    });
 
-    // Right Panel top: SNR curve
-    const rW = right.w - 24;
-    const isCompact = right.h < 220;
-    const rH = Math.max(48, (right.h - (isCompact ? 20 : 32)) / 2);
-    const rx0 = right.x + 12;
-    const ry0 = right.y + (isCompact ? 6 : 12);
+      // Left Panel: Vector Field & Trajectories
+      const isLeftCompact = left.w < 240 || left.h < 180;
+      const lPad = isLeftCompact ? 6 : 12;
+      const lSize = Math.max(40, Math.min(left.w - lPad * 2, left.h - lPad * 2));
+      const lx0 = left.x + (left.w - lSize) * 0.5;
+      const ly0 = left.y + (left.h - lSize) * 0.5;
 
-    ctx.fillStyle = "#fafbfc";
-    ctx.strokeStyle = PALETTE.line;
-    ctx.fillRect(rx0, ry0, rW, rH);
-    ctx.strokeRect(rx0, ry0, rW, rH);
+      ctx.fillStyle = "#fafbfc";
+      ctx.strokeStyle = PALETTE.line;
+      ctx.fillRect(lx0, ly0, lSize, lSize);
+      ctx.strokeRect(lx0, ly0, lSize, lSize);
 
-    ctx.fillStyle = PALETTE.ink;
-    ctx.font = isCompact ? "10px sans-serif" : "11px sans-serif";
-    ctx.fillText(isCompact ? "VP SNR (dB vs t)" : "Cosine VP SNR Curve (dB vs t)", rx0 + 8, ry0 + 13);
+      const scaleL = (v: number) => lx0 + ((v + 3) / 6) * lSize;
+      const scaleLY = (v: number) => ly0 + ((v + 3) / 6) * lSize;
 
-    const snr = res.snrCurve;
-    if (snr.length > 1) {
-      const minT = snr[0].t;
-      const maxT = snr[snr.length - 1].t;
-      const minDb = Math.min(...snr.map((s) => s.snrDb));
-      const maxDb = Math.max(...snr.map((s) => s.snrDb));
-
-      const toX = (t: number) => rx0 + 20 + ((t - minT) / (maxT - minT)) * (rW - 40);
-      const toY = (db: number) => ry0 + rH - 8 - ((db - minDb) / Math.max(1, maxDb - minDb)) * Math.max(14, rH - 28);
-
-      ctx.strokeStyle = PALETTE.blue;
-      ctx.lineWidth = 2;
+      ctx.save();
       ctx.beginPath();
-      snr.forEach((s, i) => {
-        const x = toX(s.t);
-        const y = toY(s.snrDb);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      ctx.rect(lx0, ly0, lSize, lSize);
+      ctx.clip();
+
+      res.gridVecs.forEach((gv) => {
+        const px = scaleL(gv.x);
+        const py = scaleLY(gv.y);
+        const mag = Math.hypot(gv.vx, gv.vy);
+        if (mag < 1e-5) return;
+        const cellSpacing = lSize / 15;
+        const len = Math.min(cellSpacing * 0.8, mag * 3.5);
+        const dx = (gv.vx / mag) * len;
+        const dy = (gv.vy / mag) * len;
+
+        ctx.strokeStyle = "rgba(100, 116, 139, 0.42)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + dx, py + dy);
+        ctx.stroke();
       });
-      ctx.stroke();
 
-      const curX = toX(p.timeT);
-      ctx.strokeStyle = PALETTE.orange;
-      ctx.lineWidth = 1.5;
+      res.trajectories.forEach((traj, idx) => {
+        if (traj.length < 2) return;
+        ctx.strokeStyle = idx % 2 === 0 ? PALETTE.blue : PALETTE.orange;
+        ctx.lineWidth = isLeftCompact ? 1.5 : 2;
+        ctx.beginPath();
+        traj.forEach((pt, k) => {
+          const x = scaleL(pt[0]);
+          const y = scaleLY(pt[1]);
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+
+      const dotR = isLeftCompact ? 10 : 12;
+      const c0Screen = { x: scaleL(-1.5), y: scaleLY(-0.6) };
+      const c1Screen = { x: scaleL(1.5), y: scaleLY(0.6) };
+
+      const drawModeDot = (pos: { x: number; y: number }, label: string, selected: boolean, fillSel: string, fillMuted: string, inkMuted: string) => {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = selected ? fillSel : fillMuted;
+        ctx.fill();
+        ctx.lineWidth = selected ? 2 : 1.2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.fillStyle = selected ? "#ffffff" : inkMuted;
+        ctx.font = `700 ${isLeftCompact ? 9 : 10}px Inter, ui-sans-serif, system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, pos.x, pos.y + 0.5);
+      };
+
+      drawModeDot(c0Screen, "c0", p.targetClass === 0, PALETTE.blue, "#dbeafe", "#1d4ed8");
+      drawModeDot(c1Screen, "c1", p.targetClass === 1, PALETTE.orange, "#ffedd5", "#c2410c");
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.restore();
+
+      // Right Panel Top: SNR curve
+      const topBox = rLayout.topBox;
+      const sp = rLayout.snrPlot;
+      ctx.fillStyle = "#fafbfc";
+      ctx.strokeStyle = PALETTE.line;
+      ctx.fillRect(topBox.x, topBox.y, topBox.w, topBox.h);
+      ctx.strokeRect(topBox.x, topBox.y, topBox.w, topBox.h);
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = rLayout.isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(rLayout.isCompact ? "VP SNR (dB)" : "Cosine VP SNR Curve (dB vs t)", topBox.x + 8, topBox.y + 12);
+
+      // Header pill for t so it never overlaps the curve on compact viewports
+      drawPillLabel(ctx, `t = ${p.timeT.toFixed(2)}`, topBox.x + topBox.w - 6, topBox.y + 10, {
+        align: "right",
+        color: PALETTE.orange,
+        border: PALETTE.orange + "66",
+        bg: "#ffffff",
+        font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+        padX: 6,
+        padY: 2,
+        bounds: topBox
+      });
+
+      const snr = res.snrCurve;
+      if (snr.length > 1) {
+        const minT = 0.08;
+        const maxT = 0.92;
+        const minDb = Math.min(...snr.map((s) => s.snrDb));
+        const maxDb = Math.max(...snr.map((s) => s.snrDb));
+
+        const toX = (t: number) => sp.x0 + ((clamp(t, minT, maxT) - minT) / (maxT - minT)) * Math.max(10, sp.x1 - sp.x0);
+        const toY = (db: number) => sp.y1 - ((db - minDb) / Math.max(1, maxDb - minDb)) * Math.max(8, sp.y1 - sp.y0);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(topBox.x + 2, sp.y0 - 2, topBox.w - 4, Math.max(8, sp.axisY - sp.y0 + 4));
+        ctx.clip();
+
+        ctx.strokeStyle = PALETTE.blue;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        snr.forEach((s, i) => {
+          const x = toX(s.t);
+          const y = toY(s.snrDb);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        const curX = toX(p.timeT);
+        ctx.strokeStyle = PALETTE.orange;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(curX, sp.y0);
+        ctx.lineTo(curX, sp.axisY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Slider track for timeHandle along bottom axis
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sp.x0, sp.axisY);
+        ctx.lineTo(sp.x1, sp.axisY);
+        ctx.stroke();
+      }
+
+      // Right Panel Bottom: Independent [0..1] gauge bars for Curvature and Hit Rate
+      const botBox = rLayout.botBox;
+      ctx.fillStyle = "#fafbfc";
+      ctx.strokeStyle = PALETTE.line;
+      ctx.fillRect(botBox.x, botBox.y, botBox.w, botBox.h);
+      ctx.strokeRect(botBox.x, botBox.y, botBox.w, botBox.h);
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = rLayout.isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(rLayout.isCompact ? "Normalized Metrics [0..1]" : "Independent Metrics [0..1] Gauges", botBox.x + 8, botBox.y + 12);
+
+      const gPadX = 10;
+      const gW = Math.max(40, botBox.w - gPadX * 2);
+      const gStartY = botBox.y + (rLayout.isCompact ? 20 : 26);
+      const gAvailH = Math.max(24, botBox.h - (rLayout.isCompact ? 24 : 32));
+      const rowStep = Math.floor(gAvailH / 2);
+      const trackH = rLayout.isCompact ? 7 : 10;
+
+      // Curvature normalized independently onto [0..1] using scale [0..4.0] so 1.00 sits cleanly at 25%
+      const curvNorm = clamp(res.meanCurvature / 4.0, 0.04, 1.0);
+      const hitNorm = clamp(res.targetModeHitRate, 0, 1);
+
+      const drawGauge = (
+        rowIdx: number,
+        label: string,
+        valueText: string,
+        norm: number,
+        fillColor: string,
+        unitTickNorm?: number
+      ) => {
+        const yBase = gStartY + rowIdx * rowStep;
+        const textY = yBase + (rLayout.isCompact ? 7 : 9);
+        const trackY = textY + (rLayout.isCompact ? 5 : 6);
+        if (trackY + trackH > botBox.y + botBox.h - 2) return;
+
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = rLayout.isCompact ? "600 9px sans-serif" : "600 10px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(label, botBox.x + gPadX, textY);
+
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = rLayout.isCompact ? "700 9.5px ui-monospace, monospace" : "700 10.5px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(valueText, botBox.x + botBox.w - gPadX, textY);
+        ctx.textAlign = "left";
+
+        // Background track [0..1]
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(botBox.x + gPadX, trackY, gW, trackH);
+
+        // Filled bar
+        ctx.fillStyle = fillColor;
+        ctx.fillRect(botBox.x + gPadX, trackY, Math.max(3, norm * gW), trackH);
+
+        if (unitTickNorm !== undefined) {
+          const tx = botBox.x + gPadX + unitTickNorm * gW;
+          ctx.strokeStyle = PALETTE.slate;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tx, trackY - 1);
+          ctx.lineTo(tx, trackY + trackH + 1);
+          ctx.stroke();
+        }
+      };
+
+      drawGauge(0, "Curvature (straight = 1.00, scale 0..4)", res.meanCurvature.toFixed(2), curvNorm, PALETTE.blue, 0.25);
+      drawGauge(1, "Target Hit Rate (0..100%)", `${Math.round(res.targetModeHitRate * 100)}%`, hitNorm, PALETTE.orange);
+    } else {
+      // DiT Patch Scaling View
+      const dit = computeDitPatchScaling({
+        imageRes: DIT_IMAGE_RES,
+        patchSize: p.patchSize,
+        modelDim: DIT_MODEL_DIM,
+        numLayers: DIT_NUM_LAYERS,
+        nfe: p.nfeSteps
+      });
+
+      const isLeftCompact = left.w < 240 || left.h < 180;
+      const gridPerSide = Math.round(DIT_IMAGE_RES / p.patchSize);
+      const reserveBottom = isLeftCompact ? 34 : 44;
+      const lSize = Math.max(40, Math.min(left.w - 20, left.h - reserveBottom - 12));
+      const gx0 = left.x + (left.w - lSize) * 0.5;
+      const gy0 = left.y + Math.max(6, (left.h - reserveBottom - lSize) * 0.5);
+
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(curX, ry0 + 18);
-      ctx.lineTo(curX, ry0 + rH - 6);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillText(`t=${p.timeT.toFixed(2)}`, clamp(curX + 4, rx0 + 6, rx0 + rW - 42), ry0 + 28);
-    }
+      ctx.rect(gx0, gy0, lSize, lSize);
+      ctx.clip();
 
-    // Right Panel bottom: Metrics comparison
-    const rB_y0 = ry0 + rH + (isCompact ? 8 : 10);
-    const rB_h = Math.max(52, right.y + right.h - rB_y0 - 6);
+      ctx.fillStyle = "#fafbfc";
+      ctx.fillRect(gx0, gy0, lSize, lSize);
 
-    ctx.fillStyle = "#fafbfc";
-    ctx.strokeStyle = PALETTE.line;
-    ctx.fillRect(rx0, rB_y0, rW, rB_h);
-    ctx.strokeRect(rx0, rB_y0, rW, rB_h);
+      const cell = lSize / gridPerSide;
+      const focusIdx = Math.floor(gridPerSide * 0.35);
+      for (let r = 0; r < gridPerSide; r++) {
+        for (let c = 0; c < gridPerSide; c++) {
+          const isFocus = r === focusIdx && c === focusIdx;
+          const isBand = (r + c) % 2 === 0;
+          ctx.fillStyle = isFocus
+            ? PALETTE.orange
+            : isBand
+              ? "rgba(42, 120, 214, 0.14)"
+              : "rgba(42, 120, 214, 0.05)";
+          ctx.fillRect(gx0 + c * cell, gy0 + r * cell, cell, cell);
+          if (cell >= 4) {
+            ctx.strokeStyle = "rgba(15, 23, 42, 0.16)";
+            ctx.lineWidth = 0.75;
+            ctx.strokeRect(gx0 + c * cell, gy0 + r * cell, cell, cell);
+          }
+        }
+      }
+      ctx.restore();
 
-    ctx.fillStyle = PALETTE.ink;
-    ctx.font = isCompact ? "10px sans-serif" : "11px sans-serif";
-    ctx.fillText(isCompact ? "Curvature & Hit Rate" : "Curvature & Hit Rate Comparison", rx0 + 8, rB_y0 + 13);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.strokeRect(gx0, gy0, lSize, lSize);
 
-    const barW = Math.min(44, Math.max(24, (rW - 80) * 0.35));
-    const maxBarH = Math.max(12, rB_h - 46);
-    const b1x = rx0 + Math.round(rW * 0.25 - barW * 0.5);
-    const b2x = rx0 + Math.round(rW * 0.72 - barW * 0.5);
+      const metaY = gy0 + lSize + (isLeftCompact ? 13 : 18);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isLeftCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `${p.patchSize}x${p.patchSize} patches -> ${dit.tokens} tokens (${gridPerSide}x${gridPerSide})`,
+        left.x + left.w * 0.5,
+        metaY
+      );
+      if (!isLeftCompact || left.h >= 140) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isLeftCompact ? "9px monospace" : "10px monospace";
+        ctx.fillText(
+          `Attn Share: ${(dit.attnShare * 100).toFixed(1)}% | Mem: ${dit.memoryProxyMb.toFixed(0)} MiB`,
+          left.x + left.w * 0.5,
+          metaY + (isLeftCompact ? 12 : 16)
+        );
+      }
+      ctx.textAlign = "left";
 
-    const curvH = Math.max(0, Math.min(maxBarH, ((res.meanCurvature - 1) / 8) * maxBarH));
-    const hitH = Math.max(0, Math.min(maxBarH, res.targetModeHitRate * maxBarH));
-    const baseY = rB_y0 + rB_h - 16;
+      // Right Top: Patch Size Compute Pareto Sweep
+      const topBox = rLayout.topBox;
+      ctx.fillStyle = "#fafbfc";
+      ctx.strokeStyle = PALETTE.line;
+      ctx.fillRect(topBox.x, topBox.y, topBox.w, topBox.h);
+      ctx.strokeRect(topBox.x, topBox.y, topBox.w, topBox.h);
 
-    ctx.fillStyle = PALETTE.blue;
-    ctx.fillRect(b1x, baseY - curvH, barW, curvH);
-    ctx.fillStyle = PALETTE.ink;
-    ctx.font = "10px sans-serif";
-    ctx.fillText("Curvature", b1x - 4, rB_y0 + rB_h - 4);
-    if (!isCompact || curvH <= maxBarH - 2) {
-      ctx.fillText(res.meanCurvature.toFixed(2), b1x + 4, Math.max(rB_y0 + 26, baseY - curvH - 4));
-    }
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = rLayout.isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(rLayout.isCompact ? "Patch vs GFLOPs" : "Patch Size vs Total Compute (GFLOPs)", topBox.x + 8, topBox.y + 12);
 
-    ctx.fillStyle = PALETTE.orange;
-    ctx.fillRect(b2x, baseY - hitH, barW, hitH);
-    ctx.fillStyle = PALETTE.ink;
-    ctx.fillText("Hit Rate", b2x + 2, rB_y0 + rB_h - 4);
-    if (!isCompact || hitH <= maxBarH - 2) {
-      ctx.fillText(`${Math.round(res.targetModeHitRate * 100)}%`, b2x + 6, Math.max(rB_y0 + 26, baseY - hitH - 4));
+      const sweep = dit.paretoSweep;
+      const maxLogFlops = Math.max(...sweep.map((s) => Math.log10(Math.max(1, s.totalFlops / 1e9))));
+      const minLogFlops = Math.min(...sweep.map((s) => Math.log10(Math.max(1, s.totalFlops / 1e9))));
+      const plotPadX = 12;
+      const barAreaW = Math.max(40, topBox.w - plotPadX * 2);
+      const colW = barAreaW / Math.max(1, sweep.length);
+      const barW = Math.min(34, colW * 0.56);
+      const baseBarY = topBox.y + topBox.h - (rLayout.isCompact ? 14 : 18);
+      const maxBarH = Math.max(10, topBox.h - (rLayout.isCompact ? 32 : 42));
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(topBox.x + 2, topBox.y + 18, topBox.w - 4, topBox.h - 20);
+      ctx.clip();
+
+      sweep.forEach((pt, idx) => {
+        const gflops = pt.totalFlops / 1e9;
+        const norm = 0.18 + 0.82 * ((Math.log10(Math.max(1, gflops)) - minLogFlops) / Math.max(0.2, maxLogFlops - minLogFlops));
+        const bh = clamp(norm * maxBarH, 4, maxBarH);
+        const bx = topBox.x + plotPadX + idx * colW + (colW - barW) * 0.5;
+        const isSel = pt.patchSize === p.patchSize;
+
+        ctx.fillStyle = isSel ? PALETTE.orange : "rgba(42, 120, 214, 0.45)";
+        ctx.fillRect(bx, baseBarY - bh, barW, bh);
+
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = rLayout.isCompact ? "8.5px monospace" : "9.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`p=${pt.patchSize}`, bx + barW * 0.5, topBox.y + topBox.h - 4);
+        ctx.fillText(`${gflops >= 100 ? gflops.toFixed(0) : gflops.toFixed(1)}G`, bx + barW * 0.5, Math.max(topBox.y + 25, baseBarY - bh - 3));
+      });
+      ctx.textAlign = "left";
+      ctx.restore();
+
+      // Right Bottom: Quality vs NFE Curve with draggable NFE handle
+      const botBox = rLayout.botBox;
+      const np = rLayout.nfePlot;
+      ctx.fillStyle = "#fafbfc";
+      ctx.strokeStyle = PALETTE.line;
+      ctx.fillRect(botBox.x, botBox.y, botBox.w, botBox.h);
+      ctx.strokeRect(botBox.x, botBox.y, botBox.w, botBox.h);
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = rLayout.isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+      ctx.fillText(rLayout.isCompact ? "Quality vs NFE" : "DiT Quality Score vs NFE Budget", botBox.x + 8, botBox.y + 12);
+
+      drawPillLabel(ctx, `NFE = ${p.nfeSteps}`, botBox.x + botBox.w - 6, botBox.y + 10, {
+        align: "right",
+        color: PALETTE.blue,
+        border: PALETTE.blue + "66",
+        bg: "#ffffff",
+        font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+        padX: 6,
+        padY: 2,
+        bounds: botBox
+      });
+
+      const curve = dit.qualityCurveByNfe.filter((pt) => pt.nfe <= 50);
+      if (curve.length > 1) {
+        const toX = (nfe: number) => np.x0 + ((clamp(nfe, 2, 40) - 2) / 38) * Math.max(10, np.x1 - np.x0);
+        const toY = (q: number) => np.y1 - clamp((q - 0.25) / 0.7, 0, 1) * Math.max(8, np.y1 - np.y0);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(botBox.x + 2, np.y0 - 2, botBox.w - 4, Math.max(8, np.axisY - np.y0 + 4));
+        ctx.clip();
+
+        ctx.strokeStyle = PALETTE.green;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        curve.forEach((pt, idx) => {
+          const x = toX(pt.nfe);
+          const y = toY(pt.qualityScore);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        const curX = toX(p.nfeSteps);
+        ctx.strokeStyle = PALETTE.blue;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(curX, np.y0);
+        ctx.lineTo(curX, np.axisY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(np.x0, np.axisY);
+        ctx.lineTo(np.x1, np.axisY);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -746,39 +1236,100 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
       ? labD3ScoreSdeCfgRectified.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        accent: p.view === "dit" ? PALETTE.blue : PALETTE.orange,
+        bounds: panels.right
+      });
     }
   },
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabD3Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
-    const panels = computeResponsiveTwoPanels(safe, true, true);
-    const rHeaderY = panels.right.y + 34;
-    const rInnerH = Math.max(80, panels.right.h - 46);
-    const rW = Math.max(80, panels.right.w - 24);
-    const rH = (rInnerH - 50) / 2;
-    const rx0 = panels.right.x + 12;
-    const ry0 = rHeaderY + 24;
-    const curX = rx0 + 20 + ((state.sim.timeT - 0.01) / 0.98) * (rW - 40);
+    const p = state.sim;
+    const rLayout = getD3RightLayout(safe);
+    if (p.view === "dit") {
+      const np = rLayout.nfePlot;
+      const curX = np.x0 + ((clamp(p.nfeSteps, 2, 40) - 2) / 38) * Math.max(10, np.x1 - np.x0);
+      return [
+        {
+          id: "nfeHandle",
+          x: clamp(curX, np.x0, np.x1),
+          y: np.axisY,
+          radius: rLayout.isCompact ? 7 : 9,
+          label: rLayout.isCompact ? undefined : `NFE=${p.nfeSteps}`
+        }
+      ];
+    }
+
+    const sp = rLayout.snrPlot;
+    const curX = sp.x0 + ((clamp(p.timeT, 0.08, 0.92) - 0.08) / 0.84) * Math.max(10, sp.x1 - sp.x0);
     return [
       {
         id: "timeHandle",
-        x: clamp(curX, panels.right.x + 24, panels.right.x + panels.right.w - 24),
-        y: clamp(ry0 + rH - 18, panels.right.y + 44, panels.right.y + panels.right.h - 24),
-        radius: 10,
-        label: `t=${state.sim.timeT.toFixed(2)}`
+        x: clamp(curX, sp.x0, sp.x1),
+        y: sp.axisY,
+        radius: rLayout.isCompact ? 7 : 9,
+        label: rLayout.isCompact ? undefined : `t=${p.timeT.toFixed(2)}`
       }
     ];
   },
 
   onDrag: (handleId: string, pctx: PointerCtx, sim: LabD3Sim) => {
+    const rLayout = getD3RightLayout(pctx.safe);
     if (handleId === "timeHandle") {
-      sim.timeT = clamp(sim.timeT + pctx.dx * 0.003, 0.08, 0.92);
+      const sp = rLayout.snrPlot;
+      const frac = clamp((pctx.x - sp.x0) / Math.max(1, sp.x1 - sp.x0), 0, 1);
+      const nextT = Number((0.08 + Math.round((frac * 0.84) / 0.02) * 0.02).toFixed(2));
+      sim.timeT = clamp(nextT, 0.08, 0.92);
+      sim.lastParamsKey = buildParamsKey({
+        view: sim.view,
+        sampler: sim.sampler,
+        nfeSteps: sim.nfeSteps,
+        cfgScale: sim.cfgScale,
+        timeT: sim.timeT,
+        targetClass: sim.targetClass,
+        patchSize: sim.patchSize
+      });
+      pctx.setParam?.("timeT", sim.timeT);
+    } else if (handleId === "nfeHandle") {
+      const np = rLayout.nfePlot;
+      const frac = clamp((pctx.x - np.x0) / Math.max(1, np.x1 - np.x0), 0, 1);
+      const nextNfe = clamp(Math.round(2 + frac * 38), 2, 40);
+      sim.nfeSteps = nextNfe;
+      sim.lastParamsKey = buildParamsKey({
+        view: sim.view,
+        sampler: sim.sampler,
+        nfeSteps: sim.nfeSteps,
+        cfgScale: sim.cfgScale,
+        timeT: sim.timeT,
+        targetClass: sim.targetClass,
+        patchSize: sim.patchSize
+      });
+      pctx.setParam?.("nfeSteps", sim.nfeSteps);
     }
   },
 
   getHud: (sim: LabD3Sim, params: LabParams): HudMetric[] => {
     syncSimWithParams(sim, params);
+    if (sim.view === "dit") {
+      const dit = computeDitPatchScaling({
+        imageRes: DIT_IMAGE_RES,
+        patchSize: sim.patchSize,
+        modelDim: DIT_MODEL_DIM,
+        numLayers: DIT_NUM_LAYERS,
+        nfe: sim.nfeSteps
+      });
+      const gflops = dit.totalFlops / 1e9;
+      return [
+        { label: "Tokens", value: String(dit.tokens), tone: "blue" },
+        { label: "Attn Share", value: `${(dit.attnShare * 100).toFixed(1)}%`, tone: "purple" },
+        { label: "Total GFLOPs", value: gflops >= 100 ? gflops.toFixed(0) : gflops.toFixed(1), tone: "orange" },
+        { label: "Quality Score", value: dit.qualityScore.toFixed(2), tone: "green" }
+      ];
+    }
+
     const res = computeScoreSdeVsOdeVsRf({
       sampler: sim.sampler,
       nfeSteps: sim.nfeSteps,
@@ -794,10 +1345,10 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
           : "Rectified";
 
     return [
-      { label: "Sampler", value: samplerLabel },
-      { label: "NFE", value: String(sim.nfeSteps) },
-      { label: "Curvature", value: res.meanCurvature.toFixed(2) },
-      { label: "Hit Rate", value: `${Math.round(res.targetModeHitRate * 100)}%` }
+      { label: "Sampler", value: samplerLabel, tone: "blue" },
+      { label: "NFE", value: String(sim.nfeSteps), tone: "ink" },
+      { label: "Curvature", value: res.meanCurvature.toFixed(2), tone: "purple" },
+      { label: "Hit Rate", value: `${Math.round(res.targetModeHitRate * 100)}%`, tone: "orange" }
     ];
   }
 };

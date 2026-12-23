@@ -34,23 +34,23 @@ Tracks execution of all fixes surfaced by the three Neon adversarial reviews acr
 - [x] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave B
 
 ## Wave C: `F2` Generative (`D.1`–`D.7`), `F3` Geometric (`G.1`–`G.5`), `F4` RL (`R.1`–`R.4`)
-- [ ] `D.1` `mcmc-gibbs-hmc-ebm-langevin`
-- [ ] `D.2` `vae-hierarchical-iwae-flow-priors`
-- [ ] `D.3` `score-sdes-probability-flow-cfg-dit`
-- [ ] `D.4` `autoregressive-masked-discrete-diffusion`
-- [ ] `D.5` `gumbel-softmax-subset-graph-sampling`
-- [ ] `D.6` `sinkhorn-birkhoff-ot-permutations`
-- [ ] `D.7` `discrete-graph-sampling-nri-interaction-discovery` (new)
-- [ ] `G.1` `group-convolutions-steerable-irreps`
-- [ ] `G.2` `message-passing-gnn-spectral-oversmoothing`
-- [ ] `G.3` `hyperbolic-poincare-lorentz-hierarchies`
-- [ ] `G.4` `neural-odes-adjoint-sindy-discovery`
-- [ ] `G.5` `causal-scm-interventions-citris`
-- [ ] `R.1` `hmm-forward-backward-kalman-rts`
-- [ ] `R.2` `mdp-bellman-td-gae-actor-critic`
-- [ ] `R.3` `meta-learning-protonet-maml-bilevel`
-- [ ] `R.4` `particle-filters-smc-multimodal-localization` (new)
-- [ ] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave C
+- [x] `D.1` `mcmc-gibbs-hmc-ebm-langevin`
+- [x] `D.2` `vae-hierarchical-iwae-flow-priors`
+- [x] `D.3` `score-sdes-probability-flow-cfg-dit`
+- [x] `D.4` `autoregressive-masked-discrete-diffusion`
+- [x] `D.5` `gumbel-softmax-subset-graph-sampling`
+- [x] `D.6` `sinkhorn-birkhoff-ot-permutations`
+- [x] `D.7` `discrete-graph-sampling-nri-interaction-discovery` (new)
+- [x] `G.1` `group-convolutions-steerable-irreps`
+- [x] `G.2` `message-passing-gnn-spectral-oversmoothing`
+- [x] `G.3` `hyperbolic-poincare-lorentz-hierarchies`
+- [x] `G.4` `neural-odes-adjoint-sindy-discovery`
+- [x] `G.5` `causal-scm-interventions-citris`
+- [x] `R.1` `hmm-forward-backward-kalman-rts`
+- [x] `R.2` `mdp-bellman-td-gae-actor-critic`
+- [x] `R.3` `meta-learning-protonet-maml-bilevel`
+- [x] `R.4` `particle-filters-smc-multimodal-localization` (new)
+- [x] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave C
 
 ## Wave D: `P6` Foundation Models, Language & Reasoning (`L.1`–`L.13`, `9 -> 13` Labs)
 - [ ] `L.1` `transformer-attention-rope-gqa-modern-decoder`
