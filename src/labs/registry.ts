@@ -1,6 +1,7 @@
 import type { LabDefinition, PillarId } from "../types/lab";
 import { FOUNDATIONS_LABS } from "./foundations/index.js";
 import { ML_THEORY_LABS } from "./mlTheory/index.js";
+import { GEN_DIFFUSION_LABS } from "./genDiffusion/index.js";
 import { PILLAR1_LABS } from "./pillar1/index.js";
 import { PILLAR2_LABS } from "./pillar2/index.js";
 import { PILLAR3_LABS } from "./pillar3/index.js";
@@ -10,6 +11,7 @@ import { PILLAR5_LABS } from "./pillar5/index.js";
 export const ALL_LABS: LabDefinition[] = [
   ...FOUNDATIONS_LABS,
   ...ML_THEORY_LABS,
+  ...GEN_DIFFUSION_LABS,
   ...PILLAR1_LABS,
   ...PILLAR2_LABS,
   ...PILLAR3_LABS,

@@ -42,10 +42,10 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `M.7` `mdn-bnn-bayes-by-backprop-ensembles`
 - [x] `M.8` `contrastive-infonce-adversarial-pgd`
 
-## Wave 3: `F2` Generative & Diffusion Part A (`59 -> 62` Labs) (Pending)
-- [ ] `D.1` `mcmc-gibbs-hmc-ebm-langevin`
-- [ ] `D.2` `vae-hierarchical-iwae-flow-priors`
-- [ ] `D.3` `score-sdes-probability-flow-cfg-dit`
+## Wave 3: `F2` Generative & Diffusion Part A (`59 -> 62` Labs) (Completed)
+- [x] `D.1` `mcmc-gibbs-hmc-ebm-langevin`
+- [x] `D.2` `vae-hierarchical-iwae-flow-priors`
+- [x] `D.3` `score-sdes-probability-flow-cfg-dit`
 
 ## Wave 4: `F2` Generative & Sampling Part B (`62 -> 65` Labs) (Pending)
 - [ ] `D.4` `autoregressive-masked-discrete-diffusion`

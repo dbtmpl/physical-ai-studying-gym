@@ -313,6 +313,57 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     coreInsight:
       "InfoNCE contrastive learning aligns positive views while maximizing hyperspherical uniformity, and multi-step projected gradient descent traces worst-case L-inf adversarial trajectories."
   },
+  {
+    slug: "mcmc-gibbs-hmc-ebm-langevin",
+    pillarId: "gen_diffusion",
+    trackIndex: 1,
+    trackTitle: "Energy, Sampling & Continuous Generative Models",
+    orderInPillar: 1,
+    isStartHere: true,
+    estimatedMinutes: 9,
+    prerequisites: [
+      { code: "M.1", slug: "bayes-decision-kl-divergence" },
+      { code: "0.5", slug: "lagrangian-symplectic-equivariance" }
+    ],
+    coreInsight:
+      "Metropolis-Hastings sampling and Hamiltonian dynamics with leapfrog integration explore unnormalized energy-based probability landscapes where partition functions remain intractable."
+  },
+  {
+    slug: "vae-hierarchical-iwae-flow-priors",
+    pillarId: "gen_diffusion",
+    trackIndex: 1,
+    trackTitle: "Energy, Sampling & Continuous Generative Models",
+    orderInPillar: 2,
+    motivatedBy: {
+      fromCode: "D.1",
+      bridge: "When MCMC mixes slowly in high dimensions, VAEs and exact-Jacobian flows offer fast amortized inference"
+    },
+    prerequisites: [
+      { code: "M.6", slug: "em-variational-inference-ppca" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Variational autoencoders maximize amortization ELBO gaps, importance-weighted autoencoders tighten posterior bounds via multi-sample reweighting, and normalizing flows warp tractable base densities through triangular Jacobian determinants."
+  },
+  {
+    slug: "score-sdes-probability-flow-cfg-dit",
+    pillarId: "gen_diffusion",
+    trackIndex: 1,
+    trackTitle: "Energy, Sampling & Continuous Generative Models",
+    orderInPillar: 3,
+    motivatedBy: {
+      fromCode: "D.2",
+      bridge: "Continuous score SDEs and rectified flows overcome flow invertibility constraints for high-dimensional synthesis"
+    },
+    prerequisites: [
+      { code: "D.1", slug: "mcmc-gibbs-hmc-ebm-langevin" },
+      { code: "D.2", slug: "vae-hierarchical-iwae-flow-priors" },
+      { code: "0.2", slug: "flow-matching-vs-mse" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Score-based stochastic differential equations denoise data across continuous noise schedules, probability flow ODEs deterministically transport noise to data, classifier-free guidance amplifies conditional prompt adherence, and diffusion transformers scale patch token processing."
+  },
 
 
 
@@ -453,6 +504,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "1.8",
       bridge: "Recovering sharp k⁻⁵/³ eddies in 2 to 3 NFE via divergence-free PBFM"
     },
+    prerequisites: [{ code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" }],
     coreInsight:
       "Deterministic regression blurs turbulent eddies toward the mean, while physics-based flow matching restores sharp spectral cascades."
   },
@@ -812,6 +864,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     trackTitle: "VLM/Flow Policies, World-Action & Edge Determinism",
     orderInPillar: 4,
     estimatedMinutes: 8,
+    prerequisites: [{ code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" }],
     coreInsight:
       "Action chunking smooths jittery frame-by-frame control, and diffusion or flow heads capture multi-modal grasp strategies."
   },
@@ -826,6 +879,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "5.6",
       bridge: "Prefix-LM tokenization, RTC inpainting & VLA-FAIL/RECAP"
     },
+    prerequisites: [{ code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" }],
     coreInsight:
       "Asynchronous real-time chunking inpaints smooth action continuations across VLM inference latency without freezing the robot arm."
   },
