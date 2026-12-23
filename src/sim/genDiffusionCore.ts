@@ -841,3 +841,257 @@ export function computeScoreSdeVsOdeVsRf(params?: {
     targetModeHitRate
   };
 }
+
+// ============================================================================
+// D.2 Extension: Flow-Prior VAE Gain (DL2 Tut 2b)
+// ============================================================================
+
+export interface FlowPriorVaeResult {
+  params: {
+    modeSeparation: number;
+    flowSteps: number;
+    numSamples: number;
+    seed: number;
+  };
+  gaussPriorKl: number;
+  flowPriorKl: number;
+  elboGain: number;
+  baseSamples: Vec2[];
+  warpedSamples: Vec2[];
+  targetPoints: Vec2[];
+}
+
+export function computeFlowPriorVaeGain(params?: {
+  modeSeparation?: number;
+  flowSteps?: number;
+  numSamples?: number;
+  seed?: number;
+}): FlowPriorVaeResult {
+  const modeSeparation = Math.max(0.6, Math.min(3.0, params?.modeSeparation ?? 1.8));
+  const flowSteps = Math.max(1, Math.min(4, Math.round(params?.flowSteps ?? 2)));
+  const numSamples = Math.max(24, Math.min(200, Math.round(params?.numSamples ?? 80)));
+  const seed = params?.seed ?? 314;
+
+  const rng = createSeededRng(seed);
+  const m = modeSeparation;
+  const cPlus: Vec2 = [m, 0.4 * m];
+  const cMinus: Vec2 = [-m, -0.4 * m];
+  const sigmaQ = 0.42;
+  const varQ = sigmaQ * sigmaQ;
+  const logNorm2D = Math.log(2 * Math.PI);
+  const logNormQ = Math.log(2 * Math.PI * varQ);
+
+  // Two-step RealNVP affine coupling flow warping N(0, I) onto the 2D bimodal target
+  const couplingParams = (layer: number, u: number): { s: number; t: number } => {
+    if (layer === 0) {
+      return { s: -0.8, t: 0.4 * m * Math.tanh(2.5 * u) };
+    }
+    if (layer === 1) {
+      return { s: -0.8, t: 0.8 * m * Math.tanh(3.0 * u / Math.max(0.5, 0.4 * m)) };
+    }
+    return { s: -0.05, t: 0.08 * Math.tanh(u) };
+  };
+
+  const forwardFlow = (u: Vec2): Vec2 => {
+    let curr: Vec2 = [u[0], u[1]];
+    for (let l = 0; l < flowSteps; l++) {
+      if (l % 2 === 0) {
+        const { s, t } = couplingParams(l, curr[0]);
+        curr = [curr[0], curr[1] * Math.exp(s) + t];
+      } else {
+        const { s, t } = couplingParams(l, curr[1]);
+        curr = [curr[0] * Math.exp(s) + t, curr[1]];
+      }
+    }
+    return curr;
+  };
+
+  const inverseFlowLogDet = (z: Vec2): { u: Vec2; logDetJ: number } => {
+    let curr: Vec2 = [z[0], z[1]];
+    let totalLogDet = 0;
+    for (let l = flowSteps - 1; l >= 0; l--) {
+      if (l % 2 === 0) {
+        const { s, t } = couplingParams(l, curr[0]);
+        curr = [curr[0], (curr[1] - t) * Math.exp(-s)];
+        totalLogDet += s;
+      } else {
+        const { s, t } = couplingParams(l, curr[1]);
+        curr = [(curr[0] - t) * Math.exp(-s), curr[1]];
+        totalLogDet += s;
+      }
+    }
+    return { u: curr, logDetJ: totalLogDet };
+  };
+
+  const logTargetQ = (z: Vec2): number => {
+    const dPlus = ((z[0] - cPlus[0]) ** 2 + (z[1] - cPlus[1]) ** 2) / (2 * varQ);
+    const dMinus = ((z[0] - cMinus[0]) ** 2 + (z[1] - cMinus[1]) ** 2) / (2 * varQ);
+    const maxExp = Math.max(-dPlus, -dMinus);
+    const lse = maxExp + Math.log(Math.exp(-dPlus - maxExp) + Math.exp(-dMinus - maxExp));
+    return Math.log(0.5) - logNormQ + lse;
+  };
+
+  const baseSamples: Vec2[] = [];
+  const warpedSamples: Vec2[] = [];
+  for (let i = 0; i < numSamples; i++) {
+    const u: Vec2 = [seededNormal(rng), seededNormal(rng)];
+    baseSamples.push(u);
+    warpedSamples.push(forwardFlow(u));
+  }
+
+  const targetPoints: Vec2[] = [];
+  for (let i = 0; i < numSamples; i++) {
+    const center = i % 2 === 0 ? cPlus : cMinus;
+    targetPoints.push([
+      center[0] + sigmaQ * seededNormal(rng),
+      center[1] + sigmaQ * seededNormal(rng)
+    ]);
+  }
+
+  // Evaluate KL(q || p_gauss) and KL(q || p_flow) on a larger deterministic MC batch for low variance
+  const klEvalN = 256;
+  let sumGaussKl = 0;
+  let sumFlowKl = 0;
+  for (let i = 0; i < klEvalN; i++) {
+    const center = i % 2 === 0 ? cPlus : cMinus;
+    const z: Vec2 = [
+      center[0] + sigmaQ * seededNormal(rng),
+      center[1] + sigmaQ * seededNormal(rng)
+    ];
+    const logQ = logTargetQ(z);
+    const logPGauss = -0.5 * (z[0] * z[0] + z[1] * z[1]) - logNorm2D;
+    const { u, logDetJ } = inverseFlowLogDet(z);
+    const logPFlow = -0.5 * (u[0] * u[0] + u[1] * u[1]) - logNorm2D - logDetJ;
+
+    sumGaussKl += logQ - logPGauss;
+    sumFlowKl += logQ - logPFlow;
+  }
+
+  const gaussPriorKl = Math.max(0, sumGaussKl / klEvalN);
+  const flowPriorKl = Math.max(0, sumFlowKl / klEvalN);
+  const elboGain = gaussPriorKl - flowPriorKl;
+
+  return {
+    params: { modeSeparation, flowSteps, numSamples, seed },
+    gaussPriorKl,
+    flowPriorKl,
+    elboGain,
+    baseSamples,
+    warpedSamples,
+    targetPoints
+  };
+}
+
+// ============================================================================
+// D.3 Extension: DiT Patch-Token Scaling (Peebles & Xie 2023)
+// ============================================================================
+
+export interface DitPatchSweepPoint {
+  patchSize: number;
+  tokens: number;
+  attnFlopsPerStep: number;
+  mlpFlopsPerStep: number;
+  totalFlopsPerStep: number;
+  totalFlops: number;
+  memoryProxyMb: number;
+  qualityScore: number;
+}
+
+export interface DitPatchScalingResult {
+  params: {
+    imageRes: number;
+    patchSize: number;
+    modelDim: number;
+    numLayers: number;
+    nfe: number;
+  };
+  tokens: number;
+  attnFlopsPerStep: number;
+  mlpFlopsPerStep: number;
+  totalFlopsPerStep: number;
+  totalFlops: number;
+  attnShare: number;
+  memoryProxyMb: number;
+  qualityScore: number;
+  qualityCurveByNfe: { nfe: number; totalFlops: number; qualityScore: number }[];
+  paretoSweep: DitPatchSweepPoint[];
+}
+
+export function computeDitPatchScaling(params?: {
+  imageRes?: number;
+  patchSize?: number;
+  modelDim?: number;
+  numLayers?: number;
+  nfe?: number;
+}): DitPatchScalingResult {
+  const imageRes = Math.max(16, Math.min(256, Math.round(params?.imageRes ?? 32)));
+  const patchSize = Math.max(1, Math.min(imageRes, Math.round(params?.patchSize ?? 4)));
+  const modelDim = Math.max(64, Math.min(4096, Math.round(params?.modelDim ?? 768)));
+  const numLayers = Math.max(1, Math.min(48, Math.round(params?.numLayers ?? 12)));
+  const nfe = Math.max(1, Math.min(250, Math.round(params?.nfe ?? 50)));
+
+  const evaluateConfig = (p: number, stepCount: number): DitPatchSweepPoint => {
+    const gridSide = imageRes / p;
+    const tokens = gridSide * gridSide;
+    // Self-attention quadratic cost ~ 4 * L * T^2 * d (QK^T and Attn*V, 2 FLOPs per MAC)
+    const attnFlopsPerStep = 4 * numLayers * tokens * tokens * modelDim;
+    // QKV+Out projections (8*T*d^2) + 4x MLP (16*T*d^2) + adaLN-Zero modulation (12*d^2 + 6*T*d)
+    const mlpFlopsPerStep =
+      numLayers * (24 * tokens * modelDim * modelDim + 12 * modelDim * modelDim + 6 * tokens * modelDim);
+    const totalFlopsPerStep = attnFlopsPerStep + mlpFlopsPerStep;
+    const totalFlops = totalFlopsPerStep * stepCount;
+
+    // Memory proxy in MiB (fp16 weights + token activations + attention matrices)
+    const numHeads = Math.max(1, Math.round(modelDim / 64));
+    const weightBytes = 18 * numLayers * modelDim * modelDim * 2;
+    const activationBytes = numLayers * (8 * tokens * modelDim + numHeads * tokens * tokens) * 2;
+    const memoryProxyMb = (weightBytes + activationBytes) / (1024 * 1024);
+
+    // Deterministic diminishing-returns quality curve strictly monotone in T and NFE
+    const tokenGain = tokens / (tokens + 20);
+    const nfeGain = stepCount / (stepCount + 6);
+    const capacityGain = 0.55 + (0.45 * (modelDim * numLayers)) / (modelDim * numLayers + 4096);
+    const qualityScore = 0.05 + 0.95 * Math.pow(tokenGain, 0.65) * Math.pow(nfeGain, 0.55) * capacityGain;
+
+    return {
+      patchSize: p,
+      tokens,
+      attnFlopsPerStep,
+      mlpFlopsPerStep,
+      totalFlopsPerStep,
+      totalFlops,
+      memoryProxyMb,
+      qualityScore
+    };
+  };
+
+  const current = evaluateConfig(patchSize, nfe);
+  const attnShare = current.totalFlopsPerStep > 0 ? current.attnFlopsPerStep / current.totalFlopsPerStep : 0;
+
+  const nfeGrid = [2, 5, 10, 20, 35, 50, 75, 100];
+  const qualityCurveByNfe = nfeGrid.map((stepVal) => {
+    const pt = evaluateConfig(patchSize, stepVal);
+    return {
+      nfe: stepVal,
+      totalFlops: pt.totalFlops,
+      qualityScore: pt.qualityScore
+    };
+  });
+
+  const patchSizes = [2, 4, 8, 16].filter((p) => p <= imageRes);
+  const paretoSweep = patchSizes.map((p) => evaluateConfig(p, nfe));
+
+  return {
+    params: { imageRes, patchSize, modelDim, numLayers, nfe },
+    tokens: current.tokens,
+    attnFlopsPerStep: current.attnFlopsPerStep,
+    mlpFlopsPerStep: current.mlpFlopsPerStep,
+    totalFlopsPerStep: current.totalFlopsPerStep,
+    totalFlops: current.totalFlops,
+    attnShare,
+    memoryProxyMb: current.memoryProxyMb,
+    qualityScore: current.qualityScore,
+    qualityCurveByNfe,
+    paretoSweep
+  };
+}

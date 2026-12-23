@@ -4,7 +4,9 @@ import {
   computeDetrDinoOpenVocab,
   computePottsMaskSamMemory,
   computeSparseVoxelBevOccupancy,
-  computeGenerativePerceptionEigWorldEval
+  computeGenerativePerceptionEigWorldEval,
+  computeEpipolarFlowDepthPointmap,
+  computePointNetCenterPointMil
 } from "../spatialCvCore";
 
 describe("spatialCvCore simulation kernels", () => {
@@ -27,6 +29,12 @@ describe("spatialCvCore simulation kernels", () => {
     const resOn = computeDetrDinoOpenVocab({ dinoCentering: true });
     expect(resOff.dinoCenteringActive).toBe(false);
     expect(resOn.dinoCenteringActive).toBe(true);
+    expect(resOn.dinoProbs.length).toBe(8);
+    expect(resOff.dinoProbs.length).toBe(8);
+    expect(resOn.dinoTeacherEntropy).toBeGreaterThan(2.2);
+    expect(resOff.dinoTeacherEntropy).toBeLessThan(0.6);
+    expect(resOn.dinoMaxProb).toBeLessThan(0.35);
+    expect(resOff.dinoMaxProb).toBeGreaterThan(0.85);
     expect(resOn.dinoTeacherEntropy).toBeGreaterThan(resOff.dinoTeacherEntropy);
     expect(resOff.dinoMaxProb).toBeGreaterThan(resOn.dinoMaxProb);
   });
@@ -108,5 +116,61 @@ describe("spatialCvCore simulation kernels", () => {
     expect(resLargeSeeds.ciHigh - resLargeSeeds.ciLow).toBeLessThan(
       resSmallSeeds.ciHigh - resSmallSeeds.ciLow
     );
+  });
+
+  it("verifies epipolar triangulation scaling, optical flow aperture, MiDaS SSI and Sim(3) pointmap", () => {
+    const resB1 = computeEpipolarFlowDepthPointmap({ baselineM: 0.5, camYawDeg: 0, matchNoisePx: 0.8 });
+    const resB2 = computeEpipolarFlowDepthPointmap({ baselineM: 1.0, camYawDeg: 0, matchNoisePx: 0.8 });
+
+    // Doubling baseline halves both theoretical and empirical triangulation depth error
+    expect(resB2.theoreticalSigmaZ / resB1.theoreticalSigmaZ).toBeCloseTo(0.5, 6);
+    expect(resB2.triangulationDepthErrorM / resB1.triangulationDepthErrorM).toBeCloseTo(0.5, 1);
+    expect(resB1.epipolarSamples.length).toBe(30);
+    expect(resB1.ransacInlierRate).toBeGreaterThan(0.85);
+
+    const resEdge = computeEpipolarFlowDepthPointmap({ flowTexture: "edge" });
+    const resCorner = computeEpipolarFlowDepthPointmap({ flowTexture: "corner" });
+    expect(resEdge.apertureAmbiguous).toBe(true);
+    expect(resCorner.apertureAmbiguous).toBe(false);
+    expect(resCorner.condRatio).toBeLessThan(resEdge.condRatio * 0.001);
+    expect(resCorner.lambda2).toBeGreaterThan(0.05);
+    expect(resEdge.lambda2).toBeLessThan(1e-6);
+    expect(resCorner.flowField.length).toBe(25);
+    expect(resCorner.flowSolved[0]).toBeCloseTo(resCorner.flowTrue[0], 4);
+    expect(resCorner.flowSolved[1]).toBeCloseTo(resCorner.flowTrue[1], 4);
+
+    // SSI aligned error stays near zero regardless of arbitrary scale and shift
+    const resSsiA = computeEpipolarFlowDepthPointmap({ monocularScale: 0.45, monocularShift: -3.2 });
+    const resSsiB = computeEpipolarFlowDepthPointmap({ monocularScale: 2.7, monocularShift: 6.5 });
+    expect(resSsiA.naiveL1Error).toBeGreaterThan(1.0);
+    expect(resSsiB.naiveL1Error).toBeGreaterThan(5.0);
+    expect(resSsiA.ssiAlignedError).toBeLessThan(0.03);
+    expect(resSsiB.ssiAlignedError).toBeLessThan(0.03);
+    expect(resSsiB.pointmapResidualM).toBeLessThan(0.03);
+    expect(resSsiB.pointmapScaleRecovered).toBeCloseTo(2.7, 1);
+  });
+
+  it("verifies PointNet permutation invariance, CenterPoint vs anchor IoU cliff, and MIL crossing-projection", () => {
+    const resCanon = computePointNetCenterPointMil({ permuteOrder: 0, boxYawDeg: 0 });
+    expect(resCanon.mlpOutputDrift).toBeCloseTo(0, 12);
+    expect(resCanon.pointNetDrift).toBeCloseTo(0, 12);
+    expect(resCanon.criticalPointIndices.length).toBeGreaterThan(0);
+    expect(resCanon.anchorIoU).toBeCloseTo(1.0, 6);
+    expect(resCanon.centerPointScore).toBeCloseTo(1.0, 6);
+
+    for (let order = 1; order <= 5; order++) {
+      const resPerm = computePointNetCenterPointMil({ permuteOrder: order, boxYawDeg: 45 });
+      expect(resPerm.pointNetDrift).toBeLessThan(1e-10);
+      expect(resPerm.mlpOutputDrift).toBeGreaterThan(0.05);
+      expect(resPerm.criticalPointIndices.length).toBeGreaterThan(0);
+      expect(resPerm.anchorIoU).toBeLessThan(0.45);
+      expect(resPerm.centerPointScore).toBeCloseTo(1.0, 6);
+    }
+
+    expect(resCanon.gtMask.length).toBe(8);
+    expect(resCanon.predMask.length).toBe(8);
+    expect(resCanon.rowProj.length).toBe(8);
+    expect(resCanon.colProj.length).toBe(8);
+    expect(resCanon.milIoU).toBeGreaterThan(resCanon.boxFillIoU);
   });
 });

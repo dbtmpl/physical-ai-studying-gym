@@ -3,7 +3,9 @@ import {
   computeMdpBellmanAndGae,
   computeProtoNetAndMaml,
   computeTransformerAttentionRopeGqa,
-  computeChinchillaScalingAndMup
+  computeChinchillaScalingAndMup,
+  computeTabularActorCritic,
+  computeNormAndSwiGluDiagnostics
 } from "../rlMetaLlmCore";
 
 describe("Wave 6 Simulation Kernels", () => {
@@ -117,5 +119,47 @@ describe("Wave 6 Simulation Kernels", () => {
     const highC = resMup.emergenceCurve[resMup.emergenceCurve.length - 1];
     expect(highC.tokenAcc).toBeGreaterThan(lowC.tokenAcc);
     expect(highC.exactMatchAcc).toBeGreaterThan(lowC.exactMatchAcc);
+  });
+
+  it("5. Tabular Softmax Actor-Critic (with vs without Critic Baseline)", () => {
+    const withBase = computeTabularActorCritic({ actorLr: 0.08, criticLr: 0.15, useBaseline: true, episodes: 120 });
+    const noBase = computeTabularActorCritic({ actorLr: 0.08, criticLr: 0.15, useBaseline: false, episodes: 120 });
+
+    expect(withBase.episodeTrace.length).toBe(120);
+    expect(noBase.episodeTrace.length).toBe(120);
+
+    // Return improves from early episodes to final episodes and entropy decreases as policy sharpens
+    expect(withBase.finalReturn).toBeGreaterThan(withBase.episodeTrace[0].avgReturn);
+    expect(withBase.finalEntropy).toBeLessThan(withBase.episodeTrace[0].policyEntropy);
+
+    // Learned value baseline cuts TD error and policy gradient variance proxy substantially
+    expect(withBase.finalTdError).toBeLessThan(noBase.finalTdError);
+    const tailGradVarWithBase =
+      withBase.episodeTrace.slice(-20).reduce((a, p) => a + p.gradVarianceProxy, 0) / 20;
+    const tailGradVarNoBase =
+      noBase.episodeTrace.slice(-20).reduce((a, p) => a + p.gradVarianceProxy, 0) / 20;
+    expect(tailGradVarWithBase).toBeLessThan(tailGradVarNoBase);
+  });
+
+  it("6. Pre-LN/RMSNorm vs Post-LN Residual Jacobian & Parameter-Matched SwiGLU", () => {
+    const pre = computeNormAndSwiGluDiagnostics({ depthL: 24, normMode: "pre_rms", useSwiGlu: true });
+    const post = computeNormAndSwiGluDiagnostics({ depthL: 24, normMode: "post_ln", useSwiGlu: false });
+
+    expect(pre.layerTrace.length).toBe(24);
+    expect(post.layerTrace.length).toBe(24);
+
+    // Post-LN suffers exponential vanishing gradient distortion at early layers; Pre-RMSNorm preserves unit-scale flow
+    expect(pre.preRmsDistortionRatio).toBeLessThan(post.postLnDistortionRatio);
+    expect(pre.layerTrace[0].preRmsGradNorm).toBeGreaterThan(pre.layerTrace[0].postLnGradNorm);
+    expect(pre.activeDistortionRatio).toBe(pre.preRmsDistortionRatio);
+    expect(post.activeDistortionRatio).toBe(post.postLnDistortionRatio);
+
+    // Parameter-matched SwiGLU (8d/3) vs ReLU (4d): exact parameter match, zero dead units vs substantial ReLU dead fraction
+    expect(pre.swigluHiddenDim).toBe(Math.round((8 * pre.dModel) / 3));
+    expect(pre.swigluParamCount).toBe(pre.reluParamCount);
+    expect(pre.swigluDeadFrac).toBe(0);
+    expect(pre.reluDeadFrac).toBeGreaterThan(0.3);
+    expect(pre.activeDeadFrac).toBe(pre.swigluDeadFrac);
+    expect(post.activeDeadFrac).toBe(post.reluDeadFrac);
   });
 });

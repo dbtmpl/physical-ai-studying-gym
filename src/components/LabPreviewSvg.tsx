@@ -427,6 +427,195 @@ export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
         </g>
       );
     }
+    if (k === "pgd-robust") {
+      return (
+        <g>
+          <path d="M 18 68 Q 72 52, 126 16" fill="none" stroke="#334155" strokeWidth="1.6" />
+          <path d="M 18 68 Q 72 52, 126 16 L 126 72 L 18 72 Z" fill="#e3494812" />
+          <rect x="34" y="20" width="28" height="28" rx="2" fill={`${accent}1a`} stroke={accent} strokeWidth="1.3" strokeDasharray="3 2" />
+          <circle cx="48" cy="34" r="3.5" fill={accent} />
+          <polyline points="48,34 55,27 60,37 62,45" fill="none" stroke="#eb6834" strokeWidth="1.5" />
+          <circle cx="62" cy="45" r="3" fill="#e34948" stroke="#fff" strokeWidth="1" />
+          <circle cx="104" cy="54" r="3.2" fill="#1baf7a" />
+        </g>
+      );
+    }
+    if (k === "sparse-gp") {
+      return (
+        <g>
+          <path d="M 16 48 Q 48 18, 76 44 T 128 36" fill="none" stroke={accent} strokeWidth="2" />
+          <path d="M 16 32 Q 48 8, 76 34 T 128 22 L 128 50 Q 76 58, 48 36 Q 32 48, 16 62 Z" fill={`${accent}16`} />
+          {[22, 32, 42, 58, 66, 86, 98, 118].map((x, i) => (
+            <circle key={i} cx={x} cy={38 + ((i * 7) % 14) - 6} r="1.8" fill="#94a3b8" />
+          ))}
+          {[
+            [36, 33],
+            [74, 42],
+            [110, 35]
+          ].map(([x, y], i) => (
+            <rect key={i} x={x - 3.5} y={y - 3.5} width="7" height="7" rx="1.5" fill="#eb6834" stroke="#fff" strokeWidth="1" />
+          ))}
+        </g>
+      );
+    }
+    if (k === "nri-graph") {
+      return (
+        <g>
+          <line x1="36" y1="26" x2="104" y2="26" stroke={accent} strokeWidth="1.8" />
+          <line x1="36" y1="26" x2="46" y2="62" stroke="#eb6834" strokeWidth="1.5" strokeDasharray="3 2" />
+          <line x1="104" y1="26" x2="96" y2="62" stroke="#1baf7a" strokeWidth="1.8" />
+          <line x1="46" y1="62" x2="96" y2="62" stroke="#94a3b8" strokeWidth="1.2" />
+          <line x1="36" y1="26" x2="96" y2="62" stroke={accent} strokeWidth="1.2" strokeOpacity="0.45" />
+          <path d="M 108 18 Q 122 22, 118 34" fill="none" stroke="#1baf7a" strokeWidth="1.3" />
+          <circle cx="36" cy="26" r="6" fill="#f8fafc" stroke={accent} strokeWidth="1.8" />
+          <circle cx="104" cy="26" r="6" fill="#f8fafc" stroke="#1baf7a" strokeWidth="1.8" />
+          <circle cx="46" cy="62" r="5.5" fill="#f8fafc" stroke="#eb6834" strokeWidth="1.8" />
+          <circle cx="96" cy="62" r="5.5" fill="#f8fafc" stroke="#334155" strokeWidth="1.6" />
+        </g>
+      );
+    }
+    if (k === "smc-particle") {
+      return (
+        <g>
+          <path d="M 20 56 Q 72 28, 126 36" fill="none" stroke="#334155" strokeWidth="1.4" strokeDasharray="3 2" />
+          <line x1="28" y1="54" x2="66" y2="42" stroke={accent} strokeWidth="1.2" />
+          <line x1="66" y1="42" x2="108" y2="30" stroke="#1baf7a" strokeWidth="1.4" />
+          <line x1="66" y1="42" x2="112" y2="44" stroke={accent} strokeWidth="1.4" />
+          <circle cx="28" cy="24" r="2.2" fill="#cbd5e1" />
+          <circle cx="28" cy="54" r="4.8" fill={accent} />
+          <circle cx="66" cy="62" r="2" fill="#cbd5e1" />
+          <circle cx="66" cy="42" r="5" fill={accent} />
+          <circle cx="66" cy="24" r="3" fill="#eb6834" />
+          <circle cx="108" cy="30" r="4.5" fill="#1baf7a" />
+          <circle cx="112" cy="44" r="4" fill={accent} />
+          <circle cx="114" cy="60" r="2" fill="#cbd5e1" />
+        </g>
+      );
+    }
+    if (k === "peft-merge") {
+      return (
+        <g>
+          <rect x="18" y="18" width="22" height="18" rx="3" fill={`${accent}28`} stroke={accent} strokeWidth="1.4" />
+          <rect x="18" y="48" width="22" height="18" rx="3" fill="#eb683428" stroke="#eb6834" strokeWidth="1.4" />
+          <path d="M 40 27 L 64 42 M 40 57 L 64 42" stroke="#334155" strokeWidth="1.4" />
+          <polygon points="72,30 84,42 72,54 60,42" fill="#1baf7a28" stroke="#1baf7a" strokeWidth="1.6" />
+          <line x1="84" y1="42" x2="100" y2="42" stroke="#334155" strokeWidth="1.5" />
+          <rect x="102" y="24" width="24" height="36" rx="4" fill={`${accent}18`} stroke="#0f172a" strokeWidth="1.5" />
+          <line x1="108" y1="34" x2="120" y2="34" stroke={accent} strokeWidth="2.2" />
+          <line x1="108" y1="42" x2="120" y2="42" stroke="#1baf7a" strokeWidth="2.2" />
+          <line x1="108" y1="50" x2="120" y2="50" stroke="#eb6834" strokeWidth="2.2" />
+        </g>
+      );
+    }
+    if (k === "sae-interp") {
+      return (
+        <g>
+          {[24, 36, 48, 60].map((y, i) => (
+            <rect key={i} x="20" y={y - 4} width="12" height="8" rx="2" fill={i % 2 === 0 ? accent : "#94a3b8"} />
+          ))}
+          <line x1="34" y1="42" x2="54" y2="20" stroke="#cbd5e1" strokeWidth="1" />
+          <line x1="34" y1="42" x2="54" y2="42" stroke={accent} strokeWidth="1.3" />
+          <line x1="34" y1="42" x2="54" y2="64" stroke="#cbd5e1" strokeWidth="1" />
+          {[16, 26, 36, 46, 56, 66].map((y, i) => {
+            const active = i === 1 || i === 4;
+            return (
+              <rect
+                key={i}
+                x="58"
+                y={y - 3.5}
+                width="28"
+                height="7"
+                rx="2"
+                fill={active ? (i === 1 ? "#1baf7a" : accent) : "#f1f5f9"}
+                stroke={active ? "#0f172a" : "#cbd5e1"}
+                strokeWidth="1"
+              />
+            );
+          })}
+          <line x1="88" y1="26" x2="108" y2="42" stroke="#1baf7a" strokeWidth="1.3" />
+          <line x1="88" y1="56" x2="108" y2="42" stroke={accent} strokeWidth="1.3" />
+          {[24, 36, 48, 60].map((y, i) => (
+            <rect key={i} x="112" y={y - 4} width="12" height="8" rx="2" fill={i % 2 === 0 ? accent : "#94a3b8"} />
+          ))}
+        </g>
+      );
+    }
+    if (k === "bpe-yarn") {
+      return (
+        <g>
+          <rect x="18" y="16" width="24" height="14" rx="3" fill={`${accent}25`} stroke={accent} strokeWidth="1.3" />
+          <rect x="46" y="16" width="24" height="14" rx="3" fill="#eb683425" stroke="#eb6834" strokeWidth="1.3" />
+          <path d="M 74 23 L 84 23" stroke="#334155" strokeWidth="1.4" />
+          <rect x="88" y="16" width="38" height="14" rx="3" fill="#1baf7a25" stroke="#1baf7a" strokeWidth="1.4" />
+          <path d="M 18 48 Q 24 38, 30 48 T 42 48 T 54 48 T 66 48" fill="none" stroke={accent} strokeWidth="1.6" />
+          <path d="M 70 48 Q 84 36, 98 48 T 126 48" fill="none" stroke="#eb6834" strokeWidth="1.6" strokeDasharray="3 2" />
+          <line x1="18" y1="64" x2="126" y2="64" stroke="#334155" strokeWidth="1.2" />
+          <line x1="68" y1="36" x2="68" y2="68" stroke="#94a3b8" strokeWidth="1.1" strokeDasharray="2 2" />
+        </g>
+      );
+    }
+    if (k === "icl-induction") {
+      return (
+        <g>
+          {[18, 40, 62, 84, 106].map((x, i) => (
+            <rect
+              key={i}
+              x={x}
+              y="52"
+              width="18"
+              height="16"
+              rx="3"
+              fill={i === 1 || i === 4 ? "#1baf7a28" : i === 0 || i === 3 ? `${accent}25` : "#f1f5f9"}
+              stroke={i === 1 || i === 4 ? "#1baf7a" : i === 0 || i === 3 ? accent : "#94a3b8"}
+              strokeWidth="1.4"
+            />
+          ))}
+          <path d="M 27 52 Q 38 34, 49 52" fill="none" stroke="#94a3b8" strokeWidth="1.4" strokeDasharray="2 2" />
+          <path d="M 93 52 Q 71 14, 49 52" fill="none" stroke={accent} strokeWidth="1.8" />
+          <path d="M 93 52 Q 104 34, 115 52" fill="none" stroke="#1baf7a" strokeWidth="1.8" />
+          <circle cx="49" cy="52" r="2.8" fill={accent} />
+          <circle cx="115" cy="52" r="2.8" fill="#1baf7a" />
+        </g>
+      );
+    }
+    if (k === "epipolar-flow") {
+      return (
+        <g>
+          <polygon points="18,30 46,20 46,64 18,54" fill={`${accent}16`} stroke={accent} strokeWidth="1.4" />
+          <polygon points="126,30 98,20 98,64 126,54" fill="#eb683416" stroke="#eb6834" strokeWidth="1.4" />
+          <circle cx="72" cy="18" r="3.5" fill="#0f172a" />
+          <line x1="72" y1="18" x2="34" y2="42" stroke={accent} strokeWidth="1.3" />
+          <line x1="72" y1="18" x2="110" y2="42" stroke="#eb6834" strokeWidth="1.3" />
+          <line x1="98" y1="48" x2="124" y2="36" stroke="#1baf7a" strokeWidth="1.6" strokeDasharray="3 2" />
+          <circle cx="34" cy="42" r="3" fill={accent} />
+          <circle cx="110" cy="42" r="3" fill="#1baf7a" />
+        </g>
+      );
+    }
+    if (k === "pointnet-mil") {
+      return (
+        <g>
+          {[
+            [24, 24],
+            [38, 20],
+            [20, 42],
+            [36, 38],
+            [28, 56],
+            [42, 54],
+            [32, 30]
+          ].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r="2.8" fill={i % 2 === 0 ? accent : "#0f172a"} />
+          ))}
+          <path d="M 48 24 L 68 38 M 48 42 L 68 42 M 48 56 L 68 46" stroke="#94a3b8" strokeWidth="1.2" />
+          <rect x="70" y="24" width="12" height="36" rx="3" fill="#eb683428" stroke="#eb6834" strokeWidth="1.5" />
+          <line x1="82" y1="42" x2="98" y2="42" stroke="#334155" strokeWidth="1.5" />
+          <rect x="100" y="26" width="24" height="32" rx="4" fill="#1baf7a22" stroke="#1baf7a" strokeWidth="1.5" />
+          <line x1="106" y1="36" x2="118" y2="36" stroke="#1baf7a" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="106" y1="44" x2="114" y2="44" stroke={accent} strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="106" y1="52" x2="111" y2="52" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      );
+    }
 
     // 0a. Airfoil (Kutta-Joukowski circulation & cambered wing)
     if (k.includes("airfoil")) {

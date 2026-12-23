@@ -45,6 +45,7 @@ export interface DraftingCanvasProps<S = any> {
   goalMet?: boolean;
   onInteraction: () => void;
   onPointerAction?: () => void;
+  onSetParam?: (key: string, value: number | string | boolean) => void;
 }
 
 export function computeSafeRect(
@@ -263,7 +264,8 @@ export function DraftingCanvas<S = any>({
   spotlightHandle = null,
   goalMet = false,
   onInteraction,
-  onPointerAction
+  onPointerAction,
+  onSetParam
 }: DraftingCanvasProps<S>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef({ w: 1440, h: 900, dpr: 1 });
@@ -328,6 +330,9 @@ export function DraftingCanvas<S = any>({
 
   const onPointerActionRef = useRef(onPointerAction);
   onPointerActionRef.current = onPointerAction;
+
+  const onSetParamRef = useRef(onSetParam);
+  onSetParamRef.current = onSetParam;
 
   const hoveredHandleRef = useRef<string | null>(null);
   const activeHandleRef = useRef<string | null>(null);
@@ -821,7 +826,11 @@ export function DraftingCanvas<S = any>({
           safe,
           params: paramsRef.current,
           time: timeRef.current,
-          pointerType: e.pointerType
+          pointerType: e.pointerType,
+          setParam: (k, v) => {
+            paramsRef.current = { ...paramsRef.current, [k]: v };
+            onSetParamRef.current?.(k, v);
+          }
         },
         simRef.current
       );

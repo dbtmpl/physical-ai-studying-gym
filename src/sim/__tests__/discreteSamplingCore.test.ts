@@ -4,7 +4,8 @@ import {
   computeVqCodebook,
   computeGumbelSimplex,
   computeTopKSubsetSampling,
-  computeSinkhornKnopp
+  computeSinkhornKnopp,
+  computeNriDiscreteGraphSampling
 } from "../discreteSamplingCore";
 
 describe("Discrete Sampling Core Simulation Kernels (D.4..D.6)", () => {
@@ -103,5 +104,52 @@ describe("Discrete Sampling Core Simulation Kernels (D.4..D.6)", () => {
     const gapLow = lowTau.entropicCost - lowTau.optCost;
 
     expect(gapLow).toBeLessThan(gapHigh);
+  });
+
+  it("D.7: computeNriDiscreteGraphSampling is deterministic, beats fully-connected baseline, and respects klSparsityWeight", () => {
+    const resA = computeNriDiscreteGraphSampling({
+      temperature: 0.4,
+      klSparsityWeight: 0.15,
+      numRolloutSteps: 30,
+      noiseLevel: 0.05,
+      seed: 42
+    });
+    const resB = computeNriDiscreteGraphSampling({
+      temperature: 0.4,
+      klSparsityWeight: 0.15,
+      numRolloutSteps: 30,
+      noiseLevel: 0.05,
+      seed: 42
+    });
+
+    expect(resA).toEqual(resB);
+    expect(resA.rolloutMse).toBeLessThan(resA.fullyConnectedMse);
+    expect(resA.edgeF1).toBeGreaterThan(0.75);
+    expect(resA.klLoss).toBeGreaterThanOrEqual(0);
+    expect(resA.trueTraj.length).toBe(4);
+    expect(resA.predTraj.length).toBe(4);
+
+    for (let i = 0; i < 4; i++) {
+      expect(resA.trueTraj[i].length).toBe(31);
+      expect(resA.predTraj[i].length).toBe(31);
+      for (const pt of [...resA.trueTraj[i], ...resA.predTraj[i]]) {
+        expect(Number.isFinite(pt[0])).toBe(true);
+        expect(Number.isFinite(pt[1])).toBe(true);
+      }
+    }
+
+    const lowSparse = computeNriDiscreteGraphSampling({
+      temperature: 0.5,
+      klSparsityWeight: 0.05,
+      noiseLevel: 0.05,
+      seed: 42
+    });
+    const highSparse = computeNriDiscreteGraphSampling({
+      temperature: 0.5,
+      klSparsityWeight: 1.5,
+      noiseLevel: 0.05,
+      seed: 42
+    });
+    expect(highSparse.sparsityPct).toBeLessThan(lowSparse.sparsityPct);
   });
 });

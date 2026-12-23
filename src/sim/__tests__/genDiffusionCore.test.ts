@@ -10,7 +10,9 @@ import {
   computeEbmContrastiveDivergence,
   computeAffineCouplingFlow,
   computeBetaVaeIwae,
-  computeScoreSdeVsOdeVsRf
+  computeScoreSdeVsOdeVsRf,
+  computeFlowPriorVaeGain,
+  computeDitPatchScaling
 } from "../genDiffusionCore";
 
 describe("Wave 3 Pillar F2 Labs D.1..D.3 Simulation Kernels", () => {
@@ -76,5 +78,37 @@ describe("Wave 3 Pillar F2 Labs D.1..D.3 Simulation Kernels", () => {
 
     const sdeRes = computeScoreSdeVsOdeVsRf({ sampler: "sde", nfeSteps: 6, cfgScale: 3.0 });
     expect(sdeRes.snrCurve.length).toBeGreaterThan(0);
+  });
+
+  it("D.2: computeFlowPriorVaeGain achieves flowPriorKl < gaussPriorKl and elboGain > 0", () => {
+    const res = computeFlowPriorVaeGain({ modeSeparation: 1.8, flowSteps: 2, numSamples: 80, seed: 314 });
+    expect(res.flowPriorKl).toBeLessThan(res.gaussPriorKl);
+    expect(res.elboGain).toBeGreaterThan(0);
+    expect(Math.abs(res.elboGain - (res.gaussPriorKl - res.flowPriorKl))).toBeLessThan(1e-12);
+    expect(res.baseSamples.length).toBe(80);
+    expect(res.warpedSamples.length).toBe(80);
+    expect(res.targetPoints.length).toBe(80);
+    for (const pt of [...res.baseSamples, ...res.warpedSamples, ...res.targetPoints]) {
+      expect(Number.isFinite(pt[0])).toBe(true);
+      expect(Number.isFinite(pt[1])).toBe(true);
+    }
+  });
+
+  it("D.3: computeDitPatchScaling quadruples tokens on halving patchSize and grows attention FLOPs strongly", () => {
+    const resP8 = computeDitPatchScaling({ imageRes: 32, patchSize: 8, modelDim: 768, numLayers: 12, nfe: 50 });
+    const resP4 = computeDitPatchScaling({ imageRes: 32, patchSize: 4, modelDim: 768, numLayers: 12, nfe: 50 });
+    const resP2 = computeDitPatchScaling({ imageRes: 32, patchSize: 2, modelDim: 768, numLayers: 12, nfe: 50 });
+
+    expect(resP8.tokens).toBe(16);
+    expect(resP4.tokens).toBe(4 * resP8.tokens);
+    expect(resP2.tokens).toBe(4 * resP4.tokens);
+    expect(resP4.attnFlopsPerStep).toBe(16 * resP8.attnFlopsPerStep);
+    expect(resP2.attnFlopsPerStep).toBe(16 * resP4.attnFlopsPerStep);
+    expect(resP2.qualityScore).toBeGreaterThan(resP4.qualityScore);
+    expect(resP4.qualityScore).toBeGreaterThan(resP8.qualityScore);
+    expect(resP4.paretoSweep.map((p) => p.patchSize)).toEqual([2, 4, 8, 16]);
+    for (let i = 1; i < resP4.qualityCurveByNfe.length; i++) {
+      expect(resP4.qualityCurveByNfe[i].qualityScore).toBeGreaterThan(resP4.qualityCurveByNfe[i - 1].qualityScore);
+    }
   });
 });

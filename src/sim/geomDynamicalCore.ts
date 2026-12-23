@@ -824,3 +824,139 @@ export function computeHyperbolicPoincare(params?: {
     eucDistortion
   };
 }
+
+export interface LorentzHyperboloidViewParams {
+  p1x: number;
+  p1y: number;
+  p2x: number;
+  p2y: number;
+}
+
+export interface LorentzHyperboloidViewResult {
+  lorentzP1: [number, number, number];
+  lorentzP2: [number, number, number];
+  minkowskiInvariantErr: number;
+  lorentzDist: number;
+  poincareDist: number;
+  distParityErr: number;
+  geodesic3d: [number, number, number][];
+  sheetRings: [number, number, number][][];
+}
+
+/**
+ * Inverse stereographic projection from the Poincare disk (||u|| < 1) onto
+ * the upper sheet of the Lorentz hyperboloid H^2 (x0^2 - x1^2 - x2^2 = 1),
+ * with exact geodesic interpolation and wireframe sheet rings.
+ */
+export function computeLorentzHyperboloidView(
+  params: LorentzHyperboloidViewParams
+): LorentzHyperboloidViewResult {
+  function clampUnitDisk(ux: number, uy: number): [number, number] {
+    const r = Math.hypot(ux, uy);
+    const maxR = 0.995;
+    if (r >= maxR) {
+      return [(ux / r) * maxR, (uy / r) * maxR];
+    }
+    return [ux, uy];
+  }
+
+  function diskToHyperboloid(ux: number, uy: number): [number, number, number] {
+    const normSq = ux * ux + uy * uy;
+    const denom = 1.0 - normSq;
+    return [
+      (1.0 + normSq) / denom,
+      (2.0 * ux) / denom,
+      (2.0 * uy) / denom
+    ];
+  }
+
+  const [u1x, u1y] = clampUnitDisk(params.p1x, params.p1y);
+  const [u2x, u2y] = clampUnitDisk(params.p2x, params.p2y);
+
+  const lorentzP1 = diskToHyperboloid(u1x, u1y);
+  const lorentzP2 = diskToHyperboloid(u2x, u2y);
+
+  const err1 = Math.abs(
+    lorentzP1[0] * lorentzP1[0] -
+      lorentzP1[1] * lorentzP1[1] -
+      lorentzP1[2] * lorentzP1[2] -
+      1.0
+  );
+  const err2 = Math.abs(
+    lorentzP2[0] * lorentzP2[0] -
+      lorentzP2[1] * lorentzP2[1] -
+      lorentzP2[2] * lorentzP2[2] -
+      1.0
+  );
+  const minkowskiInvariantErr = Math.max(err1, err2);
+
+  // Minkowski bilinear form <-,->_L with signature (-, +, +):
+  // -<p1, p2>_L = x0*y0 - x1*y1 - x2*y2 >= 1.
+  // Use difference-based asinh near identity to avoid catastrophic cancellation in acosh(1 + eps).
+  const negInner =
+    lorentzP1[0] * lorentzP2[0] -
+    lorentzP1[1] * lorentzP2[1] -
+    lorentzP1[2] * lorentzP2[2];
+
+  const dx0 = lorentzP1[0] - lorentzP2[0];
+  const dx1 = lorentzP1[1] - lorentzP2[1];
+  const dx2 = lorentzP1[2] - lorentzP2[2];
+  const spacelikeDiffSq = Math.max(0.0, -dx0 * dx0 + dx1 * dx1 + dx2 * dx2);
+
+  const lorentzDist =
+    negInner < 1.5
+      ? 2.0 * Math.asinh(0.5 * Math.sqrt(spacelikeDiffSq))
+      : Math.acosh(negInner);
+
+  const duSq = (u1x - u2x) ** 2 + (u1y - u2y) ** 2;
+  const denomProd = (1.0 - (u1x * u1x + u1y * u1y)) * (1.0 - (u2x * u2x + u2y * u2y));
+  const poincareDist = 2.0 * Math.asinh(Math.sqrt(Math.max(0.0, duSq / denomProd)));
+
+  const distParityErr = Math.abs(lorentzDist - poincareDist);
+
+  // 33-point geodesic on the hyperboloid sheet H^2
+  const geodesic3d: [number, number, number][] = [];
+  const numPts = 33;
+  if (lorentzDist < 1e-10) {
+    for (let k = 0; k < numPts; k++) {
+      geodesic3d.push([...lorentzP1]);
+    }
+  } else {
+    const sinhD = Math.sinh(lorentzDist);
+    for (let k = 0; k < numPts; k++) {
+      const t = k / (numPts - 1);
+      const w1 = Math.sinh((1.0 - t) * lorentzDist) / sinhD;
+      const w2 = Math.sinh(t * lorentzDist) / sinhD;
+      geodesic3d.push([
+        w1 * lorentzP1[0] + w2 * lorentzP2[0],
+        w1 * lorentzP1[1] + w2 * lorentzP2[1],
+        w1 * lorentzP1[2] + w2 * lorentzP2[2]
+      ]);
+    }
+  }
+
+  // Wireframe hyperboloid rings at constant hyperbolic radii eta
+  const etaLevels = [0.45, 0.9, 1.35, 1.8, 2.2];
+  const ringSegments = 32;
+  const sheetRings: [number, number, number][][] = etaLevels.map((eta) => {
+    const cEta = Math.cosh(eta);
+    const sEta = Math.sinh(eta);
+    const ring: [number, number, number][] = [];
+    for (let k = 0; k <= ringSegments; k++) {
+      const theta = (2.0 * Math.PI * k) / ringSegments;
+      ring.push([cEta, sEta * Math.cos(theta), sEta * Math.sin(theta)]);
+    }
+    return ring;
+  });
+
+  return {
+    lorentzP1,
+    lorentzP2,
+    minkowskiInvariantErr,
+    lorentzDist,
+    poincareDist,
+    distParityErr,
+    geodesic3d,
+    sheetRings
+  };
+}

@@ -1,5 +1,5 @@
 /**
- * Machine Learning & Probabilistic Reasoning Theory Simulation Kernels (Labs M.1..M.4)
+ * Machine Learning & Probabilistic Reasoning Theory Simulation Kernels (Labs M.1..M.4, M.10)
  *
  * All solvers are deterministic (seeded Mulberry32 PRNG where needed) and
  * use exact linear algebra (Cholesky, Gauss-Jordan matrix inverse, log-determinant,
@@ -129,6 +129,23 @@ export function solveCholesky(L: Matrix, b: number[]): number[] {
     x[i] = (y[i] - sum) / (L[i][i] === 0 ? 1e-12 : L[i][i]);
   }
   return x;
+}
+
+export function solveLowerTriangular(L: Matrix, b: number[]): number[] {
+  const n = L.length;
+  const v = Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let k = 0; k < i; k++) {
+      sum += L[i][k] * v[k];
+    }
+    const diag = L[i][i];
+    if (!(diag > 1e-12)) {
+      throw new Error(`solveLowerTriangular: invalid diagonal <= 1e-12 at row ${i} (${diag})`);
+    }
+    v[i] = (b[i] - sum) / diag;
+  }
+  return v;
 }
 
 export function matrixInverseCholesky(A: Matrix): { inv: Matrix; logDet: number; success: boolean } {
@@ -1656,26 +1673,29 @@ export function computeGpRegression(params: KernelsSvmGpParams = {}): GpRegressi
 
   const kStarMat: Matrix = grid.map((xg) => xTrain.map((xt) => kernelFn(xg, xt)));
 
-  // Compute full posterior covariance matrix K_** - V^T V
+  // Compute full posterior covariance matrix K_** - V^T V where L V = K_{X*}
   const K_star_star: Matrix = grid.map((xi) => grid.map((xj) => kernelFn(xi, xj)));
-  const V_mat: Matrix = grid.map((xg) => solveCholesky(L, xTrain.map((xt) => kernelFn(xg, xt))));
-  const V_T_V = matrixMul(matrixTranspose(V_mat), V_mat); // or gridCount x gridCount correctly
+  const V_mat: Matrix = grid.map((xg) =>
+    solveLowerTriangular(
+      L,
+      xTrain.map((xt) => kernelFn(xg, xt))
+    )
+  );
 
   const CovPost: Matrix = Array.from({ length: gridCount }, () => Array(gridCount).fill(0));
   for (let i = 0; i < gridCount; i++) {
-    for (let j = 0; j < gridCount; j++) {
+    for (let j = i; j < gridCount; j++) {
       let vdot = 0;
       for (let k = 0; k < N; k++) {
         vdot += V_mat[i][k] * V_mat[j][k];
       }
-      CovPost[i][j] = K_star_star[i][j] - vdot;
-      if (i === j) {
-        CovPost[i][j] += 1e-5 * signalVar; // jitter for numerical stability
-      }
+      const val = K_star_star[i][j] - vdot + (i === j ? 1e-5 * signalVar : 0);
+      CovPost[i][j] = val;
+      CovPost[j][i] = val;
     }
   }
 
-  const { L: L_post, success: postOk } = choleskyDecomposition(CovPost);
+  const { L: L_post } = choleskyDecomposition(CovPost);
 
   for (let i = 0; i < gridCount; i++) {
     const kS = kStarMat[i];
@@ -1692,8 +1712,6 @@ export function computeGpRegression(params: KernelsSvmGpParams = {}): GpRegressi
   const rngSample = createSeededRng(777);
   for (let s = 0; s < 3; s++) {
     const z = Array.from({ length: gridCount }, () => seededNormal(rngSample));
-    const Lz = postOk ? solveCholesky(matrixIdentity(gridCount), Array(gridCount).fill(0)) : z; // simplified if needed, or matrix vector mul L_post * z
-    // Matrix vector multiplication L_post * z
     const sampleVec = Array(gridCount).fill(0);
     for (let i = 0; i < gridCount; i++) {
       let sumLz = 0;
@@ -1713,5 +1731,354 @@ export function computeGpRegression(params: KernelsSvmGpParams = {}): GpRegressi
     samples,
     xTrain,
     yTrain
+  };
+}
+
+// ============================================================================
+// 5. Kernel M.10 (`SparseGpAndClassificationSim`)
+// ============================================================================
+
+export interface SparseGpAndClassificationParams {
+  numInducingM?: number;
+  inducingSpread?: number;
+  lengthScale?: number;
+  gpNoise?: number;
+  gpcScale?: number;
+}
+
+export interface SparseGpResult {
+  numInducingM: number;
+  inducingSpread: number;
+  lengthScale: number;
+  gpNoise: number;
+  grid: number[];
+  xTrain: number[];
+  yTrain: number[];
+  xInducing: number[];
+  exactMean: number[];
+  exactStd: number[];
+  sparseMean: number[];
+  sparseStd: number[];
+  rmseVsExact: number;
+  costExact: number;
+  costSparse: number;
+}
+
+export interface LaplaceGpcResult {
+  gpcScale: number;
+  lengthScale: number;
+  grid: number[];
+  xTrain: number[];
+  yTrain: number[];
+  fHat: number[];
+  hessianDiagW: number[];
+  posteriorCov: Matrix;
+  logMarginalLikelihood: number;
+  predMean: number[];
+  predVar: number[];
+  predProb: number[];
+  trainPredProb: number[];
+}
+
+export interface SparseGpAndClassificationResult {
+  sparseGp: SparseGpResult;
+  gpc: LaplaceGpcResult;
+}
+
+function rbfKernelVal(x1: number, x2: number, ell: number, signalVar = 1.0): number {
+  const d = x1 - x2;
+  return signalVar * Math.exp(-(d * d) / (2 * ell * ell));
+}
+
+function dotVec(a: number[], b: number[]): number {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+}
+
+function matVecMul(A: Matrix, v: number[]): number[] {
+  return A.map((row) => dotVec(row, v));
+}
+
+function choleskyWithJitter(A: Matrix): { L: Matrix; jitterUsed: number } {
+  const n = A.length;
+  for (const jitter of [1e-6, 1e-5, 1e-4, 1e-3, 1e-2]) {
+    const reg: Matrix = A.map((row, i) =>
+      row.map((val, j) => (i === j ? val + jitter : val))
+    );
+    const { L, success } = choleskyDecomposition(reg);
+    if (success) {
+      return { L, jitterUsed: jitter };
+    }
+  }
+  const fallback = matrixIdentity(n);
+  return { L: fallback, jitterUsed: 1.0 };
+}
+
+export function computeSparseGpAndClassification(
+  params: SparseGpAndClassificationParams = {}
+): SparseGpAndClassificationResult {
+  const numInducingM = clamp(Math.round(params.numInducingM ?? 6), 2, 14);
+  const inducingSpread = clamp(params.inducingSpread ?? 2.8, 0.5, 3.0);
+  const lengthScale = clamp(params.lengthScale ?? 0.85, 0.15, 3.0);
+  const gpNoise = clamp(params.gpNoise ?? 0.15, 0.02, 1.0);
+  const gpcScale = clamp(params.gpcScale ?? 2.5, 0.3, 6.0);
+
+  const gridCount = 61;
+  const grid: number[] = Array.from({ length: gridCount }, (_, i) => -3 + (i * 6) / (gridCount - 1));
+
+  // --------------------------------------------------------------------------
+  // Part A: Nystrom / FITC Sparse Inducing-Point GP (16 noisy points)
+  // --------------------------------------------------------------------------
+  const N = 16;
+  const rngGp = createSeededRng(1010);
+  const xTrain: number[] = Array.from({ length: N }, (_, i) => -2.85 + (i * 5.7) / (N - 1));
+  const yTrain: number[] = xTrain.map((x) => Math.sin(1.8 * x) + seededNormal(rngGp) * 0.12);
+
+  const noiseVar = gpNoise * gpNoise;
+  const Kff: Matrix = Array.from({ length: N }, (_, i) =>
+    Array.from({ length: N }, (_, j) => rbfKernelVal(xTrain[i], xTrain[j], lengthScale) + (i === j ? noiseVar : 0))
+  );
+  const { L: Lff } = choleskyWithJitter(Kff);
+  const alphaExact = solveCholesky(Lff, yTrain);
+
+  const exactMean: number[] = [];
+  const exactStd: number[] = [];
+  for (let g = 0; g < gridCount; g++) {
+    const xg = grid[g];
+    const kStar = xTrain.map((xt) => rbfKernelVal(xg, xt, lengthScale));
+    exactMean.push(dotVec(kStar, alphaExact));
+    const v = solveLowerTriangular(Lff, kStar);
+    const varEx = Math.max(1e-8, rbfKernelVal(xg, xg, lengthScale) - dotVec(v, v));
+    exactStd.push(Math.sqrt(varEx));
+  }
+
+  const M = numInducingM;
+  const xInducing: number[] = Array.from(
+    { length: M },
+    (_, m) => -inducingSpread + (m * 2 * inducingSpread) / (M - 1)
+  );
+
+  const Kmm: Matrix = Array.from({ length: M }, (_, i) =>
+    Array.from({ length: M }, (_, j) => rbfKernelVal(xInducing[i], xInducing[j], lengthScale))
+  );
+  const { L: Lm } = choleskyWithJitter(Kmm);
+
+  const Knm: Matrix = Array.from({ length: N }, (_, i) =>
+    Array.from({ length: M }, (_, m) => rbfKernelVal(xTrain[i], xInducing[m], lengthScale))
+  );
+
+  // Nystrom Q_nn diagonal and FITC heteroscedastic diagonal residual Lambda
+  const lambdaDiag: number[] = Array(N).fill(0);
+  for (let i = 0; i < N; i++) {
+    const vm = solveLowerTriangular(Lm, Knm[i]);
+    const qii = dotVec(vm, vm);
+    const residual = Math.max(1e-6, rbfKernelVal(xTrain[i], xTrain[i], lengthScale) - qii);
+    lambdaDiag[i] = residual + noiseVar;
+  }
+
+  // B = K_mm + K_mn * Lambda^{-1} * K_nm (M x M)
+  const B: Matrix = Array.from({ length: M }, (_, a) =>
+    Array.from({ length: M }, (_, b) => {
+      let sum = Kmm[a][b];
+      for (let i = 0; i < N; i++) {
+        sum += (Knm[i][a] * Knm[i][b]) / lambdaDiag[i];
+      }
+      return sum;
+    })
+  );
+  const { L: LB } = choleskyWithJitter(B);
+
+  const rhsSparse: number[] = Array(M).fill(0);
+  for (let m = 0; m < M; m++) {
+    let s = 0;
+    for (let i = 0; i < N; i++) {
+      s += (Knm[i][m] * yTrain[i]) / lambdaDiag[i];
+    }
+    rhsSparse[m] = s;
+  }
+  const betaSparse = solveCholesky(LB, rhsSparse);
+
+  const sparseMean: number[] = [];
+  const sparseStd: number[] = [];
+  let sqDiffSum = 0;
+  for (let g = 0; g < gridCount; g++) {
+    const xg = grid[g];
+    const kStarM = xInducing.map((xm) => rbfKernelVal(xg, xm, lengthScale));
+    const muSp = dotVec(kStarM, betaSparse);
+    sparseMean.push(muSp);
+
+    const vm = solveLowerTriangular(Lm, kStarM);
+    const vb = solveLowerTriangular(LB, kStarM);
+    const priorCond = Math.max(0, rbfKernelVal(xg, xg, lengthScale) - dotVec(vm, vm));
+    const varSp = Math.max(1e-8, priorCond + dotVec(vb, vb));
+    sparseStd.push(Math.sqrt(varSp));
+
+    const diff = muSp - exactMean[g];
+    sqDiffSum += diff * diff;
+  }
+
+  const rmseVsExact = Math.sqrt(sqDiffSum / gridCount);
+  const costExact = N * N * N;
+  const costSparse = N * M * M;
+
+  // --------------------------------------------------------------------------
+  // Part B: Laplace Binary GP Classification (12 labeled 1D points, y in {-1, +1})
+  // --------------------------------------------------------------------------
+  const xGpc: number[] = [-2.6, -2.1, -1.6, -1.1, -0.6, -0.1, 0.4, 0.9, 1.4, 1.9, 2.3, 2.7];
+  const yGpc: number[] = [-1, -1, -1, -1, 1, 1, 1, 1, 1, -1, -1, -1];
+  const nGpc = xGpc.length;
+  const gpcSignalVar = gpcScale * gpcScale;
+
+  const Kgpc: Matrix = Array.from({ length: nGpc }, (_, i) =>
+    Array.from({ length: nGpc }, (_, j) =>
+      rbfKernelVal(xGpc[i], xGpc[j], lengthScale, gpcSignalVar) + (i === j ? 1e-5 : 0)
+    )
+  );
+  const { L: LK } = choleskyWithJitter(Kgpc);
+
+  const sigmoid = (z: number) => 1 / (1 + Math.exp(-clamp(z, -35, 35)));
+  const logSigmoid = (z: number) => (z >= 0 ? -Math.log1p(Math.exp(-z)) : z - Math.log1p(Math.exp(z)));
+
+  const evalObjective = (fVec: number[]): number => {
+    let logLik = 0;
+    for (let i = 0; i < nGpc; i++) {
+      logLik += logSigmoid(yGpc[i] * fVec[i]);
+    }
+    const kInvF = solveCholesky(LK, fVec);
+    return logLik - 0.5 * dotVec(fVec, kInvF);
+  };
+
+  let fHat = Array(nGpc).fill(0);
+  let psiCurr = evalObjective(fHat);
+
+  for (let iter = 0; iter < 30; iter++) {
+    const pVec = fHat.map((fv) => sigmoid(fv));
+    const wVec = pVec.map((pv) => Math.max(1e-8, pv * (1 - pv)));
+    const wSqrt = wVec.map((wv) => Math.sqrt(wv));
+    const gradLik = pVec.map((pv, i) => 0.5 * (yGpc[i] + 1) - pv);
+
+    const Bmat: Matrix = Array.from({ length: nGpc }, (_, i) =>
+      Array.from({ length: nGpc }, (_, j) => (i === j ? 1 : 0) + wSqrt[i] * Kgpc[i][j] * wSqrt[j])
+    );
+    const { L: LB_gpc } = choleskyWithJitter(Bmat);
+
+    const bVec = fHat.map((fv, i) => wVec[i] * fv + gradLik[i]);
+    const Kb = matVecMul(Kgpc, bVec);
+    const wSqrtKb = Kb.map((val, i) => wSqrt[i] * val);
+    const BinvWkb = solveCholesky(LB_gpc, wSqrtKb);
+    const aVec = bVec.map((bv, i) => bv - wSqrt[i] * BinvWkb[i]);
+    const fTarget = matVecMul(Kgpc, aVec);
+
+    let stepSize = 1.0;
+    let accepted = false;
+    let nextF = fHat;
+    for (let ls = 0; ls < 6; ls++) {
+      const cand = fHat.map((fv, i) => fv + stepSize * (fTarget[i] - fv));
+      const psiCand = evalObjective(cand);
+      if (psiCand >= psiCurr - 1e-12) {
+        nextF = cand;
+        psiCurr = psiCand;
+        accepted = true;
+        break;
+      }
+      stepSize *= 0.5;
+    }
+    if (!accepted) break;
+
+    let maxDiff = 0;
+    for (let i = 0; i < nGpc; i++) {
+      const d = Math.abs(nextF[i] - fHat[i]);
+      if (d > maxDiff) maxDiff = d;
+    }
+    fHat = nextF;
+    if (maxDiff < 1e-9) break;
+  }
+
+  const pMode = fHat.map((fv) => sigmoid(fv));
+  const hessianDiagW = pMode.map((pv) => pv * (1 - pv));
+  const wSqrtMode = hessianDiagW.map((wv) => Math.sqrt(Math.max(1e-8, wv)));
+  const gradMode = pMode.map((pv, i) => 0.5 * (yGpc[i] + 1) - pv);
+
+  const BFinal: Matrix = Array.from({ length: nGpc }, (_, i) =>
+    Array.from({ length: nGpc }, (_, j) => (i === j ? 1 : 0) + wSqrtMode[i] * Kgpc[i][j] * wSqrtMode[j])
+  );
+  const { L: LB_final } = choleskyWithJitter(BFinal);
+
+  let logDetB = 0;
+  for (let i = 0; i < nGpc; i++) logDetB += 2 * Math.log(Math.max(1e-15, LB_final[i][i]));
+  const aMode = solveCholesky(LK, fHat);
+  let logLikMode = 0;
+  for (let i = 0; i < nGpc; i++) logLikMode += logSigmoid(yGpc[i] * fHat[i]);
+  const logMarginalLikelihood = -0.5 * dotVec(fHat, aMode) + logLikMode - 0.5 * logDetB;
+
+  // Laplace posterior covariance: (K^{-1} + W)^{-1} = K - K W^{1/2} B^{-1} W^{1/2} K
+  const posteriorCov: Matrix = Array.from({ length: nGpc }, () => Array(nGpc).fill(0));
+  const Vpost: Matrix = Array.from({ length: nGpc }, (_, col) => {
+    const rhsCol = Array.from({ length: nGpc }, (_, row) => wSqrtMode[row] * Kgpc[row][col]);
+    return solveLowerTriangular(LB_final, rhsCol);
+  });
+  for (let i = 0; i < nGpc; i++) {
+    for (let j = i; j < nGpc; j++) {
+      const val = Kgpc[i][j] - dotVec(Vpost[i], Vpost[j]);
+      posteriorCov[i][j] = val;
+      posteriorCov[j][i] = val;
+    }
+  }
+
+  const predictAt = (xq: number): { mu: number; varS: number; prob: number } => {
+    const kStar = xGpc.map((xt) => rbfKernelVal(xq, xt, lengthScale, gpcSignalVar));
+    const mu = dotVec(kStar, gradMode);
+    const wK = kStar.map((kv, i) => wSqrtMode[i] * kv);
+    const v = solveLowerTriangular(LB_final, wK);
+    const varS = Math.max(1e-8, rbfKernelVal(xq, xq, lengthScale, gpcSignalVar) - dotVec(v, v));
+    const prob = sigmoid(mu / Math.sqrt(1 + (Math.PI / 8) * varS));
+    return { mu, varS, prob };
+  };
+
+  const predMean: number[] = [];
+  const predVar: number[] = [];
+  const predProb: number[] = [];
+  for (let g = 0; g < gridCount; g++) {
+    const p = predictAt(grid[g]);
+    predMean.push(p.mu);
+    predVar.push(p.varS);
+    predProb.push(p.prob);
+  }
+  const trainPredProb = xGpc.map((xt) => predictAt(xt).prob);
+
+  return {
+    sparseGp: {
+      numInducingM,
+      inducingSpread,
+      lengthScale,
+      gpNoise,
+      grid,
+      xTrain,
+      yTrain,
+      xInducing,
+      exactMean,
+      exactStd,
+      sparseMean,
+      sparseStd,
+      rmseVsExact,
+      costExact,
+      costSparse
+    },
+    gpc: {
+      gpcScale,
+      lengthScale,
+      grid,
+      xTrain: xGpc,
+      yTrain: yGpc,
+      fHat,
+      hessianDiagW,
+      posteriorCov,
+      logMarginalLikelihood,
+      predMean,
+      predVar,
+      predProb,
+      trainPredProb
+    }
   };
 }

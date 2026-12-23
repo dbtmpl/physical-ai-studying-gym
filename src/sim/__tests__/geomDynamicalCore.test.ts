@@ -3,6 +3,7 @@ import {
   computeGroupSteerableConv,
   computeGnnOversmoothingAndWl,
   computeHyperbolicPoincare,
+  computeLorentzHyperboloidView,
   rot90
 } from "../geomDynamicalCore";
 
@@ -87,5 +88,45 @@ describe("Geometric & Dynamical Core Simulation Kernels (Wave 5A, Labs G.1..G.3)
       p2: [-0.2, -0.2]
     });
     expect(resLimit.minkowskiCheck).toBeLessThan(1e-10);
+  });
+
+  it("G.3 computeLorentzHyperboloidView verifies Minkowski invariant, geodesic sheet, and Poincare parity", () => {
+    const pairs = [
+      { p1x: 0.45, p1y: 0.35, p2x: -0.5, p2y: 0.4 },
+      { p1x: 0.0, p1y: 0.0, p2x: 0.72, p2y: -0.45 },
+      { p1x: 0.3, p1y: -0.2, p2x: 0.3, p2y: -0.2 },
+      { p1x: 0.3, p1y: -0.2, p2x: 0.3001, p2y: -0.1999 }
+    ];
+
+    for (const pair of pairs) {
+      const res = computeLorentzHyperboloidView(pair);
+
+      // Minkowski invariant x0^2 - x1^2 - x2^2 === 1 (< 1e-9)
+      expect(res.minkowskiInvariantErr).toBeLessThan(1e-9);
+      const inv1 = res.lorentzP1[0] ** 2 - res.lorentzP1[1] ** 2 - res.lorentzP1[2] ** 2;
+      const inv2 = res.lorentzP2[0] ** 2 - res.lorentzP2[1] ** 2 - res.lorentzP2[2] ** 2;
+      expect(Math.abs(inv1 - 1.0)).toBeLessThan(1e-9);
+      expect(Math.abs(inv2 - 1.0)).toBeLessThan(1e-9);
+
+      // Exact isometric distance parity with Poincare disk (< 1e-9)
+      expect(res.distParityErr).toBeLessThan(1e-9);
+
+      // 33 sampled geodesic points all lie on upper sheet of H^2
+      expect(res.geodesic3d.length).toBe(33);
+      for (const pt of res.geodesic3d) {
+        expect(pt[0]).toBeGreaterThanOrEqual(1.0 - 1e-9);
+        const inv = pt[0] ** 2 - pt[1] ** 2 - pt[2] ** 2;
+        expect(Math.abs(inv - 1.0)).toBeLessThan(1e-9);
+      }
+
+      // Sheet rings all lie on H^2
+      expect(res.sheetRings.length).toBeGreaterThanOrEqual(3);
+      for (const ring of res.sheetRings) {
+        for (const pt of ring) {
+          const inv = pt[0] ** 2 - pt[1] ** 2 - pt[2] ** 2;
+          expect(Math.abs(inv - 1.0)).toBeLessThan(1e-9);
+        }
+      }
+    }
   });
 });

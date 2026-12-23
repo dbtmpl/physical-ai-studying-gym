@@ -789,3 +789,476 @@ export function computeChinchillaScalingAndMup(params?: ScalingParams): ScalingR
     emergenceCurve
   };
 }
+
+// ============================================================================
+// 5. Tabular Softmax Actor-Critic (Policy Gradient with vs without Baseline)
+// ============================================================================
+
+export interface TabularActorCriticParams {
+  actorLr?: number;
+  criticLr?: number;
+  useBaseline?: boolean;
+  episodes?: number;
+}
+
+export interface ActorCriticEpisodePoint {
+  ep: number;
+  avgReturn: number;
+  tdErrorAbs: number;
+  policyEntropy: number;
+  gradVarianceProxy: number;
+}
+
+export interface TabularActorCriticResult {
+  episodeTrace: ActorCriticEpisodePoint[];
+  finalReturn: number;
+  finalEntropy: number;
+  finalTdError: number;
+}
+
+export function computeTabularActorCritic(params?: TabularActorCriticParams): TabularActorCriticResult {
+  const actorLr = clamp(params?.actorLr ?? 0.08, 0.005, 0.5);
+  const criticLr = clamp(params?.criticLr ?? 0.15, 0.005, 0.5);
+  const useBaseline = params?.useBaseline ?? true;
+  const episodes = clamp(Math.round(params?.episodes ?? 120), 10, 500);
+
+  const numStates = 4;
+  const numActions = 3;
+  const gamma = 0.95;
+  const rewardSigma = 0.65;
+  const optAction = [1, 2, 0, 1];
+
+  const theta: number[][] = Array.from({ length: numStates }, () => Array(numActions).fill(0));
+  const V: number[] = Array(numStates).fill(0);
+  const rng = createSeededRng(404);
+
+  function softmaxProbs(logits: number[]): number[] {
+    const maxL = Math.max(...logits);
+    const exps = logits.map((l) => Math.exp(l - maxL));
+    const sumExp = exps.reduce((a, b) => a + b, 0);
+    return exps.map((e) => e / Math.max(1e-12, sumExp));
+  }
+
+  function sampleAction(probs: number[]): number {
+    const u = rng();
+    let acc = 0;
+    for (let a = 0; a < probs.length; a++) {
+      acc += probs[a];
+      if (u <= acc) return a;
+    }
+    return probs.length - 1;
+  }
+
+  function meanReward(s: number, a: number): number {
+    if (a === optAction[s]) return 1.0 + 0.25 * s;
+    if (a === (optAction[s] + 1) % numActions) return 0.1;
+    return -0.3;
+  }
+
+  const recentReturns: number[] = [];
+  const recentGrads: number[][] = [];
+  const episodeTrace: ActorCriticEpisodePoint[] = [];
+
+  for (let ep = 1; ep <= episodes; ep++) {
+    const trajActions: number[] = [];
+    const trajRewards: number[] = [];
+    const trajProbs: number[][] = [];
+
+    for (let s = 0; s < numStates; s++) {
+      const probs = softmaxProbs(theta[s]);
+      const a = sampleAction(probs);
+      const r = meanReward(s, a) + rewardSigma * seededNormal(rng);
+      trajActions.push(a);
+      trajRewards.push(r);
+      trajProbs.push(probs);
+    }
+
+    const returnsToGo = Array(numStates).fill(0);
+    let runningG = 0;
+    for (let s = numStates - 1; s >= 0; s--) {
+      runningG = trajRewards[s] + gamma * runningG;
+      returnsToGo[s] = runningG;
+    }
+
+    let epTdAbs = 0;
+    const step0Grad = Array(numActions).fill(0);
+
+    for (let s = 0; s < numStates; s++) {
+      const a = trajActions[s];
+      const r = trajRewards[s];
+      const probs = trajProbs[s];
+      const vNext = s + 1 < numStates ? V[s + 1] : 0;
+      const tdErr = r + gamma * vNext - V[s];
+
+      epTdAbs += useBaseline ? Math.abs(tdErr) : Math.abs(returnsToGo[s]);
+
+      const advantage = useBaseline ? tdErr : returnsToGo[s];
+
+      if (useBaseline) {
+        V[s] += criticLr * tdErr;
+      }
+
+      for (let b = 0; b < numActions; b++) {
+        const indicator = b === a ? 1 : 0;
+        const gradB = advantage * (indicator - probs[b]);
+        theta[s][b] += actorLr * gradB;
+        if (s === 0) {
+          step0Grad[b] = gradB;
+        }
+      }
+    }
+
+    recentReturns.push(returnsToGo[0]);
+    if (recentReturns.length > 10) recentReturns.shift();
+    const avgReturn = recentReturns.reduce((a, b) => a + b, 0) / recentReturns.length;
+
+    recentGrads.push(step0Grad);
+    if (recentGrads.length > 10) recentGrads.shift();
+
+    let gradVarianceProxy = 0;
+    if (recentGrads.length > 1) {
+      const meanG = Array(numActions).fill(0);
+      for (const g of recentGrads) {
+        for (let b = 0; b < numActions; b++) meanG[b] += g[b] / recentGrads.length;
+      }
+      for (const g of recentGrads) {
+        for (let b = 0; b < numActions; b++) {
+          const diff = g[b] - meanG[b];
+          gradVarianceProxy += diff * diff;
+        }
+      }
+      gradVarianceProxy /= recentGrads.length;
+    } else {
+      gradVarianceProxy = step0Grad.reduce((acc, val) => acc + val * val, 0);
+    }
+
+    let entSum = 0;
+    for (let s = 0; s < numStates; s++) {
+      const probs = softmaxProbs(theta[s]);
+      for (const p of probs) {
+        if (p > 1e-12) entSum -= p * Math.log(p);
+      }
+    }
+    const policyEntropy = entSum / numStates;
+    const tdErrorAbs = epTdAbs / numStates;
+
+    episodeTrace.push({
+      ep,
+      avgReturn,
+      tdErrorAbs,
+      policyEntropy,
+      gradVarianceProxy
+    });
+  }
+
+  const last = episodeTrace[episodeTrace.length - 1];
+  return {
+    episodeTrace,
+    finalReturn: last.avgReturn,
+    finalEntropy: last.policyEntropy,
+    finalTdError: last.tdErrorAbs
+  };
+}
+
+// ============================================================================
+// 6. Pre-LN/RMSNorm vs Post-LN Residual Jacobian & SwiGLU Diagnostics
+// ============================================================================
+
+export interface NormAndSwiGluParams {
+  depthL?: number;
+  normMode?: "pre_rms" | "post_ln";
+  useSwiGlu?: boolean;
+}
+
+export interface LayerGradientPoint {
+  layer: number;
+  preRmsGradNorm: number;
+  postLnGradNorm: number;
+  activeGradNorm: number;
+  preRmsActRms: number;
+  postLnActRms: number;
+}
+
+export interface NormAndSwiGluResult {
+  layerTrace: LayerGradientPoint[];
+  preRmsDistortionRatio: number;
+  postLnDistortionRatio: number;
+  activeDistortionRatio: number;
+  dModel: number;
+  reluHiddenDim: number;
+  swigluHiddenDim: number;
+  reluParamCount: number;
+  swigluParamCount: number;
+  reluDeadFrac: number;
+  swigluDeadFrac: number;
+  activeDeadFrac: number;
+  reluOutputNorm: number;
+  swigluOutputNorm: number;
+}
+
+export function computeNormAndSwiGluDiagnostics(params?: NormAndSwiGluParams): NormAndSwiGluResult {
+  const depthL = clamp(Math.round(params?.depthL ?? 24), 4, 64);
+  const normMode = params?.normMode ?? "pre_rms";
+  const useSwiGlu = params?.useSwiGlu ?? true;
+
+  const dJac = 8;
+  const dHiddenJac = 16;
+  const beta = 0.95;
+  const eps = 1e-6;
+  const rng = createSeededRng(707);
+
+  const layerWeights = Array.from({ length: depthL }, () => {
+    const W1 = Array.from({ length: dHiddenJac }, () =>
+      Array.from({ length: dJac }, () => seededNormal(rng) / Math.sqrt(dJac))
+    );
+    const W2 = Array.from({ length: dJac }, () =>
+      Array.from({ length: dHiddenJac }, () => seededNormal(rng) / Math.sqrt(dHiddenJac))
+    );
+    return { W1, W2 };
+  });
+
+  function matVec(M: number[][], v: number[]): number[] {
+    return M.map((row) => row.reduce((acc, val, j) => acc + val * v[j], 0));
+  }
+
+  function matMulLocal(A: number[][], B: number[][]): number[][] {
+    const rows = A.length;
+    const mid = B.length;
+    const cols = B[0].length;
+    const C = Array.from({ length: rows }, () => Array(cols).fill(0));
+    for (let i = 0; i < rows; i++) {
+      for (let k = 0; k < mid; k++) {
+        const aik = A[i][k];
+        for (let j = 0; j < cols; j++) C[i][j] += aik * B[k][j];
+      }
+    }
+    return C;
+  }
+
+  function rmsNormAndJac(x: number[]): { y: number[]; jac: number[][]; rms: number } {
+    const meanSq = x.reduce((acc, val) => acc + val * val, 0) / dJac;
+    const rms = Math.sqrt(meanSq + eps);
+    const y = x.map((val) => val / rms);
+    const jac = Array.from({ length: dJac }, (_, i) =>
+      Array.from({ length: dJac }, (__, j) => {
+        const delta = i === j ? 1 : 0;
+        return (delta - (y[i] * y[j]) / dJac) / rms;
+      })
+    );
+    return { y, jac, rms };
+  }
+
+  function layerNormAndJac(x: number[]): { y: number[]; jac: number[][]; rms: number } {
+    const mean = x.reduce((a, b) => a + b, 0) / dJac;
+    const xc = x.map((val) => val - mean);
+    const varVal = xc.reduce((acc, val) => acc + val * val, 0) / dJac;
+    const std = Math.sqrt(varVal + eps);
+    const y = xc.map((val) => val / std);
+    const jac = Array.from({ length: dJac }, (_, i) =>
+      Array.from({ length: dJac }, (__, j) => {
+        const delta = i === j ? 1 : 0;
+        return (delta - 1 / dJac - (y[i] * y[j]) / dJac) / std;
+      })
+    );
+    const rms = Math.sqrt(y.reduce((acc, val) => acc + val * val, 0) / dJac);
+    return { y, jac, rms };
+  }
+
+  function residualBranchAndJac(u: number[], W1: number[][], W2: number[][]): { fx: number[]; jacF: number[][] } {
+    const z1 = matVec(W1, u);
+    const h = z1.map((v) => Math.tanh(v));
+    const dh = h.map((v) => 1 - v * v);
+    const w2h = matVec(W2, h);
+    const fx = w2h.map((v) => beta * v);
+
+    // jacF[i][j] = beta * sum_k W2[i][k] * dh[k] * W1[k][j]
+    const jacF = Array.from({ length: dJac }, () => Array(dJac).fill(0));
+    for (let i = 0; i < dJac; i++) {
+      for (let k = 0; k < dHiddenJac; k++) {
+        const coeff = beta * W2[i][k] * dh[k];
+        for (let j = 0; j < dJac; j++) {
+          jacF[i][j] += coeff * W1[k][j];
+        }
+      }
+    }
+    return { fx, jacF };
+  }
+
+  const x0: number[] = Array.from({ length: dJac }, (_, i) => (i % 2 === 0 ? 1 : -1));
+  let xPre: number[] = [...x0];
+  let xPost: number[] = [...x0];
+
+  const preLayerJacs: number[][][] = [];
+  const postLayerJacs: number[][][] = [];
+  const preActRms: number[] = [];
+  const postActRms: number[] = [];
+
+  for (let l = 0; l < depthL; l++) {
+    const { W1, W2 } = layerWeights[l];
+
+    // Pre-RMSNorm: x_l = x_{l-1} + F_l(RMSNorm(x_{l-1}))
+    const rmsRes = rmsNormAndJac(xPre);
+    const fPre = residualBranchAndJac(rmsRes.y, W1, W2);
+    const jfJrms = matMulLocal(fPre.jacF, rmsRes.jac);
+    const jPre = jfJrms.map((row, i) => row.map((val, j) => (i === j ? 1 + val : val)));
+    xPre = xPre.map((v, i) => v + fPre.fx[i]);
+    preLayerJacs.push(jPre);
+    preActRms.push(Math.sqrt(xPre.reduce((acc, v) => acc + v * v, 0) / dJac));
+
+    // Post-LN: x_l = LN(x_{l-1} + F_l(x_{l-1}))
+    const fPost = residualBranchAndJac(xPost, W1, W2);
+    const zPost = xPost.map((v, i) => v + fPost.fx[i]);
+    const lnRes = layerNormAndJac(zPost);
+    const iPlusJf = fPost.jacF.map((row, i) => row.map((val, j) => (i === j ? 1 + val : val)));
+    const jPost = matMulLocal(lnRes.jac, iPlusJf);
+    xPost = lnRes.y;
+    postLayerJacs.push(jPost);
+    postActRms.push(lnRes.rms);
+  }
+
+  // Backward propagation of unit-norm top loss gradient
+  const gInit = Array.from({ length: dJac }, (_, i) => (i % 2 === 0 ? 1 : -1) / Math.sqrt(dJac));
+  let gPre = [...gInit];
+  let gPost = [...gInit];
+
+  const preGradNorms = Array(depthL).fill(0);
+  const postGradNorms = Array(depthL).fill(0);
+
+  function matTransposeVec(M: number[][], v: number[]): number[] {
+    const out = Array(M[0].length).fill(0);
+    for (let i = 0; i < M.length; i++) {
+      for (let j = 0; j < M[0].length; j++) {
+        out[j] += M[i][j] * v[i];
+      }
+    }
+    return out;
+  }
+
+  for (let l = depthL - 1; l >= 0; l--) {
+    gPre = matTransposeVec(preLayerJacs[l], gPre);
+    gPost = matTransposeVec(postLayerJacs[l], gPost);
+    preGradNorms[l] = Math.sqrt(gPre.reduce((acc, v) => acc + v * v, 0));
+    postGradNorms[l] = Math.sqrt(gPost.reduce((acc, v) => acc + v * v, 0));
+  }
+
+  const layerTrace: LayerGradientPoint[] = [];
+  for (let l = 0; l < depthL; l++) {
+    layerTrace.push({
+      layer: l + 1,
+      preRmsGradNorm: preGradNorms[l],
+      postLnGradNorm: postGradNorms[l],
+      activeGradNorm: normMode === "pre_rms" ? preGradNorms[l] : postGradNorms[l],
+      preRmsActRms: preActRms[l],
+      postLnActRms: postActRms[l]
+    });
+  }
+
+  const preMax = Math.max(...preGradNorms);
+  const preMin = Math.max(1e-12, Math.min(...preGradNorms));
+  const postMax = Math.max(...postGradNorms);
+  const postMin = Math.max(1e-12, Math.min(...postGradNorms));
+
+  const preRmsDistortionRatio = preMax / preMin;
+  const postLnDistortionRatio = postMax / postMin;
+  const activeDistortionRatio = normMode === "pre_rms" ? preRmsDistortionRatio : postLnDistortionRatio;
+
+  // Parameter-matched SwiGLU (8d/3 gated) vs ReLU MLP (4d) under negative bias shift
+  const dModel = 48;
+  const reluHiddenDim = 4 * dModel;
+  const swigluHiddenDim = Math.round((8 * dModel) / 3);
+  const reluParamCount = 2 * dModel * reluHiddenDim;
+  const swigluParamCount = 3 * dModel * swigluHiddenDim;
+
+  const batchSize = 64;
+  const negBias = -0.75;
+  const mlpRng = createSeededRng(709);
+
+  const X = Array.from({ length: batchSize }, () =>
+    Array.from({ length: dModel }, () => seededNormal(mlpRng))
+  );
+
+  const WReluIn = Array.from({ length: reluHiddenDim }, () =>
+    Array.from({ length: dModel }, () => seededNormal(mlpRng) / Math.sqrt(dModel))
+  );
+  const WReluOut = Array.from({ length: dModel }, () =>
+    Array.from({ length: reluHiddenDim }, () => seededNormal(mlpRng) / Math.sqrt(reluHiddenDim))
+  );
+
+  const WGate = Array.from({ length: swigluHiddenDim }, () =>
+    Array.from({ length: dModel }, () => seededNormal(mlpRng) / Math.sqrt(dModel))
+  );
+  const WUp = Array.from({ length: swigluHiddenDim }, () =>
+    Array.from({ length: dModel }, () => seededNormal(mlpRng) / Math.sqrt(dModel))
+  );
+  const WDown = Array.from({ length: dModel }, () =>
+    Array.from({ length: swigluHiddenDim }, () => seededNormal(mlpRng) / Math.sqrt(swigluHiddenDim))
+  );
+
+  let reluZeroActivations = 0;
+  let reluOutputNormSum = 0;
+  let swigluZeroActivations = 0;
+  let swigluOutputNormSum = 0;
+
+  for (let b = 0; b < batchSize; b++) {
+    const xb = X[b];
+
+    const hRelu = Array(reluHiddenDim).fill(0);
+    for (let j = 0; j < reluHiddenDim; j++) {
+      let pre = negBias;
+      for (let i = 0; i < dModel; i++) pre += WReluIn[j][i] * xb[i];
+      const act = pre > 0 ? pre : 0;
+      if (act === 0) reluZeroActivations++;
+      hRelu[j] = act;
+    }
+    let outReluSq = 0;
+    for (let i = 0; i < dModel; i++) {
+      let o = 0;
+      for (let j = 0; j < reluHiddenDim; j++) o += WReluOut[i][j] * hRelu[j];
+      outReluSq += o * o;
+    }
+    reluOutputNormSum += Math.sqrt(outReluSq);
+
+    const hSwiglu = Array(swigluHiddenDim).fill(0);
+    for (let j = 0; j < swigluHiddenDim; j++) {
+      let gPre = negBias;
+      let uPre = 0;
+      for (let i = 0; i < dModel; i++) {
+        gPre += WGate[j][i] * xb[i];
+        uPre += WUp[j][i] * xb[i];
+      }
+      const sig = 1 / (1 + Math.exp(-gPre));
+      const silu = gPre * sig;
+      const act = silu * uPre;
+      if (Math.abs(act) < 1e-12) swigluZeroActivations++;
+      hSwiglu[j] = act;
+    }
+    let outSwiSq = 0;
+    for (let i = 0; i < dModel; i++) {
+      let o = 0;
+      for (let j = 0; j < swigluHiddenDim; j++) o += WDown[i][j] * hSwiglu[j];
+      outSwiSq += o * o;
+    }
+    swigluOutputNormSum += Math.sqrt(outSwiSq);
+  }
+
+  const reluDeadFrac = reluZeroActivations / (batchSize * reluHiddenDim);
+  const swigluDeadFrac = swigluZeroActivations / (batchSize * swigluHiddenDim);
+  const activeDeadFrac = useSwiGlu ? swigluDeadFrac : reluDeadFrac;
+
+  return {
+    layerTrace,
+    preRmsDistortionRatio,
+    postLnDistortionRatio,
+    activeDistortionRatio,
+    dModel,
+    reluHiddenDim,
+    swigluHiddenDim,
+    reluParamCount,
+    swigluParamCount,
+    reluDeadFrac,
+    swigluDeadFrac,
+    activeDeadFrac,
+    reluOutputNorm: reluOutputNormSum / batchSize,
+    swigluOutputNorm: swigluOutputNormSum / batchSize
+  };
+}

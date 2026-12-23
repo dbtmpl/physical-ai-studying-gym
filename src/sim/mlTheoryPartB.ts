@@ -969,9 +969,9 @@ export function computeBnnVsEnsembleOod(params?: {
   const gridX = Array.from({ length: 61 }, (_, i) => -3 + i * (6 / 60));
   const memberPreds: number[][] = [];
 
-  const numBasis = 7;
-  const centers = Array.from({ length: numBasis }, (_, i) => -2.5 + i * (5 / (numBasis - 1)));
-  const lengthScale = 0.9;
+  const numBasis = 11;
+  const centers = Array.from({ length: numBasis }, (_, i) => -2.1 + i * (4.2 / (numBasis - 1)));
+  const lengthScale = 0.42;
 
   const getPhi = (x: number): number[] => {
     const phi = [1.0];
@@ -984,18 +984,39 @@ export function computeBnnVsEnsembleOod(params?: {
 
   const PhiMat = trainX.map(x => getPhi(x));
   const D = PhiMat[0].length;
+  const priorScale = 0.9;
+  const memberRidge = 0.03;
 
   for (let m = 0; m < ensembleSize; m++) {
     const rngSub = createSeededRng(100 + m * 37);
-    const noisyTrainY = trainY.map(y => y + seededNormal(rngSub) * 0.04);
-    const Xt = matrixTranspose(PhiMat);
-    const XtX = matrixMul(Xt, PhiMat);
-    for (let i = 0; i < D; i++) XtX[i][i] += 0.05 + m * 0.01;
+    const subIdx = Array.from({ length: trainX.length }, () =>
+      Math.floor(rngSub() * trainX.length)
+    );
+    const subPhi = subIdx.map(idx => PhiMat[idx]);
+    const subY = subIdx.map(idx => trainY[idx] + seededNormal(rngSub) * 0.02);
+    const betaPrior = Array.from({ length: D }, (_, j) =>
+      (j === 0 ? 0.15 : priorScale) * seededNormal(rngSub)
+    );
 
-    const Ymat = noisyTrainY.map(y => [y]);
-    const XtY = matrixMul(Xt, Ymat);
+    const XtX: Matrix = Array.from({ length: D }, () => Array(D).fill(0));
+    const rhs: number[] = Array(D).fill(0);
+    for (let r = 0; r < subPhi.length; r++) {
+      const phi = subPhi[r];
+      let priorPred = 0;
+      for (let j = 0; j < D; j++) priorPred += phi[j] * betaPrior[j];
+      const resid = subY[r] - priorPred;
+      for (let i = 0; i < D; i++) {
+        rhs[i] += phi[i] * resid;
+        for (let j = 0; j < D; j++) {
+          XtX[i][j] += phi[i] * phi[j];
+        }
+      }
+    }
+    for (let i = 0; i < D; i++) XtX[i][i] += memberRidge + m * 0.002;
+
     const chol = choleskyDecomposition(XtX);
-    const betaCol = solveCholesky(chol.L, XtY.map(row => row[0]));
+    const deltaBeta = solveCholesky(chol.L, rhs);
+    const betaCol = betaPrior.map((bp, j) => bp + deltaBeta[j]);
 
     const preds = gridX.map(x => {
       const phi = getPhi(x);
@@ -1269,5 +1290,310 @@ export function computeFgsmVsPgd(params?: {
     fgsmLoss,
     pgdLoss,
     maxLInfDist
+  };
+}
+
+// ============================================================================
+// M.6 Refocused: Factor Analysis vs PPCA & 2-Channel FastICA Demixing
+// ============================================================================
+
+export interface FactorAnalysisAndIcaParams {
+  sensorNoiseY?: number;
+  icaAngleDeg?: number;
+  icaMixAngleDeg?: number;
+}
+
+export interface FactorAnalysisVsPpcaResult {
+  sensorNoiseY: number;
+  points: Vec2[];
+  mean: Vec2;
+  sampleCov: Mat2;
+  trueLoading: Vec2;
+  ppcaDir: Vec2;
+  ppcaAngleDeg: number;
+  ppcaAngleErrorDeg: number;
+  faLoading: Vec2;
+  faDir: Vec2;
+  faPsi: Vec2;
+  faAngleDeg: number;
+  faAngleErrorDeg: number;
+}
+
+export interface FastIcaDemixResult {
+  icaAngleDeg: number;
+  icaMixAngleDeg: number;
+  mixed: Vec2[];
+  whitened: Vec2[];
+  unmixed: Vec2[];
+  pcaAngleDeg: number;
+  icaOptimalAngleDeg: number;
+  currentKurtosis: number;
+  optimalKurtosis: number;
+  mixedKurtosis: number;
+  demixError: number;
+}
+
+export interface FactorAnalysisAndIcaResult {
+  fa: FactorAnalysisVsPpcaResult;
+  ica: FastIcaDemixResult;
+}
+
+function angularErrorMod180Deg(dir: Vec2, ref: Vec2): number {
+  const n1 = Math.hypot(dir[0], dir[1]);
+  const n2 = Math.hypot(ref[0], ref[1]);
+  if (n1 < 1e-12 || n2 < 1e-12) return 0;
+  const dotAbs = Math.abs((dir[0] * ref[0] + dir[1] * ref[1]) / (n1 * n2));
+  return (Math.acos(clamp(dotAbs, 0, 1)) * 180) / Math.PI;
+}
+
+export function computeFactorAnalysisAndIca(
+  params?: FactorAnalysisAndIcaParams
+): FactorAnalysisAndIcaResult {
+  const sensorNoiseY = clamp(params?.sensorNoiseY ?? 1.2, 0.15, 2.0);
+  const icaAngleDeg = clamp(params?.icaAngleDeg ?? 0, -180, 180);
+  const icaMixAngleDeg = clamp(params?.icaMixAngleDeg ?? 35, -85, 85);
+
+  // --------------------------------------------------------------------------
+  // Part A: Factor Analysis EM vs Isotropic PPCA on heteroscedastic 2D data
+  // --------------------------------------------------------------------------
+  const nFa = 120;
+  const noiseX = 0.15;
+  const trueLoading: Vec2 = [1.0, 1.0];
+  const rngFa = createSeededRng(601);
+  const points: Vec2[] = [];
+  for (let i = 0; i < nFa; i++) {
+    const z = seededNormal(rngFa);
+    points.push([
+      trueLoading[0] * z + noiseX * seededNormal(rngFa),
+      trueLoading[1] * z + sensorNoiseY * seededNormal(rngFa)
+    ]);
+  }
+
+  let meanX = 0;
+  let meanY = 0;
+  for (const p of points) {
+    meanX += p[0];
+    meanY += p[1];
+  }
+  const mean: Vec2 = [meanX / nFa, meanY / nFa];
+
+  let s00 = 0;
+  let s01 = 0;
+  let s11 = 0;
+  for (const p of points) {
+    const dx = p[0] - mean[0];
+    const dy = p[1] - mean[1];
+    s00 += dx * dx;
+    s01 += dx * dy;
+    s11 += dy * dy;
+  }
+  s00 /= nFa;
+  s01 /= nFa;
+  s11 /= nFa;
+  const sampleCov: Mat2 = [
+    [s00, s01],
+    [s01, s11]
+  ];
+
+  const eig = symmetricJacobiEigenvalues([
+    [s00, s01],
+    [s01, s11]
+  ]);
+  const idxMax = eig.eigenvalues[0] >= eig.eigenvalues[1] ? 0 : 1;
+  let ppcaDir: Vec2 = [eig.eigenvectors[0][idxMax], eig.eigenvectors[1][idxMax]];
+  if (ppcaDir[0] + ppcaDir[1] < 0) ppcaDir = [-ppcaDir[0], -ppcaDir[1]];
+  const ppcaAngleDeg = (Math.atan2(ppcaDir[1], ppcaDir[0]) * 180) / Math.PI;
+  const ppcaAngleErrorDeg = angularErrorMod180Deg(ppcaDir, trueLoading);
+
+  // Exact 1-factor Factor Analysis EM with heteroscedastic diagonal Psi = diag(psi1, psi2)
+  const wScale = Math.sqrt(Math.max(0.05, Math.abs(s01)));
+  let wFa: Vec2 = [wScale, (s01 >= 0 ? 1 : -1) * wScale];
+  let psiFa: Vec2 = [
+    Math.max(0.01, s00 - wFa[0] * wFa[0]),
+    Math.max(0.01, s11 - wFa[1] * wFa[1])
+  ];
+
+  for (let iter = 0; iter < 60; iter++) {
+    const invPsi0 = 1 / Math.max(1e-5, psiFa[0]);
+    const invPsi1 = 1 / Math.max(1e-5, psiFa[1]);
+    const G = 1 / (1 + wFa[0] * wFa[0] * invPsi0 + wFa[1] * wFa[1] * invPsi1);
+    const beta0 = G * wFa[0] * invPsi0;
+    const beta1 = G * wFa[1] * invPsi1;
+    const sBeta0 = s00 * beta0 + s01 * beta1;
+    const sBeta1 = s01 * beta0 + s11 * beta1;
+    const ez2 = G + beta0 * sBeta0 + beta1 * sBeta1;
+    wFa = [sBeta0 / ez2, sBeta1 / ez2];
+    psiFa = [
+      Math.max(1e-5, s00 - wFa[0] * sBeta0),
+      Math.max(1e-5, s11 - wFa[1] * sBeta1)
+    ];
+  }
+
+  if (wFa[0] + wFa[1] < 0) wFa = [-wFa[0], -wFa[1]];
+  const wNorm = Math.max(1e-12, Math.hypot(wFa[0], wFa[1]));
+  const faDir: Vec2 = [wFa[0] / wNorm, wFa[1] / wNorm];
+  const faAngleDeg = (Math.atan2(faDir[1], faDir[0]) * 180) / Math.PI;
+  const faAngleErrorDeg = angularErrorMod180Deg(faDir, trueLoading);
+
+  // --------------------------------------------------------------------------
+  // Part B: 2-Channel Non-Gaussian FastICA / Cocktail-Party Demixing
+  // --------------------------------------------------------------------------
+  const nIca = 300;
+  const rngIca = createSeededRng(602);
+  const drawLaplace = () => {
+    const u = clamp(rngIca() - 0.5, -0.499999, 0.499999);
+    return -(1 / Math.SQRT2) * Math.sign(u) * Math.log(1 - 2 * Math.abs(u));
+  };
+
+  const sources: Vec2[] = Array.from({ length: nIca }, () => [drawLaplace(), drawLaplace()]);
+  for (let c = 0; c < 2; c++) {
+    let m = 0;
+    for (let i = 0; i < nIca; i++) m += sources[i][c];
+    m /= nIca;
+    for (let i = 0; i < nIca; i++) sources[i][c] -= m;
+    let v = 0;
+    for (let i = 0; i < nIca; i++) v += sources[i][c] * sources[i][c];
+    const sd = Math.sqrt(Math.max(1e-12, v / nIca));
+    for (let i = 0; i < nIca; i++) sources[i][c] /= sd;
+  }
+
+  const mixRad = (icaMixAngleDeg * Math.PI) / 180;
+  const cm = Math.cos(mixRad);
+  const sm = Math.sin(mixRad);
+  const mixed: Vec2[] = sources.map(([s1, s2]) => [cm * s1 - sm * s2, sm * s1 + cm * s2]);
+
+  // PCA on mixed signals + ZCA symmetric whitening
+  let c00 = 0;
+  let c01 = 0;
+  let c11 = 0;
+  for (const [x, y] of mixed) {
+    c00 += x * x;
+    c01 += x * y;
+    c11 += y * y;
+  }
+  c00 /= nIca;
+  c01 /= nIca;
+  c11 /= nIca;
+
+  const eigIca = symmetricJacobiEigenvalues([
+    [c00, c01],
+    [c01, c11]
+  ]);
+  const maxIdx = eigIca.eigenvalues[0] >= eigIca.eigenvalues[1] ? 0 : 1;
+  const minIdx = 1 - maxIdx;
+  const lam1 = Math.max(1e-8, eigIca.eigenvalues[maxIdx]);
+  const lam2 = Math.max(1e-8, eigIca.eigenvalues[minIdx]);
+  const v1: Vec2 = [eigIca.eigenvectors[0][maxIdx], eigIca.eigenvectors[1][maxIdx]];
+  const v2: Vec2 = [eigIca.eigenvectors[0][minIdx], eigIca.eigenvectors[1][minIdx]];
+  const pcaAngleDeg = (Math.atan2(v1[1], v1[0]) * 180) / Math.PI;
+
+  const invS1 = 1 / Math.sqrt(lam1);
+  const invS2 = 1 / Math.sqrt(lam2);
+  const Wz00 = invS1 * v1[0] * v1[0] + invS2 * v2[0] * v2[0];
+  const Wz01 = invS1 * v1[0] * v1[1] + invS2 * v2[0] * v2[1];
+  const Wz11 = invS1 * v1[1] * v1[1] + invS2 * v2[1] * v2[1];
+  const whitened: Vec2[] = mixed.map(([x, y]) => [Wz00 * x + Wz01 * y, Wz01 * x + Wz11 * y]);
+
+  const rotatePoints = (pts: Vec2[], thetaRad: number): Vec2[] => {
+    const c = Math.cos(thetaRad);
+    const s = Math.sin(thetaRad);
+    return pts.map(([x, y]) => [c * x + s * y, -s * x + c * y]);
+  };
+
+  const meanExcessKurtosis = (pts: Vec2[]): number => {
+    let m1 = 0;
+    let m2 = 0;
+    for (const [u1, u2] of pts) {
+      m1 += u1 * u1 * u1 * u1;
+      m2 += u2 * u2 * u2 * u2;
+    }
+    const k1 = m1 / pts.length - 3;
+    const k2 = m2 / pts.length - 3;
+    return 0.5 * (k1 + k2);
+  };
+
+  // Multi-start FastICA fixed-point updates maximizing kurtosis E[u^4] - 3
+  let bestTheta = 0;
+  let optimalKurtosis = -Infinity;
+  for (const initDeg of [0, 22.5, 45, 67.5]) {
+    let w: Vec2 = [
+      Math.cos((initDeg * Math.PI) / 180),
+      Math.sin((initDeg * Math.PI) / 180)
+    ];
+    for (let it = 0; it < 25; it++) {
+      let g0 = 0;
+      let g1 = 0;
+      for (const [x, y] of whitened) {
+        const u = w[0] * x + w[1] * y;
+        const u3 = u * u * u;
+        g0 += x * u3;
+        g1 += y * u3;
+      }
+      w = [g0 / nIca - 3 * w[0], g1 / nIca - 3 * w[1]];
+      const wn = Math.max(1e-12, Math.hypot(w[0], w[1]));
+      w = [w[0] / wn, w[1] / wn];
+    }
+    const thetaCand = Math.atan2(w[1], w[0]);
+    const kCand = meanExcessKurtosis(rotatePoints(whitened, thetaCand));
+    if (kCand > optimalKurtosis) {
+      optimalKurtosis = kCand;
+      bestTheta = thetaCand;
+    }
+  }
+
+  let icaOptimalAngleDeg = ((bestTheta * 180) / Math.PI) % 90;
+  if (icaOptimalAngleDeg < 0) icaOptimalAngleDeg += 90;
+
+  const userRad = (icaAngleDeg * Math.PI) / 180;
+  const unmixed = rotatePoints(whitened, userRad);
+  const currentKurtosis = meanExcessKurtosis(unmixed);
+  const mixedKurtosis = meanExcessKurtosis(whitened);
+
+  const rmsMatchErr = (aIdx: 0 | 1, bIdx: 0 | 1): number => {
+    let sumPos = 0;
+    let sumNeg = 0;
+    for (let i = 0; i < nIca; i++) {
+      const u = unmixed[i][aIdx];
+      const s = sources[i][bIdx];
+      const dp = u - s;
+      const dn = u + s;
+      sumPos += dp * dp;
+      sumNeg += dn * dn;
+    }
+    return Math.sqrt(Math.min(sumPos, sumNeg) / nIca);
+  };
+  const errDirect = 0.5 * (rmsMatchErr(0, 0) + rmsMatchErr(1, 1));
+  const errSwapped = 0.5 * (rmsMatchErr(0, 1) + rmsMatchErr(1, 0));
+  const demixError = Math.min(errDirect, errSwapped);
+
+  return {
+    fa: {
+      sensorNoiseY,
+      points,
+      mean,
+      sampleCov,
+      trueLoading,
+      ppcaDir,
+      ppcaAngleDeg,
+      ppcaAngleErrorDeg,
+      faLoading: wFa,
+      faDir,
+      faPsi: psiFa,
+      faAngleDeg,
+      faAngleErrorDeg
+    },
+    ica: {
+      icaAngleDeg,
+      icaMixAngleDeg,
+      mixed,
+      whitened,
+      unmixed,
+      pcaAngleDeg,
+      icaOptimalAngleDeg,
+      currentKurtosis,
+      optimalKurtosis,
+      mixedKurtosis,
+      demixError
+    }
   };
 }

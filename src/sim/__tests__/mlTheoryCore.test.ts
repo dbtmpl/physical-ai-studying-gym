@@ -9,7 +9,8 @@ import {
   computeLaplaceLogistic,
   computeDualSvm,
   computeRvmArd,
-  computeGpRegression
+  computeGpRegression,
+  computeSparseGpAndClassification
 } from "../mlTheoryCore";
 
 describe("ML Theory Core Kernels M.1..M.4", () => {
@@ -80,20 +81,74 @@ describe("ML Theory Core Kernels M.1..M.4", () => {
       expect(gp.logMarginalLikelihood).not.toBe(-Infinity);
       expect(gp.samples.length).toBe(3);
 
-      // GP variance is lower near training data than in gaps
+      // GP variance is lower near training data than in gaps (x = -2.6 is away from all points mod period 2)
       const nearIdx = gp.grid.findIndex((xg) => Math.abs(xg - gp.xTrain[0]) < 0.1);
-      const farIdx = gp.grid.findIndex((xg) => Math.abs(xg - 0.0) < 0.1);
+      const farIdx = gp.grid.findIndex((xg) => Math.abs(xg - (-2.6)) < 0.1);
       if (nearIdx !== -1 && farIdx !== -1) {
         expect(gp.posteriorStd[nearIdx]).toBeLessThan(gp.posteriorStd[farIdx]);
       }
 
-      // Smooth correlated samples check: consecutive differences variance is small
-      const sample0 = gp.samples[0];
-      let diffVar = 0;
-      for (let i = 1; i < sample0.length; i++) {
-        diffVar += (sample0[i] - sample0[i - 1]) ** 2;
+      // Smooth correlated samples check: adjacent diff std << marginal std (not white noise)
+      for (const sampleVec of gp.samples) {
+        const nPts = sampleVec.length;
+        const meanS = sampleVec.reduce((a, b) => a + b, 0) / nPts;
+        const marginalVar =
+          sampleVec.reduce((a, b) => a + (b - meanS) * (b - meanS), 0) / nPts;
+        let diffSq = 0;
+        for (let i = 1; i < nPts; i++) {
+          const d = sampleVec[i] - sampleVec[i - 1];
+          diffSq += d * d;
+        }
+        const diffStd = Math.sqrt(diffSq / (nPts - 1));
+        const marginalStd = Math.sqrt(marginalVar);
+        const maxRatio = gKernel === "periodic" ? 0.75 : 0.25;
+        expect(diffStd).toBeLessThan(maxRatio * marginalStd);
       }
-      expect(diffVar / sample0.length).toBeLessThan(3.0);
+    }
+
+    // Determinism check for GP samples
+    const gpA = computeGpRegression({ kernelType: "rbf", ell: 1.0, signalVar: 1.0, sigmaN: 0.05 });
+    const gpB = computeGpRegression({ kernelType: "rbf", ell: 1.0, signalVar: 1.0, sigmaN: 0.05 });
+    expect(gpA.samples).toEqual(gpB.samples);
+  });
+
+  it("M.10 SparseGpAndClassification: FITC error drops as M grows, Laplace GPC probit moderation", () => {
+    const resM2 = computeSparseGpAndClassification({ numInducingM: 2 });
+    const resM6 = computeSparseGpAndClassification({ numInducingM: 6 });
+    const resM14 = computeSparseGpAndClassification({ numInducingM: 14 });
+
+    expect(resM14.sparseGp.rmseVsExact).toBeLessThan(resM6.sparseGp.rmseVsExact);
+    expect(resM6.sparseGp.rmseVsExact).toBeLessThan(resM2.sparseGp.rmseVsExact);
+    expect(resM14.sparseGp.rmseVsExact).toBeLessThan(0.05);
+
+    expect(resM6.sparseGp.costExact).toBe(16 * 16 * 16);
+    expect(resM6.sparseGp.costSparse).toBe(16 * 6 * 6);
+    expect(resM6.sparseGp.costSparse).toBeLessThan(resM6.sparseGp.costExact);
+
+    for (const s of [...resM6.sparseGp.exactStd, ...resM6.sparseGp.sparseStd]) {
+      expect(Number.isFinite(s)).toBe(true);
+      expect(s).toBeGreaterThan(0);
+    }
+
+    const { gpc } = resM6;
+    expect(Number.isFinite(gpc.logMarginalLikelihood)).toBe(true);
+    for (const p of gpc.predProb) {
+      expect(p).toBeGreaterThan(0);
+      expect(p).toBeLessThan(1);
+    }
+    for (const w of gpc.hessianDiagW) {
+      expect(w).toBeGreaterThan(0);
+      expect(w).toBeLessThanOrEqual(0.25 + 1e-12);
+    }
+    for (let i = 0; i < gpc.xTrain.length; i++) {
+      const pTrain = gpc.trainPredProb[i];
+      expect(pTrain).toBeGreaterThan(0);
+      expect(pTrain).toBeLessThan(1);
+      if (gpc.yTrain[i] > 0) {
+        expect(pTrain).toBeGreaterThan(0.5);
+      } else {
+        expect(pTrain).toBeLessThan(0.5);
+      }
     }
   });
 });

@@ -493,11 +493,12 @@ export function drawPanelFrame(
   ctx.textBaseline = "middle";
 
   if (isCompactH) {
-    pad = 8;
-    headerH = 22;
+    const isUltraCompact = h < 120;
+    pad = isUltraCompact ? 6 : 8;
+    headerH = isUltraCompact ? 19 : 22;
     const maxTitleW = Math.max(40, w - 28);
-    let chosenFs = 8.8;
-    for (const fs of [10.5, 9.5, 8.8]) {
+    let chosenFs = isUltraCompact ? 8.2 : 8.8;
+    for (const fs of isUltraCompact ? [9.8, 9.0, 8.2] : [10.5, 9.5, 8.8]) {
       ctx.font = `600 ${fs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
       if (ctx.measureText(cleanTitle).width <= maxTitleW) {
         chosenFs = fs;
@@ -507,15 +508,17 @@ export function drawPanelFrame(
     ctx.font = `600 ${chosenFs}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
     const drawnTitle = ellipsizeText(ctx, cleanTitle, maxTitleW);
     const titleW = ctx.measureText(drawnTitle).width;
+    const titleY = isUltraCompact ? 9 : 10.5;
+    const ruleY = isUltraCompact ? 16.5 : 19;
 
     ctx.fillStyle = accent;
     ctx.beginPath();
-    ctx.arc(x + 11, y + 10.5, 3, 0, Math.PI * 2);
+    ctx.arc(x + 11, y + titleY, isUltraCompact ? 2.6 : 3, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "left";
-    ctx.fillText(drawnTitle, x + 18, y + 10.5);
+    ctx.fillText(drawnTitle, x + 18, y + titleY);
 
     if (cleanSub) {
       ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -523,14 +526,14 @@ export function drawPanelFrame(
       if (titleW + subW + 14 <= w - 24) {
         ctx.fillStyle = PALETTE.mute;
         ctx.textAlign = "right";
-        ctx.fillText(cleanSub, x + w - 8, y + 10.5);
+        ctx.fillText(cleanSub, x + w - 8, y + titleY);
       }
     }
 
     ctx.beginPath();
     ctx.setLineDash([3, 3]);
-    ctx.moveTo(x + 8, y + 19);
-    ctx.lineTo(x + w - 8, y + 19);
+    ctx.moveTo(x + pad, y + ruleY);
+    ctx.lineTo(x + w - pad, y + ruleY);
     ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
     ctx.lineWidth = 1;
     ctx.stroke();

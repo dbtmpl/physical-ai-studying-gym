@@ -237,6 +237,7 @@ export interface PointerCtx {
   params: LabParams;
   time: number;
   pointerType?: string;
+  setParam?: (key: string, value: number | string | boolean) => void;
 }
 
 export interface LabRenderState<S = any> {

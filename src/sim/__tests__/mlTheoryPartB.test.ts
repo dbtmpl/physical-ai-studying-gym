@@ -9,6 +9,7 @@ import {
   computeGmmEm,
   computeViVsEp2D,
   computePpca,
+  computeFactorAnalysisAndIca,
   computeMdnInverse,
   computeBnnVsEnsembleOod,
   computeInfoNceRing,
@@ -54,6 +55,29 @@ describe("ML Theory Simulation Kernels Part B (M.5..M.8)", () => {
     const ppcaLow = computePpca({ noiseSigma2: 0.1 });
     const ppcaHigh = computePpca({ noiseSigma2: 0.8 });
     expect(ppcaHigh.shrinkageFactor).toBeLessThan(ppcaLow.shrinkageFactor);
+
+    const faIca = computeFactorAnalysisAndIca({
+      sensorNoiseY: 1.6,
+      icaMixAngleDeg: 35,
+      icaAngleDeg: 0
+    });
+    expect(faIca.fa.faAngleErrorDeg).toBeLessThan(faIca.fa.ppcaAngleErrorDeg);
+    expect(faIca.fa.faAngleErrorDeg).toBeLessThan(5.0);
+    expect(faIca.fa.ppcaAngleDeg).toBeGreaterThan(60);
+    expect(faIca.fa.faPsi[1]).toBeGreaterThan(faIca.fa.faPsi[0]);
+
+    expect(Math.abs(faIca.ica.icaOptimalAngleDeg - 35)).toBeLessThan(2.0);
+    expect(faIca.ica.optimalKurtosis).toBeGreaterThan(2.0);
+    expect(faIca.ica.optimalKurtosis).toBeGreaterThan(faIca.ica.mixedKurtosis);
+
+    const faIcaOpt = computeFactorAnalysisAndIca({
+      sensorNoiseY: 1.6,
+      icaMixAngleDeg: 35,
+      icaAngleDeg: faIca.ica.icaOptimalAngleDeg
+    });
+    expect(faIcaOpt.ica.demixError).toBeLessThan(0.1);
+    expect(faIcaOpt.ica.demixError).toBeLessThan(faIca.ica.demixError);
+    expect(Math.abs(faIcaOpt.ica.currentKurtosis - faIcaOpt.ica.optimalKurtosis)).toBeLessThan(1e-6);
   });
 
   it("M.7 MdnBnnEnsemblesSim: MDN K=3 NLL beats K=1, OOD epistemic variance", () => {
@@ -62,7 +86,9 @@ describe("ML Theory Simulation Kernels Part B (M.5..M.8)", () => {
     expect(mdnK3.nll).toBeLessThan(mdnK1.nll);
 
     const bnnRes = computeBnnVsEnsembleOod({ ensembleSize: 5 });
-    expect(bnnRes.gapEpistemicMean).toBeGreaterThan(0.0001);
+    expect(bnnRes.gapEpistemicMean).toBeGreaterThan(0.18);
+    expect(Math.sqrt(bnnRes.gapEpistemicMean)).toBeGreaterThan(0.18);
+    expect(bnnRes.gapEpistemicMean).toBeGreaterThan(bnnRes.inDataEpistemicMean);
   });
 
   it("M.8 ContrastiveAdversarialSim: InfoNCE temperature sensitivity & PGD constraints", () => {

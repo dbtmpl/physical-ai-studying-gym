@@ -726,11 +726,11 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
 
       if (mode === "guided") {
         if (landscapeRail) {
-          left = Math.max(
-            stackRect ? stackRect.right - wsRect.left : 0,
-            dockRect ? dockRect.right - wsRect.left : 0
-          );
-          bottom = 48;
+          left = stackRect ? stackRect.right - wsRect.left : 0;
+          bottom =
+            dockRect && dockRect.height > 0
+              ? Math.max(44, wsRect.bottom - dockRect.top)
+              : 44;
         } else {
           if (stackRect && stackRect.height > 0) {
             top = Math.max(top, stackRect.bottom - wsRect.top);
@@ -937,6 +937,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         goalMet={isManipulateSolved}
         onInteraction={bump}
         onPointerAction={handlePointerAction}
+        onSetParam={setParam}
       />
 
       {/* Minimal Top Bar: Exit · Green Progress Bar · Auto-Play/Reset + Mode */}

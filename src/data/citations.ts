@@ -1905,5 +1905,255 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:1711.10275",
     url: "https://arxiv.org/abs/1711.10275",
     kind: "foundational"
+  },
+  dettmers2023qlora: {
+    key: "dettmers2023qlora",
+    title: "QLoRA: Efficient Finetuning of Quantized LLMs",
+    authors: "Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, Luke Zettlemoyer",
+    year: 2023,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2305.14314",
+    url: "https://arxiv.org/abs/2305.14314",
+    kind: "foundational"
+  },
+  ilharco2023taskarith: {
+    key: "ilharco2023taskarith",
+    title: "Editing Models with Task Arithmetic",
+    authors: "Gabriel Ilharco, Marco Tulio Ribeiro, Mitchell Wortsman, Suchin Gururangan, Ludwig Schmidt, Hannaneh Hajishirzi, Ali Farhadi",
+    year: 2023,
+    venue: "ICLR",
+    idLabel: "arXiv:2212.04089",
+    url: "https://arxiv.org/abs/2212.04089",
+    kind: "foundational"
+  },
+  yadav2023ties: {
+    key: "yadav2023ties",
+    title: "TIES-Merging: Resolving Interference When Merging Models",
+    authors: "Prateek Yadav, Derek Tam, Leshem Choshen, Colin Raffel, Mohit Bansal",
+    year: 2023,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2306.01708",
+    url: "https://arxiv.org/abs/2306.01708",
+    kind: "foundational"
+  },
+  sennrich2016bpe: {
+    key: "sennrich2016bpe",
+    title: "Neural Machine Translation of Rare Words with Subword Units",
+    authors: "Rico Sennrich, Barry Haddow, Alexandra Birch",
+    year: 2016,
+    venue: "ACL",
+    idLabel: "arXiv:1508.07909",
+    url: "https://arxiv.org/abs/1508.07909",
+    kind: "foundational"
+  },
+  peng2023yarn: {
+    key: "peng2023yarn",
+    title: "YaRN: Efficient Context Window Extension of Large Language Models",
+    authors: "Bowen Peng, Jeffrey Quesnelle, Honglu Fan, Enrico Shippole",
+    year: 2024,
+    venue: "ICLR",
+    idLabel: "arXiv:2309.00071",
+    url: "https://arxiv.org/abs/2309.00071",
+    kind: "foundational"
+  },
+  xiao2024streamingllm: {
+    key: "xiao2024streamingllm",
+    title: "Efficient Streaming Language Models with Attention Sinks",
+    authors: "Guangxuan Xiao, Yuandong Tian, Beidi Chen, Song Han, Mike Lewis",
+    year: 2024,
+    venue: "ICLR",
+    idLabel: "arXiv:2309.17453",
+    url: "https://arxiv.org/abs/2309.17453",
+    kind: "frontier"
+  },
+  shumailov2024collapse: {
+    key: "shumailov2024collapse",
+    title: "AI models collapse when trained on recursively generated data",
+    authors: "Ilia Shumailov, Zakhar Shumaylov, Yiren Zhao, Nicolas Papernot, Ross Anderson, Yarin Gal",
+    year: 2024,
+    venue: "Nature",
+    idLabel: "DOI:10.1038/s41586-024-07566-y",
+    url: "https://doi.org/10.1038/s41586-024-07566-y",
+    kind: "frontier"
+  },
+  olsson2022induction: {
+    key: "olsson2022induction",
+    title: "In-context Learning and Induction Heads",
+    authors: "Catherine Olsson, Nelson Elhage, Neel Nanda, Nicholas Joseph, Nova DasSarma, Tom Henighan, Ben Mann, Amanda Askell, Yuntao Bai, Anna Chen, Tom Conerly, Dawn Drain, Deep Ganguli, Zac Hatfield-Dodds, Danny Hernandez, Scott Johnston, Andy Jones, Jackson Kernion, Liane Lovitt, Kamal Ndousse, Dario Amodei, Tom Brown, Jack Clark, Jared Kaplan, Sam McCandlish, Chris Olah",
+    year: 2022,
+    venue: "Transformer Circuits Thread",
+    idLabel: "arXiv:2209.11895",
+    url: "https://arxiv.org/abs/2209.11895",
+    kind: "foundational"
+  },
+  bavarian2022fim: {
+    key: "bavarian2022fim",
+    title: "Efficient Training of Language Models to Fill in the Middle",
+    authors: "Mohammad Bavarian, Heewoo Jun, Nikolas Tezak, John Schulman, Christine McLeavey, Jerry Tworek, Mark Chen",
+    year: 2022,
+    venue: "arXiv",
+    idLabel: "arXiv:2207.14255",
+    url: "https://arxiv.org/abs/2207.14255",
+    kind: "foundational"
+  },
+  sun2024ttt: {
+    key: "sun2024ttt",
+    title: "Learning to (Learn at Test Time): RNNs with Expressive Hidden States",
+    authors: "Yu Sun, Xinhao Li, Karan Dalal, Jiarui Xu, Arjun Vikram, Genghan Zhang, Yann Dubois, Xinlei Chen, Xiaolong Wang, Sanmi Koyejo, Tatsunori Hashimoto, Carlos Guestrin",
+    year: 2025,
+    venue: "ICML",
+    idLabel: "arXiv:2407.04620",
+    url: "https://arxiv.org/abs/2407.04620",
+    kind: "frontier"
+  },
+  ranftl2020midas: {
+    key: "ranftl2020midas",
+    title: "Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer",
+    authors: "Rene Ranftl, Katrin Lasinger, David Hafner, Konrad Schindler, Vladlen Koltun",
+    year: 2022,
+    venue: "IEEE TPAMI",
+    idLabel: "DOI:10.1109/TPAMI.2020.3019967",
+    url: "https://doi.org/10.1109/TPAMI.2020.3019967",
+    kind: "foundational"
+  },
+  wang2024dust3r: {
+    key: "wang2024dust3r",
+    title: "DUSt3R: Geometric 3D Vision Made Easy",
+    authors: "Shuzhe Wang, Vincent Leroy, Yohann Cabon, Boris Chidlovskii, Jerome Revaud",
+    year: 2024,
+    venue: "CVPR",
+    idLabel: "arXiv:2312.14132",
+    url: "https://arxiv.org/abs/2312.14132",
+    kind: "frontier"
+  },
+  qi2017pointnet: {
+    key: "qi2017pointnet",
+    title: "PointNet: Deep Learning on Point Sets for 3D Classification and Segmentation",
+    authors: "Charles R. Qi, Hao Su, Kaichun Mo, Leonidas J. Guibas",
+    year: 2017,
+    venue: "CVPR",
+    idLabel: "arXiv:1612.00593",
+    url: "https://arxiv.org/abs/1612.00593",
+    kind: "foundational"
+  },
+  kipf2018nri: {
+    key: "kipf2018nri",
+    title: "Neural Relational Inference for Interacting Systems",
+    authors: "Thomas Kipf, Ethan Fetaya, Kuan-Chieh Wang, Max Welling, Richard Zemel",
+    year: 2018,
+    venue: "ICML",
+    idLabel: "arXiv:1802.04687",
+    url: "https://arxiv.org/abs/1802.04687",
+    kind: "foundational"
+  },
+  gordon1993bootstrap: {
+    key: "gordon1993bootstrap",
+    title: "Novel approach to nonlinear/non-Gaussian Bayesian state estimation",
+    authors: "N. J. Gordon, D. J. Salmond, A. F. M. Smith",
+    year: 1993,
+    venue: "IEE Proceedings F (Radar and Signal Processing)",
+    idLabel: "DOI:10.1049/ip-f-2.1993.0015",
+    url: "https://doi.org/10.1049/ip-f-2.1993.0015",
+    kind: "foundational"
+  },
+  hyvarinen2000ica: {
+    key: "hyvarinen2000ica",
+    title: "Independent component analysis: algorithms and applications",
+    authors: "Aapo Hyvarinen, Erkki Oja",
+    year: 2000,
+    venue: "Neural Networks",
+    idLabel: "DOI:10.1016/S0893-6080(00)00026-5",
+    url: "https://doi.org/10.1016/S0893-6080(00)00026-5",
+    kind: "foundational"
+  },
+  titsias2009variational: {
+    key: "titsias2009variational",
+    title: "Variational Learning of Inducing Variables in Sparse Gaussian Processes",
+    authors: "Michalis Titsias",
+    year: 2009,
+    venue: "AISTATS",
+    idLabel: "PMLR v5:567-574",
+    url: "https://proceedings.mlr.press/v5/titsias09a.html",
+    kind: "foundational"
+  },
+  madry2018pgd: {
+    key: "madry2018pgd",
+    title: "Towards Deep Learning Models Resistant to Adversarial Attacks",
+    authors: "Aleksander Madry, Aleksandar Makelov, Ludwig Schmidt, Dimitris Tsipras, Adrian Vladu",
+    year: 2018,
+    venue: "ICLR",
+    idLabel: "arXiv:1706.06083",
+    url: "https://arxiv.org/abs/1706.06083",
+    kind: "foundational"
+  },
+  goodfellow2015fgsm: {
+    key: "goodfellow2015fgsm",
+    title: "Explaining and Harnessing Adversarial Examples",
+    authors: "Ian J. Goodfellow, Jonathon Shlens, Christian Szegedy",
+    year: 2015,
+    venue: "ICLR",
+    idLabel: "arXiv:1412.6572",
+    url: "https://arxiv.org/abs/1412.6572",
+    kind: "foundational"
+  },
+  liu2024dora: {
+    key: "liu2024dora",
+    title: "DoRA: Weight-Decomposed Low-Rank Adaptation",
+    authors: "Shih-Yang Liu, Chien-Yi Wang, Hongxu Yin, Pavlo Molchanov, Yu-Chiang Frank Wang, Kwang-Ting Cheng, Min-Hung Chen",
+    year: 2024,
+    venue: "ICML",
+    idLabel: "arXiv:2402.09353",
+    url: "https://arxiv.org/abs/2402.09353",
+    kind: "frontier"
+  },
+  zhao2024galore: {
+    key: "zhao2024galore",
+    title: "GaLore: Memory-Efficient LLM Training by Gradient Low-Rank Projection",
+    authors: "Jiawei Zhao, Zhenyu Zhang, Beidi Chen, Zhangyang Wang, Anima Anandkumar, Yuandong Tian",
+    year: 2024,
+    venue: "ICML",
+    idLabel: "arXiv:2403.03507",
+    url: "https://arxiv.org/abs/2403.03507",
+    kind: "frontier"
+  },
+  yin2021centerpoint: {
+    key: "yin2021centerpoint",
+    title: "Center-based 3D Object Detection and Tracking",
+    authors: "Tianwei Yin, Xingyi Zhou, Philipp Krahenbuhl",
+    year: 2021,
+    venue: "CVPR",
+    idLabel: "arXiv:2006.11275",
+    url: "https://arxiv.org/abs/2006.11275",
+    kind: "foundational"
+  },
+  tian2021boxinst: {
+    key: "tian2021boxinst",
+    title: "BoxInst: High-Performance Instance Segmentation with Box Annotations",
+    authors: "Zhi Tian, Chunhua Shen, Xinlong Wang, Hao Chen",
+    year: 2021,
+    venue: "CVPR",
+    idLabel: "arXiv:2012.02310",
+    url: "https://arxiv.org/abs/2012.02310",
+    kind: "foundational"
+  },
+  peebles2023dit: {
+    key: "peebles2023dit",
+    title: "Scalable Diffusion Models with Transformers",
+    authors: "William Peebles, Saining Xie",
+    year: 2023,
+    venue: "ICCV",
+    idLabel: "arXiv:2212.09748",
+    url: "https://arxiv.org/abs/2212.09748",
+    kind: "foundational"
+  },
+  dupont2019anode: {
+    key: "dupont2019anode",
+    title: "Augmented Neural ODEs",
+    authors: "Emilien Dupont, Arnaud Doucet, Yee Whye Teh",
+    year: 2019,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1904.01681",
+    url: "https://arxiv.org/abs/1904.01681",
+    kind: "foundational"
   }
 };

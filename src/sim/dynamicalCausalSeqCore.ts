@@ -889,3 +889,398 @@ export function computeHmmAndKalmanRts(params: HmmAndKalmanRtsParams = {}): HmmA
     }
   };
 }
+
+// ============================================================================
+// 4. G.4 Extension: Neural ODE Adjoint O(1) Memory & Crossing Homeomorphism
+// ============================================================================
+
+export interface NeuralOdeMemoryAndCrossingParams {
+  solverSteps?: number;
+  augmented?: boolean;
+  coupling?: number;
+}
+
+export interface NeuralOdePhasePoint {
+  t: number;
+  x: number;
+  a: number;
+}
+
+export interface NeuralOdeMemoryPoint {
+  steps: number;
+  bpttMemMB: number;
+  adjointMemMB: number;
+}
+
+export interface NeuralOdeMemoryAndCrossingResult {
+  timeGrid: number[];
+  trajA: NeuralOdePhasePoint[];
+  trajB: NeuralOdePhasePoint[];
+  endpointMse: number;
+  crossed: boolean;
+  memoryCurve: NeuralOdeMemoryPoint[];
+  bpttMemMB: number;
+  adjointMemMB: number;
+}
+
+/**
+ * Computes Neural ODE activation-memory scaling (BPTT O(N) vs Adjoint O(1))
+ * and the 1D crossing-trajectory homeomorphism proof via 2D augmentation.
+ */
+export function computeNeuralOdeMemoryAndCrossing(
+  params: NeuralOdeMemoryAndCrossingParams = {}
+): NeuralOdeMemoryAndCrossingResult {
+  const solverSteps = Math.max(4, Math.min(256, Math.round(params.solverSteps ?? 32)));
+  const augmented = params.augmented ?? true;
+  const coupling = Math.max(0.0, Math.min(2.0, params.coupling ?? 1.0));
+
+  // Memory model: RK4 solver (4 stages/step), batch=64, stateDim=64, 2 hidden layers width=256, float32
+  const baseStateMB = 0.25;
+  const perStepActivationMB = (4 * 64 * (64 + 2 * 256) * 4) / (1024 * 1024); // 0.5625 MB/step
+  const adjointWorkspaceMB = (2 * 64 * (64 + 2 * 256) * 4) / (1024 * 1024); // 0.28125 MB
+
+  const memoryStepGrid = [4, 8, 16, 32, 64, 128];
+  const memoryCurve: NeuralOdeMemoryPoint[] = memoryStepGrid.map((steps) => ({
+    steps,
+    bpttMemMB: baseStateMB + steps * perStepActivationMB,
+    adjointMemMB: baseStateMB + adjointWorkspaceMB
+  }));
+
+  const bpttMemMB = baseStateMB + solverSteps * perStepActivationMB;
+  const adjointMemMB = baseStateMB + adjointWorkspaceMB;
+
+  // Crossing-trajectory experiment on t in [0, 1]:
+  // Trajectory A starts at x = -1 targeting +1; Trajectory B starts at x = +1 targeting -1.
+  const dt = 1.0 / solverSteps;
+  const timeGrid: number[] = Array.from({ length: solverSteps + 1 }, (_, k) => k * dt);
+
+  const integrate = (x0: number, a0: number): NeuralOdePhasePoint[] => {
+    const pts: NeuralOdePhasePoint[] = [{ t: 0, x: x0, a: a0 }];
+    let x = x0;
+    let a = a0;
+
+    const rhs = (xv: number, av: number): [number, number] => {
+      if (!augmented) {
+        // Best-fit 1D autonomous contraction toward origin; trajectories cannot cross (xA(t) < xB(t))
+        const gain = 2.5 * Math.max(0.25, coupling);
+        return [-gain * xv, 0];
+      }
+      // 2D augmented rotational flow around origin: detours A into a > 0 and B into a < 0
+      const omega = Math.PI * coupling;
+      return [omega * av, -omega * xv];
+    };
+
+    for (let step = 0; step < solverSteps; step++) {
+      const [k1x, k1a] = rhs(x, a);
+      const [k2x, k2a] = rhs(x + 0.5 * dt * k1x, a + 0.5 * dt * k1a);
+      const [k3x, k3a] = rhs(x + 0.5 * dt * k2x, a + 0.5 * dt * k2a);
+      const [k4x, k4a] = rhs(x + dt * k3x, a + dt * k3a);
+
+      x += (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x);
+      a += (dt / 6) * (k1a + 2 * k2a + 2 * k3a + k4a);
+      pts.push({ t: (step + 1) * dt, x, a });
+    }
+    return pts;
+  };
+
+  const trajA = integrate(-1.0, 0.0);
+  const trajB = integrate(1.0, 0.0);
+
+  const finalA = trajA[trajA.length - 1].x;
+  const finalB = trajB[trajB.length - 1].x;
+  const endpointMse = 0.5 * ((finalA - 1.0) ** 2 + (finalB + 1.0) ** 2);
+  const crossed = finalA > finalB;
+
+  return {
+    timeGrid,
+    trajA,
+    trajB,
+    endpointMse,
+    crossed,
+    memoryCurve,
+    bpttMemMB,
+    adjointMemMB
+  };
+}
+
+// ============================================================================
+// 5. Lab R.4: Bootstrap Particle Filter (SMC) vs EKF in Multimodal Corridor
+// ============================================================================
+
+export interface ParticleFilterSmcCorridorParams {
+  numParticles?: number;
+  motionNoise?: number;
+  sensorNoise?: number;
+  resampleThreshold?: number;
+  stepCount?: number;
+  seed?: number;
+}
+
+export interface ParticleState {
+  x: number;
+  w: number;
+}
+
+export interface ParticleFilterTraceStep {
+  step: number;
+  trueX: number;
+  ekfMean: number;
+  smcMean: number;
+  nEffRatio: number;
+  modesActive: number;
+}
+
+export interface ParticleFilterSmcCorridorResult {
+  doorPositions: number[];
+  wallPosition: number;
+  trueX: number;
+  obsIsDoor: boolean;
+  particles: ParticleState[];
+  nEff: number;
+  nEffRatio: number;
+  resampled: boolean;
+  smcMean: number;
+  smcStd: number;
+  ekfMean: number;
+  ekfStd: number;
+  smcErr: number;
+  ekfErr: number;
+  histBins: number[];
+  trace: ParticleFilterTraceStep[];
+}
+
+/**
+ * Deterministic Bootstrap Particle Filter (SMC) vs unimodal EKF in a 1D corridor
+ * [0, 12] with three identical doors at {2.0, 6.0, 9.0} and a unique wall at 11.4.
+ */
+export function computeParticleFilterSmcCorridor(
+  params: ParticleFilterSmcCorridorParams = {}
+): ParticleFilterSmcCorridorResult {
+  const numParticles = Math.max(10, Math.min(200, Math.round(params.numParticles ?? 120)));
+  const motionNoise = Math.max(0.01, Math.min(1.5, params.motionNoise ?? 0.18));
+  const sensorNoise = Math.max(0.05, Math.min(1.5, params.sensorNoise ?? 0.35));
+  const resampleThreshold = Math.max(0.0, Math.min(1.0, params.resampleThreshold ?? 0.5));
+  const stepCount = Math.max(0, Math.min(12, Math.round(params.stepCount ?? 12)));
+  const seed = params.seed ?? 42;
+
+  const corridorLen = 12.0;
+  const doorPositions = [2.0, 6.0, 9.0];
+  const wallPosition = 11.4;
+  const stepDelta = 0.85;
+  const startX = 1.2; // 1.2 + 12 * 0.85 = 11.4 (end-wall marker)
+  const numBins = 24;
+
+  const rng = createSeededRng(seed);
+
+  // Stratified initial uniform prior over [0, 12]
+  let particles: ParticleState[] = Array.from({ length: numParticles }, (_, i) => ({
+    x: ((i + rng()) / numParticles) * corridorLen,
+    w: 1.0 / numParticles
+  }));
+
+  // Unimodal EKF state initialized at corridor midpoint
+  let ekfMean = 6.0;
+  let ekfVar = 3.2 * 3.2;
+
+  const clampCorridor = (x: number): number => Math.max(0.0, Math.min(corridorLen, x));
+
+  const computeStats = (pts: ParticleState[]): { mean: number; std: number; nEff: number } => {
+    let mean = 0;
+    let sumSqW = 0;
+    for (const p of pts) {
+      mean += p.w * p.x;
+      sumSqW += p.w * p.w;
+    }
+    let varVal = 0;
+    for (const p of pts) {
+      const dx = p.x - mean;
+      varVal += p.w * dx * dx;
+    }
+    const nEff = sumSqW > 1e-15 ? 1.0 / sumSqW : numParticles;
+    return { mean, std: Math.sqrt(Math.max(0, varVal)), nEff };
+  };
+
+  const computeHistogram = (pts: ParticleState[]): number[] => {
+    const bins = Array(numBins).fill(0);
+    const binWidth = corridorLen / numBins;
+    for (const p of pts) {
+      const idx = Math.max(0, Math.min(numBins - 1, Math.floor(p.x / binWidth)));
+      bins[idx] += p.w;
+    }
+    return bins;
+  };
+
+  const countActiveModes = (bins: number[]): number => {
+    const activeThresh = 0.045;
+    let modes = 0;
+    let inCluster = false;
+    for (let i = 0; i < bins.length; i++) {
+      if (bins[i] >= activeThresh) {
+        if (!inCluster) {
+          modes++;
+          inCluster = true;
+        }
+      } else {
+        inCluster = false;
+      }
+    }
+    return modes;
+  };
+
+  const observationLikelihood = (x: number, isWall: boolean, isDoor: boolean): number => {
+    const invTwoSigSq = 0.5 / (sensorNoise * sensorNoise);
+    const pWall = Math.exp(-((x - wallPosition) ** 2) * invTwoSigSq);
+    let pDoor = 0;
+    for (const d of doorPositions) {
+      const val = Math.exp(-((x - d) ** 2) * invTwoSigSq);
+      if (val > pDoor) pDoor = val;
+    }
+    if (isWall) {
+      return 0.01 + 0.99 * pWall;
+    }
+    if (isDoor) {
+      return 0.02 + 0.98 * pDoor * (1.0 - 0.9 * pWall);
+    }
+    return 0.05 + 0.95 * (1.0 - 0.85 * pDoor) * (1.0 - 0.95 * pWall);
+  };
+
+  const systematicResample = (pts: ParticleState[]): ParticleState[] => {
+    const N = pts.length;
+    const cdf: number[] = Array(N);
+    let acc = 0;
+    for (let i = 0; i < N; i++) {
+      acc += pts[i].w;
+      cdf[i] = acc;
+    }
+    cdf[N - 1] = 1.0;
+
+    const u0 = rng() / N;
+    const out: ParticleState[] = Array(N);
+    let idx = 0;
+    for (let j = 0; j < N; j++) {
+      const target = u0 + j / N;
+      while (idx < N - 1 && target > cdf[idx]) {
+        idx++;
+      }
+      out[j] = { x: pts[idx].x, w: 1.0 / N };
+    }
+    return out;
+  };
+
+  let trueX = startX;
+  let obsIsDoor = false;
+  let lastNEff = numParticles;
+  let lastNEffRatio = 1.0;
+  let lastResampled = false;
+  let lastHist = computeHistogram(particles);
+  let lastStats = computeStats(particles);
+
+  const trace: ParticleFilterTraceStep[] = [
+    {
+      step: 0,
+      trueX,
+      ekfMean,
+      smcMean: lastStats.mean,
+      nEffRatio: 1.0,
+      modesActive: countActiveModes(lastHist)
+    }
+  ];
+
+  for (let step = 1; step <= stepCount; step++) {
+    trueX = startX + step * stepDelta;
+    const obsIsWall = Math.abs(trueX - wallPosition) <= 0.55;
+    obsIsDoor = !obsIsWall && doorPositions.some((d) => Math.abs(trueX - d) <= 0.45);
+
+    // 1. EKF Predict + Nearest-Neighbor Update
+    const ekfMeanPred = ekfMean + stepDelta;
+    const ekfVarPred = ekfVar + motionNoise * motionNoise;
+    const measVar = sensorNoise * sensorNoise;
+    if (obsIsWall) {
+      const gain = ekfVarPred / (ekfVarPred + measVar);
+      ekfMean = ekfMeanPred + gain * (wallPosition - ekfMeanPred);
+      ekfVar = (1.0 - gain) * ekfVarPred;
+    } else if (obsIsDoor) {
+      let nearestDoor = doorPositions[0];
+      let bestDist = Math.abs(ekfMeanPred - nearestDoor);
+      for (let dIdx = 1; dIdx < doorPositions.length; dIdx++) {
+        const dist = Math.abs(ekfMeanPred - doorPositions[dIdx]);
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearestDoor = doorPositions[dIdx];
+        }
+      }
+      const gain = ekfVarPred / (ekfVarPred + measVar);
+      ekfMean = ekfMeanPred + gain * (nearestDoor - ekfMeanPred);
+      ekfVar = (1.0 - gain) * ekfVarPred;
+    } else {
+      ekfMean = ekfMeanPred;
+      ekfVar = ekfVarPred;
+    }
+
+    // 2. SMC Predict + Weight Update
+    let weightSum = 0;
+    for (let i = 0; i < numParticles; i++) {
+      const nextX = clampCorridor(particles[i].x + stepDelta + motionNoise * seededNormal(rng));
+      const nextW = particles[i].w * observationLikelihood(nextX, obsIsWall, obsIsDoor);
+      particles[i] = { x: nextX, w: nextW };
+      weightSum += nextW;
+    }
+    if (weightSum > 1e-15) {
+      for (let i = 0; i < numParticles; i++) {
+        particles[i].w /= weightSum;
+      }
+    } else {
+      for (let i = 0; i < numParticles; i++) {
+        particles[i].w = 1.0 / numParticles;
+      }
+    }
+
+    // Measure pre-resampling degeneracy and posterior stats
+    lastStats = computeStats(particles);
+    lastNEff = lastStats.nEff;
+    lastNEffRatio = lastNEff / numParticles;
+    lastHist = computeHistogram(particles);
+    const modesActive = countActiveModes(lastHist);
+
+    lastResampled = lastNEffRatio < resampleThreshold;
+    if (lastResampled) {
+      particles = systematicResample(particles);
+      lastHist = computeHistogram(particles);
+      lastStats = computeStats(particles);
+    }
+
+    trace.push({
+      step,
+      trueX,
+      ekfMean,
+      smcMean: lastStats.mean,
+      nEffRatio: lastNEffRatio,
+      modesActive
+    });
+  }
+
+  const smcMean = lastStats.mean;
+  const smcStd = lastStats.std;
+  const ekfStd = Math.sqrt(Math.max(0, ekfVar));
+  const smcErr = Math.abs(smcMean - trueX);
+  const ekfErr = Math.abs(ekfMean - trueX);
+
+  return {
+    doorPositions,
+    wallPosition,
+    trueX,
+    obsIsDoor,
+    particles,
+    nEff: lastNEff,
+    nEffRatio: lastNEffRatio,
+    resampled: lastResampled,
+    smcMean,
+    smcStd,
+    ekfMean,
+    ekfStd,
+    smcErr,
+    ekfErr,
+    histBins: lastHist,
+    trace
+  };
+}

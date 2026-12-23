@@ -739,3 +739,340 @@ export function computeSinkhornKnopp(params?: {
     costGap
   };
 }
+
+// ============================================================================
+// D.7: NRI Discrete Graph Sampling (DL2/sampling/graphs.ipynb)
+// ============================================================================
+
+export interface NriDiscreteGraphResult {
+  params: {
+    temperature: number;
+    klSparsityWeight: number;
+    numRolloutSteps: number;
+    noiseLevel: number;
+    seed: number;
+  };
+  trueAdj: Matrix;
+  edgeLogits: Matrix;
+  edgeProbs: Matrix;
+  sampledAdj: Matrix;
+  trueTraj: Vec2[][];
+  predTraj: Vec2[][];
+  rolloutMse: number;
+  edgeF1: number;
+  sparsityPct: number;
+  klLoss: number;
+  fullyConnectedMse: number;
+}
+
+function solveLinear6x6(A: number[][], b: number[]): number[] {
+  const n = 6;
+  const M = A.map((row, r) => [...row, b[r]]);
+  for (let col = 0; col < n; col++) {
+    let pivotRow = col;
+    let maxVal = Math.abs(M[col][col]);
+    for (let r = col + 1; r < n; r++) {
+      const val = Math.abs(M[r][col]);
+      if (val > maxVal) {
+        maxVal = val;
+        pivotRow = r;
+      }
+    }
+    if (pivotRow !== col) {
+      const tmp = M[col];
+      M[col] = M[pivotRow];
+      M[pivotRow] = tmp;
+    }
+    const diag = Math.abs(M[col][col]) > 1e-12 ? M[col][col] : 1e-12;
+    for (let r = col + 1; r < n; r++) {
+      const factor = M[r][col] / diag;
+      for (let c = col; c <= n; c++) {
+        M[r][c] -= factor * M[col][c];
+      }
+    }
+  }
+  const x = Array(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let sum = M[r][n];
+    for (let c = r + 1; c < n; c++) {
+      sum -= M[r][c] * x[c];
+    }
+    x[r] = sum / (Math.abs(M[r][r]) > 1e-12 ? M[r][r] : 1e-12);
+  }
+  return x;
+}
+
+export function computeNriDiscreteGraphSampling(params?: {
+  temperature?: number;
+  klSparsityWeight?: number;
+  numRolloutSteps?: number;
+  noiseLevel?: number;
+  seed?: number;
+}): NriDiscreteGraphResult {
+  const temperature = Math.max(0.05, Math.min(5.0, params?.temperature ?? 0.5));
+  const klSparsityWeight = Math.max(0.0, Math.min(2.0, params?.klSparsityWeight ?? 0.15));
+  const numRolloutSteps = Math.max(10, Math.min(80, Math.round(params?.numRolloutSteps ?? 30)));
+  const noiseLevel = Math.max(0.0, Math.min(1.0, params?.noiseLevel ?? 0.05));
+  const seed = params?.seed ?? 42;
+
+  const rng = createSeededRng(seed);
+  const N = 4;
+  const kSpring = 1.6;
+  const restLen = 0.85;
+  const dt = 0.05;
+
+  // Ground-truth 4-particle chain adjacency A*: (0,1), (1,2), (2,3)
+  const trueAdj: Matrix = [
+    [0, 1, 0, 0],
+    [1, 0, 1, 0],
+    [0, 1, 0, 1],
+    [0, 0, 1, 0]
+  ];
+
+  const fullyConnectedAdj: Matrix = [
+    [0, 1, 1, 1],
+    [1, 0, 1, 1],
+    [1, 1, 0, 1],
+    [1, 1, 1, 0]
+  ];
+
+  const pairs: [number, number][] = [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+    [1, 2],
+    [1, 3],
+    [2, 3]
+  ];
+
+  const springForce = (xi: Vec2, xj: Vec2): Vec2 => {
+    const dx = xj[0] - xi[0];
+    const dy = xj[1] - xi[1];
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-8) return [0, 0];
+    const fMag = (kSpring * (dist - restLen)) / dist;
+    return [fMag * dx, fMag * dy];
+  };
+
+  const basePos: Vec2[] = [
+    [-1.1, -0.35],
+    [-0.35, 0.45],
+    [0.4, -0.4],
+    [1.15, 0.35]
+  ];
+  const baseVel: Vec2[] = [
+    [0.25, 0.55],
+    [-0.35, 0.25],
+    [0.4, -0.3],
+    [-0.25, -0.5]
+  ];
+
+  const initPos: Vec2[] = basePos.map((p) => [
+    p[0] + 0.04 * seededNormal(rng),
+    p[1] + 0.04 * seededNormal(rng)
+  ]);
+  const initVel: Vec2[] = baseVel.map((v) => [
+    v[0] + 0.04 * seededNormal(rng),
+    v[1] + 0.04 * seededNormal(rng)
+  ]);
+
+  const simulateRollout = (
+    startPos: Vec2[],
+    startVel: Vec2[],
+    adj: Matrix,
+    steps: number
+  ): { posHist: Vec2[][]; velHist: Vec2[][] } => {
+    const pos: Vec2[] = startPos.map((p) => [p[0], p[1]]);
+    const vel: Vec2[] = startVel.map((v) => [v[0], v[1]]);
+    const posHist: Vec2[][] = [pos.map((p) => [p[0], p[1]])];
+    const velHist: Vec2[][] = [vel.map((v) => [v[0], v[1]])];
+
+    for (let t = 0; t < steps; t++) {
+      for (let i = 0; i < N; i++) {
+        let fx = 0;
+        let fy = 0;
+        for (let j = 0; j < N; j++) {
+          if (i !== j && adj[i][j] > 0) {
+            const [fijx, fijy] = springForce(pos[i], pos[j]);
+            fx += adj[i][j] * fijx;
+            fy += adj[i][j] * fijy;
+          }
+        }
+        vel[i][0] += dt * fx;
+        vel[i][1] += dt * fy;
+      }
+      for (let i = 0; i < N; i++) {
+        pos[i][0] += dt * vel[i][0];
+        pos[i][1] += dt * vel[i][1];
+      }
+      posHist.push(pos.map((p) => [p[0], p[1]]));
+      velHist.push(vel.map((v) => [v[0], v[1]]));
+    }
+    return { posHist, velHist };
+  };
+
+  // Observe an initial trajectory window to infer pairwise interaction logits
+  const obsSteps = 24;
+  const obsRollout = simulateRollout(initPos, initVel, trueAdj, obsSteps);
+  const obsPos = obsRollout.posHist.map((step) =>
+    step.map((p): Vec2 => [
+      p[0] + 0.02 * noiseLevel * seededNormal(rng),
+      p[1] + 0.02 * noiseLevel * seededNormal(rng)
+    ])
+  );
+  const obsVel = obsRollout.velHist.map((step) =>
+    step.map((v): Vec2 => [
+      v[0] + 0.05 * noiseLevel * seededNormal(rng),
+      v[1] + 0.05 * noiseLevel * seededNormal(rng)
+    ])
+  );
+
+  // Encoder: estimate edge coupling weights via regularized normal equations over trajectory forces
+  const G: number[][] = Array.from({ length: 6 }, () => Array(6).fill(0));
+  const b: number[] = Array(6).fill(0);
+  const ridge = 0.04 + 4.0 * noiseLevel * noiseLevel;
+
+  for (let t = 0; t < obsSteps; t++) {
+    for (let i = 0; i < N; i++) {
+      const ax = (obsVel[t + 1][i][0] - obsVel[t][i][0]) / dt;
+      const ay = (obsVel[t + 1][i][1] - obsVel[t][i][1]) / dt;
+
+      const phiX = Array(6).fill(0);
+      const phiY = Array(6).fill(0);
+      for (let e = 0; e < 6; e++) {
+        const [u, v] = pairs[e];
+        if (u === i) {
+          const [fx, fy] = springForce(obsPos[t][u], obsPos[t][v]);
+          phiX[e] = fx;
+          phiY[e] = fy;
+        } else if (v === i) {
+          const [fx, fy] = springForce(obsPos[t][v], obsPos[t][u]);
+          phiX[e] = fx;
+          phiY[e] = fy;
+        }
+      }
+
+      for (let e1 = 0; e1 < 6; e1++) {
+        b[e1] += phiX[e1] * ax + phiY[e1] * ay;
+        for (let e2 = 0; e2 < 6; e2++) {
+          G[e1][e2] += phiX[e1] * phiX[e2] + phiY[e1] * phiY[e2];
+        }
+      }
+    }
+  }
+  for (let e = 0; e < 6; e++) {
+    G[e][e] += ridge;
+  }
+  const inferredWeights = solveLinear6x6(G, b);
+
+  const edgeLogits: Matrix = Array.from({ length: N }, () => Array(N).fill(0));
+  const edgeProbs: Matrix = Array.from({ length: N }, () => Array(N).fill(0));
+  const sampledAdj: Matrix = Array.from({ length: N }, () => Array(N).fill(0));
+
+  const logitGain = 7.5 / (1.0 + 3.0 * noiseLevel);
+  const sparsePriorProb = 0.15;
+  let klSum = 0;
+  let sampledMassSum = 0;
+
+  const sigmoid = (z: number): number => {
+    if (z >= 0) {
+      const ez = Math.exp(-z);
+      return 1 / (1 + ez);
+    }
+    const ez = Math.exp(z);
+    return ez / (1 + ez);
+  };
+
+  for (let e = 0; e < 6; e++) {
+    const [u, v] = pairs[e];
+    const rawLogit = logitGain * (inferredWeights[e] - 0.5);
+    const shiftedLogit = rawLogit - klSparsityWeight * 2.4;
+    const prob = sigmoid(shiftedLogit);
+
+    edgeLogits[u][v] = shiftedLogit;
+    edgeLogits[v][u] = shiftedLogit;
+    edgeProbs[u][v] = prob;
+    edgeProbs[v][u] = prob;
+
+    const qClamped = Math.max(1e-6, Math.min(1 - 1e-6, prob));
+    klSum +=
+      qClamped * Math.log(qClamped / sparsePriorProb) +
+      (1 - qClamped) * Math.log((1 - qClamped) / (1 - sparsePriorProb));
+
+    // Binary Gumbel-Softmax (Concrete) edge sample
+    const u0 = Math.max(1e-6, Math.min(1 - 1e-6, rng()));
+    const u1 = Math.max(1e-6, Math.min(1 - 1e-6, rng()));
+    const g0 = -Math.log(-Math.log(u0));
+    const g1 = -Math.log(-Math.log(u1));
+    const sampleVal = sigmoid((shiftedLogit + g1 - g0) / temperature);
+
+    sampledAdj[u][v] = sampleVal;
+    sampledAdj[v][u] = sampleVal;
+    sampledMassSum += sampleVal;
+  }
+
+  const klLoss = klSum / 6;
+  const sparsityPct = (sampledMassSum / 6) * 100;
+
+  let tp = 0;
+  let fp = 0;
+  let fn = 0;
+  for (let e = 0; e < 6; e++) {
+    const [u, v] = pairs[e];
+    const pred = sampledAdj[u][v] >= 0.5 ? 1 : 0;
+    const truth = trueAdj[u][v];
+    if (pred === 1 && truth === 1) tp++;
+    else if (pred === 1 && truth === 0) fp++;
+    else if (pred === 0 && truth === 1) fn++;
+  }
+  const denomF1 = 2 * tp + fp + fn;
+  const edgeF1 = denomF1 > 0 ? (2 * tp) / denomF1 : 1.0;
+
+  const trueSim = simulateRollout(initPos, initVel, trueAdj, numRolloutSteps);
+  const predSim = simulateRollout(initPos, initVel, sampledAdj, numRolloutSteps);
+  const fcSim = simulateRollout(initPos, initVel, fullyConnectedAdj, numRolloutSteps);
+
+  const toParticleTraj = (posHist: Vec2[][]): Vec2[][] => {
+    const out: Vec2[][] = Array.from({ length: N }, () => []);
+    for (let t = 0; t < posHist.length; t++) {
+      for (let i = 0; i < N; i++) {
+        out[i].push([posHist[t][i][0], posHist[t][i][1]]);
+      }
+    }
+    return out;
+  };
+
+  const computeTrajMse = (posA: Vec2[][], posB: Vec2[][]): number => {
+    let sqErr = 0;
+    let count = 0;
+    for (let t = 1; t < posA.length; t++) {
+      for (let i = 0; i < N; i++) {
+        const dx = posA[t][i][0] - posB[t][i][0];
+        const dy = posA[t][i][1] - posB[t][i][1];
+        sqErr += dx * dx + dy * dy;
+        count += 2;
+      }
+    }
+    return count > 0 ? sqErr / count : 0;
+  };
+
+  const trueTraj = toParticleTraj(trueSim.posHist);
+  const predTraj = toParticleTraj(predSim.posHist);
+  const rolloutMse = computeTrajMse(predSim.posHist, trueSim.posHist);
+  const fullyConnectedMse = computeTrajMse(fcSim.posHist, trueSim.posHist);
+
+  return {
+    params: { temperature, klSparsityWeight, numRolloutSteps, noiseLevel, seed },
+    trueAdj,
+    edgeLogits,
+    edgeProbs,
+    sampledAdj,
+    trueTraj,
+    predTraj,
+    rolloutMse,
+    edgeF1,
+    sparsityPct,
+    klLoss,
+    fullyConnectedMse
+  };
+}
