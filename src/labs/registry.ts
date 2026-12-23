@@ -3,6 +3,7 @@ import { FOUNDATIONS_LABS } from "./foundations/index.js";
 import { ML_THEORY_LABS } from "./mlTheory/index.js";
 import { GEN_DIFFUSION_LABS } from "./genDiffusion/index.js";
 import { GEOM_DYNAMICAL_LABS } from "./geomDynamical/index.js";
+import { RL_SEQUENTIAL_LABS } from "./rlSequential/index.js";
 import { PILLAR1_LABS } from "./pillar1/index.js";
 import { PILLAR2_LABS } from "./pillar2/index.js";
 import { PILLAR3_LABS } from "./pillar3/index.js";
@@ -14,6 +15,7 @@ export const ALL_LABS: LabDefinition[] = [
   ...ML_THEORY_LABS,
   ...GEN_DIFFUSION_LABS,
   ...GEOM_DYNAMICAL_LABS,
+  ...RL_SEQUENTIAL_LABS,
   ...PILLAR1_LABS,
   ...PILLAR2_LABS,
   ...PILLAR3_LABS,

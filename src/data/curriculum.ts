@@ -358,7 +358,8 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     prerequisites: [
       { code: "D.1", slug: "mcmc-gibbs-hmc-ebm-langevin" },
       { code: "D.2", slug: "vae-hierarchical-iwae-flow-priors" },
-      { code: "0.2", slug: "flow-matching-vs-mse" }
+      { code: "0.2", slug: "flow-matching-vs-mse" },
+      { code: "G.4", slug: "neural-odes-adjoint-sindy-discovery" }
     ],
     estimatedMinutes: 10,
     coreInsight:
@@ -467,6 +468,60 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 9,
     coreInsight:
       "Constant negative curvature on the Poincare disk and Lorentz hyperboloid expands volume exponentially so trees embed with much lower distortion than flat Euclidean space."
+  },
+  {
+    slug: "neural-odes-adjoint-sindy-discovery",
+    pillarId: "geom_dynamical",
+    trackIndex: 2,
+    trackTitle: "Continuous Dynamics & Causal Discovery",
+    orderInPillar: 4,
+    motivatedBy: {
+      fromCode: "G.3",
+      bridge: "Continuous-time differential flows and sparse governing-equation discovery"
+    },
+    prerequisites: [
+      { code: "0.3", slug: "adjoints-and-conformal" },
+      { code: "0.5", slug: "lagrangian-symplectic-equivariance" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Neural ODEs replace discrete residual layers with adaptive continuous integrators trained via O(1)-memory adjoints, while SINDy applies STLSQ thresholding to isolate compact governing laws."
+  },
+  {
+    slug: "causal-scm-interventions-citris",
+    pillarId: "geom_dynamical",
+    trackIndex: 2,
+    trackTitle: "Continuous Dynamics & Causal Discovery",
+    orderInPillar: 5,
+    motivatedBy: {
+      fromCode: "G.4",
+      bridge: "Separating true interventional mechanisms from observational confounding in temporal latents"
+    },
+    prerequisites: [
+      { code: "M.5", slug: "graphical-models-dsep-belief-prop" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Pearl's do-operator severs incoming arrows to break backdoor confounding and Simpson sign reversal, while CITRIS exploits sparse temporal interventions to identify entangled latent causal factors."
+  },
+
+  // =========================================================
+  // Pillar F4: RL & Sequential State Estimation (Track 1: R.1)
+  // =========================================================
+  {
+    slug: "hmm-forward-backward-kalman-rts",
+    pillarId: "rl_sequential",
+    trackIndex: 1,
+    trackTitle: "State-Space Filtering, RL & Meta-Learning",
+    orderInPillar: 1,
+    isStartHere: true,
+    prerequisites: [
+      { code: "M.2", slug: "gaussian-precision-exponential-family" },
+      { code: "M.5", slug: "graphical-models-dsep-belief-prop" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Forward-backward alpha-beta message passing and Viterbi decoding solve discrete HMM chains exactly, while Kalman filtering and backward RTS smoothing generalize sequential inference to linear-Gaussian kinematics."
   },
 
 
@@ -855,7 +910,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "4.1",
       bridge: "Closing corridor drift with Joseph EKF & Huber pose graphs"
     },
-    prerequisites: [{ code: "M.2", slug: "gaussian-precision-exponential-family" }],
+    prerequisites: [
+      { code: "M.2", slug: "gaussian-precision-exponential-family" },
+      { code: "R.1", slug: "hmm-forward-backward-kalman-rts" }
+    ],
     coreInsight:
       "Loop closures snap accumulated odometry drift back onto a globally consistent map when paired with robust Huber kernels."
   },
@@ -910,7 +968,8 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     },
     prerequisites: [
       { code: "M.6", slug: "em-variational-inference-ppca" },
-      { code: "M.8", slug: "contrastive-infonce-adversarial-pgd" }
+      { code: "M.8", slug: "contrastive-infonce-adversarial-pgd" },
+      { code: "G.4", slug: "neural-odes-adjoint-sindy-discovery" }
     ],
     coreInsight:
       "Predicting abstract visual representations lets JEPA world models plan goal-reaching MPC trajectories without wasting capacity on pixel clutter."
@@ -926,7 +985,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "4.3",
       bridge: "How Genie discovers latent actions & VICReg prevents collapse"
     },
-    prerequisites: [{ code: "D.4", slug: "autoregressive-masked-discrete-diffusion" }],
+    prerequisites: [
+      { code: "D.4", slug: "autoregressive-masked-discrete-diffusion" },
+      { code: "G.5", slug: "causal-scm-interventions-citris" }
+    ],
     coreInsight:
       "Latent action quantization extracts controllable verbs from unlabeled video while variance-covariance penalties prevent representation collapse."
   },
@@ -1010,6 +1072,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "5.2",
       bridge: "Unifying reactive VLAs with predictive world-model shooting & RL"
     },
+    prerequisites: [
+      { code: "G.5", slug: "causal-scm-interventions-citris" }
+    ],
     coreInsight:
       "Pairing fast reactive VLA chunks with forward world-model rollouts catches impending failures before physical contact occurs."
   },

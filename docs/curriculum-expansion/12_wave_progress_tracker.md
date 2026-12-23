@@ -57,10 +57,10 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `G.2` `message-passing-gnn-spectral-oversmoothing`
 - [x] `G.3` `hyperbolic-poincare-lorentz-hierarchies`
 
-## Wave 5B: `F3` Dynamical/Causal & `F4` Sequential (`68 -> 71` Labs) (Pending)
-- [ ] `G.4` `neural-odes-adjoint-sindy-discovery`
-- [ ] `G.5` `causal-scm-interventions-citris`
-- [ ] `R.1` `hmm-forward-backward-kalman-rts`
+## Wave 5B: `F3` Dynamical/Causal & `F4` Sequential (`68 -> 71` Labs) (Completed)
+- [x] `G.4` `neural-odes-adjoint-sindy-discovery`
+- [x] `G.5` `causal-scm-interventions-citris`
+- [x] `R.1` `hmm-forward-backward-kalman-rts`
 
 ## Wave 6: `F4` RL/Meta & `P6` LLM Foundations (`71 -> 75` Labs) (Pending)
 - [ ] `R.2` `mdp-bellman-td-gae-actor-critic`

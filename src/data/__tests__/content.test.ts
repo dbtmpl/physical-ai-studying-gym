@@ -33,8 +33,8 @@ const EXPECTED_PILLAR_COUNTS: Record<PillarId, number> = {
   foundations: 12,
   ml_theory: 8,
   gen_diffusion: 6,
-  geom_dynamical: 3,
-  rl_sequential: 0,
+  geom_dynamical: 5,
+  rl_sequential: 1,
   pillar1: 12,
   pillar2: 6,
   pillar3: 6,
@@ -261,18 +261,19 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
 describe("Physical AI Studying Gym content integrity", () => {
   it("registers all labs in order with unique slugs and codes and exact per-pillar counts", () => {
     expect(ALL_LABS).toHaveLength(expectedTotalLabs);
-    expect(expectedTotalLabs).toBe(68);
+    expect(expectedTotalLabs).toBe(71);
 
     const slugs = ALL_LABS.map((l) => l.slug);
     const codes = ALL_LABS.map((l) => l.code);
-    expect(new Set(slugs).size).toBe(68);
-    expect(new Set(codes).size).toBe(68);
+    expect(new Set(slugs).size).toBe(expectedTotalLabs);
+    expect(new Set(codes).size).toBe(expectedTotalLabs);
 
     expect(codes).toEqual([
       "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12",
       "M.1", "M.2", "M.3", "M.4", "M.5", "M.6", "M.7", "M.8",
       "D.1", "D.2", "D.3", "D.4", "D.5", "D.6",
-      "G.1", "G.2", "G.3",
+      "G.1", "G.2", "G.3", "G.4", "G.5",
+      "R.1",
       "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12",
       "2.1", "2.2", "2.3", "2.4", "2.5", "2.6",
       "3.1", "3.2", "3.3", "3.4", "3.5", "3.6",
@@ -309,8 +310,8 @@ describe("Physical AI Studying Gym content integrity", () => {
     }
   });
 
-  it("provides complete 3-track curriculum metadata for all 68 labs across all 9 populated pillars", () => {
-    expect(CURRICULUM_LIST).toHaveLength(68);
+  it("provides complete 3-track curriculum metadata for all labs across populated pillars", () => {
+    expect(CURRICULUM_LIST).toHaveLength(expectedTotalLabs);
 
     const ordersByPillar = new Map<PillarId, Set<number>>();
     const startHereCounts = new Map<PillarId, number>();
@@ -776,8 +777,8 @@ describe("Physical AI Studying Gym content integrity", () => {
     ).toEqual([]);
   });
 
-  it("enforces textbook intro depth (4..7 intros), 4-option checks, and >= 5 varied mastery quizzes across all 68 labs", () => {
-    expect(ALL_LABS).toHaveLength(68);
+  it("enforces textbook intro depth (4..7 intros), 4-option checks, and >= 5 varied mastery quizzes across all labs", () => {
+    expect(ALL_LABS).toHaveLength(expectedTotalLabs);
 
     for (const lab of ALL_LABS) {
       const intros = lab.introPages ?? [];
