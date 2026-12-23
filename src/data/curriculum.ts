@@ -1333,7 +1333,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     ],
     estimatedMinutes: 10,
     coreInsight:
-      "PagedAttention cuts KV fragmentation, speculative decoding amortizes target reads across verified drafts, AWQ protects outlier channels in INT4, and LoRA adapts rank-r subspaces."
+      "Roofline arithmetic intensity separates memory-bound decode from compute-bound prefill, PagedAttention removes KV fragmentation, and speculative decoding amortizes target reads across verified drafts."
   },
   {
     slug: "rlhf-ppo-boltzmann-dpo-alignment",
@@ -1388,7 +1388,79 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     ],
     estimatedMinutes: 11,
     coreInsight:
-      "ViT patch cost scales quadratically, RAG distractors dilute attention beyond optimal top-k, tool verification tames p^H agent decay, and L1 SAEs untangle superposition."
+      "ViT patch token cost scales quadratically with image resolution, RAG distractors dilute attention beyond optimal top-k, and tool verification tames p^H agent horizon decay."
+  },
+  {
+    slug: "peft-lora-qlora-quantization-model-merging",
+    pillarId: "pillar6_llm",
+    trackIndex: 2,
+    trackTitle: "Parallel Systems & Subquadratic Architectures",
+    orderInPillar: 10,
+    motivatedBy: {
+      fromCode: "L.6",
+      bridge: "Compressing weights and adapting 70B models on a single GPU without outlier distortion"
+    },
+    prerequisites: [
+      { code: "L.6", slug: "llm-serving-paged-kv-speculative-peft-ptq" },
+      { code: "L.3", slug: "distributed-5d-parallelism-zero-fsdp" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "AWQ protects outlier weight channels in INT4/NF4, LoRA/DoRA/QLoRA and GaLore slash fine-tuning memory, and TIES resolves sign conflicts when merging multi-task adapters."
+  },
+  {
+    slug: "superposition-sparse-autoencoders-mechanistic-interp",
+    pillarId: "pillar6_llm",
+    trackIndex: 3,
+    trackTitle: "Alignment, Reasoning & Multimodal Interpretability",
+    orderInPillar: 11,
+    motivatedBy: {
+      fromCode: "L.9",
+      bridge: "Decomposing polysemantic residual-stream neurons into monosemantic sparse features"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Sparse networks pack more features than neurons via nearly orthogonal superposition, and overcomplete L1 Sparse Autoencoders untangle them while balancing shrinkage against dead units."
+  },
+  {
+    slug: "tokenization-bpe-long-context-yarn-data-collapse",
+    pillarId: "pillar6_llm",
+    trackIndex: 1,
+    trackTitle: "Modern Decoder & Scaling Laws",
+    orderInPillar: 12,
+    motivatedBy: {
+      fromCode: "L.1",
+      bridge: "Subword vocabulary fertility, long-context RoPE extrapolation, MLA KV compression, and synthetic data collapse"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "L.2", slug: "chinchilla-scaling-laws-mup-emergence" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "BPE trades vocabulary size for sequence fertility, YaRN and Attention Sinks stabilize long-context attention, MLA compresses KV caches into low-rank latents, and real data anchors prevent model collapse."
+  },
+  {
+    slug: "in-context-learning-induction-heads-fim-code",
+    pillarId: "pillar6_llm",
+    trackIndex: 3,
+    trackTitle: "Alignment, Reasoning & Multimodal Interpretability",
+    orderInPillar: 13,
+    motivatedBy: {
+      fromCode: "L.11",
+      bridge: "Tracing two-layer induction circuits behind few-shot learning and rearranging causal spans for Fill-in-the-Middle code"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "L.11", slug: "superposition-sparse-autoencoders-mechanistic-interp" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Two-layer previous-token plus induction heads phase-transition into few-shot pattern copying, while PSM Fill-in-the-Middle unlocks suffix-aware code completion under strict causal masking."
   },
 
   // =========================================================

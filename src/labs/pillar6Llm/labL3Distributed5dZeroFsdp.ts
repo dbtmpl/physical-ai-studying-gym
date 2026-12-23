@@ -5,7 +5,8 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  isHandleFocused
+  isHandleFocused,
+  type PanelBox
 } from "../../components/canvasPrimitives";
 import { computeDistributed5dParallelism } from "../../sim/llmSystemsArchCore";
 import type {
@@ -26,6 +27,8 @@ export interface LabL3Sim {
   dpDegree: 1 | 2 | 4 | 8;
   tpDegree: 1 | 2 | 4;
   ppDegree: 1 | 2 | 4;
+  cpDegree: 1 | 2 | 4;
+  activationCheckpointing: boolean;
   microbatchesM: number;
   seqLen: number;
   interNodeBwGBps: number;
@@ -39,15 +42,21 @@ const DEFAULT_PARAMS: LabParams = {
   dpDegree: 4,
   tpDegree: 2,
   ppDegree: 2,
+  cpDegree: 1,
+  activationCheckpointing: false,
   microbatchesM: 8,
   seqLen: 4096,
   interNodeBwGBps: 200
 };
 
+function buildParamsKey(sim: Omit<LabL3Sim, "lastParamsKey">): string {
+  return `${sim.view}|${sim.modelParamsB}|${sim.zeroStage}|${sim.dpDegree}|${sim.tpDegree}|${sim.ppDegree}|${sim.cpDegree}|${sim.activationCheckpointing}|${sim.microbatchesM}|${sim.seqLen}|${sim.interNodeBwGBps}`;
+}
+
 function toSimParams(params: LabParams): LabL3Sim {
   const viewRaw = String(params.view ?? "memory");
   const view: "memory" | "pipeline" = viewRaw === "pipeline" ? "pipeline" : "memory";
-  const modelParamsB = clamp(Number(params.modelParamsB ?? 13), 7, 70);
+  const modelParamsB = clamp(Math.round(Number(params.modelParamsB ?? 13)), 7, 70);
   const zeroStageRaw = Number(params.zeroStage ?? 0);
   const zeroStage = (zeroStageRaw === 1 || zeroStageRaw === 2 || zeroStageRaw === 3 ? zeroStageRaw : 0) as 0 | 1 | 2 | 3;
   const dpRaw = Number(params.dpDegree ?? 4);
@@ -56,23 +65,29 @@ function toSimParams(params: LabParams): LabL3Sim {
   const tpDegree = (tpRaw === 1 || tpRaw === 4 ? tpRaw : 2) as 1 | 2 | 4;
   const ppRaw = Number(params.ppDegree ?? 2);
   const ppDegree = (ppRaw === 1 || ppRaw === 4 ? ppRaw : 2) as 1 | 2 | 4;
+  const cpRaw = Number(params.cpDegree ?? 1);
+  const cpDegree = (cpRaw === 2 || cpRaw === 4 ? cpRaw : 1) as 1 | 2 | 4;
+  const rawAct = params.activationCheckpointing;
+  const activationCheckpointing =
+    rawAct === true || rawAct === "true" || rawAct === "full" || rawAct === "selective";
   const microbatchesM = clamp(Math.round(Number(params.microbatchesM ?? 8)), 2, 16);
   const seqLen = clamp(Math.round(Number(params.seqLen ?? 4096)), 1024, 8192);
   const interNodeBwGBps = clamp(Math.round(Number(params.interNodeBwGBps ?? 200)), 50, 400);
 
-  const lastParamsKey = `${view}|${modelParamsB}|${zeroStage}|${dpDegree}|${tpDegree}|${ppDegree}|${microbatchesM}|${seqLen}|${interNodeBwGBps}`;
-  return {
+  const base = {
     view,
     modelParamsB,
     zeroStage,
     dpDegree,
     tpDegree,
     ppDegree,
+    cpDegree,
+    activationCheckpointing,
     microbatchesM,
     seqLen,
-    interNodeBwGBps,
-    lastParamsKey
+    interNodeBwGBps
   };
+  return { ...base, lastParamsKey: buildParamsKey(base) };
 }
 
 function syncSimWithParams(sim: LabL3Sim, params: LabParams): void {
@@ -80,6 +95,51 @@ function syncSimWithParams(sim: LabL3Sim, params: LabParams): void {
   if (sim.lastParamsKey !== next.lastParamsKey) {
     Object.assign(sim, next);
   }
+}
+
+function evalSim(sim: LabL3Sim) {
+  return computeDistributed5dParallelism({
+    modelParamsB: sim.modelParamsB,
+    zeroStage: sim.zeroStage,
+    dpDegree: sim.dpDegree,
+    tpDegree: sim.tpDegree,
+    ppDegree: sim.ppDegree,
+    cpDegree: sim.cpDegree,
+    activationCheckpointing: sim.activationCheckpointing ? "full" : "none",
+    microbatchesM: sim.microbatchesM,
+    seqLen: sim.seqLen,
+    interNodeBwGBps: sim.interNodeBwGBps
+  });
+}
+
+function estimatePanelInnerRect(panel: PanelBox): SafeRect {
+  const isCompactH = panel.h < 148;
+  const isUltraCompact = panel.h < 120;
+  const pad = isCompactH ? (isUltraCompact ? 6 : 8) : panel.w < 460 ? 10 : 12;
+  const headerH = isCompactH ? (isUltraCompact ? 19 : 22) : panel.w < 460 ? 30 : 34;
+  const ix = panel.x + pad;
+  const iy = panel.y + headerH + 2;
+  const iw = Math.max(20, panel.w - pad * 2);
+  const ih = Math.max(20, panel.h - headerH - pad - 2);
+  return {
+    x: ix,
+    y: iy,
+    w: iw,
+    h: ih,
+    cx: ix + iw * 0.5,
+    cy: iy + ih * 0.5,
+    fullW: panel.w,
+    fullH: panel.h
+  };
+}
+
+function getHandleTrackGeom(leftInner: SafeRect) {
+  const isCompact = leftInner.w < 260 || leftInner.h < 160;
+  const sidePad = isCompact ? 14 : 20;
+  const trackX = leftInner.x + sidePad;
+  const trackW = Math.max(60, leftInner.w - sidePad * 2);
+  const trackY = leftInner.y + leftInner.h - (isCompact ? 11 : 14);
+  return { trackX, trackW, trackY, isCompact };
 }
 
 const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setParam }) => {
@@ -118,7 +178,7 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Model Params: ${p.modelParamsB}B`),
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Model Size: ${p.modelParamsB}B`),
       React.createElement("input", {
         type: "range",
         min: 7,
@@ -142,7 +202,7 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
               "button",
               {
                 key: s,
-                onClick: () => setParam("zeroStage", s),
+                onClick: () => setParam("zeroStage", String(s)),
                 style: {
                   flex: 1,
                   padding: "4px",
@@ -164,7 +224,7 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
       React.createElement(
         "div",
         null,
-        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Data Parallel Degree: DP=${p.dpDegree}`),
+        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Data Parallel: DP=${p.dpDegree}`),
         React.createElement(
           "div",
           { style: { display: "flex", gap: "4px" } },
@@ -173,7 +233,7 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
               "button",
               {
                 key: d,
-                onClick: () => setParam("dpDegree", d),
+                onClick: () => setParam("dpDegree", String(d)),
                 style: {
                   flex: 1,
                   padding: "4px",
@@ -191,6 +251,89 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
           )
         )
       ),
+    React.createElement(
+      "div",
+      null,
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Tensor Parallel: TP=${p.tpDegree}`),
+      React.createElement(
+        "div",
+        { style: { display: "flex", gap: "4px" } },
+        [1, 2, 4].map((tp) =>
+          React.createElement(
+            "button",
+            {
+              key: tp,
+              onClick: () => setParam("tpDegree", String(tp)),
+              style: {
+                flex: 1,
+                padding: "4px",
+                borderRadius: "4px",
+                fontSize: "11px",
+                fontWeight: 600,
+                cursor: "pointer",
+                background: p.tpDegree === tp ? PALETTE.blue : PALETTE.soft,
+                color: p.tpDegree === tp ? "#ffffff" : PALETTE.ink,
+                border: `1px solid ${PALETTE.line}`
+              }
+            },
+            `TP=${tp}`
+          )
+        )
+      )
+    ),
+    React.createElement(
+      "div",
+      null,
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Context Parallel: CP=${p.cpDegree}`),
+      React.createElement(
+        "div",
+        { style: { display: "flex", gap: "4px" } },
+        [1, 2, 4].map((cp) =>
+          React.createElement(
+            "button",
+            {
+              key: cp,
+              onClick: () => setParam("cpDegree", String(cp)),
+              style: {
+                flex: 1,
+                padding: "4px",
+                borderRadius: "4px",
+                fontSize: "11px",
+                fontWeight: 600,
+                cursor: "pointer",
+                background: p.cpDegree === cp ? PALETTE.green : PALETTE.soft,
+                color: p.cpDegree === cp ? "#ffffff" : PALETTE.ink,
+                border: `1px solid ${PALETTE.line}`
+              }
+            },
+            `CP=${cp}`
+          )
+        )
+      )
+    ),
+    p.view === "memory" &&
+      React.createElement(
+        "div",
+        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+        React.createElement("span", { style: { color: PALETTE.sub } }, "Act Checkpointing"),
+        React.createElement(
+          "button",
+          {
+            onClick: () => setParam("activationCheckpointing", !p.activationCheckpointing),
+            style: {
+              padding: "4px 10px",
+              borderRadius: "4px",
+              fontSize: "11px",
+              fontWeight: 600,
+              cursor: "pointer",
+              background: p.activationCheckpointing ? PALETTE.green : PALETTE.soft,
+              color: p.activationCheckpointing ? "#ffffff" : PALETTE.ink,
+              border: `1px solid ${PALETTE.line}`
+            }
+          },
+          p.activationCheckpointing ? "Full" : "Off"
+        )
+      ),
     p.view === "pipeline" &&
       React.createElement(
         "div",
@@ -204,7 +347,7 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
               "button",
               {
                 key: pp,
-                onClick: () => setParam("ppDegree", pp),
+                onClick: () => setParam("ppDegree", String(pp)),
                 style: {
                   flex: 1,
                   padding: "4px",
@@ -226,7 +369,7 @@ const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setPara
       React.createElement(
         "div",
         null,
-        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Microbatches M: ${p.microbatchesM}`),
+        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Microbatches: ${p.microbatchesM}`),
         React.createElement("input", {
           type: "range",
           min: 2,
@@ -261,10 +404,10 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
   pillarId: "pillar6_llm",
   title: "Distributed 5D Parallelism, ZeRO/FSDP Sharding & Pipeline Bubbles",
   shortTitle: "5D Parallelism & FSDP",
-  subtitle: "Explore tensor, sequence, data, pipeline parallelism, ZeRO/FSDP optimizer sharding, and 1F1B pipeline bubble schedules.",
+  subtitle: "Explore tensor, context, data, and pipeline parallelism alongside ZeRO/FSDP optimizer sharding, activation checkpointing, and 1F1B pipeline schedules.",
   tags: ["LLMs & FMs", "ML Architecture", "Foundational"],
   previewKind: "parallel-mesh",
-  controlsSummary: "Toggle memory and pipeline views, tune model parameter scale, ZeRO stage, DP/TP/PP degrees, microbatches, and interconnect bandwidth.",
+  controlsSummary: "Switch between HBM memory breakdown and 1F1B pipeline views, and tune model size, ZeRO stage, data/tensor/context/pipeline parallelism, activation checkpointing, microbatches, and bandwidth.",
   landmarkPapers: ["rajbhandari2020zero", "dao2022flashattn", "lippe2025uvadlc"],
 
   defaultParams: DEFAULT_PARAMS,
@@ -278,26 +421,26 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     {
       id: "ddp-oom",
       label: "Standard DDP OOM",
-      description: "30B parameter model with standard DDP and ZeRO-0 on 80GB H100s, triggering an out-of-memory error.",
-      params: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2, microbatchesM: 8, seqLen: 4096, interNodeBwGBps: 200 }
+      description: "30B parameter model with unsharded optimizer state on 80 GB H100 GPUs, exceeding single-rank memory.",
+      params: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false, microbatchesM: 8, seqLen: 4096, interNodeBwGBps: 200 }
     },
     {
       id: "zero3-fsdp",
       label: "ZeRO-3 FSDP Fit",
-      description: "Sharding optimizer states, gradients, and model parameters across DP ranks to fit comfortably in 80GB HBM.",
-      params: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 2, ppDegree: 1, microbatchesM: 8, seqLen: 4096, interNodeBwGBps: 200 }
+      description: "Sharding optimizer states, gradients, and model parameters across data-parallel ranks to fit within 80 GiB HBM.",
+      params: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 2, ppDegree: 1, cpDegree: 1, activationCheckpointing: false, microbatchesM: 8, seqLen: 4096, interNodeBwGBps: 200 }
     },
     {
       id: "pp-high-bubble",
       label: "PP High Bubble",
-      description: "Pipeline parallelism with few microbatches showing a large idle bubble fraction and reduced MFU.",
-      params: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 3, seqLen: 4096, interNodeBwGBps: 100 }
+      description: "Pipeline parallelism with few microbatches showing a large idle bubble fraction and reduced Model Flop Utilization.",
+      params: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 3, seqLen: 4096, interNodeBwGBps: 100 }
     },
     {
       id: "pp-1f1b-balanced",
       label: "1F1B Balanced Schedule",
-      description: "Optimized 1F1B microbatch pipelining that shrinks pipeline bubbles and maximizes model floating-point utilization.",
-      params: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 12, seqLen: 4096, interNodeBwGBps: 300 }
+      description: "Balanced 1F1B microbatch pipelining that shrinks idle bubbles and raises Model Flop Utilization.",
+      params: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, seqLen: 4096, interNodeBwGBps: 300 }
     }
   ],
 
@@ -334,7 +477,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     {
       kind: "segment",
       key: "dpDegree",
-      label: "Data Parallel DP",
+      label: "Data Parallel",
       options: [
         { label: "1", value: "1" },
         { label: "2", value: "2" },
@@ -345,8 +488,38 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     },
     {
       kind: "segment",
+      key: "tpDegree",
+      label: "Tensor Parallel",
+      options: [
+        { label: "1", value: "1" },
+        { label: "2", value: "2" },
+        { label: "4", value: "4" }
+      ],
+      visibleWhen: (p: LabParams) => String(p.view ?? "memory") === "memory"
+    },
+    {
+      kind: "segment",
+      key: "cpDegree",
+      label: "Context Parallel",
+      options: [
+        { label: "1", value: "1" },
+        { label: "2", value: "2" },
+        { label: "4", value: "4" }
+      ],
+      visibleWhen: (p: LabParams) => String(p.view ?? "memory") === "memory"
+    },
+    {
+      kind: "toggle",
+      key: "activationCheckpointing",
+      label: "Act Checkpointing",
+      onLabel: "Full",
+      offLabel: "Off",
+      visibleWhen: (p: LabParams) => String(p.view ?? "memory") === "memory"
+    },
+    {
+      kind: "segment",
       key: "ppDegree",
-      label: "Pipeline PP",
+      label: "Pipeline Stages",
       options: [
         { label: "1", value: "1" },
         { label: "2", value: "2" },
@@ -357,7 +530,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     {
       kind: "slider",
       key: "microbatchesM",
-      label: "Microbatches M",
+      label: "Microbatches",
       min: 2,
       max: 16,
       step: 1,
@@ -370,6 +543,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       min: 50,
       max: 400,
       step: 25,
+      unit: "GB/s",
       visibleWhen: (p: LabParams) => String(p.view ?? "pipeline") === "pipeline"
     }
   ],
@@ -377,248 +551,267 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
   introPages: [
     {
       id: "intro-1",
-      kicker: "Mixed Precision Memory",
-      title: "The 16-Bytes-per-Parameter AdamW Breakdown",
-      body: "Standard FP16 training with FP32 master weights and AdamW optimizer states demands 16 bytes per parameter: 2 bytes for weights, 2 bytes for gradients, 4 bytes for FP32 master weights, 4 bytes for momentum, and 4 bytes for variance. A 30B model requires over 480 GB of HBM just for parameters and optimizer state, exceeding single-GPU limits.",
-      callout: "Unsharded AdamW mixed-precision training requires 16 bytes per parameter.",
-      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2 }
+      kicker: "The HBM Memory Wall",
+      title: "Why a 30B Model Crushes One 80 GB H100",
+      body: "Training a 30-billion-parameter decoder built with the attention blocks from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and the scaling recipes from [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence) demands over 480 GB for weights, gradients, and AdamW states, shattering one 80 GB H100 GPU. On screen right now, the left panel plots four horizontal bars for Parameters, Gradients, Optimizer, and Activations against a red dashed 80 GiB ceiling, with a draggable size slider below. The right panel shows Total HBM, the Out-of-Memory badge, communication overhead, and Model Flop Utilization.",
+      callout: "Unsharded mixed-precision AdamW needs 16 bytes per parameter, forcing multi-GPU sharding.",
+      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false }
     },
     {
       id: "intro-2",
       kicker: "ZeRO & FSDP Sharding",
-      title: "Eliminating Redundancy across Data Parallel Ranks",
-      body: "Zero Redundancy Optimizer (ZeRO) and Fully Sharded Data Parallel (FSDP) eliminate memory duplication across data-parallel GPUs. ZeRO-1 shards optimizer states across $N_d$ ranks (4x reduction), ZeRO-2 adds gradient sharding, and ZeRO-3 shards model parameters as well, enabling multi-hundred-billion parameter models to fit on standard clusters.",
-      callout: "ZeRO-3 shards optimizer states, gradients, and model parameters across all DP ranks.",
-      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 2, ppDegree: 1 }
+      title: "Eliminating Redundancy Across Data-Parallel Ranks",
+      body: "Zero Redundancy Optimizer (ZeRO) and Fully Sharded Data Parallel (FSDP) remove duplicate state across data-parallel GPUs. Stage 1 shards optimizer states across $N_{\\text{dp}}$ ranks, Stage 2 adds gradient sharding, and Stage 3 shards model parameters as well. Watch the blue, amber, and purple bars collapse left of the red 80 GiB line as sharding turns an out-of-memory failure into a clean fit.",
+      callout: "ZeRO-3 shards optimizer states, gradients, and parameters across every data-parallel rank.",
+      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 2, ppDegree: 1, cpDegree: 1, activationCheckpointing: false }
     },
     {
       id: "intro-3",
-      kicker: "Multi-Dimensional Meshes",
-      title: "Combining Tensor, Sequence, and Pipeline Parallelism",
-      body: "Scaling beyond single nodes requires 5D parallelism: Tensor Parallelism (TP) splits individual matrix multiplications across NVLink, Sequence Parallelism (SP) splits activations along sequence dimensions, Data Parallelism (DP/FSDP) scales batch throughput, and Pipeline Parallelism (PP) partitions layers across network boundaries.",
-      callout: "5D parallelism orchestrates TP, SP, DP, PP, and EP across hierarchical network fabrics.",
-      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 8 }
+      kicker: "5D Parallel Mesh",
+      title: "Tensor, Context, and Activation Checkpointing",
+      body: "When sequences stretch to thousands of tokens, activations compete with weights for HBM. Tensor parallelism splits matrix multiplies across fast intra-node NVLink, while context parallelism splits sequence chunks across ranks via ring communication. Activation checkpointing trades extra recomputation FLOPs to discard intermediate layer activations and recompute them during the backward pass.",
+      callout: "Tensor parallelism, context parallelism, and activation checkpointing shrink activation HBM.",
+      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 1, ppDegree: 1, cpDegree: 2, activationCheckpointing: true, seqLen: 8192 }
     },
     {
       id: "intro-4",
       kicker: "Pipeline Bubbles",
-      title: "Managing Idle Time with 1F1B Schedules",
-      body: "In naive pipeline parallelism, GPUs sit idle waiting for activations and gradients, creating large pipeline bubbles. The 1F1B (One Forward, One Backward) schedule interleaves forward and backward passes of different microbatches, reducing the bubble fraction to $(p-1)/(m+p-1)$ where $p$ is pipeline depth and $m$ is microbatches.",
-      callout: "The 1F1B schedule minimizes pipeline idle bubbles by interleaving forward and backward passes.",
-      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 12 }
+      title: "Interleaving Microbatches with 1F1B Schedules",
+      body: "Pipeline parallelism partitions transformer layers across stages, shown now in the left Gantt chart as forward (blue) and backward (orange) blocks across stages $S_0$ to $S_3$. If too few microbatches enter the pipeline, GPUs sit idle in white gaps during startup and drain phases. Using a One-Forward-One-Backward (1F1B) schedule with more microbatches $m$ shrinks the bubble fraction $(p - 1)/(m + p - 1)$.",
+      callout: "Raising microbatch count m compresses idle pipeline gaps relative to stage depth p.",
+      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, interNodeBwGBps: 200 }
     },
     {
       id: "intro-5",
       kicker: "Throughput & MFU",
       title: "Bandwidth Overhead and Model Flop Utilization",
-      body: "Communication overhead from ring-allreduces in TP and ZeRO parameter gathering can saturate inter-node InfiniBand links. Balancing microbatch count, interconnect bandwidth, and tensor parallel degree is crucial to maximizing Model Flop Utilization (MFU) toward hardware theoretical peaks.",
-      callout: "High interconnect bandwidth and optimized microbatch counts maximize MFU.",
-      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 12, interNodeBwGBps: 300 }
+      body: "Even with tiny pipeline bubbles, slow inter-node links stall gradient reductions and parameter gathers, dragging down Model Flop Utilization (MFU), the fraction of peak hardware FLOPS doing useful training math. On the right panel, compare the orange communication overhead bar against the green MFU bar as interconnect bandwidth rises from 50 GB/s toward modern 300 GB/s fabrics.",
+      callout: "High interconnect bandwidth keeps communication overhead low and MFU near hardware peak.",
+      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, interNodeBwGBps: 300 }
     }
   ],
 
   steps: [
     {
       id: "step-1",
-      title: "Fitting Large Models with ZeRO-3 HBM Sharding",
-      body: "In the memory view, a 30B model with standard ZeRO-0 parallelism requires over 110 GiB of HBM per GPU, exceeding the 80 GiB H100 ceiling and triggering an out-of-memory error (`fitsIn80GiB: false`). Switch the ZeRO stage to `3` (FSDP) to shard parameters across data-parallel ranks so total memory drops below 80 GiB.",
-      tryPrompt: "Switch ZeRO stage to 3 to shard model weights and fit within the 80 GiB HBM ceiling.",
-      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2 },
+      title: "Fit a 30B Model Under 80 GiB with ZeRO-3",
+      body: "In the Memory HBM view, a 30B model with unsharded ZeRO Stage 0 consumes more than 115 GiB per GPU, crossing the red dashed 80 GiB ceiling and triggering an out-of-memory failure. Switch the ZeRO / FSDP Stage control to ZeRO-3 so parameters, gradients, and optimizer states all partition across data-parallel ranks and total memory drops safely below 80 GiB.",
+      tryPrompt: "Select ZeRO-3 in the controls to shard model state within the 80 GiB H100 ceiling.",
+      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false, seqLen: 4096 },
       visibleControls: ["zeroStage", "modelParamsB", "dpDegree"],
       visibleLayers: ["memory"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "ZeRO-3 partitions optimizer states, gradients, and model weights across $N_{\\text{dp}}$ ranks, dividing parameter HBM footprint linearly.",
-      takeaway: "ZeRO-3 / FSDP sharding is mandatory for fitting models with tens of billions of parameters onto standard accelerators.",
+      whyExplanation: "Unsharded training duplicates 16 bytes per parameter across every data-parallel rank. ZeRO-3 partitions optimizer states, gradients, and weights evenly across all data-parallel ranks, solving the single-GPU HBM wall.",
+      takeaway: "ZeRO-3 / FSDP sharding lets multi-billion-parameter models fit inside 80 GiB accelerators without model-code rewrites.",
       goal: {
-        prompt: "Switch ZeRO stage to 3 so model memory fits within 80 GiB.",
+        prompt: "Switch ZeRO / FSDP Stage to ZeRO-3 so total HBM fits under 80 GiB.",
         check: (sim: LabL3Sim) => {
-          const res = computeDistributed5dParallelism({
-            modelParamsB: sim.modelParamsB,
-            zeroStage: sim.zeroStage,
-            dpDegree: sim.dpDegree,
-            tpDegree: sim.tpDegree,
-            ppDegree: sim.ppDegree,
-            seqLen: sim.seqLen
-          });
+          const res = evalSim(sim);
           return sim.zeroStage === 3 && res.fitsIn80GiB;
         },
         progressText: (sim: LabL3Sim) => {
-          const res = computeDistributed5dParallelism({
-            modelParamsB: sim.modelParamsB,
-            zeroStage: sim.zeroStage,
-            dpDegree: sim.dpDegree,
-            tpDegree: sim.tpDegree,
-            ppDegree: sim.ppDegree,
-            seqLen: sim.seqLen
-          });
-          return `Total Mem = ${res.totalMemGiB.toFixed(1)} GiB (fits: ${res.fitsIn80GiB})`;
+          const res = evalSim(sim);
+          return `Total HBM = ${res.totalMemGiB.toFixed(1)} GiB (Stage ${sim.zeroStage}, ${res.fitsIn80GiB ? "fits" : "OOM"})`;
         }
       },
       formalization: {
-        label: "ZeRO-3 Parameter Memory",
-        formula: "M_{\\text{param}} = \\frac{2 \\psi}{N_{\\text{dp}} \\cdot N_{\\text{tp}} \\cdot N_{\\text{pp}}}",
+        label: "ZeRO-3 Parameter & State Memory",
+        formula: "M_{\\text{param}} = \\frac{2 \\psi}{N_{\\text{dp}} \\cdot N_{\\text{tp}} \\cdot N_{\\text{pp}}}, \\quad M_{\\text{opt}} = \\frac{12 \\psi}{N_{\\text{dp}} \\cdot N_{\\text{tp}} \\cdot N_{\\text{pp}}}",
         citations: ["rajbhandari2020zero", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What components of model memory does ZeRO Stage 3 partition across data-parallel ranks?",
+        question: "Which memory components does ZeRO Stage 3 shard across data-parallel ranks?",
         options: [
           "Only activation checkpoints",
           "Optimizer states, gradients, and model parameters",
-          "Only sequence length dimensions",
-          "Pipeline communication buffers"
+          "Only sequence length tokens",
+          "Pipeline communication buffers only"
         ],
         correctIndex: 1,
-        explanation: "ZeRO-3 shards optimizer states (partition 1), gradients (partition 2), and model parameters (partition 3) across all DP ranks."
+        explanation: "ZeRO-1 shards optimizer states, ZeRO-2 adds gradients, and ZeRO-3 shards all three: optimizer states, gradients, and model parameters."
       }
     },
     {
       id: "step-2",
-      title: "Scaling Data Parallel Degree with ZeRO-2",
-      body: "With a 30B model and ZeRO-2 enabled, raise the Data Parallel degree (`dpDegree`) from `1` to `4` or `8`. Observe how optimizer and gradient memory shrink proportionally with the number of data parallel ranks, bringing total per-GPU HBM well below the 80 GiB limit.",
-      tryPrompt: "Raise Data Parallel degree (dpDegree) to 4 or 8 with ZeRO-2 enabled.",
-      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 2, dpDegree: 1, tpDegree: 2, ppDegree: 2 },
+      title: "Scale Data Parallelism with ZeRO-2",
+      body: "Notice in Step 1 how data-parallel sharding controlled the divisor on parameter and optimizer bars. Now start with the 30B model on a single data-parallel rank under ZeRO-2, where the purple optimizer bar alone blows past 80 GiB. Raise Data Parallel from 1 to 4 or 8 and watch optimizer and gradient memory shrink in inverse proportion to the rank count.",
+      tryPrompt: "Raise Data Parallel to 4 or 8 with ZeRO-2 active.",
+      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 2, dpDegree: 1, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false, seqLen: 4096 },
       bridgePages: [
         {
           id: "bridge-2",
-          kicker: "Optimizer Sharding",
-          title: "Scaling Data Parallel Ranks",
-          body: "Increasing DP degree distributes gradient and optimizer memory across more accelerators without increasing tensor parallel communication overhead.",
-          callout: "Watch optimizer and gradient HBM bars shrink as DP degree increases."
+          kicker: "Optimizer Scaling",
+          title: "Dividing State Across More Replicas",
+          body: "Standard data parallelism replicates optimizer states on every GPU, wasting memory as you add replicas for batch throughput. With ZeRO-2 enabled, adding data-parallel ranks directly divides both the 12-byte AdamW state and 2-byte gradient footprint across the cluster without increasing tensor-parallel latency.",
+          callout: "Watch the purple optimizer bar and amber gradient bar shrink as data parallelism grows."
         }
       ],
       visibleControls: ["dpDegree", "zeroStage"],
       visibleLayers: ["memory"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Dividing optimizer states across $N_{\\text{dp}}$ GPUs reduces per-device optimizer HBM storage by a factor of $N_{\\text{dp}}$.",
-      takeaway: "Scaling DP degree with ZeRO sharding reduces memory bottlenecks for large batch training.",
+      whyExplanation: "Under ZeRO-2, optimizer states and gradients are partitioned across all data-parallel ranks, so increasing the data-parallel degree cuts per-GPU optimizer and gradient HBM proportionally while leaving weights replicated.",
+      takeaway: "Pairing ZeRO sharding with larger data-parallel clusters turns added GPUs into per-device HBM relief.",
       goal: {
-        prompt: "Raise dpDegree to 4 or higher with ZeRO-2 enabled.",
+        prompt: "Raise Data Parallel to 4 or higher with ZeRO-2 enabled.",
         check: (sim: LabL3Sim) => sim.zeroStage >= 2 && sim.dpDegree >= 4,
-        progressText: (sim: LabL3Sim) => `dpDegree = ${sim.dpDegree}, zeroStage = ${sim.zeroStage}`
+        progressText: (sim: LabL3Sim) => `DP = ${sim.dpDegree}, ZeRO Stage = ${sim.zeroStage}`
       },
       formalization: {
         label: "ZeRO-2 Gradient & Optimizer Sharding",
-        formula: "M_{\\text{opt}} = \\frac{12 \\psi}{N_{\\text{dp}}}, \\quad M_{\\text{grad}} = \\frac{2 \\psi}{N_{\\text{dp}}}",
+        formula: "M_{\\text{opt}} = \\frac{12 \\psi}{N_{\\text{dp}} \\cdot N_{\\text{mp}}}, \\quad M_{\\text{grad}} = \\frac{2 \\psi}{N_{\\text{dp}} \\cdot N_{\\text{mp}}}",
         citations: ["rajbhandari2020zero"]
       },
       microCheck: {
-        question: "How does increasing the data parallel degree $N_{\\text{dp}}$ affect optimizer state memory under ZeRO-1 or ZeRO-2?",
+        question: "How does doubling the data-parallel degree affect per-GPU optimizer state memory under ZeRO-1 or ZeRO-2?",
         options: [
-          "It multiplies optimizer memory by $N_{\\text{dp}}$",
-          "It divides optimizer memory by $N_{\\text{dp}}$",
-          "It leaves optimizer memory completely unchanged",
-          "It shifts optimizer memory to CPU host memory"
+          "It doubles optimizer memory per GPU",
+          "It halves optimizer memory per GPU",
+          "It leaves optimizer memory unchanged",
+          "It moves all weights into pipeline buffers"
         ],
         correctIndex: 1,
-        explanation: "ZeRO-1 and ZeRO-2 partition optimizer states and gradients evenly across all $N_{\\text{dp}}$ data-parallel ranks."
+        explanation: "Because ZeRO-1 and ZeRO-2 shard optimizer states evenly across all data-parallel ranks, doubling the rank count cuts per-GPU optimizer memory in half."
       }
     },
     {
       id: "step-3",
-      title: "Shrinking Pipeline Bubbles with 1F1B Microbatches",
-      body: "Switch to the Pipeline view (`view: 'pipeline'`) with `ppDegree: 4`. Notice the Gantt chart showing forward (`F`) and backward (`B`) microbatch execution across pipeline stages $S_0$ through $S_3$. With only 3 microbatches (`microbatchesM: 3`), the pipeline bubble fraction is huge (>0.50). Raise `microbatchesM` to `12` or higher to shrink the idle bubble fraction below 0.25.",
-      tryPrompt: "Raise microbatchesM to 12 or higher in Pipeline view to reduce pipeline bubbles.",
-      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 3 },
+      title: "Tame Activations with Context Parallel & Checkpointing",
+      body: "Even with ZeRO-3 across 8 data-parallel ranks, an 8192-token sequence pushes the green Activations bar above 25 GiB and tips total HBM just over 80 GiB. Enable Act Checkpointing to recompute intermediate activations on the fly, and raise Context Parallel to 2 or 4 to split sequence chunks across ranks while watching the Ring All-Reduce volume readout on the right.",
+      tryPrompt: "Enable Act Checkpointing and raise Context Parallel to 2 or 4 so memory fits under 80 GiB.",
+      presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 1, ppDegree: 1, cpDegree: 1, activationCheckpointing: false, seqLen: 8192 },
       bridgePages: [
         {
           id: "bridge-3",
-          kicker: "Pipeline Schedules",
-          title: "The 1F1B Microbatch Advantage",
-          body: "Increasing microbatch count $m$ amortizes startup and drain phases, shrinking the pipeline idle fraction toward zero.",
-          callout: "Observe the bubble fraction drop as microbatchesM increases."
+          kicker: "Long-Context HBM",
+          title: "Trading Recomputation and Ring Traffic for Activation Space",
+          body: "ZeRO only shards weights, gradients, and optimizer states, leaving sequence activations untouched. On long contexts, teams combine Tensor Parallelism inside a node, Context Parallelism across sequence chunks via ring-allreduce, and Activation Checkpointing, trading extra FLOPs and ring traffic for drastic activation memory relief.",
+          callout: "Notice how activation checkpointing trades +33% recompute FLOPs for a sharp drop in activation HBM."
         }
       ],
-      visibleControls: ["microbatchesM", "ppDegree"],
-      visibleLayers: ["pipeline"],
+      visibleControls: ["activationCheckpointing", "cpDegree", "tpDegree"],
+      visibleLayers: ["memory"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "The 1F1B bubble fraction is given by $(p-1)/(m+p-1)$. Increasing $m$ relative to pipeline depth $p$ minimizes idle time.",
-      takeaway: "Large microbatch counts are essential in pipeline parallelism to maintain high hardware utilization.",
+      whyExplanation: "We just resolved an activation-induced OOM where weights already fit. Activation checkpointing discards stored layer tensors and recomputes them in backward, while context parallelism divides sequence length across ranks using ring communication.",
+      takeaway: "Activation checkpointing, tensor parallelism, and context parallelism work together to break the long-context activation ceiling.",
       goal: {
-        prompt: "Raise microbatchesM to 12 or higher so bubbleFraction <= 0.25.",
+        prompt: "Enable Act Checkpointing and set Context Parallel to 2 or higher so total HBM fits under 80 GiB.",
         check: (sim: LabL3Sim) => {
-          const res = computeDistributed5dParallelism({
-            modelParamsB: sim.modelParamsB,
-            zeroStage: sim.zeroStage,
-            dpDegree: sim.dpDegree,
-            tpDegree: sim.tpDegree,
-            ppDegree: sim.ppDegree,
-            microbatchesM: sim.microbatchesM,
-            seqLen: sim.seqLen,
-            interNodeBwGBps: sim.interNodeBwGBps
-          });
-          return sim.view === "pipeline" && sim.microbatchesM >= 12 && res.bubbleFraction <= 0.25;
+          const res = evalSim(sim);
+          return sim.view === "memory" && sim.activationCheckpointing && sim.cpDegree >= 2 && res.fitsIn80GiB;
         },
         progressText: (sim: LabL3Sim) => {
-          const res = computeDistributed5dParallelism({
-            modelParamsB: sim.modelParamsB,
-            zeroStage: sim.zeroStage,
-            dpDegree: sim.dpDegree,
-            tpDegree: sim.tpDegree,
-            ppDegree: sim.ppDegree,
-            microbatchesM: sim.microbatchesM,
-            seqLen: sim.seqLen,
-            interNodeBwGBps: sim.interNodeBwGBps
-          });
-          return `microbatchesM = ${sim.microbatchesM}, bubble = ${(res.bubbleFraction * 100).toFixed(1)}%`;
+          const res = evalSim(sim);
+          return `Act=${res.activationGiB.toFixed(1)} GiB, CP=${sim.cpDegree}, Ring=${res.ringAllReduceMB.toFixed(0)} MB`;
         }
       },
       formalization: {
-        label: "Pipeline Bubble Fraction",
-        formula: "\\text{Bubble} = \\frac{p - 1}{m + p - 1}",
-        citations: ["lippe2025uvadlc"]
+        label: "Activation Memory Scaling",
+        formula: "M_{\\text{act}} \\propto \\frac{b \\cdot L_{\\text{stage}} \\cdot s \\cdot h}{N_{\\text{tp}} \\cdot N_{\\text{cp}}} \\cdot \\alpha_{\\text{ckpt}}",
+        citations: ["dao2022flashattn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What is the pipeline idle bubble fraction for 4 pipeline stages ($p=4$) and 12 microbatches ($m=12$)?",
+        question: "What fundamental tradeoff does full activation checkpointing introduce during training?",
         options: [
-          "0.50 (50%)",
-          "0.20 (20%)",
-          "0.33 (33%)",
-          "0.75 (75%)"
+          "It increases HBM memory to eliminate all backward passes",
+          "It cuts activation HBM significantly at the cost of roughly 33% extra recomputation FLOPs",
+          "It removes the need for gradient synchronization",
+          "It halves the total model parameter count"
         ],
         correctIndex: 1,
-        explanation: "Evaluating $(4 - 1)/(12 + 4 - 1) = 3 / 15 = 0.20$ (20%)."
+        explanation: "Full activation checkpointing discards intermediate activations during the forward pass and recomputes them during backpropagation, saving large amounts of HBM for roughly one third extra compute."
       }
     },
     {
       id: "step-4",
-      title: "Optimizing Interconnect Bandwidth for MFU",
-      body: "In the right panel of the pipeline view, observe the estimated Model Flop Utilization (`estimatedMfu`) and communication overhead percentage (`commOverheadPct`). Raise the inter-node bandwidth (`interNodeBwGBps`) from 50 GB/s to 250 GB/s or higher. Watch communication overhead plunge and MFU rise toward peak hardware efficiency.",
-      tryPrompt: "Raise interNodeBwGBps to 250 or higher to reduce communication overhead and maximize MFU.",
-      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, microbatchesM: 12, interNodeBwGBps: 50 },
+      title: "Shrink Pipeline Bubbles with 1F1B Microbatches",
+      body: "Now switch to the Pipeline & MFU view with 4 pipeline stages. The left Gantt chart maps forward passes (blue) and backward passes (orange) across stages $S_0$ through $S_3$. With only 3 microbatches, white idle bubble gaps waste over half of every step. Raise Microbatches to 12 or higher to pack the 1F1B schedule and drive the bubble fraction at or below 25%.",
+      tryPrompt: "Switch to Pipeline & MFU view and raise Microbatches to 12 or higher.",
+      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 3, seqLen: 4096, interNodeBwGBps: 200 },
       bridgePages: [
         {
           id: "bridge-4",
-          kicker: "Interconnect Fabrics",
-          title: "Overcoming Network Bottlenecks",
-          body: "High-speed InfiniBand and NVLink fabrics prevent communication overhead from stalling tensor parallel and pipeline parallel execution.",
-          callout: "Notice how higher bandwidth boosts estimated MFU."
+          kicker: "Pipeline Schedules",
+          title: "Amortizing Startup and Drain Idle Time",
+          body: "When a model spans multiple pipeline stages across nodes, stage 1 cannot begin until stage 0 finishes microbatch 0. Feeding too few microbatches leaves most GPUs idling during warmup and cooldown. Splitting the global batch into many microbatches keeps all stages busy simultaneously inside the steady 1F1B phase.",
+          callout: "Observe the white idle slots shrink and the red Bubble bar drop as microbatches increase."
         }
       ],
-      visibleControls: ["interNodeBwGBps"],
+      visibleControls: ["view", "microbatchesM", "ppDegree"],
       visibleLayers: ["pipeline"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Limited network bandwidth throttles gradient synchronization and activation transfers, lowering overall MFU.",
-      takeaway: "Fast interconnects are as vital as raw compute FLOPS for scaling distributed transformer training.",
+      whyExplanation: "We solved the pipeline warmup-and-drain idle problem. Under a 1F1B schedule with p stages and m microbatches, the idle bubble fraction equals (p - 1) / (m + p - 1), so increasing m amortizes fixed stage startup overhead.",
+      takeaway: "High microbatch counts relative to pipeline depth are essential to keep multi-stage pipelines saturated.",
       goal: {
-        prompt: "Raise interNodeBwGBps to 250 or higher in pipeline view.",
+        prompt: "Raise Microbatches to 12 or higher in Pipeline & MFU view so bubble fraction is 25% or less.",
+        check: (sim: LabL3Sim) => {
+          const res = evalSim(sim);
+          return sim.view === "pipeline" && sim.microbatchesM >= 12 && res.bubbleFraction <= 0.25;
+        },
+        progressText: (sim: LabL3Sim) => {
+          const res = evalSim(sim);
+          return `Microbatches = ${sim.microbatchesM}, Bubble = ${(res.bubbleFraction * 100).toFixed(1)}%`;
+        }
+      },
+      formalization: {
+        label: "1F1B Pipeline Bubble Fraction",
+        formula: "\\text{Bubble} = \\frac{p - 1}{m + p - 1}",
+        citations: ["lippe2025uvadlc"]
+      },
+      microCheck: {
+        question: "What is the 1F1B pipeline idle bubble fraction for 4 pipeline stages and 12 microbatches?",
+        options: [
+          "50% (0.50)",
+          "20% (0.20)",
+          "33% (0.33)",
+          "75% (0.75)"
+        ],
+        correctIndex: 1,
+        explanation: "Substituting p = 4 and m = 12 gives (4 - 1) / (12 + 4 - 1) = 3 / 15 = 0.20, or 20%."
+      }
+    },
+    {
+      id: "step-5",
+      title: "Overcome Interconnect Bottlenecks for MFU",
+      body: "Even with 12 microbatches keeping the pipeline full, look at the right panel when Inter-Node BW starts at 50 GB/s: the orange Communication Overhead bar dominates while the green Estimated MFU bar stays depressed. Raise Inter-Node BW to 250 GB/s or higher to clear the network bottleneck and lift MFU toward peak efficiency.",
+      tryPrompt: "Raise Inter-Node BW to 250 GB/s or higher in Pipeline & MFU view.",
+      presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, seqLen: 4096, interNodeBwGBps: 50 },
+      bridgePages: [
+        {
+          id: "bridge-5",
+          kicker: "Cluster Networking",
+          title: "Why Network Speed Bounds Compute Efficiency",
+          body: "Fast tensor cores finish matrix multiplies quickly, leaving collective all-reduces and parameter gathers exposed if inter-node links are slow. Increasing network bandwidth compresses communication time relative to compute time, letting MFU climb toward hardware peak.",
+          callout: "Watch communication overhead plunge and estimated MFU rise as bandwidth increases."
+        }
+      ],
+      visibleControls: ["interNodeBwGBps", "view"],
+      visibleLayers: ["pipeline"],
+      focusHandles: ["sim-handle"],
+      whyExplanation: "We removed the network-bound stall limiting cluster throughput. Slow interconnects stretch gradient and parameter collective times, inflating communication overhead and capping achieved MFU below the pipeline efficiency bound.",
+      takeaway: "Balanced compute-to-network bandwidth is just as critical as raw FLOPS for achieving high MFU at scale.",
+      goal: {
+        prompt: "Raise Inter-Node BW to 250 GB/s or higher in Pipeline & MFU view.",
         check: (sim: LabL3Sim) => sim.view === "pipeline" && sim.interNodeBwGBps >= 250,
-        progressText: (sim: LabL3Sim) => `interNodeBwGBps = ${sim.interNodeBwGBps} GB/s`
+        progressText: (sim: LabL3Sim) => {
+          const res = evalSim(sim);
+          return `BW = ${sim.interNodeBwGBps} GB/s, MFU = ${(res.estimatedMfu * 100).toFixed(1)}%`;
+        }
       },
       formalization: {
         label: "Model Flop Utilization (MFU)",
-        formula: "\\text{MFU} = \\frac{\\text{Achieved FLOPS}}{\\text{Peak Hardware FLOPS}} \\times (1 - \\text{Comm Overhead})",
+        formula: "\\text{MFU} = \\frac{\\text{Achieved FLOPS}}{\\text{Peak Hardware FLOPS}}",
         citations: ["dao2022flashattn", "rajbhandari2020zero"]
       },
       microCheck: {
-        question: "How does limited inter-node bandwidth impact distributed training performance?",
+        question: "How does insufficient inter-node network bandwidth degrade large-scale training performance?",
         options: [
-          "It increases memory capacity per GPU",
-          "It causes communication bottlenecks that reduce overall MFU",
+          "It increases per-GPU HBM capacity",
+          "It stalls collective communications and lowers sustained MFU",
           "It eliminates pipeline bubbles completely",
-          "It converts FP16 weights to INT8 automatically"
+          "It converts FP16 parameters into INT8 automatically"
         ],
         correctIndex: 1,
-        explanation: "Low interconnect bandwidth stalls ring-allreduces and tensor parallel exchanges, lowering effective compute efficiency (MFU)."
+        explanation: "Low inter-node bandwidth delays gradient reductions and weight gathers, forcing GPUs to wait on the network and lowering sustained MFU."
       }
     }
   ],
@@ -626,78 +819,93 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Mixed Precision Memory Footprint",
+      title: "Mixed-Precision Memory Footprint",
       kicker: "Memory",
-      question: "Why does standard AdamW mixed-precision training require 16 bytes per model parameter?",
+      question: "Why does standard AdamW mixed-precision training require 16 bytes per model parameter before sharding?",
       options: [
-        "Weights take 16 bytes each",
-        "It stores FP16 weights (2B), gradients (2B), FP32 master weights (4B), momentum (4B), and variance (4B)",
-        "Activations require 16 bytes per token",
-        "Pipeline buffers duplicate data 16 times"
+        "Weights alone occupy 16 bytes per scalar",
+        "It stores FP16 weights (2B), FP16 gradients (2B), FP32 master weights (4B), momentum (4B), and variance (4B)",
+        "Activations always occupy exactly 16 bytes per parameter",
+        "Pipeline buffers duplicate every weight 16 times"
       ],
       correctIndex: 1,
-      hint: "Sum up weights (2), gradients (2), master weights (4), momentum (4), and variance (4).",
-      explanation: "FP16 weights (2) + FP16 gradients (2) + FP32 master weights (4) + FP32 momentum (4) + FP32 variance (4) = 16 bytes."
+      hint: "Add up FP16 weights and gradients plus the three FP32 optimizer arrays.",
+      explanation: "FP16 weights (2B) + FP16 gradients (2B) + FP32 master copy (4B) + FP32 momentum (4B) + FP32 variance (4B) equals 16 bytes per parameter."
     },
     {
       id: "quiz-2",
       title: "ZeRO-3 Sharding Scope",
       kicker: "ZeRO / FSDP",
-      question: "Which tensor components does ZeRO Stage 3 partition across data-parallel ranks?",
+      question: "Which tensor groups does ZeRO Stage 3 partition across data-parallel ranks?",
       options: [
         "Optimizer states only",
-        "Optimizer states and gradients",
+        "Optimizer states and gradients only",
         "Optimizer states, gradients, and model parameters",
         "Attention key-value caches only"
       ],
       correctIndex: 2,
-      hint: "ZeRO-1 shards optimizer states; ZeRO-2 adds gradients; ZeRO-3 adds parameters.",
-      explanation: "ZeRO-3 shards all three core components (optimizer states, gradients, and model parameters) across DP ranks."
+      hint: "Stage 1 shards optimizer states, Stage 2 adds gradients, and Stage 3 adds one more group.",
+      explanation: "ZeRO-3 partitions optimizer states, gradients, and model parameters across all data-parallel ranks, gathering weights on demand."
     },
     {
       id: "quiz-3",
       title: "Pipeline Bubble Fraction",
       kicker: "Pipeline Parallelism",
-      question: "What is the pipeline idle bubble fraction formula for $p$ pipeline stages and $m$ microbatches under 1F1B?",
+      question: "What is the 1F1B pipeline idle bubble fraction for $p$ pipeline stages and $m$ microbatches?",
       options: [
-        "$\\frac{m}{p}$",
-        "$\\frac{p}{m}$",
-        "$\\frac{p-1}{m-1}$",
-        "$\\frac{p-1}{m+p-1}$"
+        "m / p",
+        "p / m",
+        "(p - 1) / (m - 1)",
+        "(p - 1) / (m + p - 1)"
       ],
       correctIndex: 3,
-      hint: "Consider startup phases relative to total microbatch execution slots.",
-      explanation: "The standard 1F1B pipeline bubble fraction is $(p-1)/(m+p-1)$."
+      hint: "Compare the p - 1 warmup/drain slots against the m + p - 1 total slots on a stage.",
+      explanation: "In a steady 1F1B schedule, each stage executes m forward-backward pairs plus p - 1 idle bubble slots, giving (p - 1)/(m + p - 1)."
     },
     {
       id: "quiz-4",
-      title: "Tensor Parallelism Communication",
-      kicker: "TP & Ring-AllReduce",
-      question: "Which communication primitive is primarily used inside Tensor Parallelism (e.g., Megatron-LM attention and MLP blocks) to combine split matrix projections?",
+      title: "Tensor & Context Parallelism",
+      kicker: "Collective Communication",
+      question: "Which collective communication pattern do tensor parallelism and context parallelism rely on to synchronize split activations?",
       options: [
-        "All-Reduce / All-Gather",
-        "Point-to-point send/recv across pipeline stages",
-        "Host-to-device PCIe DMA transfer",
-        "CPU-GPU zero-copy unified memory paging"
+        "All-Reduce / Ring All-Gather collectives",
+        "Single-direction point-to-point stage forwarding only",
+        "Host-to-device PCIe page swapping",
+        "Offline checkpoint serialization to disk"
       ],
       correctIndex: 0,
-      hint: "Column-parallel and row-parallel linear layers require all-reduce / all-gather across TP ranks.",
-      explanation: "Tensor parallelism relies heavily on All-Reduce and All-Gather collectives across NVLink to merge split linear outputs."
+      hint: "Think about how split hidden dimensions or sequence chunks merge across ranks.",
+      explanation: "Tensor parallelism uses All-Reduce and All-Gather over NVLink to merge split projections, while context parallelism exchanges key-value chunks in a ring."
     },
     {
       id: "quiz-5",
-      title: "Model Flop Utilization (MFU)",
-      kicker: "Systems",
-      question: "What does Model Flop Utilization (MFU) measure in large language model training?",
+      title: "Activation Checkpointing Tradeoff",
+      kicker: "Memory vs Compute",
+      question: "How does activation checkpointing help long-context training fit into GPU memory?",
       options: [
-        "Total gigabytes of HBM consumed by activation checkpoints",
-        "The ratio of achieved sustained training FLOPS to theoretical peak hardware FLOPS",
-        "The percentage of time GPUs spend sleeping during inference",
-        "The compression ratio achieved by weight quantization"
+        "By deleting the optimizer variance state permanently",
+        "By dropping intermediate activations in forward and recomputing them during backward",
+        "By freezing all attention layers after step 1",
+        "By compressing weights into 1-bit integers"
       ],
       correctIndex: 1,
-      hint: "Compare actual computation rate against peak hardware capability.",
-      explanation: "MFU measures the fraction of peak theoretical hardware FLOPS actually achieved during training."
+      hint: "Consider why extra FLOPs appear in the backward pass when activations are not stored.",
+      explanation: "Activation checkpointing saves only boundary activations and recomputes intermediate layer activations during backpropagation, trading extra compute for much lower HBM usage."
+    },
+    {
+      id: "quiz-6",
+      title: "Model Flop Utilization (MFU)",
+      kicker: "Systems",
+      question: "What does Model Flop Utilization (MFU) measure during distributed training?",
+      options: [
+        "Total gigabytes of HBM reserved by activation checkpoints",
+        "The ratio of achieved useful training FLOPS to theoretical peak hardware FLOPS",
+        "The fraction of time GPUs spend waiting on disk checkpoints",
+        "The compression ratio of grouped-query attention"
+      ],
+      correctIndex: 1,
+      hint: "Compare actual sustained model compute throughput against the accelerator peak spec.",
+      explanation: "MFU measures the fraction of peak theoretical hardware FLOPS actually delivered to useful forward and backward model math."
     }
   ],
 
@@ -706,24 +914,24 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       id: "dd-1",
       title: "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models",
       category: "theory",
-      markdown: "Rajbhandari et al. (2020) introduced ZeRO (Zero Redundancy Optimizer), eliminating memory redundancies in data-parallel training by sharding optimizer states, gradients, and model parameters across data-parallel processes without sacrificing communication bandwidth.",
-      formula: "M_{\\text{total}} = \\frac{12 \\psi}{N_{\\text{dp}}} + \\frac{2 \\psi}{N_{\\text{dp}}} + 2 \\psi + \\text{Activations}",
+      markdown: "Rajbhandari et al. (2020) introduced ZeRO, eliminating memory redundancies in data-parallel training by partitioning optimizer states (Stage 1), gradients (Stage 2), and model parameters (Stage 3) across data-parallel ranks while keeping communication volume comparable to standard all-reduce.",
+      formula: "M_{\\text{total}} = \\frac{12 \\psi}{N_{\\text{dp}}} + \\frac{2 \\psi}{N_{\\text{dp}}} + \\frac{2 \\psi}{N_{\\text{dp}}} + M_{\\text{act}}",
       citations: ["rajbhandari2020zero"]
     },
     {
       id: "dd-2",
-      title: "FlashAttention & Memory-Efficient Attention Kernels",
+      title: "FlashAttention & Activation Memory Reduction",
       category: "architecture",
-      markdown: "Dao et al. (2022) developed FlashAttention, leveraging tiling and recomputation in SRAM to avoid materializing $O(N^2)$ attention matrices in HBM, speeding up transformer training by 2-4x and cutting memory footprint.",
-      formula: "S = Q K^T / \\sqrt{d}, \\quad O = \\text{Softmax}(S) V",
+      markdown: "Dao et al. (2022) showed that tiling attention inside on-chip SRAM and recomputing softmax statistics during backpropagation eliminates the quadratic HBM attention matrix, pairing naturally with activation checkpointing and context parallelism.",
+      formula: "S = \\frac{Q K^T}{\\sqrt{d}}, \\quad O = \\text{Softmax}(S) V",
       citations: ["dao2022flashattn"]
     },
     {
       id: "dd-3",
-      title: "Distributed LLM Systems Architecture & 5D Parallelism",
+      title: "5D Parallelism & 1F1B Cluster Orchestration",
       category: "systems",
-      markdown: "University of Amsterdam Deep Learning II (Lippe et al., 2025) outlines comprehensive distributed parallelism strategies combining Tensor Parallelism (Megatron), Pipeline Parallelism (1F1B), Sequence Parallelism, and ZeRO/FSDP sharding.",
-      formula: "\\text{Degree}_{\\text{total}} = N_{\\text{tp}} \\times N_{\\text{sp}} \\times N_{\\text{dp}} \\times N_{\\text{pp}} \\times N_{\\text{ep}}",
+      markdown: "Lippe et al. (2025) detail how modern clusters nest Tensor, Context/Sequence, Data (FSDP), Pipeline, and Expert parallelism across NVLink domains and InfiniBand fabrics to balance HBM capacity against communication overhead and pipeline bubbles.",
+      formula: "N_{\\text{world}} = N_{\\text{tp}} \\times N_{\\text{cp}} \\times N_{\\text{dp}} \\times N_{\\text{pp}} \\times N_{\\text{ep}}",
       citations: ["lippe2025uvadlc"]
     }
   ],
@@ -731,44 +939,52 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
   getHandles: (safe: SafeRect, state: LabRenderState<LabL3Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
     const panels = computeResponsiveTwoPanels(safe, true, true);
+    const leftInner = estimatePanelInnerRect(panels.left);
+    const { trackX, trackW, trackY } = getHandleTrackGeom(leftInner);
+    const sim = state.sim;
+    const frac =
+      sim.view === "memory"
+        ? clamp((sim.modelParamsB - 7) / 63, 0, 1)
+        : clamp((sim.microbatchesM - 2) / 14, 0, 1);
     return [
       {
         id: "sim-handle",
-        x: panels.left.x + panels.left.w * 0.5,
-        y: panels.left.y + panels.left.h - 12,
-        radius: 10,
-        label: "drag scale/m"
+        x: trackX + frac * trackW,
+        y: trackY,
+        radius: 8,
+        label: sim.view === "memory" ? `${sim.modelParamsB}B` : `M=${sim.microbatchesM}`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabL3Sim) => {
-    if (handleId === "sim-handle") {
-      if (sim.view === "memory") {
-        sim.modelParamsB = clamp(Math.round(sim.modelParamsB + pointer.dx * 0.05), 7, 70);
-      } else {
-        sim.microbatchesM = clamp(Math.round(sim.microbatchesM + pointer.dx * 0.05), 2, 16);
-      }
+    if (handleId !== "sim-handle") return;
+    const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+    const leftInner = estimatePanelInnerRect(panels.left);
+    const { trackX, trackW } = getHandleTrackGeom(leftInner);
+    const frac = clamp((pointer.x - trackX) / Math.max(1, trackW), 0, 1);
+
+    if (sim.view === "memory") {
+      const nextParamsB = clamp(Math.round(7 + frac * 63), 7, 70);
+      sim.modelParamsB = nextParamsB;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("modelParamsB", nextParamsB);
+    } else {
+      const nextM = clamp(Math.round(2 + frac * 14), 2, 16);
+      sim.microbatchesM = nextM;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("microbatchesM", nextM);
     }
   },
 
   getHud: (sim: LabL3Sim, params: LabParams): HudMetric[] => {
     syncSimWithParams(sim, params);
-    const res = computeDistributed5dParallelism({
-      modelParamsB: sim.modelParamsB,
-      zeroStage: sim.zeroStage,
-      dpDegree: sim.dpDegree,
-      tpDegree: sim.tpDegree,
-      ppDegree: sim.ppDegree,
-      microbatchesM: sim.microbatchesM,
-      seqLen: sim.seqLen,
-      interNodeBwGBps: sim.interNodeBwGBps
-    });
+    const res = evalSim(sim);
     return [
       { label: "Model Size", value: `${sim.modelParamsB}B`, tone: "blue" },
       { label: "ZeRO Stage", value: `Z${sim.zeroStage}`, tone: "purple" },
       { label: "Total HBM", value: `${res.totalMemGiB.toFixed(1)}GiB`, tone: res.fitsIn80GiB ? "green" : "red" },
-      { label: "MFU", value: `${(res.estimatedMfu * 100).toFixed(0)}%`, tone: "orange" }
+      { label: "Est. MFU", value: `${(res.estimatedMfu * 100).toFixed(0)}%`, tone: "orange" }
     ];
   },
 
@@ -779,173 +995,276 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     syncSimWithParams(state.sim, state.params);
     const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true);
-    const res = computeDistributed5dParallelism({
-      modelParamsB: sim.modelParamsB,
-      zeroStage: sim.zeroStage,
-      dpDegree: sim.dpDegree,
-      tpDegree: sim.tpDegree,
-      ppDegree: sim.ppDegree,
-      microbatchesM: sim.microbatchesM,
-      seqLen: sim.seqLen,
-      interNodeBwGBps: sim.interNodeBwGBps
-    });
+    const res = evalSim(sim);
 
     if (sim.view === "memory") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "HBM Memory Breakdown (GiB)", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Memory & Efficiency Metrics", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        "HBM Memory Breakdown (GiB)",
+        undefined,
+        PALETTE.blue
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Memory & Efficiency Metrics",
+        undefined,
+        PALETTE.purple
+      );
+      const isCompact = left.w < 280 || left.h < 150;
+      const trackGeom = getHandleTrackGeom(left);
 
-      // Left panel: stacked / breakdown horizontal bars
-      const rx = left.x + 16;
-      const rw = Math.max(100, left.w - 32);
-      let ry = left.y + (isCompact ? 22 : 32);
+      // Left panel: compact 4-row inline bar layout (always shows all 4 bars cleanly)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
 
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
+      const headerH = isCompact ? 15 : 22;
+      const handleZoneH = isCompact ? 22 : 28;
+      const padX = isCompact ? 6 : 12;
+      const labelColW = isCompact ? 46 : 68;
+      const valColW = isCompact ? 38 : 48;
+      const barX = left.x + padX + labelColW + 4;
+      const barTrackW = Math.max(40, left.w - padX * 2 - labelColW - valColW - 8);
+      const maxMem = 120;
+
+      // Top summary strip
+      const summaryY = left.y + (isCompact ? 11 : 14);
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText(`Model: ${sim.modelParamsB}B params | ZeRO-${sim.zeroStage} | DP=${sim.dpDegree}`, rx, ry);
-      ry += isCompact ? 16 : 24;
+      ctx.font = isCompact ? "bold 9px sans-serif" : "bold 11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        `${sim.modelParamsB}B | Z${sim.zeroStage} | DP${sim.dpDegree} TP${sim.tpDegree} CP${sim.cpDegree}`,
+        left.x + padX,
+        summaryY
+      );
+
+      // 80 GiB ceiling tag in top header strip (never overlaps bars)
+      const ceilingX = barX + (80 / maxMem) * barTrackW;
+      ctx.fillStyle = PALETTE.red;
+      ctx.font = isCompact ? "bold 8.5px sans-serif" : "bold 9.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("80 GiB limit", left.x + left.w - padX, summaryY);
+
+      const barsTopY = left.y + headerH + 2;
+      const barsAvailH = Math.max(44, left.h - headerH - handleZoneH - 4);
+      const rowPitch = Math.min(isCompact ? 26 : 44, barsAvailH / 4);
+      const barH = clamp(Math.floor(rowPitch * 0.64), 7, 20);
 
       const items = [
-        { label: "Parameters", val: res.paramGiB, color: PALETTE.blue },
-        { label: "Gradients", val: res.gradGiB, color: PALETTE.amber },
-        { label: "Optimizer", val: res.optGiB, color: PALETTE.purple },
-        { label: "Activations", val: res.activationGiB, color: PALETTE.green }
+        { label: "Params", val: res.paramGiB, color: PALETTE.blue },
+        { label: "Grads", val: res.gradGiB, color: PALETTE.amber },
+        { label: "Optim", val: res.optGiB, color: PALETTE.purple },
+        { label: "Activ", val: res.activationGiB, color: PALETTE.green }
       ];
 
-      const maxMem = 120; // 120 GiB max scale for bars
-      for (const item of items) {
-        if (ry + 24 > left.y + left.h - 30) break;
+      items.forEach((item, idx) => {
+        const rowCenterY = barsTopY + idx * rowPitch + rowPitch * 0.5;
+        const barY = Math.round(rowCenterY - barH * 0.5);
+
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.fillText(`${item.label}: ${item.val.toFixed(1)} GiB`, rx, ry);
-        ry += 13;
+        ctx.font = isCompact ? "9px sans-serif" : "10.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.label, left.x + padX, rowCenterY);
 
-        const barW = Math.max(2, Math.min(rw, (item.val / maxMem) * rw));
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(rx, ry, rw, 12);
-        ctx.fillStyle = item.color;
-        ctx.fillRect(rx, ry, barW, 12);
-        ry += 18;
-      }
+        ctx.fillRect(barX, barY, barTrackW, barH);
 
-      // 80 GiB H100 ceiling line indicator
-      const ceilingX = rx + (80 / maxMem) * rw;
-      if (ceilingX <= rx + rw) {
+        const fillW = Math.max(2, Math.min(barTrackW, (item.val / maxMem) * barTrackW));
+        ctx.fillStyle = item.color;
+        ctx.fillRect(barX, barY, fillW, barH);
+
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${item.val.toFixed(1)}G`, left.x + left.w - padX, rowCenterY);
+      });
+
+      // Dashed 80 GiB ceiling across bar zone only
+      const barsBotY = barsTopY + 4 * rowPitch;
+      if (ceilingX >= barX && ceilingX <= barX + barTrackW) {
         ctx.strokeStyle = PALETTE.red;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
-        ctx.moveTo(ceilingX, left.y + 20);
-        ctx.lineTo(ceilingX, left.y + left.h - 20);
+        ctx.moveTo(ceilingX, barsTopY - 1);
+        ctx.lineTo(ceilingX, barsBotY + 1);
         ctx.stroke();
         ctx.setLineDash([]);
-
-        ctx.fillStyle = PALETTE.red;
-        ctx.font = "9px sans-serif";
-        ctx.textAlign = ceilingX > rx + rw - 60 ? "right" : "left";
-        ctx.fillText("80 GiB H100 Ceiling", ceilingX + (ceilingX > rx + rw - 60 ? -4 : 4), left.y + 32);
       }
 
-      // Right panel: Exact GiB, fitsIn80GiB badge, commOverhead & MFU bars
-      const rrx = right.x + 16;
-      const rrw = Math.max(80, right.w - 32);
-      let rry = right.y + (isCompact ? 22 : 32);
+      // Dedicated bottom slider track for handle
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(trackGeom.trackX, trackGeom.trackY);
+      ctx.lineTo(trackGeom.trackX + trackGeom.trackW, trackGeom.trackY);
+      ctx.stroke();
 
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
+      ctx.restore();
+
+      // Right panel: Total HBM + status badge, Comm Overhead, Est MFU, Ring All-Reduce readout
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rPadX = right.w < 260 ? 8 : 14;
+      const rX = right.x + rPadX;
+      const rW = Math.max(60, right.w - rPadX * 2);
+      const rCompact = right.h < 145 || right.w < 260;
+
+      // Top row: Total HBM + Fit pill
+      const badgeW = Math.min(rCompact ? 96 : 138, rW * 0.52);
+      const badgeH = rCompact ? 18 : 22;
+      const topRowY = right.y + (rCompact ? 4 : 8);
+
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Total HBM: ${res.totalMemGiB.toFixed(1)} GiB`, rrx, rry);
-      rry += 22;
+      ctx.font = rCompact ? "bold 10px sans-serif" : "bold 12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`Total: ${res.totalMemGiB.toFixed(1)} GiB`, rX, topRowY + badgeH * 0.5);
 
-      // Fit badge
-      ctx.fillStyle = res.fitsIn80GiB ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)";
-      ctx.fillRect(rrx, rry, rrw, 26);
+      const badgeX = rX + rW - badgeW;
+      ctx.fillStyle = res.fitsIn80GiB ? "rgba(16, 185, 129, 0.14)" : "rgba(239, 68, 68, 0.14)";
+      ctx.fillRect(badgeX, topRowY, badgeW, badgeH);
       ctx.strokeStyle = res.fitsIn80GiB ? PALETTE.green : PALETTE.red;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(rrx, rry, rrw, 26);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(badgeX, topRowY, badgeW, badgeH);
 
       ctx.fillStyle = res.fitsIn80GiB ? PALETTE.green : PALETTE.red;
-      ctx.font = "bold 11px sans-serif";
+      ctx.font = rCompact ? "bold 8.5px sans-serif" : "bold 10px sans-serif";
       ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(res.fitsIn80GiB ? "FITS IN 80 GiB H100" : "OUT OF MEMORY (> 80 GiB)", rrx + rrw * 0.5, rry + 13);
-      rry += 38;
+      ctx.fillText(res.fitsIn80GiB ? "FITS <= 80 GiB" : "OOM > 80 GiB", badgeX + badgeW * 0.5, topRowY + badgeH * 0.5);
 
+      // Metric bars + Ring All-Reduce readout spaced safely within right.h
+      const metricsTop = topRowY + badgeH + (rCompact ? 6 : 12);
+      const footerH = rCompact ? 16 : 22;
+      const availMetricH = Math.max(28, right.y + right.h - metricsTop - footerH - 4);
+      const metricPitch = Math.min(rCompact ? 26 : 42, availMetricH / 2);
+      const mBarH = rCompact ? 6 : 9;
+
+      const rightBars = [
+        { label: `Comm Overhead: ${res.commOverheadPct.toFixed(1)}%`, frac: clamp(res.commOverheadPct / 100, 0, 1), color: PALETTE.orange },
+        { label: `Est. MFU: ${(res.estimatedMfu * 100).toFixed(1)}%`, frac: clamp(res.estimatedMfu, 0, 1), color: PALETTE.green }
+      ];
+
+      rightBars.forEach((m, idx) => {
+        const y0 = metricsTop + idx * metricPitch;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = rCompact ? "9px sans-serif" : "10.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(m.label, rX, y0 + (rCompact ? 8 : 10));
+
+        const barTop = y0 + (rCompact ? 11 : 15);
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rX, barTop, rW, mBarH);
+        ctx.fillStyle = m.color;
+        ctx.fillRect(rX, barTop, rW * m.frac, mBarH);
+      });
+
+      const footerY = Math.min(right.y + right.h - (rCompact ? 5 : 8), metricsTop + 2 * metricPitch + (rCompact ? 10 : 14));
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = rCompact ? "8.5px sans-serif" : "10px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`Comm Overhead: ${res.commOverheadPct.toFixed(1)}%`, rrx, rry);
-      rry += 13;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rrx, rry, rrw, 10);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(rrx, rry, rrw * clamp(res.commOverheadPct / 100, 0, 1), 10);
-      rry += 22;
+      ctx.fillText(
+        `Ring All-Reduce (CP): ${res.ringAllReduceMB.toFixed(0)} MB | Recomp: +${res.effectiveFlopOverheadPct}%`,
+        rX,
+        footerY
+      );
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Estimated MFU: ${(res.estimatedMfu * 100).toFixed(1)}%`, rrx, rry);
-      rry += 13;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rrx, rry, rrw, 10);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rrx, rry, rrw * clamp(res.estimatedMfu, 0, 1), 10);
+      ctx.restore();
     } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, `1F1B Pipeline Schedule (PP=${sim.ppDegree}, M=${sim.microbatchesM})`, undefined, PALETTE.orange);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Efficiency & Bubble Metrics", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const left = drawPanelFrame(
+        ctx,
+        panels.left.x,
+        panels.left.y,
+        panels.left.w,
+        panels.left.h,
+        `1F1B Pipeline Schedule (PP=${sim.ppDegree}, M=${sim.microbatchesM})`,
+        undefined,
+        PALETTE.orange
+      );
+      const right = drawPanelFrame(
+        ctx,
+        panels.right.x,
+        panels.right.y,
+        panels.right.w,
+        panels.right.h,
+        "Efficiency & Bubble Metrics",
+        undefined,
+        PALETTE.purple
+      );
+      const isCompact = left.w < 280 || left.h < 150;
+      const trackGeom = getHandleTrackGeom(left);
 
-      // Left panel: Gantt chart of schedule blocks
-      const rx = left.x + 12;
-      const rw = Math.max(100, left.w - 24);
-      let ry = left.y + (isCompact ? 20 : 28);
+      // Left panel: Gantt chart clipped inside left, above dedicated handle track
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
 
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
+      const padX = isCompact ? 6 : 12;
+      const headerH = isCompact ? 14 : 20;
+      const handleZoneH = isCompact ? 22 : 28;
+
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`Pipeline Stages S0..S${sim.ppDegree - 1} | Microbatches M=${sim.microbatchesM}`, rx, ry);
-      ry += isCompact ? 14 : 20;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(
+        `Stages S0..S${sim.ppDegree - 1} | M=${sim.microbatchesM} | F (blue) / B (orange)`,
+        left.x + padX,
+        left.y + (isCompact ? 10 : 14)
+      );
 
-      const plotX = rx + 18;
-      const plotY = ry;
-      const plotW = Math.max(80, rw - 18);
-      const plotH = Math.max(40, left.h - (plotY - left.y) - 32);
+      const labelW = 18;
+      const plotX = left.x + padX + labelW;
+      const plotY = left.y + headerH + 2;
+      const plotW = Math.max(60, left.w - padX * 2 - labelW);
+      const plotH = Math.max(28, left.h - headerH - handleZoneH - 6);
 
       const maxSlot = res.scheduleBlocks.reduce((m, b) => Math.max(m, b.endSlot), 1);
-      const slotW = Math.max(3, plotW / Math.max(maxSlot, 12));
-      const stageH = Math.max(9, plotH / sim.ppDegree);
+      const slotW = plotW / Math.max(maxSlot, 8);
+      const stageH = plotH / sim.ppDegree;
 
       for (let s = 0; s < sim.ppDegree; s++) {
         const sy = plotY + s * stageH;
         ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
+        ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
         ctx.textAlign = "right";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(`S${s}`, plotX - 4, sy + stageH * 0.7);
+        ctx.textBaseline = "middle";
+        ctx.fillText(`S${s}`, plotX - 4, sy + stageH * 0.5);
 
-        // Stage row background line
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.moveTo(plotX, sy + stageH - 2);
-        ctx.lineTo(plotX + plotW, sy + stageH - 2);
+        ctx.moveTo(plotX, sy + stageH - 1);
+        ctx.lineTo(plotX + plotW, sy + stageH - 1);
         ctx.stroke();
       }
 
       for (const block of res.scheduleBlocks) {
         const bx = plotX + block.startSlot * slotW;
-        const bw = Math.max(3, (block.endSlot - block.startSlot) * slotW - 1);
-        const by = plotY + block.stage * stageH + 2;
-        const bh = Math.max(6, stageH - 6);
+        const bw = Math.max(2, (block.endSlot - block.startSlot) * slotW - 1);
+        const by = plotY + block.stage * stageH + 1.5;
+        const bh = Math.max(4, stageH - 4);
 
         ctx.fillStyle = block.kind === "F" ? PALETTE.blue : PALETTE.orange;
         ctx.fillRect(bx, by, bw, bh);
 
-        if (bw > 12 && bh > 10) {
+        if (bw > 13 && bh > 10) {
           ctx.fillStyle = "#ffffff";
           ctx.font = "8px sans-serif";
           ctx.textAlign = "center";
@@ -954,48 +1273,77 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         }
       }
 
-      // Right panel: bubbleFraction, commOverheadPct, estimatedMfu horizontal bars
-      const rrx = right.x + 16;
-      const rrw = Math.max(80, right.w - 32);
-      let rry = right.y + (isCompact ? 22 : 32);
+      // Dedicated bottom slider track for handle
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(trackGeom.trackX, trackGeom.trackY);
+      ctx.lineTo(trackGeom.trackX + trackGeom.trackW, trackGeom.trackY);
+      ctx.stroke();
 
+      ctx.restore();
+
+      // Right panel: bubble, comm overhead, MFU bars + Ring All-Reduce readout
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rPadX = right.w < 260 ? 8 : 14;
+      const rX = right.x + rPadX;
+      const rW = Math.max(60, right.w - rPadX * 2);
+      const rCompact = right.h < 145 || right.w < 260;
+      const topPad = rCompact ? 4 : 10;
+      const footerH = rCompact ? 15 : 22;
+      const availH = Math.max(45, right.h - topPad - footerH - 4);
+      const rowPitch = Math.min(rCompact ? 24 : 44, availH / 3);
+      const barH = clamp(Math.floor(rowPitch * 0.35), 5, 11);
+
+      const pipeBars = [
+        { label: `Pipeline Bubble: ${(res.bubbleFraction * 100).toFixed(1)}%`, val: clamp(res.bubbleFraction, 0, 1), color: PALETTE.red },
+        { label: `Comm Overhead: ${res.commOverheadPct.toFixed(1)}%`, val: clamp(res.commOverheadPct / 100, 0, 1), color: PALETTE.orange },
+        { label: `Estimated MFU: ${(res.estimatedMfu * 100).toFixed(1)}%`, val: clamp(res.estimatedMfu, 0, 1), color: PALETTE.green }
+      ];
+
+      pipeBars.forEach((b, idx) => {
+        const y0 = right.y + topPad + idx * rowPitch;
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = rCompact ? "bold 9px sans-serif" : "bold 11px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(b.label, rX, y0 + (rCompact ? 8 : 11));
+
+        const barY = y0 + (rCompact ? 11 : 16);
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rX, barY, rW, barH);
+        ctx.fillStyle = b.color;
+        ctx.fillRect(rX, barY, rW * b.val, barH);
+      });
+
+      const footerY = Math.min(right.y + right.h - (rCompact ? 4 : 8), right.y + topPad + 3 * rowPitch + (rCompact ? 9 : 14));
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = rCompact ? "8.5px sans-serif" : "10px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Bubble Fraction: ${(res.bubbleFraction * 100).toFixed(1)}%`, rrx, rry);
-      rry += 16;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rrx, rry, rrw, 12);
-      ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(rrx, rry, rrw * clamp(res.bubbleFraction, 0, 1), 12);
-      rry += 26;
+      ctx.fillText(
+        `BW: ${sim.interNodeBwGBps} GB/s | CP Ring: ${res.ringAllReduceMB.toFixed(0)} MB`,
+        rX,
+        footerY
+      );
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Comm Overhead: ${res.commOverheadPct.toFixed(1)}%`, rrx, rry);
-      rry += 16;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rrx, rry, rrw, 12);
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillRect(rrx, rry, rrw * clamp(res.commOverheadPct / 100, 0, 1), 12);
-      rry += 26;
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 11px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Estimated MFU: ${(res.estimatedMfu * 100).toFixed(1)}%`, rrx, rry);
-      rry += 16;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rrx, rry, rrw, 12);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rrx, rry, rrw * clamp(res.estimatedMfu, 0, 1), 12);
+      ctx.restore();
     }
 
     const handles = labL3Distributed5dZeroFsdp.getHandles
       ? labL3Distributed5dZeroFsdp.getHandles(safe, state)
       : [];
+    const leftInner = estimatePanelInnerRect(panels.left);
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        bounds: leftInner
+      });
     }
   },
 

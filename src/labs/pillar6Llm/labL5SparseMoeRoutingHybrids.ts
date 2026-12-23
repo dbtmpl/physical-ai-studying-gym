@@ -20,12 +20,13 @@ import type {
 } from "../../types/lab";
 
 export interface LabL5Sim {
-  view: "counts" | "heatmap";
+  view: "counts" | "heatmap" | "hybrid";
   numExperts: number;
   topK: number;
   auxAlpha: number;
   capacityFactor: number;
   routerTemp: number;
+  hybridAttnRatio: number;
   lastParamsKey: string;
 }
 
@@ -35,19 +36,26 @@ const DEFAULT_PARAMS: LabParams = {
   topK: 2,
   auxAlpha: 0.0,
   capacityFactor: 1.25,
-  routerTemp: 1.0
+  routerTemp: 1.0,
+  hybridAttnRatio: 0.25
 };
+
+function buildParamsKey(s: Omit<LabL5Sim, "lastParamsKey">): string {
+  return `${s.view}|${s.numExperts}|${s.topK}|${s.auxAlpha.toFixed(2)}|${s.capacityFactor.toFixed(2)}|${s.routerTemp.toFixed(2)}|${s.hybridAttnRatio.toFixed(3)}`;
+}
 
 function toSimParams(params: LabParams): LabL5Sim {
   const viewRaw = String(params.view ?? "counts");
-  const view: "counts" | "heatmap" = viewRaw === "heatmap" ? "heatmap" : "counts";
+  const view: "counts" | "heatmap" | "hybrid" =
+    viewRaw === "heatmap" ? "heatmap" : viewRaw === "hybrid" ? "hybrid" : "counts";
   const numExperts = Number(params.numExperts ?? 8) === 4 ? 4 : 8;
   const topK = Number(params.topK ?? 2) === 1 ? 1 : 2;
   const auxAlpha = clamp(Number(params.auxAlpha ?? 0.0), 0.0, 1.0);
   const capacityFactor = clamp(Number(params.capacityFactor ?? 1.25), 0.75, 2.0);
   const routerTemp = clamp(Number(params.routerTemp ?? 1.0), 0.3, 2.5);
-  const lastParamsKey = `${view}|${numExperts}|${topK}|${auxAlpha.toFixed(2)}|${capacityFactor.toFixed(2)}|${routerTemp.toFixed(2)}`;
-  return { view, numExperts, topK, auxAlpha, capacityFactor, routerTemp, lastParamsKey };
+  const hybridAttnRatio = clamp(Number(params.hybridAttnRatio ?? 0.25), 0.0, 1.0);
+  const base = { view, numExperts, topK, auxAlpha, capacityFactor, routerTemp, hybridAttnRatio };
+  return { ...base, lastParamsKey: buildParamsKey(base) };
 }
 
 function syncSimWithParams(sim: LabL5Sim, params: LabParams): void {
@@ -66,8 +74,9 @@ const LabL5Inspector: React.FC<LabInspectorProps<LabL5Sim>> = ({ params, setPara
       "div",
       { style: { display: "flex", gap: "6px" } },
       [
-        { key: "counts", label: "Counts & Gauges" },
-        { key: "heatmap", label: "Routing Heatmap" }
+        { key: "counts", label: "Counts" },
+        { key: "heatmap", label: "Heatmap" },
+        { key: "hybrid", label: "Hybrid" }
       ].map((v) =>
         React.createElement(
           "button",
@@ -76,7 +85,7 @@ const LabL5Inspector: React.FC<LabInspectorProps<LabL5Sim>> = ({ params, setPara
             onClick: () => setParam("view", v.key),
             style: {
               flex: 1,
-              padding: "6px 10px",
+              padding: "6px 8px",
               borderRadius: "6px",
               fontSize: "11px",
               fontWeight: 600,
@@ -149,7 +158,7 @@ const LabL5Inspector: React.FC<LabInspectorProps<LabL5Sim>> = ({ params, setPara
     React.createElement(
       "div",
       null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Aux Load Alpha: ${p.auxAlpha.toFixed(2)}`),
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Load-Balance Alpha: ${p.auxAlpha.toFixed(2)}`),
       React.createElement("input", {
         type: "range",
         min: 0.0,
@@ -187,6 +196,20 @@ const LabL5Inspector: React.FC<LabInspectorProps<LabL5Sim>> = ({ params, setPara
         onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("routerTemp", parseFloat(e.target.value)),
         style: { width: "100%" }
       })
+    ),
+    React.createElement(
+      "div",
+      null,
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Attention Layer Share: ${Math.round(p.hybridAttnRatio * 100)}%`),
+      React.createElement("input", {
+        type: "range",
+        min: 0.0,
+        max: 1.0,
+        step: 0.125,
+        value: p.hybridAttnRatio,
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("hybridAttnRatio", parseFloat(e.target.value)),
+        style: { width: "100%" }
+      })
     )
   );
 };
@@ -196,12 +219,12 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
   code: "L.5",
   pillarId: "pillar6_llm",
   title: "Sparse Mixture-of-Experts, Load Balancing & Hybrid Layers",
-  shortTitle: "Sparse MoE & Routing",
-  subtitle: "Explore conditional computation, Switch Transformer load-balancing auxiliary loss, expert capacity buffers, and routing entropy.",
+  shortTitle: "Sparse MoE & Hybrids",
+  subtitle: "Explore conditional computation, Switch load-balancing loss, expert capacity buffers, gating entropy, and attention-SSM hybrid memory tradeoffs.",
   tags: ["LLMs & FMs", "ML Architecture", "Foundational"],
   previewKind: "moe-router",
-  controlsSummary: "Tune auxiliary load alpha, capacity factor, top-k selection, and router temperature across bar counts and heatmaps.",
-  landmarkPapers: ["fedus2022switch", "hoffmann2022chinchilla", "jang2017gumbel"],
+  controlsSummary: "Tune load-balance alpha, capacity factor, experts per token, router temperature, and attention layer share across expert counts, heatmaps, and hybrid tradeoffs.",
+  landmarkPapers: ["fedus2022switch", "hoffmann2022chinchilla", "gu2023mamba"],
 
   defaultParams: DEFAULT_PARAMS,
 
@@ -215,25 +238,25 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "moe-collapse",
       label: "Routing Collapse",
       description: "Unbalanced router assigns nearly all tokens to a single expert, creating severe imbalance and high drop rate.",
-      params: { view: "counts", numExperts: 8, topK: 2, auxAlpha: 0.0, capacityFactor: 0.75, routerTemp: 0.5 }
+      params: { view: "counts", numExperts: 8, topK: 2, auxAlpha: 0.0, capacityFactor: 0.75, routerTemp: 0.5, hybridAttnRatio: 0.25 }
     },
     {
       id: "moe-balanced",
       label: "Balanced Routing",
       description: "Auxiliary load balancing enforces equal expert utilization and near-zero dropped tokens.",
-      params: { view: "counts", numExperts: 8, topK: 2, auxAlpha: 0.8, capacityFactor: 1.5, routerTemp: 1.0 }
+      params: { view: "counts", numExperts: 8, topK: 2, auxAlpha: 0.8, capacityFactor: 1.5, routerTemp: 1.0, hybridAttnRatio: 0.25 }
     },
     {
       id: "moe-switch-top1",
       label: "Switch Top-1 MoE",
-      description: "Top-1 routing halves active FLOPs per token while maintaining high model capacity.",
-      params: { view: "counts", numExperts: 8, topK: 1, auxAlpha: 0.2, capacityFactor: 1.25, routerTemp: 1.0 }
+      description: "Top-1 routing halves active FLOPs per token while maintaining high parameter capacity.",
+      params: { view: "counts", numExperts: 8, topK: 1, auxAlpha: 0.2, capacityFactor: 1.25, routerTemp: 1.0, hybridAttnRatio: 0.25 }
     },
     {
-      id: "moe-tight-cap",
-      label: "Tight Capacity Buffer",
-      description: "Restricted capacity factor squeezes expert buffers and triggers token dropping.",
-      params: { view: "counts", numExperts: 8, topK: 2, auxAlpha: 0.1, capacityFactor: 0.75, routerTemp: 1.2 }
+      id: "moe-hybrid-quarter",
+      label: "25% Attn Hybrid",
+      description: "Interleaves 1 attention layer per 3 state-space layers to cut 128K KV cache by 75% while retaining long recall.",
+      params: { view: "hybrid", numExperts: 8, topK: 2, auxAlpha: 0.8, capacityFactor: 1.5, routerTemp: 1.0, hybridAttnRatio: 0.25 }
     }
   ],
 
@@ -244,25 +267,28 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       label: "View Mode",
       options: [
         { label: "Counts & Gauges", value: "counts" },
-        { label: "Routing Heatmap", value: "heatmap" }
+        { label: "Routing Heatmap", value: "heatmap" },
+        { label: "Attn-SSM Hybrid", value: "hybrid" }
       ]
     },
     {
       kind: "slider",
       key: "auxAlpha",
-      label: "Aux Load Alpha",
+      label: "Load-Balance Alpha",
       min: 0.0,
       max: 1.0,
-      step: 0.1
+      step: 0.1,
+      visibleWhen: (p: LabParams) => String(p.view ?? "counts") === "counts"
     },
     {
       kind: "segment",
       key: "topK",
-      label: "Top-K Routing",
+      label: "Experts per Token",
       options: [
         { label: "Top-1", value: "1" },
         { label: "Top-2", value: "2" }
-      ]
+      ],
+      visibleWhen: (p: LabParams) => String(p.view ?? "counts") === "counts"
     },
     {
       kind: "slider",
@@ -270,7 +296,8 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       label: "Capacity Factor",
       min: 0.75,
       max: 2.0,
-      step: 0.25
+      step: 0.25,
+      visibleWhen: (p: LabParams) => String(p.view ?? "counts") === "counts"
     },
     {
       kind: "slider",
@@ -280,6 +307,16 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       max: 2.5,
       step: 0.1,
       visibleWhen: (p: LabParams) => String(p.view ?? "counts") === "heatmap"
+    },
+    {
+      kind: "slider",
+      key: "hybridAttnRatio",
+      label: "Attention Layer Share",
+      min: 0.0,
+      max: 1.0,
+      step: 0.125,
+      format: (v: number) => `${Math.round(v * 100)}%`,
+      visibleWhen: (p: LabParams) => String(p.view ?? "counts") === "hybrid"
     }
   ],
 
@@ -287,42 +324,42 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "intro-1",
       kicker: "Conditional Computation",
-      title: "Decoupling Model Parameters from FLOPs",
-      body: "Standard dense transformers activate every parameter for every token. Mixture-of-Experts route each token to a sparse subset of expert FFN blocks, scaling parameter count massively while keeping active FLOPs per token constant.",
-      callout: "Scale parameters without paying full compute costs per token.",
+      title: "Routing Tokens Through a Team of Specialists",
+      body: "Imagine an emergency triage desk with eight specialist doctors (`E0` through `E7`): sending every patient to all eight specialists grinds the clinic to a halt. A sparse Mixture-of-Experts (`MoE`) layer routes each token to only one or two specialists, growing total parameters without raising active FLOPs. On screen right now, the left (or top) bar chart plots token loads across `E0` through `E7` against a dashed red capacity line (bars above it turn red and spill tokens), while the right (or bottom) panel shows entropy, drop rate, and active compute gauges above the bottom drag handle.",
+      callout: "Scale total parameters freely while activating only a sparse subset of experts per token.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 1.25, topK: 2 }
     },
     {
       id: "intro-2",
       kicker: "Token Gating",
       title: "Top-K Token-to-Expert Routing",
-      body: "A lightweight router network computes softmax routing probabilities over available experts. Selecting the top-$k$ highest scoring experts per token ensures sparsity and efficient hardware utilization.",
-      callout: "Top-k gating routes tokens to specialized feed-forward subnetworks.",
+      body: "A compact linear gate scores every expert for each incoming token and converts those scores into probabilities via softmax. Picking only the top $k$ experts per token concentrates compute on the most relevant feed-forward subnetworks while leaving idle experts unexecuted.",
+      callout: "Selecting Top-1 instead of Top-2 halves active feed-forward compute per token.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 1.25, topK: 1 }
     },
     {
       id: "intro-3",
       kicker: "Routing Pathology",
       title: "The Routing Collapse Feedback Loop",
-      body: "Without intervention, routers suffer from self-reinforcing feedback loops where early gradients favor a few popular experts. Other experts starve, wasting capacity and degrading model representation quality.",
-      callout: "Unbalanced routers lead to dead experts and routing collapse.",
+      body: "Left unchecked, sparse routers fall into a rich-get-richer feedback loop: experts that happen to receive early tokens get more gradient updates, improve faster, and win even more tokens. As the left panel shows when load-balance weight is zero, `E0` and `E1` overflow their red capacity cap while `E4` through `E7` sit completely starved.",
+      callout: "Unbalanced routers waste model capacity and trigger severe token dropping.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 0.75, topK: 2 }
     },
     {
       id: "intro-4",
       kicker: "Auxiliary Loss",
       title: "Switch Transformer Load-Balancing Loss",
-      body: "To prevent collapse, Switch Transformers add an auxiliary loss proportional to the dot product of routing probability $P_i$ and fraction of tokens $f_i$ dispatched to each expert: $\\mathcal{L}_{aux} = N \\sum_i f_i P_i$.",
-      callout: "Auxiliary loss penalizes skewed routing distributions and forces uniform load.",
+      body: "To break that collapse loop, Switch Transformers add a differentiable auxiliary penalty proportional to the dot product of dispatched token fraction $f_i$ and average router probability $P_i$ across all $N$ experts. Minimizing this product nudges both the router probabilities and actual assignments toward a uniform distribution.",
+      callout: "Raising load-balance alpha spreads tokens evenly and revives starved experts.",
       presetPatch: { view: "counts", auxAlpha: 0.8, capacityFactor: 1.5, topK: 2 }
     },
     {
       id: "intro-5",
-      kicker: "Hardware Buffers",
-      title: "Expert Capacity & Hybrid Architectures",
-      body: "Hardware execution requires fixed buffer allocations per expert. When tokens exceed capacity factor, overflow tokens are dropped. Modern architectures combine attention, SSMs, and MoE layers as examined in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder).",
-      callout: "Capacity buffers prevent hardware memory overflow during sparse routing.",
-      presetPatch: { view: "heatmap", routerTemp: 1.5, capacityFactor: 1.5, topK: 2 }
+      kicker: "Hybrid Layer Stacks",
+      title: "Interleaving Attention, SSM, and MoE Layers",
+      body: "Sparse MoE slims down feed-forward compute, yet pure self-attention layers still accumulate massive key-value (`KV`) caches at 128K context as explored in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt). Modern hybrid models interleave a small fraction of attention layers with recurrent state-space (`SSM`) layers on top of MoE blocks, shrinking memory dramatically while preserving sharp long-range recall.",
+      callout: "Combining sparse MoE with an attention-SSM hybrid cuts 128K KV memory without sacrificing recall.",
+      presetPatch: { view: "hybrid", hybridAttnRatio: 0.25, auxAlpha: 0.8, capacityFactor: 1.5 }
     }
   ],
 
@@ -330,160 +367,232 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "step-1",
       title: "Curing Routing Collapse with Auxiliary Loss",
-      body: "In counts view with zero auxiliary alpha ($\\text{auxAlpha} = 0.0$), tokens cluster entirely onto a few experts (E0 and E1), leaving higher experts starved and lowering routing entropy. Raise auxiliary alpha to $0.7$ or higher to force load balancing across all experts and boost normalized entropy.",
-      tryPrompt: "Raise Aux Load Alpha to 0.7 or higher to distribute tokens evenly.",
+      body: "With load-balance alpha set to $0.0$, early biases trap nearly every token on experts `E0` and `E1`, starving `E3` through `E7` and crushing normalized entropy. Raise Load-Balance Alpha to $0.7$ or higher (either via the slider or by dragging the handle right) to spread tokens evenly across all eight experts.",
+      tryPrompt: "Raise Load-Balance Alpha to 0.7 or higher to balance expert token counts.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 1.25, topK: 2 },
       visibleControls: ["auxAlpha"],
       visibleLayers: ["counts"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Adding the load balancing auxiliary loss penalizes uneven token assignments, encouraging the router to utilize all available expert capacity.",
-      takeaway: "Auxiliary load balancing prevents router collapse and revives dead experts.",
+      whyExplanation: "The Switch auxiliary loss penalizes any expert whose routing probability and token fraction rise above uniform share, redirecting gradients toward underused experts until normalized entropy climbs near 1.0.",
+      takeaway: "Auxiliary load balancing prevents router collapse and keeps all expert capacity active.",
       goal: {
-        prompt: "Raise auxAlpha to 0.7 or higher in Counts view.",
+        prompt: "Raise load-balance alpha to 0.7 or higher in Counts view.",
         check: (sim: LabL5Sim) => sim.view === "counts" && sim.auxAlpha >= 0.7,
-        progressText: (sim: LabL5Sim) => `auxAlpha = ${sim.auxAlpha.toFixed(2)} (target >= 0.7)`
+        progressText: (sim: LabL5Sim) => `Load-balance alpha = ${sim.auxAlpha.toFixed(2)} (target >= 0.70)`
       },
       formalization: {
         label: "Switch Load-Balancing Loss",
-        formula: "\\mathcal{L}_{aux} = N \\sum_{i=1}^N f_i P_i",
+        formula: "\\mathcal{L}_{\\text{aux}} = \\alpha N \\sum_{i=1}^N f_i P_i",
         citations: ["fedus2022switch"]
       },
       microCheck: {
         question: "What is the primary consequence of routing collapse in a Mixture-of-Experts model?",
         options: [
-          "All expert weights become identical",
-          "Most tokens are routed to a tiny subset of experts while others starve",
+          "All expert weights become identical copies",
+          "Most tokens funnel into a few dominant experts while others starve",
           "Active FLOPs per token double automatically",
-          "Token dropping is eliminated entirely"
+          "Token dropping disappears completely"
         ],
         correctIndex: 1,
-        explanation: "Routing collapse occurs when the router favors a few dominant experts, leaving the rest underutilized."
+        explanation: "Routing collapse concentrates tokens on a tiny subset of experts, wasting the remaining parameters and overloading buffers."
       }
     },
     {
       id: "step-2",
-      title: "Switch Routing Top-1 FLOP Reduction",
-      body: "Switch Transformers replace top-2 routing with top-1 routing to halve the routing overhead and active FFN FLOPs per token. Starting at top-2, switch the top-k control to top-1 and observe activeFlopRatio drop from $0.25$ to $0.125$.",
-      tryPrompt: "Switch Top-K Routing from Top-2 to Top-1.",
+      title: "Switch Routing Top-1 Compute Reduction",
+      body: "Notice in the right panel that routing each token to two experts keeps the active compute fraction at $0.250$ of a dense 8-expert layer. Switch Transformers cut that routing overhead further by dispatching each token to only a single expert. Switch Experts per Token from Top-2 to Top-1 and watch the active FLOP ratio drop in half to $0.125$.",
+      tryPrompt: "Switch Experts per Token from Top-2 to Top-1.",
       presetPatch: { view: "counts", topK: 2, auxAlpha: 0.5 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Sparsity",
           title: "Halving Compute via Top-1 Gating",
-          body: "Selecting a single expert per token reduces computational load while retaining expansive parameter capacity.",
-          callout: "Notice the active FLOP ratio drop when moving to Top-1."
+          body: "In Step 1 you restored healthy load balance across experts. Now ask whether every token truly needs two experts at every layer. Routing to a single expert per token simplifies tensor dispatch and halves per-token feed-forward math while keeping the full parameter pool intact.",
+          callout: "Top-1 gating trades multi-expert blending for 2x lower active compute per token."
         }
       ],
       visibleControls: ["topK"],
       visibleLayers: ["counts"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Top-1 routing dispatches each token to exactly one expert, cutting active arithmetic intensity in half compared to top-2.",
-      takeaway: "Top-1 Switch routing maximizes computational efficiency in sparse models.",
+      whyExplanation: "Each additional selected expert requires executing another feed-forward matrix multiply per token, so dropping from Top-2 to Top-1 cuts active arithmetic work and all-to-all communication in half.",
+      takeaway: "Top-1 Switch routing halves active feed-forward FLOPs while preserving total parameter capacity.",
       goal: {
-        prompt: "Set Top-K Routing to Top-1 in Counts view.",
+        prompt: "Set Experts per Token to Top-1 in Counts view.",
         check: (sim: LabL5Sim) => sim.view === "counts" && sim.topK === 1,
-        progressText: (sim: LabL5Sim) => `topK = ${sim.topK} (target = 1)`
+        progressText: (sim: LabL5Sim) => `Experts per token = Top-${sim.topK} (target Top-1)`
       },
       formalization: {
-        label: "Active FLOP Ratio",
-        formula: "\\text{FlopRatio} = \\frac{k \\cdot \\text{FFN}}{\\text{Dense FFN}}",
+        label: "Active Compute Ratio",
+        formula: "\\text{Active FLOP Ratio} = \\frac{k}{N}",
         citations: ["fedus2022switch"]
       },
       microCheck: {
-        question: "Why do Switch Transformers favor top-1 routing over top-2 routing?",
+        question: "Why do Switch Transformers favor Top-1 routing over Top-2 routing?",
         options: [
-          "It completely eliminates the need for normalization layers",
-          "It halves active FFN FLOPs per token while preserving large parameter counts",
-          "It prevents any possibility of token dropping",
-          "It makes routing probabilities deterministic"
+          "It removes the need for layer normalization",
+          "It halves active feed-forward FLOPs per token while keeping large parameter counts",
+          "It guarantees zero dropped tokens regardless of batch size",
+          "It turns softmax gating into a constant function"
         ],
         correctIndex: 1,
-        explanation: "Top-1 routing dispatches only one expert per token, reducing active compute per token by half."
+        explanation: "Dispatching each token to a single expert cuts per-token feed-forward compute and communication overhead in half."
       }
     },
     {
       id: "step-3",
       title: "Expert Capacity Buffers and Dropped Tokens",
-      body: "When routing is uneven or capacity factors are tight, tokens exceeding an expert's buffer are dropped and bypassed. Starting at capacity factor $0.75$, raise capacity factor to $1.5$ or higher and watch droppedPct fall below $5\\%$.",
-      tryPrompt: "Raise Capacity Factor to 1.5 or higher to eliminate dropped tokens.",
-      presetPatch: { view: "counts", capacityFactor: 0.75, auxAlpha: 0.1 },
+      body: "Hardware accelerators allocate static, fixed-size tensor buffers for every expert before a forward pass runs. Even with balanced routing, a tight capacity factor of $0.75$ causes red bars to surge past the dashed capacity line and drop over $30\\%$ of tokens. Raise Capacity Factor to $1.50$ or higher (or drag the handle upward) until dropped tokens fall below $5\\%$.",
+      tryPrompt: "Raise Capacity Factor to 1.50 or higher to bring dropped tokens below 5%.",
+      presetPatch: { view: "counts", capacityFactor: 0.75, auxAlpha: 1.0, topK: 2 },
       bridgePages: [
         {
           id: "bridge-3",
-          kicker: "Buffers",
-          title: "Preventing Token Dropping via Capacity Factors",
-          body: "Hardware accelerator memory buffers require fixed sizing. Generous capacity factors accommodate surge traffic without dropping tokens.",
-          callout: "Raise capacity factor until dropped percentage falls below 5 percent."
+          kicker: "Hardware Buffers",
+          title: "Static Tensor Shapes vs. Dynamic Routing",
+          body: "Unlike dynamic Python loops, GPU and TPU kernels compile against fixed buffer dimensions. Each expert receives slots scaled by the capacity factor; tokens arriving after a buffer fills must skip that layer via the residual path, trading wasted padding memory for lower drop rates.",
+          callout: "Larger capacity factors guard against surge imbalance at the cost of extra buffer padding."
         }
       ],
       visibleControls: ["capacityFactor"],
       visibleLayers: ["counts"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Increasing capacity factor widens each expert's processing queue, ensuring tokens are computed rather than discarded.",
-      takeaway: "Adequate capacity buffers preserve token representations in sparse routing.",
+      whyExplanation: "Widening the capacity factor allocates more buffer slots per expert above the uniform average, absorbing natural token-routing fluctuations so fewer activations bypass computation.",
+      takeaway: "Generous capacity buffers prevent token dropping during uneven routing surges.",
       goal: {
-        prompt: "Raise capacity factor to 1.5 or higher so droppedPct < 5.",
-        check: (sim: LabL5Sim) => sim.view === "counts" && sim.capacityFactor >= 1.5,
-        progressText: (sim: LabL5Sim) => `capacity = ${sim.capacityFactor.toFixed(2)} (target >= 1.5)`
+        prompt: "Raise Capacity Factor to 1.50 or higher so dropped tokens fall below 5%.",
+        check: (sim: LabL5Sim) => {
+          const res = computeSparseMoeRouting({
+            numExperts: sim.numExperts,
+            topK: sim.topK,
+            auxAlpha: sim.auxAlpha,
+            capacityFactor: sim.capacityFactor,
+            routerTemp: sim.routerTemp,
+            hybridAttnRatio: sim.hybridAttnRatio
+          });
+          return sim.view === "counts" && sim.capacityFactor >= 1.5 && res.droppedPct < 5;
+        },
+        progressText: (sim: LabL5Sim) => {
+          const res = computeSparseMoeRouting({
+            numExperts: sim.numExperts,
+            topK: sim.topK,
+            auxAlpha: sim.auxAlpha,
+            capacityFactor: sim.capacityFactor,
+            routerTemp: sim.routerTemp,
+            hybridAttnRatio: sim.hybridAttnRatio
+          });
+          return `Capacity = ${sim.capacityFactor.toFixed(2)}, Dropped = ${res.droppedPct.toFixed(1)}% (target >= 1.50, < 5%)`;
+        }
       },
       formalization: {
-        label: "Expert Capacity Formula",
-        formula: "C = \\frac{\\text{Tokens} \\cdot k}{N} \\cdot \\text{CapacityFactor}",
+        label: "Expert Buffer Capacity",
+        formula: "C = \\left\\lceil \\frac{\\text{Tokens} \\cdot k}{N} \\cdot \\text{Capacity Factor} \\right\\rceil",
         citations: ["fedus2022switch"]
       },
       microCheck: {
-        question: "What occurs when a token arrives at an expert whose buffer is full?",
+        question: "What happens when a token is routed to an expert whose hardware buffer is already full?",
         options: [
-          "The expert memory expands dynamically without limit",
-          "The token is dropped and bypassed through a residual connection",
-          "The batch size is automatically doubled",
-          "The router re-routes the token to the CPU"
+          "The GPU dynamically reallocates infinite extra memory mid-kernel",
+          "The token is dropped from that expert and passed through the residual connection",
+          "The batch size automatically doubles",
+          "The token is moved back to CPU host memory"
         ],
         correctIndex: 1,
-        explanation: "Tokens exceeding fixed expert capacity buffers are dropped and bypassed to maintain static tensor shapes."
+        explanation: "To preserve static tensor shapes, overflow tokens are skipped by the expert FFN and forwarded via the residual skip path."
       }
     },
     {
       id: "step-4",
       title: "Smoothing Router Temperatures in Heatmap View",
-      body: "Switch to the Routing Heatmap view. At cold router temperature $\\tau = 0.3$, gating decisions are overly peaked and discrete. Raise router temperature to $1.5$ or higher to smooth softmax gating distributions across experts.",
-      tryPrompt: "Switch to Routing Heatmap view and raise Router Temperature to 1.5 or higher.",
-      presetPatch: { view: "heatmap", routerTemp: 0.3, numExperts: 8 },
+      body: "Now switch from aggregate bar counts to individual token decisions in the Routing Heatmap view. At a cold router temperature ($T = 0.3$), each token row locks almost deterministically onto one bright blue expert cell. Raise Router Temperature to $1.5$ or higher to soften the softmax distribution across neighboring experts.",
+      tryPrompt: "Raise Router Temperature to 1.5 or higher in Routing Heatmap view.",
+      presetPatch: { view: "heatmap", routerTemp: 0.3, numExperts: 8, auxAlpha: 0.2 },
       bridgePages: [
         {
           id: "bridge-4",
-          kicker: "Heatmaps",
-          title: "Visualizing Token-to-Expert Gating",
-          body: "Heatmaps illustrate which tokens activate which experts across sequence steps.",
-          callout: "Warm router temperature to smooth gating weights."
+          kicker: "Gating Contrast",
+          title: "Reading Token-by-Expert Routing Heatmaps",
+          body: "Aggregate counts hide whether individual tokens have sharp or diffuse gating weights. The heatmap displays ten sample tokens (`T0` through `T9`) as rows and eight experts (`E0` through `E7`) as columns, colored by each token's softmax routing probability.",
+          callout: "Warm temperatures broaden probability mass across experts for smoother early training."
         }
       ],
       visibleControls: ["view", "routerTemp"],
       visibleLayers: ["heatmap"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Higher router temperatures soften probability distributions, encouraging gradient flow during early training phases.",
-      takeaway: "Router temperature controls the entropy and sharpness of expert selection.",
+      whyExplanation: "Dividing router logits by a larger temperature compresses logit differences before the exponential softmax step, spreading weight more evenly across experts and increasing gating entropy.",
+      takeaway: "Router temperature directly tunes the sharpness and entropy of per-token softmax gating.",
       goal: {
-        prompt: "Raise routerTemp to 1.5 or higher in Heatmap view.",
+        prompt: "Raise Router Temperature to 1.5 or higher in Routing Heatmap view.",
         check: (sim: LabL5Sim) => sim.view === "heatmap" && sim.routerTemp >= 1.5,
-        progressText: (sim: LabL5Sim) => `routerTemp = ${sim.routerTemp.toFixed(2)} (target >= 1.5)`
+        progressText: (sim: LabL5Sim) => `Router temperature = ${sim.routerTemp.toFixed(2)} (target >= 1.50)`
       },
       formalization: {
         label: "Temperature-Scaled Softmax",
-        formula: "P_i = \\frac{\\exp(s_i / T)}{\\sum_j \\exp(s_j / T)}",
+        formula: "P_i = \\frac{\\exp(s_i / T)}{\\sum_{j=1}^N \\exp(s_j / T)}",
         citations: ["jang2017gumbel"]
       },
       microCheck: {
-        question: "What is the effect of increasing router temperature $T$ in the softmax gating function?",
+        question: "How does raising router temperature $T$ change the softmax gating distribution?",
         options: [
-          "It makes expert selection infinitely sharp and binary",
-          "It smooths probability distributions across multiple experts",
-          "It forces all tokens to drop",
-          "It disables auxiliary loss calculation"
+          "It forces weights to collapse onto a single binary choice",
+          "It flattens probability contrast smoothly across multiple experts",
+          "It freezes all expert buffers to zero",
+          "It removes the capacity factor constraint"
         ],
         correctIndex: 1,
-        explanation: "Higher temperatures flatten the softmax distribution, distributing routing probability more smoothly across experts."
+        explanation: "Higher temperature scales down logit gaps before softmax, distributing probability mass across several experts."
+      }
+    },
+    {
+      id: "step-5",
+      title: "Balancing Attention and SSM Layers in Hybrid MoE",
+      body: "Even with sparse MoE layers, a pure 32-layer attention stack (`100%` attention share) consumes $16.0\\text{ GiB}$ of KV cache at 128K context. Switch to the Attn-SSM Hybrid view and lower Attention Layer Share from $100\\%$ down to $25\\%$ or lower (interleaving one attention layer per three state-space layers) to slash KV memory by $75\\%$ while keeping long-range recall above $90\\%$.",
+      tryPrompt: "Lower Attention Layer Share to 25% or below in Attn-SSM Hybrid view.",
+      presetPatch: { view: "hybrid", hybridAttnRatio: 1.0, auxAlpha: 0.8, capacityFactor: 1.5 },
+      bridgePages: [
+        {
+          id: "bridge-5",
+          kicker: "Hybrid Architectures",
+          title: "Why Pure Attention Hits a Long-Context Memory Wall",
+          body: "Self-attention from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) excels at exact retrieval over arbitrary distances, yet its KV cache grows linearly with sequence length and layer count. State-space blocks from [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt) compress history into a tiny constant state; interleaving both yields a sweet spot on the memory-recall frontier.",
+          callout: "Replacing 75% of attention layers with SSM blocks cuts KV cache 4x with minimal recall loss."
+        }
+      ],
+      visibleControls: ["view", "hybridAttnRatio"],
+      visibleLayers: ["hybrid"],
+      focusHandles: ["sim-handle"],
+      whyExplanation: "Only attention layers store per-token keys and values across 128K tokens, whereas SSM layers maintain a fixed recurrent state; keeping one in four layers as attention preserves global associative lookup while eliminating three-quarters of KV memory.",
+      takeaway: "Attention-SSM hybrid MoE stacks capture near-full long-context recall at a fraction of pure-attention KV memory.",
+      goal: {
+        prompt: "Lower Attention Layer Share to 25% or below in Attn-SSM Hybrid view.",
+        check: (sim: LabL5Sim) => sim.view === "hybrid" && sim.hybridAttnRatio <= 0.25,
+        progressText: (sim: LabL5Sim) => {
+          const res = computeSparseMoeRouting({
+            numExperts: sim.numExperts,
+            topK: sim.topK,
+            auxAlpha: sim.auxAlpha,
+            capacityFactor: sim.capacityFactor,
+            routerTemp: sim.routerTemp,
+            hybridAttnRatio: sim.hybridAttnRatio
+          });
+          return `Attn share = ${Math.round(sim.hybridAttnRatio * 100)}% (${res.hybridKvCacheGiB.toFixed(2)} GiB, target <= 25%)`;
+        }
+      },
+      formalization: {
+        label: "Hybrid 128K State Memory",
+        formula: "M_{\\text{hybrid}} = L_{\\text{attn}} M_{\\text{KV}}(S) + (L - L_{\\text{attn}}) M_{\\text{SSM}}",
+        citations: ["gu2023mamba", "fedus2022switch"]
+      },
+      microCheck: {
+        question: "Why do Jamba-style hybrid MoE models retain a small fraction (around 12.5% to 25%) of attention layers instead of using 100% state-space layers?",
+        options: [
+          "State-space layers cannot run on GPUs",
+          "Attention layers provide exact associative recall over long contexts while SSM layers slash total KV-cache size",
+          "Attention layers eliminate the need for tokenizers",
+          "Pure attention uses less KV memory than recurrent states"
+        ],
+        correctIndex: 1,
+        explanation: "A few attention layers restore exact long-range retrieval that fixed-size recurrent states approximate, achieving high recall with minimal KV cache."
       }
     }
   ],
@@ -493,12 +602,12 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "quiz-1",
       title: "Conditional Computation",
       kicker: "MoE Basics",
-      question: "What is the primary architectural benefit of Mixture-of-Experts transformer layers?",
+      question: "What is the primary architectural benefit of sparse Mixture-of-Experts transformer layers?",
       options: [
         "They reduce total model parameter count to zero",
-        "They eliminate the need for self-attention mechanisms",
-        "They scale total model capacity massively while keeping active FLOPs per token constant",
-        "They require no auxiliary loss functions"
+        "They eliminate the need for sequence modeling layers",
+        "They scale total parameter capacity massively while keeping active FLOPs per token low",
+        "They require no auxiliary regularization during training"
       ],
       correctIndex: 2,
       hint: "Consider how sparse activation keeps compute low as parameter count grows.",
@@ -511,58 +620,73 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       question: "How does the Switch Transformer auxiliary loss prevent routing collapse?",
       options: [
         "By rewarding routers that assign all tokens to a single expert",
-        "By penalizing skewed distributions where few experts receive most tokens",
-        "By disabling gradient backpropagation through the router",
-        "By fixing expert capacity factor to zero"
+        "By penalizing skewed distributions where a few experts capture most probability and tokens",
+        "By freezing router weights at initialization",
+        "By setting expert buffer capacity to zero"
       ],
       correctIndex: 1,
       hint: "Auxiliary loss encourages uniform token load across experts.",
-      explanation: "The loss term $N \\sum f_i P_i$ penalizes imbalance, driving the router toward uniform utilization."
+      explanation: "The loss term $N \\sum f_i P_i$ penalizes imbalance, driving the router toward uniform expert utilization."
     },
     {
       id: "quiz-3",
       title: "Expert Capacity",
       kicker: "Hardware Buffers",
-      question: "What purpose does the expert capacity factor serve in hardware implementations?",
+      question: "What purpose does the expert capacity factor serve in parallel hardware implementations?",
       options: [
-        "It allocates fixed tensor buffer sizes to prevent memory overflow during parallel dispatch",
-        "It determines the learning rate for expert weights",
+        "It allocates fixed tensor buffer sizes per expert to maintain static shapes during parallel dispatch",
+        "It sets the AdamW learning rate for expert weights",
         "It controls the number of attention heads in the decoder",
-        "It measures sequence length"
+        "It caps the maximum context window length"
       ],
       correctIndex: 0,
-      hint: "Think about static tensor buffer limits on parallel accelerators.",
-      explanation: "Fixed tensor shapes on accelerators require buffer limits governed by the capacity factor."
+      hint: "Think about static tensor buffer requirements on parallel accelerators.",
+      explanation: "Fixed tensor shapes on accelerators require explicit per-expert slot limits governed by the capacity factor."
     },
     {
       id: "quiz-4",
       title: "Top-1 vs Top-2",
       kicker: "Efficiency",
-      question: "What is the primary trade-off when moving from top-2 gating to top-1 Switch gating?",
+      question: "What is the primary trade-off when moving from Top-2 gating to Top-1 Switch gating?",
       options: [
         "Higher active compute per token in exchange for lower parameter count",
-        "Elimination of token dropping",
-        "Infinite routing entropy",
-        "Halved active FLOPs per token with potential representation trade-offs"
+        "Complete elimination of token dropping",
+        "Maximum routing entropy regardless of logits",
+        "Halved active FFN FLOPs per token with slightly less multi-expert blending"
       ],
       correctIndex: 3,
       hint: "Compare activating one expert versus two experts per token.",
-      explanation: "Top-1 routing cuts active FLOPs in half compared to top-2, trading off multi-expert combinations."
+      explanation: "Top-1 routing cuts active FFN FLOPs in half compared to Top-2, trading off multi-expert combinations."
     },
     {
       id: "quiz-5",
       title: "Router Temperature",
       kicker: "Gating",
-      question: "How does tuning router temperature affect the softmax gating distribution?",
+      question: "How does increasing router temperature affect the softmax gating distribution?",
       options: [
         "Temperature has no effect on softmax outputs",
-        "Low temperature distributes probability evenly",
-        "Higher temperature creates uniform, smooth gating weights while low temperature peaks decisions",
-        "High temperature triggers routing collapse"
+        "Lower temperature spreads probability evenly across all experts",
+        "Higher temperature produces smoother, higher-entropy weights while lower temperature sharpens selection",
+        "Higher temperature forces immediate routing collapse"
       ],
       correctIndex: 2,
-      hint: "Dividing logits by a larger temperature softens softmax contrast.",
-      explanation: "Temperature scales logit magnitudes before softmax, controlling entropy and sharpness."
+      hint: "Dividing logits by a larger temperature reduces contrast before exponentiation.",
+      explanation: "Temperature scales logit magnitudes before softmax, controlling gating entropy and sharpness."
+    },
+    {
+      id: "quiz-6",
+      title: "Attention-SSM Hybrid Tradeoff",
+      kicker: "Hybrids",
+      question: "Why do hybrid MoE architectures mix a small share of self-attention layers with state-space layers?",
+      options: [
+        "To maximize 128K KV-cache memory usage",
+        "To slash long-context KV-cache memory while preserving strong associative recall",
+        "To replace expert feed-forward networks with dense matrices",
+        "To avoid using any recurrent state"
+      ],
+      correctIndex: 1,
+      hint: "Compare KV-cache growth in attention layers against constant-size SSM states.",
+      explanation: "Keeping 12.5% to 25% attention layers preserves exact long-range lookup while SSM layers eliminate most KV memory growth."
     }
   ],
 
@@ -572,45 +696,67 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       title: "Switch Transformers: Scaling to Trillion Parameter Models",
       category: "architecture",
       markdown: "Fedus, Zoph, and Shazeer (2022) demonstrated simplified sparse expert routing with top-1 gating and load-balancing auxiliary loss, scaling models efficiently to over a trillion parameters.",
-      formula: "\\mathcal{L}_{aux} = N \\sum_{i=1}^N f_i P_i",
+      formula: "\\mathcal{L}_{\\text{aux}} = N \\sum_{i=1}^N f_i P_i",
       citations: ["fedus2022switch"]
     },
     {
       id: "dd-2",
-      title: "Chinchilla Scaling & Compute-Optimal MoE",
+      title: "Chinchilla Scaling & Compute-Optimal Sparse Models",
       category: "theory",
-      markdown: "Hoffmann et al. (2022) established compute-optimal training frontiers, showing how sparse MoE architectures allocate parameter counts and token budgets efficiently.",
-      formula: "C \\approx 6 \\cdot N \\cdot D",
+      markdown: "Hoffmann et al. (2022) established compute-optimal training frontiers, framing how sparse MoE architectures allocate active compute per token against total parameter budgets.",
+      formula: "C \\approx 6 \\cdot N_{\\text{active}} \\cdot D",
       citations: ["hoffmann2022chinchilla"]
     },
     {
       id: "dd-3",
-      title: "Categorical Reparameterization & Gumbel Gating",
+      title: "State-Space & Hybrid MoE Backbones",
       category: "systems",
-      markdown: "Jang et al. (2017) formulated continuous relaxations for discrete routing choices, enabling stable gradient-based optimization in hybrid architectures.",
-      formula: "y_i = \\frac{\\exp((s_i + g_i)/\\tau)}{\\sum_j \\exp((s_j + g_j)/\\tau)}",
-      citations: ["jang2017gumbel"]
+      markdown: "Gu and Dao (2023) introduced selective state-space models with constant recurrent memory per layer, enabling hybrid stacks that interleave attention, SSM, and sparse MoE layers for long-context efficiency.",
+      formula: "M_{\\text{KV, hybrid}} \\propto \\text{AttnShare} \\cdot L_{\\text{ctx}}",
+      citations: ["gu2023mamba", "jang2017gumbel"]
     }
   ],
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabL5Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
     const panels = computeResponsiveTwoPanels(safe, true, true);
+    const label =
+      state.sim.view === "counts"
+        ? `alpha ${state.sim.auxAlpha.toFixed(1)} | cap ${state.sim.capacityFactor.toFixed(2)}`
+        : state.sim.view === "heatmap"
+        ? `temp ${state.sim.routerTemp.toFixed(1)}`
+        : `attn ${Math.round(state.sim.hybridAttnRatio * 100)}%`;
     return [
       {
         id: "sim-handle",
         x: panels.left.x + panels.left.w * 0.5,
-        y: panels.left.y + panels.left.h - 12,
-        radius: 10,
-        label: "drag alpha/cap"
+        y: panels.left.y + panels.left.h - 11,
+        radius: 8,
+        label
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabL5Sim) => {
-    if (handleId === "sim-handle") {
-      sim.auxAlpha = clamp(sim.auxAlpha + pointer.dx * 0.005, 0.0, 1.0);
-      sim.capacityFactor = clamp(sim.capacityFactor + pointer.dy * 0.005, 0.75, 2.0);
+    if (handleId !== "sim-handle") return;
+    if (sim.view === "counts") {
+      const nextAlpha = Number(clamp(Math.round((sim.auxAlpha + pointer.dx * 0.005) * 10) / 10, 0.0, 1.0).toFixed(2));
+      const nextCap = Number(clamp(Math.round((sim.capacityFactor - pointer.dy * 0.006) * 4) / 4, 0.75, 2.0).toFixed(2));
+      sim.auxAlpha = nextAlpha;
+      sim.capacityFactor = nextCap;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("auxAlpha", nextAlpha);
+      pointer.setParam?.("capacityFactor", nextCap);
+    } else if (sim.view === "heatmap") {
+      const nextTemp = Number(clamp(Math.round((sim.routerTemp + pointer.dx * 0.008) * 10) / 10, 0.3, 2.5).toFixed(2));
+      sim.routerTemp = nextTemp;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("routerTemp", nextTemp);
+    } else {
+      const nextRatio = Number(clamp(Math.round((sim.hybridAttnRatio + pointer.dx * 0.004) * 8) / 8, 0.0, 1.0).toFixed(3));
+      sim.hybridAttnRatio = nextRatio;
+      sim.lastParamsKey = buildParamsKey(sim);
+      pointer.setParam?.("hybridAttnRatio", nextRatio);
     }
   },
 
@@ -621,8 +767,17 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       topK: sim.topK,
       auxAlpha: sim.auxAlpha,
       capacityFactor: sim.capacityFactor,
-      routerTemp: sim.routerTemp
+      routerTemp: sim.routerTemp,
+      hybridAttnRatio: sim.hybridAttnRatio
     });
+    if (sim.view === "hybrid") {
+      return [
+        { label: "Attn Share", value: `${Math.round(sim.hybridAttnRatio * 100)}%`, tone: "blue" },
+        { label: "128K KV Mem", value: `${res.hybridKvCacheGiB.toFixed(2)} GiB`, tone: res.hybridKvCacheGiB <= 4.5 ? "green" : "orange" },
+        { label: "Long Recall", value: `${(res.hybridLongRecall * 100).toFixed(1)}%`, tone: res.hybridLongRecall >= 0.85 ? "green" : "amber" },
+        { label: "Active FLOP", value: res.activeFlopRatio.toFixed(3), tone: "purple" }
+      ];
+    }
     return [
       { label: "Drop %", value: `${res.droppedPct.toFixed(1)}%`, tone: res.droppedPct > 5 ? "red" : "green" },
       { label: "Entropy", value: res.normalizedEntropy.toFixed(2), tone: "blue" },
@@ -641,29 +796,34 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       topK: sim.topK,
       auxAlpha: sim.auxAlpha,
       capacityFactor: sim.capacityFactor,
-      routerTemp: sim.routerTemp
+      routerTemp: sim.routerTemp,
+      hybridAttnRatio: sim.hybridAttnRatio
     });
 
     if (sim.view === "counts") {
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, `Expert Token Counts (E0..E${sim.numExperts - 1})`, undefined, PALETTE.blue);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Routing Metrics & Aux Loss", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const isCompact = left.w < 260 || left.h < 180;
 
       ctx.save();
-      const padX = 16;
-      const topPad = 24;
-      const botPad = 28;
-      const chartW = Math.max(80, left.w - padX * 2);
-      const chartH = Math.max(60, left.h - topPad - botPad);
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const padX = isCompact ? 10 : 16;
+      const topPad = isCompact ? 14 : 22;
+      const botPad = isCompact ? 48 : 54;
+      const chartW = Math.max(60, left.w - padX * 2);
+      const chartH = Math.max(36, left.h - topPad - botPad);
       const startX = left.x + padX;
       const startY = left.y + topPad;
 
       const maxCount = Math.max(20, ...res.expertCounts);
-      const barW = Math.max(6, chartW / sim.numExperts - 6);
+      const slotW = chartW / sim.numExperts;
+      const barW = Math.max(6, slotW - (isCompact ? 4 : 6));
 
-      // Capacity line
-      const capacityLimit = (32 * sim.topK / sim.numExperts) * sim.capacityFactor;
-      const capY = startY + chartH - (capacityLimit / maxCount) * chartH;
+      const capacityLimit = ((32 * sim.topK) / sim.numExperts) * sim.capacityFactor;
+      const capY = startY + chartH - clamp(capacityLimit / maxCount, 0, 1) * chartH;
 
       ctx.strokeStyle = PALETTE.red;
       ctx.lineWidth = 1.5;
@@ -675,77 +835,318 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       ctx.setLineDash([]);
 
       ctx.fillStyle = PALETTE.red;
-      ctx.font = "9px sans-serif";
+      ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(`Cap: ${capacityLimit.toFixed(1)}`, startX + chartW, Math.max(left.y + 12, capY - 4));
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Cap: ${capacityLimit.toFixed(1)}`, startX + chartW, Math.max(left.y + 10, capY - 3));
 
       for (let e = 0; e < sim.numExperts; e++) {
         const count = res.expertCounts[e];
         const bH = (count / maxCount) * chartH;
-        const bx = startX + e * (chartW / sim.numExperts) + 3;
+        const bx = startX + e * slotW + (slotW - barW) * 0.5;
         const by = startY + chartH - bH;
 
         ctx.fillStyle = count > capacityLimit ? PALETTE.red : PALETTE.blue;
         ctx.fillRect(bx, by, barW, bH);
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+        ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`E${e}`, bx + barW * 0.5, startY + chartH + 14);
+        ctx.fillText(`E${e}`, bx + barW * 0.5, startY + chartH + 11);
       }
+      ctx.restore();
 
-      // Right panel gauges
-      const rx = right.x + 16;
-      let ry = right.y + 24;
-      const rw = Math.max(80, right.w - 32);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
 
+      const rx = right.x + (isCompact ? 10 : 14);
+      const rw = Math.max(60, right.w - (isCompact ? 20 : 28));
       const metrics = [
         { label: `Normalized Entropy: ${res.normalizedEntropy.toFixed(2)}`, val: res.normalizedEntropy, color: PALETTE.blue },
         { label: `Dropped Tokens: ${res.droppedPct.toFixed(1)}%`, val: res.droppedPct / 100, color: res.droppedPct > 5 ? PALETTE.red : PALETTE.green },
-        { label: `Active Flop Ratio: ${res.activeFlopRatio.toFixed(3)}`, val: res.activeFlopRatio * 2, color: PALETTE.purple },
-        { label: `Aux Loss Value: ${res.auxLossValue.toFixed(3)}`, val: clamp(res.auxLossValue, 0, 1), color: PALETTE.orange }
+        { label: `Active FLOP Ratio: ${res.activeFlopRatio.toFixed(3)}`, val: res.activeFlopRatio * 2, color: PALETTE.purple },
+        { label: `Aux Loss Value: ${res.auxLossValue.toFixed(3)}`, val: clamp(res.auxLossValue / 2.0, 0, 1), color: PALETTE.orange }
       ];
+      const rowPitch = clamp(Math.floor((right.h - 10) / metrics.length), 22, 46);
+      const barH = rowPitch < 28 ? 7 : 10;
+      let ry = right.y + (rowPitch < 28 ? 10 : 16);
 
+      ctx.textBaseline = "alphabetic";
       for (const m of metrics) {
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
+        ctx.font = rowPitch < 28 ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
         ctx.textAlign = "left";
         ctx.fillText(m.label, rx, ry);
-        ry += 14;
 
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(rx, ry, rw, 10);
+        ctx.fillRect(rx, ry + 4, rw, barH);
         ctx.fillStyle = m.color;
-        ctx.fillRect(rx, ry, rw * clamp(m.val, 0, 1), 10);
-        ry += isCompact ? 24 : 30;
+        ctx.fillRect(rx, ry + 4, rw * clamp(m.val, 0, 1), barH);
+        ry += rowPitch;
       }
       ctx.restore();
-    } else {
-      const left = drawPanelFieldSafely(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Routing Heatmap (Tokens x Experts)", undefined, PALETTE.blue, res.routingHeatmap, sim.numExperts);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Entropy & Aux Summary", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
-
-      const rx = right.x + 16;
-      let ry = right.y + 24;
+    } else if (sim.view === "heatmap") {
+      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Routing Heatmap (Tokens x Experts)", undefined, PALETTE.blue);
+      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Entropy & Gating Summary", undefined, PALETTE.purple);
+      const isCompact = left.w < 260 || left.h < 180;
 
       ctx.save();
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(`Router Temp: ${sim.routerTemp.toFixed(2)}`, rx, ry);
-      ry += 18;
-      ctx.fillText(`Normalized Entropy: ${res.normalizedEntropy.toFixed(2)}`, rx, ry);
-      ry += 18;
-      ctx.fillText(`Dropped Pct: ${res.droppedPct.toFixed(1)}%`, rx, ry);
-      ry += 18;
-      ctx.fillText(`Aux Loss: ${res.auxLossValue.toFixed(3)}`, rx, ry);
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
 
-      ry += 24;
+      const padLeft = isCompact ? 22 : 28;
+      const padRight = isCompact ? 8 : 14;
+      const topPad = isCompact ? 8 : 14;
+      const botPad = isCompact ? 46 : 52;
+      const gridW = Math.max(60, left.w - padLeft - padRight);
+      const gridH = Math.max(40, left.h - topPad - botPad);
+      const startX = left.x + padLeft;
+      const startY = left.y + topPad;
+
+      const rows = res.routingHeatmap.length;
+      const cols = sim.numExperts;
+      const cellW = gridW / cols;
+      const cellH = gridH / Math.max(1, rows);
+
+      for (let r = 0; r < rows; r++) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isCompact ? "8px sans-serif" : "9px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`T${r}`, startX - 4, startY + r * cellH + cellH * 0.5);
+
+        for (let c = 0; c < cols; c++) {
+          const val = clamp(res.routingHeatmap[r]?.[c] ?? 0, 0, 1);
+          const cx = startX + c * cellW;
+          const cy = startY + r * cellH;
+          ctx.fillStyle = `rgba(42, 120, 214, ${0.12 + val * 0.88})`;
+          ctx.fillRect(cx, cy, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
+        }
+      }
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      for (let c = 0; c < cols; c++) {
+        ctx.fillText(`E${c}`, startX + c * cellW + cellW * 0.5, startY + gridH + 11);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + (isCompact ? 10 : 14);
+      const rw = Math.max(60, right.w - (isCompact ? 20 : 28));
+      const rowStep = clamp(Math.floor((right.h - 24) / 5), 16, 26);
+      let ry = right.y + (rowStep < 20 ? 12 : 18);
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = rowStep < 20 ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Router Temp: ${sim.routerTemp.toFixed(2)}`, rx, ry);
+      ry += rowStep;
+      ctx.fillText(`Normalized Entropy: ${res.normalizedEntropy.toFixed(2)}`, rx, ry);
+      ry += rowStep;
+      ctx.fillText(`Dropped Tokens: ${res.droppedPct.toFixed(1)}%`, rx, ry);
+      ry += rowStep;
+      ctx.fillText(`Aux Loss: ${res.auxLossValue.toFixed(3)}`, rx, ry);
+      ry += rowStep;
+
+      // Color scale bar
+      const grad = ctx.createLinearGradient(rx, 0, rx + rw, 0);
+      grad.addColorStop(0, "rgba(42, 120, 214, 0.12)");
+      grad.addColorStop(1, "rgba(42, 120, 214, 1.0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(rx, ry - 4, rw, 8);
       ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText("Heatmap rows = tokens T0..T9", rx, ry);
-      ry += 14;
-      ctx.fillText("Cols = experts E0..E7", rx, ry);
+      ctx.font = "8.5px sans-serif";
+      ctx.fillText("P = 0.0 (idle)", rx, ry + 14);
+      ctx.textAlign = "right";
+      ctx.fillText("P = 1.0 (sharp)", rx + rw, ry + 14);
+      ctx.restore();
+    } else {
+      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Attention-SSM Hybrid Tradeoff (128K)", undefined, PALETTE.blue);
+      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "32-Layer Hybrid Stack & Memory", undefined, PALETTE.purple);
+      const isCompact = left.w < 260 || left.h < 180;
+
+      // Left panel: Hybrid curve (Attention Ratio 0..100% vs Long Recall & KV Cache GiB)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const padLeft = isCompact ? 30 : 38;
+      const padRight = isCompact ? 32 : 40;
+      const topPad = isCompact ? 18 : 22;
+      const botPad = isCompact ? 48 : 54;
+      const plotW = Math.max(60, left.w - padLeft - padRight);
+      const plotH = Math.max(36, left.h - topPad - botPad);
+      const px0 = left.x + padLeft;
+      const py0 = left.y + topPad;
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.fillRect(px0, py0, plotW, plotH);
+      ctx.strokeRect(px0, py0, plotW, plotH);
+
+      // Legend at top
+      ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+      ctx.textBaseline = "alphabetic";
+      ctx.textAlign = "left";
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillText("Recall % (left)", px0, py0 - 5);
+      ctx.textAlign = "right";
+      ctx.fillStyle = PALETTE.orange;
+      ctx.fillText("KV GiB (right)", px0 + plotW, py0 - 5);
+
+      const maxKv = 16.0;
+      const minRecall = 0.4;
+      const maxRecall = 1.0;
+      const ratioToX = (r: number) => px0 + clamp(r, 0, 1) * plotW;
+      const recallToY = (rec: number) => py0 + plotH - clamp((rec - minRecall) / (maxRecall - minRecall), 0, 1) * plotH;
+      const kvToY = (kv: number) => py0 + plotH - clamp(kv / maxKv, 0, 1) * plotH;
+
+      // Grid lines + Y-axis ticks
+      ctx.font = "8px sans-serif";
+      for (const frac of [0, 0.5, 1]) {
+        const gy = py0 + plotH * (1 - frac);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.beginPath();
+        ctx.moveTo(px0, gy);
+        ctx.lineTo(px0 + plotW, gy);
+        ctx.stroke();
+
+        const recVal = Math.round((minRecall + frac * (maxRecall - minRecall)) * 100);
+        const kvVal = (frac * maxKv).toFixed(0);
+        ctx.fillStyle = PALETTE.blue;
+        ctx.textAlign = "right";
+        ctx.fillText(`${recVal}%`, px0 - 4, gy + 3);
+        ctx.fillStyle = PALETTE.orange;
+        ctx.textAlign = "left";
+        ctx.fillText(`${kvVal}G`, px0 + plotW + 4, gy + 3);
+      }
+
+      // Clipped curves
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px0, py0, plotW, plotH);
+      ctx.clip();
+
+      // Long Recall curve (blue)
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      res.hybridCurve.forEach((pt, idx) => {
+        const x = ratioToX(pt.attnRatio);
+        const y = recallToY(pt.longRecall);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // KV Cache curve (orange)
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      res.hybridCurve.forEach((pt, idx) => {
+        const x = ratioToX(pt.attnRatio);
+        const y = kvToY(pt.kvCacheGiB);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Active ratio vertical line + dots
+      const activeX = ratioToX(sim.hybridAttnRatio);
+      ctx.strokeStyle = PALETTE.slate;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(activeX, py0);
+      ctx.lineTo(activeX, py0 + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const activeRecY = recallToY(res.hybridLongRecall);
+      const activeKvY = kvToY(res.hybridKvCacheGiB);
+      ctx.fillStyle = PALETTE.blue;
+      ctx.beginPath();
+      ctx.arc(activeX, activeRecY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.orange;
+      ctx.beginPath();
+      ctx.arc(activeX, activeKvY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // X-axis ticks cleanly above bottom handle
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "8px sans-serif" : "9px sans-serif";
+      ctx.textAlign = "center";
+      for (const r of [0, 0.25, 0.5, 0.75, 1.0]) {
+        ctx.fillText(`${Math.round(r * 100)}%`, ratioToX(r), py0 + plotH + 11);
+      }
+      ctx.restore();
+
+      // Right panel: 32-layer grid + memory/recall bars
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + (isCompact ? 10 : 14);
+      const rw = Math.max(60, right.w - (isCompact ? 20 : 28));
+      const totalLayers = 32;
+      const attnLayers = Math.round(sim.hybridAttnRatio * totalLayers);
+
+      let ry = right.y + (isCompact ? 12 : 16);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Attn+MoE: ${attnLayers} | SSM+MoE: ${totalLayers - attnLayers}`, rx, ry);
+      ry += isCompact ? 6 : 8;
+
+      const cols = 16;
+      const rows = 2;
+      const tileGap = 3;
+      const tileW = Math.max(4, (rw - tileGap * (cols - 1)) / cols);
+      const tileH = isCompact ? 10 : 14;
+      for (let i = 0; i < totalLayers; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        // Distribute attention layers evenly across the 32-layer stack
+        const isAttn = attnLayers > 0 && (attnLayers === totalLayers || (i % Math.max(1, Math.round(totalLayers / attnLayers)) === 0 && Math.floor(i / Math.max(1, Math.round(totalLayers / attnLayers))) < attnLayers));
+        ctx.fillStyle = isAttn ? PALETTE.blue : PALETTE.green;
+        ctx.fillRect(rx + col * (tileW + tileGap), ry + row * (tileH + tileGap), tileW, tileH);
+      }
+      ry += rows * (tileH + tileGap) + (isCompact ? 12 : 18);
+
+      const barH = isCompact ? 8 : 10;
+      const gapY = isCompact ? 22 : 28;
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.fillText(`128K KV Memory: ${res.hybridKvCacheGiB.toFixed(2)} / 16.0 GiB`, rx, ry);
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(rx, ry + 4, rw, barH);
+      ctx.fillStyle = PALETTE.orange;
+      ctx.fillRect(rx, ry + 4, rw * clamp(res.hybridKvCacheGiB / 16.0, 0, 1), barH);
+
+      ry += gapY;
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(`Long-Range Recall: ${(res.hybridLongRecall * 100).toFixed(1)}%`, rx, ry);
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(rx, ry + 4, rw, barH);
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillRect(rx, ry + 4, rw * clamp(res.hybridLongRecall, 0, 1), barH);
       ctx.restore();
     }
 
@@ -753,60 +1154,14 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       ? labL5SparseMoeRoutingHybrids.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        labelOffsetY: -20,
+        bounds: panels.left
+      });
     }
   },
 
   Inspector: LabL5Inspector
 };
-
-function drawPanelFieldSafely(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  title: string,
-  badge: string | undefined,
-  themeColor: string,
-  heatmap: number[][],
-  numExperts: number
-): SafeRect {
-  const panel = drawPanelFrame(ctx, x, y, w, h, title, badge, themeColor);
-  const isCompact = panel.w < 260 || panel.h < 220;
-
-  ctx.save();
-  const padX = 14;
-  const padY = 24;
-  const gridW = Math.max(60, panel.w - padX * 2);
-  const gridH = Math.max(60, panel.h - padY - 20);
-  const startX = panel.x + padX;
-  const startY = panel.y + padY;
-
-  const rows = heatmap.length;
-  const cols = numExperts;
-  const cellW = gridW / cols;
-  const cellH = gridH / rows;
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const val = clamp(heatmap[r]?.[c] ?? 0, 0, 1);
-      const cx = startX + c * cellW;
-      const cy = startY + r * cellH;
-
-      ctx.fillStyle = `rgba(59, 130, 246, ${0.15 + val * 0.85})`;
-      ctx.fillRect(cx, cy, cellW - 1, cellH - 1);
-    }
-  }
-
-  // Column headers E0..
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = isCompact ? "8px sans-serif" : "9px sans-serif";
-  ctx.textAlign = "center";
-  for (let c = 0; c < cols; c++) {
-    ctx.fillText(`E${c}`, startX + c * cellW + cellW * 0.5, startY + gridH + 12);
-  }
-  ctx.restore();
-
-  return panel;
-}

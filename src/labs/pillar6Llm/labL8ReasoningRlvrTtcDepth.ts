@@ -42,6 +42,10 @@ const DEFAULT_PARAMS: LabParams = {
   haltThreshold: 0.05
 };
 
+function buildParamsKey(p: Omit<LabL8Sim, "lastParamsKey">): string {
+  return `${p.view}|${p.basePassProb.toFixed(3)}|${p.sampleBudgetK}|${p.verifierAccuracy.toFixed(3)}|${p.prmBranchFactor}|${p.loopContractionFactor.toFixed(3)}|${p.haltThreshold.toFixed(3)}`;
+}
+
 function toSimParams(params: LabParams): LabL8Sim {
   const viewRaw = String(params.view ?? "ttc");
   const view: "ttc" | "depth" = viewRaw === "depth" ? "depth" : "ttc";
@@ -52,17 +56,19 @@ function toSimParams(params: LabParams): LabL8Sim {
   const loopContractionFactor = clamp(Number(params.loopContractionFactor ?? 0.68), 0.20, 0.98);
   const haltThreshold = clamp(Number(params.haltThreshold ?? 0.05), 0.005, 0.30);
 
-  const lastParamsKey = `${view}|${basePassProb.toFixed(3)}|${sampleBudgetK}|${verifierAccuracy.toFixed(3)}|${prmBranchFactor}|${loopContractionFactor.toFixed(3)}|${haltThreshold.toFixed(3)}`;
-
-  return {
+  const core = {
     view,
     basePassProb,
     sampleBudgetK,
     verifierAccuracy,
     prmBranchFactor,
     loopContractionFactor,
-    haltThreshold,
-    lastParamsKey
+    haltThreshold
+  };
+
+  return {
+    ...core,
+    lastParamsKey: buildParamsKey(core)
   };
 }
 
@@ -318,8 +324,8 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       id: "intro-1",
       kicker: "Test-Time Scaling",
       title: "Unlocking Latent Capability via Pass@K Scaling",
-      body: "When single-turn model accuracy is low, generating $K$ independent reasoning rollouts and verifying the final answer unlocks exponential reliability gains. The probability of at least one correct solution follows $1 - (1 - p)^K$, turning hard mathematical reasoning into tractable search.",
-      callout: "Pass@K scales reliability exponentially with test-time compute budgets.",
+      body: "Imagine searching a dark maze where a single explorer finds the exit only 25% of the time: send 16 independent explorers with a whistle that verifies the exit, and the chance at least one succeeds jumps to $1 - (1 - p)^K = 99\\%$. On screen right now, the left (or top) panel plots the blue Pass@K curve across a $\\log_2 K$ axis (`1` to `64`) with an orange dot at $K = 16$ and a `p` drag handle below, while the right (or bottom) panel compares orange ORM vs purple PRM search bars and group-normalized RLVR advantages.",
+      callout: "Pass@K scales reliability exponentially with test-time compute budgets when answers are verifiable.",
       presetPatch: { view: "ttc", basePassProb: 0.25, sampleBudgetK: 16 }
     },
     {
@@ -360,18 +366,18 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
     {
       id: "step-1",
       title: "Pass@K Exponential Scaling Curve",
-      body: "In the left panel, the blue curve illustrates Pass@K probability $1 - (1 - p)^K$ as sample budget $K$ grows from 1 to 64. Notice how even with a modest base pass probability $p = 0.25$, scaling $K$ to 16 or 32 drives cumulative success past 95%. Try raising sampleBudgetK to 32 or higher.",
+      body: "In the left (or top) panel, the blue curve illustrates Pass@K probability $1 - (1 - p)^K$ as sample budget $K$ grows on a $\\log_2$ scale from 1 to 64. Notice how even with a modest base pass probability $p = 0.25$, scaling $K$ to 16 or 32 drives cumulative success past 95%. Raise Sample Budget K to 32 or higher.",
       tryPrompt: "Raise Sample Budget K to 32 or higher in TTC view.",
       presetPatch: { view: "ttc", basePassProb: 0.25, sampleBudgetK: 8 },
       visibleControls: ["basePassProb", "sampleBudgetK"],
       visibleLayers: ["passAtK"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Independent sampling trials compound success probability exponentially, bypassing the limits of single-pass generation.",
+      whyExplanation: "Because failure across $K$ independent reasoning attempts requires every single rollout to fail simultaneously, the failure odds shrink geometrically as $(1 - p)^K$, lifting verified Pass@K rapidly toward certainty without updating any weights.",
       takeaway: "Test-time compute scaling unlocks higher accuracy without changing model weights.",
       goal: {
-        prompt: "Raise sampleBudgetK to 32 or higher in TTC view.",
+        prompt: "Raise Sample Budget K to 32 or higher in TTC & RLVR view.",
         check: (sim: LabL8Sim) => sim.view === "ttc" && sim.sampleBudgetK >= 32,
-        progressText: (sim: LabL8Sim) => `K = ${sim.sampleBudgetK} (target >= 32)`
+        progressText: (sim: LabL8Sim) => `Sample Budget K = ${sim.sampleBudgetK} (target >= 32)`
       },
       formalization: {
         label: "Pass@K Success Probability",
@@ -383,7 +389,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
         options: [
           "It decays exponentially toward zero",
           "It remains constant regardless of K",
-          "It approaches 1.0 as $1 - (1 - p)^K$",
+          "It approaches 1.0 as 1 - (1 - p)^K",
           "It oscillates indefinitely"
         ],
         correctIndex: 2,
@@ -393,27 +399,27 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
     {
       id: "step-2",
       title: "ORM Best-of-N vs PRM Tree Search",
-      body: "The right panel compares compute-matched success rates between Outcome Reward Models (Best-of-N) and Process Reward Models (4-step tree search). PRMs evaluate intermediate reasoning steps, pruning dead ends early and outperforming ORMs under identical compute budgets.",
-      tryPrompt: "Set Verifier Accuracy to 0.85 or higher to see PRM tree search advantage.",
+      body: "The right (or bottom) panel compares compute-matched success rates between Outcome Reward Models (Best-of-N) and Process Reward Models (4-step tree search). PRMs evaluate intermediate reasoning steps, pruning dead ends early and outperforming ORMs under identical compute budgets.",
+      tryPrompt: "Set Verifier Accuracy v to 0.85 or higher to see PRM tree search advantage.",
       presetPatch: { view: "ttc", basePassProb: 0.15, sampleBudgetK: 32, verifierAccuracy: 0.78, prmBranchFactor: 4 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Reward Granularity",
           title: "Why Step-Level Verification Wins",
-          body: "Scoring only final answers (ORM) penalizes correct reasoning paths that stumble on minor arithmetic errors, whereas PRMs catch mistakes early.",
+          body: "Scoring only the final answer (an Outcome Reward Model) wastes full rollouts on trajectories that derailed on step one. Process Reward Models score each intermediate step so tree search can prune bad branches immediately and reallocate compute to promising partial proofs.",
           callout: "PRM tree search dominates ORM Best-of-N on multi-step reasoning tasks."
         }
       ],
       visibleControls: ["verifierAccuracy", "prmBranchFactor", "basePassProb"],
       visibleLayers: ["prmOrm"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Process reward models guide search trees effectively by providing dense feedback at every intermediate reasoning step.",
+      whyExplanation: "Dense step-level verification lets beam search prune flawed intermediate derivations before the remaining compute budget is wasted, so raising verifier accuracy sharpens the purple PRM bars well above orange ORM Best-of-N.",
       takeaway: "Step-level verification drastically improves search sample efficiency on complex problems.",
       goal: {
-        prompt: "Raise verifierAccuracy to 0.85 or higher in TTC view.",
+        prompt: "Raise Verifier Accuracy v to 0.85 or higher in TTC & RLVR view.",
         check: (sim: LabL8Sim) => sim.view === "ttc" && sim.verifierAccuracy >= 0.85,
-        progressText: (sim: LabL8Sim) => `verifierAccuracy = ${sim.verifierAccuracy.toFixed(2)} (target >= 0.85)`
+        progressText: (sim: LabL8Sim) => `Verifier accuracy: ${sim.verifierAccuracy.toFixed(2)} (target >= 0.85)`
       },
       formalization: {
         label: "PRM Tree Search Success",
@@ -435,27 +441,27 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
     {
       id: "step-3",
       title: "GRPO Verifiable Rewards & Advantage Bars",
-      body: "Lower down in the TTC view, eight horizontal bars depict Group Relative Policy Optimization (GRPO) rollout rewards normalized to zero mean and unit variance. Because rewards come from deterministic verifiers (RLVR), GRPO eliminates the value critic entirely.",
-      tryPrompt: "Adjust Base Pass Prob to 0.40 or higher to see how group advantage bars shift.",
+      body: "Lower down in the right (or bottom) panel, eight bars depict Group Relative Policy Optimization (GRPO) rollout rewards normalized to zero mean and unit variance. Because rewards come from deterministic verifiers (RLVR), GRPO eliminates the value critic entirely.",
+      tryPrompt: "Adjust Base Pass Prob p to 0.40 or higher to see how group advantage bars shift.",
       presetPatch: { view: "ttc", basePassProb: 0.20, sampleBudgetK: 16 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Critic Elimination",
           title: "Group Normalization in GRPO",
-          body: "GRPO samples a group of outputs for each prompt, evaluates them with binary verifiers, and normalizes scores across the group to derive policy gradients.",
+          body: "Standard PPO trains a full-size neural value critic alongside the policy just to estimate a baseline. GRPO instead samples a group of $G$ rollouts for the same prompt, scores them with verifiable checks, and subtracts the group mean divided by group standard deviation.",
           callout: "Group-relative normalization replaces the separate critic neural network."
         }
       ],
       visibleControls: ["basePassProb", "sampleBudgetK"],
       visibleLayers: ["grpo"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Normalizing rewards across a rollout group centers advantages around zero without requiring an auxiliary value network.",
+      whyExplanation: "Normalizing rewards across a sampled group of $G$ rollouts centers advantages around zero with unit variance, giving an unbiased policy-gradient baseline without keeping a second large critic network in GPU memory.",
       takeaway: "RLVR with GRPO scales reinforcement learning efficiently for frontier reasoning models.",
       goal: {
-        prompt: "Set basePassProb to 0.40 or higher in TTC view.",
+        prompt: "Set Base Pass Prob p to 0.40 or higher in TTC & RLVR view.",
         check: (sim: LabL8Sim) => sim.view === "ttc" && sim.basePassProb >= 0.40,
-        progressText: (sim: LabL8Sim) => `basePassProb = ${sim.basePassProb.toFixed(2)} (target >= 0.40)`
+        progressText: (sim: LabL8Sim) => `Base pass prob p = ${sim.basePassProb.toFixed(2)} (target >= 0.40)`
       },
       formalization: {
         label: "GRPO Advantage Normalization",
@@ -477,27 +483,27 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
     {
       id: "step-4",
       title: "Contractive Looped-Depth Trajectory",
-      body: "Switch to the Adaptive Depth view to inspect recurrent latent depth. The left phase plot shows hidden states spiraling contractively toward the fixed-point attractor $b^*$. Try reducing the contraction factor gamma to $0.45$ to see faster convergence.",
-      tryPrompt: "Switch to Adaptive Depth view and lower Loop Contraction to 0.45 or below.",
+      body: "Switch to the Adaptive Depth view to inspect recurrent latent depth. The left (or top) phase plot shows hidden states spiraling contractively toward the fixed-point attractor $h^*$. Reduce Loop Contraction gamma to $0.45$ or below to watch the trajectory snap rapidly to its attractor.",
+      tryPrompt: "Switch to Adaptive Depth view and lower Loop Contraction gamma to 0.45 or below.",
       presetPatch: { view: "depth", loopContractionFactor: 0.76, haltThreshold: 0.05 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Recurrent Depth",
           title: "Banach Fixed-Point Contraction",
-          body: "Iterative application of contractive transformations guarantees convergence to a unique fixed-point hidden representation.",
+          body: "Instead of stacking fixed physical layers, a recurrent transformer loops the same shared block repeatedly over its hidden state. When the update operator is a contraction with rate $\\gamma < 1$, Banach's fixed-point theorem guarantees every trajectory spirals to a unique attractor $h^*$.",
           callout: "Contractive loops ensure stable recurrent reasoning depth."
         }
       ],
-      visibleControls: ["loopContractionFactor", "haltThreshold"],
+      visibleControls: ["view", "loopContractionFactor", "haltThreshold"],
       visibleLayers: ["depthPhase"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Stronger contraction rates pull trajectory states toward the fixed-point attractor in fewer iterations.",
+      whyExplanation: "Each recurrent step shrinks the distance to the fixed-point attractor $h^*$ by a factor of $\\gamma$, so lowering $\\gamma$ below $0.45$ pulls the hidden state trajectory inward exponentially faster and cuts required loop iterations.",
       takeaway: "Recurrent latent loops expand reasoning depth dynamically using shared parameters.",
       goal: {
-        prompt: "Switch to Adaptive Depth view and lower loopContractionFactor to 0.45 or below.",
+        prompt: "Switch to Adaptive Depth view and lower Loop Contraction gamma to 0.45 or below.",
         check: (sim: LabL8Sim) => sim.view === "depth" && sim.loopContractionFactor <= 0.45,
-        progressText: (sim: LabL8Sim) => `contraction = ${sim.loopContractionFactor.toFixed(2)} (target <= 0.45)`
+        progressText: (sim: LabL8Sim) => `Contraction gamma = ${sim.loopContractionFactor.toFixed(2)} (target <= 0.45)`
       },
       formalization: {
         label: "Contraction Mapping",
@@ -507,7 +513,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       microCheck: {
         question: "What mathematical property guarantees convergence in looped latent depth models?",
         options: [
-          "Banach fixed-point contraction mapping ($0 < \\gamma < 1$)",
+          "Banach fixed-point contraction mapping (0 < gamma < 1)",
           "Divergent polynomial growth",
           "Random stochastic resonance",
           "Piecewise constant step functions"
@@ -519,7 +525,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
     {
       id: "step-5",
       title: "Adaptive Halting via Residual Thresholds",
-      body: "The right panel in the Adaptive Depth view tracks step residuals $\\|h_{t+1} - h_t\\|$ across iterations. When the residual drops below the halt threshold $\\epsilon$, the model halts computation automatically. Try lowering Halt Threshold to $0.015$ to require deeper reasoning loops.",
+      body: "The right (or bottom) panel in Adaptive Depth view tracks step residuals $\\|h_{t+1} - h_t\\|$ across iterations. When the residual drops below the dashed halt threshold $\\epsilon$, the model halts computation automatically. Lower Halt Threshold epsilon to $0.015$ or below to require deeper reasoning loops.",
       tryPrompt: "Lower Halt Threshold epsilon to 0.015 or below.",
       presetPatch: { view: "depth", loopContractionFactor: 0.68, haltThreshold: 0.08 },
       bridgePages: [
@@ -527,19 +533,19 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
           id: "bridge-5",
           kicker: "Dynamic Compute",
           title: "Adaptive Halting Criteria",
-          body: "Dynamic computation allocates FLOPs adaptively based on query difficulty by halting when state changes become negligible.",
+          body: "Easy prompts converge in just two or three recurrent iterations while hard math problems need many more steps to settle. By checking the step-to-step residual $\\|h_{t+1} - h_t\\|$ against a tolerance $\\epsilon$, an adaptive model spends extra FLOPs only when its state is still changing.",
           callout: "Residual thresholding halts computation as soon as internal states stabilize."
         }
       ],
-      visibleControls: ["haltThreshold", "loopContractionFactor"],
+      visibleControls: ["view", "haltThreshold", "loopContractionFactor"],
       visibleLayers: ["depthResidual"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Monitoring step-by-step state change residuals allows models to expend extra compute only when reasoning hasn't stabilized.",
+      whyExplanation: "Monitoring step-by-step state residuals $\\|h_{t+1} - h_t\\|$ lets the model stop early on easy queries and continue iterating until tight convergence when you lower the tolerance threshold $\\epsilon$ to $0.015$ or below.",
       takeaway: "Adaptive residual halting optimizes test-time compute efficiency per query.",
       goal: {
-        prompt: "Lower haltThreshold to 0.015 or below in Adaptive Depth view.",
+        prompt: "Lower Halt Threshold epsilon to 0.015 or below in Adaptive Depth view.",
         check: (sim: LabL8Sim) => sim.view === "depth" && sim.haltThreshold <= 0.015,
-        progressText: (sim: LabL8Sim) => `haltThreshold = ${sim.haltThreshold.toFixed(3)} (target <= 0.015)`
+        progressText: (sim: LabL8Sim) => `Halt threshold = ${sim.haltThreshold.toFixed(3)} (target <= 0.015)`
       },
       formalization: {
         label: "Halting Condition",
@@ -550,7 +556,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
         question: "When does an adaptive-depth model decide to halt its recurrent reasoning loop?",
         options: [
           "When the maximum token limit is reached",
-          "When the step residual $\\|h_{t+1} - h_t\\|$ drops below threshold $\\epsilon$",
+          "When the step residual ||h(t+1) - h(t)|| drops below threshold epsilon",
           "When gradient variance reaches zero",
           "When verifier accuracy exceeds 99%"
         ],
@@ -567,10 +573,10 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       kicker: "Test-Time Compute",
       question: "How does the probability of finding at least one correct solution scale with sample budget $K$ given base pass probability $p$?",
       options: [
-        "Linear scaling: $p \\cdot K$",
-        "Logarithmic scaling: $\\ln(1 + pK)$",
-        "Exponential reliability: $1 - (1 - p)^K$",
-        "Inverse square root: $1/\\sqrt{K}$"
+        "Linear scaling: p * K",
+        "Logarithmic scaling: ln(1 + pK)",
+        "Exponential reliability: 1 - (1 - p)^K",
+        "Inverse square root: 1 / sqrt(K)"
       ],
       correctIndex: 2,
       hint: "Consider the complement probability that all $K$ independent samples fail.",
@@ -612,12 +618,12 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       kicker: "Adaptive Depth",
       question: "Why is contractive mapping ($\\gamma < 1$) important in recurrent latent depth models?",
       options: [
-        "It prevents hidden states from exploding or failing to converge to a stable fixed point",
         "It speeds up single-token generation without recurrence",
         "It guarantees that all training data is memorized perfectly",
-        "It replaces the attention mechanism with convolutions"
+        "It replaces the attention mechanism with convolutions",
+        "It prevents hidden states from exploding and ensures convergence to a unique fixed point"
       ],
-      correctIndex: 0,
+      correctIndex: 3,
       hint: "Banach fixed-point theorem ensures unique stable attractors under contraction.",
       explanation: "Contractive updates guarantee that recurrent iterations converge stably rather than diverging or oscillating."
     },
@@ -628,7 +634,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       question: "What halting condition determines when a looped reasoning model stops processing further recurrent steps?",
       options: [
         "Fixed maximum iteration count of exactly 100",
-        "When the step-to-step hidden state residual $\\|h_{t+1} - h_t\\|$ satisfies $\\le \\epsilon$",
+        "When the step-to-step hidden state residual ||h(t+1) - h(t)|| drops at or below epsilon",
         "When the loss function reaches exact zero",
         "When the temperature parameter hits zero"
       ],
@@ -668,20 +674,64 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
   getHandles: (safe: SafeRect, state: LabRenderState<LabL8Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
     const panels = computeResponsiveTwoPanels(safe, true, true);
+    const trackX0 = panels.left.x + 28;
+    const trackX1 = Math.max(trackX0 + 24, panels.left.x + panels.left.w - 28);
+    const isTtc = state.sim.view === "ttc";
+    const t = isTtc
+      ? clamp((state.sim.basePassProb - 0.02) / (0.95 - 0.02), 0, 1)
+      : clamp((state.sim.loopContractionFactor - 0.20) / (0.98 - 0.20), 0, 1);
     return [
       {
         id: "sim-handle",
-        x: panels.left.x + panels.left.w * 0.5,
-        y: panels.left.y + panels.left.h - 20,
+        x: trackX0 + t * (trackX1 - trackX0),
+        y: panels.left.y + panels.left.h - 14,
         radius: 10,
-        label: `p: ${state.sim.basePassProb.toFixed(2)}`
+        label: isTtc
+          ? `p: ${state.sim.basePassProb.toFixed(2)}`
+          : `gamma: ${state.sim.loopContractionFactor.toFixed(2)}`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabL8Sim) => {
     if (handleId === "sim-handle") {
-      sim.basePassProb = clamp(sim.basePassProb + pointer.dx * 0.002, 0.02, 0.95);
+      const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+      const trackX0 = panels.left.x + 28;
+      const trackX1 = Math.max(trackX0 + 24, panels.left.x + panels.left.w - 28);
+      const inTrack = pointer.x >= trackX0 - 12 && pointer.x <= trackX1 + 12;
+
+      if (sim.view === "ttc") {
+        const nextP = inTrack
+          ? Number(
+              clamp(
+                0.02 + clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * (0.95 - 0.02),
+                0.02,
+                0.95
+              ).toFixed(2)
+            )
+          : Number(clamp(sim.basePassProb + pointer.dx * 0.002, 0.02, 0.95).toFixed(2));
+        sim.basePassProb = nextP;
+        sim.lastParamsKey = buildParamsKey(sim);
+        pointer.setParam?.("basePassProb", nextP);
+      } else {
+        const nextGamma = inTrack
+          ? Number(
+              clamp(
+                Math.round(
+                  (0.20 + clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * (0.98 - 0.20)) *
+                    50
+                ) / 50,
+                0.20,
+                0.98
+              ).toFixed(2)
+            )
+          : Number(
+              clamp(Math.round((sim.loopContractionFactor + pointer.dx * 0.002) * 50) / 50, 0.20, 0.98).toFixed(2)
+            );
+        sim.loopContractionFactor = nextGamma;
+        sim.lastParamsKey = buildParamsKey(sim);
+        pointer.setParam?.("loopContractionFactor", nextGamma);
+      }
     }
   },
 
@@ -727,30 +777,39 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       haltThreshold: sim.haltThreshold
     });
 
+    const trackY = panels.left.y + panels.left.h - 14;
+    const trackX0 = panels.left.x + 28;
+    const trackX1 = Math.max(trackX0 + 24, panels.left.x + panels.left.w - 28);
+
     if (sim.view === "ttc") {
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Pass@K Test-Time Scaling", undefined, PALETTE.blue);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "ORM vs PRM & GRPO Rewards", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const isCompact = left.w < 260 || left.h < 180;
 
-      // Left panel: Pass@K curve
+      // Left panel: Pass@K curve on log2 x-axis
       ctx.save();
-      const lx = left.x + 16;
-      const lw = Math.max(80, left.w - 32);
-      let ly = left.y + (isCompact ? 20 : 28);
-      const lh = Math.max(48, left.h - (isCompact ? 86 : 104));
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      const axisPadL = isCompact ? 26 : 30;
+      const chartX = left.x + axisPadL;
+      const chartW = Math.max(70, left.w - axisPadL - 10);
+      const chartY = left.y + 18;
+      const maxBot = Math.min(left.y + left.h - 22, trackY - 52);
+      const chartH = Math.max(24, maxBot - chartY);
 
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText(`Pass@K Curve (p = ${sim.basePassProb.toFixed(2)})`, lx, ly);
-      ly += isCompact ? 16 : 22;
-
-      // Draw curve coordinate box
-      const chartX = lx;
-      const chartY = ly;
-      const chartW = lw;
-      const chartH = lh - 16;
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.fillText(
+        isCompact
+          ? `Pass@${sim.sampleBudgetK}: ${(res.currentPassAtK * 100).toFixed(1)}% (p=${sim.basePassProb.toFixed(2)})`
+          : `Pass@K (p=${sim.basePassProb.toFixed(2)}, K=${sim.sampleBudgetK}): ${(res.currentPassAtK * 100).toFixed(1)}%`,
+        left.x + 6,
+        left.y + 10
+      );
 
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = PALETTE.line;
@@ -758,141 +817,188 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       ctx.fillRect(chartX, chartY, chartW, chartH);
       ctx.strokeRect(chartX, chartY, chartW, chartH);
 
-      // Grid lines
+      // Horizontal percentage grid lines + y-ticks
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 1;
-      for (let i = 1; i <= 3; i++) {
-        const gy = chartY + (chartH * i) / 4;
-        ctx.beginPath();
-        ctx.moveTo(chartX, gy);
-        ctx.lineTo(chartX + chartW, gy);
-        ctx.stroke();
+      for (let i = 0; i <= 2; i++) {
+        const frac = i / 2;
+        const gy = chartY + chartH - frac * chartH;
+        if (i === 1) {
+          ctx.beginPath();
+          ctx.moveTo(chartX, gy);
+          ctx.lineTo(chartX + chartW, gy);
+          ctx.stroke();
+        }
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "8.5px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(frac * 100)}%`, chartX - 3, gy + 3);
       }
 
-      // Plot Pass@K polyline
-      ctx.strokeStyle = PALETTE.blue;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      res.passAtKCurve.forEach((pt, idx) => {
-        const px = chartX + (idx / (res.passAtKCurve.length - 1)) * chartW;
-        const py = chartY + chartH - pt.passAtK * chartH;
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      const toLogX = (k: number) => chartX + (Math.log2(clamp(k, 1, 64)) / 6) * chartW;
+      const logTicks = [1, 2, 4, 8, 16, 32, 64];
+      ctx.font = "8.5px sans-serif";
+      logTicks.forEach((kv, idx) => {
+        const tx = toLogX(kv);
+        if (idx > 0 && idx < logTicks.length - 1) {
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.beginPath();
+          ctx.moveTo(tx, chartY);
+          ctx.lineTo(tx, chartY + chartH);
+          ctx.stroke();
+        }
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = idx === 0 ? "left" : idx === logTicks.length - 1 ? "right" : "center";
+        ctx.fillText(String(kv), tx, chartY + chartH + 10);
       });
+
+      // Continuous Pass@K polyline on log2(K) axis
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let k = 1; k <= 64; k++) {
+        const pk = 1 - Math.pow(1 - sim.basePassProb, k);
+        const px = toLogX(k);
+        const py = chartY + chartH - pk * chartH;
+        if (k === 1) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
       ctx.stroke();
 
-      // Highlight current sampleBudgetK point
-      const curIdx = res.kValues.indexOf(sim.sampleBudgetK);
-      if (curIdx >= 0) {
-        const cx = chartX + (curIdx / (res.kValues.length - 1)) * chartW;
-        const cy = chartY + chartH - res.passAtKCurve[curIdx].passAtK * chartH;
-        ctx.fillStyle = PALETTE.orange;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
+      // Current sample budget K marker (always visible for any K in 1..64)
+      const cx = toLogX(sim.sampleBudgetK);
+      const cy = chartY + chartH - res.currentPassAtK * chartH;
+      ctx.fillStyle = PALETTE.orange;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
-      // Axis labels
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "9px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText("K=1", chartX, chartY + chartH + 12);
-      ctx.textAlign = "right";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText("K=64", chartX + chartW, chartY + chartH + 12);
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(`Pass@K (Current K=${sim.sampleBudgetK}): ${(res.currentPassAtK * 100).toFixed(1)}%`, chartX, chartY + chartH + 26);
+      // Subtle track line for bottom handle
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(trackX0, trackY);
+      ctx.lineTo(trackX1, trackY);
+      ctx.stroke();
       ctx.restore();
 
       // Right panel: ORM vs PRM & GRPO advantages
       ctx.save();
-      const rx = right.x + 14;
-      const rw = Math.max(80, right.w - 28);
-      let ry = right.y + (isCompact ? 16 : 22);
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 8;
+      const rw = Math.max(60, right.w - 16);
+      const isRightCompact = right.h < 175 || right.w < 250;
+      let ry = right.y + 10;
 
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText("Compute-Matched ORM vs PRM Search", rx, ry);
-      ry += isCompact ? 14 : 18;
+      ctx.font = isRightCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.fillText(isRightCompact ? "ORM vs PRM Search" : "Compute-Matched ORM vs PRM", rx, ry);
 
-      const barRowH = isCompact ? 10 : 11;
-      const budgets = res.computeBudgets;
-      budgets.forEach((b, i) => {
-        if (ry + barRowH > right.y + right.h - 90) return;
+      ctx.font = "8.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = PALETTE.orange;
+      ctx.fillText("ORM", rx + rw - 28, ry);
+      ctx.fillStyle = PALETTE.purple;
+      ctx.fillText("PRM", rx + rw, ry);
+      ctx.textAlign = "left";
+      ry += isRightCompact ? 8 : 11;
+
+      const allBudgets = res.computeBudgets;
+      const showIndices = isRightCompact ? [1, 3, 5] : allBudgets.map((_, idx) => idx);
+      const barSectionH = Math.max(30, right.h * 0.44);
+      const rowStep = Math.min(15, barSectionH / showIndices.length);
+      const barRowH = Math.max(7, Math.min(11, rowStep - 2));
+
+      showIndices.forEach((i) => {
+        const b = allBudgets[i];
         const ormV = res.ormBestOfN[i];
         const prmV = res.prmTreeSearch[i];
 
         ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(`N=${b}`, rx, ry + 9);
+        ctx.font = "8.5px sans-serif";
+        ctx.fillText(`N=${b}`, rx, ry + barRowH * 0.8);
 
-        const bx = rx + 30;
-        const bMaxW = Math.max(50, rw - 35);
+        const bx = rx + 28;
+        const bMaxW = Math.max(40, rw - 30);
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(bx, ry + 1, bMaxW, barRowH - 2);
+        ctx.fillRect(bx, ry, bMaxW, barRowH);
 
-        // ORM bar (orange)
         ctx.fillStyle = PALETTE.orange;
-        ctx.fillRect(bx, ry + 1, bMaxW * ormFSafe(ormV), (barRowH - 2) * 0.45);
-        // PRM bar (purple)
+        ctx.fillRect(bx, ry, bMaxW * ormFSafe(ormV), barRowH * 0.46);
         ctx.fillStyle = PALETTE.purple;
-        ctx.fillRect(bx, ry + 1 + (barRowH - 2) * 0.5, bMaxW * ormFSafe(prmV), (barRowH - 2) * 0.45);
+        ctx.fillRect(bx, ry + barRowH * 0.54, bMaxW * ormFSafe(prmV), barRowH * 0.46);
 
-        ry += barRowH + 3;
+        ry += rowStep;
       });
 
-      ctx.font = "8.5px sans-serif";
-      ctx.fillStyle = PALETTE.orange;
-      ctx.fillText("ORM", rx, ry + 7);
-      ctx.fillStyle = PALETTE.purple;
-      ctx.fillText("PRM", rx + 34, ry + 7);
-      ry += 24;
-
-      if (ry + 50 <= right.y + right.h - 6) {
+      ry += 10;
+      const remH = right.y + right.h - ry;
+      if (remH >= 38) {
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText("GRPO Normalized Advantages (G=8)", rx, ry);
-        ry += 14;
+        ctx.font = isRightCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+        ctx.fillText("GRPO Advantages (G=8)", rx, ry);
+        ry += 6;
 
-        const advW = Math.max(60, rw - 10);
+        const barAreaH = Math.max(16, remH - 22);
+        const midY = ry + barAreaH * 0.5;
+        const advW = Math.max(50, rw - 4);
         const advBarW = advW / res.grpoAdvantages.length;
+
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rx, midY);
+        ctx.lineTo(rx + advW, midY);
+        ctx.stroke();
+
         res.grpoAdvantages.forEach((adv, i) => {
           const ax = rx + i * advBarW;
-          const normAdv = clamp((adv + 2) / 4, 0, 1);
+          const mag = clamp(Math.abs(adv) / 2.2, 0.08, 1) * (barAreaH * 0.46);
           ctx.fillStyle = adv >= 0 ? PALETTE.green : PALETTE.orange;
-          const ah = Math.max(4, normAdv * 22);
-          ctx.fillRect(ax + 1, ry + 26 - ah, advBarW - 2, ah);
+          if (adv >= 0) {
+            ctx.fillRect(ax + 1.5, midY - mag, Math.max(2, advBarW - 3), mag);
+          } else {
+            ctx.fillRect(ax + 1.5, midY, Math.max(2, advBarW - 3), mag);
+          }
         });
 
         ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(`GRPO Mean: ${res.grpoMean.toFixed(2)} | Std: ${res.grpoStd.toFixed(2)}`, rx, ry + 40);
+        ctx.font = "8.5px sans-serif";
+        ctx.fillText(`Mean: ${res.grpoMean.toFixed(2)} | Std: ${res.grpoStd.toFixed(2)}`, rx, right.y + right.h - 4);
       }
 
       ctx.restore();
     } else {
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, `Looped Phase Trajectory (gamma=${sim.loopContractionFactor.toFixed(2)})`, undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, `Adaptive Halting (epsilon=${sim.haltThreshold.toFixed(3)})`, undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 220;
+      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, `Adaptive Halting (eps=${sim.haltThreshold.toFixed(3)})`, undefined, PALETTE.purple);
+      const isCompact = left.w < 260 || left.h < 180;
 
       // Left panel: 2D contractive fixed point spiral trajectory
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(left.x, left.y, left.w, left.h);
+      ctx.clip();
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Attractor h* | Halts at step ${res.haltStep}`, left.x + left.w * 0.5, left.y + 10);
+
+      const topAvail = left.y + 18;
+      const botAvail = Math.min(left.y + left.h - 8, trackY - 36);
+      const availH = Math.max(36, botAvail - topAvail);
       const cx = left.x + left.w * 0.5;
-      const cy = left.y + left.h * 0.5 + 8;
-      const scaleR = Math.min(left.w * 0.38, left.h * 0.38);
+      const cy = topAvail + availH * 0.5;
+      const scaleR = Math.max(16, Math.min((left.w - 24) * 0.34, availH * 0.42));
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
@@ -905,8 +1011,8 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       ctx.lineWidth = 2;
       ctx.beginPath();
       res.loopTrajectory.forEach((pt, idx) => {
-        const px = cx + pt.x * scaleR * 1.2;
-        const py = cy + pt.y * scaleR * 1.2;
+        const px = cx + pt.x * scaleR * 0.9;
+        const py = cy + pt.y * scaleR * 0.9;
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
@@ -914,46 +1020,54 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
 
       // Draw points along trajectory
       res.loopTrajectory.forEach((pt, idx) => {
-        const px = cx + pt.x * scaleR * 1.2;
-        const py = cy + pt.y * scaleR * 1.2;
+        const px = cx + pt.x * scaleR * 0.9;
+        const py = cy + pt.y * scaleR * 0.9;
         ctx.fillStyle = idx === res.haltStep ? PALETTE.green : PALETTE.orange;
         ctx.beginPath();
-        ctx.arc(px, py, idx === res.haltStep ? 5 : 3, 0, Math.PI * 2);
+        ctx.arc(px, py, idx === res.haltStep ? 5 : 2.8, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(`Attractor b* | Halts at step ${res.haltStep}`, cx, left.y + left.h - 42);
-      ctx.textAlign = "left";
+      // Subtle track line for bottom handle
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(trackX0, trackY);
+      ctx.lineTo(trackX1, trackY);
+      ctx.stroke();
       ctx.restore();
 
       // Right panel: Residual vs haltThreshold
       ctx.save();
-      const rx = right.x + 16;
-      const rw = Math.max(80, right.w - 32);
-      let ry = right.y + (isCompact ? 20 : 28);
-      const rh = Math.max(48, right.h - (isCompact ? 72 : 90));
+      ctx.beginPath();
+      ctx.rect(right.x, right.y, right.w, right.h);
+      ctx.clip();
+
+      const rx = right.x + 28;
+      const rw = Math.max(60, right.w - 36);
+      const chartY = right.y + 18;
+      const chartH = Math.max(28, right.h - 34);
 
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText(`State Residual ||h_{t+1} - h_t|| vs epsilon`, rx, ry);
-      ry += isCompact ? 16 : 22;
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.fillText("State Residual ||h(t+1) - h(t)|| vs eps", right.x + 6, right.y + 10);
 
       const chartX = rx;
-      const chartY = ry;
       const chartW = rw;
-      const chartH = rh - 16;
 
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.fillRect(chartX, chartY, chartW, chartH);
       ctx.strokeRect(chartX, chartY, chartW, chartH);
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("0.5", chartX - 3, chartY + 8);
+      ctx.fillText("0.0", chartX - 3, chartY + chartH);
 
       // Plot residuals
       ctx.strokeStyle = PALETTE.purple;
@@ -982,17 +1096,11 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       ctx.setLineDash([]);
 
       ctx.fillStyle = PALETTE.sub;
-      ctx.font = "9px sans-serif";
+      ctx.font = "8.5px sans-serif";
       ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(
-        isCompact ? `eps=${sim.haltThreshold.toFixed(3)}` : `Halt Threshold epsilon = ${sim.haltThreshold.toFixed(3)}`,
-        chartX,
-        chartY + chartH + 12
-      );
+      ctx.fillText(`eps=${sim.haltThreshold.toFixed(3)}`, chartX, chartY + chartH + 11);
       ctx.textAlign = "right";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(isCompact ? `Step ${res.haltStep}` : `Halts at Step ${res.haltStep}`, chartX + chartW, chartY + chartH + 12);
+      ctx.fillText(`Halts at step ${res.haltStep}`, chartX + chartW, chartY + chartH + 11);
       ctx.textAlign = "left";
 
       ctx.restore();
@@ -1002,7 +1110,10 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       ? labL8ReasoningRlvrTtcDepth.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        bounds: panels.left
+      });
     }
   },
 

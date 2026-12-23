@@ -53,20 +53,20 @@ Tracks execution of all fixes surfaced by the three Neon adversarial reviews acr
 - [x] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave C
 
 ## Wave D: `P6` Foundation Models, Language & Reasoning (`L.1`–`L.13`, `9 -> 13` Labs)
-- [ ] `L.1` `transformer-attention-rope-gqa-modern-decoder`
-- [ ] `L.2` `chinchilla-scaling-laws-mup-emergence`
-- [ ] `L.3` `distributed-5d-parallelism-zero-fsdp`
-- [ ] `L.4` `subquadratic-ssm-mamba-deltanet-ttt`
-- [ ] `L.5` `sparse-moe-routing-hybrids`
-- [ ] `L.6` `llm-serving-paged-kv-speculative-peft-ptq` (refocused: Roofline, PagedAttention & SpecDec)
-- [ ] `L.7` `rlhf-ppo-boltzmann-dpo-alignment`
-- [ ] `L.8` `reasoning-rlvr-test-time-compute-adaptive-depth`
-- [ ] `L.9` `multimodal-vlm-rag-agents-sae-interpretability` (refocused: ViT, RAG & ReAct)
-- [ ] `L.10` `peft-lora-qlora-quantization-model-merging` (new)
-- [ ] `L.11` `superposition-sparse-autoencoders-mechanistic-interp` (new)
-- [ ] `L.12` `tokenization-bpe-long-context-yarn-data-collapse` (new)
-- [ ] `L.13` `in-context-learning-induction-heads-fim-code` (new)
-- [ ] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave D
+- [x] `L.1` `transformer-attention-rope-gqa-modern-decoder`
+- [x] `L.2` `chinchilla-scaling-laws-mup-emergence`
+- [x] `L.3` `distributed-5d-parallelism-zero-fsdp`
+- [x] `L.4` `subquadratic-ssm-mamba-deltanet-ttt`
+- [x] `L.5` `sparse-moe-routing-hybrids`
+- [x] `L.6` `llm-serving-paged-kv-speculative-peft-ptq` (refocused: Roofline, PagedAttention & SpecDec)
+- [x] `L.7` `rlhf-ppo-boltzmann-dpo-alignment`
+- [x] `L.8` `reasoning-rlvr-test-time-compute-adaptive-depth`
+- [x] `L.9` `multimodal-vlm-rag-agents-sae-interpretability` (refocused: ViT, RAG & ReAct)
+- [x] `L.10` `peft-lora-qlora-quantization-model-merging` (new)
+- [x] `L.11` `superposition-sparse-autoencoders-mechanistic-interp` (new)
+- [x] `L.12` `tokenization-bpe-long-context-yarn-data-collapse` (new)
+- [x] `L.13` `in-context-learning-induction-heads-fim-code` (new)
+- [x] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave D
 
 ## Wave E: `P7` Spatial CV (`V.1`–`V.6`, `4 -> 6` Labs) & Hardened Automated Audits
 - [ ] `V.1` `detr-set-prediction-dinov2-open-vocab`

@@ -8,6 +8,10 @@ import { labL6LlmServingPagedSpecPtq } from "./labL6LlmServingPagedSpecPtq.js";
 import { labL7RlhfBoltzmannDpo } from "./labL7RlhfBoltzmannDpo.js";
 import { labL8ReasoningRlvrTtcDepth } from "./labL8ReasoningRlvrTtcDepth.js";
 import { labL9MultimodalRagAgentsSae } from "./labL9MultimodalRagAgentsSae.js";
+import { labL10PeftLoraQloraMerging } from "./labL10PeftLoraQloraMerging.js";
+import { labL11SuperpositionSaeInterp } from "./labL11SuperpositionSaeInterp.js";
+import { labL12TokenizationLongContextData } from "./labL12TokenizationLongContextData.js";
+import { labL13InContextInductionFimCode } from "./labL13InContextInductionFimCode.js";
 
 export const PILLAR6_LLM_LABS: LabDefinition[] = [
   labL1TransformerRopeGqa,
@@ -18,5 +22,9 @@ export const PILLAR6_LLM_LABS: LabDefinition[] = [
   labL6LlmServingPagedSpecPtq,
   labL7RlhfBoltzmannDpo,
   labL8ReasoningRlvrTtcDepth,
-  labL9MultimodalRagAgentsSae
+  labL9MultimodalRagAgentsSae,
+  labL10PeftLoraQloraMerging,
+  labL11SuperpositionSaeInterp,
+  labL12TokenizationLongContextData,
+  labL13InContextInductionFimCode
 ];

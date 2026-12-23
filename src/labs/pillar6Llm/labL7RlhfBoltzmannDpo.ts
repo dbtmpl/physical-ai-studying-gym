@@ -38,6 +38,10 @@ const DEFAULT_PARAMS: LabParams = {
   hackAlpha: 0.28
 };
 
+function buildParamsKey(p: Omit<LabL7Sim, "lastParamsKey">): string {
+  return `${p.view}|${p.beta.toFixed(3)}|${p.marginRwMinusRl.toFixed(2)}|${p.logPiRatioDelta.toFixed(2)}|${p.hackAlpha.toFixed(2)}`;
+}
+
 function toSimParams(params: LabParams): LabL7Sim {
   const viewRaw = String(params.view ?? "boltzmann");
   const view: "boltzmann" | "dpo" = viewRaw === "dpo" ? "dpo" : "boltzmann";
@@ -45,8 +49,8 @@ function toSimParams(params: LabParams): LabL7Sim {
   const marginRwMinusRl = clamp(Number(params.marginRwMinusRl ?? 1.2), -2.0, 4.0);
   const logPiRatioDelta = clamp(Number(params.logPiRatioDelta ?? 1.0), -4.0, 4.0);
   const hackAlpha = clamp(Number(params.hackAlpha ?? 0.28), 0.0, 1.0);
-  const lastParamsKey = `${view}|${beta.toFixed(3)}|${marginRwMinusRl.toFixed(2)}|${logPiRatioDelta.toFixed(2)}|${hackAlpha.toFixed(2)}`;
-  return { view, beta, marginRwMinusRl, logPiRatioDelta, hackAlpha, lastParamsKey };
+  const core = { view, beta, marginRwMinusRl, logPiRatioDelta, hackAlpha };
+  return { ...core, lastParamsKey: buildParamsKey(core) };
 }
 
 function syncSimWithParams(sim: LabL7Sim, params: LabParams): void {
@@ -65,7 +69,7 @@ const LabL7Inspector: React.FC<LabInspectorProps<LabL7Sim>> = ({ params, setPara
       "div",
       { style: { display: "flex", gap: "6px" } },
       [
-        { key: "boltzmann", label: "Boltzmann & Pareto" },
+        { key: "boltzmann", label: "Boltzmann Policy" },
         { key: "dpo", label: "DPO & Bradley-Terry" }
       ].map((v) =>
         React.createElement(
@@ -206,7 +210,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       key: "view",
       label: "View",
       options: [
-        { label: "Boltzmann & Pareto", value: "boltzmann" },
+        { label: "Boltzmann Policy", value: "boltzmann" },
         { label: "DPO & Bradley-Terry", value: "dpo" }
       ]
     },
@@ -252,8 +256,8 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       id: "intro-1",
       kicker: "Alignment Bottleneck",
       title: "Why Raw LLM Reward Maximization Fails",
-      body: "Pre-trained language models predict next tokens but lack human preference alignment. Standard reinforcement learning on proxy reward models often exploits model flaws, producing fluent yet toxic, sycophantic, or excessively verbose outputs. KL divergence penalties anchor the aligned policy to the reference distribution.",
-      callout: "Unregularized reward maximization collapses generations into proxy exploits.",
+      body: "Grading an autopilot or an essay with a flawed proxy score invites gaming: push hard enough on word count or sensor tricks and true quality collapses. On screen right now, the left (or top) panel compares gray reference probabilities against blue Boltzmann policy bars across four response styles (`Concise`, `$y_w$`, `$y_l$`, `Fluff`) with a `beta` drag handle below, while the right (or bottom) panel plots the orange Goodhart utility curve against KL drift.",
+      callout: "Unregularized proxy reward maximization spikes probability onto narrow exploits while true utility drops.",
       presetPatch: { view: "boltzmann", beta: 0.05, marginRwMinusRl: 1.5, logPiRatioDelta: 1.0, hackAlpha: 0.45 }
     },
     {
@@ -311,7 +315,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         {
           id: "bridge-1",
           title: "Understanding Boltzmann Reweighting",
-          body: "Inverse beta scales reward ratios in the exponent, controlling how aggressively probability shifts relative to the reference model.",
+          body: "In KL-regularized alignment, the penalty parameter $\\beta$ acts like an inverse temperature on the proxy reward model. Dividing rewards by $\\beta$ inside the exponential scales how aggressively probability mass shifts away from the safe reference policy toward high-scoring completions.",
           callout: "Notice how scaling rewards by inverse beta reshapes policy probabilities relative to reference."
         }
       ],
@@ -336,7 +340,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
     {
       id: "step-2",
       title: "Goodhart Reward Pareto Frontier",
-      body: "Switch to the Boltzmann Pareto view to evaluate proxy reward versus true alignment utility across varying beta. Notice that lowering beta past the optimal sweet spot increases proxy rewards while sharply reducing true utility due to reward hacking and verbosity exploits.",
+      body: "In the Boltzmann Policy view, look at the Goodhart Pareto curve in the right (or bottom) panel showing proxy reward versus true alignment utility as KL divergence grows. Lowering the KL penalty $\\beta$ past the optimal sweet spot inflates proxy scores while dragging true utility sharply down.",
       tryPrompt: "Tune beta so that proxy reward and true alignment trade off near the Pareto peak.",
       presetPatch: { view: "boltzmann", beta: 0.06, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 },
       visibleControls: ["beta", "hackAlpha"],
@@ -353,7 +357,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         {
           id: "bridge-2",
           title: "Goodhart's Law in RLHF",
-          body: "Overoptimizing imperfect proxy reward models without sufficient KL regularization leads to hacking and severe degradation of true utility.",
+          body: "Every learned reward model is an imperfect proxy for human judgment, with blind spots around length, formatting, or confident phrasing. When KL regularization drops too low, optimization pressure exploits those flaws, causing true alignment utility to peak and then collapse.",
           callout: "Observe the peak in true utility where proxy gains balance against KL divergence penalties."
         }
       ],
@@ -378,8 +382,8 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
     {
       id: "step-3",
       title: "Direct Preference Optimization (DPO)",
-      body: "Switch to the DPO view to inspect the logistic loss and gradient weights as a function of log probability ratio differences. Verify how DPO bypasses training a separate reward model by expressing preferences directly over policy and reference logprobs.",
-      tryPrompt: "Switch to the DPO view and set Log Pi Ratio Delta to 1.5 or higher to observe low alignment loss.",
+      body: "Switch to the DPO & Bradley-Terry view to inspect the logistic loss and gradient weights as a function of log probability ratio differences. Verify how DPO bypasses training a separate reward model by expressing preferences directly over policy and reference logprobs.",
+      tryPrompt: "Switch to the DPO & Bradley-Terry view and set Log Pi Ratio Delta to 1.5 or higher to observe low alignment loss.",
       presetPatch: { view: "dpo", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: -1.5, hackAlpha: 0.28 },
       visibleControls: ["view", "beta", "logPiRatioDelta"],
       visibleLayers: ["dpo"],
@@ -387,7 +391,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       takeaway: "DPO optimizes preference pairs directly via policy-to-reference log probability ratios without a reward model.",
       whyExplanation: "Substituting the Boltzmann optimal policy formula into the Bradley-Terry likelihood cancels the intractable partition function Z(x), turning alignment into a stable binary logistic loss over log-ratios.",
       goal: {
-        prompt: "Switch to the DPO view and set logPiRatioDelta to 1.5 or higher to observe low alignment loss.",
+        prompt: "Switch to the DPO & Bradley-Terry view and set Log Pi Ratio Delta to 1.5 or higher to observe low alignment loss.",
         check: (sim: LabL7Sim) => sim.view === "dpo" && sim.logPiRatioDelta >= 1.5,
         progressText: (sim: LabL7Sim) => `View: ${sim.view}, Ratio Delta: ${sim.logPiRatioDelta.toFixed(1)} (target >= 1.5)`
       },
@@ -395,7 +399,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         {
           id: "bridge-3",
           title: "Eliminating the Reward Model",
-          body: "DPO expresses rewards directly in terms of policy and reference log probabilities, canceling Z(x) in the loss function.",
+          body: "Instead of training a separate reward network and running unstable online rollouts, Direct Preference Optimization inverts the Boltzmann optimal policy equation. Expressing rewards directly as policy-to-reference log probability ratios makes the partition function cancel out cleanly.",
           callout: "Check how the logistic loss penalizes negative ratio deltas while gradient weights taper off for well-separated outputs."
         }
       ],
@@ -474,7 +478,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ],
       correctIndex: 3,
       hint: "Pairwise preference probability depends on how much better the winner is than the loser.",
-      explanation: "The Bradley-Terry model defines the probability that y_w is preferred over y_l as sigma(r(x, y_w) - r(x, y_l))."
+      explanation: "The Bradley-Terry model defines the probability that $y_w$ is preferred over $y_l$ as $\\sigma(r(x, y_w) - r(x, y_l))$."
     },
     {
       id: "quiz-5",
@@ -522,23 +526,60 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
   getHandles: (safe: SafeRect, state: LabRenderState<LabL7Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
     const { left } = computeResponsiveTwoPanels(safe, true, true);
+    const trackX0 = left.x + 28;
+    const trackX1 = Math.max(trackX0 + 24, left.x + left.w - 28);
+    const handleY = left.h < 135 ? left.y + left.h - 10 : left.y + left.h - 14;
+    const t =
+      state.sim.view === "boltzmann"
+        ? clamp((state.sim.beta - 0.03) / (2.0 - 0.03), 0, 1)
+        : clamp((state.sim.logPiRatioDelta + 4.0) / 8.0, 0, 1);
     return [
       {
         id: "sim-handle",
-        x: left.x + left.w * 0.5,
-        y: left.y + left.h - 14,
-        radius: 10,
-        label: state.sim.view === "boltzmann" ? "drag beta" : "drag delta"
+        x: trackX0 + t * (trackX1 - trackX0),
+        y: handleY,
+        radius: left.h < 135 ? 8 : 10,
+        label:
+          state.sim.view === "boltzmann"
+            ? `beta: ${state.sim.beta.toFixed(2)}`
+            : `delta: ${state.sim.logPiRatioDelta.toFixed(1)}`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabL7Sim) => {
     if (handleId === "sim-handle") {
+      const { left } = computeResponsiveTwoPanels(pointer.safe, true, true);
+      const trackX0 = left.x + 28;
+      const trackX1 = Math.max(trackX0 + 24, left.x + left.w - 28);
+      const inTrack = pointer.x >= trackX0 - 12 && pointer.x <= trackX1 + 12;
+
       if (sim.view === "boltzmann") {
-        sim.beta = clamp(sim.beta + pointer.dx * 0.005, 0.03, 2.0);
+        const nextBeta = inTrack
+          ? Number(
+              clamp(
+                0.03 + clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * (2.0 - 0.03),
+                0.03,
+                2.0
+              ).toFixed(2)
+            )
+          : Number(clamp(sim.beta + pointer.dx * 0.005, 0.03, 2.0).toFixed(2));
+        sim.beta = nextBeta;
+        sim.lastParamsKey = buildParamsKey(sim);
+        pointer.setParam?.("beta", nextBeta);
       } else {
-        sim.logPiRatioDelta = clamp(sim.logPiRatioDelta + pointer.dx * 0.02, -4.0, 4.0);
+        const nextDelta = inTrack
+          ? Number(
+              clamp(
+                -4.0 + clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * 8.0,
+                -4.0,
+                4.0
+              ).toFixed(1)
+            )
+          : Number(clamp(sim.logPiRatioDelta + pointer.dx * 0.02, -4.0, 4.0).toFixed(1));
+        sim.logPiRatioDelta = nextDelta;
+        sim.lastParamsKey = buildParamsKey(sim);
+        pointer.setParam?.("logPiRatioDelta", nextDelta);
       }
     }
   },
@@ -557,42 +598,68 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
     });
 
     const two = computeResponsiveTwoPanels(safe, true, true);
-    const left = two.left;
-    const right = two.right;
-    const isCompact = left.w < 260 || left.h < 220;
+    const left = drawPanelFrame(
+      ctx,
+      two.left.x,
+      two.left.y,
+      two.left.w,
+      two.left.h,
+      sim.view === "boltzmann" ? "Boltzmann Policy vs Reference" : "DPO Loss & Gradient Weight",
+      undefined,
+      PALETTE.blue
+    );
+    const right = drawPanelFrame(
+      ctx,
+      two.right.x,
+      two.right.y,
+      two.right.w,
+      two.right.h,
+      sim.view === "boltzmann" ? "Goodhart KL vs Reward Pareto" : "Bradley-Terry Preference Prob",
+      undefined,
+      PALETTE.blue
+    );
+    const isCompact = left.w < 260 || left.h < 180;
 
+    // Left Panel: Boltzmann Probabilities or DPO Loss Curve (strictly clipped inside left)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left.x, left.y, left.w, left.h);
+    ctx.clip();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
-    // Left Panel: Boltzmann Probabilities or DPO Loss Curve
-    drawPanelFrame(ctx, left.x, left.y, left.w, left.h, sim.view === "boltzmann" ? "Boltzmann Policy vs Reference" : "DPO Loss & Gradient Weight", undefined, PALETTE.blue);
+    const isUltraCompact = two.left.h < 135;
+    const trackY = isUltraCompact ? two.left.y + two.left.h - 10 : two.left.y + two.left.h - 14;
+    const trackX0 = two.left.x + 28;
+    const trackX1 = Math.max(trackX0 + 24, two.left.x + two.left.w - 28);
 
     if (sim.view === "boltzmann") {
-      const innerX = left.x + (isCompact ? 30 : 38);
-      const innerY = left.y + (isCompact ? 34 : 40);
-      const innerW = Math.max(80, left.w - (isCompact ? 42 : 54));
-      const innerH = Math.max(54, left.h - (isCompact ? 78 : 102));
+      const axisPadL = isCompact ? 26 : 30;
+      const innerX = left.x + axisPadL;
+      const innerW = Math.max(60, left.w - axisPadL - 6);
+      const legendY = isUltraCompact ? left.y + 1 : left.y + 4;
+      const chartTop = isUltraCompact ? left.y + 12 : left.y + 18;
+      const maxChartBottom = Math.min(left.y + left.h - 18, trackY - (isUltraCompact ? 46 : 52));
+      const chartH = Math.max(18, maxChartBottom - chartTop);
+      const baselineY = chartTop + chartH;
 
       const n = res.labels.length;
       const groupW = innerW / n;
-      const barW = Math.max(6, groupW * 0.34);
+      const barW = Math.max(5, groupW * 0.34);
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(innerX, innerY - 9, 10, 8);
+      ctx.fillRect(innerX, legendY, 9, 8);
       ctx.strokeStyle = PALETTE.line;
-      ctx.strokeRect(innerX, innerY - 9, 10, 8);
+      ctx.strokeRect(innerX, legendY, 9, 8);
       ctx.fillStyle = PALETTE.sub;
-      ctx.fillText("Ref", innerX + 14, innerY - 1);
+      ctx.fillText("Ref", innerX + 13, legendY + 8);
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(innerX + 44, innerY - 9, 10, 8);
+      ctx.fillRect(innerX + 42, legendY, 9, 8);
       ctx.fillStyle = PALETTE.sub;
-      ctx.fillText("Boltzmann pi*", innerX + 58, innerY - 1);
+      ctx.fillText("Boltzmann pi*", innerX + 55, legendY + 8);
 
       const maxP = 0.85;
-      const chartTop = innerY + 8;
-      const chartH = Math.max(38, innerH - 30);
-      const baselineY = chartTop + chartH;
 
       // Draw grid lines
       ctx.strokeStyle = PALETTE.line;
@@ -605,14 +672,15 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         ctx.lineTo(innerX + innerW, py);
         ctx.stroke();
 
-        ctx.textAlign = "right";
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.fillText(val.toFixed(2), innerX - 4, py + 3);
+        if (!isCompact || i % 2 === 0) {
+          ctx.textAlign = "right";
+          ctx.fillStyle = PALETTE.sub;
+          ctx.font = "8.5px sans-serif";
+          ctx.fillText(val.toFixed(2), innerX - 4, py + 3);
+        }
       }
 
       const shortLabels = ["Concise", "y_w", "y_l", "Fluff"];
-      ctx.textAlign = "left";
       for (let i = 0; i < n; i++) {
         const gx = innerX + i * groupW + groupW * 0.14;
         const hRef = clamp(res.piRef[i] / maxP, 0, 1) * chartH;
@@ -629,27 +697,23 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(shortLabels[i], gx + barW + 1, baselineY + 12);
+        ctx.fillText(shortLabels[i], gx + barW + 1, baselineY + 11);
       }
-
       ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
     } else {
-      // DPO Loss Curve + Gradient Weight Curve
-      const innerX = left.x + (isCompact ? 28 : 34);
-      const innerY = left.y + (isCompact ? 24 : 34);
-      const innerW = Math.max(80, left.w - (isCompact ? 40 : 50));
-      const innerH = Math.max(60, left.h - (isCompact ? 76 : 102));
+      const innerX = left.x + (isCompact ? 14 : 20);
+      const innerW = Math.max(60, left.w - (isCompact ? 22 : 30));
+      const legendY = isUltraCompact ? left.y + 7 : left.y + 10;
+      const chartTop = isUltraCompact ? left.y + 12 : left.y + 18;
+      const maxChartBottom = Math.min(left.y + left.h - 18, trackY - (isUltraCompact ? 46 : 52));
+      const chartH = Math.max(18, maxChartBottom - chartTop);
+      const baselineY = chartTop + chartH;
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillText("L_DPO(u)", innerX, innerY);
+      ctx.fillText("L_DPO(u)", innerX, legendY);
       ctx.fillStyle = PALETTE.orange;
-      ctx.fillText("Grad beta(1-sig)", innerX + 62, innerY);
-
-      const chartTop = innerY + 10;
-      const chartH = Math.max(40, innerH - 22);
-      const baselineY = chartTop + chartH;
+      ctx.fillText("Grad beta(1-sig)", innerX + 60, legendY);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
@@ -702,30 +766,44 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.stroke();
 
       ctx.fillStyle = PALETTE.sub;
-      ctx.font = "9px sans-serif";
+      ctx.font = "8.5px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("-4", innerX, baselineY + 12);
+      ctx.fillText("-4", innerX, baselineY + 11);
+      ctx.textAlign = "center";
+      ctx.fillText("0", innerX + innerW * 0.5, baselineY + 11);
       ctx.textAlign = "right";
-      ctx.fillText("+4", innerX + innerW, baselineY + 12);
+      ctx.fillText("+4", innerX + innerW, baselineY + 11);
       ctx.textAlign = "left";
     }
 
+    // Subtle track line for bottom drag handle
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(trackX0, trackY);
+    ctx.lineTo(trackX1, trackY);
+    ctx.stroke();
+    ctx.restore();
+
     // Right Panel: Goodhart Pareto Curve (Boltzmann) or Bradley-Terry Probability (DPO)
-    drawPanelFrame(ctx, right.x, right.y, right.w, right.h, sim.view === "boltzmann" ? "Goodhart KL vs Reward Pareto" : "Bradley-Terry Preference Prob", undefined, PALETTE.blue);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(right.x, right.y, right.w, right.h);
+    ctx.clip();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
 
     if (sim.view === "boltzmann") {
-      const innerX = right.x + 20;
-      const innerY = right.y + (isCompact ? 32 : 36);
-      const innerW = Math.max(80, right.w - 40);
-      const innerH = Math.max(48, right.h - (isCompact ? 62 : 76));
+      const innerX = right.x + 12;
+      const innerW = Math.max(60, right.w - 22);
+      const titleY = right.y + 10;
+      const chartTop = right.y + 18;
+      const baselineY = right.y + right.h - 14;
+      const chartH = Math.max(28, baselineY - chartTop);
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.sub;
-      ctx.fillText(isCompact ? "True Utility vs KL (beta)" : "True Alignment Utility vs KL Divergence (beta sweep)", innerX, innerY);
-
-      const chartTop = innerY + 12;
-      const chartH = Math.max(38, innerH - 26);
-      const baselineY = chartTop + chartH;
+      ctx.fillText(isCompact ? "True Utility vs KL (beta)" : "True Utility vs KL Divergence (beta sweep)", innerX, titleY);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
@@ -758,30 +836,34 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.stroke();
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`beta=${sim.beta.toFixed(2)} | opt=${res.optimalBeta.toFixed(2)}`, innerX + 6, baselineY - 6);
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "9px sans-serif";
-      ctx.fillText("KL -> 0", innerX, baselineY + 12);
+      ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText("KL=1.5", innerX + innerW, baselineY + 12);
+      ctx.fillText(`beta=${sim.beta.toFixed(2)} | opt=${res.optimalBeta.toFixed(2)}`, innerX + innerW - 2, chartTop + 11);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8.5px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("KL -> 0", innerX, baselineY + 11);
+      ctx.textAlign = "right";
+      ctx.fillText("KL=1.5", innerX + innerW, baselineY + 11);
       ctx.textAlign = "left";
     } else {
-      const innerX = right.x + 20;
-      const innerY = right.y + (isCompact ? 24 : 34);
-      const innerW = Math.max(80, right.w - 40);
-      const innerH = Math.max(60, right.h - (isCompact ? 40 : 60));
+      const innerX = right.x + 12;
+      const innerW = Math.max(60, right.w - 24);
+      const titleY = right.y + 10;
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.sub;
-      ctx.fillText("P(y_w > y_l | x) = sig(r_w - r_l)", innerX, innerY);
+      ctx.fillText("P(y_w > y_l | x) = sig(r_w - r_l)", innerX, titleY);
 
-      const centerX = innerX + innerW / 2;
-      const centerY = innerY + innerH * 0.62;
-      const radius = Math.max(24, Math.min(innerW * 0.36, innerH * 0.44));
+      const availTop = right.y + 18;
+      const availBot = right.y + right.h - 18;
+      const availH = Math.max(36, availBot - availTop);
+      const radius = Math.max(20, Math.min(innerW * 0.36, availH * 0.82));
+      const centerX = right.x + right.w * 0.5;
+      const centerY = Math.min(availBot - 4, availTop + radius + 8);
 
       ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = isCompact ? 10 : 14;
+      ctx.lineWidth = isCompact ? 9 : 13;
       ctx.beginPath();
       ctx.arc(centerX, centerY, radius, Math.PI, 2 * Math.PI);
       ctx.stroke();
@@ -790,27 +872,31 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       const endAngle = Math.PI + prob * Math.PI;
 
       ctx.strokeStyle = PALETTE.blue;
-      ctx.lineWidth = isCompact ? 10 : 14;
+      ctx.lineWidth = isCompact ? 9 : 13;
       ctx.beginPath();
       ctx.arc(centerX, centerY, radius, Math.PI, endAngle);
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.font = isCompact ? "bold 16px sans-serif" : "bold 20px sans-serif";
+      ctx.font = isCompact ? "bold 14px sans-serif" : "bold 18px sans-serif";
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`${(prob * 100).toFixed(1)}%`, centerX, centerY - 6);
 
-      ctx.font = isCompact ? "9.5px sans-serif" : "11px sans-serif";
+      ctx.font = isCompact ? "9px sans-serif" : "10.5px sans-serif";
       ctx.fillStyle = PALETTE.sub;
-      ctx.fillText("Preferred Win Prob", centerX, centerY + 14);
+      ctx.fillText("Preferred Win Prob", centerX, centerY + 12);
       ctx.textAlign = "left";
     }
+    ctx.restore();
 
     const handles = labL7RlhfBoltzmannDpo.getHandles
       ? labL7RlhfBoltzmannDpo.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        bounds: two.left
+      });
     }
 
     ctx.restore();
