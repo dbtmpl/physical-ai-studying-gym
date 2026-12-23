@@ -415,25 +415,28 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       const dsep = computeDSeparation({ motif: sim.motif, observeMid: sim.observeMid, strength: sim.strength });
 
       const dagCx = left.x + left.w * 0.5;
-      const dagCy = left.y + left.h * 0.45;
-      const r = 26;
+      const isShort = left.h < 165;
+      const dagCy = left.y + (isShort ? (left.h - 24) * 0.5 : left.h * 0.43);
+      const r = isShort ? 19 : 26;
+      const dx = Math.min(isShort ? 70 : 88, Math.max(48, (left.w - r * 2 - 20) * 0.42));
+      const dy = isShort ? 21 : 38;
 
-      let posA = { x: dagCx - 90, y: dagCy + 40 };
-      let posB = { x: dagCx, y: dagCy - 40 };
-      let posC = { x: dagCx + 90, y: dagCy + 40 };
+      let posA = { x: dagCx - dx, y: dagCy + dy };
+      let posB = { x: dagCx, y: dagCy - dy };
+      let posC = { x: dagCx + dx, y: dagCy + dy };
 
       if (sim.motif === "chain") {
-        posA = { x: dagCx - 90, y: dagCy };
+        posA = { x: dagCx - dx, y: dagCy };
         posB = { x: dagCx, y: dagCy };
-        posC = { x: dagCx + 90, y: dagCy };
+        posC = { x: dagCx + dx, y: dagCy };
       } else if (sim.motif === "fork") {
-        posA = { x: dagCx - 80, y: dagCy + 45 };
-        posB = { x: dagCx, y: dagCy - 40 };
-        posC = { x: dagCx + 80, y: dagCy + 45 };
+        posA = { x: dagCx - dx, y: dagCy + dy };
+        posB = { x: dagCx, y: dagCy - dy };
+        posC = { x: dagCx + dx, y: dagCy + dy };
       } else {
-        posA = { x: dagCx - 80, y: dagCy - 35 };
-        posB = { x: dagCx + 80, y: dagCy - 35 };
-        posC = { x: dagCx, y: dagCy + 45 };
+        posA = { x: dagCx - dx, y: dagCy - dy };
+        posB = { x: dagCx + dx, y: dagCy - dy };
+        posC = { x: dagCx, y: dagCy + dy };
       }
 
       const drawArrow = (x1: number, y1: number, x2: number, y2: number, active: boolean) => {
@@ -474,24 +477,30 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         }
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = "bold 13px sans-serif";
+        ctx.font = isShort ? "bold 11px sans-serif" : "bold 13px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, pos.x, pos.y - 6);
+        ctx.fillText(label, pos.x, pos.y - (isShort ? 5 : 6));
 
-        ctx.font = "10px sans-serif";
+        ctx.font = isShort ? "9px sans-serif" : "10px sans-serif";
         ctx.fillStyle = PALETTE.sub;
-        ctx.fillText(`p=${pVal.toFixed(2)}`, pos.x, pos.y + 10);
+        ctx.fillText(`p=${pVal.toFixed(2)}`, pos.x, pos.y + (isShort ? 7 : 10));
       };
 
-      drawNode(posA, "E1", dsep.pA, sim.motif === "collider");
-      drawNode(posB, sim.motif === "collider" ? "C" : "Mid", sim.motif === "collider" ? dsep.pC : dsep.pB, sim.motif !== "collider");
-      drawNode(posC, sim.motif === "collider" ? "E2" : "C", sim.motif === "collider" ? dsep.pB : dsep.pC, false);
+      drawNode(posA, "E1", dsep.pA, false);
+      drawNode(posB, sim.motif === "collider" ? "E2" : "Mid", dsep.pB, sim.motif !== "collider");
+      drawNode(posC, sim.motif === "collider" ? "C" : "E2", dsep.pC, sim.motif === "collider");
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = "11px sans-serif";
+      ctx.font = isShort ? "10px sans-serif" : "11px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`Motif: ${sim.motif.toUpperCase()} | Obs: ${sim.observeMid ? "YES" : "NO"}`, left.x + left.w * 0.5, left.y + left.h - 22);
+      ctx.textBaseline = "middle";
+      if (isShort) {
+        ctx.fillText(`Motif: ${sim.motif.toUpperCase()}  |  Obs: ${sim.observeMid ? "YES" : "NO"}`, left.x + left.w * 0.5, left.y + left.h - 8);
+      } else {
+        ctx.fillText(`Motif: ${sim.motif.toUpperCase()}`, left.x + left.w * 0.5, left.y + left.h - 26);
+        ctx.fillText(`Obs: ${sim.observeMid ? "YES" : "NO"}`, left.x + left.w * 0.5, left.y + left.h - 12);
+      }
 
       const padR = right.h < 130 ? 6 : 12;
       const chartX = right.x + padR;
@@ -545,14 +554,19 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       const bp = computeTreeBeliefPropagation({ couplingJ: sim.couplingJ, clampNode3: sim.clampNode3 });
 
       const treeCx = left.x + left.w * 0.5;
-      const treeCy = left.y + left.h * 0.45;
+      const isShortTree = left.h < 175;
+      const rTree = isShortTree ? 16 : 24;
+      const topY = left.y + rTree + (isShortTree ? 4 : 12);
+      const botY = left.y + left.h - rTree - (isShortTree ? 18 : 30);
+      const midY = (topY + botY) * 0.5;
+      const xSpan = Math.min(isShortTree ? 72 : 96, Math.max(46, (left.w - rTree * 2 - 16) * 0.44));
 
       const nodePositions = [
-        { x: treeCx, y: treeCy - 60 },
-        { x: treeCx, y: treeCy },
-        { x: treeCx - 100, y: treeCy - 60 },
-        { x: treeCx - 80, y: treeCy + 70 },
-        { x: treeCx + 80, y: treeCy + 70 }
+        { x: treeCx, y: topY },
+        { x: treeCx, y: midY },
+        { x: treeCx - xSpan, y: topY },
+        { x: treeCx - xSpan * 0.85, y: botY },
+        { x: treeCx + xSpan * 0.85, y: botY }
       ];
 
       const treeEdges = [
@@ -581,33 +595,35 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
 
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = isClamped ? PALETTE.green : PALETTE.blue;
-        ctx.lineWidth = isClamped ? 4 : 2;
+        ctx.lineWidth = isClamped ? 3.5 : 2;
         ctx.beginPath();
-        ctx.arc(pos.x, pos.y, 24, 0, 2 * Math.PI);
+        ctx.arc(pos.x, pos.y, rTree, 0, 2 * Math.PI);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = "bold 12px sans-serif";
+        ctx.font = isShortTree ? "bold 10px sans-serif" : "bold 12px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`N${i}`, pos.x, pos.y - 6);
+        ctx.fillText(`N${i}`, pos.x, pos.y - (isShortTree ? 4 : 6));
 
-        ctx.font = "10px sans-serif";
+        ctx.font = isShortTree ? "8.5px sans-serif" : "10px sans-serif";
         ctx.fillStyle = PALETTE.sub;
-        const valText = sim.showMaxProduct ? `MAP:${mapS > 0 ? "+" : ""}${mapS}` : `p+:${pPosVal.toFixed(2)}`;
-        ctx.fillText(valText, pos.x, pos.y + 8);
+        const valText = sim.showMaxProduct ? `MAP:${mapS > 0 ? "+" : ""}${mapS}` : `${isShortTree ? "" : "p+:"}${pPosVal.toFixed(2)}`;
+        ctx.fillText(valText, pos.x, pos.y + (isShortTree ? 6 : 8));
       }
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = "11px sans-serif";
+      ctx.font = isShortTree ? "10px sans-serif" : "11px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`J: ${sim.couplingJ.toFixed(2)} | Clamp: ${sim.clampNode3 === -1 ? "Free" : sim.clampNode3}`, left.x + left.w * 0.5, left.y + left.h - 22);
+      ctx.textBaseline = "middle";
+      ctx.fillText(`J: ${sim.couplingJ.toFixed(2)} | Clamp: ${sim.clampNode3 === -1 ? "Free" : sim.clampNode3}`, left.x + left.w * 0.5, left.y + left.h - (isShortTree ? 8 : 16));
 
-      const chartX = right.x + 16;
-      const chartY = right.y + 35;
-      const chartW = right.w - 32;
-      const chartH = right.h - 65;
+      const padR = right.h < 130 ? 6 : 12;
+      const chartX = right.x + padR;
+      const chartY = right.y + (right.h < 130 ? 4 : 14);
+      const chartW = Math.max(80, right.w - padR * 2);
+      const chartH = Math.max(52, right.h - (right.h < 130 ? 10 : 28));
 
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(chartX, chartY, chartW, chartH);
@@ -617,30 +633,34 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       ctx.fillStyle = PALETTE.ink;
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("BP Beliefs vs Brute Force", chartX + 10, chartY + 16);
+      ctx.textBaseline = "top";
+      ctx.fillText("BP Beliefs vs Brute Force", chartX + 8, chartY + 5);
 
       const nCols = 5;
-      const colW = chartW / (nCols + 1);
-      const barBaseY = chartY + chartH - 35;
+      const colW = (chartW - 16) / nCols;
+      const labelY = chartY + chartH - 10;
+      const barBaseY = labelY - 14;
+      const maxBarH = Math.max(8, barBaseY - (chartY + 22));
 
       for (let i = 0; i < 5; i++) {
-        const bx = chartX + (i + 0.6) * colW;
+        const cxCol = chartX + 8 + (i + 0.5) * colW;
         const bpVal = bp.pPos[i];
         const bfVal = bp.bruteForceBeliefs[i];
 
-        const hBp = bpVal * (chartH - 60);
-        const hBf = bfVal * (chartH - 60);
+        const hBp = clamp(bpVal * maxBarH, 0, maxBarH);
+        const hBf = clamp(bfVal * maxBarH, 0, maxBarH);
 
         ctx.fillStyle = PALETTE.blue;
-        ctx.fillRect(bx - 10, barBaseY - hBp, 8, hBp);
+        ctx.fillRect(cxCol - 9, barBaseY - hBp, 8, hBp);
 
         ctx.fillStyle = PALETTE.orange;
-        ctx.fillRect(bx + 2, barBaseY - hBf, 8, hBf);
+        ctx.fillRect(cxCol + 1, barBaseY - hBf, 8, hBf);
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = "9px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`N${i}`, bx + 5, barBaseY + 14);
+        ctx.textBaseline = "middle";
+        ctx.fillText(`N${i}`, cxCol, labelY);
       }
     }
   },

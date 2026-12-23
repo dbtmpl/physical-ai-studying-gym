@@ -446,10 +446,11 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
       { name: "mobile-390-guided", w: 390, h: 844, isMobile: true, bottomReserved: 310 }
     ];
 
-    const mlLabs = ALL_LABS.filter((l) => l.pillarId === "ml_theory");
-    expect(mlLabs.length).toBe(8);
+    const LEGACY_PILLARS = new Set(["foundations", "pillar1", "pillar2", "pillar3", "pillar4", "pillar5"]);
+    const expansionLabs = ALL_LABS.filter((l) => !LEGACY_PILLARS.has(l.pillarId));
+    expect(expansionLabs.length).toBe(ALL_LABS.length - 51);
 
-    for (const lab of mlLabs) {
+    for (const lab of expansionLabs) {
       const pages = buildLessonPages(lab);
       for (const vp of viewports) {
         const safeRect = computeSafeRect(
@@ -460,15 +461,22 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
           vp.bottomReserved,
           { top: vp.isMobile ? 230 : 72, right: 0, bottom: vp.bottomReserved, left: 0 }
         );
-        const params = { ...lab.defaultParams };
-        const sim = lab.initSim(params);
 
         for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+          const page = pages[pageIdx];
+          const patch = page.kind === "intro" ? page.intro.presetPatch ?? {} : page.kind === "manipulate" ? page.step.presetPatch ?? {} : {};
+          const pageParams = { ...lab.defaultParams, ...patch };
+          const pageSim = lab.initSim(pageParams);
+
           const rec = createRecordingCtx(vp.w, vp.h);
           const stepIndex = Math.min(pageIdx, lab.steps.length - 1);
+          const visibleLayers = page.kind === "intro" ? page.intro.visibleLayers ?? [] : page.kind === "manipulate" ? page.step.visibleLayers ?? [] : [];
+          const canvasStage = page.kind === "intro" ? page.intro.canvasStage ?? "" : "";
+          const focusHandles = page.kind === "manipulate" ? page.step.focusHandles ?? [] : [];
+
           lab.draw(rec.ctx, safeRect, {
-            sim,
-            params,
+            sim: pageSim,
+            params: pageParams,
             stepIndex,
             time: 0,
             dt: 0.016,
@@ -476,8 +484,9 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
             hoveredHandle: null,
             activeHandle: null,
             mode: "guided",
-            visibleLayers: [],
-            focusHandles: []
+            visibleLayers,
+            canvasStage: canvasStage || undefined,
+            focusHandles
           });
 
           expect(
@@ -489,6 +498,14 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
             rec.rawEnums,
             `${lab.code} (${vp.name}) page ${pageIdx} has raw snake_case enums: ${rec.rawEnums.join(", ")}`
           ).toEqual([]);
+
+          for (const t of rec.texts) {
+            if (t.rotated) continue;
+            expect(
+              t.x0 >= -4 && t.x1 <= vp.w + 4 && t.y0 >= -4 && t.y1 <= vp.h + 4,
+              `${lab.code} (${vp.name}) page ${pageIdx} text out of bounds: "${t.text}" at (${t.x0}, ${t.y0})`
+            ).toBe(true);
+          }
 
           const overlaps = findSevereOverlaps(rec.texts);
           expect(

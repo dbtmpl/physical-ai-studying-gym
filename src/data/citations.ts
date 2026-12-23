@@ -1565,5 +1565,45 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:1703.03400",
     url: "https://arxiv.org/abs/1703.03400",
     kind: "foundational"
+  },
+  neal2011hmc: {
+    key: "neal2011hmc",
+    title: "MCMC Using Hamiltonian Dynamics",
+    authors: "Radford M. Neal",
+    year: 2011,
+    venue: "Handbook of Markov Chain Monte Carlo",
+    idLabel: "Handbook",
+    url: "https://www.taylorfrancis.com/chapters/edit/10.1201/b10905-6/mcmc-using-hamiltonian-dynamics-radford-neal",
+    kind: "textbook"
+  },
+  kingma2014vae: {
+    key: "kingma2014vae",
+    title: "Auto-Encoding Variational Bayes",
+    authors: "Diederik P. Kingma, Max Welling",
+    year: 2014,
+    venue: "ICLR",
+    idLabel: "arXiv:1312.6114",
+    url: "https://arxiv.org/abs/1312.6114",
+    kind: "foundational"
+  },
+  vandenoord2017vqvae: {
+    key: "vandenoord2017vqvae",
+    title: "Neural Discrete Representation Learning",
+    authors: "Aaron van den Oord, Oriol Vinyals, Koray Kavukcuoglu",
+    year: 2017,
+    venue: "NeurIPS",
+    idLabel: "arXiv:1711.00937",
+    url: "https://arxiv.org/abs/1711.00937",
+    kind: "foundational"
+  },
+  sahoo2024mdlm: {
+    key: "sahoo2024mdlm",
+    title: "Simple and Effective Masked Diffusion Language Models",
+    authors: "Subham Sekhar Sahoo, Marianne Arriola, Yair Schiff, Aaron Gokaslan, Edgar Marroquin, Justin T. Chiu, Alexander Rush, Volodymyr Kuleshov",
+    year: 2024,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2406.07524",
+    url: "https://arxiv.org/abs/2406.07524",
+    kind: "foundational"
   }
 };

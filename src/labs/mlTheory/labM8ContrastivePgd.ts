@@ -402,7 +402,7 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       });
 
       // Left Panel: Unit Circle Ring
-      const left = drawPanelFrame(ctx, safe.x + leftRect.x, safe.y + leftRect.y, leftRect.w, leftRect.h, "InfoNCE Hypersphere Ring", undefined, PALETTE.blue);
+      const left = drawPanelFrame(ctx, leftRect.x, leftRect.y, leftRect.w, leftRect.h, "InfoNCE Hypersphere Ring", undefined, PALETTE.blue);
       const cx = left.x + left.w / 2;
       const cy = left.y + left.h / 2 + 15;
       const radius = Math.min(left.w, left.h - 30) * 0.38;
@@ -471,7 +471,7 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       ctx.fillText(`Negatives (K = ${sim.numNegatives}) sized by softmax weight`, left.x + 12, left.y + left.h - 12);
 
       // Right Panel: Tau Sweep & Metrics
-      const right = drawPanelFrame(ctx, safe.x + rightRect.x, safe.y + rightRect.y, rightRect.w, rightRect.h, "Temperature Sweep & Quality", undefined, PALETTE.orange);
+      const right = drawPanelFrame(ctx, rightRect.x, rightRect.y, rightRect.w, rightRect.h, "Temperature Sweep & Quality", undefined, PALETTE.orange);
       const rx = right.x + 20;
       const ry = right.y + 40;
       const rw = right.w - 40;
@@ -547,7 +547,7 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       });
 
       // Left Panel: 25x25 Classifier Probability Contour & Adversarial Paths
-      const left = drawPanelFrame(ctx, safe.x + leftRect.x, safe.y + leftRect.y, leftRect.w, leftRect.h, "Adversarial Geometry: FGSM vs PGD", undefined, PALETTE.blue);
+      const left = drawPanelFrame(ctx, leftRect.x, leftRect.y, leftRect.w, leftRect.h, "Adversarial Geometry: FGSM vs PGD", undefined, PALETTE.blue);
       const cx = left.x + left.w / 2;
       const cy = left.y + left.h / 2 + 15;
       const gridRadius = Math.min(left.w, left.h - 30) * 0.36;
@@ -626,13 +626,14 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       ctx.stroke();
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = "10px sans-serif";
-      ctx.fillText("Clean x0 (Blue)", x0Px + 10, y0Px - 4);
-      ctx.fillText("FGSM (Amber)", fgsmPx + 10, fgsmPy - 4);
-      ctx.fillText("PGD Trajectory (Crimson)", left.x + 12, left.y + left.h - 12);
+      ctx.font = "9.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const legendText = left.w < 260 ? "x0 (Blue) | FGSM | PGD" : "x0 (Blue)  |  FGSM (Amber)  |  PGD (Crimson)";
+      ctx.fillText(legendText, left.x + left.w * 0.5, left.y + left.h - 10);
 
       // Right Panel: Loss Bar Chart & Readouts
-      const right = drawPanelFrame(ctx, safe.x + rightRect.x, safe.y + rightRect.y, rightRect.w, rightRect.h, "Adversarial Loss Comparison", undefined, PALETTE.orange);
+      const right = drawPanelFrame(ctx, rightRect.x, rightRect.y, rightRect.w, rightRect.h, "Adversarial Loss Comparison", undefined, PALETTE.orange);
       const barY = right.y + 60;
       const barH = 120;
       const barW = 45;
