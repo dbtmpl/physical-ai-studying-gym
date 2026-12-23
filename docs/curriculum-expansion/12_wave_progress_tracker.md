@@ -62,11 +62,11 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `G.5` `causal-scm-interventions-citris`
 - [x] `R.1` `hmm-forward-backward-kalman-rts`
 
-## Wave 6: `F4` RL/Meta & `P6` LLM Foundations (`71 -> 75` Labs) (Pending)
-- [ ] `R.2` `mdp-bellman-td-gae-actor-critic`
-- [ ] `R.3` `meta-learning-protonet-maml-bilevel`
-- [ ] `L.1` `transformer-attention-rope-gqa-modern-decoder`
-- [ ] `L.2` `chinchilla-scaling-laws-mup-emergence`
+## Wave 6: `F4` RL/Meta & `P6` LLM Foundations (`71 -> 75` Labs) (Completed)
+- [x] `R.2` `mdp-bellman-td-gae-actor-critic`
+- [x] `R.3` `meta-learning-protonet-maml-bilevel`
+- [x] `L.1` `transformer-attention-rope-gqa-modern-decoder`
+- [x] `L.2` `chinchilla-scaling-laws-mup-emergence`
 
 ## Wave 7: `P6` LLM Systems, SSMs, MoE & Serving (`75 -> 79` Labs) (Pending)
 - [ ] `L.3` `distributed-5d-parallelism-zero-fsdp`

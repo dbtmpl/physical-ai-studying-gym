@@ -9,6 +9,7 @@ import { PILLAR2_LABS } from "./pillar2/index.js";
 import { PILLAR3_LABS } from "./pillar3/index.js";
 import { PILLAR4_LABS } from "./pillar4/index.js";
 import { PILLAR5_LABS } from "./pillar5/index.js";
+import { PILLAR6_LLM_LABS } from "./pillar6Llm/index.js";
 
 export const ALL_LABS: LabDefinition[] = [
   ...FOUNDATIONS_LABS,
@@ -20,7 +21,8 @@ export const ALL_LABS: LabDefinition[] = [
   ...PILLAR2_LABS,
   ...PILLAR3_LABS,
   ...PILLAR4_LABS,
-  ...PILLAR5_LABS
+  ...PILLAR5_LABS,
+  ...PILLAR6_LLM_LABS
 ];
 
 export function getLabBySlug(slug: string): LabDefinition | undefined {

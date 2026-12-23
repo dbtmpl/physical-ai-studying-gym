@@ -523,6 +523,42 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     coreInsight:
       "Forward-backward alpha-beta message passing and Viterbi decoding solve discrete HMM chains exactly, while Kalman filtering and backward RTS smoothing generalize sequential inference to linear-Gaussian kinematics."
   },
+  {
+    slug: "mdp-bellman-td-gae-actor-critic",
+    pillarId: "rl_sequential",
+    trackIndex: 1,
+    trackTitle: "State-Space Filtering, RL & Meta-Learning",
+    orderInPillar: 2,
+    motivatedBy: {
+      fromCode: "R.1",
+      bridge: "Extending passive state estimation into optimal sequential control under stochastic dynamics"
+    },
+    prerequisites: [
+      { code: "R.1", slug: "hmm-forward-backward-kalman-rts" },
+      { code: "0.7", slug: "pid-lqr-mpc-mppi" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Bellman optimality backups contract state values toward unique fixed points, while GAE(lambda) smoothly interpolates low-variance TD(0) bootstrapping with unbiased Monte Carlo returns."
+  },
+  {
+    slug: "meta-learning-protonet-maml-bilevel",
+    pillarId: "rl_sequential",
+    trackIndex: 1,
+    trackTitle: "State-Space Filtering, RL & Meta-Learning",
+    orderInPillar: 3,
+    motivatedBy: {
+      fromCode: "R.2",
+      bridge: "Adapting policies and classifiers rapidly to unseen tasks from only a handful of examples"
+    },
+    prerequisites: [
+      { code: "R.2", slug: "mdp-bellman-td-gae-actor-critic" },
+      { code: "M.3", slug: "bias-variance-evidence-laplace" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Prototypical Networks partition embedding spaces into centroid Voronoi cells for few-shot inference, while MAML optimizes initial weights through bilevel inner-outer updates for fast gradient adaptation."
+  },
 
 
 
@@ -1057,7 +1093,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "5.6",
       bridge: "Prefix-LM tokenization, RTC inpainting & VLA-FAIL/RECAP"
     },
-    prerequisites: [{ code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" }],
+    prerequisites: [
+      { code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" },
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" }
+    ],
     coreInsight:
       "Asynchronous real-time chunking inpaints smooth action continuations across VLM inference latency without freezing the robot arm."
   },
@@ -1091,6 +1130,43 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     },
     coreInsight:
       "Splitting semantic VLM planning off-board from an onboard quantized flow head survives 200 ms network dropouts safely."
+  },
+
+  // =========================================================
+  // Pillar 6: LLMs & Foundation Models (Track 1: L.1..L.2)
+  // =========================================================
+  {
+    slug: "transformer-attention-rope-gqa-modern-decoder",
+    pillarId: "pillar6_llm",
+    trackIndex: 1,
+    trackTitle: "Modern Decoder & Scaling Laws",
+    orderInPillar: 1,
+    isStartHere: true,
+    prerequisites: [
+      { code: "M.1", slug: "bayes-decision-kl-divergence" },
+      { code: "0.9", slug: "gpu-roofline-kernels-aoti" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "1/sqrt(d_k) scaling prevents softmax saturation, RoPE preserves relative-offset dot products via 2D rotations, and GQA shares KV heads across query groups to slash inference cache memory."
+  },
+  {
+    slug: "chinchilla-scaling-laws-mup-emergence",
+    pillarId: "pillar6_llm",
+    trackIndex: 1,
+    trackTitle: "Modern Decoder & Scaling Laws",
+    orderInPillar: 2,
+    motivatedBy: {
+      fromCode: "L.1",
+      bridge: "Allocating fixed training FLOPs between decoder parameters and data tokens while keeping LR stable across width"
+    },
+    prerequisites: [
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "M.3", slug: "bias-variance-evidence-laplace" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Chinchilla isoFLOP frontiers balance model parameters and training tokens evenly, muP stabilizes feature updates across width for zero-shot LR transfer, and nonlinear metrics turn smooth loss decay into sharp emergence."
   }
 ];
 
