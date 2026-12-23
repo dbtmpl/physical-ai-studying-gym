@@ -871,8 +871,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       ctx.fillText(`Engine: ${modeText}  (${(res.grammarValidity * 100).toFixed(0)}% valid)`, left.x + 8, left.y + (isCompact ? 24 : 32));
 
       const boxY = left.y + (isCompact ? 34 : 44);
-      const boxH = Math.min(44, Math.max(30, contentMaxY - boxY - 6));
-      if (boxH >= 28) {
+      const boxH = Math.min(44, Math.max(28, contentMaxY - boxY - 6));
+      if (boxH >= 28 && boxY + boxH <= contentMaxY + 2) {
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(left.x + 8, boxY, Math.max(60, left.w - 16), boxH);
         ctx.strokeStyle = PALETTE.line;
@@ -1028,15 +1028,26 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         });
       }
 
-      ctx.fillStyle = vqRes.activeCodes >= 5 ? PALETTE.green : PALETTE.orange;
-      ctx.font = isCompact ? "bold 10.5px sans-serif" : "bold 12px sans-serif";
-      ctx.fillText(`Active Codes: ${vqRes.activeCodes} / 8`, left.x + 8, left.y + (isCompact ? 28 : 34));
+      const activeY = left.y + (isCompact ? 23 : 34);
+      if (activeY + 2 <= contentMaxY) {
+        ctx.fillStyle = vqRes.activeCodes >= 5 ? PALETTE.green : PALETTE.orange;
+        ctx.font = isCompact ? "bold 10px sans-serif" : "bold 12px sans-serif";
+        ctx.fillText(`Active Codes: ${vqRes.activeCodes} / 8`, left.x + 8, activeY);
+      }
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "600 10px sans-serif" : "600 11px sans-serif";
-      ctx.fillText(`Perplexity: ${vqRes.perplexity.toFixed(2)}   |   Quant MSE: ${vqRes.quantizationMse.toFixed(3)}`, left.x + 8, left.y + (isCompact ? 43 : 54));
-      ctx.fillStyle = PALETTE.sub;
-      ctx.fillText(`Commitment Loss: ${vqRes.commitmentLoss.toFixed(3)}`, left.x + 8, left.y + (isCompact ? 57 : 72));
+      const perpY = left.y + (isCompact ? 35 : 54);
+      if (perpY + 2 <= contentMaxY) {
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+        ctx.fillText(`Perplexity: ${vqRes.perplexity.toFixed(2)}   |   Quant MSE: ${vqRes.quantizationMse.toFixed(3)}`, left.x + 8, perpY);
+      }
+
+      const commitY = left.y + (isCompact ? 47 : 72);
+      if (commitY + 2 <= contentMaxY) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
+        ctx.fillText(`Commitment Loss: ${vqRes.commitmentLoss.toFixed(3)}`, left.x + 8, commitY);
+      }
 
       // Perplexity history chart on non-compact viewports
       const histTop = left.y + 84;

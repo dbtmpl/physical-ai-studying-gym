@@ -1539,6 +1539,41 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 10,
     coreInsight:
       "Ray-cast EIG directs cameras around occluders, diffusion depth ensembles spike at step edges, and paired bootstrap CIs expose open-loop vs closed-loop rank reversal."
+  },
+  {
+    slug: "epipolar-geometry-optical-flow-monocular-depth-pointmaps",
+    pillarId: "pillar7_cv",
+    trackIndex: 3,
+    trackTitle: "Multi-View Geometry, Point Clouds & Weakly-Supervised 3D",
+    orderInPillar: 5,
+    motivatedBy: {
+      fromCode: "V.4",
+      bridge: "Recovering 3D geometry and dense motion from stereo epipolar lines, optical flow, monocular SSI depth, and uncalibrated DUSt3R pointmaps"
+    },
+    prerequisites: [
+      { code: "4.4", slug: "so3-quaternions-lie-algebra" },
+      { code: "V.4", slug: "generative-perception-active-eig-world-eval" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Stereo uncertainty explodes as baseline shrinks, corners break the 1D optical-flow aperture trap, SSI losses resolve monocular scale-shift ambiguity, and DUSt3R regresses shared-frame 3D pointmaps directly."
+  },
+  {
+    slug: "pointnet-deep-sets-weakly-supervised-3d-masks",
+    pillarId: "pillar7_cv",
+    trackIndex: 3,
+    trackTitle: "Multi-View Geometry, Point Clouds & Weakly-Supervised 3D",
+    orderInPillar: 6,
+    motivatedBy: {
+      fromCode: "V.3",
+      bridge: "Processing unordered 3D point clouds symmetrically, replacing quantized BEV anchors with CenterPoint keypoints, and learning masks from box labels"
+    },
+    prerequisites: [
+      { code: "V.3", slug: "lidar-sparse-conv-bev-occupancy-fusion" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Symmetric max-pooling makes PointNet invariant to point permutations via a critical skeleton, CenterPoint predicts continuous yaw from BEV peaks, and BoxInst extracts crisp masks from box projections plus color affinity."
   }
 ];
 

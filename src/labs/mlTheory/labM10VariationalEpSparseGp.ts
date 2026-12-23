@@ -73,13 +73,17 @@ function syncSimWithParams(sim: LabM10Sim, params: LabParams): void {
   }
 }
 
-function getPanelTrackGeometry(panel: { x: number; y: number; w: number; h: number }) {
+function getPanelTrackGeometry(
+  panel: { x: number; y: number; w: number; h: number },
+  rightCompactSide = false
+) {
   const isCompactH = panel.h < 148;
   const pad = isCompactH ? (panel.h < 120 ? 6 : 8) : panel.w < 460 ? 10 : 12;
-  const x0 = panel.x + pad + 24;
-  const x1 = panel.x + panel.w - pad - 24;
-  const y = panel.y + panel.h - pad - 10;
-  return { x0, x1, span: Math.max(20, x1 - x0), y };
+  const useSide = rightCompactSide && isCompactH && panel.w >= 260;
+  const x0 = useSide ? panel.x + panel.w * 0.60 : panel.x + pad + 24;
+  const x1 = useSide ? panel.x + panel.w - pad - 12 : panel.x + panel.w - pad - 24;
+  const y = panel.y + panel.h - pad - (useSide ? 8 : 10);
+  return { x0, x1, span: Math.max(20, x1 - x0), y, useSide };
 }
 
 function drawSliderRail(
@@ -1024,7 +1028,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
       ];
 
       if (compactR) {
-        const rowStep = clamp((right.h - 42) / rightRows.length, 15, 22);
+        const rowStep = clamp((right.h - 36) / rightRows.length, 12, 20);
         const labelW = Math.min(165, rw * 0.58);
         const barX = rx + labelW + 8;
         const barW = Math.max(24, rw - labelW - 8);
@@ -1032,7 +1036,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         rightRows.forEach((row, idx) => {
-          const cy = right.y + 10 + idx * rowStep;
+          const cy = right.y + 8 + idx * rowStep;
           ctx.fillStyle = PALETTE.ink;
           ctx.fillText(row.label, rx, cy);
           ctx.fillStyle = PALETTE.soft;
@@ -1061,7 +1065,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
       }
       ctx.restore();
 
-      const rightTrack = getPanelTrackGeometry(panels.right);
+      const rightTrack = getPanelTrackGeometry(panels.right, true);
       drawSliderRail(
         ctx,
         rightTrack.x0,
@@ -1278,12 +1282,19 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
     const handles = labM10VariationalEpSparseGp.getHandles
       ? labM10VariationalEpSparseGp.getHandles(safe, state)
       : [];
+    const rightTrackDraw = getPanelTrackGeometry(panels.right, sim.view === "sparse_gp");
     for (const h of handles) {
-      const boundBox = h.id === "m10-spread" ? right : left;
+      const boundBox =
+        h.id === "m10-spread"
+          ? rightTrackDraw.useSide
+            ? { x: rightTrackDraw.x0 - 8, y: right.y, w: right.x + right.w - (rightTrackDraw.x0 - 8), h: right.h }
+            : right
+          : left;
       drawDragHandle(ctx, h, {
         hovered: state.hoveredHandle === h.id || isHandleFocused(state, h.id),
         active: state.activeHandle === h.id,
         accent: h.id === "m10-gpc-scale" ? PALETTE.purple : h.id === "m10-spread" || h.id === "m10-rho" ? PALETTE.orange : PALETTE.blue,
+        labelOffsetY: h.id === "m10-spread" && rightTrackDraw.useSide ? -19 : undefined,
         bounds: boundBox
       });
     }
@@ -1294,7 +1305,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
     const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true, { pad: 14, gap: 12, leftFrac: 0.54 });
     const leftTrack = getPanelTrackGeometry(panels.left);
-    const rightTrack = getPanelTrackGeometry(panels.right);
+    const rightTrack = getPanelTrackGeometry(panels.right, sim.view === "sparse_gp");
 
     if (sim.view === "vi_ep") {
       const t = (sim.rho + 0.9) / 1.8;
@@ -1343,7 +1354,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
   onDrag(handleId: string, ctx: PointerCtx, sim: LabM10Sim) {
     const panels = computeResponsiveTwoPanels(ctx.safe, true, true, { pad: 14, gap: 12, leftFrac: 0.54 });
     const leftTrack = getPanelTrackGeometry(panels.left);
-    const rightTrack = getPanelTrackGeometry(panels.right);
+    const rightTrack = getPanelTrackGeometry(panels.right, sim.view === "sparse_gp");
 
     if (handleId === "m10-rho") {
       const relX = clamp((ctx.x - leftTrack.x0) / leftTrack.span, 0, 1);

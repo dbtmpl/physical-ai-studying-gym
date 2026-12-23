@@ -133,13 +133,19 @@ function estimatePanelInnerRect(panel: PanelBox): SafeRect {
   };
 }
 
-function getHandleTrackGeom(leftInner: SafeRect) {
+function getHandleTrackGeom(leftInner: SafeRect, view?: LabL3Sim["view"]) {
+  if (view === "pipeline" && leftInner.h < 150 && leftInner.w >= 240) {
+    const trackW = clamp(Math.floor(leftInner.w * 0.22), 56, 84);
+    const trackX = leftInner.x + leftInner.w - trackW - 14;
+    const trackY = leftInner.y + leftInner.h - 14;
+    return { trackX, trackW, trackY, isCompact: true, sideMounted: true };
+  }
   const isCompact = leftInner.w < 260 || leftInner.h < 160;
   const sidePad = isCompact ? 14 : 20;
   const trackX = leftInner.x + sidePad;
   const trackW = Math.max(60, leftInner.w - sidePad * 2);
   const trackY = leftInner.y + leftInner.h - (isCompact ? 11 : 14);
-  return { trackX, trackW, trackY, isCompact };
+  return { trackX, trackW, trackY, isCompact, sideMounted: false };
 }
 
 const LabL3Inspector: React.FC<LabInspectorProps<LabL3Sim>> = ({ params, setParam }) => {
@@ -940,8 +946,8 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     syncSimWithParams(state.sim, state.params);
     const panels = computeResponsiveTwoPanels(safe, true, true);
     const leftInner = estimatePanelInnerRect(panels.left);
-    const { trackX, trackW, trackY } = getHandleTrackGeom(leftInner);
     const sim = state.sim;
+    const { trackX, trackW, trackY } = getHandleTrackGeom(leftInner, sim.view);
     const frac =
       sim.view === "memory"
         ? clamp((sim.modelParamsB - 7) / 63, 0, 1)
@@ -961,7 +967,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     if (handleId !== "sim-handle") return;
     const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
     const leftInner = estimatePanelInnerRect(panels.left);
-    const { trackX, trackW } = getHandleTrackGeom(leftInner);
+    const { trackX, trackW } = getHandleTrackGeom(leftInner, sim.view);
     const frac = clamp((pointer.x - trackX) / Math.max(1, trackW), 0, 1);
 
     if (sim.view === "memory") {
@@ -1147,33 +1153,57 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       ctx.fillText(res.fitsIn80GiB ? "FITS <= 80 GiB" : "OOM > 80 GiB", badgeX + badgeW * 0.5, topRowY + badgeH * 0.5);
 
       // Metric bars + Ring All-Reduce readout spaced safely within right.h
-      const metricsTop = topRowY + badgeH + (rCompact ? 6 : 12);
-      const footerH = rCompact ? 16 : 22;
-      const availMetricH = Math.max(28, right.y + right.h - metricsTop - footerH - 4);
-      const metricPitch = Math.min(rCompact ? 26 : 42, availMetricH / 2);
-      const mBarH = rCompact ? 6 : 9;
-
       const rightBars = [
         { label: `Comm Overhead: ${res.commOverheadPct.toFixed(1)}%`, frac: clamp(res.commOverheadPct / 100, 0, 1), color: PALETTE.orange },
         { label: `Est. MFU: ${(res.estimatedMfu * 100).toFixed(1)}%`, frac: clamp(res.estimatedMfu, 0, 1), color: PALETTE.green }
       ];
 
-      rightBars.forEach((m, idx) => {
-        const y0 = metricsTop + idx * metricPitch;
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = rCompact ? "9px sans-serif" : "10.5px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(m.label, rX, y0 + (rCompact ? 8 : 10));
+      let footerY: number;
+      if (right.h < 95 && rW >= 220) {
+        const colGap = 10;
+        const colW = (rW - colGap) * 0.5;
+        const metricsTop = topRowY + badgeH + 4;
+        const mBarH = 6;
+        rightBars.forEach((m, idx) => {
+          const colX = rX + idx * (colW + colGap);
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = "8.5px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+          ctx.fillText(m.label, colX, metricsTop + 8);
 
-        const barTop = y0 + (rCompact ? 11 : 15);
-        ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(rX, barTop, rW, mBarH);
-        ctx.fillStyle = m.color;
-        ctx.fillRect(rX, barTop, rW * m.frac, mBarH);
-      });
+          const barTop = metricsTop + 11;
+          ctx.fillStyle = PALETTE.soft;
+          ctx.fillRect(colX, barTop, colW, mBarH);
+          ctx.fillStyle = m.color;
+          ctx.fillRect(colX, barTop, colW * m.frac, mBarH);
+        });
+        footerY = Math.max(metricsTop + 26, right.y + right.h - 4);
+      } else {
+        const metricsTop = topRowY + badgeH + (rCompact ? 6 : 12);
+        const footerH = rCompact ? 16 : 22;
+        const availMetricH = Math.max(28, right.y + right.h - metricsTop - footerH - 4);
+        const metricPitch = Math.min(rCompact ? 26 : 42, availMetricH / 2);
+        const mBarH = rCompact ? 6 : 9;
 
-      const footerY = Math.min(right.y + right.h - (rCompact ? 5 : 8), metricsTop + 2 * metricPitch + (rCompact ? 10 : 14));
+        rightBars.forEach((m, idx) => {
+          const y0 = metricsTop + idx * metricPitch;
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = rCompact ? "9px sans-serif" : "10.5px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+          ctx.fillText(m.label, rX, y0 + (rCompact ? 8 : 10));
+
+          const barTop = y0 + (rCompact ? 11 : 15);
+          ctx.fillStyle = PALETTE.soft;
+          ctx.fillRect(rX, barTop, rW, mBarH);
+          ctx.fillStyle = m.color;
+          ctx.fillRect(rX, barTop, rW * m.frac, mBarH);
+        });
+
+        footerY = Math.min(right.y + right.h - (rCompact ? 5 : 8), metricsTop + 2 * metricPitch + (rCompact ? 10 : 14));
+      }
+
       ctx.fillStyle = PALETTE.sub;
       ctx.font = rCompact ? "8.5px sans-serif" : "10px sans-serif";
       ctx.textAlign = "left";
@@ -1207,7 +1237,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         PALETTE.purple
       );
       const isCompact = left.w < 280 || left.h < 150;
-      const trackGeom = getHandleTrackGeom(left);
+      const trackGeom = getHandleTrackGeom(estimatePanelInnerRect(panels.left), "pipeline");
 
       // Left panel: Gantt chart clipped inside left, above dedicated handle track
       ctx.save();
@@ -1217,7 +1247,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
 
       const padX = isCompact ? 6 : 12;
       const headerH = isCompact ? 14 : 20;
-      const handleZoneH = isCompact ? 22 : 28;
+      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 34 : 38;
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
@@ -1232,7 +1262,8 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       const labelW = 18;
       const plotX = left.x + padX + labelW;
       const plotY = left.y + headerH + 2;
-      const plotW = Math.max(60, left.w - padX * 2 - labelW);
+      const rightLimit = trackGeom.sideMounted ? trackGeom.trackX - 16 : left.x + left.w - padX;
+      const plotW = Math.max(60, rightLimit - plotX);
       const plotH = Math.max(28, left.h - headerH - handleZoneH - 6);
 
       const maxSlot = res.scheduleBlocks.reduce((m, b) => Math.max(m, b.endSlot), 1);

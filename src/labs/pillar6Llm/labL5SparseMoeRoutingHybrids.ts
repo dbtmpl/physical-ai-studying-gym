@@ -5,7 +5,8 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
-  isHandleFocused
+  isHandleFocused,
+  type PanelBox
 } from "../../components/canvasPrimitives";
 import { computeSparseMoeRouting } from "../../sim/llmSystemsArchCore";
 import type {
@@ -63,6 +64,33 @@ function syncSimWithParams(sim: LabL5Sim, params: LabParams): void {
   if (sim.lastParamsKey !== next.lastParamsKey) {
     Object.assign(sim, next);
   }
+}
+
+function getHandleLayout(
+  panel: PanelBox,
+  view: LabL5Sim["view"]
+): { x: number; y: number; sideMounted: boolean; sideW: number; labelOffsetY: number } {
+  const sideMounted = panel.h < 180 && panel.w >= 240;
+  if (sideMounted) {
+    const sideW =
+      view === "counts"
+        ? clamp(Math.floor(panel.w * 0.42), 118, 152)
+        : clamp(Math.floor(panel.w * 0.25), 74, 96);
+    return {
+      x: panel.x + panel.w - sideW * 0.5 - 6,
+      y: panel.y + panel.h - 18,
+      sideMounted: true,
+      sideW,
+      labelOffsetY: -22
+    };
+  }
+  return {
+    x: panel.x + panel.w * 0.5,
+    y: panel.y + panel.h - 11,
+    sideMounted: false,
+    sideW: 0,
+    labelOffsetY: -20
+  };
 }
 
 const LabL5Inspector: React.FC<LabInspectorProps<LabL5Sim>> = ({ params, setParam }) => {
@@ -726,11 +754,12 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
         : state.sim.view === "heatmap"
         ? `temp ${state.sim.routerTemp.toFixed(1)}`
         : `attn ${Math.round(state.sim.hybridAttnRatio * 100)}%`;
+    const handleLayout = getHandleLayout(panels.left, state.sim.view);
     return [
       {
         id: "sim-handle",
-        x: panels.left.x + panels.left.w * 0.5,
-        y: panels.left.y + panels.left.h - 11,
+        x: handleLayout.x,
+        y: handleLayout.y,
         radius: 8,
         label
       }
@@ -790,6 +819,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     syncSimWithParams(state.sim, state.params);
     const sim = state.sim;
     const panels = computeResponsiveTwoPanels(safe, true, true);
+    const handleLayout = getHandleLayout(panels.left, sim.view);
 
     const res = computeSparseMoeRouting({
       numExperts: sim.numExperts,
@@ -812,9 +842,10 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
 
       const padX = isCompact ? 10 : 16;
       const topPad = isCompact ? 14 : 22;
-      const botPad = isCompact ? 48 : 54;
-      const chartW = Math.max(60, left.w - padX * 2);
-      const chartH = Math.max(36, left.h - topPad - botPad);
+      const botPad = handleLayout.sideMounted ? 14 : isCompact ? 48 : 54;
+      const rightPad = handleLayout.sideMounted ? handleLayout.sideW + 8 : padX;
+      const chartW = Math.max(60, left.w - padX - rightPad);
+      const chartH = Math.max(32, left.h - topPad - botPad);
       const startX = left.x + padX;
       const startY = left.y + topPad;
 
@@ -898,11 +929,11 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       ctx.clip();
 
       const padLeft = isCompact ? 22 : 28;
-      const padRight = isCompact ? 8 : 14;
+      const padRight = handleLayout.sideMounted ? handleLayout.sideW + 8 : isCompact ? 8 : 14;
       const topPad = isCompact ? 8 : 14;
-      const botPad = isCompact ? 46 : 52;
+      const botPad = handleLayout.sideMounted ? 14 : isCompact ? 46 : 52;
       const gridW = Math.max(60, left.w - padLeft - padRight);
-      const gridH = Math.max(40, left.h - topPad - botPad);
+      const gridH = Math.max(32, left.h - topPad - botPad);
       const startX = left.x + padLeft;
       const startY = left.y + topPad;
 
@@ -910,13 +941,16 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       const cols = sim.numExperts;
       const cellW = gridW / cols;
       const cellH = gridH / Math.max(1, rows);
+      const rowLabelStep = cellH < 6.5 ? 3 : cellH < 10 ? 2 : 1;
 
       for (let r = 0; r < rows; r++) {
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = isCompact ? "8px sans-serif" : "9px sans-serif";
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-        ctx.fillText(`T${r}`, startX - 4, startY + r * cellH + cellH * 0.5);
+        if (r % rowLabelStep === 0) {
+          ctx.fillStyle = PALETTE.sub;
+          ctx.font = cellH < 6.5 ? "7.5px sans-serif" : isCompact ? "8px sans-serif" : "9px sans-serif";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`T${r}`, startX - 4, startY + r * cellH + cellH * 0.5);
+        }
 
         for (let c = 0; c < cols; c++) {
           const val = clamp(res.routingHeatmap[r]?.[c] ?? 0, 0, 1);
@@ -983,11 +1017,11 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       ctx.clip();
 
       const padLeft = isCompact ? 30 : 38;
-      const padRight = isCompact ? 32 : 40;
+      const padRight = (isCompact ? 32 : 40) + (handleLayout.sideMounted ? handleLayout.sideW + 4 : 0);
       const topPad = isCompact ? 18 : 22;
-      const botPad = isCompact ? 48 : 54;
+      const botPad = handleLayout.sideMounted ? 14 : isCompact ? 48 : 54;
       const plotW = Math.max(60, left.w - padLeft - padRight);
-      const plotH = Math.max(36, left.h - topPad - botPad);
+      const plotH = Math.max(32, left.h - topPad - botPad);
       const px0 = left.x + padLeft;
       const py0 = left.y + topPad;
 
@@ -1157,7 +1191,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       drawDragHandle(ctx, h, {
         hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
-        labelOffsetY: -20,
+        labelOffsetY: handleLayout.labelOffsetY,
         bounds: panels.left
       });
     }

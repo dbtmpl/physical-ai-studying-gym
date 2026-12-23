@@ -1003,17 +1003,25 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       ctx.textBaseline = "top";
       ctx.fillText("Sample Index i", plotR.x + plotR.w * 0.5, plotR.y + plotR.h + 16);
 
-      // Interactive C handle right along the box bound line
+      // Interactive C handle positioned cleanly inside the bar plot area
       const tC = clamp((sim.C - 0.2) / 29.8, 0, 1);
       const handleX = plotR.x + tC * plotR.w;
-      const handleY = plotR.y;
+      const handleY = plotR.y + plotR.h * 0.62;
       drawDragHandle(
         ctx,
-        { id: "m4-stage", x: handleX, y: handleY, radius: 10 },
+        {
+          id: "m4-stage",
+          x: handleX,
+          y: handleY,
+          radius: right.h < 90 ? 8 : 10,
+          label: `Penalty C=${sim.C.toFixed(1)}`
+        },
         {
           accent: isHandleFocused(state, "m4-stage") ? PALETTE.amber : PALETTE.orange,
           hovered: state.hoveredHandle === "m4-stage",
-          active: state.activeHandle === "m4-stage"
+          active: state.activeHandle === "m4-stage",
+          labelOffsetY: plotR.h < 60 ? -16 : undefined,
+          bounds: plotR
         }
       );
 
@@ -1405,8 +1413,8 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       handles.push({
         id: "m4-stage",
         x: geom.svmBarPlot.x + tC * geom.svmBarPlot.w,
-        y: geom.svmBarPlot.y,
-        radius: 12,
+        y: geom.svmBarPlot.y + geom.svmBarPlot.h * 0.62,
+        radius: geom.rightPanel.h < 90 ? 8 : 12,
         label: `Penalty C=${sim.C.toFixed(1)}`
       });
     } else {

@@ -695,18 +695,30 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       ctx.stroke();
 
       const anchorY = cy - sim.startY * scale;
-      const pgdLabelY = clamp(
+      const anchorPillY = anchorY - 17 < left.y + 12 ? anchorY + 26 : anchorY - 17;
+      let pgdLabelY = clamp(
         fpy < anchorY - 4 ? fpy - 22 : fpy + 16,
         left.y + 14,
         left.y + left.h - 12
       );
+      let pgdAlign: CanvasTextAlign = fpx < cx ? "left" : "right";
+      let pgdLabelX = fpx + (fpx < cx ? 8 : -8);
+      if (Math.abs(pgdLabelY - anchorPillY) < 20 && Math.abs(fpx - x0Px) < 48) {
+        if (fpx <= x0Px) {
+          pgdAlign = "right";
+          pgdLabelX = Math.min(fpx - 8, x0Px - 36);
+        } else {
+          pgdAlign = "left";
+          pgdLabelX = Math.max(fpx + 8, x0Px + 36);
+        }
+      }
       drawPillLabel(
         ctx,
         sim.view === "defense" ? "Rob PGD" : "PGD",
-        fpx + (fpx < cx ? 8 : -8),
+        pgdLabelX,
         pgdLabelY,
         {
-          align: fpx < cx ? "left" : "right",
+          align: pgdAlign,
           color: sim.view === "defense" ? PALETTE.green : PALETTE.red,
           border: sim.view === "defense" ? PALETTE.green : PALETTE.red,
           font: '600 9px ui-monospace, SFMono-Regular, Menlo, monospace',

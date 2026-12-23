@@ -38,6 +38,10 @@ const DEFAULT_PARAMS: LabParams = {
   surfaceOccupancyPct: 8.0
 };
 
+function buildParamsKey(sim: LabV3Sim): string {
+  return `${sim.view}|${sim.depthSigma.toFixed(2)}|${sim.lidarFusionWeight.toFixed(2)}|${sim.camFovDeg}|${sim.gridSizeN}|${sim.surfaceOccupancyPct.toFixed(1)}`;
+}
+
 function toSimParams(params: LabParams): LabV3Sim {
   const viewRaw = String(params.view ?? "bev");
   const view: "bev" | "sparse" = viewRaw === "sparse" ? "sparse" : "bev";
@@ -46,8 +50,9 @@ function toSimParams(params: LabParams): LabV3Sim {
   const camFovDeg = clamp(Number(params.camFovDeg ?? 70), 30, 120);
   const gridSizeN = clamp(Math.round(Number(params.gridSizeN ?? 32)), 8, 64);
   const surfaceOccupancyPct = clamp(Number(params.surfaceOccupancyPct ?? 8.0), 0.5, 25.0);
-  const lastParamsKey = `${view}|${depthSigma.toFixed(2)}|${lidarFusionWeight.toFixed(2)}|${camFovDeg}|${gridSizeN}|${surfaceOccupancyPct.toFixed(1)}`;
-  return { view, depthSigma, lidarFusionWeight, camFovDeg, gridSizeN, surfaceOccupancyPct, lastParamsKey };
+  const sim: LabV3Sim = { view, depthSigma, lidarFusionWeight, camFovDeg, gridSizeN, surfaceOccupancyPct, lastParamsKey: "" };
+  sim.lastParamsKey = buildParamsKey(sim);
+  return sim;
 }
 
 function syncSimWithParams(sim: LabV3Sim, params: LabParams): void {
@@ -55,6 +60,51 @@ function syncSimWithParams(sim: LabV3Sim, params: LabParams): void {
   if (sim.lastParamsKey !== next.lastParamsKey) {
     Object.assign(sim, next);
   }
+}
+
+function getPanelInnerRect(p: { x: number; y: number; w: number; h: number }) {
+  const isCompactH = p.h < 148;
+  const isUltraCompact = p.h < 120;
+  const isNarrowW = p.w < 460;
+  const pad = isCompactH ? (isUltraCompact ? 6 : 8) : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? (isUltraCompact ? 19 : 22) : isNarrowW ? 30 : 34;
+  const x = p.x + pad;
+  const y = p.y + headerH;
+  const w = Math.max(20, p.w - pad * 2);
+  const h = Math.max(20, p.h - headerH - pad);
+  return { x, y, w, h };
+}
+
+function getV3TrackBounds(left: { x: number; y: number; w: number; h: number }) {
+  const isSideTrack = left.w >= 220 && left.h < 185;
+  if (isSideTrack) {
+    const sideW = clamp(Math.round(left.w * 0.38), 106, 138);
+    const sideX = left.x + left.w - sideW;
+    const trackX = sideX + 12;
+    const trackW = Math.max(44, sideW - 24);
+    const handleY = left.y + left.h - 14;
+    return {
+      isSideTrack: true,
+      sideX,
+      sideW,
+      trackX,
+      trackW,
+      handleY,
+      bounds: { x: sideX, y: left.y, w: sideW, h: left.h }
+    };
+  }
+  const trackW = clamp(left.w - 48, 80, 260);
+  const trackX = left.x + (left.w - trackW) * 0.5;
+  const handleY = left.y + left.h - 14;
+  return {
+    isSideTrack: false,
+    sideX: left.x,
+    sideW: left.w,
+    trackX,
+    trackW,
+    handleY,
+    bounds: left
+  };
 }
 
 const LabV3Inspector: React.FC<LabInspectorProps<LabV3Sim>> = ({ params, setParam }) => {
@@ -280,7 +330,7 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       id: "intro-1",
       kicker: "BEV Unprojection",
       title: "Lifting Perspective Cameras into Bird-Eye-View",
-      body: "Autonomous vehicles plan inside a top-down bird-eye-view (BEV) frame. Lift-Splat-Shoot predicts a depth distribution along every camera ray from visual features ([Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab)) and splats weighted features onto the 2D ground grid.",
+      body: "Autonomous vehicles plan in a top-down bird-eye-view (BEV) frame, yet perspective cameras lose metric depth along each pixel ray ([Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab)). In the left panel, the 12x12 BEV grid surrounds a green ego triangle at bottom center: blue Lift-Splat-Shoot predictions smear radially across red ground-truth obstacle boxes when depth is uncertain. Drag the sigma handle along its track while the right panel compares Camera-Only and Fused IoU bars.",
       callout: "Lift-Splat-Shoot replaces brittle flat-ground assumptions with ray-wise depth distributions.",
       presetPatch: { view: "bev", depthSigma: 2.8, lidarFusionWeight: 0.0 }
     },
@@ -328,7 +378,7 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       visibleControls: ["view", "depthSigma", "camFovDeg"],
       focusHandles: ["sim-handle"],
       takeaway: "Reducing depth sigma stops Lift-Splat-Shoot rays from smearing occupancy behind true obstacles.",
-      whyExplanation: "Each ray distributes probability according to a Gaussian centered at the first hit range; shrinking sigma concentrates probability mass into the true obstacle cell rather than spreading it across empty depth bins.",
+      whyExplanation: "Each ray distributes probability according to a Gaussian centered at the first hit range; shrinking $\\sigma$ concentrates probability mass into the true obstacle cell rather than spreading it across empty depth bins.",
       goal: {
         prompt: "Lower Depth Sigma to 0.6 or below in BEV Fusion view.",
         check: (sim: LabV3Sim) => sim.view === "bev" && sim.depthSigma <= 0.6,
@@ -362,7 +412,7 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
           id: "bridge-2",
           kicker: "Complementary Modalities",
           title: "Dense Semantics Meet Metric Range",
-          body: "Cameras see rich colors and labels inside their field of view, while LiDAR pins down exact metric obstacle boundaries in 360 degrees without radial blur.",
+          body: "Cameras capture rich semantics and textures inside a forward field of view, while active 360-degree LiDAR returns measure exact metric range to surfaces without radial depth smear. Fusing both sensors removes blind spots and sharpens obstacle boundaries across the full BEV grid.",
           callout: "Fusing camera and LiDAR eliminates single-sensor blind spots and depth smear."
         }
       ],
@@ -379,6 +429,17 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
         label: "BEV Convex Sensor Fusion",
         formula: "O_{\\text{fused}} = (1 - w) \\, O_{\\text{cam}} + w \\, O_{\\text{lidar}}",
         citations: ["philion2020lss"]
+      },
+      microCheck: {
+        question: "Why does adding 360-degree LiDAR fusion sharply lift BEV occupancy IoU even when camera depth uncertainty is moderate?",
+        options: [
+          "LiDAR converts 3D point clouds into 2D JPEG textures for the camera",
+          "LiDAR provides direct metric range hits around all 360 degrees, resolving radial smear and off-FOV blind spots",
+          "LiDAR removes all ground-truth obstacle boxes outside the ego lane",
+          "LiDAR increases camera focal length to 180 degrees automatically"
+        ],
+        correctIndex: 1,
+        explanation: "Active laser range scans anchor obstacle depth directly and observe targets outside the forward camera frustum, suppressing smeared false occupancy along rays."
       }
     },
     {
@@ -392,7 +453,7 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
           id: "bridge-3",
           kicker: "Submanifold Rule",
           title: "Never Dilate into Empty Air",
-          body: "Standard convolutions spread non-zero features into neighboring empty cells layer by layer. Submanifold sparse convolutions compute outputs strictly at active input sites.",
+          body: "Standard 3D convolutions dilate active features outward into neighboring empty air at every layer, filling up the voxel volume quickly. Submanifold sparse convolutions compute outputs strictly at active input coordinates, keeping computation pinned to thin physical surfaces across deep networks.",
           callout: "Preserving active-site sparsity keeps 3D computation linear in surface area."
         }
       ],
@@ -409,6 +470,17 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
         label: "Sparse vs Dense 3D MAC Ratio",
         formula: "\\frac{\\text{MACs}_{\\text{dense}}}{\\text{MACs}_{\\text{sparse}}} = \\frac{27 \\, N^3}{|V_{\\text{active}}| \\, \\bar{k}_{\\text{nbr}}}",
         citations: ["graham2018submanifold"]
+      },
+      microCheck: {
+        question: "Why do submanifold sparse 3D convolutions preserve high speedup across many stacked 3D layers?",
+        options: [
+          "They downsample every voxel grid down to a single 1x1x1 voxel",
+          "They disable nonlinear activations on all surface coordinates",
+          "They evaluate outputs only at active input sites, preventing empty-air dilation across layers",
+          "They run dense 3x3x3 convolutions on empty air voxels first"
+        ],
+        correctIndex: 2,
+        explanation: "Because outputs remain restricted to the input active-site set, surface sparsity stays intact layer after layer instead of dilating into empty space."
       }
     }
   ],
@@ -433,7 +505,7 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       title: "Dense 3D Voxel Scaling",
       question: "Why do standard dense 3D convolutions become prohibitive on high-resolution outdoor voxel grids?",
       options: [
-        "Memory and FLOPs grow cubically as $N^3$, spending most compute on empty air",
+        "Memory and FLOPs grow cubically with grid resolution, spending most compute on empty air",
         "3D convolutions cannot represent floating-point gradients",
         "Dense kernels only work on 1D audio waveforms",
         "Empty air voxels automatically overflow uint8 color channels"
@@ -513,12 +585,18 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabV3Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
-    const { left } = computeResponsiveTwoPanels(safe, true, true);
+    const panels = computeResponsiveTwoPanels(safe, true, true);
+    const leftInner = getPanelInnerRect(panels.left);
+    const track = getV3TrackBounds(leftInner);
+    const t =
+      state.sim.view === "bev"
+        ? clamp((state.sim.depthSigma - 0.2) / (4.0 - 0.2), 0, 1)
+        : clamp((state.sim.surfaceOccupancyPct - 0.5) / (25.0 - 0.5), 0, 1);
     return [
       {
         id: "sim-handle",
-        x: left.x + left.w * 0.5,
-        y: left.y + left.h - 14,
+        x: track.trackX + t * track.trackW,
+        y: track.handleY,
         radius: 9,
         label: state.sim.view === "bev" ? "drag sigma" : "drag occ %"
       }
@@ -526,13 +604,21 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabV3Sim) => {
-    if (handleId === "sim-handle") {
-      if (sim.view === "bev") {
-        sim.depthSigma = clamp(sim.depthSigma + pointer.dx * 0.015, 0.2, 4.0);
-      } else {
-        sim.surfaceOccupancyPct = clamp(sim.surfaceOccupancyPct + pointer.dx * 0.08, 0.5, 25.0);
-      }
+    if (handleId !== "sim-handle") return;
+    const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+    const leftInner = getPanelInnerRect(panels.left);
+    const track = getV3TrackBounds(leftInner);
+    const t = clamp((pointer.x - track.trackX) / Math.max(1, track.trackW), 0, 1);
+    if (sim.view === "bev") {
+      const nextSigma = Math.round(clamp(0.2 + t * 3.8, 0.2, 4.0) * 10) / 10;
+      sim.depthSigma = nextSigma;
+      pointer.setParam?.("depthSigma", nextSigma);
+    } else {
+      const nextOcc = Math.round(clamp(0.5 + t * 24.5, 0.5, 25.0) * 2) / 2;
+      sim.surfaceOccupancyPct = nextOcc;
+      pointer.setParam?.("surfaceOccupancyPct", nextOcc);
     }
+    sim.lastParamsKey = buildParamsKey(sim);
   },
 
   getHud: (sim: LabV3Sim, params: LabParams): HudMetric[] => {
@@ -571,40 +657,50 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       camFovDeg: sim.camFovDeg
     });
 
-    const { left, right } = computeResponsiveTwoPanels(safe, true, true);
-    const isCompact = left.w < 260 || left.h < 220;
-
-    drawPanelFrame(
+    const panels = computeResponsiveTwoPanels(safe, true, true);
+    const left = drawPanelFrame(
       ctx,
-      left.x,
-      left.y,
-      left.w,
-      left.h,
+      panels.left.x,
+      panels.left.y,
+      panels.left.w,
+      panels.left.h,
       sim.view === "bev" ? "BEV Occupancy Grid (12x12)" : "Dense vs Sparse 3D MACs",
       undefined,
       PALETTE.blue
     );
-    drawPanelFrame(
+    const right = drawPanelFrame(
       ctx,
-      right.x,
-      right.y,
-      right.w,
-      right.h,
+      panels.right.x,
+      panels.right.y,
+      panels.right.w,
+      panels.right.h,
       sim.view === "bev" ? "Camera vs Fused BEV IoU" : "Surface Voxel Sparsity",
       undefined,
       PALETTE.purple
     );
 
+    const track = getV3TrackBounds(left);
+    const isCompact = left.w < 260 || left.h < 185;
+    const isRightCompact = right.w < 260 || right.h < 130;
+
+    // Left panel content clipped strictly inside left inner rect
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(left.x, left.y, left.w, left.h);
+    ctx.clip();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
     if (sim.view === "bev") {
       const bevSize = 12;
-      const cell = Math.max(5, Math.min((left.w - 32) / bevSize, (left.h - 76) / bevSize));
+      const gridAreaW = track.isSideTrack ? Math.max(40, track.sideX - left.x - 8) : Math.max(40, left.w - 12);
+      const gridAreaH = track.isSideTrack ? Math.max(40, left.h - 4) : Math.max(40, left.h - 84);
+      const cell = Math.max(4, Math.min(gridAreaW / bevSize, gridAreaH / bevSize));
       const gW = bevSize * cell;
-      const startX = left.x + (left.w - gW) * 0.5;
-      const startY = left.y + (isCompact ? 22 : 30);
+      const startX = left.x + (gridAreaW - gW) * 0.5;
+      const startY = track.isSideTrack
+        ? left.y + (left.h - gW) * 0.5
+        : left.y + Math.max(2, (gridAreaH - gW) * 0.5);
 
       for (let r = 0; r < bevSize; r++) {
         for (let c = 0; c < bevSize; c++) {
@@ -629,109 +725,160 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       const egoY = startY + 11.2 * cell;
       ctx.fillStyle = PALETTE.green;
       ctx.beginPath();
-      ctx.moveTo(egoX, egoY - 5);
-      ctx.lineTo(egoX - 4, egoY + 4);
-      ctx.lineTo(egoX + 4, egoY + 4);
+      ctx.moveTo(egoX, egoY - Math.min(5, cell * 0.55));
+      ctx.lineTo(egoX - Math.min(4, cell * 0.45), egoY + Math.min(4, cell * 0.4));
+      ctx.lineTo(egoX + Math.min(4, cell * 0.45), egoY + Math.min(4, cell * 0.4));
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = "9px sans-serif";
-      if (!isCompact) {
-        ctx.fillText("Blue=Fused | Red=GT | Tri=Ego", left.x + 14, left.y + left.h - 36);
-      }
-
-      // Right: IoU comparison bars
-      const rx = right.x + 16;
-      const rw = Math.max(80, right.w - 32);
-      let ry = right.y + (isCompact ? 26 : 36);
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`Camera-Only IoU: ${(res.camOnlyIou * 100).toFixed(1)}%`, rx, ry);
-      ry += 10;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx, ry, rw * clamp(res.camOnlyIou, 0, 1), 14);
-      ry += 28;
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Fused LSS + LiDAR: ${(res.fusedIou * 100).toFixed(1)}%`, rx, ry);
-      ry += 10;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 14);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rx, ry, rw * clamp(res.fusedIou, 0, 1), 14);
-      ry += 28;
-
-      if (ry + 28 < right.y + right.h - 6) {
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.fillText(`Cam Wt ${((1 - sim.lidarFusionWeight) * 100).toFixed(0)}% | LiDAR ${(sim.lidarFusionWeight * 100).toFixed(0)}%`, rx, ry);
-        ctx.fillText(`FOV ${sim.camFovDeg} deg | sigma=${sim.depthSigma.toFixed(1)}`, rx, ry + 14);
-      } else if (isCompact && ry + 4 < right.y + right.h - 4) {
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9px sans-serif";
-        ctx.fillText("Blue=Fused | Red=GT | Tri=Ego", rx, ry + 4);
+      if (track.isSideTrack) {
+        const sx = track.sideX + 6;
+        if (left.h >= 76) ctx.fillText("Blue: Fused", sx, left.y + 11);
+        if (left.h >= 90) ctx.fillText("Red: GT Box", sx, left.y + 23);
+        if (left.h >= 106) ctx.fillText("Tri: Ego", sx, left.y + 35);
+      } else {
+        ctx.fillText("Blue=Fused | Red=GT | Tri=Ego", left.x + 6, left.y + left.h - 68);
       }
     } else {
-      const lx = left.x + 16;
-      const lw = Math.max(80, left.w - 32);
-      let ly = left.y + (isCompact ? 24 : 34);
+      const lx = left.x + 6;
+      const lw = track.isSideTrack ? Math.max(60, track.sideX - left.x - 14) : Math.max(80, left.w - 12);
+      const barH = isCompact ? 11 : 16;
+      let ly = left.y + (isCompact ? 12 : 18);
       const maxMacs = Math.max(res.denseMacsM, 1);
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillText(`Dense ${sim.gridSizeN}^3: ${res.denseMacsM.toFixed(1)}M MACs`, lx, ly);
-      ly += 10;
+      ly += 4;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(lx, ly, lw, 16);
+      ctx.fillRect(lx, ly, lw, barH);
       ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(lx, ly, lw * clamp(res.denseMacsM / maxMacs, 0.02, 1), 16);
-      ly += 30;
+      ctx.fillRect(lx, ly, lw * clamp(res.denseMacsM / maxMacs, 0.02, 1), barH);
+      ly += isCompact ? 26 : 36;
 
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`Sparse: ${res.sparseMacsM.toFixed(1)}M MACs`, lx, ly);
-      ly += 10;
+      ly += 4;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(lx, ly, lw, 16);
+      ctx.fillRect(lx, ly, lw, barH);
       ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(lx, ly, lw * clamp(res.sparseMacsM / maxMacs, 0.02, 1), 16);
+      ctx.fillRect(lx, ly, lw * clamp(res.sparseMacsM / maxMacs, 0.02, 1), barH);
 
+      const speedY = track.isSideTrack
+        ? Math.min(left.y + left.h - 4, ly + barH + 16)
+        : Math.min(left.y + left.h - 68, ly + barH + 22);
       ctx.fillStyle = PALETTE.green;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText(`Speedup: ${res.speedupRatio.toFixed(1)}x Faster`, lx, left.y + left.h - 36);
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
+      ctx.fillText(`Speedup: ${res.speedupRatio.toFixed(1)}x Faster`, lx, speedY);
 
-      const rx = right.x + 16;
-      const rw = Math.max(80, right.w - 32);
-      let ry = right.y + (isCompact ? 26 : 36);
-      const savings = 100 * (1 - res.sparseMacsM / maxMacs);
-
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "9.5px sans-serif" : "10.5px sans-serif";
-      ctx.fillText(`Total Voxels: ${res.totalVoxels.toLocaleString()}`, rx, ry);
-      ry += 20;
-      ctx.fillText(`Active Sites: ${res.activeVoxels.toLocaleString()} (${sim.surfaceOccupancyPct.toFixed(1)}%)`, rx, ry);
-      ry += 20;
-      ctx.fillStyle = PALETTE.purple;
-      ctx.font = isCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
-      ctx.fillText(`MAC Savings: ${savings.toFixed(1)}%`, rx, ry);
-      ry += 16;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, 12);
-      ctx.fillStyle = PALETTE.purple;
-      ctx.fillRect(rx, ry, rw * clamp(savings / 100, 0, 1), 12);
+      if (track.isSideTrack && left.h >= 76) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9px sans-serif";
+        ctx.fillText(`Occ: ${sim.surfaceOccupancyPct.toFixed(1)}%`, track.sideX + 6, left.y + 11);
+      }
     }
 
+    // Slider track inside left panel
     const handles = labV3LidarSparseConvBevOccupancy.getHandles
       ? labV3LidarSparseConvBevOccupancy.getHandles(safe, state)
       : [];
-    for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
-    }
+    const activeHandleX = handles[0]?.x ?? track.trackX + track.trackW * 0.5;
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(track.trackX, track.handleY);
+    ctx.lineTo(track.trackX + track.trackW, track.handleY);
+    ctx.stroke();
 
+    ctx.strokeStyle = PALETTE.blue;
+    ctx.beginPath();
+    ctx.moveTo(track.trackX, track.handleY);
+    ctx.lineTo(clamp(activeHandleX, track.trackX, track.trackX + track.trackW), track.handleY);
+    ctx.stroke();
     ctx.restore();
+
+    // Right panel content clipped strictly inside right inner rect
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(right.x, right.y, right.w, right.h);
+    ctx.clip();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    const rx = right.x + 6;
+    const rw = Math.max(60, right.w - 12);
+
+    if (sim.view === "bev") {
+      const barH = isRightCompact ? 10 : 14;
+      let ry = right.y + (isRightCompact ? 11 : 18);
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillText(`Camera-Only IoU: ${(res.camOnlyIou * 100).toFixed(1)}%`, rx, ry);
+      ry += 4;
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(rx, ry, rw, barH);
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillRect(rx, ry, rw * clamp(res.camOnlyIou, 0, 1), barH);
+      ry += isRightCompact ? 26 : 36;
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(`Fused LSS + LiDAR: ${(res.fusedIou * 100).toFixed(1)}%`, rx, ry);
+      ry += 4;
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(rx, ry, rw, barH);
+      ctx.fillStyle = PALETTE.green;
+      ctx.fillRect(rx, ry, rw * clamp(res.fusedIou, 0, 1), barH);
+      ry += isRightCompact ? 24 : 32;
+
+      if (ry + 10 <= right.y + right.h) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9px sans-serif";
+        ctx.fillText(
+          `Cam ${((1 - sim.lidarFusionWeight) * 100).toFixed(0)}% | LiDAR ${(sim.lidarFusionWeight * 100).toFixed(0)}%`,
+          rx,
+          ry
+        );
+        if (ry + 23 <= right.y + right.h) {
+          ctx.fillText(`FOV ${sim.camFovDeg} deg | sigma=${sim.depthSigma.toFixed(1)}`, rx, ry + 13);
+        }
+      }
+    } else {
+      let ry = right.y + (isRightCompact ? 12 : 18);
+      const stepY = isRightCompact ? 17 : 22;
+      const maxMacs = Math.max(res.denseMacsM, 1);
+      const savings = 100 * (1 - res.sparseMacsM / maxMacs);
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isRightCompact ? "9.5px sans-serif" : "10.5px sans-serif";
+      ctx.fillText(`Total Voxels: ${res.totalVoxels.toLocaleString()}`, rx, ry);
+      ry += stepY;
+      ctx.fillText(`Active Sites: ${res.activeVoxels.toLocaleString()} (${sim.surfaceOccupancyPct.toFixed(1)}%)`, rx, ry);
+      ry += stepY;
+      ctx.fillStyle = PALETTE.purple;
+      ctx.font = isRightCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
+      ctx.fillText(`MAC Savings: ${savings.toFixed(1)}%`, rx, ry);
+      ry += 6;
+      const barH = isRightCompact ? 10 : 12;
+      if (ry + barH <= right.y + right.h) {
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rx, ry, rw, barH);
+        ctx.fillStyle = PALETTE.purple;
+        ctx.fillRect(rx, ry, rw * clamp(savings / 100, 0, 1), barH);
+      }
+    }
+    ctx.restore();
+
+    for (const h of handles) {
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        bounds: track.bounds
+      });
+    }
   },
 
   Inspector: LabV3Inspector

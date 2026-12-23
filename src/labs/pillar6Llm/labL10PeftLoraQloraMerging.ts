@@ -944,7 +944,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
         x: cx + Math.cos(rad) * radius,
         y: cy + Math.sin(rad) * radius,
         radius: 10,
-        label: `${sim.mergeConflictDeg} deg`
+        label: panels.left.h < 120 ? undefined : `${sim.mergeConflictDeg} deg`
       }
     ];
   },
@@ -1532,7 +1532,10 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
 
     const handles = labL10PeftLoraQloraMerging.getHandles?.(safe, state) ?? [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        bounds: panels.left
+      });
     }
   },
 

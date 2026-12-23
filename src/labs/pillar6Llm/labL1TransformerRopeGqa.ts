@@ -123,7 +123,7 @@ function getTrackBounds(
   handleY: number;
   sideMounted: boolean;
 } {
-  if (view === "attention" && panel.w >= 220 && panel.h < 175) {
+  if ((view === "attention" || view === "rope_gqa") && panel.w >= 220 && panel.h < 175) {
     const trackW = clamp(Math.floor(panel.w * 0.25), 54, 88);
     const trackX = panel.x + panel.w - trackW - 20;
     const handleY = panel.y + panel.h - 16;
@@ -1591,12 +1591,14 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
+      const { trackX, trackW, handleY, sideMounted } = getTrackBounds(panels.left, "rope_gqa");
       const legendW = isLeftCompact ? 64 : 74;
-      const circleAvailW = Math.max(60, left.w - legendW - 14);
-      const circleAvailH = Math.max(60, left.h - 32);
+      const rightLimit = sideMounted ? trackX - 18 : left.x + left.w - 6;
+      const circleAvailW = Math.max(52, rightLimit - (left.x + legendW) - 8);
+      const circleAvailH = Math.max(48, left.h - (sideMounted ? 12 : 32));
       const unitR = Math.min(circleAvailW * 0.42, circleAvailH * 0.42);
       const cx = left.x + legendW + circleAvailW * 0.5;
-      const cy = left.y + Math.max(unitR + 6, (left.h - 22) * 0.5);
+      const cy = left.y + Math.max(unitR + 6, (left.h - (sideMounted ? 4 : 22)) * 0.5);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1.5;
@@ -1644,9 +1646,10 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.font = isLeftCompact ? "9px sans-serif" : "10px sans-serif";
-      const legendStepY = isLeftCompact ? 13 : 16;
+      const legendStartY = left.y + (left.h < 82 ? 12 : 16);
+      const legendStepY = left.h < 82 ? 11 : isLeftCompact ? 13 : 16;
       legendItems.forEach((it, idx) => {
-        const ly = left.y + 16 + idx * legendStepY;
+        const ly = legendStartY + idx * legendStepY;
         ctx.fillStyle = it.color;
         ctx.fillRect(left.x + 8, ly - 6, 10, 3);
         ctx.fillStyle = PALETTE.ink;
@@ -1660,10 +1663,9 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
           res.ropeInvarianceError < 1e-12 ? "<1e-12" : res.ropeInvarianceError.toExponential(1)
         }`,
         left.x + 8,
-        left.y + 16 + legendItems.length * legendStepY + 4
+        legendStartY + legendItems.length * legendStepY + (left.h < 82 ? 1 : 4)
       );
 
-      const { trackX, trackW, handleY } = getTrackBounds(panels.left);
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 2;
       ctx.beginPath();

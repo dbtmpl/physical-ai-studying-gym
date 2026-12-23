@@ -301,6 +301,23 @@ const LabL11Inspector: React.FC<LabInspectorProps<LabL11Sim>> = ({ params, setPa
   );
 };
 
+function getPanelInnerRect(panel: { x: number; y: number; w: number; h: number }): SafeRect {
+  const isCompactH = panel.h < 148;
+  const isUltraCompact = panel.h < 120;
+  const pad = isCompactH ? (isUltraCompact ? 6 : 8) : panel.w < 460 ? 10 : 12;
+  const headerH = isCompactH ? (isUltraCompact ? 19 : 22) : 34;
+  return {
+    x: panel.x + pad,
+    y: panel.y + headerH,
+    w: Math.max(20, panel.w - pad * 2),
+    h: Math.max(20, panel.h - headerH - pad),
+    cx: panel.x + panel.w * 0.5,
+    cy: panel.y + panel.h * 0.5,
+    fullW: panel.w,
+    fullH: panel.h
+  };
+}
+
 function getSaePlotRect(right: SafeRect): { gx: number; gy: number; gw: number; gh: number } {
   const compact = right.w < 260 || right.h < 180;
   const gx = right.x + (compact ? 28 : 36);
@@ -313,6 +330,12 @@ function getSaePlotRect(right: SafeRect): { gx: number; gy: number; gw: number; 
 function getCircleGeometry(left: SafeRect): { cx: number; cy: number; radius: number } {
   const compact = left.w < 260 || left.h < 180;
   const cx = left.x + left.w * 0.5;
+  if (left.h < 90) {
+    const availH = Math.max(24, left.h - 18);
+    const cy = left.y + 2 + availH * 0.5;
+    const radius = Math.max(11, Math.min(left.w * 0.28, (availH - 22) * 0.5));
+    return { cx, cy, radius };
+  }
   const usableH = Math.max(32, left.h - (compact ? 30 : 38));
   const cy = left.y + usableH * 0.5;
   const radius = Math.max(14, Math.min(left.w * 0.28, usableH * 0.34));
@@ -691,16 +714,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
     const panels = computeResponsiveTwoPanels(safe, true, true);
 
     if (sim.view === "superposition") {
-      const innerLeft: SafeRect = {
-        x: panels.left.x + 10,
-        y: panels.left.y + (panels.left.h < 148 ? 22 : 34),
-        w: Math.max(40, panels.left.w - 20),
-        h: Math.max(40, panels.left.h - 44),
-        cx: panels.left.x + panels.left.w * 0.5,
-        cy: panels.left.y + panels.left.h * 0.5,
-        fullW: panels.left.w,
-        fullH: panels.left.h
-      };
+      const innerLeft = getPanelInnerRect(panels.left);
       const { cx, cy, radius } = getCircleGeometry(innerLeft);
       const angle = (2 * Math.PI) / sim.featureCountM;
       return [
@@ -709,21 +723,12 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
           x: cx + Math.cos(angle) * radius,
           y: cy + Math.sin(angle) * radius,
           radius: 10,
-          label: `M=${sim.featureCountM}`
+          label: panels.left.h < 120 ? undefined : `M=${sim.featureCountM}`
         }
       ];
     }
 
-    const innerRight: SafeRect = {
-      x: panels.right.x + 10,
-      y: panels.right.y + (panels.right.h < 148 ? 22 : 34),
-      w: Math.max(40, panels.right.w - 20),
-      h: Math.max(40, panels.right.h - 44),
-      cx: panels.right.x + panels.right.w * 0.5,
-      cy: panels.right.y + panels.right.h * 0.5,
-      fullW: panels.right.w,
-      fullH: panels.right.h
-    };
+    const innerRight = getPanelInnerRect(panels.right);
     const { gx, gy, gw, gh } = getSaePlotRect(innerRight);
 
     if (sim.view === "sae_tune") {
@@ -755,16 +760,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabL11Sim) => {
     const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
     if (handleId === "pack-handle") {
-      const innerLeft: SafeRect = {
-        x: panels.left.x + 10,
-        y: panels.left.y + (panels.left.h < 148 ? 22 : 34),
-        w: Math.max(40, panels.left.w - 20),
-        h: Math.max(40, panels.left.h - 44),
-        cx: panels.left.x + panels.left.w * 0.5,
-        cy: panels.left.y + panels.left.h * 0.5,
-        fullW: panels.left.w,
-        fullH: panels.left.h
-      };
+      const innerLeft = getPanelInnerRect(panels.left);
       const { cx, cy } = getCircleGeometry(innerLeft);
       let angle = Math.atan2(pointer.y - cy, pointer.x - cx);
       if (angle <= 0) angle += 2 * Math.PI;
@@ -776,16 +772,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
       return;
     }
 
-    const innerRight: SafeRect = {
-      x: panels.right.x + 10,
-      y: panels.right.y + (panels.right.h < 148 ? 22 : 34),
-      w: Math.max(40, panels.right.w - 20),
-      h: Math.max(40, panels.right.h - 44),
-      cx: panels.right.x + panels.right.w * 0.5,
-      cy: panels.right.y + panels.right.h * 0.5,
-      fullW: panels.right.w,
-      fullH: panels.right.h
-    };
+    const innerRight = getPanelInnerRect(panels.right);
     const { gx, gw } = getSaePlotRect(innerRight);
 
     if (handleId === "lambda-handle") {
@@ -862,8 +849,9 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         ctx.arc(vx, vy, 4.2, 0, Math.PI * 2);
         ctx.fill();
 
-        const lx = cx + v.x * (radius + (compactL ? 10 : 14));
-        const ly = cy + v.y * (radius + (compactL ? 10 : 14));
+        const lblPad = left.h < 90 ? 8 : compactL ? 10 : 14;
+        const lx = cx + v.x * (radius + lblPad);
+        const ly = cy + v.y * (radius + lblPad);
         ctx.fillStyle = PALETTE.ink;
         ctx.font = compactL ? "8.5px sans-serif" : "10px sans-serif";
         ctx.textAlign = "center";
@@ -904,30 +892,40 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
       const bx = right.x + 8;
       const bw = Math.max(60, right.w - 16);
       const count = poly.vectors.length;
-      const rowStep = Math.max(12, Math.min(24, (right.h - 28) / count));
-      const labelW = 28;
-      const valW = 42;
-      const trackW = Math.max(24, bw - labelW - valW - 10);
+      const twoCol = right.h < 85 && count > 3;
+      const cols = twoCol ? 2 : 1;
+      const colGap = 12;
+      const colW = twoCol ? Math.max(40, (bw - colGap) / 2) : bw;
+      const rowsPerCol = Math.ceil(count / cols);
+      const rowStep = twoCol
+        ? Math.max(9.5, (right.h - 20) / rowsPerCol)
+        : Math.max(12, Math.min(24, (right.h - 28) / count));
+      const labelW = twoCol ? 26 : 28;
+      const valW = twoCol ? 32 : 42;
+      const trackW = Math.max(18, colW - labelW - valW - 8);
 
       poly.vectors.forEach((v, i) => {
-        const ry = right.y + 6 + i * rowStep;
-        const barH = Math.max(6, rowStep - 5);
+        const colIdx = twoCol ? Math.floor(i / rowsPerCol) : 0;
+        const rowIdx = twoCol ? i % rowsPerCol : i;
+        const cx0 = bx + colIdx * (colW + colGap);
+        const ry = right.y + (twoCol ? 4 : 6) + rowIdx * rowStep;
+        const barH = Math.max(5, rowStep - (twoCol ? 4 : 5));
         const dot = Math.max(0, poly.vectors[0].x * v.x + poly.vectors[0].y * v.y);
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = "9px monospace";
+        ctx.font = twoCol ? "8px monospace" : "9px monospace";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(`F0.${v.label}`, bx, ry + barH * 0.5);
+        ctx.fillText(`F0.${v.label}`, cx0, ry + barH * 0.5);
 
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(bx + labelW, ry, trackW, barH);
+        ctx.fillRect(cx0 + labelW, ry, trackW, barH);
         ctx.fillStyle = i === 0 ? PALETTE.blue : dot > 0.01 ? PALETTE.orange : PALETTE.green;
-        ctx.fillRect(bx + labelW, ry, clamp(dot, 0, 1) * trackW, barH);
+        ctx.fillRect(cx0 + labelW, ry, clamp(dot, 0, 1) * trackW, barH);
 
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "right";
-        ctx.fillText(dot.toFixed(3), bx + bw, ry + barH * 0.5);
+        ctx.fillText(dot.toFixed(3), cx0 + colW, ry + barH * 0.5);
       });
 
       ctx.fillStyle = PALETTE.sub;
@@ -953,33 +951,42 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
       const bx = left.x + 8;
       const bw = Math.max(60, left.w - 16);
       const numRows = 5;
-      const rowStep = Math.max(14, Math.min(24, (left.h - 38) / numRows));
-      const labelW = 32;
-      const valW = 42;
-      const trackW = Math.max(24, bw - labelW - valW - 10);
+      const twoCol = left.h < 95;
+      const colGap = 12;
+      const colW = twoCol ? Math.max(40, (bw - colGap) / 2) : bw;
+      const rowsPerCol = twoCol ? 3 : numRows;
+      const rowStep = twoCol
+        ? Math.max(11, (left.h - 22) / rowsPerCol)
+        : Math.max(14, Math.min(24, (left.h - 38) / numRows));
+      const labelW = twoCol ? 22 : 32;
+      const valW = twoCol ? 32 : 42;
+      const trackW = Math.max(20, colW - labelW - valW - 8);
 
       for (let i = 0; i < numRows; i++) {
-        const ry = left.y + 6 + i * rowStep;
-        const barH = Math.max(7, rowStep - 5);
+        const colIdx = twoCol ? Math.floor(i / rowsPerCol) : 0;
+        const rowIdx = twoCol ? i % rowsPerCol : i;
+        const cx0 = bx + colIdx * (colW + colGap);
+        const ry = left.y + (twoCol ? 4 : 6) + rowIdx * rowStep;
+        const barH = Math.max(6, rowStep - (twoCol ? 4 : 5));
         const recVec = res.recoveredVectors[i];
         const rawRecall = Math.hypot(recVec.x, recVec.y);
         const effectiveRecall = slotCount === 2 ? rawRecall * 0.42 : rawRecall;
         const dead = effectiveRecall < 0.35;
 
         ctx.fillStyle = PALETTE.ink;
-        ctx.font = "9.5px monospace";
+        ctx.font = twoCol ? "8.5px monospace" : "9.5px monospace";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(`F${i}`, bx, ry + barH * 0.5);
+        ctx.fillText(`F${i}`, cx0, ry + barH * 0.5);
 
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(bx + labelW, ry, trackW, barH);
+        ctx.fillRect(cx0 + labelW, ry, trackW, barH);
         ctx.fillStyle = slotCount === 2 ? PALETTE.orange : dead ? PALETTE.red : PALETTE.green;
-        ctx.fillRect(bx + labelW, ry, clamp(effectiveRecall, 0, 1) * trackW, barH);
+        ctx.fillRect(cx0 + labelW, ry, clamp(effectiveRecall, 0, 1) * trackW, barH);
 
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "right";
-        ctx.fillText(`${(effectiveRecall * 100).toFixed(0)}%`, bx + bw, ry + barH * 0.5);
+        ctx.fillText(`${(effectiveRecall * 100).toFixed(0)}%`, cx0 + colW, ry + barH * 0.5);
       }
 
       ctx.fillStyle = slotCount === 2 ? PALETTE.orange : PALETTE.ink;
@@ -1087,10 +1094,11 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         ctx.arc(vx, vy, isTarget ? 5 : 3.2, 0, Math.PI * 2);
         ctx.fill();
 
-        const lx = cx + v.x * (radius + (compactL ? 10 : 14));
-        const ly = cy + v.y * (radius + (compactL ? 10 : 14));
+        const lblPad = left.h < 90 ? 8 : compactL ? 10 : 14;
+        const lx = cx + v.x * (radius + lblPad);
+        const ly = cy + v.y * (radius + lblPad);
         ctx.fillStyle = isTarget ? PALETTE.green : PALETTE.sub;
-        ctx.font = isTarget ? "bold 10px sans-serif" : "9px sans-serif";
+        ctx.font = isTarget ? "bold 10px sans-serif" : left.h < 90 ? "8.5px sans-serif" : "9px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(v.label, lx, ly);
@@ -1163,9 +1171,9 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
       ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
       ctx.fillStyle = PALETTE.green;
-      ctx.fillText("Knee", gx + Math.max(40, gw - 74), gy + 11);
+      ctx.fillText("Knee", gx + 2, right.y + 10);
       ctx.fillStyle = PALETTE.orange;
-      ctx.fillText("Active", gx + Math.max(75, gw - 38), gy + 11);
+      ctx.fillText("Active", gx + 34, right.y + 10);
 
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText("L0=0", gx, gy + gh + 12);
@@ -1181,7 +1189,16 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
 
     const handles = labL11SuperpositionSaeInterp.getHandles?.(safe, state) ?? [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      let labelOffsetY: number | undefined;
+      if (h.id === "pareto-lambda-handle") {
+        const plot = getSaePlotRect(right);
+        labelOffsetY = h.y < plot.gy + plot.gh * 0.55 ? 22 : -24;
+      }
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        labelOffsetY,
+        bounds: h.id === "pack-handle" ? panels.left : panels.right
+      });
     }
   },
 

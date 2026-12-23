@@ -38,6 +38,15 @@ const DEFAULT_PARAMS: LabParams = {
   occlusionFrames: 3
 };
 
+function buildParamsKey(
+  s: Pick<
+    LabV2Sim,
+    "view" | "pottsLambda" | "bilateralSigma" | "samHasNegClick" | "memoryBankEnabled" | "occlusionFrames"
+  >
+): string {
+  return `${s.view}|${s.pottsLambda.toFixed(2)}|${s.bilateralSigma.toFixed(2)}|${s.samHasNegClick ? 1 : 0}|${s.memoryBankEnabled ? 1 : 0}|${s.occlusionFrames}`;
+}
+
 function toSimParams(params: LabParams): LabV2Sim {
   const viewRaw = String(params.view ?? "potts");
   const view: "potts" | "sam_mem" = viewRaw === "sam_mem" ? "sam_mem" : "potts";
@@ -46,7 +55,14 @@ function toSimParams(params: LabParams): LabV2Sim {
   const samHasNegClick = Boolean(params.samHasNegClick ?? false);
   const memoryBankEnabled = Boolean(params.memoryBankEnabled ?? true);
   const occlusionFrames = clamp(Math.round(Number(params.occlusionFrames ?? 3)), 0, 6);
-  const lastParamsKey = `${view}|${pottsLambda.toFixed(2)}|${bilateralSigma.toFixed(2)}|${samHasNegClick ? 1 : 0}|${memoryBankEnabled ? 1 : 0}|${occlusionFrames}`;
+  const lastParamsKey = buildParamsKey({
+    view,
+    pottsLambda,
+    bilateralSigma,
+    samHasNegClick,
+    memoryBankEnabled,
+    occlusionFrames
+  });
   return { view, pottsLambda, bilateralSigma, samHasNegClick, memoryBankEnabled, occlusionFrames, lastParamsKey };
 }
 
@@ -266,7 +282,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
       id: "intro-1",
       kicker: "Graphical Models",
       title: "Why Pixelwise Masks Need Spatial Coherence",
-      body: "Per-pixel classifiers decide every pixel independently and leave salt-and-pepper errors inside smooth surfaces. Adding pairwise Potts penalties from Markov Random Fields, building directly on [Lab M.5](#lab=graphical-models-dsep-belief-prop), penalizes neighboring pixels that disagree.",
+      body: "An autonomous warehouse picker classifies camera pixels independently, leaving salt-and-pepper noise speckles across smooth pallets whenever sensor noise spikes. Pairwise Potts penalties from Markov Random Fields ([Lab M.5](#lab=graphical-models-dsep-belief-prop)) penalize neighboring pixels that disagree on label. On screen right now, the left (or top) panel compares the noisy $10 \\times 10$ unary grid beside the ICM output above a $\\lambda$ drag handle, while the right (or bottom) panel plots the flat $\\lambda = 0$ energy baseline across five sweeps.",
       callout: "Unary evidence tells each pixel what it looks like; pairwise Potts terms tell neighbors to agree.",
       presetPatch: { view: "potts", pottsLambda: 0.0, bilateralSigma: 0.25 }
     },
@@ -308,7 +324,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
     {
       id: "step-1",
       title: "Denoise Unary Speckles with Potts ICM",
-      body: "The left panel compares a noisy 10x10 unary mask beside the output of five Iterated Conditional Modes (ICM) coordinate-descent sweeps. With Potts Lambda at zero, pairwise smoothness vanishes and speckles remain. Raise Potts Lambda to 1.2 or higher and watch energy descend on the right while mask IoU climbs.",
+      body: "The left panel compares a noisy $10 \\times 10$ unary mask beside the output of five Iterated Conditional Modes (ICM) coordinate-descent sweeps. With Potts Lambda at zero, pairwise smoothness vanishes and speckles remain. Raise Potts Lambda to 1.2 or higher and watch energy descend on the right while mask IoU climbs.",
       tryPrompt: "Raise Potts Lambda to 1.2 or higher in Potts ICM view.",
       presetPatch: { view: "potts", pottsLambda: 0.0, bilateralSigma: 0.25 },
       visibleControls: ["view", "pottsLambda", "bilateralSigma"],
@@ -340,7 +356,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
     {
       id: "step-2",
       title: "Resolve SAM Hierarchy with a Negative Click",
-      body: "Switch to the SAM & Memory view. On the left, posterior probabilities span three nested masks matching a positive click at (0.48, 0.48): Sub-part, Whole Object, and Full Background. Toggle SAM Neg Click ON to place a negative click inside Whole Object at (0.62, 0.48) and watch posterior mass lock onto Sub-part while entropy drops.",
+      body: "Switch to the SAM & Memory view. On the left, posterior probabilities span three nested masks matching a positive click at $(0.48, 0.48)$: Sub-part, Whole Object, and Full Background. Toggle SAM Neg Click ON to place a negative click inside Whole Object at $(0.62, 0.48)$ and watch posterior mass lock onto Sub-part while entropy drops.",
       tryPrompt: "Switch to SAM & Memory view and toggle SAM Neg Click ON.",
       presetPatch: { view: "sam_mem", samHasNegClick: false, memoryBankEnabled: false, occlusionFrames: 3 },
       bridgePages: [
@@ -365,6 +381,17 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         label: "Mask Posterior Under Prompts",
         formula: "P(m \\mid p^+, p^-) \\propto P(m) \\, \\ell(p^+ \\in m) \\, \\ell(p^- \\notin m)",
         citations: ["kirillov2023sam"]
+      },
+      microCheck: {
+        question: "Why does a single positive click inside an object leave high mask posterior entropy in SAM?",
+        options: [
+          "A single point falls inside multiple valid nested scales such as sub-part, whole object, and background",
+          "SAM cannot compute dot-product similarity on positive point prompts",
+          "Positive clicks force all pairwise Potts weights to become negative",
+          "The mask decoder deletes every candidate smaller than the full image"
+        ],
+        correctIndex: 0,
+        explanation: "Because one foreground point lies inside nested hierarchies simultaneously, SAM spreads probability mass across all matching scales until a negative click or box disambiguates them."
       }
     },
     {
@@ -395,6 +422,17 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         label: "Memory Attention Conditioning",
         formula: "f_t^{\\text{cond}} = \\text{CrossAttn}\\!\\left(Q = f_t, \\; K,V = \\mathcal{M}_{0:t-1}\\right)",
         citations: ["ravi2024sam2"]
+      },
+      microCheck: {
+        question: "What causes frame-to-frame mask propagation without a memory bank to fail across multi-frame occlusions?",
+        options: [
+          "It stores too many uncorrupted historical keyframes in cross-attention",
+          "It increases bilateral intensity sigma to infinity on occluded frames",
+          "It turns off all unary pixel probabilities before frame zero",
+          "Chaining from the immediately preceding noisy frame compounds template drift when the target disappears"
+        ],
+        correctIndex: 3,
+        explanation: "Without stored keyframes from before the occluder arrived, each occluded step corrupts the single-frame template further, leaving the tracker drifted when the object returns."
       }
     }
   ],
@@ -425,7 +463,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         "To remove all unary evidence terms from the objective"
       ],
       correctIndex: 2,
-      hint: "Check what happens to exp(-dI^2 / 2 sigma^2) when intensity jumps sharply at an edge.",
+      hint: "Check what happens to $\\exp(-\\Delta I^2 / 2\\sigma^2)$ when intensity jumps sharply at an edge.",
       explanation: "When adjacent pixels differ strongly in intensity across an object border, the bilateral weight shrinks near zero, allowing labels to change cleanly without blurring."
     },
     {
@@ -499,24 +537,52 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabV2Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
-    const { left } = computeResponsiveTwoPanels(safe, true, true);
+    const two = computeResponsiveTwoPanels(safe, true, true);
+    const isUltraCompact = two.left.h < 135;
+    const trackX0 = two.left.x + 28;
+    const trackX1 = Math.max(trackX0 + 24, two.left.x + two.left.w - 28);
+    const handleY = isUltraCompact ? two.left.y + two.left.h - 10 : two.left.y + two.left.h - 14;
+    const t =
+      state.sim.view === "potts"
+        ? clamp(state.sim.pottsLambda / 5.0, 0, 1)
+        : clamp(state.sim.occlusionFrames / 6.0, 0, 1);
     return [
       {
         id: "sim-handle",
-        x: left.x + left.w * 0.5,
-        y: left.y + left.h - 14,
-        radius: 9,
-        label: state.sim.view === "potts" ? "drag lambda" : "drag span"
+        x: trackX0 + t * (trackX1 - trackX0),
+        y: handleY,
+        radius: isUltraCompact ? 7 : 9,
+        label:
+          state.sim.view === "potts"
+            ? `lambda: ${state.sim.pottsLambda.toFixed(1)}`
+            : `span: ${state.sim.occlusionFrames}f`
       }
     ];
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabV2Sim) => {
     if (handleId === "sim-handle") {
+      const two = computeResponsiveTwoPanels(pointer.safe, true, true);
+      const trackX0 = two.left.x + 28;
+      const trackX1 = Math.max(trackX0 + 24, two.left.x + two.left.w - 28);
+      const inTrack = pointer.x >= trackX0 - 12 && pointer.x <= trackX1 + 12;
+
       if (sim.view === "potts") {
-        sim.pottsLambda = clamp(sim.pottsLambda + pointer.dx * 0.02, 0.0, 5.0);
+        const raw = inTrack
+          ? clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * 5.0
+          : sim.pottsLambda + pointer.dx * 0.02;
+        const nextLambda = Number(clamp(raw, 0.0, 5.0).toFixed(1));
+        sim.pottsLambda = nextLambda;
+        sim.lastParamsKey = buildParamsKey(sim);
+        pointer.setParam?.("pottsLambda", nextLambda);
       } else {
-        sim.occlusionFrames = clamp(Math.round(sim.occlusionFrames + pointer.dx * 0.04), 0, 6);
+        const raw = inTrack
+          ? clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * 6.0
+          : sim.occlusionFrames + pointer.dx * 0.04;
+        const nextSpan = clamp(Math.round(raw), 0, 6);
+        sim.occlusionFrames = nextSpan;
+        sim.lastParamsKey = buildParamsKey(sim);
+        pointer.setParam?.("occlusionFrames", nextSpan);
       }
     }
   },
@@ -560,112 +626,286 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
       occlusionFrames: sim.occlusionFrames
     });
 
-    const panels = computeResponsiveTwoPanels(safe, true, true);
-    const isCompact = panels.left.w < 260 || panels.left.h < 220;
+    const two = computeResponsiveTwoPanels(safe, true, true);
+    const left = drawPanelFrame(
+      ctx,
+      two.left.x,
+      two.left.y,
+      two.left.w,
+      two.left.h,
+      sim.view === "potts" ? "Noisy vs ICM Refined Grid" : "SAM Multimask Posteriors",
+      undefined,
+      PALETTE.blue
+    );
+    const right = drawPanelFrame(
+      ctx,
+      two.right.x,
+      two.right.y,
+      two.right.w,
+      two.right.h,
+      sim.view === "potts" ? "ICM Energy & IoU Lift" : "Video Tracking IoU Trace",
+      undefined,
+      PALETTE.purple
+    );
+
+    const isCompactL = left.w < 260 || left.h < 180;
+    const isUltraCompact = two.left.h < 135;
+    const trackY = isUltraCompact ? two.left.y + two.left.h - 10 : two.left.y + two.left.h - 14;
+    const trackX0 = two.left.x + 28;
+    const trackX1 = Math.max(trackX0 + 24, two.left.x + two.left.w - 28);
+    // Reserve dedicated botPad below grids/bars so handle & pill never overlap content
+    const botPad = isUltraCompact ? 45 : 52;
+    const contentBottom = Math.min(left.y + left.h - 2, two.left.y + two.left.h - botPad);
 
     ctx.save();
+
+    // Left panel (strictly clipped inside left inner SafeRect)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left.x, left.y, left.w, left.h);
+    ctx.clip();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
     if (sim.view === "potts") {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Noisy vs ICM Refined Grid", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "ICM Energy & IoU Lift", undefined, PALETTE.purple);
-
       const H = 10;
       const W = 10;
-      const gap = 14;
-      const maxCellW = (left.w - 28 - gap) / (W * 2);
-      const maxCellH = (left.h - 78) / H;
-      const cell = Math.max(5, Math.min(maxCellW, maxCellH));
+      const gap = isCompactL ? 12 : 16;
+      const startY = left.y + (isUltraCompact ? 13 : 16);
+      const maxCellW = (left.w - 20 - gap) / (W * 2);
+      const maxCellH = Math.max(4, (contentBottom - startY) / H);
+      const cell = Math.max(4, Math.min(maxCellW, maxCellH));
       const startX = left.x + (left.w - (cell * W * 2 + gap)) * 0.5;
-      const startY = left.y + (isCompact ? 28 : 36);
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = "9px sans-serif";
-      ctx.fillText("Unary", startX, startY - 5);
-      ctx.fillText("ICM", startX + W * cell + gap, startY - 5);
+      ctx.fillText(`Unary (${(res.initialIou * 100).toFixed(0)}%)`, startX, startY - 3);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(`ICM (${(res.refinedIou * 100).toFixed(0)}%)`, startX + W * cell + gap, startY - 3);
 
       for (let r = 0; r < H; r++) {
         for (let c = 0; c < W; c++) {
           ctx.fillStyle = res.noisyLabels[r][c] === 1 ? PALETTE.blue : PALETTE.soft;
-          ctx.fillRect(startX + c * cell, startY + r * cell, cell - 1, cell - 1);
+          ctx.fillRect(startX + c * cell, startY + r * cell, Math.max(1, cell - 1), Math.max(1, cell - 1));
           ctx.fillStyle = res.refinedLabels[r][c] === 1 ? PALETTE.purple : PALETTE.soft;
-          ctx.fillRect(startX + W * cell + gap + c * cell, startY + r * cell, cell - 1, cell - 1);
+          ctx.fillRect(startX + W * cell + gap + c * cell, startY + r * cell, Math.max(1, cell - 1), Math.max(1, cell - 1));
         }
       }
+    } else {
+      const lx = left.x + 8;
+      const lw = Math.max(80, left.w - 16);
+      const topY = left.y + (isUltraCompact ? 9 : 11);
 
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompactL ? "9px sans-serif" : "9.5px sans-serif";
+      ctx.fillText(`Entropy: ${res.samMasks[0].entropy.toFixed(2)} bits`, lx, topY);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = sim.samHasNegClick ? PALETTE.green : PALETTE.orange;
+      ctx.font = isCompactL ? "bold 8.5px sans-serif" : "bold 9.5px sans-serif";
+      ctx.fillText(sim.samHasNegClick ? "Neg Click ON" : "1-Click Ambiguous", lx + lw, topY);
+      ctx.textAlign = "left";
+
+      const barsTop = left.y + (isUltraCompact ? 15 : 22);
+      const availBarsH = Math.max(36, contentBottom - barsTop);
+
+      if (availBarsH < 68) {
+        // Compact single-line horizontal bar rows for 375x667 and 844x390
+        const rowH = availBarsH / res.samMasks.length;
+        const labelW = Math.min(82, lw * 0.34);
+        const pctW = 36;
+        const barW = Math.max(30, lw - labelW - pctW - 8);
+        res.samMasks.forEach((m, idx) => {
+          const cy = barsTop + idx * rowH + rowH * 0.5;
+          const shortName = m.name === "Full Background" ? "Full Bg" : m.name === "Whole Object" ? "Whole Obj" : m.name;
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = "8.5px sans-serif";
+          ctx.textBaseline = "middle";
+          ctx.fillText(shortName, lx, cy);
+          const bx = lx + labelW + 4;
+          const barH = Math.min(9, Math.max(6, rowH - 4));
+          ctx.fillStyle = PALETTE.soft;
+          ctx.fillRect(bx, cy - barH * 0.5, barW, barH);
+          ctx.fillStyle = m.name === "Sub-part" ? PALETTE.green : m.name === "Whole Object" ? PALETTE.blue : PALETTE.orange;
+          ctx.fillRect(bx, cy - barH * 0.5, barW * clamp(m.score, 0, 1), barH);
+          ctx.fillStyle = PALETTE.ink;
+          ctx.textAlign = "right";
+          ctx.fillText(`${(m.score * 100).toFixed(0)}%`, lx + lw, cy);
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+        });
+      } else {
+        const rowStep = Math.min(34, availBarsH / res.samMasks.length);
+        let ly = barsTop + 8;
+        for (const m of res.samMasks) {
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = isCompactL ? "9px sans-serif" : "10px sans-serif";
+          ctx.fillText(`${m.name}: ${(m.score * 100).toFixed(1)}%`, lx, ly);
+          ctx.fillStyle = PALETTE.soft;
+          ctx.fillRect(lx, ly + 4, lw, 10);
+          ctx.fillStyle = m.name === "Sub-part" ? PALETTE.green : m.name === "Whole Object" ? PALETTE.blue : PALETTE.orange;
+          ctx.fillRect(lx, ly + 4, lw * clamp(m.score, 0, 1), 10);
+          ly += rowStep;
+        }
+      }
+    }
+
+    // Subtle track line for bottom drag handle
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(trackX0, trackY);
+    ctx.lineTo(trackX1, trackY);
+    ctx.stroke();
+    ctx.restore();
+
+    // Right panel (strictly clipped inside right inner SafeRect)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(right.x, right.y, right.w, right.h);
+    ctx.clip();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    const isCompactR = right.w < 260 || right.h < 180;
+    const isShortR = right.h < 145;
+
+    if (sim.view === "potts") {
+      const topY = right.y + (isShortR ? 9 : 11);
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = "9px sans-serif";
-      ctx.fillText(`IoU: ${(res.initialIou * 100).toFixed(0)}% -> ${(res.refinedIou * 100).toFixed(0)}%`, left.x + 14, left.y + left.h - 36);
+      ctx.font = isCompactR ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillText(`E: ${res.initialEnergy.toFixed(1)} -> ${res.finalEnergy.toFixed(1)}`, right.x + 8, topY);
 
-      const rx = right.x + 16;
-      const rw = Math.max(80, right.w - 32);
-      let ry = right.y + (isCompact ? 24 : 34);
-      const traceH = Math.max(36, Math.min(76, right.h - 92));
+      ctx.textAlign = "right";
+      ctx.fillStyle = PALETTE.green;
+      ctx.font = isCompactR ? "bold 9px sans-serif" : "bold 10px sans-serif";
+      ctx.fillText(`Refined IoU: ${(res.refinedIou * 100).toFixed(1)}%`, right.x + right.w - 8, topY);
+      ctx.textAlign = "left";
+
+      const axisPadL = 28;
+      const rx = right.x + axisPadL;
+      const rw = Math.max(60, right.w - axisPadL - 10);
+      const plotTop = right.y + (isShortR ? 15 : 20);
+      const plotBot = right.y + right.h - 14;
+      const traceH = Math.max(26, plotBot - plotTop);
       const maxE = Math.max(...res.energyTrace, 1);
 
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, traceH);
+      ctx.fillRect(rx, plotTop, rw, traceH);
+
+      // Crisp y-axis ticks (0 .. maxE)
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 0.8;
+      [0, 0.5, 1.0].forEach((frac) => {
+        const py = plotBot - frac * (traceH - 6) - 3;
+        ctx.beginPath();
+        ctx.moveTo(rx, py);
+        ctx.lineTo(rx + rw, py);
+        ctx.stroke();
+
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "8px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText((frac * maxE).toFixed(frac === 0 ? 0 : 1), rx - 4, py + 3);
+      });
+
+      // Iteration x-ticks (0 .. 5)
+      const nIters = Math.max(1, res.energyTrace.length - 1);
+      res.energyTrace.forEach((_, i) => {
+        const px = rx + (i / nIters) * rw;
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "8px sans-serif";
+        ctx.textAlign = i === 0 ? "left" : i === nIters ? "right" : "center";
+        ctx.fillText(`${i}`, px, plotBot + 10);
+      });
+      ctx.textAlign = "left";
+
+      // Energy descent polyline + vertex dots
       ctx.strokeStyle = PALETTE.purple;
       ctx.lineWidth = 2;
       ctx.beginPath();
+      const pts: { x: number; y: number }[] = [];
       res.energyTrace.forEach((e, i) => {
-        const px = rx + (i / Math.max(1, res.energyTrace.length - 1)) * rw;
-        const py = ry + traceH - (e / maxE) * (traceH - 8) - 4;
+        const px = rx + (i / nIters) * rw;
+        const py = plotBot - (e / maxE) * (traceH - 6) - 3;
+        pts.push({ x: px, y: py });
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
-      ry += traceH + 16;
 
-      ctx.fillStyle = PALETTE.ink;
-      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`E: ${res.initialEnergy.toFixed(1)} -> ${res.finalEnergy.toFixed(1)}`, rx, ry);
-      ry += 16;
-      if (ry + 12 < right.y + right.h - 6) {
-        ctx.fillStyle = PALETTE.green;
-        ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
-        ctx.fillText(`Refined IoU: ${(res.refinedIou * 100).toFixed(1)}%`, rx, ry);
+      ctx.fillStyle = PALETTE.purple;
+      for (const pt of pts) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (sim.pottsLambda <= 0.01 && pts.length > 0) {
+        const labelY = Math.max(plotTop + 10, pts[0].y - 6);
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "8.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Flat baseline (lambda = 0)", rx + rw * 0.5, labelY);
+        ctx.textAlign = "left";
       }
     } else {
-      const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "SAM Multimask Posteriors", undefined, PALETTE.blue);
-      const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Video Tracking IoU Trace", undefined, PALETTE.purple);
-
-      const lx = left.x + 14;
-      const lw = Math.max(80, left.w - 28);
-      let ly = left.y + (isCompact ? 24 : 32);
-
-      for (const m of res.samMasks) {
-        if (ly + 24 > left.y + left.h - 46) break;
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = "9px sans-serif";
-        ctx.fillText(`${m.name}: ${(m.score * 100).toFixed(1)}%`, lx, ly);
-        ly += 6;
-        ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(lx, ly, lw, 10);
-        ctx.fillStyle = m.name === "Sub-part" ? PALETTE.green : m.name === "Whole Object" ? PALETTE.blue : PALETTE.orange;
-        ctx.fillRect(lx, ly, lw * clamp(m.score, 0, 1), 10);
-        ly += 22;
+      const topY = right.y + (isShortR ? 9 : 11);
+      ctx.fillStyle = PALETTE.orange;
+      ctx.font = "9px sans-serif";
+      ctx.fillText("No Mem (Drift)", right.x + 8, topY);
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillText(`Mem (${sim.memoryBankEnabled ? "ON" : "OFF"})`, right.x + 92, topY);
+      if (right.w >= 260 && sim.occlusionFrames > 0) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = PALETTE.red;
+        ctx.fillText(`Occ: ${sim.occlusionFrames}f`, right.x + right.w - 8, topY);
+        ctx.textAlign = "left";
       }
 
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "9px sans-serif";
-      ctx.fillText(`Entropy: ${res.samMasks[0].entropy.toFixed(2)} bits`, lx, left.y + left.h - 36);
-
-      const rx = right.x + 14;
-      const rw = Math.max(80, right.w - 28);
-      let ry = right.y + (isCompact ? 24 : 32);
-      const tH = Math.max(38, Math.min(82, right.h - 86));
+      const axisPadL = 28;
+      const rx = right.x + axisPadL;
+      const rw = Math.max(60, right.w - axisPadL - 10);
+      const plotTop = right.y + (isShortR ? 15 : 20);
+      const plotBot = right.y + right.h - 14;
+      const tH = Math.max(26, plotBot - plotTop);
 
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, tH);
+      ctx.fillRect(rx, plotTop, rw, tH);
+
+      // Y-axis IoU ticks (0%, 50%, 100%)
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 0.8;
+      [0, 0.5, 1.0].forEach((frac) => {
+        const py = plotBot - frac * (tH - 6) - 3;
+        ctx.beginPath();
+        ctx.moveTo(rx, py);
+        ctx.lineTo(rx + rw, py);
+        ctx.stroke();
+
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "8px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(frac * 100)}%`, rx - 3, py + 3);
+      });
+
+      // X-axis frame ticks
+      const xTicks = right.w >= 300 ? [0, 2, 4, 6, 8, 10, 11] : [0, 3, 6, 9, 11];
+      xTicks.forEach((fIdx) => {
+        const px = rx + (fIdx / 11) * rw;
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "8px sans-serif";
+        ctx.textAlign = fIdx === 0 ? "left" : fIdx === 11 ? "right" : "center";
+        ctx.fillText(`f${fIdx}`, px, plotBot + 10);
+      });
+      ctx.textAlign = "left";
 
       // Shade occlusion gap
       if (sim.occlusionFrames > 0) {
         const occX0 = rx + (4 / 11) * rw;
         const occX1 = rx + (Math.min(11, 4 + sim.occlusionFrames - 1) / 11) * rw;
-        ctx.fillStyle = "rgba(239, 68, 68, 0.12)";
-        ctx.fillRect(occX0, ry, Math.max(6, occX1 - occX0), tH);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+        ctx.fillRect(occX0, plotTop, Math.max(6, occX1 - occX0), tH);
       }
 
       const drawTrace = (key: "noMemIou" | "memBankIou", color: string) => {
@@ -674,7 +914,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         ctx.beginPath();
         res.videoTrace.forEach((pt, i) => {
           const px = rx + (i / 11) * rw;
-          const py = ry + tH - clamp(pt[key], 0, 1) * (tH - 8) - 4;
+          const py = plotBot - clamp(pt[key], 0, 1) * (tH - 6) - 3;
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
@@ -683,20 +923,17 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
 
       drawTrace("noMemIou", PALETTE.orange);
       drawTrace("memBankIou", PALETTE.blue);
-      ry += tH + 14;
-
-      ctx.fillStyle = PALETTE.orange;
-      ctx.font = "9px sans-serif";
-      ctx.fillText("No Mem (Drift)", rx, ry);
-      ctx.fillStyle = PALETTE.blue;
-      ctx.fillText(`Mem (${sim.memoryBankEnabled ? "ON" : "OFF"})`, rx + 82, ry);
     }
+    ctx.restore();
 
     const handles = labV2PottsMaskSamTemporalMemory.getHandles
       ? labV2PottsMaskSamTemporalMemory.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        bounds: two.left
+      });
     }
 
     ctx.restore();

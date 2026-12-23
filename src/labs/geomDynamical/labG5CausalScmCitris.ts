@@ -733,12 +733,12 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       const isCompact = left.w < 260 || left.h < 220 || right.h < 200;
 
       // Left panel: top slope bar above plotY, clipped [-3.2, 3.2] scatter plot
-      const topBarH = isCompact ? 16 : 20;
+      const topBarH = isCompact ? 14 : 20;
       const plotX = left.x + (isCompact ? 24 : 30);
-      const plotY = left.y + topBarH + 4;
-      const botPad = isCompact ? 26 : 32;
+      const plotY = left.y + topBarH + (isCompact ? 2 : 4);
+      const botPad = isCompact ? (left.h < 90 ? 14 : 24) : 32;
       const plotW = Math.max(80, left.w - (isCompact ? 34 : 44));
-      const plotH = Math.max(60, left.h - topBarH - botPad - 4);
+      const plotH = Math.max(18, left.h - topBarH - botPad - (isCompact ? 2 : 4));
       const domainLim = 3.2;
 
       ctx.save();
@@ -750,11 +750,11 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
       ctx.textAlign = "left";
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillText(`Obs Slope: ${res.obsSlope.toFixed(2)}`, plotX, left.y + (isCompact ? 11 : 14));
+      ctx.fillText(`Obs Slope: ${res.obsSlope.toFixed(2)}`, plotX, left.y + (isCompact ? 10 : 14));
       ctx.fillStyle = PALETTE.orange;
       const doLabel = `Do Slope: ${res.doSlope.toFixed(2)}`;
       const doTextX = Math.min(plotX + plotW - ctx.measureText(doLabel).width, plotX + (isCompact ? 96 : 124));
-      ctx.fillText(doLabel, Math.max(plotX + 86, doTextX), left.y + (isCompact ? 11 : 14));
+      ctx.fillText(doLabel, Math.max(plotX + 86, doTextX), left.y + (isCompact ? 10 : 14));
 
       // Plot frame
       ctx.fillStyle = "#f8fafc";
@@ -860,8 +860,10 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       ctx.textAlign = "right";
       ctx.fillText("+3", plotX - 3, toPx(0, 3)[1] + 3);
       ctx.fillText("-3", plotX - 3, toPx(0, -3)[1] + 3);
-      ctx.textAlign = "left";
-      ctx.fillText("X in [-3.2, 3.2]", plotX, plotY + plotH + 11);
+      if (plotY + plotH + 11 <= left.y + left.h) {
+        ctx.textAlign = "left";
+        ctx.fillText("X in [-3.2, 3.2]", plotX, plotY + plotH + 10);
+      }
       ctx.restore();
 
       // Right panel: Causal DAG with crisp arrowheads + compact Slope & Expectation readout

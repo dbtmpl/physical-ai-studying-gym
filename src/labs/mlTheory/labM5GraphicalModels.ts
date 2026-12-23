@@ -88,6 +88,7 @@ interface M5HandleLayout {
   trackX1: number;
   trackY: number;
   trackSpan: number;
+  isSideTrack: boolean;
 }
 
 function getM5HandleLayout(
@@ -96,13 +97,14 @@ function getM5HandleLayout(
 ): M5HandleLayout {
   const pad = getPanelPad(panelBox);
   const isCompact = panelBox.h < 165;
+  const isSideTrack = isCompact && panelBox.w >= 260;
   const r = isCompact ? 7 : 10;
   const innerBottom = panelBox.y + panelBox.h - pad;
-  const handleY = innerBottom - r - 2;
+  const handleY = isSideTrack ? innerBottom - r - 6 : innerBottom - r - 2;
   const cx = panelBox.x + panelBox.w * 0.5;
   const trackHalfW = Math.min(82, Math.max(36, (panelBox.w - pad * 2) * 0.3));
-  const trackX0 = cx - trackHalfW;
-  const trackX1 = cx + trackHalfW;
+  const trackX0 = isSideTrack ? panelBox.x + panelBox.w * 0.68 : cx - trackHalfW;
+  const trackX1 = isSideTrack ? panelBox.x + panelBox.w - pad - 12 : cx + trackHalfW;
   const trackSpan = Math.max(20, trackX1 - trackX0);
 
   if (sim.view === "dsep") {
@@ -118,7 +120,8 @@ function getM5HandleLayout(
       trackX0,
       trackX1,
       trackY: handleY,
-      trackSpan
+      trackSpan,
+      isSideTrack
     };
   }
 
@@ -134,7 +137,8 @@ function getM5HandleLayout(
     trackX0,
     trackX1,
     trackY: handleY,
-    trackSpan
+    trackSpan,
+    isSideTrack
   };
 }
 
@@ -500,6 +504,9 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     if (sim.view === "dsep") {
       const dsep = computeDSeparation({ motif: sim.motif, observeMid: sim.observeMid, strength: sim.strength });
       const isShort = panels.left.h < 165;
+      const sideTrack = handleLayout.isSideTrack;
+      const graphW = sideTrack ? left.w * 0.62 : left.w;
+      const dagCx = left.x + graphW * 0.5;
 
       ctx.save();
       ctx.beginPath();
@@ -514,20 +521,19 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       ctx.textBaseline = "middle";
       ctx.fillText(
         `Motif: ${sim.motif.toUpperCase()}  |  Obs: ${sim.observeMid ? "YES" : "NO"}`,
-        left.x + left.w * 0.5,
+        dagCx,
         statusY
       );
 
       const dagTop = statusY + (isShort ? 9 : 14);
-      const dagBot = Math.max(dagTop + 26, handleTop - (isShort ? 5 : 10));
+      const dagBot = sideTrack ? left.y + left.h - 2 : Math.max(dagTop + 26, handleTop - (isShort ? 5 : 10));
       const dagCy = (dagTop + dagBot) * 0.5;
       const dagH = dagBot - dagTop;
-      const dagCx = left.x + left.w * 0.5;
 
       const r = sim.motif === "chain"
-        ? clamp(Math.floor(Math.min(dagH * 0.36, left.w * 0.085)), 13, 25)
-        : clamp(Math.floor(Math.min(dagH * 0.27, left.w * 0.085)), 12, 24);
-      const dx = clamp((left.w - r * 2 - 20) * 0.38, 48, isShort ? 74 : 96);
+        ? clamp(Math.floor(Math.min(dagH * 0.36, graphW * 0.085)), 13, 25)
+        : clamp(Math.floor(Math.min(dagH * 0.27, graphW * 0.085)), 12, 24);
+      const dx = clamp((graphW - r * 2 - 16) * 0.38, 46, isShort ? 72 : 96);
       const dy = sim.motif === "chain" ? 0 : Math.max(r * 0.72, Math.min(dagH * 0.5 - r - 2, 38));
 
       let posX = { x: dagCx - dx, y: dagCy };
@@ -602,7 +608,9 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         active: state.activeHandle === handle.id,
         accent: PALETTE.blue,
         labelOffsetY: handleLabelOffsetY,
-        bounds: left
+        bounds: handleLayout.isSideTrack
+          ? { x: handleLayout.trackX0 - 12, y: left.y, w: left.x + left.w - (handleLayout.trackX0 - 12), h: left.h }
+          : left
       });
       ctx.restore();
 
@@ -673,6 +681,9 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     } else {
       const bp = computeTreeBeliefPropagation({ couplingJ: sim.couplingJ, clampNode3: sim.clampNode3 });
       const isShortTree = panels.left.h < 175;
+      const sideTrack = handleLayout.isSideTrack;
+      const graphW = sideTrack ? left.w * 0.62 : left.w;
+      const treeCx = left.x + graphW * 0.5;
 
       ctx.save();
       ctx.beginPath();
@@ -686,19 +697,18 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
       ctx.textBaseline = "middle";
       ctx.fillText(
         `J: ${sim.couplingJ.toFixed(2)}  |  Clamp N3: ${sim.clampNode3 === -1 ? "Free" : sim.clampNode3 === 1 ? "+1" : "-1"}`,
-        left.x + left.w * 0.5,
+        treeCx,
         statusY
       );
 
       const treeTop = statusY + (isShortTree ? 9 : 14);
-      const treeBot = Math.max(treeTop + 32, handleTop - (isShortTree ? 5 : 10));
+      const treeBot = sideTrack ? left.y + left.h - 2 : Math.max(treeTop + 32, handleTop - (isShortTree ? 5 : 10));
       const treeH = treeBot - treeTop;
-      const treeCx = left.x + left.w * 0.5;
-      const rTree = clamp(Math.floor(Math.min(treeH * 0.19, left.w * 0.08)), 10.5, 23);
+      const rTree = clamp(Math.floor(Math.min(treeH * 0.19, graphW * 0.08)), 10.5, 23);
       const topY = treeTop + rTree + 1;
       const botY = treeBot - rTree - 1;
       const midY = (topY + botY) * 0.5;
-      const xSpan = clamp((left.w - rTree * 2 - 20) * 0.42, 46, isShortTree ? 72 : 96);
+      const xSpan = clamp((graphW - rTree * 2 - 16) * 0.42, 44, isShortTree ? 68 : 96);
 
       // On very compact mobile panels, horizontally stagger N0/N2 and N3 so circles stay cleanly separated
       const n0X = treeH < 84 ? treeCx + xSpan * 0.34 : treeCx;
@@ -771,7 +781,9 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         active: state.activeHandle === handle.id,
         accent: PALETTE.blue,
         labelOffsetY: handleLabelOffsetY,
-        bounds: left
+        bounds: handleLayout.isSideTrack
+          ? { x: handleLayout.trackX0 - 12, y: left.y, w: left.x + left.w - (handleLayout.trackX0 - 12), h: left.h }
+          : left
       });
       ctx.restore();
 

@@ -95,12 +95,18 @@ function estimatePanelInnerRect(panel: PanelBox): SafeRect {
 }
 
 function getHandleTrackGeom(leftInner: SafeRect) {
+  if (leftInner.h < 150 && leftInner.w >= 240) {
+    const trackW = clamp(Math.floor(leftInner.w * 0.24), 56, 86);
+    const trackX = leftInner.x + leftInner.w - trackW - 14;
+    const trackY = leftInner.y + leftInner.h - 14;
+    return { trackX, trackW, trackY, isCompact: true, sideMounted: true };
+  }
   const isCompact = leftInner.w < 260 || leftInner.h < 150;
   const sidePad = isCompact ? 14 : 20;
   const trackX = leftInner.x + sidePad;
   const trackW = Math.max(60, leftInner.w - sidePad * 2);
   const trackY = leftInner.y + leftInner.h - (isCompact ? 11 : 14);
-  return { trackX, trackW, trackY, isCompact };
+  return { trackX, trackW, trackY, isCompact, sideMounted: false };
 }
 
 const LabL4Inspector: React.FC<LabInspectorProps<LabL4Sim>> = ({ params, setParam }) => {
@@ -776,7 +782,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
         PALETTE.green
       );
       const isCompact = left.w < 280 || left.h < 150;
-      const trackGeom = getHandleTrackGeom(left);
+      const trackGeom = getHandleTrackGeom(estimatePanelInnerRect(panels.left));
 
       // Left panel: clipped plot + dedicated handle track below plot border
       ctx.save();
@@ -794,10 +800,11 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillStyle = PALETTE.blue;
       ctx.fillText("Selective", left.x + padX + 108, topLegendY);
 
-      const handleZoneH = isCompact ? 22 : 28;
+      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 22 : 28;
       const plotX = left.x + padX;
       const plotY = left.y + (isCompact ? 16 : 22);
-      const plotW = Math.max(60, left.w - padX * 2);
+      const plotRight = trackGeom.sideMounted ? trackGeom.trackX - 16 : left.x + left.w - padX;
+      const plotW = Math.max(60, plotRight - plotX);
       const plotH = Math.max(36, left.h - (plotY - left.y) - handleZoneH - 4);
 
       ctx.fillStyle = "#f8fafc";
@@ -919,7 +926,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
         PALETTE.purple
       );
       const isCompact = left.w < 280 || left.h < 150;
-      const trackGeom = getHandleTrackGeom(left);
+      const trackGeom = getHandleTrackGeom(estimatePanelInnerRect(panels.left));
 
       // Left panel: log-scale attnFlopsCurve vs ssmFlopsCurve
       ctx.save();
@@ -935,10 +942,11 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillStyle = PALETTE.blue;
       ctx.fillText(`SSM O(L, N=${sim.stateDimN})`, left.x + padX + 76, topLegendY);
 
-      const handleZoneH = isCompact ? 22 : 28;
+      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 22 : 28;
       const plotX = left.x + padX;
       const plotY = left.y + (isCompact ? 16 : 22);
-      const plotW = Math.max(60, left.w - padX * 2);
+      const plotRight = trackGeom.sideMounted ? trackGeom.trackX - 16 : left.x + left.w - padX;
+      const plotW = Math.max(60, plotRight - plotX);
       const plotH = Math.max(36, left.h - (plotY - left.y) - handleZoneH - 4);
 
       ctx.fillStyle = "#f8fafc";
@@ -1094,7 +1102,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
         PALETTE.blue
       );
       const isCompact = left.w < 280 || left.h < 150;
-      const trackGeom = getHandleTrackGeom(left);
+      const trackGeom = getHandleTrackGeom(estimatePanelInnerRect(panels.left));
 
       // Left panel: pre-update tttLossTrace (orange dashed) vs post-update tttStepErrors (green solid)
       ctx.save();
@@ -1110,10 +1118,11 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillStyle = PALETTE.green;
       ctx.fillText("Post-Step Err", left.x + padX + (isCompact ? 88 : 102), topLegendY);
 
-      const handleZoneH = isCompact ? 22 : 28;
+      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 22 : 28;
       const plotX = left.x + padX;
       const plotY = left.y + (isCompact ? 16 : 22);
-      const plotW = Math.max(60, left.w - padX * 2);
+      const plotRight = trackGeom.sideMounted ? trackGeom.trackX - 16 : left.x + left.w - padX;
+      const plotW = Math.max(60, plotRight - plotX);
       const plotH = Math.max(36, left.h - (plotY - left.y) - handleZoneH - 4);
 
       ctx.fillStyle = "#f8fafc";
@@ -1277,6 +1286,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       drawDragHandle(ctx, h, {
         hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
+        labelOffsetY: -20,
         bounds: leftInner
       });
     }

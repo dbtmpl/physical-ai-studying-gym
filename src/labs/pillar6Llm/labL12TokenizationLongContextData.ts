@@ -1275,7 +1275,10 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       ctx.clip();
 
       const rx = right.x + (isCompact ? 8 : 14);
-      const rw = Math.max(60, right.w - (isCompact ? 16 : 28));
+      const reserveMlaHandleCol = panels.right.h < 135;
+      const rw = reserveMlaHandleCol
+        ? Math.max(60, right.w - 104)
+        : Math.max(60, right.w - (isCompact ? 16 : 28));
       const mhaKiB = res.mhaKvBytesPerToken / 1024;
       const gqaKiB = mhaKiB / 4;
       const mlaKiB = res.mlaKvBytesPerToken / 1024;
@@ -1320,7 +1323,7 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
             color: sim.sinkEnabled ? PALETTE.green : PALETTE.red,
             border: sim.sinkEnabled ? PALETTE.green : PALETTE.red,
             font: isCompact ? "600 8.5px monospace" : "600 9.5px monospace",
-            maxWidth: rw - 60
+            maxWidth: reserveMlaHandleCol ? rw : rw - 60
           }
         );
       }

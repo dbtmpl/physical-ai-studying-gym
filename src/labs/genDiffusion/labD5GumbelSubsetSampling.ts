@@ -791,8 +791,13 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       const barMaxW = Math.max(40, left.w - labelW - valW - 22);
       const startX = left.x + 8;
 
+      let lastLabelY = -Infinity;
+      const minLabelGap = rowH < 8 ? 8.5 : 9.5;
       for (let i = 0; i < N; i++) {
         const y = left.y + topPad + i * rowH;
+        const centerY = y + rowH * 0.5;
+        const showRowLabel = centerY - lastLabelY >= minLabelGap;
+        if (showRowLabel) lastLabelY = centerY;
         const inc = clamp(topkRes.relaxedInclusion[i], 0, 1);
         const hard = topkRes.exactHardMask[i];
 
@@ -800,8 +805,8 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         ctx.font = rowH < 8 ? "7px sans-serif" : isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
-        if (rowH >= 7 || i % 2 === 0 || i === N - 1) {
-          ctx.fillText(isCompact ? `I${i}` : `Item ${i} (${topkRes.itemScores[i].toFixed(1)})`, startX + labelW - 4, y + rowH * 0.5);
+        if (showRowLabel) {
+          ctx.fillText(isCompact ? `I${i}` : `Item ${i} (${topkRes.itemScores[i].toFixed(1)})`, startX + labelW - 4, centerY);
         }
 
         const bx = startX + labelW;
@@ -820,8 +825,8 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
 
         ctx.fillStyle = PALETTE.ink;
         ctx.textAlign = "left";
-        if (rowH >= 7 || i % 2 === 0 || i === N - 1) {
-          ctx.fillText(inc.toFixed(2), bx + barMaxW + 4, y + rowH * 0.5);
+        if (showRowLabel) {
+          ctx.fillText(inc.toFixed(2), bx + barMaxW + 4, centerY);
         }
       }
       ctx.restore();

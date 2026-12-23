@@ -1154,13 +1154,21 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
         }
 
         if (isCurrent) {
+          const flipBelow = py < pRight.y + pRight.h * 0.45;
           drawDragHandle(
             ctx,
-            { id: "handle-main", x: px, y: py, radius: 10 },
+            { id: "handle-main", x: px, y: py, radius: right.h < 90 ? 8 : 10, label: `Basis M=${sim.capacityM}` },
             {
               accent: isHandleFocused(state, "handle-main") ? PALETTE.amber : PALETTE.blue,
               hovered: state.hoveredHandle === "handle-main",
-              active: state.activeHandle === "handle-main"
+              active: state.activeHandle === "handle-main",
+              labelOffsetY: flipBelow ? 18 : -20,
+              bounds: {
+                x: right.x,
+                y: right.y,
+                w: right.w,
+                h: Math.max(36, pRight.y + pRight.h - right.y + 4)
+              }
             }
           );
         } else {

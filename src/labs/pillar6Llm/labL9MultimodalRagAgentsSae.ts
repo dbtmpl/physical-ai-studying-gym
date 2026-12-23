@@ -717,8 +717,12 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
       const leftTrackX1 = Math.max(leftTrackX0 + 24, left.x + left.w - 28);
       const topKT = clamp((state.sim.ragTopK - 1) / 11, 0, 1);
 
-      const rightTrackX0 = right.x + 28;
-      const rightTrackX1 = Math.max(rightTrackX0 + 24, right.x + right.w - 28);
+      const isRightUltraCompact = right.h < 135;
+      const rightTrackX0 = isRightUltraCompact ? right.x + right.w - 90 : right.x + 28;
+      const rightTrackX1 = isRightUltraCompact
+        ? Math.max(rightTrackX0 + 24, right.x + right.w - 16)
+        : Math.max(rightTrackX0 + 24, right.x + right.w - 28);
+      const rightHandleY = isRightUltraCompact ? right.y + right.h - 16 : right.y + right.h - 14;
       const horizonT = clamp((state.sim.horizonH - 1) / 11, 0, 1);
 
       return [
@@ -732,7 +736,7 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
         {
           id: "handle_horizon",
           x: rightTrackX0 + horizonT * (rightTrackX1 - rightTrackX0),
-          y: right.y + right.h - 14,
+          y: rightHandleY,
           radius: 9,
           label: `H: ${state.sim.horizonH}`
         }
@@ -772,8 +776,11 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
       sim.lastParamsKey = buildParamsKey(sim);
       pointer.setParam?.("ragTopK", nextK);
     } else if (handleId === "handle_horizon") {
-      const trackX0 = right.x + 28;
-      const trackX1 = Math.max(trackX0 + 24, right.x + right.w - 28);
+      const isRightUltraCompact = right.h < 135;
+      const trackX0 = isRightUltraCompact ? right.x + right.w - 90 : right.x + 28;
+      const trackX1 = isRightUltraCompact
+        ? Math.max(trackX0 + 24, right.x + right.w - 16)
+        : Math.max(trackX0 + 24, right.x + right.w - 28);
       const inTrack = pointer.x >= trackX0 - 12 && pointer.x <= trackX1 + 12;
       const nextH = inTrack
         ? clamp(Math.round(1 + clamp((pointer.x - trackX0) / (trackX1 - trackX0), 0, 1) * 11), 1, 12)
@@ -1160,9 +1167,14 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
       ctx.restore();
 
       // Right panel: ReAct Agent Horizon Reliability
-      const rightTrackY = two.right.y + two.right.h - 14;
-      const rightTrackX0 = two.right.x + 28;
-      const rightTrackX1 = Math.max(rightTrackX0 + 24, two.right.x + two.right.w - 28);
+      const isRightUltraCompact = two.right.h < 135;
+      const rightTrackY = isRightUltraCompact
+        ? two.right.y + two.right.h - 16
+        : two.right.y + two.right.h - 14;
+      const rightTrackX0 = isRightUltraCompact ? two.right.x + two.right.w - 90 : two.right.x + 28;
+      const rightTrackX1 = isRightUltraCompact
+        ? Math.max(rightTrackX0 + 24, two.right.x + two.right.w - 16)
+        : Math.max(rightTrackX0 + 24, two.right.x + two.right.w - 28);
 
       ctx.save();
       ctx.beginPath();
@@ -1170,9 +1182,13 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
       ctx.clip();
 
       const graphX = right.x + 28;
-      const graphW = Math.max(60, right.w - 36);
-      const graphY = right.y + 18;
-      const maxGraphBot = Math.min(right.y + right.h - 24, rightTrackY - 52);
+      const graphW = isRightUltraCompact
+        ? Math.max(60, right.w - 142)
+        : Math.max(60, right.w - 36);
+      const graphY = isRightUltraCompact ? right.y + 14 : right.y + 18;
+      const maxGraphBot = isRightUltraCompact
+        ? right.y + right.h - 14
+        : Math.min(right.y + right.h - 24, rightTrackY - 52);
       const graphH = Math.max(24, maxGraphBot - graphY);
 
       ctx.fillStyle = PALETTE.sub;

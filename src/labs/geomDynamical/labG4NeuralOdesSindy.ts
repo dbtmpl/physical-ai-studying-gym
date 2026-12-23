@@ -1533,9 +1533,10 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
 
       const terms = res.sindy.terms;
       const numTerms = terms.length;
-      const topPad = isCompact ? 20 : 24;
-      const botPad = 10;
-      const rowH = Math.max(12, (left.h - topPad - botPad) / numTerms);
+      const topPad = isCompact ? 15 : 24;
+      const botPad = isCompact ? 4 : 10;
+      const availBarH = Math.max(20, left.h - topPad - botPad);
+      const rowH = availBarH / numTerms;
       const labelW = isCompact ? 34 : 44;
       const colGap = 10;
       const barMaxW = Math.max(36, (left.w - labelW - colGap - 18) * 0.5);
@@ -1547,25 +1548,32 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "right";
-      ctx.fillText("Term", startX + labelW - 4, left.y + 12);
+      ctx.fillText("Term", startX + labelW - 4, left.y + (isCompact ? 10 : 12));
       ctx.fillStyle = PALETTE.green;
       ctx.textAlign = "left";
-      ctx.fillText("True", bx, left.y + 12);
+      ctx.fillText("True", bx, left.y + (isCompact ? 10 : 12));
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillText("Learned", lx, left.y + 12);
+      ctx.fillText("Learned", lx, left.y + (isCompact ? 10 : 12));
 
       const maxCoeff = 1.6;
+      let lastTermLabelY = -Infinity;
+      const minTermLabelGap = isCompact ? 8.5 : 10;
       for (let i = 0; i < numTerms; i++) {
         const y = left.y + topPad + i * rowH;
+        if (y + Math.min(rowH, 4) > left.y + left.h) break;
         const trueC = res.sindy.trueCoeffsX[i];
         const learnedC = res.sindy.learnedCoeffsX[i];
 
-        ctx.fillStyle = PALETTE.ink;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(terms[i], startX + labelW - 4, y + rowH * 0.65);
+        const labelY = y + rowH * 0.65;
+        if (labelY - lastTermLabelY >= minTermLabelGap) {
+          ctx.fillStyle = PALETTE.ink;
+          ctx.font = isCompact ? (rowH < 8 ? "7.5px sans-serif" : "9px sans-serif") : "10px sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(terms[i], startX + labelW - 4, labelY);
+          lastTermLabelY = labelY;
+        }
 
-        const bh = Math.max(4, Math.min(14, rowH - 5));
+        const bh = Math.max(3, Math.min(14, rowH - (rowH < 8 ? 2 : 5)));
         const by = y + (rowH - bh) * 0.5;
 
         const tW = Math.min(barMaxW, (Math.abs(trueC) / maxCoeff) * barMaxW);

@@ -440,80 +440,150 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
     expect(findSevereOverlaps(r46.texts), "Lab 4.6 mobile 3-panel text overlaps").toEqual([]);
   });
 
-  it("audits ML_THEORY_LABS for zero overlaps and zero NaN/Infinity coordinates across all lesson pages and viewports", () => {
+  it("audits all 45 expansion labs across 4 viewports, all view options, and handle-pill overlaps", () => {
     const viewports = [
-      { name: "desktop-1440", w: 1440, h: 900, isMobile: false, bottomReserved: 0 },
-      { name: "mobile-390-guided", w: 390, h: 844, isMobile: true, bottomReserved: 310 }
+      {
+        name: "desktop-1440",
+        w: 1440,
+        h: 900,
+        isMobile: false,
+        safe: computeSafeRect(1440, 900, false, "guided", 0, { top: 72, right: 0, bottom: 0, left: 0 })
+      },
+      {
+        name: "mobile-390-guided",
+        w: 390,
+        h: 844,
+        isMobile: true,
+        safe: computeSafeRect(390, 844, true, "guided", 310, { top: 230, right: 0, bottom: 310, left: 0 })
+      },
+      {
+        name: "mobile-375-se",
+        w: 375,
+        h: 667,
+        isMobile: true,
+        safe: computeSafeRect(375, 667, true, "guided", 260, { top: 195, right: 0, bottom: 260, left: 0 })
+      },
+      {
+        name: "landscape-844x390",
+        w: 844,
+        h: 390,
+        isMobile: false,
+        safe: computeSafeRect(844, 390, false, "guided", 96, { top: 44, right: 0, bottom: 96, left: 318 })
+      }
     ];
 
     const LEGACY_PILLARS = new Set(["foundations", "pillar1", "pillar2", "pillar3", "pillar4", "pillar5"]);
     const expansionLabs = ALL_LABS.filter((l) => !LEGACY_PILLARS.has(l.pillarId));
-    expect(expansionLabs.length).toBe(ALL_LABS.length - 51);
+    expect(expansionLabs.length).toBe(45);
+
+    const issues: string[] = [];
 
     for (const lab of expansionLabs) {
       const pages = buildLessonPages(lab);
+      const viewCtrl = lab.controls.find((c) => c.key === "view" && c.kind === "segment");
+      const viewOptions = viewCtrl && viewCtrl.kind === "segment" ? viewCtrl.options.map((o) => o.value) : [];
+
+      const renderConfigs: { label: string; params: Record<string, any>; stepIndex: number; visibleLayers: string[]; canvasStage?: string | number; focusHandles: string[] }[] = [];
+      for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+        const page = pages[pageIdx];
+        const patch = page.kind === "intro" ? page.intro.presetPatch ?? {} : page.kind === "manipulate" ? page.step.presetPatch ?? {} : {};
+        renderConfigs.push({
+          label: `page ${pageIdx}`,
+          params: { ...lab.defaultParams, ...patch },
+          stepIndex: Math.min(pageIdx, lab.steps.length - 1),
+          visibleLayers: page.kind === "intro" ? page.intro.visibleLayers ?? [] : page.kind === "manipulate" ? page.step.visibleLayers ?? [] : [],
+          canvasStage: page.kind === "intro" ? page.intro.canvasStage || undefined : undefined,
+          focusHandles: page.kind === "manipulate" ? page.step.focusHandles ?? [] : []
+        });
+      }
+      for (const vOpt of viewOptions) {
+        renderConfigs.push({
+          label: `view=${String(vOpt)}`,
+          params: { ...lab.defaultParams, view: vOpt },
+          stepIndex: 0,
+          visibleLayers: [],
+          focusHandles: []
+        });
+      }
+
       for (const vp of viewports) {
-        const safeRect = computeSafeRect(
-          vp.w,
-          vp.h,
-          vp.isMobile,
-          "guided",
-          vp.bottomReserved,
-          { top: vp.isMobile ? 230 : 72, right: 0, bottom: vp.bottomReserved, left: 0 }
-        );
-
-        for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
-          const page = pages[pageIdx];
-          const patch = page.kind === "intro" ? page.intro.presetPatch ?? {} : page.kind === "manipulate" ? page.step.presetPatch ?? {} : {};
-          const pageParams = { ...lab.defaultParams, ...patch };
-          const pageSim = lab.initSim(pageParams);
-
-          const rec = createRecordingCtx(vp.w, vp.h);
-          const stepIndex = Math.min(pageIdx, lab.steps.length - 1);
-          const visibleLayers = page.kind === "intro" ? page.intro.visibleLayers ?? [] : page.kind === "manipulate" ? page.step.visibleLayers ?? [] : [];
-          const canvasStage = page.kind === "intro" ? page.intro.canvasStage ?? "" : "";
-          const focusHandles = page.kind === "manipulate" ? page.step.focusHandles ?? [] : [];
-
-          lab.draw(rec.ctx, safeRect, {
+        for (const cfg of renderConfigs) {
+          const pageSim = lab.initSim(cfg.params);
+          const renderState: LabRenderState = {
             sim: pageSim,
-            params: pageParams,
-            stepIndex,
+            params: cfg.params,
+            stepIndex: cfg.stepIndex,
             time: 0,
             dt: 0.016,
             playing: false,
             hoveredHandle: null,
             activeHandle: null,
             mode: "guided",
-            visibleLayers,
-            canvasStage: canvasStage || undefined,
-            focusHandles
-          });
+            visibleLayers: cfg.visibleLayers,
+            canvasStage: cfg.canvasStage,
+            focusHandles: cfg.focusHandles
+          };
 
-          expect(
-            rec.badCoords,
-            `${lab.code} (${vp.name}) page ${pageIdx} has non-finite coords: ${rec.badCoords.join(", ")}`
-          ).toEqual([]);
+          const rec = createRecordingCtx(vp.w, vp.h);
+          lab.draw(rec.ctx, vp.safe, renderState);
 
-          expect(
-            rec.rawEnums,
-            `${lab.code} (${vp.name}) page ${pageIdx} has raw snake_case enums: ${rec.rawEnums.join(", ")}`
-          ).toEqual([]);
-
+          if (rec.badCoords.length > 0) {
+            issues.push(`${lab.code} (${vp.name}) ${cfg.label} non-finite coords: ${rec.badCoords.slice(0, 3).join(", ")}`);
+          }
+          if (rec.rawEnums.length > 0) {
+            issues.push(`${lab.code} (${vp.name}) ${cfg.label} raw snake_case enums: ${rec.rawEnums.slice(0, 3).join(", ")}`);
+          }
           for (const t of rec.texts) {
             if (t.rotated) continue;
-            expect(
-              t.x0 >= -4 && t.x1 <= vp.w + 4 && t.y0 >= -4 && t.y1 <= vp.h + 4,
-              `${lab.code} (${vp.name}) page ${pageIdx} text out of bounds: "${t.text}" at (${t.x0}, ${t.y0})`
-            ).toBe(true);
+            if (!(t.x0 >= -4 && t.x1 <= vp.w + 4 && t.y0 >= -4 && t.y1 <= vp.h + 4)) {
+              issues.push(`${lab.code} (${vp.name}) ${cfg.label} text OOB: "${t.text}" at (${t.x0.toFixed(0)}, ${t.y0.toFixed(0)})`);
+            }
+          }
+          for (const ov of findSevereOverlaps(rec.texts)) {
+            issues.push(`${lab.code} (${vp.name}) ${cfg.label} overlap: ${ov}`);
           }
 
-          const overlaps = findSevereOverlaps(rec.texts);
-          expect(
-            overlaps,
-            `${lab.code} (${vp.name}) page ${pageIdx} text overlaps:\n${overlaps.join("\n")}`
-          ).toEqual([]);
+          // Synthesize bounding boxes for handle pills not already captured identically in rec.texts
+          const handles = lab.getHandles?.(vp.safe, renderState) ?? [];
+          for (const h of handles) {
+            if (!Number.isFinite(h.x) || !Number.isFinite(h.y)) {
+              issues.push(`${lab.code} (${vp.name}) ${cfg.label} handle ${h.id} non-finite`);
+              continue;
+            }
+            const lbl = h.label?.trim();
+            if (!lbl) continue;
+            if (rec.texts.some((t) => t.text === lbl)) continue;
+            const r = h.radius ?? 8;
+            const pillW = estimateTextWidth(lbl, "600 10px ui-monospace, Menlo, monospace") + 10;
+            const pillH = 14;
+            const pillX0 = h.x - pillW * 0.5;
+            const pillX1 = h.x + pillW * 0.5;
+            const pyCenter = h.y - (r + 16);
+            const pillY0 = pyCenter - pillH * 0.5;
+            const pillY1 = pyCenter + pillH * 0.5;
+            for (const t of rec.texts) {
+              if (t.rotated || t.text.length < 2) continue;
+              const ix0 = Math.max(pillX0, t.x0);
+              const iy0 = Math.max(pillY0, t.y0);
+              const ix1 = Math.min(pillX1, t.x1);
+              const iy1 = Math.min(pillY1, t.y1);
+              const iw = ix1 - ix0;
+              const ih = iy1 - iy0;
+              if (iw > 3 && ih > 3) {
+                const minArea = Math.min(pillW * pillH, (t.x1 - t.x0) * (t.y1 - t.y0));
+                if ((iw * ih) / Math.max(1, minArea) > 0.25) {
+                  issues.push(`${lab.code} (${vp.name}) ${cfg.label} handle("${lbl}") <-> "${t.text}"`);
+                }
+              }
+            }
+          }
         }
       }
     }
-  });
+
+    expect(
+      issues,
+      `Hardened 4-viewport canvas audit failures (${issues.length}):\n${issues.slice(0, 60).join("\n")}`
+    ).toEqual([]);
+  }, 45_000);
 });

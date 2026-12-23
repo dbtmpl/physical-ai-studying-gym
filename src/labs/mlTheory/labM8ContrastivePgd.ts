@@ -94,9 +94,9 @@ function getPanelInnerRect(
 
 function getRingGeometry(left: SafeRect) {
   const isCompact = left.w < 260 || left.h < 180;
-  const bottomMargin = isCompact ? 20 : 26;
+  const bottomMargin = isCompact ? 18 : 26;
   const cx = left.x + left.w * 0.44;
-  const cy = left.y + (left.h - bottomMargin) * 0.52;
+  const cy = left.y + (left.h - bottomMargin) * (isCompact ? 0.48 : 0.52);
   const radius = Math.max(
     26,
     Math.min(left.w * 0.30, (left.h - bottomMargin - 16) * 0.42)
@@ -477,13 +477,18 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       }
       drawPillLabel(
         ctx,
-        "Collapsed Cluster (Unif=0)",
-        cx - radius * 0.15,
-        cy - radius - 6,
+        isCompact ? "Collapse (Unif=0)" : "Collapsed Cluster (Unif=0)",
+        isCompact ? left.x + 4 : cx - radius * 0.15,
+        isCompact ? left.y + 11 : cy - radius - 6,
         {
+          align: isCompact ? "left" : "center",
           color: PALETTE.red,
           border: PALETTE.red,
-          font: '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          font: isCompact
+            ? '600 9px ui-monospace, SFMono-Regular, Menlo, monospace'
+            : '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace',
+          padX: isCompact ? 5 : 7,
+          padY: isCompact ? 2 : 3,
           bounds: left
         }
       );
@@ -565,14 +570,17 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       ctx.stroke();
     }
 
-    // Draw Positive z_p drag handle (label positioned below-right to stay clear of Anchor z_a)
+    // Draw Positive z_p drag handle (label positioned below-right to stay clear of Anchor z_a and compact footer)
     const handles = labM8ContrastivePgd.getHandles!(safe, state);
     if (handles.length > 0) {
       const h = handles[0];
       const isFocused = isHandleFocused(state, h.id);
       const isActive = state.activeHandle === h.id;
-      const minBelowAnchorY = ay + (isCompact ? 16 : 20);
-      const desiredLabelY = Math.max(h.y + (isCompact ? 16 : 19), minBelowAnchorY);
+      const minBelowAnchorY = ay + (isCompact ? 12 : 20);
+      const maxAboveFooterY = left.y + left.h - (isCompact ? 25 : 22);
+      const desiredLabelY = isCompact
+        ? clamp(Math.max(h.y + 13, minBelowAnchorY), minBelowAnchorY, Math.max(minBelowAnchorY, maxAboveFooterY))
+        : Math.max(h.y + 19, minBelowAnchorY);
       drawDragHandle(ctx, h, {
         hovered: isFocused || state.hoveredHandle === h.id,
         active: isActive,
@@ -584,17 +592,17 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
 
     // Footer legend inside clipped left panel
     ctx.fillStyle = PALETTE.sub;
-    ctx.font = isCompact ? "9.5px sans-serif" : "10.5px sans-serif";
+    ctx.font = isCompact ? "9px sans-serif" : "10.5px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const footerText = fitText(
       ctx,
       isCompact
-        ? `K=${sim.numNegatives} negatives sized by softmax weight`
+        ? `K=${sim.numNegatives} negs sized by softmax`
         : `Negatives (K = ${sim.numNegatives}) sized by softmax penalty weight`,
       left.w - 12
     );
-    ctx.fillText(footerText, left.x + left.w * 0.5, left.y + left.h - 9);
+    ctx.fillText(footerText, left.x + left.w * 0.5, left.y + left.h - (isCompact ? 7 : 9));
 
     ctx.restore();
 

@@ -526,9 +526,12 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
   getHandles: (safe: SafeRect, state: LabRenderState<LabL7Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
     const { left } = computeResponsiveTwoPanels(safe, true, true);
-    const trackX0 = left.x + 28;
-    const trackX1 = Math.max(trackX0 + 24, left.x + left.w - 28);
-    const handleY = left.h < 135 ? left.y + left.h - 10 : left.y + left.h - 14;
+    const isUltraCompact = left.h < 135;
+    const trackX0 = isUltraCompact ? left.x + left.w - 106 : left.x + 28;
+    const trackX1 = isUltraCompact
+      ? Math.max(trackX0 + 24, left.x + left.w - 16)
+      : Math.max(trackX0 + 24, left.x + left.w - 28);
+    const handleY = isUltraCompact ? left.y + left.h - 18 : left.y + left.h - 14;
     const t =
       state.sim.view === "boltzmann"
         ? clamp((state.sim.beta - 0.03) / (2.0 - 0.03), 0, 1)
@@ -538,7 +541,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         id: "sim-handle",
         x: trackX0 + t * (trackX1 - trackX0),
         y: handleY,
-        radius: left.h < 135 ? 8 : 10,
+        radius: isUltraCompact ? 8 : 10,
         label:
           state.sim.view === "boltzmann"
             ? `beta: ${state.sim.beta.toFixed(2)}`
@@ -550,8 +553,11 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabL7Sim) => {
     if (handleId === "sim-handle") {
       const { left } = computeResponsiveTwoPanels(pointer.safe, true, true);
-      const trackX0 = left.x + 28;
-      const trackX1 = Math.max(trackX0 + 24, left.x + left.w - 28);
+      const isUltraCompact = left.h < 135;
+      const trackX0 = isUltraCompact ? left.x + left.w - 106 : left.x + 28;
+      const trackX1 = isUltraCompact
+        ? Math.max(trackX0 + 24, left.x + left.w - 16)
+        : Math.max(trackX0 + 24, left.x + left.w - 28);
       const inTrack = pointer.x >= trackX0 - 12 && pointer.x <= trackX1 + 12;
 
       if (sim.view === "boltzmann") {
@@ -629,17 +635,23 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
     ctx.textBaseline = "alphabetic";
 
     const isUltraCompact = two.left.h < 135;
-    const trackY = isUltraCompact ? two.left.y + two.left.h - 10 : two.left.y + two.left.h - 14;
-    const trackX0 = two.left.x + 28;
-    const trackX1 = Math.max(trackX0 + 24, two.left.x + two.left.w - 28);
+    const trackY = isUltraCompact ? two.left.y + two.left.h - 18 : two.left.y + two.left.h - 14;
+    const trackX0 = isUltraCompact ? two.left.x + two.left.w - 106 : two.left.x + 28;
+    const trackX1 = isUltraCompact
+      ? Math.max(trackX0 + 24, two.left.x + two.left.w - 16)
+      : Math.max(trackX0 + 24, two.left.x + two.left.w - 28);
 
     if (sim.view === "boltzmann") {
       const axisPadL = isCompact ? 26 : 30;
       const innerX = left.x + axisPadL;
-      const innerW = Math.max(60, left.w - axisPadL - 6);
+      const innerW = isUltraCompact
+        ? Math.max(60, left.w - axisPadL - 122)
+        : Math.max(60, left.w - axisPadL - 6);
       const legendY = isUltraCompact ? left.y + 1 : left.y + 4;
       const chartTop = isUltraCompact ? left.y + 12 : left.y + 18;
-      const maxChartBottom = Math.min(left.y + left.h - 18, trackY - (isUltraCompact ? 46 : 52));
+      const maxChartBottom = isUltraCompact
+        ? left.y + left.h - 16
+        : Math.min(left.y + left.h - 18, trackY - 52);
       const chartH = Math.max(18, maxChartBottom - chartTop);
       const baselineY = chartTop + chartH;
 
@@ -702,10 +714,14 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.textAlign = "left";
     } else {
       const innerX = left.x + (isCompact ? 14 : 20);
-      const innerW = Math.max(60, left.w - (isCompact ? 22 : 30));
+      const innerW = isUltraCompact
+        ? Math.max(60, left.w - (isCompact ? 22 : 30) - 118)
+        : Math.max(60, left.w - (isCompact ? 22 : 30));
       const legendY = isUltraCompact ? left.y + 7 : left.y + 10;
       const chartTop = isUltraCompact ? left.y + 12 : left.y + 18;
-      const maxChartBottom = Math.min(left.y + left.h - 18, trackY - (isUltraCompact ? 46 : 52));
+      const maxChartBottom = isUltraCompact
+        ? left.y + left.h - 16
+        : Math.min(left.y + left.h - 18, trackY - 52);
       const chartH = Math.max(18, maxChartBottom - chartTop);
       const baselineY = chartTop + chartH;
 
@@ -713,7 +729,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.fillStyle = PALETTE.blue;
       ctx.fillText("L_DPO(u)", innerX, legendY);
       ctx.fillStyle = PALETTE.orange;
-      ctx.fillText("Grad beta(1-sig)", innerX + 60, legendY);
+      ctx.fillText("Grad beta(1-sig)", innerX + (isUltraCompact ? 54 : 60), legendY);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;

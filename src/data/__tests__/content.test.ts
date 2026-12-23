@@ -41,7 +41,7 @@ const EXPECTED_PILLAR_COUNTS: Record<PillarId, number> = {
   pillar4: 8,
   pillar5: 7,
   pillar6_llm: 13,
-  pillar7_cv: 4
+  pillar7_cv: 6
 };
 
 const expectedTotalLabs = Object.values(EXPECTED_PILLAR_COUNTS).reduce((a, b) => a + b, 0);
@@ -261,7 +261,7 @@ function collectLabTexts(lab: (typeof ALL_LABS)[number]): { label: string; text:
 describe("Physical AI Studying Gym content integrity", () => {
   it("registers all labs in order with unique slugs and codes and exact per-pillar counts", () => {
     expect(ALL_LABS).toHaveLength(expectedTotalLabs);
-    expect(expectedTotalLabs).toBe(94);
+    expect(expectedTotalLabs).toBe(96);
 
     const slugs = ALL_LABS.map((l) => l.slug);
     const codes = ALL_LABS.map((l) => l.code);
@@ -280,7 +280,7 @@ describe("Physical AI Studying Gym content integrity", () => {
       "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8",
       "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7",
       "L.1", "L.2", "L.3", "L.4", "L.5", "L.6", "L.7", "L.8", "L.9", "L.10", "L.11", "L.12", "L.13",
-      "V.1", "V.2", "V.3", "V.4"
+      "V.1", "V.2", "V.3", "V.4", "V.5", "V.6"
     ]);
 
     for (const pid of PILLAR_IDS) {
@@ -881,6 +881,143 @@ describe("Physical AI Studying Gym content integrity", () => {
     expect(
       hits,
       `Found forbidden internal IDs, raw labels, or long HUD labels:\n${hits.join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("enforces hardened adversarial remediation lints across all 96 labs (delimiters, cites, visibleControls, whyExplanation, camelCase leaks)", () => {
+    const LEGACY_PILLARS = new Set(["foundations", "pillar1", "pillar2", "pillar3", "pillar4", "pillar5"]);
+    const PROPER_NOUN_ALLOWLIST = new Set([
+      "RoPE", "LoRA", "QLoRA", "DoRA", "GaLore", "MuP", "muP", "InfoNCE", "ProtoNet", "RealNVP",
+      "DeltaNet", "PointNet", "CenterPoint", "BoxInst", "DeepSeek", "StreamingLLM", "SimCLR",
+      "DINOv2", "Marigold", "MiDaS", "DUSt3R", "PageRank", "NeRF", "PhysTwin", "SwiGLU",
+      "RMSNorm", "PagedAttention", "FlashAttention", "Sinkhorn", "LeNet", "ResNet", "ConvNeXt",
+      "GraphSAGE", "ReLU", "GeLU", "SiLU", "SoftMax", "PyTorch", "TensorFlow", "DeepMind",
+      "OpenAI", "MiniMax", "AdaGrad", "RMSProp", "AdaLN", "CrossAttn", "SelfAttn", "MultiHead",
+      "DeBERTa", "PaLM", "LLaMA", "Mixtral", "DeepSets", "BayesOpt", "GridWorld", "ValueIter",
+      "PolicyIter", "ReAct", "Toolformer", "AlphaZero", "MuZero", "DreamerV3", "SoftPlus",
+      "LayerNorm", "BatchNorm", "GroupNorm", "WeightDecay", "AdaFactor", "LogSumExp",
+      "Softmax", "Sigmoid", "Tanh", "LeakyReLU", "ELU", "GLoRA", "LoRA+", "FastICA",
+      "LightGBM", "XGBoost", "AdaBoost", "WordPiece", "UnigramLM", "SentencePiece"
+    ]);
+    const stopWords = new Set([
+      "the", "and", "for", "that", "this", "with", "from", "into", "when", "then", "than",
+      "your", "you", "our", "are", "was", "were", "has", "have", "had", "not", "but", "all",
+      "can", "will", "its", "their", "they", "them", "each", "both", "more", "most", "only",
+      "also", "over", "very", "just", "such", "does", "why", "how", "what", "which", "where"
+    ]);
+    const tokenize = (s: string): Set<string> =>
+      new Set(
+        s
+          .toLowerCase()
+          .replace(/\$[^$]*\$/g, " ")
+          .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
+          .replace(/[^a-z0-9]+/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length >= 3 && !stopWords.has(w))
+      );
+
+    const errors: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      // 1. Zero raw \(, \), \[, \] delimiters across all 96 labs (Rich.tsx only parses $/$$)
+      for (const { label, text } of collectLabTexts(lab)) {
+        if (/\\\(|\\\)|\\\[|\\\]/.test(text)) {
+          errors.push(`${label}: forbidden raw \\(...\\) or \\[...\\] delimiter`);
+        }
+      }
+
+      if (LEGACY_PILLARS.has(lab.pillarId)) continue;
+
+      const controlKeys = new Set(lab.controls.map((c) => c.key));
+      const leakedControlKeys = lab.controls
+        .map((c) => c.key)
+        .filter((k) => /[a-z][A-Z]/.test(k) && !PROPER_NOUN_ALLOWLIST.has(k));
+
+      // 2. Zero inline [@cite] markers in introPages or steps (allowed only in diveDeeper)
+      for (const intro of lab.introPages ?? []) {
+        if (/\[@[a-zA-Z0-9_-]+/.test(intro.body) || /\[@[a-zA-Z0-9_-]+/.test(intro.callout ?? "")) {
+          errors.push(`${lab.code} intro(${intro.id}): inline [@cite] outside diveDeeper`);
+        }
+      }
+
+      for (const step of lab.steps) {
+        if (/\[@[a-zA-Z0-9_-]+/.test(step.body) || /\[@[a-zA-Z0-9_-]+/.test(step.whyExplanation ?? "")) {
+          errors.push(`${lab.code} step(${step.id}): inline [@cite] outside diveDeeper`);
+        }
+        for (const bp of step.bridgePages ?? []) {
+          if (/\[@[a-zA-Z0-9_-]+/.test(bp.body)) {
+            errors.push(`${lab.code} bridge(${bp.id}): inline [@cite] outside diveDeeper`);
+          }
+        }
+
+        // 3. Step visibleControls completeness (<= 4 keys, all exist in lab.controls, view included if prompt asks to switch view)
+        const vc = step.visibleControls ?? [];
+        if (vc.length > 4) {
+          errors.push(`${lab.code} step(${step.id}): visibleControls has ${vc.length} keys (> 4)`);
+        }
+        for (const k of vc) {
+          if (!controlKeys.has(k)) {
+            errors.push(`${lab.code} step(${step.id}): visibleControls key "${k}" missing from lab.controls`);
+          }
+        }
+        const promptText = `${step.goal?.prompt ?? ""} ${step.tryPrompt ?? ""}`;
+        const viewCtrl = lab.controls.find((c) => c.key === "view" && c.kind === "segment");
+        if (viewCtrl && /\bswitch (to |the )?(view|tab)\b/i.test(promptText) && !vc.includes("view")) {
+          errors.push(`${lab.code} step(${step.id}): goal asks to switch view but "view" missing from visibleControls`);
+        }
+
+        // 4. Distinct whyExplanation (>= 140 chars, word-level Jaccard < 0.72 vs step.body)
+        const why = (step.whyExplanation ?? "").trim();
+        if (why.length < 140) {
+          errors.push(`${lab.code} step(${step.id}): whyExplanation too short (${why.length} < 140 chars)`);
+        } else {
+          const a = tokenize(step.body);
+          const b = tokenize(why);
+          let inter = 0;
+          for (const w of a) if (b.has(w)) inter++;
+          const union = a.size + b.size - inter;
+          const jaccard = union === 0 ? 0 : inter / union;
+          if (jaccard >= 0.72) {
+            errors.push(`${lab.code} step(${step.id}): whyExplanation too similar to body (Jaccard=${jaccard.toFixed(2)})`);
+          }
+        }
+      }
+
+      // 5. Zero leaked camelCase control keys in user prose (strip #lab= URLs)
+      if (leakedControlKeys.length > 0) {
+        const userFields: { label: string; text: string }[] = [
+          ...lab.controls.map((c) => ({ label: `${lab.code} control(${c.key}).label`, text: c.label })),
+          ...(lab.introPages ?? []).flatMap((i) => [
+            { label: `${lab.code} intro(${i.id}).body`, text: i.body },
+            { label: `${lab.code} intro(${i.id}).callout`, text: i.callout ?? "" }
+          ]),
+          ...lab.steps.flatMap((s) => [
+            { label: `${lab.code} step(${s.id}).body`, text: s.body },
+            { label: `${lab.code} step(${s.id}).goal.prompt`, text: s.goal?.prompt ?? "" },
+            { label: `${lab.code} step(${s.id}).tryPrompt`, text: s.tryPrompt ?? "" },
+            { label: `${lab.code} step(${s.id}).whyExplanation`, text: s.whyExplanation ?? "" }
+          ]),
+          ...(lab.masteryQuiz ?? []).flatMap((q) => [
+            { label: `${lab.code} quiz(${q.id}).question`, text: q.question },
+            { label: `${lab.code} quiz(${q.id}).explanation`, text: q.explanation },
+            ...q.options.map((o, idx) => ({ label: `${lab.code} quiz(${q.id}).options[${idx}]`, text: o }))
+          ])
+        ];
+        for (const f of userFields) {
+          const stripped = f.text.replace(/\(#lab=[a-zA-Z0-9_-]+\)/g, "");
+          for (const key of leakedControlKeys) {
+            const re = new RegExp(`\\b${key}\\b`);
+            if (re.test(stripped)) {
+              errors.push(`${f.label}: leaked control key "${key}"`);
+            }
+          }
+        }
+      }
+    }
+
+    expect(
+      errors,
+      `Hardened adversarial remediation lint failures (${errors.length}):\n${errors.join("\n")}`
     ).toEqual([]);
   });
 });

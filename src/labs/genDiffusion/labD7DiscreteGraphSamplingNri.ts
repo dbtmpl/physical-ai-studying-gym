@@ -15,6 +15,7 @@ import {
   computeResponsiveTwoPanels,
   drawDragHandle,
   drawPanelFrame,
+  drawPillLabel,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import { computeNriDiscreteGraphSampling } from "../../sim/discreteSamplingCore";
@@ -70,16 +71,28 @@ function syncSimWithParams(sim: LabD7Sim, params: LabParams): void {
   }
 }
 
+function isCompactTrackPanel(panel: { w: number; h: number }): boolean {
+  return panel.h < 145 || panel.w < 260;
+}
+
 function getHandleTrack(panel: { x: number; y: number; w: number; h: number }): {
   x0: number;
   x1: number;
   y: number;
+  compact: boolean;
 } {
+  const compact = isCompactTrackPanel(panel);
+  if (compact) {
+    const x0 = panel.x + 16;
+    const x1 = Math.max(x0 + 24, panel.x + panel.w - 82);
+    const y = panel.y + panel.h - 9;
+    return { x0, x1, y, compact };
+  }
   const padX = Math.min(40, Math.max(24, panel.w * 0.12));
   const x0 = panel.x + padX;
   const x1 = Math.max(x0 + 24, panel.x + panel.w - padX);
   const y = panel.y + panel.h - 16;
-  return { x0, x1, y };
+  return { x0, x1, y, compact };
 }
 
 const LabD7Inspector: React.FC<LabInspectorProps<LabD7Sim>> = ({ params, setParam }) => {
@@ -262,14 +275,14 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         id: "temp-handle",
         x: leftTrack.x0 + tempFrac * (leftTrack.x1 - leftTrack.x0),
         y: leftTrack.y,
-        radius: 10,
+        radius: leftTrack.compact ? 7 : 10,
         label: `tau: ${state.sim.temperature.toFixed(2)}`
       },
       {
         id: "kl-handle",
         x: rightTrack.x0 + klFrac * (rightTrack.x1 - rightTrack.x0),
         y: rightTrack.y,
-        radius: 10,
+        radius: rightTrack.compact ? 7 : 10,
         label: `KL: ${state.sim.klSparsityWeight.toFixed(2)}`
       }
     ];
@@ -693,9 +706,9 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
 
       const isLeftCompact = left.w < 260 || left.h < 175;
       const isRightCompact = right.w < 260 || right.h < 175;
-      const handleReserve = isLeftCompact ? 46 : 48;
       const leftTrack = getHandleTrack(panels.left);
       const rightTrack = getHandleTrack(panels.right);
+      const handleReserve = leftTrack.compact ? 18 : 48;
 
       // Left panel: legend + trajectories + graph
       ctx.save();
@@ -711,7 +724,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       ctx.lineTo(leftTrack.x1, leftTrack.y);
       ctx.stroke();
 
-      const legendH = isLeftCompact ? 15 : 18;
+      const legendH = isLeftCompact ? 13 : 18;
       const legY = left.y + (isLeftCompact ? 6 : 8);
       let legX = left.x + 8;
       const addLegend = (color: string, label: string, dashed = false) => {
@@ -740,7 +753,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       const px = left.x + 8;
       const py = left.y + legendH;
       const pw = Math.max(40, left.w - 16);
-      const ph = Math.max(36, left.h - legendH - handleReserve);
+      const ph = Math.max(22, left.h - legendH - handleReserve);
 
       ctx.fillStyle = "#fafbfc";
       ctx.fillRect(px, py, pw, ph);
@@ -766,8 +779,8 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       }
       const spanX = Math.max(1.2, maxX - minX);
       const spanY = Math.max(1.2, maxY - minY);
-      const padWorldX = spanX * 0.18;
-      const padWorldY = spanY * 0.18;
+      const padWorldX = spanX * (isLeftCompact ? 0.24 : 0.18);
+      const padWorldY = spanY * (isLeftCompact ? 0.26 : 0.18);
       const mapX = (wx: number) =>
         px + ((wx - (minX - padWorldX)) / (spanX + 2 * padWorldX)) * pw;
       const mapY = (wy: number) =>
@@ -835,19 +848,22 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       }
 
       // Particle nodes
+      const nodeR = isLeftCompact ? 7 : 10;
       nodes.forEach((pt, idx) => {
+        const nx = clamp(pt[0], px + nodeR + 1, px + pw - nodeR - 1);
+        const ny = clamp(pt[1], py + nodeR + 1, py + ph - nodeR - 1);
         ctx.fillStyle = PALETTE.blue;
         ctx.beginPath();
-        ctx.arc(pt[0], pt[1], isLeftCompact ? 8 : 10, 0, Math.PI * 2);
+        ctx.arc(nx, ny, nodeR, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.fillStyle = "#ffffff";
-        ctx.font = isLeftCompact ? "bold 8px sans-serif" : "bold 9.5px sans-serif";
+        ctx.font = isLeftCompact ? "bold 7.5px sans-serif" : "bold 9.5px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`P${idx}`, pt[0], pt[1]);
+        ctx.fillText(`P${idx}`, nx, ny);
       });
 
       ctx.restore();
@@ -867,13 +883,13 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       ctx.lineTo(rightTrack.x1, rightTrack.y);
       ctx.stroke();
 
-      const rightHandleReserve = isRightCompact ? 46 : 48;
+      const rightHandleReserve = rightTrack.compact ? 13 : 48;
       const rx = right.x + 10;
       const rw = Math.max(70, right.w - 20);
-      const barsTop = right.y + (isRightCompact ? 11 : 15);
-      const rawAvail = right.h - (barsTop - right.y) - rightHandleReserve;
-      const summaryH = rawAvail >= 96 ? (isRightCompact ? 26 : 32) : rawAvail >= 76 ? 14 : 0;
-      const barsAvailH = Math.max(40, rawAvail - summaryH);
+      const barsTop = right.y + (isRightCompact ? 9 : 15);
+      const rawAvail = Math.max(24, right.h - (barsTop - right.y) - rightHandleReserve);
+      const summaryH = rawAvail >= 96 ? (isRightCompact ? 26 : 32) : rawAvail >= 82 ? 14 : 0;
+      const barsAvailH = Math.max(24, rawAvail - summaryH);
       const rowH = barsAvailH / EDGE_PAIRS.length;
       const labelW = isRightCompact ? 46 : 62;
       const valW = isRightCompact ? 28 : 34;
@@ -909,7 +925,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         const by = y + (rowH - bh) * 0.5;
 
         ctx.fillStyle = isTrue ? PALETTE.green : PALETTE.sub;
-        ctx.font = isRightCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+        ctx.font = isRightCompact ? (rowH < 7 ? "8px sans-serif" : "8.5px sans-serif") : "9.5px sans-serif";
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
         ctx.fillText(`(${u},${v})${isTrue ? "*" : ""}`, barX - 5, y + rowH * 0.5);
@@ -979,10 +995,10 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
 
       const isLeftCompact = left.w < 260 || left.h < 175;
       const isRightCompact = right.w < 260 || right.h < 175;
-      const leftHandleReserve = isLeftCompact ? 46 : 48;
-      const rightHandleReserve = isRightCompact ? 46 : 48;
       const leftTrack = getHandleTrack(panels.left);
       const rightTrack = getHandleTrack(panels.right);
+      const leftHandleReserve = leftTrack.compact ? 24 : 48;
+      const rightHandleReserve = rightTrack.compact ? 16 : 48;
 
       // Left panel: sweep temperature 0.1..3.0
       ctx.save();
@@ -1003,7 +1019,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       const gx = left.x + yAxisW;
       const gy = left.y + legH;
       const gw = Math.max(40, left.w - yAxisW - 8);
-      const gh = Math.max(24, left.h - legH - leftHandleReserve - 14);
+      const gh = Math.max(16, left.h - legH - leftHandleReserve - 10);
 
       // Compact legend
       ctx.font = isLeftCompact ? "8px sans-serif" : "9px sans-serif";
@@ -1193,12 +1209,27 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       ? labD7DiscreteGraphSamplingNri.getHandles(safe, state)
       : [];
     for (const h of handles) {
-      drawDragHandle(ctx, h, {
+      const panel = h.id === "temp-handle" ? panels.left : panels.right;
+      const bounds = h.id === "temp-handle" ? leftBounds : rightBounds;
+      const accent = h.id === "temp-handle" ? PALETTE.blue : PALETTE.purple;
+      const compactTrack = isCompactTrackPanel(panel);
+      drawDragHandle(ctx, compactTrack ? { ...h, label: undefined } : h, {
         hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
         active: state.activeHandle === h.id,
-        accent: h.id === "temp-handle" ? PALETTE.blue : PALETTE.purple,
-        bounds: h.id === "temp-handle" ? leftBounds : rightBounds
+        accent,
+        bounds
       });
+      if (compactTrack && h.label) {
+        drawPillLabel(ctx, h.label, panel.x + panel.w - 8, h.y, {
+          align: "right",
+          color: PALETTE.ink,
+          border: accent + "66",
+          font: "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+          padX: 5,
+          padY: 1,
+          bounds: panel
+        });
+      }
     }
   }
 };

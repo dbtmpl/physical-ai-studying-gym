@@ -69,15 +69,15 @@ Tracks execution of all fixes surfaced by the three Neon adversarial reviews acr
 - [x] Register in `index.ts`, `registry.ts`, `curriculum.ts`, `content.test.ts` & commit Wave D
 
 ## Wave E: `P7` Spatial CV (`V.1`–`V.6`, `4 -> 6` Labs) & Hardened Automated Audits
-- [ ] `V.1` `detr-set-prediction-dinov2-open-vocab`
-- [ ] `V.2` `potts-mask-sam-temporal-memory`
-- [ ] `V.3` `lidar-sparse-conv-bev-occupancy-fusion`
-- [ ] `V.4` `generative-perception-active-eig-world-eval`
-- [ ] `V.5` `epipolar-geometry-optical-flow-monocular-depth-pointmaps` (new)
-- [ ] `V.6` `pointnet-deep-sets-weakly-supervised-3d-masks` (new)
-- [ ] Harden `src/data/__tests__/content.test.ts` (`96` labs + new lints)
-- [ ] Harden `src/labs/__tests__/canvasLayoutAudit.test.ts` (4 viewports, all `view` options, handle-pill overlaps)
-- [ ] Verify Wave E tests, build, and commit
+- [x] `V.1` `detr-set-prediction-dinov2-open-vocab`
+- [x] `V.2` `potts-mask-sam-temporal-memory`
+- [x] `V.3` `lidar-sparse-conv-bev-occupancy-fusion`
+- [x] `V.4` `generative-perception-active-eig-world-eval`
+- [x] `V.5` `epipolar-geometry-optical-flow-monocular-depth-pointmaps` (new)
+- [x] `V.6` `pointnet-deep-sets-weakly-supervised-3d-masks` (new)
+- [x] Harden `src/data/__tests__/content.test.ts` (`96` labs + new lints)
+- [x] Harden `src/labs/__tests__/canvasLayoutAudit.test.ts` (4 viewports, all `view` options, handle-pill overlaps)
+- [x] Verify Wave E tests, build, and commit
 
 ## Wave F: Full 96-Lab Playwright E2E, Visual Check, `README.md`, Push & CI/Pages
 - [ ] Update `e2e/explorer.spec.ts` for 96 labs, `375x667` & `844x390` checks, and drag-to-slider sync

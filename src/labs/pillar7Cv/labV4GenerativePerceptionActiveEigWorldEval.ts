@@ -38,6 +38,10 @@ const DEFAULT_PARAMS: LabParams = {
   numEvalSeeds: 12
 };
 
+function buildParamsKey(sim: LabV4Sim): string {
+  return `${sim.view}|${sim.camAngleDeg}|${sim.numRays}|${sim.diffusionNoiseScale.toFixed(2)}|${sim.rolloutHorizon}|${sim.numEvalSeeds}`;
+}
+
 function toSimParams(params: LabParams): LabV4Sim {
   const viewRaw = String(params.view ?? "eig");
   const view: "eig" | "eval" = viewRaw === "eval" ? "eval" : "eig";
@@ -46,8 +50,9 @@ function toSimParams(params: LabParams): LabV4Sim {
   const diffusionNoiseScale = clamp(Number(params.diffusionNoiseScale ?? 0.45), 0.05, 1.0);
   const rolloutHorizon = clamp(Math.round(Number(params.rolloutHorizon ?? 12)), 2, 24);
   const numEvalSeeds = clamp(Math.round(Number(params.numEvalSeeds ?? 12)), 4, 40);
-  const lastParamsKey = `${view}|${camAngleDeg}|${numRays}|${diffusionNoiseScale.toFixed(2)}|${rolloutHorizon}|${numEvalSeeds}`;
-  return { view, camAngleDeg, numRays, diffusionNoiseScale, rolloutHorizon, numEvalSeeds, lastParamsKey };
+  const sim: LabV4Sim = { view, camAngleDeg, numRays, diffusionNoiseScale, rolloutHorizon, numEvalSeeds, lastParamsKey: "" };
+  sim.lastParamsKey = buildParamsKey(sim);
+  return sim;
 }
 
 function syncSimWithParams(sim: LabV4Sim, params: LabParams): void {
@@ -55,6 +60,51 @@ function syncSimWithParams(sim: LabV4Sim, params: LabParams): void {
   if (sim.lastParamsKey !== next.lastParamsKey) {
     Object.assign(sim, next);
   }
+}
+
+function getPanelInnerRect(p: { x: number; y: number; w: number; h: number }) {
+  const isCompactH = p.h < 148;
+  const isUltraCompact = p.h < 120;
+  const isNarrowW = p.w < 460;
+  const pad = isCompactH ? (isUltraCompact ? 6 : 8) : isNarrowW ? 10 : 12;
+  const headerH = isCompactH ? (isUltraCompact ? 19 : 22) : isNarrowW ? 30 : 34;
+  const x = p.x + pad;
+  const y = p.y + headerH;
+  const w = Math.max(20, p.w - pad * 2);
+  const h = Math.max(20, p.h - headerH - pad);
+  return { x, y, w, h };
+}
+
+function getV4TrackBounds(left: { x: number; y: number; w: number; h: number }) {
+  const isSideTrack = left.w >= 220 && left.h < 185;
+  if (isSideTrack) {
+    const sideW = clamp(Math.round(left.w * 0.38), 106, 138);
+    const sideX = left.x + left.w - sideW;
+    const trackX = sideX + 12;
+    const trackW = Math.max(44, sideW - 24);
+    const handleY = left.y + left.h - 14;
+    return {
+      isSideTrack: true,
+      sideX,
+      sideW,
+      trackX,
+      trackW,
+      handleY,
+      bounds: { x: sideX, y: left.y, w: sideW, h: left.h }
+    };
+  }
+  const trackW = clamp(left.w - 48, 80, 260);
+  const trackX = left.x + (left.w - trackW) * 0.5;
+  const handleY = left.y + left.h - 14;
+  return {
+    isSideTrack: false,
+    sideX: left.x,
+    sideW: left.w,
+    trackX,
+    trackW,
+    handleY,
+    bounds: left
+  };
 }
 
 const LabV4Inspector: React.FC<LabInspectorProps<LabV4Sim>> = ({ params, setParam }) => {
@@ -280,7 +330,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       id: "intro-1",
       kicker: "Active Perception",
       title: "Choosing Camera Views by Information Gain",
-      body: "Static cameras miss whatever hides behind an occluder wall. Active next-best-view planning casts candidate rays over an occupancy belief grid and moves the camera toward the angle that reduces Shannon binary entropy the most.",
+      body: "A static robot camera stalled behind a barrier gains zero information about hidden hazards until it actively moves to a clearer viewpoint. On the left panel, a 12x12 occupancy belief map places a dark occluder wall between the blue camera cone and an amber pocket of unknown cells. Drag the angle handle along its track to orbit the camera while the right panel plots Expected Information Gain across all angles with red current and green best markers.",
       callout: "Expected Information Gain scores viewpoints in exact bits of uncertainty removed.",
       presetPatch: { view: "eig", camAngleDeg: 0, numRays: 18 }
     },
@@ -369,7 +419,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       visibleControls: ["view", "diffusionNoiseScale", "rolloutHorizon"],
       focusHandles: ["sim-handle"],
       takeaway: "Latent diffusion ensembles reveal high epistemic depth variance right at occlusion boundaries.",
-      whyExplanation: "Each sample denoises independently across the step discontinuity, splitting between near and far depths around x = 9..11 while staying tightly clustered over flat surfaces.",
+      whyExplanation: "Each sample denoises independently across the step discontinuity, splitting between near and far depths around $x = 9..11$ while staying tightly clustered over flat surfaces.",
       goal: {
         prompt: "Switch to World Eval view and set Diffusion Noise >= 0.75.",
         check: (sim: LabV4Sim) => sim.view === "eval" && sim.diffusionNoiseScale >= 0.75,
@@ -379,6 +429,17 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
         label: "Empirical Depth Uncertainty",
         formula: "\\sigma(x) = \\sqrt{\\frac{1}{S - 1} \\sum_{s=1}^{S} \\left(d_s(x) - \\bar{d}(x)\\right)^2}",
         citations: ["ke2024marigold"]
+      },
+      microCheck: {
+        question: "Where does a multi-sample latent diffusion depth ensemble show the largest standard deviation?",
+        options: [
+          "Across flat, uniform walls far from any object boundary",
+          "Right at sharp foreground-to-background occlusion step edges",
+          "Only at pixels with zero camera noise and constant depth",
+          "Inside already-observed free space behind the robot"
+        ],
+        correctIndex: 1,
+        explanation: "Denoising trajectories agree tightly on smooth surfaces but split between near and far modes across sharp occlusion boundaries, inflating ensemble spread there."
       }
     },
     {
@@ -399,7 +460,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       visibleControls: ["view", "rolloutHorizon", "numEvalSeeds"],
       focusHandles: ["sim-handle"],
       takeaway: "Paired bootstrap confidence intervals shrink with more seeds while revealing closed-loop rank reversal.",
-      whyExplanation: "Policy A starts stronger open-loop yet decays faster per step ($0.085$ vs $0.032$), so long horizons flip the winner toward B while more seeds narrow bootstrap uncertainty around B minus A.",
+      whyExplanation: "Policy A starts stronger open-loop yet decays faster per step ($0.085$ vs $0.032$), so long horizons flip the winner toward Policy B while more seeds narrow bootstrap uncertainty around $B - A$.",
       goal: {
         prompt: "Set Rollout Horizon >= 18 and Eval Seeds >= 30 in World Eval view.",
         check: (sim: LabV4Sim) => sim.view === "eval" && sim.rolloutHorizon >= 18 && sim.numEvalSeeds >= 30,
@@ -409,6 +470,17 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
         label: "Paired Bootstrap Difference",
         formula: "\\Delta^*_b = \\frac{1}{M} \\sum_{i=1}^{M} \\left(R^{(B)}_{\\pi_b(i)} - R^{(A)}_{\\pi_b(i)}\\right)",
         citations: ["bishop2006prml"]
+      },
+      microCheck: {
+        question: "Why should world-model policies be compared using multi-seed closed-loop rollouts with paired bootstrap confidence intervals?",
+        options: [
+          "Because single-step open-loop tests mask compounding drift and small seed counts can flip rankings by chance",
+          "Because open-loop replay always runs 100 times slower on GPUs",
+          "Because bootstrap resampling forces every policy to achieve identical scores",
+          "Because closed-loop rollouts eliminate the need for initial states"
+        ],
+        correctIndex: 0,
+        explanation: "Closed-loop rollouts expose compounding multi-step drift that open-loop resets hide, while paired bootstrap intervals quantify whether the gap is statistically reliable across seeds."
       }
     }
   ],
@@ -513,12 +585,18 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
 
   getHandles: (safe: SafeRect, state: LabRenderState<LabV4Sim>): DragHandle[] => {
     syncSimWithParams(state.sim, state.params);
-    const { left } = computeResponsiveTwoPanels(safe, true, true);
+    const panels = computeResponsiveTwoPanels(safe, true, true);
+    const leftInner = getPanelInnerRect(panels.left);
+    const track = getV4TrackBounds(leftInner);
+    const t =
+      state.sim.view === "eig"
+        ? clamp(state.sim.camAngleDeg / 350, 0, 1)
+        : clamp((state.sim.diffusionNoiseScale - 0.05) / (1.0 - 0.05), 0, 1);
     return [
       {
         id: "sim-handle",
-        x: left.x + left.w * 0.5,
-        y: left.y + left.h - 14,
+        x: track.trackX + t * track.trackW,
+        y: track.handleY,
         radius: 9,
         label: state.sim.view === "eig" ? "drag angle" : "drag noise"
       }
@@ -526,13 +604,21 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
   },
 
   onDrag: (handleId: string, pointer: PointerCtx, sim: LabV4Sim) => {
-    if (handleId === "sim-handle") {
-      if (sim.view === "eig") {
-        sim.camAngleDeg = ((Math.round(sim.camAngleDeg + pointer.dx * 1.2) % 360) + 360) % 360;
-      } else {
-        sim.diffusionNoiseScale = clamp(sim.diffusionNoiseScale + pointer.dx * 0.005, 0.05, 1.0);
-      }
+    if (handleId !== "sim-handle") return;
+    const panels = computeResponsiveTwoPanels(pointer.safe, true, true);
+    const leftInner = getPanelInnerRect(panels.left);
+    const track = getV4TrackBounds(leftInner);
+    const t = clamp((pointer.x - track.trackX) / Math.max(1, track.trackW), 0, 1);
+    if (sim.view === "eig") {
+      const nextAngle = clamp(Math.round((t * 350) / 10) * 10, 0, 350);
+      sim.camAngleDeg = nextAngle;
+      pointer.setParam?.("camAngleDeg", nextAngle);
+    } else {
+      const nextNoise = Math.round(clamp(0.05 + t * 0.95, 0.05, 1.0) * 20) / 20;
+      sim.diffusionNoiseScale = nextNoise;
+      pointer.setParam?.("diffusionNoiseScale", nextNoise);
     }
+    sim.lastParamsKey = buildParamsKey(sim);
   },
 
   getHud: (sim: LabV4Sim, params: LabParams): HudMetric[] => {
@@ -571,40 +657,49 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       numEvalSeeds: sim.numEvalSeeds
     });
 
-    const { left, right } = computeResponsiveTwoPanels(safe, true, true);
-    const isCompact = left.w < 260 || left.h < 220;
-
-    drawPanelFrame(
+    const panels = computeResponsiveTwoPanels(safe, true, true);
+    const left = drawPanelFrame(
       ctx,
-      left.x,
-      left.y,
-      left.w,
-      left.h,
+      panels.left.x,
+      panels.left.y,
+      panels.left.w,
+      panels.left.h,
       sim.view === "eig" ? "Belief Map & Camera FOV" : "Diffusion Depth Ensemble",
       undefined,
       PALETTE.blue
     );
-    drawPanelFrame(
+    const right = drawPanelFrame(
       ctx,
-      right.x,
-      right.y,
-      right.w,
-      right.h,
+      panels.right.x,
+      panels.right.y,
+      panels.right.w,
+      panels.right.h,
       sim.view === "eig" ? "EIG vs Orbital Angle" : "Open vs Closed-Loop Policy",
       undefined,
       PALETTE.purple
     );
 
+    const track = getV4TrackBounds(left);
+    const isRightCompact = right.w < 260 || right.h < 130;
+
+    // Left panel content clipped strictly inside left inner rect
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(left.x, left.y, left.w, left.h);
+    ctx.clip();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
     if (sim.view === "eig") {
       const mapN = 12;
-      const cell = Math.max(5, Math.min((left.w - 32) / mapN, (left.h - 86) / mapN));
+      const gridAreaW = track.isSideTrack ? Math.max(40, track.sideX - left.x - 8) : Math.max(40, left.w - 12);
+      const gridAreaH = track.isSideTrack ? Math.max(40, left.h - 4) : Math.max(40, left.h - 84);
+      const cell = Math.max(4, Math.min(gridAreaW / mapN, gridAreaH / mapN));
       const gW = mapN * cell;
-      const startX = left.x + (left.w - gW) * 0.5;
-      const startY = left.y + (isCompact ? 22 : 30);
+      const startX = left.x + (gridAreaW - gW) * 0.5;
+      const startY = track.isSideTrack
+        ? left.y + (left.h - gW) * 0.5
+        : left.y + Math.max(2, (gridAreaH - gW) * 0.5);
 
       for (let r = 0; r < mapN; r++) {
         for (let c = 0; c < mapN; c++) {
@@ -620,6 +715,11 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       const lookAng = Math.atan2(5.5 - res.cameraPos[1], 5.5 - res.cameraPos[0]);
       const halfFov = (45 * Math.PI) / 180;
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(startX, startY, gW, gW);
+      ctx.clip();
+
       ctx.fillStyle = "rgba(42, 120, 214, 0.25)";
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -629,66 +729,38 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
 
       ctx.fillStyle = PALETTE.blue;
       ctx.beginPath();
-      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.min(4.5, Math.max(2.8, cell * 0.35)), 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = "9px sans-serif";
-      ctx.fillText(`EIG ${res.eigBits.toFixed(1)}b | Best ${res.bestAngleDeg} deg`, left.x + 14, left.y + left.h - 46);
-
-      // Right: EIG curve over 0..350 deg
-      const gx = right.x + 18;
-      const gy = right.y + (isCompact ? 26 : 36);
-      const gw = Math.max(80, right.w - 36);
-      const gh = Math.max(44, right.h - (isCompact ? 64 : 78));
-      const maxBits = Math.max(1, ...res.eigCurve.map((pt) => pt.eigBits));
-
-      ctx.strokeStyle = PALETTE.line;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(gx, gy, gw, gh);
-
-      ctx.strokeStyle = PALETTE.blue;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      res.eigCurve.forEach((pt, i) => {
-        const px = gx + (pt.angleDeg / 350) * gw;
-        const py = gy + gh - (pt.eigBits / maxBits) * (gh - 6) - 3;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
-
-      const curPx = gx + (sim.camAngleDeg / 350) * gw;
-      const curPy = gy + gh - (res.eigBits / maxBits) * (gh - 6) - 3;
-      ctx.fillStyle = PALETTE.red;
-      ctx.beginPath();
-      ctx.arc(curPx, curPy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      const bestPt = res.eigCurve.find((pt) => pt.angleDeg === res.bestAngleDeg) ?? res.eigCurve[0];
-      const bestPx = gx + (bestPt.angleDeg / 350) * gw;
-      const bestPy = gy + gh - (bestPt.eigBits / maxBits) * (gh - 6) - 3;
-      ctx.fillStyle = PALETTE.green;
-      ctx.beginPath();
-      ctx.arc(bestPx, bestPy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = "9px sans-serif";
-      ctx.fillText("Red=Now", gx, gy + gh + 14);
-      ctx.textAlign = "right";
-      ctx.fillText(`Green=Best (${res.bestAngleDeg} deg)`, gx + gw, gy + gh + 14);
-      ctx.textAlign = "left";
+      if (track.isSideTrack) {
+        const sx = track.sideX + 6;
+        if (left.h >= 76) ctx.fillText(`EIG: ${res.eigBits.toFixed(1)}b`, sx, left.y + 11);
+        if (left.h >= 90) ctx.fillText(`Best: ${res.bestAngleDeg} deg`, sx, left.y + 23);
+        if (left.h >= 106) ctx.fillText("Amber: Unknown", sx, left.y + 35);
+      } else {
+        ctx.fillText(
+          `EIG ${res.eigBits.toFixed(1)}b | Best ${res.bestAngleDeg} deg | Amber=Unknown`,
+          left.x + 6,
+          left.y + left.h - 68
+        );
+      }
     } else {
-      // Left: Diffusion depth ensemble
-      const gx = left.x + 18;
-      const gy = left.y + (isCompact ? 24 : 32);
-      const gw = Math.max(80, left.w - 36);
-      const gh = Math.max(40, left.h - (isCompact ? 90 : 104));
+      const gx = left.x + 6;
+      const gy = left.y + 4;
+      const gw = track.isSideTrack ? Math.max(60, track.sideX - left.x - 14) : Math.max(60, left.w - 12);
+      const gh = track.isSideTrack ? Math.max(36, left.h - 8) : Math.max(40, left.h - 84);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(gx, gy, gw, gh);
+      ctx.clip();
 
       ctx.fillStyle = "rgba(42, 120, 214, 0.22)";
       ctx.beginPath();
@@ -729,31 +801,123 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
+      ctx.restore();
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = "9px sans-serif";
-      ctx.fillText(
-        isCompact
-          ? `n=${sim.diffusionNoiseScale.toFixed(2)} | Red=True`
-          : `Noise ${sim.diffusionNoiseScale.toFixed(2)} | Red=True | Band=+/-1s`,
-        gx,
-        left.y + left.h - 46
-      );
+      if (track.isSideTrack) {
+        const sx = track.sideX + 6;
+        if (left.h >= 76) ctx.fillText(`Noise: ${sim.diffusionNoiseScale.toFixed(2)}`, sx, left.y + 11);
+        if (left.h >= 90) ctx.fillText("Red: True Depth", sx, left.y + 23);
+        if (left.h >= 106) ctx.fillText("Band: +/-1 sigma", sx, left.y + 35);
+      } else {
+        ctx.fillText(
+          `Noise ${sim.diffusionNoiseScale.toFixed(2)} | Red=True | Band=+/-1 sigma`,
+          gx,
+          left.y + left.h - 68
+        );
+      }
+    }
 
-      // Right: Open-loop vs closed-loop bars + stacked CI/Rank reversal badges
-      const rx = right.x + 16;
-      const rw = Math.max(80, right.w - 32);
-      const topY = right.y + (isCompact ? 24 : 32);
+    // Slider track inside left panel
+    const handles = labV4GenerativePerceptionActiveEigWorldEval.getHandles
+      ? labV4GenerativePerceptionActiveEigWorldEval.getHandles(safe, state)
+      : [];
+    const activeHandleX = handles[0]?.x ?? track.trackX + track.trackW * 0.5;
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(track.trackX, track.handleY);
+    ctx.lineTo(track.trackX + track.trackW, track.handleY);
+    ctx.stroke();
 
-      ctx.fillStyle = res.rankReversed ? PALETTE.red : PALETTE.green;
-      ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
-      ctx.fillText(res.rankReversed ? "Rank Reversal: YES" : "Rank Reversal: NO", rx, topY);
+    ctx.strokeStyle = PALETTE.blue;
+    ctx.beginPath();
+    ctx.moveTo(track.trackX, track.handleY);
+    ctx.lineTo(clamp(activeHandleX, track.trackX, track.trackX + track.trackW), track.handleY);
+    ctx.stroke();
+    ctx.restore();
+
+    // Right panel content clipped strictly inside right inner rect
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(right.x, right.y, right.w, right.h);
+    ctx.clip();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    if (sim.view === "eig") {
+      const gx = right.x + 6;
+      const gy = right.y + 4;
+      const gw = Math.max(60, right.w - 12);
+      const gh = Math.max(30, right.h - 24);
+      const maxBits = Math.max(1, ...res.eigCurve.map((pt) => pt.eigBits));
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(gx - 5, gy - 5, gw + 10, gh + 10);
+      ctx.clip();
+
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      res.eigCurve.forEach((pt, i) => {
+        const px = gx + (pt.angleDeg / 350) * gw;
+        const py = gy + gh - (pt.eigBits / maxBits) * (gh - 6) - 3;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      const curPx = gx + (sim.camAngleDeg / 350) * gw;
+      const curPy = gy + gh - (res.eigBits / maxBits) * (gh - 6) - 3;
+      ctx.fillStyle = PALETTE.red;
+      ctx.beginPath();
+      ctx.arc(curPx, curPy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      const bestPt = res.eigCurve.find((pt) => pt.angleDeg === res.bestAngleDeg) ?? res.eigCurve[0];
+      const bestPx = gx + (bestPt.angleDeg / 350) * gw;
+      const bestPy = gy + gh - (bestPt.eigBits / maxBits) * (gh - 6) - 3;
+      ctx.fillStyle = PALETTE.green;
+      ctx.beginPath();
+      ctx.arc(bestPx, bestPy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = PALETTE.sub;
       ctx.font = "9px sans-serif";
-      ctx.fillText(`95% CI (B-A): [${res.ciLow.toFixed(2)}, ${res.ciHigh.toFixed(2)}]`, rx, topY + 13);
+      ctx.fillText("Red=Now", gx, gy + gh + 13);
+      ctx.textAlign = "right";
+      ctx.fillText(`Green=Best (${res.bestAngleDeg} deg)`, gx + gw, gy + gh + 13);
+      ctx.textAlign = "left";
+    } else {
+      const rx = right.x + 6;
+      const rw = Math.max(60, right.w - 12);
+      const topY = right.y + 11;
 
-      const bY = topY + 24;
-      const bH = Math.max(40, right.y + right.h - bY - 24);
+      ctx.fillStyle = res.rankReversed ? PALETTE.red : PALETTE.green;
+      ctx.font = isRightCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
+      ctx.fillText(res.rankReversed ? "Rank Reversal: YES" : "Rank Reversal: NO", rx, topY);
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "9px sans-serif";
+      const singleLineHeader = rw >= 230;
+      if (singleLineHeader) {
+        ctx.textAlign = "right";
+        ctx.fillText(`95% CI: [${res.ciLow.toFixed(2)}, ${res.ciHigh.toFixed(2)}]`, rx + rw, topY);
+        ctx.textAlign = "left";
+      } else {
+        ctx.fillText(`95% CI: [${res.ciLow.toFixed(2)}, ${res.ciHigh.toFixed(2)}]`, rx, topY + 12);
+      }
+
+      const bY = topY + (singleLineHeader ? 8 : 19);
+      const bH = Math.max(24, right.y + right.h - bY - 14);
       const slotW = rw / 4;
       const barW = Math.max(10, slotW * 0.56);
       const bars = [
@@ -765,27 +929,27 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
 
       bars.forEach((b, i) => {
         const bx = rx + i * slotW + (slotW - barW) * 0.5;
-        const h = clamp(b.val, 0, 1) * (bH - 14);
+        const h = clamp(b.val, 0, 1) * Math.max(10, bH - 13);
         const by = bY + bH - h;
         ctx.fillStyle = b.color;
         ctx.fillRect(bx, by, barW, h);
         ctx.fillStyle = PALETTE.ink;
         ctx.font = "8.5px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(b.val.toFixed(2), bx + barW * 0.5, by - 3);
-        ctx.fillText(b.label, bx + barW * 0.5, bY + bH + 11);
+        ctx.fillText(b.val.toFixed(2), bx + barW * 0.5, Math.max(bY + 8, by - 2));
+        ctx.fillText(b.label, bx + barW * 0.5, bY + bH + 10);
       });
       ctx.textAlign = "left";
     }
-
-    const handles = labV4GenerativePerceptionActiveEigWorldEval.getHandles
-      ? labV4GenerativePerceptionActiveEigWorldEval.getHandles(safe, state)
-      : [];
-    for (const h of handles) {
-      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
-    }
-
     ctx.restore();
+
+    for (const h of handles) {
+      drawDragHandle(ctx, h, {
+        hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id,
+        active: state.activeHandle === h.id,
+        bounds: track.bounds
+      });
+    }
   },
 
   Inspector: LabV4Inspector
