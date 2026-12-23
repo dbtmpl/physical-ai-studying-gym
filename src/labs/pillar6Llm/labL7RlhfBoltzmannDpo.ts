@@ -569,9 +569,9 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
 
     if (sim.view === "boltzmann") {
       const innerX = left.x + (isCompact ? 30 : 38);
-      const innerY = left.y + (isCompact ? 24 : 34);
+      const innerY = left.y + (isCompact ? 34 : 40);
       const innerW = Math.max(80, left.w - (isCompact ? 42 : 54));
-      const innerH = Math.max(60, left.h - (isCompact ? 68 : 96));
+      const innerH = Math.max(54, left.h - (isCompact ? 78 : 102));
 
       const n = res.labels.length;
       const groupW = innerW / n;
@@ -590,8 +590,8 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.fillText("Boltzmann pi*", innerX + 58, innerY - 1);
 
       const maxP = 0.85;
-      const chartTop = innerY + 10;
-      const chartH = Math.max(40, innerH - 34);
+      const chartTop = innerY + 8;
+      const chartH = Math.max(38, innerH - 30);
       const baselineY = chartTop + chartH;
 
       // Draw grid lines
@@ -715,16 +715,16 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
 
     if (sim.view === "boltzmann") {
       const innerX = right.x + 20;
-      const innerY = right.y + (isCompact ? 24 : 34);
+      const innerY = right.y + (isCompact ? 32 : 36);
       const innerW = Math.max(80, right.w - 40);
-      const innerH = Math.max(50, right.h - (isCompact ? 54 : 74));
+      const innerH = Math.max(48, right.h - (isCompact ? 62 : 76));
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(isCompact ? "True Utility vs KL (beta)" : "True Alignment Utility vs KL Divergence (beta sweep)", innerX, innerY);
 
-      const chartTop = innerY + 14;
-      const chartH = Math.max(40, innerH - 28);
+      const chartTop = innerY + 12;
+      const chartH = Math.max(38, innerH - 26);
       const baselineY = chartTop + chartH;
 
       ctx.strokeStyle = PALETTE.line;
@@ -759,7 +759,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(`beta=${sim.beta.toFixed(2)} | opt=${res.optimalBeta.toFixed(2)}`, innerX + 6, chartTop + 14);
+      ctx.fillText(`beta=${sim.beta.toFixed(2)} | opt=${res.optimalBeta.toFixed(2)}`, innerX + 6, baselineY - 6);
       ctx.fillStyle = PALETTE.sub;
       ctx.font = "9px sans-serif";
       ctx.fillText("KL -> 0", innerX, baselineY + 12);

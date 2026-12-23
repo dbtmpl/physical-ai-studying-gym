@@ -981,6 +981,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     trackTitle: "3D/4D Neural Scenes & Predictive World Models",
     orderInPillar: 5,
     estimatedMinutes: 7,
+    prerequisites: [
+      { code: "V.3", slug: "lidar-sparse-conv-bev-occupancy-fusion" }
+    ],
     coreInsight:
       "TSDF volumes, NeRF rays, and 4D Gaussian splats trade memory footprint, view-dependent appearance, and deformable editing speed."
   },
@@ -995,6 +998,10 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "4.6",
       bridge: "Coupling photorealistic 3DGS splats to rigid-body contact physics"
     },
+    prerequisites: [
+      { code: "V.1", slug: "detr-set-prediction-dinov2-open-vocab" },
+      { code: "V.3", slug: "lidar-sparse-conv-bev-occupancy-fusion" }
+    ],
     coreInsight:
       "Binding anisotropic 3D Gaussian covariances to physical rigid bodies and particles keeps photorealistic renders synchronized with contact."
   },
@@ -1104,7 +1111,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     prerequisites: [
       { code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" },
       { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
-      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" }
+      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" },
+      { code: "V.1", slug: "detr-set-prediction-dinov2-open-vocab" },
+      { code: "V.2", slug: "potts-mask-sam-temporal-memory" }
     ],
     coreInsight:
       "Asynchronous real-time chunking inpaints smooth action continuations across VLM inference latency without freezing the robot arm."
@@ -1123,7 +1132,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     prerequisites: [
       { code: "G.5", slug: "causal-scm-interventions-citris" },
       { code: "L.8", slug: "reasoning-rlvr-test-time-compute-adaptive-depth" },
-      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" }
+      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" },
+      { code: "V.3", slug: "lidar-sparse-conv-bev-occupancy-fusion" },
+      { code: "V.4", slug: "generative-perception-active-eig-world-eval" }
     ],
     coreInsight:
       "Pairing fast reactive VLA chunks with forward world-model rollouts catches impending failures before physical contact occurs."
@@ -1140,7 +1151,8 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       bridge: "Fitting VLAs inside Jetson DRAM walls & surviving 200 ms dropouts"
     },
     prerequisites: [
-      { code: "L.6", slug: "llm-serving-paged-kv-speculative-peft-ptq" }
+      { code: "L.6", slug: "llm-serving-paged-kv-speculative-peft-ptq" },
+      { code: "V.4", slug: "generative-perception-active-eig-world-eval" }
     ],
     coreInsight:
       "Splitting semantic VLM planning off-board from an onboard quantized flow head survives 200 ms network dropouts safely."
@@ -1309,6 +1321,84 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 11,
     coreInsight:
       "ViT patch cost scales quadratically, RAG distractors dilute attention beyond optimal top-k, tool verification tames p^H agent decay, and L1 SAEs untangle superposition."
+  },
+
+  // =========================================================
+  // Pillar 7: Spatial Computer Vision & Perception (V.1..V.4)
+  // =========================================================
+  {
+    slug: "detr-set-prediction-dinov2-open-vocab",
+    pillarId: "pillar7_cv",
+    trackIndex: 1,
+    trackTitle: "Spatial Perception & Open-Vocabulary Backbones",
+    orderInPillar: 1,
+    isStartHere: true,
+    prerequisites: [
+      { code: "M.8", slug: "contrastive-infonce-adversarial-pgd" },
+      { code: "D.6", slug: "sinkhorn-birkhoff-ot-permutations" },
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "DETR replaces heuristic NMS with exact 1-to-1 Hungarian query matching, DINOv2 centering prevents self-distillation collapse, and CLIP cosine similarity grounds open text prompts on patch grids."
+  },
+  {
+    slug: "potts-mask-sam-temporal-memory",
+    pillarId: "pillar7_cv",
+    trackIndex: 1,
+    trackTitle: "Spatial Perception & Open-Vocabulary Backbones",
+    orderInPillar: 2,
+    motivatedBy: {
+      fromCode: "V.1",
+      bridge: "Refining box detections into crisp edge-preserving masks and tracking them across occlusions"
+    },
+    prerequisites: [
+      { code: "M.5", slug: "graphical-models-dsep-belief-prop" },
+      { code: "V.1", slug: "detr-set-prediction-dinov2-open-vocab" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Bilateral Potts energy clears speckles without blurring edges, negative SAM clicks collapse nested mask ambiguity, and streaming keyframe memory recovers objects after occlusion."
+  },
+  {
+    slug: "lidar-sparse-conv-bev-occupancy-fusion",
+    pillarId: "pillar7_cv",
+    trackIndex: 2,
+    trackTitle: "3D Geometry, Occupancy & World-Model Evaluation",
+    orderInPillar: 3,
+    motivatedBy: {
+      fromCode: "V.2",
+      bridge: "Lifting 2D masks and semantics into metrically accurate 3D occupancy grids"
+    },
+    prerequisites: [
+      { code: "V.1", slug: "detr-set-prediction-dinov2-open-vocab" },
+      { code: "4.1", slug: "se3-vio-drift" },
+      { code: "4.4", slug: "so3-quaternions-lie-algebra" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Lift-Splat-Shoot unprojects rays weighted by depth uncertainty, LiDAR fusion eliminates radial smear, and submanifold sparse 3D convs skip empty air."
+  },
+  {
+    slug: "generative-perception-active-eig-world-eval",
+    pillarId: "pillar7_cv",
+    trackIndex: 2,
+    trackTitle: "3D Geometry, Occupancy & World-Model Evaluation",
+    orderInPillar: 4,
+    motivatedBy: {
+      fromCode: "V.3",
+      bridge: "Selecting next-best viewpoints over occupancy beliefs and evaluating world models rigorously"
+    },
+    prerequisites: [
+      { code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" },
+      { code: "V.3", slug: "lidar-sparse-conv-bev-occupancy-fusion" },
+      { code: "4.3", slug: "world-models-jepa-mpc" },
+      { code: "4.8", slug: "sensor-physics-sim-to-real" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Ray-cast EIG directs cameras around occluders, diffusion depth ensembles spike at step edges, and paired bootstrap CIs expose open-loop vs closed-loop rank reversal."
   }
 ];
 

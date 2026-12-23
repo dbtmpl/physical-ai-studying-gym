@@ -372,6 +372,11 @@ export function computePottsMaskSamMemory(params: PottsSamParams = {}): PottsSam
       return rng() < 0.18 ? 1 - truth : truth;
     })
   );
+  // Unary observations come from the noisy pixelwise classifier (not clean GT),
+  // so pottsLambda = 0 leaves speckles intact while bilateral Potts cleans them.
+  const unaryObs: number[][] = noisyLabels.map((row) =>
+    row.map((lbl) => (lbl === 1 ? 0.80 : 0.22))
+  );
 
   const computeEnergy = (labels: number[][]): { total: number; unary: number; pairwise: number } => {
     let unary = 0;
@@ -380,7 +385,8 @@ export function computePottsMaskSamMemory(params: PottsSamParams = {}): PottsSam
       for (let c = 0; c < W; c++) {
         const y = labels[r][c];
         const iVal = intensity[r][c];
-        const psiU = y === 1 ? Math.pow(iVal - 0.85, 2) : Math.pow(iVal - 0.2, 2);
+        const obs = unaryObs[r][c];
+        const psiU = y === 1 ? Math.pow(obs - 0.85, 2) : Math.pow(obs - 0.2, 2);
         unary += psiU;
 
         const neighbors = [[r + 1, c], [r, c + 1]];
@@ -603,13 +609,16 @@ export function computeSparseVoxelBevOccupancy(params: SparseBevParams = {}): Sp
       const gy = Math.round(egoY + dy * d);
       if (gx < 0 || gx >= bevSize || gy < 0 || gy >= bevSize) break;
       const pBin = rawProbs[bi - 1] / (pSum || 1);
-      // Scale relative to single-bin sharp peak so cells near true hit exceed 0.4 threshold
-      const scaled = clamp(pBin * (1.25 + 0.55 * depthSigma), 0, 1);
+      // Scale depth probability by effective radial spread so sharp sigma peaks
+      // near 0.85-0.95 while wide sigma still exceeds threshold with radial smear.
+      const scaled = clamp(pBin * (1.2 + 1.65 * depthSigma), 0, 1);
       camBev[gy][gx] = Math.max(camBev[gy][gx], scaled);
     }
   }
 
-  // Multi-angle LiDAR 360-deg sparse range scan with sharp range kernel (sigma = 0.25)
+  // Multi-angle LiDAR 360-deg sparse range scan with occupancy ray-state tracking:
+  // 1 = surface hit, -1 = observed free space before hit, 0 = unmeasured/occluded.
+  const lidarState: number[][] = Array.from({ length: bevSize }, () => Array(bevSize).fill(0));
   const numLidarRays = 48;
   for (let li = 0; li < numLidarRays; li++) {
     const ang = (2 * Math.PI * li) / numLidarRays;
@@ -622,21 +631,32 @@ export function computeSparseVoxelBevOccupancy(params: SparseBevParams = {}): Sp
       if (gx < 0 || gx >= bevSize || gy < 0 || gy >= bevSize) break;
       if (gtBev[gy][gx] === 1) {
         lidarBev[gy][gx] = 0.96;
+        lidarState[gy][gx] = 1;
         // Slight penetration / grazing beam to adjacent voxel of the same object
         const gx2 = Math.round(egoX + dx * (d + 0.6));
         const gy2 = Math.round(egoY + dy * (d + 0.6));
         if (gx2 >= 0 && gx2 < bevSize && gy2 >= 0 && gy2 < bevSize && gtBev[gy2][gx2] === 1) {
           lidarBev[gy2][gx2] = Math.max(lidarBev[gy2][gx2], 0.88);
+          lidarState[gy2][gx2] = 1;
         }
         break;
+      } else if (lidarState[gy][gx] === 0) {
+        lidarState[gy][gx] = -1;
       }
     }
   }
 
   const fusedBev: number[][] = Array.from({ length: bevSize }, (_, r) =>
-    Array.from({ length: bevSize }, (_, c) =>
-      (1 - lidarFusionWeight) * camBev[r][c] + lidarFusionWeight * lidarBev[r][c]
-    )
+    Array.from({ length: bevSize }, (_, c) => {
+      if (lidarState[r][c] === 1) {
+        return (1 - lidarFusionWeight) * camBev[r][c] + lidarFusionWeight * lidarBev[r][c];
+      }
+      if (lidarState[r][c] === -1) {
+        // Free-space ray clearing suppresses radial camera smear in front of hits.
+        return (1 - lidarFusionWeight) * camBev[r][c];
+      }
+      return camBev[r][c];
+    })
   );
 
   const camBinary = camBev.map(row => row.map(v => (v > 0.4 ? 1 : 0)));

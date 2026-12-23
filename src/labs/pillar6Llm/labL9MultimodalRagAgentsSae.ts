@@ -616,8 +616,8 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
 
     if (sim.view === "sae") {
       const centerX = left.x + left.w * 0.5;
-      const centerY = left.y + (left.h - 60) * 0.5 + 12;
-      const radius = Math.max(18, Math.min(left.w - 72, left.h - 108) * 0.40);
+      const centerY = left.y + (left.h - (isCompact ? 68 : 72)) * 0.5 + 10;
+      const radius = Math.max(16, Math.min(left.w - 76, left.h - (isCompact ? 124 : 118)) * (isCompact ? 0.35 : 0.39));
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
@@ -659,7 +659,11 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
       ctx.textAlign = "center";
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-      ctx.fillText(isCompact ? "M=5 in d=2 (cos 72=0.309)" : "Superposition M=5 in d=2 (cos 72 deg = 0.309)", centerX, left.y + left.h - 46);
+      ctx.fillText(
+        isCompact ? "M=5 in d=2 (cos 72=0.309)" : "Superposition M=5 in d=2 (cos 72 deg = 0.309)",
+        centerX,
+        left.y + left.h - (isCompact ? 46 : 54)
+      );
       ctx.textAlign = "left";
 
       const graphX = right.x + 22;

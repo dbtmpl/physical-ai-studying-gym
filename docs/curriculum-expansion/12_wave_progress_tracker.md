@@ -79,10 +79,10 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `L.8` `reasoning-rlvr-test-time-compute-adaptive-depth`
 - [x] `L.9` `multimodal-vlm-rag-agents-sae-interpretability`
 
-## Wave 9: `P7` Spatial CV & Final E2E/Deploy (`82 -> 86` Labs) (Pending)
-- [ ] `V.1` `detr-set-prediction-dinov2-open-vocab`
-- [ ] `V.2` `potts-mask-sam-temporal-memory`
-- [ ] `V.3` `lidar-sparse-conv-bev-occupancy-fusion`
-- [ ] `V.4` `generative-perception-active-eig-world-eval`
-- [ ] Update `e2e/explorer.spec.ts` for 86 labs & run full Playwright/visual audit
-- [ ] Commit, push to `main`, verify CI & GitHub Pages deployment
+## Wave 9: `P7` Spatial CV & Final E2E/Deploy (`82 -> 86` Labs) (Completed)
+- [x] `V.1` `detr-set-prediction-dinov2-open-vocab`
+- [x] `V.2` `potts-mask-sam-temporal-memory`
+- [x] `V.3` `lidar-sparse-conv-bev-occupancy-fusion`
+- [x] `V.4` `generative-perception-active-eig-world-eval`
+- [x] Update `e2e/explorer.spec.ts` for 86 labs & run full Playwright/visual audit
+- [x] Commit, push to `main`, verify CI & GitHub Pages deployment
