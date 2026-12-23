@@ -1775,5 +1775,75 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:2106.09685",
     url: "https://arxiv.org/abs/2106.09685",
     kind: "foundational"
+  },
+  ouyang2022instructgpt: {
+    key: "ouyang2022instructgpt",
+    title: "Training Language Models to Follow Instructions with Human Feedback",
+    authors: "Long Ouyang, Jeff Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, John Schulman, Jacob Hilton, Fraser Kelton, Luke Miller, Maddie Simens, Amanda Askell, Peter Welinder, Paul Christiano, Jan Leike, Ryan Lowe",
+    year: 2022,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2203.02155",
+    url: "https://arxiv.org/abs/2203.02155",
+    kind: "foundational"
+  },
+  snell2024ttc: {
+    key: "snell2024ttc",
+    title: "Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters",
+    authors: "Charlie Snell, Jaehoon Lee, Kelvin Xu, Aviral Kumar",
+    year: 2024,
+    venue: "arXiv",
+    idLabel: "arXiv:2408.03314",
+    url: "https://arxiv.org/abs/2408.03314",
+    kind: "frontier"
+  },
+  deepseekr1_2025: {
+    key: "deepseekr1_2025",
+    title: "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+    authors: "DeepSeek-AI",
+    year: 2025,
+    venue: "arXiv",
+    idLabel: "arXiv:2501.12948",
+    url: "https://arxiv.org/abs/2501.12948",
+    kind: "frontier"
+  },
+  dosovitskiy2021vit: {
+    key: "dosovitskiy2021vit",
+    title: "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+    authors: "Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Sylvain Gelly, Jakob Uszkoreit, Neil Houlsby",
+    year: 2021,
+    venue: "ICLR",
+    idLabel: "arXiv:2010.11929",
+    url: "https://arxiv.org/abs/2010.11929",
+    kind: "foundational"
+  },
+  lewis2020rag: {
+    key: "lewis2020rag",
+    title: "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+    authors: "Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Kuttler, Mike Lewis, Wen-tau Yih, Tim Rocktaschel, Sebastian Riedel, Douwe Kiela",
+    year: 2020,
+    venue: "NeurIPS",
+    idLabel: "arXiv:2005.11401",
+    url: "https://arxiv.org/abs/2005.11401",
+    kind: "foundational"
+  },
+  yao2023react: {
+    key: "yao2023react",
+    title: "ReAct: Synergizing Reasoning and Acting in Language Models",
+    authors: "Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, Yuan Cao",
+    year: 2023,
+    venue: "ICLR",
+    idLabel: "arXiv:2210.03629",
+    url: "https://arxiv.org/abs/2210.03629",
+    kind: "foundational"
+  },
+  elhage2022superposition: {
+    key: "elhage2022superposition",
+    title: "Toy Models of Superposition",
+    authors: "Nelson Elhage, Tristan Hume, Catherine Olsson, Nicholas Schiefer, Tom Henighan, Shauna Kravec, Zac Hatfield-Dodds, Robert Lasenby, Dawn Drain, Carol Chen, Roger Grosse, Sam McCandlish, Jared Kaplan, Dario Amodei, Martin Wattenberg, Christopher Olah",
+    year: 2022,
+    venue: "Transformer Circuits Thread",
+    idLabel: "arXiv:2209.10652",
+    url: "https://arxiv.org/abs/2209.10652",
+    kind: "foundational"
   }
 };

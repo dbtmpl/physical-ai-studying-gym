@@ -314,6 +314,38 @@ export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
         </g>
       );
     }
+    if (k === "rlvr-tree") {
+      return (
+        <g>
+          <circle cx="72" cy="18" r="5" fill="#0f172a" />
+          <line x1="72" y1="23" x2="40" y2="42" stroke="#94a3b8" strokeWidth="1.4" />
+          <line x1="72" y1="23" x2="104" y2="42" stroke={accent} strokeWidth="1.8" />
+          <circle cx="40" cy="42" r="4.5" fill="#94a3b8" />
+          <circle cx="104" cy="42" r="4.5" fill={accent} />
+          <line x1="104" y1="46" x2="88" y2="66" stroke="#94a3b8" strokeWidth="1.3" strokeDasharray="2 2" />
+          <line x1="104" y1="46" x2="120" y2="66" stroke="#1baf7a" strokeWidth="2" />
+          <circle cx="88" cy="66" r="4" fill="#cbd5e1" />
+          <circle cx="120" cy="66" r="4.5" fill="#1baf7a" />
+        </g>
+      );
+    }
+    if (k === "sae-superposition") {
+      return (
+        <g>
+          <circle cx="44" cy="42" r="20" fill="none" stroke="#cbd5e1" strokeWidth="1.2" />
+          {[0, 1, 2, 3, 4].map((i) => {
+            const a = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+            return (
+              <line key={i} x1="44" y1="42" x2={44 + 18 * Math.cos(a)} y2={42 + 18 * Math.sin(a)} stroke={i === 0 ? "#eb6834" : accent} strokeWidth="1.6" />
+            );
+          })}
+          <path d="M 70 42 L 84 42" stroke="#334155" strokeWidth="1.5" />
+          {[22, 32, 42, 52, 62].map((y, i) => (
+            <rect key={i} x="92" y={y - 3} width={i === 1 ? 26 : 8} height="6" rx="2" fill={i === 1 ? "#1baf7a" : "#cbd5e1"} />
+          ))}
+        </g>
+      );
+    }
     if (k === "detr-bev") {
       return (
         <g>
