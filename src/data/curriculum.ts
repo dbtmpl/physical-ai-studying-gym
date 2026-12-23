@@ -364,6 +364,58 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     coreInsight:
       "Score-based stochastic differential equations denoise data across continuous noise schedules, probability flow ODEs deterministically transport noise to data, classifier-free guidance amplifies conditional prompt adherence, and diffusion transformers scale patch token processing."
   },
+  {
+    slug: "autoregressive-masked-discrete-diffusion",
+    pillarId: "gen_diffusion",
+    trackIndex: 2,
+    trackTitle: "Discrete Generative & Combinatorial Sampling",
+    orderInPillar: 4,
+    motivatedBy: {
+      fromCode: "D.3",
+      bridge: "Extending continuous diffusion models into discrete token spaces for text and categorical sequences"
+    },
+    prerequisites: [
+      { code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" },
+      { code: "M.1", slug: "bayes-decision-kl-divergence" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Autoregressive generation serializes token predictions while masked generative diffusion denoises multiple positions in parallel through absorbing state transitions."
+  },
+  {
+    slug: "gumbel-softmax-subset-graph-sampling",
+    pillarId: "gen_diffusion",
+    trackIndex: 2,
+    trackTitle: "Discrete Generative & Combinatorial Sampling",
+    orderInPillar: 5,
+    motivatedBy: {
+      fromCode: "D.4",
+      bridge: "Replacing discrete argmax bottlenecks with differentiable simplex relaxations and top-k subsets"
+    },
+    prerequisites: [
+      { code: "M.1", slug: "bayes-decision-kl-divergence" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Gumbel-Softmax relaxations and continuous subset sampling enable backpropagation through discrete categorical choices and combinatorial subset selections."
+  },
+  {
+    slug: "sinkhorn-birkhoff-ot-permutations",
+    pillarId: "gen_diffusion",
+    trackIndex: 2,
+    trackTitle: "Discrete Generative & Combinatorial Sampling",
+    orderInPillar: 6,
+    motivatedBy: {
+      fromCode: "D.5",
+      bridge: "Balancing distribution transport matrices over Birkhoff polytopes via Sinkhorn-Knopp scaling"
+    },
+    prerequisites: [
+      { code: "D.5", slug: "gumbel-softmax-subset-graph-sampling" }
+    ],
+    estimatedMinutes: 9,
+    coreInsight:
+      "Sinkhorn-Knopp matrix scaling computes regularized optimal transport plans that converge to doubly stochastic permutation matrices on the Birkhoff polytope."
+  },
 
 
 
@@ -519,6 +571,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "1.3",
       bridge: "Capturing bimodal wakes on unstructured meshes with joint W₂ accuracy"
     },
+    prerequisites: [{ code: "D.6", slug: "sinkhorn-birkhoff-ot-permutations" }],
     coreInsight:
       "Latent Diffusion and Flow-Matching Graph Nets preserve spatial wake coherence across Hopf bifurcations where independent node models fail joint W₂."
   },
@@ -616,6 +669,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "2.6",
       bridge: "Closing the loop with OCCT + FEA-verified GRPO code agents"
     },
+    prerequisites: [{ code: "D.5", slug: "gumbel-softmax-subset-graph-sampling" }],
     coreInsight:
       "Verifying generated CAD scripts against an OCCT kernel and FEA solver turns geometric synthesis into a reward-driven GRPO loop."
   },
@@ -811,6 +865,7 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "4.3",
       bridge: "How Genie discovers latent actions & VICReg prevents collapse"
     },
+    prerequisites: [{ code: "D.4", slug: "autoregressive-masked-discrete-diffusion" }],
     coreInsight:
       "Latent action quantization extracts controllable verbs from unlabeled video while variance-covariance penalties prevent representation collapse."
   },

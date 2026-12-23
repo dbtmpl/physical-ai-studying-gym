@@ -47,10 +47,10 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `D.2` `vae-hierarchical-iwae-flow-priors`
 - [x] `D.3` `score-sdes-probability-flow-cfg-dit`
 
-## Wave 4: `F2` Generative & Sampling Part B (`62 -> 65` Labs) (Pending)
-- [ ] `D.4` `autoregressive-masked-discrete-diffusion`
-- [ ] `D.5` `gumbel-softmax-subset-graph-sampling`
-- [ ] `D.6` `sinkhorn-birkhoff-ot-permutations`
+## Wave 4: `F2` Generative & Sampling Part B (`62 -> 65` Labs) (Completed)
+- [x] `D.4` `autoregressive-masked-discrete-diffusion`
+- [x] `D.5` `gumbel-softmax-subset-graph-sampling`
+- [x] `D.6` `sinkhorn-birkhoff-ot-permutations`
 
 ## Wave 5A: `F3` Geometric Deep Learning (`65 -> 68` Labs) (Pending)
 - [ ] `G.1` `group-convolutions-steerable-irreps`
