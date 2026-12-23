@@ -355,6 +355,78 @@ export const LabPreviewSvg: React.FC<LabPreviewSvgProps> = ({
         </g>
       );
     }
+    if (k === "potts-sam") {
+      return (
+        <g>
+          {[0, 1, 2, 3, 4].map((r) =>
+            [0, 1, 2, 3, 4].map((c) => {
+              const obj = r >= 1 && r <= 3 && c >= 1 && c <= 3 && !(r === 3 && c === 3);
+              return (
+                <rect
+                  key={`${r}-${c}`}
+                  x={22 + c * 10}
+                  y={17 + r * 10}
+                  width="9"
+                  height="9"
+                  rx="1.5"
+                  fill={obj ? `${accent}55` : "#f1f5f9"}
+                  stroke={obj ? accent : "#cbd5e1"}
+                  strokeWidth="0.9"
+                />
+              );
+            })
+          )}
+          <circle cx="46" cy="41" r="4" fill="#1baf7a" stroke="#fff" strokeWidth="1.2" />
+          <circle cx="67" cy="52" r="3.6" fill="#e34948" stroke="#fff" strokeWidth="1.2" />
+          <path d="M 80 42 L 92 42" stroke="#334155" strokeWidth="1.4" />
+          <rect x="96" y="20" width="28" height="44" rx="4" fill={`${accent}14`} stroke={accent} strokeWidth="1.4" />
+          <rect x="102" y="28" width="16" height="18" rx="3" fill={`${accent}45`} stroke={accent} strokeWidth="1.3" />
+          <line x1="102" y1="54" x2="118" y2="54" stroke="#1baf7a" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      );
+    }
+    if (k === "lidar-bev") {
+      return (
+        <g>
+          <polygon points="24,62 56,16 116,16 124,62" fill={`${accent}0d`} stroke="#94a3b8" strokeWidth="1.1" strokeDasharray="3 2" />
+          <circle cx="24" cy="62" r="4" fill="#0f172a" />
+          {[0.25, 0.5, 0.75].map((t, i) => (
+            <path
+              key={i}
+              d={`M ${24 + t * 88} ${62 - t * 34} Q ${36 + t * 80} ${42 - t * 20} ${24 + t * 92} ${62 - t * 44}`}
+              fill="none"
+              stroke={accent}
+              strokeWidth="1.2"
+              strokeOpacity="0.45"
+            />
+          ))}
+          <line x1="24" y1="62" x2="108" y2="26" stroke={accent} strokeWidth="1.4" />
+          <line x1="24" y1="62" x2="118" y2="48" stroke="#eb6834" strokeWidth="1.4" />
+          <rect x="66" y="28" width="16" height="14" rx="2" fill={`${accent}35`} stroke={accent} strokeWidth="1.5" />
+          <rect x="92" y="42" width="18" height="12" rx="2" fill="#eb683430" stroke="#eb6834" strokeWidth="1.5" />
+          <circle cx="68" cy="34" r="1.8" fill="#1baf7a" />
+          <circle cx="74" cy="30" r="1.8" fill="#1baf7a" />
+          <circle cx="95" cy="46" r="1.8" fill="#1baf7a" />
+          <circle cx="106" cy="50" r="1.8" fill="#1baf7a" />
+        </g>
+      );
+    }
+    if (k === "active-eig") {
+      return (
+        <g>
+          <circle cx="72" cy="42" r="28" fill="none" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
+          <rect x="64" y="34" width="16" height="16" rx="2" fill="#334155" />
+          <polygon points="72,42 104,22 108,52" fill="#1baf7a28" stroke="#1baf7a" strokeWidth="1.2" />
+          <circle cx="100" cy="42" r="4.2" fill={accent} stroke="#fff" strokeWidth="1.2" />
+          <path d="M 88 26 A 22 22 0 0 1 99 36" fill="none" stroke="#eb6834" strokeWidth="1.6" />
+          <circle cx="44" cy="42" r="3" fill="#94a3b8" />
+          <rect x="22" y="28" width="16" height="28" rx="2" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
+          <line x1="25" y1="36" x2="35" y2="36" stroke="#1baf7a" strokeWidth="2.2" />
+          <line x1="25" y1="43" x2="32" y2="43" stroke={accent} strokeWidth="2.2" />
+          <line x1="25" y1="50" x2="29" y2="50" stroke="#eb6834" strokeWidth="2.2" />
+        </g>
+      );
+    }
 
     // 0a. Airfoil (Kutta-Joukowski circulation & cambered wing)
     if (k.includes("airfoil")) {

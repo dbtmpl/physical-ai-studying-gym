@@ -1855,5 +1855,55 @@ export const CITATIONS: Record<string, Citation> = {
     idLabel: "arXiv:2209.10652",
     url: "https://arxiv.org/abs/2209.10652",
     kind: "foundational"
+  },
+  oquab2024dinov2: {
+    key: "oquab2024dinov2",
+    title: "DINOv2: Learning Robust Visual Features without Supervision",
+    authors: "Maxime Oquab, Timothee Darcet, Theo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, Mahmoud Assran, Nicolas Ballas, Wojciech Galuba, Russell Howes, Po-Yao Huang, Shang-Wen Li, Ishan Misra, Michael Rabbat, Vasu Sharma, Gabriel Synnaeve, Hu Xu, Herve Jegou, Julien Mairal, Patrick Labatut, Armand Joulin, Piotr Bojanowski",
+    year: 2024,
+    venue: "TMLR",
+    idLabel: "arXiv:2304.07193",
+    url: "https://arxiv.org/abs/2304.07193",
+    kind: "foundational"
+  },
+  radford2021clip: {
+    key: "radford2021clip",
+    title: "Learning Transferable Visual Models From Natural Language Supervision",
+    authors: "Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, Ilya Sutskever",
+    year: 2021,
+    venue: "ICML",
+    idLabel: "arXiv:2103.00020",
+    url: "https://arxiv.org/abs/2103.00020",
+    kind: "foundational"
+  },
+  boykov2001graphcuts: {
+    key: "boykov2001graphcuts",
+    title: "Fast Approximate Energy Minimization via Graph Cuts",
+    authors: "Yuri Boykov, Olga Veksler, Ramin Zabih",
+    year: 2001,
+    venue: "IEEE TPAMI",
+    idLabel: "DOI:10.1109/34.969114",
+    url: "https://doi.org/10.1109/34.969114",
+    kind: "foundational"
+  },
+  ravi2024sam2: {
+    key: "ravi2024sam2",
+    title: "SAM 2: Segment Anything in Images and Videos",
+    authors: "Nikhila Ravi, Valentin Gabeur, Yuan-Ting Hu, Ronghang Hu, Chaitanya Ryali, Tengyu Ma, Haitham Khedr, Roman Radle, Chloe Rolland, Laura Gustafson, Eric Mintun, Junting Pan, Kalyan Vasudev Alwala, Nicolas Carion, Chao-Yuan Wu, Ross Girshick, Piotr Dollar, Christoph Feichtenhofer",
+    year: 2024,
+    venue: "arXiv",
+    idLabel: "arXiv:2408.00714",
+    url: "https://arxiv.org/abs/2408.00714",
+    kind: "frontier"
+  },
+  graham2018submanifold: {
+    key: "graham2018submanifold",
+    title: "3D Semantic Segmentation with Submanifold Sparse Convolutional Networks",
+    authors: "Benjamin Graham, Martin Engelcke, Laurens van der Maaten",
+    year: 2018,
+    venue: "CVPR",
+    idLabel: "arXiv:1711.10275",
+    url: "https://arxiv.org/abs/1711.10275",
+    kind: "foundational"
   }
 };
