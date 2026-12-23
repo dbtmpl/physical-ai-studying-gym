@@ -5,6 +5,9 @@ import { labL3Distributed5dZeroFsdp } from "./labL3Distributed5dZeroFsdp.js";
 import { labL4SubquadraticSsmMambaDeltanet } from "./labL4SubquadraticSsmMambaDeltanet.js";
 import { labL5SparseMoeRoutingHybrids } from "./labL5SparseMoeRoutingHybrids.js";
 import { labL6LlmServingPagedSpecPtq } from "./labL6LlmServingPagedSpecPtq.js";
+import { labL7RlhfBoltzmannDpo } from "./labL7RlhfBoltzmannDpo.js";
+import { labL8ReasoningRlvrTtcDepth } from "./labL8ReasoningRlvrTtcDepth.js";
+import { labL9MultimodalRagAgentsSae } from "./labL9MultimodalRagAgentsSae.js";
 
 export const PILLAR6_LLM_LABS: LabDefinition[] = [
   labL1TransformerRopeGqa,
@@ -12,5 +15,8 @@ export const PILLAR6_LLM_LABS: LabDefinition[] = [
   labL3Distributed5dZeroFsdp,
   labL4SubquadraticSsmMambaDeltanet,
   labL5SparseMoeRoutingHybrids,
-  labL6LlmServingPagedSpecPtq
+  labL6LlmServingPagedSpecPtq,
+  labL7RlhfBoltzmannDpo,
+  labL8ReasoningRlvrTtcDepth,
+  labL9MultimodalRagAgentsSae
 ];

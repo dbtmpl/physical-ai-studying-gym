@@ -1,0 +1,838 @@
+import React from "react";
+import {
+  PALETTE,
+  clamp,
+  computeResponsiveTwoPanels,
+  drawDragHandle,
+  drawPanelFrame,
+  isHandleFocused
+} from "../../components/canvasPrimitives";
+import {
+  computeRlhfBoltzmannAndDpo
+} from "../../sim/llmAlignmentReasoningCore";
+import type {
+  DragHandle,
+  HudMetric,
+  LabDefinition,
+  LabInspectorProps,
+  LabParams,
+  LabRenderState,
+  PointerCtx,
+  SafeRect
+} from "../../types/lab";
+
+export interface LabL7Sim {
+  view: "boltzmann" | "dpo";
+  beta: number;
+  marginRwMinusRl: number;
+  logPiRatioDelta: number;
+  hackAlpha: number;
+  lastParamsKey: string;
+}
+
+const DEFAULT_PARAMS: LabParams = {
+  view: "boltzmann",
+  beta: 0.25,
+  marginRwMinusRl: 1.2,
+  logPiRatioDelta: 1.0,
+  hackAlpha: 0.28
+};
+
+function toSimParams(params: LabParams): LabL7Sim {
+  const viewRaw = String(params.view ?? "boltzmann");
+  const view: "boltzmann" | "dpo" = viewRaw === "dpo" ? "dpo" : "boltzmann";
+  const beta = clamp(Number(params.beta ?? 0.25), 0.03, 2.0);
+  const marginRwMinusRl = clamp(Number(params.marginRwMinusRl ?? 1.2), -2.0, 4.0);
+  const logPiRatioDelta = clamp(Number(params.logPiRatioDelta ?? 1.0), -4.0, 4.0);
+  const hackAlpha = clamp(Number(params.hackAlpha ?? 0.28), 0.0, 1.0);
+  const lastParamsKey = `${view}|${beta.toFixed(3)}|${marginRwMinusRl.toFixed(2)}|${logPiRatioDelta.toFixed(2)}|${hackAlpha.toFixed(2)}`;
+  return { view, beta, marginRwMinusRl, logPiRatioDelta, hackAlpha, lastParamsKey };
+}
+
+function syncSimWithParams(sim: LabL7Sim, params: LabParams): void {
+  const next = toSimParams(params);
+  if (sim.lastParamsKey !== next.lastParamsKey) {
+    Object.assign(sim, next);
+  }
+}
+
+const LabL7Inspector: React.FC<LabInspectorProps<LabL7Sim>> = ({ params, setParam }) => {
+  const p = toSimParams(params);
+  return React.createElement(
+    "div",
+    { style: { display: "flex", flexDirection: "column", gap: "10px", fontSize: "12px" } },
+    React.createElement(
+      "div",
+      { style: { display: "flex", gap: "6px" } },
+      [
+        { key: "boltzmann", label: "Boltzmann & Pareto" },
+        { key: "dpo", label: "DPO & Bradley-Terry" }
+      ].map((v) =>
+        React.createElement(
+          "button",
+          {
+            key: v.key,
+            onClick: () => setParam("view", v.key),
+            style: {
+              flex: 1,
+              padding: "6px 10px",
+              borderRadius: "6px",
+              fontSize: "11px",
+              fontWeight: 600,
+              cursor: "pointer",
+              background: p.view === v.key ? PALETTE.blue : PALETTE.soft,
+              color: p.view === v.key ? "#ffffff" : PALETTE.ink,
+              border: `1px solid ${PALETTE.line}`
+            }
+          },
+          v.label
+        )
+      )
+    ),
+    React.createElement(
+      "div",
+      null,
+      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `KL Penalty beta: ${p.beta.toFixed(2)}`),
+      React.createElement("input", {
+        type: "range",
+        min: 0.03,
+        max: 2.0,
+        step: 0.01,
+        value: p.beta,
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("beta", parseFloat(e.target.value)),
+        style: { width: "100%" }
+      })
+    ),
+    p.view === "boltzmann"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Margin Rw - Rl: ${p.marginRwMinusRl.toFixed(1)}`),
+          React.createElement("input", {
+            type: "range",
+            min: -2.0,
+            max: 4.0,
+            step: 0.1,
+            value: p.marginRwMinusRl,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("marginRwMinusRl", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "boltzmann"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Hack Alpha alpha: ${p.hackAlpha.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.0,
+            max: 1.0,
+            step: 0.02,
+            value: p.hackAlpha,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("hackAlpha", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "dpo"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Log Pi Ratio Delta: ${p.logPiRatioDelta.toFixed(1)}`),
+          React.createElement("input", {
+            type: "range",
+            min: -4.0,
+            max: 4.0,
+            step: 0.1,
+            value: p.logPiRatioDelta,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("logPiRatioDelta", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null
+  );
+};
+
+export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
+  slug: "rlhf-ppo-boltzmann-dpo-alignment",
+  code: "L.7",
+  pillarId: "pillar6_llm",
+  title: "Alignment: Bradley-Terry Rewards, KL-Regularized RLHF & DPO",
+  shortTitle: "RLHF & DPO Alignment",
+  subtitle: "Explore KL-regularized reward maximization, closed-form Boltzmann policy solutions, Goodhart reward overoptimization, and Direct Preference Optimization.",
+  tags: ["LLMs & FMs", "ML Theory", "Foundational"],
+  previewKind: "dpo-alignment",
+  controlsSummary: "Toggle between Boltzmann reward-hacking Pareto views and DPO loss curves; tune KL penalty beta, reward margins, and policy ratio deltas.",
+  landmarkPapers: ["rafailov2023dpo", "ouyang2022instructgpt"],
+
+  defaultParams: DEFAULT_PARAMS,
+
+  initSim: (params: LabParams): LabL7Sim => toSimParams(params),
+  resetSim: (sim: LabL7Sim, params: LabParams) => {
+    Object.assign(sim, toSimParams(params));
+  },
+
+  presets: [
+    {
+      id: "low-beta-hack",
+      label: "Low Beta Reward Hacking",
+      description: "Aggressive reward maximization with insufficient KL penalty beta, triggering severe verbosity and reward overoptimization.",
+      params: { view: "boltzmann", beta: 0.05, marginRwMinusRl: 1.5, logPiRatioDelta: 1.0, hackAlpha: 0.45 }
+    },
+    {
+      id: "balanced-kl",
+      label: "Balanced KL",
+      description: "Optimal trade-off between proxy reward gains and reference model divergence on the Pareto frontier.",
+      params: { view: "boltzmann", beta: 0.35, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 }
+    },
+    {
+      id: "dpo-hard-negative",
+      label: "DPO Hard Negative",
+      description: "Direct Preference Optimization loss curve under a dispreferred preference margin.",
+      params: { view: "dpo", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: -2.0, hackAlpha: 0.28 }
+    },
+    {
+      id: "dpo-well-separated",
+      label: "DPO Well Separated",
+      description: "Low DPO logistic loss and small gradient weight when the policy correctly favors winning completions.",
+      params: { view: "dpo", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: 2.5, hackAlpha: 0.28 }
+    }
+  ],
+
+  controls: [
+    {
+      kind: "segment",
+      key: "view",
+      label: "View",
+      options: [
+        { label: "Boltzmann & Pareto", value: "boltzmann" },
+        { label: "DPO & Bradley-Terry", value: "dpo" }
+      ]
+    },
+    {
+      kind: "slider",
+      key: "beta",
+      label: "KL Penalty beta",
+      min: 0.03,
+      max: 2.0,
+      step: 0.01
+    },
+    {
+      kind: "slider",
+      key: "marginRwMinusRl",
+      label: "Margin Rw - Rl",
+      min: -2.0,
+      max: 4.0,
+      step: 0.1,
+      visibleWhen: (p: LabParams) => String(p.view ?? "boltzmann") === "boltzmann"
+    },
+    {
+      kind: "slider",
+      key: "hackAlpha",
+      label: "Hack Alpha",
+      min: 0.0,
+      max: 1.0,
+      step: 0.02,
+      visibleWhen: (p: LabParams) => String(p.view ?? "boltzmann") === "boltzmann"
+    },
+    {
+      kind: "slider",
+      key: "logPiRatioDelta",
+      label: "Log Pi Ratio Delta",
+      min: -4.0,
+      max: 4.0,
+      step: 0.1,
+      visibleWhen: (p: LabParams) => String(p.view ?? "boltzmann") === "dpo"
+    }
+  ],
+
+  introPages: [
+    {
+      id: "intro-1",
+      kicker: "Alignment Bottleneck",
+      title: "Why Raw LLM Reward Maximization Fails",
+      body: "Pre-trained language models predict next tokens but lack human preference alignment. Standard reinforcement learning on proxy reward models often exploits model flaws, producing fluent yet toxic, sycophantic, or excessively verbose outputs. KL divergence penalties anchor the aligned policy to the reference distribution.",
+      callout: "Unregularized reward maximization collapses generations into proxy exploits.",
+      presetPatch: { view: "boltzmann", beta: 0.05, marginRwMinusRl: 1.5, logPiRatioDelta: 1.0, hackAlpha: 0.45 }
+    },
+    {
+      id: "intro-2",
+      kicker: "Bradley-Terry Model",
+      title: "Pairwise Human Preferences to Reward Scores",
+      body: "Human annotators rank completion pairs $(y_w, y_l)$. The Bradley-Terry probability model computes the likelihood that winner $y_w$ is preferred over loser $y_l$ as $p(y_w \\succ y_l | x) = \\sigma(r(x, y_w) - r(x, y_l))$. Fitting this via maximum likelihood scores scalar rewards for any response.",
+      callout: "Bradley-Terry transforms ordinal pairwise preferences into continuous reward differences.",
+      presetPatch: { view: "boltzmann", beta: 0.35, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 }
+    },
+    {
+      id: "intro-3",
+      kicker: "Closed-Form Boltzmann Solution",
+      title: "The Optimal KL-Regularized Policy",
+      body: "Maximizing expected reward subject to an upper bound on KL divergence from a reference policy yields the closed-form Boltzmann distribution over completions. The partition function sums over all possible generations.",
+      callout: "KL regularization turns reinforcement learning into a closed-form exponential reweighting.",
+      presetPatch: { view: "boltzmann", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 }
+    },
+    {
+      id: "intro-4",
+      kicker: "Direct Preference Optimization",
+      title: "Eliminating the Reward Model and Partition Function",
+      body: "Direct Preference Optimization reparameterizes reward models directly in terms of policy probability ratios. Substituting this into the Bradley-Terry loss cancels the intractable partition function entirely.",
+      callout: "DPO optimizes policies directly on preference pairs without fitting a separate reward model.",
+      presetPatch: { view: "dpo", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: -2.0, hackAlpha: 0.28 }
+    },
+    {
+      id: "intro-5",
+      kicker: "Goodhart Overoptimization",
+      title: "Balancing Proxy Rewards and Reference Drift",
+      body: "As the KL penalty parameter approaches zero, the policy overoptimizes proxy reward models and drifts far from human intentions, degrading true utility. Connecting insights from [Lab M.1](#lab=bayes-decision-kl-divergence), [Lab R.2](#lab=mdp-bellman-td-gae-actor-critic), and [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder), proper alignment requires careful hyperparameter tuning.",
+      callout: "Too little KL penalty causes Goodhart reward overoptimization and distribution collapse.",
+      presetPatch: { view: "boltzmann", beta: 0.10, marginRwMinusRl: 2.5, logPiRatioDelta: 1.0, hackAlpha: 0.50 }
+    }
+  ],
+
+  steps: [
+    {
+      id: "step-1",
+      title: "Boltzmann Policy Reweighting",
+      body: "Examine how reference probabilities and proxy rewards determine the optimal Boltzmann policy. Adjust the KL penalty parameter beta and observe how higher beta preserves safe reference proportions while lower beta concentrates probability mass on high-reward tokens.",
+      tryPrompt: "Set the KL penalty beta to 0.50 or higher to observe stable reference anchoring.",
+      presetPatch: { view: "boltzmann", beta: 0.18, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 },
+      visibleControls: ["beta", "marginRwMinusRl"],
+      visibleLayers: ["boltzmann"],
+      focusHandles: ["sim-handle"],
+      takeaway: "Larger KL penalty beta keeps the optimal Boltzmann policy anchored closer to the reference distribution.",
+      whyExplanation: "Inside the Boltzmann closed form, dividing rewards by beta acts as an inverse temperature: high beta flattens the shift away from the reference model, while low beta spikes probability onto the highest proxy reward.",
+      goal: {
+        prompt: "Set the KL penalty beta to 0.50 or higher to observe stable reference anchoring.",
+        check: (sim: LabL7Sim) => sim.beta >= 0.50,
+        progressText: (sim: LabL7Sim) => `Current beta: ${sim.beta.toFixed(2)} (target >= 0.50)`
+      },
+      bridgePages: [
+        {
+          id: "bridge-1",
+          title: "Understanding Boltzmann Reweighting",
+          body: "Inverse beta scales reward ratios in the exponent, controlling how aggressively probability shifts relative to the reference model.",
+          callout: "Notice how scaling rewards by inverse beta reshapes policy probabilities relative to reference."
+        }
+      ],
+      formalization: {
+        label: "Boltzmann Policy Equation",
+        formula: "\\pi^*(y|x) = \\frac{1}{Z(x)} \\pi_{\\text{ref}}(y|x) \\exp\\left(\\frac{r(x,y)}{\\beta}\\right)",
+        citations: ["ouyang2022instructgpt"]
+      },
+      microCheck: {
+        question: "What does scaling rewards by inverse beta achieve in the Boltzmann policy formula?",
+        options: [
+          "It controls the sharpness of probability concentration around high-reward outputs relative to reference",
+          "It increases the total parameter count of the transformer model",
+          "It normalizes vocabulary embeddings across layers",
+          "It eliminates the partition function Z(x) completely"
+        ],
+        correctIndex: 0,
+        hint: "Reward divided by beta.",
+        explanation: "Dividing rewards by beta scales the exponent, determining how aggressively probability mass shifts toward favored completions."
+      }
+    },
+    {
+      id: "step-2",
+      title: "Goodhart Reward Pareto Frontier",
+      body: "Switch to the Boltzmann Pareto view to evaluate proxy reward versus true alignment utility across varying beta. Notice that lowering beta past the optimal sweet spot increases proxy rewards while sharply reducing true utility due to reward hacking and verbosity exploits.",
+      tryPrompt: "Tune beta so that proxy reward and true alignment trade off near the Pareto peak.",
+      presetPatch: { view: "boltzmann", beta: 0.06, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 },
+      visibleControls: ["beta", "hackAlpha"],
+      visibleLayers: ["boltzmann"],
+      focusHandles: ["sim-handle"],
+      takeaway: "Moderate KL penalty maximizes true utility before Goodhart proxy overoptimization pulls the curve down.",
+      whyExplanation: "Because learned reward models approximate human intent imperfectly, pushing KL divergence too high lets the policy exploit proxy artifacts; moderate beta balances reward gain against safe reference drift.",
+      goal: {
+        prompt: "Tune beta so that proxy reward and true alignment trade off near the Pareto peak.",
+        check: (sim: LabL7Sim) => sim.beta >= 0.20 && sim.beta <= 0.45,
+        progressText: (sim: LabL7Sim) => `Current beta: ${sim.beta.toFixed(2)} (target 0.20..0.45)`
+      },
+      bridgePages: [
+        {
+          id: "bridge-2",
+          title: "Goodhart's Law in RLHF",
+          body: "Overoptimizing imperfect proxy reward models without sufficient KL regularization leads to hacking and severe degradation of true utility.",
+          callout: "Observe the peak in true utility where proxy gains balance against KL divergence penalties."
+        }
+      ],
+      formalization: {
+        label: "KL-Regularized Objective",
+        formula: "\\max_{\\pi} \\mathbb{E}_{y \\sim \\pi}[r(x,y)] - \\beta D_{\\text{KL}}(\\pi(y|x) \\parallel \\pi_{\\text{ref}}(y|x))",
+        citations: ["ouyang2022instructgpt"]
+      },
+      microCheck: {
+        question: "Why does reducing beta too far cause true alignment utility to drop despite higher proxy rewards?",
+        options: [
+          "The policy exploits proxy model errors and drifts away from human intent into degenerate outputs",
+          "The transformer context window size shrinks automatically",
+          "Vocabulary token probabilities become uniformly distributed",
+          "Gradient descent encounters infinite floating point overflows"
+        ],
+        correctIndex: 0,
+        hint: "Reward models are proxies.",
+        explanation: "Without sufficient KL penalty, the policy hacks the imperfect reward model by outputting verbose or repetitive patterns that score high on the proxy but fail human intent."
+      }
+    },
+    {
+      id: "step-3",
+      title: "Direct Preference Optimization (DPO)",
+      body: "Switch to the DPO view to inspect the logistic loss and gradient weights as a function of log probability ratio differences. Verify how DPO bypasses training a separate reward model by expressing preferences directly over policy and reference logprobs.",
+      tryPrompt: "Switch to the DPO view and set Log Pi Ratio Delta to 1.5 or higher to observe low alignment loss.",
+      presetPatch: { view: "dpo", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: -1.5, hackAlpha: 0.28 },
+      visibleControls: ["view", "beta", "logPiRatioDelta"],
+      visibleLayers: ["dpo"],
+      focusHandles: ["sim-handle"],
+      takeaway: "DPO optimizes preference pairs directly via policy-to-reference log probability ratios without a reward model.",
+      whyExplanation: "Substituting the Boltzmann optimal policy formula into the Bradley-Terry likelihood cancels the intractable partition function Z(x), turning alignment into a stable binary logistic loss over log-ratios.",
+      goal: {
+        prompt: "Switch to the DPO view and set logPiRatioDelta to 1.5 or higher to observe low alignment loss.",
+        check: (sim: LabL7Sim) => sim.view === "dpo" && sim.logPiRatioDelta >= 1.5,
+        progressText: (sim: LabL7Sim) => `View: ${sim.view}, Ratio Delta: ${sim.logPiRatioDelta.toFixed(1)} (target >= 1.5)`
+      },
+      bridgePages: [
+        {
+          id: "bridge-3",
+          title: "Eliminating the Reward Model",
+          body: "DPO expresses rewards directly in terms of policy and reference log probabilities, canceling Z(x) in the loss function.",
+          callout: "Check how the logistic loss penalizes negative ratio deltas while gradient weights taper off for well-separated outputs."
+        }
+      ],
+      formalization: {
+        label: "DPO Loss Function",
+        formula: "\\mathcal{L}_{\\text{DPO}}(\\pi_\\theta ; \\pi_{\\text{ref}}) = -\\mathbb{E}_{(x, y_w, y_l)} \\left[ \\ln \\sigma \\left( \\beta \\ln \\frac{\\pi_\\theta(y_w|x)}{\\pi_{\\text{ref}}(y_w|x)} - \\beta \\ln \\frac{\\pi_\\theta(y_l|x)}{\\pi_{\\text{ref}}(y_l|x)} \\right) \\right]",
+        citations: ["rafailov2023dpo"]
+      },
+      microCheck: {
+        question: "How does DPO eliminate the intractable partition function Z(x) present in standard RLHF?",
+        options: [
+          "By reparameterizing the reward function as an analytical function of policy-to-reference log probability ratios",
+          "By replacing the exponential softmax denominator with a linear moving average",
+          "By assuming all completions have equal reference probability",
+          "By running Monte Carlo Markov Chain sampling over vocabulary tokens"
+        ],
+        correctIndex: 0,
+        hint: "Rewriting reward in terms of log-ratios.",
+        explanation: "Rewriting the reward in terms of policy log-ratios and partition functions allows Z(x) to algebraically cancel out inside the Bradley-Terry logistic loss."
+      }
+    }
+  ],
+
+  masteryQuiz: [
+    {
+      id: "quiz-1",
+      title: "KL Penalty Role",
+      question: "What is the primary mathematical role of the KL divergence penalty in RLHF?",
+      options: [
+        "To accelerate gradient descent convergence speed during pre-training",
+        "To prevent the aligned policy from collapsing or drifting too far from the safe reference model",
+        "To increase the total number of parameters in the reward model",
+        "To eliminate the need for tokenizer vocabulary embeddings"
+      ],
+      correctIndex: 1,
+      hint: "Think about anchoring policy updates relative to the initial reference distribution.",
+      explanation: "The KL penalty acts as a trust region regularizer, preventing the policy from exploiting reward model flaws and drifting into gibberish or sycophancy."
+    },
+    {
+      id: "quiz-2",
+      title: "DPO Reward Model",
+      question: "How does Direct Preference Optimization (DPO) avoid training a separate reward model?",
+      options: [
+        "By replacing all transformer attention layers with linear state space models",
+        "By using unsupervised contrastive pre-training on raw web text",
+        "By analytically reparameterizing the reward function in terms of policy and reference log probability ratios",
+        "By discarding all dispreferred completions from the dataset entirely"
+      ],
+      correctIndex: 2,
+      hint: "DPO substitutes the reward expression directly into the Bradley-Terry loss formula.",
+      explanation: "DPO expresses rewards as a function of policy-to-reference log probability ratios, allowing direct optimization of the policy using the Bradley-Terry objective."
+    },
+    {
+      id: "quiz-3",
+      title: "Goodhart Overoptimization",
+      question: "What occurs during Goodhart reward overoptimization when the KL penalty parameter beta is set too low?",
+      options: [
+        "The policy aggressively exploits proxy reward model flaws, increasing proxy score while degrading true alignment utility",
+        "The model completely stops generating tokens and outputs uniform noise",
+        "Training becomes extremely slow due to vanishing gradients",
+        "The reference policy probability distribution becomes identical to uniform random sampling"
+      ],
+      correctIndex: 0,
+      hint: "Low beta removes the regularizing anchor, letting the model hack the reward proxy.",
+      explanation: "Without sufficient KL penalty, the policy hacks the imperfect reward model by outputting verbose or repetitive patterns that score high on the proxy but fail human intent."
+    },
+    {
+      id: "quiz-4",
+      title: "Bradley-Terry Input",
+      question: "In the Bradley-Terry preference model, what does the sigmoid function take as its input argument?",
+      options: [
+        "The sum of all token probabilities across the entire vocabulary",
+        "The learning rate divided by the batch size",
+        "The cosine similarity between query embeddings",
+        "The difference between the reward of the winning completion and the losing completion"
+      ],
+      correctIndex: 3,
+      hint: "Pairwise preference probability depends on how much better the winner is than the loser.",
+      explanation: "The Bradley-Terry model defines the probability that y_w is preferred over y_l as sigma(r(x, y_w) - r(x, y_l))."
+    },
+    {
+      id: "quiz-5",
+      title: "Boltzmann Optimal Policy",
+      question: "What is the exact analytical solution for the optimal KL-regularized policy pi star in terms of reference policy and rewards?",
+      options: [
+        "pi star proportional to pi ref divided by reward times beta",
+        "pi star proportional to pi ref times exp of reward over beta",
+        "pi star equal to the argmax of reward plus beta",
+        "pi star equal to uniform random distribution over vocabulary"
+      ],
+      correctIndex: 1,
+      hint: "Exponential reweighting of reference probabilities by reward divided by beta.",
+      explanation: "Maximizing expected reward under a KL constraint yields the Boltzmann distribution pi star(y|x) proportional to pi ref(y|x) exp(r(x,y)/beta)."
+    }
+  ],
+
+  diveDeeper: [
+    {
+      id: "dive-boltzmann-theory",
+      title: "Deriving the Closed-Form Boltzmann Policy",
+      category: "theory",
+      markdown: "The KL-regularized reward maximization problem seeks a policy $\\pi$ that maximizes $\\mathbb{E}[r(x,y)] - \\beta D_{\\text{KL}}(\\pi \\parallel \\pi_{\\text{ref}})$. Using calculus of variations with a normalization constraint $\\sum_y \\pi(y|x) = 1$, the Lagrangian yields $\\pi^*(y|x) = \\frac{1}{Z(x)} \\pi_{\\text{ref}}(y|x) \\exp(r(x,y)/\\beta)$. This exact solution underpins all actor-critic and PPO algorithms in reinforcement learning from human feedback.",
+      formula: "\\pi^*(y|x) = \\frac{1}{Z(x)} \\pi_{\\text{ref}}(y|x) \\exp\\left(\\frac{r(x,y)}{\\beta}\\right)",
+      citations: ["ouyang2022instructgpt"]
+    },
+    {
+      id: "dive-dpo-derivation",
+      title: "Direct Preference Optimization Proof",
+      category: "theory",
+      markdown: "Direct Preference Optimization (Rafailov et al., 2023) observes that the optimal reward function satisfies $r(x,y) = \\beta \\ln \\frac{\\pi^*(y|x)}{\\pi_{\\text{ref}}(y|x)} + \\beta \\ln Z(x)$. Substituting this expression into the Bradley-Terry preference model eliminates the partition function $Z(x)$ completely, yielding a simple binary cross-entropy loss over policy logprobs without requiring reward model training or PPO rollouts.",
+      formula: "\\mathcal{L}_{\\text{DPO}} = -\\mathbb{E} \\left[ \\ln \\sigma \\left( \\beta \\ln \\frac{\\pi_\\theta(y_w|x)}{\\pi_{\\text{ref}}(y_w|x)} - \\beta \\ln \\frac{\\pi_\\theta(y_l|x)}{\\pi_{\\text{ref}}(y_l|x)} \\right) \\right]",
+      citations: ["rafailov2023dpo"]
+    },
+    {
+      id: "dive-systems-rlhf",
+      title: "Systems Architecture for Distributed RLHF and DPO",
+      category: "systems",
+      markdown: "Training large language models with RLHF involves maintaining four models simultaneously in distributed GPU memory: the actor policy, the reference model, the reward model, and the critic value function. DPO reduces memory overhead by half because the reference model and policy can be evaluated in tandem without storing active reward and value model weights during generation rollouts.",
+      formula: "\\text{Memory}_{\\text{DPO}} \\approx \\frac{1}{2} \\text{Memory}_{\\text{RLHF}}",
+      citations: ["rafailov2023dpo", "ouyang2022instructgpt"]
+    }
+  ],
+
+  getHandles: (safe: SafeRect, state: LabRenderState<LabL7Sim>): DragHandle[] => {
+    syncSimWithParams(state.sim, state.params);
+    const { left } = computeResponsiveTwoPanels(safe, true, true);
+    return [
+      {
+        id: "sim-handle",
+        x: left.x + left.w * 0.5,
+        y: left.y + left.h - 14,
+        radius: 10,
+        label: state.sim.view === "boltzmann" ? "drag beta" : "drag delta"
+      }
+    ];
+  },
+
+  onDrag: (handleId: string, pointer: PointerCtx, sim: LabL7Sim) => {
+    if (handleId === "sim-handle") {
+      if (sim.view === "boltzmann") {
+        sim.beta = clamp(sim.beta + pointer.dx * 0.005, 0.03, 2.0);
+      } else {
+        sim.logPiRatioDelta = clamp(sim.logPiRatioDelta + pointer.dx * 0.02, -4.0, 4.0);
+      }
+    }
+  },
+
+  draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabL7Sim>) => {
+    syncSimWithParams(state.sim, state.params);
+    const sim = state.sim;
+
+    ctx.save();
+
+    const res = computeRlhfBoltzmannAndDpo({
+      beta: sim.beta,
+      marginRwMinusRl: sim.marginRwMinusRl,
+      logPiRatioDelta: sim.logPiRatioDelta,
+      hackAlpha: sim.hackAlpha
+    });
+
+    const two = computeResponsiveTwoPanels(safe, true, true);
+    const left = two.left;
+    const right = two.right;
+    const isCompact = left.w < 260 || left.h < 220;
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    // Left Panel: Boltzmann Probabilities or DPO Loss Curve
+    drawPanelFrame(ctx, left.x, left.y, left.w, left.h, sim.view === "boltzmann" ? "Boltzmann Policy vs Reference" : "DPO Loss & Gradient Weight", undefined, PALETTE.blue);
+
+    if (sim.view === "boltzmann") {
+      const innerX = left.x + (isCompact ? 30 : 38);
+      const innerY = left.y + (isCompact ? 24 : 34);
+      const innerW = Math.max(80, left.w - (isCompact ? 42 : 54));
+      const innerH = Math.max(60, left.h - (isCompact ? 68 : 96));
+
+      const n = res.labels.length;
+      const groupW = innerW / n;
+      const barW = Math.max(6, groupW * 0.34);
+
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(innerX, innerY - 9, 10, 8);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.strokeRect(innerX, innerY - 9, 10, 8);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText("Ref", innerX + 14, innerY - 1);
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillRect(innerX + 44, innerY - 9, 10, 8);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText("Boltzmann pi*", innerX + 58, innerY - 1);
+
+      const maxP = 0.85;
+      const chartTop = innerY + 10;
+      const chartH = Math.max(40, innerH - 34);
+      const baselineY = chartTop + chartH;
+
+      // Draw grid lines
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const val = (i / 4) * maxP;
+        const py = baselineY - (i / 4) * chartH;
+        ctx.beginPath();
+        ctx.moveTo(innerX, py);
+        ctx.lineTo(innerX + innerW, py);
+        ctx.stroke();
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9px sans-serif";
+        ctx.fillText(val.toFixed(2), innerX - 4, py + 3);
+      }
+
+      const shortLabels = ["Concise", "y_w", "y_l", "Fluff"];
+      ctx.textAlign = "left";
+      for (let i = 0; i < n; i++) {
+        const gx = innerX + i * groupW + groupW * 0.14;
+        const hRef = clamp(res.piRef[i] / maxP, 0, 1) * chartH;
+        const hStar = clamp(res.piStar[i] / maxP, 0, 1) * chartH;
+
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(gx, baselineY - hRef, barW, hRef);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.strokeRect(gx, baselineY - hRef, barW, hRef);
+
+        ctx.fillStyle = PALETTE.blue;
+        ctx.fillRect(gx + barW + 2, baselineY - hStar, barW, hStar);
+
+        ctx.fillStyle = PALETTE.ink;
+        ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(shortLabels[i], gx + barW + 1, baselineY + 12);
+      }
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    } else {
+      // DPO Loss Curve + Gradient Weight Curve
+      const innerX = left.x + (isCompact ? 28 : 34);
+      const innerY = left.y + (isCompact ? 24 : 34);
+      const innerW = Math.max(80, left.w - (isCompact ? 40 : 50));
+      const innerH = Math.max(60, left.h - (isCompact ? 76 : 102));
+
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillStyle = PALETTE.blue;
+      ctx.fillText("L_DPO(u)", innerX, innerY);
+      ctx.fillStyle = PALETTE.orange;
+      ctx.fillText("Grad beta(1-sig)", innerX + 62, innerY);
+
+      const chartTop = innerY + 10;
+      const chartH = Math.max(40, innerH - 22);
+      const baselineY = chartTop + chartH;
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const py = chartTop + (i / 4) * chartH;
+        ctx.beginPath();
+        ctx.moveTo(innerX, py);
+        ctx.lineTo(innerX + innerW, py);
+        ctx.stroke();
+      }
+
+      // Draw DPO Loss curve
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      res.dpoCurve.forEach((pt, idx) => {
+        const px = innerX + ((pt.delta + 4) / 8) * innerW;
+        const py = baselineY - clamp(pt.loss / 4, 0, 1) * chartH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Draw DPO gradient weight curve (normalized to beta max)
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      res.dpoCurve.forEach((pt, idx) => {
+        const px = innerX + ((pt.delta + 4) / 8) * innerW;
+        const py = baselineY - clamp(pt.gradWeight / Math.max(0.25, sim.beta), 0, 1) * chartH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw current point marker on loss curve
+      const currDelta = sim.logPiRatioDelta;
+      const currX = innerX + ((currDelta + 4) / 8) * innerW;
+      const currLoss = Math.log1p(Math.exp(-sim.beta * currDelta));
+      const currY = baselineY - clamp(currLoss / 4, 0, 1) * chartH;
+
+      ctx.fillStyle = PALETTE.orange;
+      ctx.beginPath();
+      ctx.arc(currX, currY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "9px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("-4", innerX, baselineY + 12);
+      ctx.textAlign = "right";
+      ctx.fillText("+4", innerX + innerW, baselineY + 12);
+      ctx.textAlign = "left";
+    }
+
+    // Right Panel: Goodhart Pareto Curve (Boltzmann) or Bradley-Terry Probability (DPO)
+    drawPanelFrame(ctx, right.x, right.y, right.w, right.h, sim.view === "boltzmann" ? "Goodhart KL vs Reward Pareto" : "Bradley-Terry Preference Prob", undefined, PALETTE.blue);
+
+    if (sim.view === "boltzmann") {
+      const innerX = right.x + 20;
+      const innerY = right.y + (isCompact ? 24 : 34);
+      const innerW = Math.max(80, right.w - 40);
+      const innerH = Math.max(50, right.h - (isCompact ? 54 : 74));
+
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText(isCompact ? "True Utility vs KL (beta)" : "True Alignment Utility vs KL Divergence (beta sweep)", innerX, innerY);
+
+      const chartTop = innerY + 14;
+      const chartH = Math.max(40, innerH - 28);
+      const baselineY = chartTop + chartH;
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(innerX, chartTop);
+      ctx.lineTo(innerX, baselineY);
+      ctx.lineTo(innerX + innerW, baselineY);
+      ctx.stroke();
+
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      res.paretoCurve.forEach((pt, idx) => {
+        const px = innerX + clamp(pt.klDiv / 1.5, 0, 1.0) * innerW;
+        const py = baselineY - clamp((pt.trueReward + 0.5) / 2.0, 0.05, 0.95) * chartH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      const currPx = innerX + clamp(res.klDiv / 1.5, 0, 1.0) * innerW;
+      const currPy = baselineY - clamp((res.expectedTrueReward + 0.5) / 2.0, 0.05, 0.95) * chartH;
+
+      ctx.fillStyle = PALETTE.blue;
+      ctx.beginPath();
+      ctx.arc(currPx, currPy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillText(`beta=${sim.beta.toFixed(2)} | opt=${res.optimalBeta.toFixed(2)}`, innerX + 6, chartTop + 14);
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "9px sans-serif";
+      ctx.fillText("KL -> 0", innerX, baselineY + 12);
+      ctx.textAlign = "right";
+      ctx.fillText("KL=1.5", innerX + innerW, baselineY + 12);
+      ctx.textAlign = "left";
+    } else {
+      const innerX = right.x + 20;
+      const innerY = right.y + (isCompact ? 24 : 34);
+      const innerW = Math.max(80, right.w - 40);
+      const innerH = Math.max(60, right.h - (isCompact ? 40 : 60));
+
+      ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText("P(y_w > y_l | x) = sig(r_w - r_l)", innerX, innerY);
+
+      const centerX = innerX + innerW / 2;
+      const centerY = innerY + innerH * 0.62;
+      const radius = Math.max(24, Math.min(innerW * 0.36, innerH * 0.44));
+
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = isCompact ? 10 : 14;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius, Math.PI, 2 * Math.PI);
+      ctx.stroke();
+
+      const prob = res.btProb;
+      const endAngle = Math.PI + prob * Math.PI;
+
+      ctx.strokeStyle = PALETTE.blue;
+      ctx.lineWidth = isCompact ? 10 : 14;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius, Math.PI, endAngle);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = isCompact ? "bold 16px sans-serif" : "bold 20px sans-serif";
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(`${(prob * 100).toFixed(1)}%`, centerX, centerY - 6);
+
+      ctx.font = isCompact ? "9.5px sans-serif" : "11px sans-serif";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.fillText("Preferred Win Prob", centerX, centerY + 14);
+      ctx.textAlign = "left";
+    }
+
+    const handles = labL7RlhfBoltzmannDpo.getHandles
+      ? labL7RlhfBoltzmannDpo.getHandles(safe, state)
+      : [];
+    for (const h of handles) {
+      drawDragHandle(ctx, h, { hovered: isHandleFocused(state, h.id) || state.hoveredHandle === h.id });
+    }
+
+    ctx.restore();
+  },
+
+  getHud: (sim: LabL7Sim, params: LabParams): HudMetric[] => {
+    syncSimWithParams(sim, params);
+    const res = computeRlhfBoltzmannAndDpo({
+      beta: sim.beta,
+      marginRwMinusRl: sim.marginRwMinusRl,
+      logPiRatioDelta: sim.logPiRatioDelta,
+      hackAlpha: sim.hackAlpha
+    });
+
+    return [
+      { label: "KL Div", value: res.klDiv.toFixed(3) },
+      { label: "Proxy Rew", value: res.expectedProxyReward.toFixed(2) },
+      { label: "True Util", value: res.expectedTrueReward.toFixed(2) },
+      { label: "BT Prob", value: `${(res.btProb * 100).toFixed(0)}%` },
+      { label: "DPO Loss", value: res.dpoLoss.toFixed(3) }
+    ];
+  },
+
+  Inspector: LabL7Inspector
+};

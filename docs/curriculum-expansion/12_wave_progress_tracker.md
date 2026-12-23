@@ -74,10 +74,10 @@ Tracks execution of the 12-Pillar Two-Tier Curriculum expansion (`51` existing l
 - [x] `L.5` `sparse-moe-routing-hybrids`
 - [x] `L.6` `llm-serving-paged-kv-speculative-peft-ptq`
 
-## Wave 8: `P6` Alignment, Reasoning & Multimodal/Agents/SAEs (`79 -> 82` Labs) (Pending)
-- [ ] `L.7` `rlhf-ppo-boltzmann-dpo-alignment`
-- [ ] `L.8` `reasoning-rlvr-test-time-compute-adaptive-depth`
-- [ ] `L.9` `multimodal-vlm-rag-agents-sae-interpretability`
+## Wave 8: `P6` Alignment, Reasoning & Multimodal/Agents/SAEs (`79 -> 82` Labs) (Completed)
+- [x] `L.7` `rlhf-ppo-boltzmann-dpo-alignment`
+- [x] `L.8` `reasoning-rlvr-test-time-compute-adaptive-depth`
+- [x] `L.9` `multimodal-vlm-rag-agents-sae-interpretability`
 
 ## Wave 9: `P7` Spatial CV & Final E2E/Deploy (`82 -> 86` Labs) (Pending)
 - [ ] `V.1` `detr-set-prediction-dinov2-open-vocab`

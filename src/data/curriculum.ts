@@ -152,6 +152,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "0.7",
       bridge: "Learning policies without compounding drift"
     },
+    prerequisites: [
+      { code: "L.7", slug: "rlhf-ppo-boltzmann-dpo-alignment" }
+    ],
     coreInsight:
       "Pure behavior cloning compounds errors quadratically off-manifold until DAgger queries or advantage-weighted RL pull trajectories back."
   },
@@ -819,7 +822,11 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       fromCode: "2.6",
       bridge: "Closing the loop with OCCT + FEA-verified GRPO code agents"
     },
-    prerequisites: [{ code: "D.5", slug: "gumbel-softmax-subset-graph-sampling" }],
+    prerequisites: [
+      { code: "D.5", slug: "gumbel-softmax-subset-graph-sampling" },
+      { code: "L.7", slug: "rlhf-ppo-boltzmann-dpo-alignment" },
+      { code: "L.8", slug: "reasoning-rlvr-test-time-compute-adaptive-depth" }
+    ],
     coreInsight:
       "Verifying generated CAD scripts against an OCCT kernel and FEA solver turns geometric synthesis into a reward-driven GRPO loop."
   },
@@ -1096,7 +1103,8 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     },
     prerequisites: [
       { code: "D.3", slug: "score-sdes-probability-flow-cfg-dit" },
-      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" }
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" },
+      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" }
     ],
     coreInsight:
       "Asynchronous real-time chunking inpaints smooth action continuations across VLM inference latency without freezing the robot arm."
@@ -1113,7 +1121,9 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
       bridge: "Unifying reactive VLAs with predictive world-model shooting & RL"
     },
     prerequisites: [
-      { code: "G.5", slug: "causal-scm-interventions-citris" }
+      { code: "G.5", slug: "causal-scm-interventions-citris" },
+      { code: "L.8", slug: "reasoning-rlvr-test-time-compute-adaptive-depth" },
+      { code: "L.9", slug: "multimodal-vlm-rag-agents-sae-interpretability" }
     ],
     coreInsight:
       "Pairing fast reactive VLA chunks with forward world-model rollouts catches impending failures before physical contact occurs."
@@ -1244,6 +1254,61 @@ export const CURRICULUM_LIST: LabCurriculumMeta[] = [
     estimatedMinutes: 10,
     coreInsight:
       "PagedAttention cuts KV fragmentation, speculative decoding amortizes target reads across verified drafts, AWQ protects outlier channels in INT4, and LoRA adapts rank-r subspaces."
+  },
+  {
+    slug: "rlhf-ppo-boltzmann-dpo-alignment",
+    pillarId: "pillar6_llm",
+    trackIndex: 3,
+    trackTitle: "Alignment, Reasoning & Multimodal Interpretability",
+    orderInPillar: 7,
+    motivatedBy: {
+      fromCode: "L.6",
+      bridge: "Aligning served models to human preferences without proxy reward hacking"
+    },
+    prerequisites: [
+      { code: "M.1", slug: "bayes-decision-kl-divergence" },
+      { code: "R.2", slug: "mdp-bellman-td-gae-actor-critic" },
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "KL-regularized RLHF has a closed-form Boltzmann optimum; DPO cancels its partition function directly into pairwise preference loss while KL anchoring curbs Goodhart hacking."
+  },
+  {
+    slug: "reasoning-rlvr-test-time-compute-adaptive-depth",
+    pillarId: "pillar6_llm",
+    trackIndex: 3,
+    trackTitle: "Alignment, Reasoning & Multimodal Interpretability",
+    orderInPillar: 8,
+    motivatedBy: {
+      fromCode: "L.7",
+      bridge: "Scaling verifiable reasoning via test-time search, critic-free GRPO, and recurrent depth"
+    },
+    prerequisites: [
+      { code: "L.7", slug: "rlhf-ppo-boltzmann-dpo-alignment" },
+      { code: "L.2", slug: "chinchilla-scaling-laws-mup-emergence" }
+    ],
+    estimatedMinutes: 10,
+    coreInsight:
+      "Step-level PRM tree search beats noisy Best-of-N under matched FLOPs, GRPO drops the critic via group normalization, and contractive loops halt when residuals drop below epsilon."
+  },
+  {
+    slug: "multimodal-vlm-rag-agents-sae-interpretability",
+    pillarId: "pillar6_llm",
+    trackIndex: 3,
+    trackTitle: "Alignment, Reasoning & Multimodal Interpretability",
+    orderInPillar: 9,
+    motivatedBy: {
+      fromCode: "L.8",
+      bridge: "Connecting visual patches, external retrieval, verified agent loops, and sparse features"
+    },
+    prerequisites: [
+      { code: "M.8", slug: "contrastive-infonce-adversarial-pgd" },
+      { code: "L.1", slug: "transformer-attention-rope-gqa-modern-decoder" }
+    ],
+    estimatedMinutes: 11,
+    coreInsight:
+      "ViT patch cost scales quadratically, RAG distractors dilute attention beyond optimal top-k, tool verification tames p^H agent decay, and L1 SAEs untangle superposition."
   }
 ];
 
