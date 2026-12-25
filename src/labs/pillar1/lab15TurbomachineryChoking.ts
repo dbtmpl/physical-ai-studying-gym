@@ -757,7 +757,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         }
       ],
       body:
-        "Start at `pb/p₀₁ = 0.60` where a standing shock drives `Δs > 100 J/(kg·K)` rightward on the purple Mollier curve. Drag the purple **Probe `x/L`** across the shock bar to watch the purple dot drop vertically then jump right, then lower **Back-Pressure Ratio** below `0.46` to sweep the shock out the exit (`Δs = 0.0`).",
+        "Turbine designers care where shocks stand because every irreversible shock destroys usable pressure work while insulated total enthalpy stays constant. Start at **back-pressure ratio `pb/p₀₁ = 0.60`** (exit pressure over inlet stagnation pressure), where a standing normal shock drives an irreversible entropy jump **`Δs > 100 J/(kg·K)`** rightward along the purple **Mollier `(h, s)` enthalpy-entropy curve** (static enthalpy `h` vertical vs specific entropy `s` horizontal). Drag purple **Probe `x/L`** across the shock bar, then lower **`pb/p₀₁`** below `0.46` to sweep the shock out the exit (`Δs = 0.0`).",
       tryPrompt:
         "Drag **Probe `x/L`** across the shock bar, then lower `pb/p₀₁` below `0.46` to collapse `Δs` to `0.0 J/kgK` on the Mollier plot.",
       presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
@@ -793,7 +793,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         correctIndex: 0,
         hint: "Watch the purple `(h, s)` curve at `pb/p₀₁ = 0.60` vs `0.40`: vertical means constant entropy `s`, rightward means entropy increase.",
         explanation:
-          "An adiabatic shock conserves $h_0 = c_p T_0$, but irreversible compression destroys $p_0$, shifting entropy right by $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$ [@dixon2014turbo; @ferziger2020]."
+          "An adiabatic shock conserves $h_0 = c_p T_0$, but irreversible compression destroys $p_0$, shifting entropy right by $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$."
       },
       takeaway:
         "Normal shocks preserve stagnation enthalpy h₀ while destroying stagnation pressure p₀, paying an irreversible entropy tax Δs = −R ln(p₀₂/p₀₁).",
@@ -825,7 +825,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         }
       ],
       body:
-        "Inspect both Stator Exit (α₁) and Rotor Exit (α₂) velocity triangles alongside the choked plateau and the KPI strip below. Sweep Rotor Blade Speed U by at least 60 m/s away from 260 m/s (slider or green U handle) to see shaft power (kW), pressure ratio Pr, temperature ratio Tr, efficiency η_is, and exit angle α₂ shift together.",
+        "Moving past the stationary duct, a real turbine extracts shaft work by turning swirling gas through spinning rotor blades. Compare **stator exit (`α₁`)** and **rotor exit (`α₂`)** **velocity triangles** (`V = W + U`: absolute speed `V`, relative speed `W`, and sideways **rotor blade speed `U`**) beside the choked plateau. Sweep **Rotor Blade Speed (U)** by `≥ 60 m/s` from `260 m/s` to see all six VKI-LS59 metrics shift together: mass flow `Q`, shaft power (`kW`), **pressure ratio `Pr` (`p₀₁/pₑ`)**, **temperature ratio `Tr` (`T₀₁/Tₑ`)**, **isentropic efficiency `η_is`**, and exit angle `α₂`.",
       tryPrompt:
         "Sweep **Rotor Blade Speed (U)** by `≥ 60 m/s` from `260 m/s` (slider or green `U` handle) to inspect power, pressure ratio, and efficiency.",
       presetPatch: { mode: "euler", pbRatio: 0.50, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },

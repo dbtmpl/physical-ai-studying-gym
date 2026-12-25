@@ -173,16 +173,20 @@ export function computeDistributed5dParallelism(params: DistributedParallelismPa
   const peakTflops = 989e12;
   const effectiveComputeTime = computeFlops / (worldSize * peakTflops * 0.45);
 
-  const numLayers = 32;
-  const tpCommBytesPerToken = 2 * (modelParamsB * 1e9 / 32) * 2;
-  const totalTpCommBytes = seqLen * numLayers * tpCommBytesPerToken / tpDegree;
-  const dpCommBytes = zeroStage > 0 ? (totalParams * (zeroStage === 3 ? 4 : 2)) / dpDegree : 0;
+  const tpCommBytesPerToken =
+    tpDegree > 1 ? 4 * ((tpDegree - 1) / tpDegree) * hiddenSize * 2 : 0;
+  const totalTpCommBytes = seqLen * layersPerStage * tpCommBytesPerToken;
+  const dpCommBytes =
+    dpDegree > 1
+      ? (totalParams * (zeroStage === 3 ? 4 : 2)) / (dpDegree * microbatchesM)
+      : 0;
+  const ppCommBytes = ppDegree > 1 ? 2 * seqLen * hiddenSize * 2 : 0;
   const cpCommBytes =
     cpDegree > 1
       ? ((cpDegree - 1) / cpDegree) * (2 * 2 * (seqLen / cpDegree) * hiddenSize * layersPerStage)
       : 0;
   const ringAllReduceMB = cpCommBytes / (1024 * 1024);
-  const totalCommBytes = totalTpCommBytes + dpCommBytes + cpCommBytes;
+  const totalCommBytes = totalTpCommBytes + dpCommBytes + ppCommBytes + cpCommBytes;
 
   const interNodeBwBytesPerSec = interNodeBwGBps * 1e9;
   const commTime = totalCommBytes / interNodeBwBytesPerSec;

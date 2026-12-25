@@ -795,7 +795,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test both sensitivity and memory together. Raising **target load `u*₄`** increases mismatch at node 4, sending a backward **Lagrange multiplier `λ`** wave across coupled nodes `λ₀..λ₅` in one solve (`Aᵀλ = −∂J/∂u`, keeping `|Adj − FD| ~ 1e-14`). Meanwhile, raise **Rollout Horizon `T` ≥ 320** to watch orange `AD Tape` VRAM outgrow green `Revolve` memory.",
+      body: "Now test both sensitivity and memory together on the 6-node chain. Raising **target load `u*₄`** increases mismatch at node 4, sending one backward **Lagrange multiplier `λ`** wave across coupled nodes `λ₀..λ₅` in a single adjoint solve (`Aᵀλ = −∂J/∂u`, keeping `|Adj − FD| ~ 1e-14`). Meanwhile, raise **Rollout Horizon `T` ≥ 320** to watch linear orange `AD Tape` VRAM outgrow logarithmic green `Revolve` checkpoint memory.",
       tryPrompt: "Raise Rollout Horizon T ≥ 320, drag u*₄ to watch λ₀..λ₅ update together, and answer the check.",
       presetPatch: {
         mode: "adjoint",
@@ -963,7 +963,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Drag **`x_test`** outward along the dashed arrow (or raise **Test Shift `||x_test||`** and tune **Shift Kernel `σ`**). Watch distant blue calibration dots shrink and fade while only 1 to 2 nearest edge dots stay large, collapsing **Kish ESS** below `30` until **`p_{n+1} > α`** triggers **`+∞ ABSTAIN`**.",
+      body: "When a new test input `x_test` moves away from the 120 blue calibration runs (**covariate shift**), nearby runs thin out. **Kish Effective Sample Size (`ESS`)** counts how many weighted runs still support `x_test`, and **conformal miscoverage `α`** sets the allowed miss rate. Drag **`x_test`** outward (or raise **Test Shift `||x_test||`** and tune **Shift Kernel `σ`**) to watch distant dots fade and `ESS` collapse below `30`. Once reserved test-point probability mass **`p_{n+1} > α`**, no finite bound can certify `1 − α` coverage, triggering **`+∞ ABSTAIN`**.",
       tryPrompt: "Push Test Shift ||x_test|| outward (or drag x_test) until +∞ ABSTAIN triggers.",
       presetPatch: {
         mode: "conformal",
@@ -1093,7 +1093,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       question:
         "Why does **Kish's Effective Sample Size (`ESS`)** collapse toward `1` when a new test point `x_test` moves far outside the calibration cloud?",
       options: [
-        "The calibration dataset gets erased from disk when `testShift > 0.5`",
+        "The calibration dataset gets erased from disk when Test Shift ||x_test|| > 0.5",
         "Lowering `α` always forces `ESS` to equal zero",
         "Every calibration point receives identical weight `1 / n` regardless of distance",
         "Likelihood-ratio weighting concentrates almost all weight onto just one or two closest edge points"

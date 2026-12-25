@@ -629,7 +629,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.12, nx: 0.52, ny: 0.44 }
         }
       ],
-      body: "Now fly straight into the red shaded blackout corridor where landmark tracking drops out. Without visual corrections, double-integrating accelerometer bias `b_a` creates quadratic drift (`t²`) and gyroscope tilt `b_g` leaks gravity into cubic error (`t³`). Widen **Blackout Duration (Δt)** or raise biases until **Peak Total Drift** exceeds `1.20 m`.",
+      body: "Step 1 showed how clear-daylight landmarks lock position down. Now the drone flies straight into the red shaded blackout corridor where every camera feature vanishes and onboard navigation falls back on blind **IMU** (inertial measurement unit) dead reckoning. Double-integrating constant accelerometer bias `b_a` adds quadratic error (`½ b_a Δt²`), while gyroscope bias `b_g` tilts Earth's gravity `g` into cubic horizontal drift (`⅙ g b_g Δt³`). Widen **Blackout Duration (Δt)** or raise biases until **Peak Total Drift** exceeds `1.20 m`.",
       tryPrompt:
         "Widen **Blackout Duration (Δt)** to `≥ 3.2 s` or tune **IMU Accel Bias** / **Gyro Bias** until peak drift reaches `≥ 1.20 m`.",
       presetPatch: {
@@ -773,7 +773,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.14, nx: 0.56, ny: 0.40 }
         }
       ],
-      body: "Even calibrated filter ellipses can miss rare non-Gaussian errors near a solid obstacle. Split-conformal calibration inflates each `2σ` bubble by empirical quantile `q_{1-α}` into the dashed blue ring around the drone. Activate **Conformal Safety Tube Hover** so this wider tube touches `WALL` early and triggers a safe hover brake before impact.",
+      body: "Step 3 checked whether our **ESKF** keeps its Gaussian **`2σ` ellipses** (95% bell-curve bubbles from noise `Q`) honest against drift. Real gusts and vibrations trigger non-Gaussian outliers that break neat ellipses near obstacles. **Split-conformal calibration** measures an empirical quantile `q_{1-α}` on held-out logs (`1 − α` coverage) and wraps each bubble in the wider dashed blue ring. Activate **Conformal Safety Tube Hover** so this inflated tube touches `WALL` early and triggers safe hover braking before collision.",
       tryPrompt:
         "Toggle **Conformal Safety Tube Hover** to **Active** so the inflated tube detects wall intrusion and triggers **SAFE HOVER BRAKE**.",
       presetPatch: {

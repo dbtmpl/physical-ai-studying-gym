@@ -516,7 +516,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Even a fast 50 Hz flow expert still spends roughly `160 ms` computing each fresh chunk while the robot keeps moving. Real-Time Action Chunking (`RTC`) freezes commands already in flight and flow-inpaints the remaining tail so consecutive chunks join smoothly. Switch **Chunk Stitcher** to **RTC Inpaint** to eliminate the sharp orange kink.",
+      body: "Step 2 generated one smooth chunk in isolation, yet a fast `50 Hz` flow expert still spends roughly `160 ms` computing each fresh chunk while motors keep executing eight committed commands. Swapping chunks naively creates a sharp orange discontinuity measured by boundary jerk (`u/s³`), breaking **`C¹` continuity** (matching position and slope). **Real-Time Action Chunking (`RTC`)** freezes that in-flight black prefix and flow-inpaints the blue future tail using decaying mask `W`. Switch **Chunk Stitcher** to **RTC Inpaint** to remove the kink.",
       tryPrompt:
         "Switch Chunk Stitcher from Naive to RTC Inpaint under the 160 ms delay to slash boundary jerk, or drag Target Peak to test fast turns.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },

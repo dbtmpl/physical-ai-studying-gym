@@ -841,7 +841,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "Watch alternating blue and orange Von Kármán vortices shed behind the cylinder above while reading the live 9-arrow D2Q9 stencil below. Drag the **f₀..f₈ Probe** at least 4 cells into the wake or reposition the **Cylinder** (or shift `τ` / `u₀` in `lu`) to inspect viscous shear `‖f − f^eq‖₂`, then answer the check.",
+        "Switching from warped FVM quads to a regular square lattice, **D2Q9** represents fluid using nine **discrete velocity populations `f₀..f₈`** (one rest, four compass, four diagonal) that hop to neighbors and relax via **BGK collision** toward local **equilibrium `f^eq`** over **relaxation time `τ`** (setting viscosity `ν = (τ − 0.5)/3`). Alternating blue and orange patches reveal **Von Kármán vortex shedding** behind the cylinder. Drag the **f₀..f₈ Probe** at least `4` cells into the wake (or adjust `τ` / `u₀`) to inspect **non-equilibrium viscous shear `‖f − f^eq‖₂`**, then answer the check.",
       tryPrompt:
         "Drag **f₀..f₈ Probe** into the wake or move the **Cylinder** (or shift `τ` / `u₀`), then answer the D2Q9 weights check.",
       presetPatch: {
@@ -925,7 +925,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "Inside this `Ny = 24` Poiseuille channel driven by uniform body force `F_x`, watch orange LBM velocity dots converge onto the white exact parabola `u(y) = (F_x / 2ν)(y − y_bot)(y_top − y)`. Adjust `τ` or drag **f₀..f₈ Probe** near `row 1` or `row 22` to see velocity approach zero halfway to the solid boundary, then answer the bounce-back check.",
+        "Before trusting any wall simulation around wings, engineers verify zero artificial slip inside a straight channel. On this `Ny = 24` channel, a uniform **body force `F_x`** drives flow (mimicking a steady pressure drop) balanced by **kinematic viscosity `ν = (τ − 0.5)/3`**, yielding the exact **Poiseuille parabola** `u(y) = (F_x / 2ν)(y − y_bot)(y_top − y)` (white curve). Solid top and bottom rows use **halfway bounce-back** (reversing particles mid-link to enforce no-slip `u = 0` at `y = 0.5` and `22.5`). Adjust `τ` or drag **f₀..f₈ Probe** near `row 1` or `22`, then answer the check.",
       tryPrompt:
         "Watch the orange LBM dots converge onto the white analytical parabola, adjust `τ`, and answer the halfway bounce-back check.",
       presetPatch: {
@@ -955,7 +955,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         correctIndex: 2,
         hint: "A particle travels 0.5 lattice units to hit the wall link and 0.5 lattice units back to its fluid node in one tick.",
         explanation:
-          "Halfway bounce-back reverses incoming populations mid-link, placing zero velocity exactly $0.5$ cell widths off the solid nodes at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = N_y - 1.5 = 22.5$, giving second-order parity with the Poiseuille parabola [@kruger2017lbm]."
+          "Halfway bounce-back reverses incoming populations mid-link, placing zero velocity exactly $0.5$ cell widths off the solid nodes at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = N_y - 1.5 = 22.5$, giving second-order parity with the Poiseuille parabola."
       },
       whyExplanation:
         "Reversing incoming particle populations along solid links puts the effective zero-speed wall exactly halfway between solid and fluid nodes, achieving second-order accuracy on straight channels. Landing squarely on the analytical Poiseuille parabola confirms the lattice collision and wall rules contain zero hidden slip.",
@@ -996,7 +996,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "Drag **Voxel Δx** downward toward the wall (`≤ 2.5 mm`) to try capturing the thin near-wall `y⁺` layer with uniform 3D cubes. Watch the red **Uniform 3D LBM** VRAM bar smash straight past the vertical black `24 GB` ceiling line (`OOM`) while `y⁺` remains trapped in the hundreds, unlike the green stretched FVM bar below it.",
+        "Real 3D wings pack razor-thin boundary layers where **dimensionless near-wall height `y⁺`** (`(Δx/2)·u_τ/ν`, measuring cell thickness in viscous wall units) must reach `≤ 1`. **Uniform cubic 3D LBM** (`D3Q19`) cannot flatten cells solely normal to the wall, so halving `Δx` multiplies cell count and GPU memory by `2³ = 8×` (`184 B/voxel`). Drag **Voxel Δx** down to `≤ 2.5 mm` and watch the red LBM bar smash past the vertical black **24 GB VRAM ceiling**, trapping `y⁺` in the hundreds, whereas green **stretched FVM** cells resolve `y⁺ ≤ 1` inside ~`1.1 GB`.",
       tryPrompt:
         "Drag **Voxel Δx** down toward the wall (≤ 2.5 mm) to try resolving the boundary layer and watch VRAM explode past 24 GB!",
       presetPatch: {

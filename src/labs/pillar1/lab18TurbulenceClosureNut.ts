@@ -662,7 +662,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       ],
       body:
-        "Because Kolmogorov's smallest eddy shrinks as `η ~ Re^(−3/4)`, resolving all 3D swirls in **DNS** scales as `(L/η)³ ~ Re^(9/4)`. **WRLES** (`Re^(13/7)`) models tiny eddies while resolving near-wall streaks; **WMLES** (`Re`) models the near-wall layer too; **RANS** (`ln Re`) models all eddies. Sweep `Re ≥ 10^7.0` to hit the DNS supercomputer wall.",
+        "Higher flight speeds drive **Reynolds number `Re = U L / ν`** (inertia over kinematic viscosity `ν`) upward, shrinking the smallest viscous **Kolmogorov microscale `η ~ Re^(−3/4)`**. Resolving every 3D swirl directly (**DNS**, Direct Numerical Simulation) therefore needs `(L/η)³ ~ Re^(9/4)` cells, exceeding `10¹⁵` on a wing at `Re = 10⁷`. **WRLES** (`Re^(13/7)`) models tiny outer swirls while resolving walls; **WMLES** (`Re`) models the near-wall layer too; **RANS** (`ln Re`) averages all eddies into closures. Sweep **Re** to `≥ 10^7.0` to hit the DNS supercomputer wall.",
       tryPrompt:
         "Drag the **Re Handle** on the promoted scaling chart to `10^7.0` or higher and compare `DNS` against `RANS`.",
       presetPatch: { mode: "les", cutoffKc: 32, reynoldsExp: 5.0, sgdEpochs: 180, useGlobalCamber: true, wallClamp: true },
@@ -696,7 +696,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         correctIndex: 0,
         hint: "Look at the slopes on the promoted log-log chart: the red DNS line climbs more than twice as fast as WMLES and vastly faster than green RANS.",
         explanation:
-          "Because the Kolmogorov length scale shrinks as $\\eta \\sim Re^{-3/4}$ in 3D, resolving all spatial eddies takes $(L/\\eta)^3 \\sim Re^{9/4}$ cells [@pope2000]."
+          "Because the Kolmogorov length scale shrinks as $\\eta \\sim Re^{-3/4}$ in 3D, resolving all spatial eddies takes $(L/\\eta)^3 \\sim Re^{9/4}$ cells."
       },
       takeaway:
         "Kolmogorov's dissipation scale shrinks as Re^(−3/4), driving 3D DNS cell counts as Re^(9/4) and forcing aircraft design toward RANS closures.",
@@ -779,7 +779,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
         }
       ],
       body:
-        "Now test all three fixes together. Toggle BOTH **Global Upstream Camber** and **Realizability Wall Clamp** ON at `180` epochs so green **SignedLog1p** snaps onto both the `10⁻⁶` outer floor and the `10²` wake peak (`Rel L₂ < 0.35`), then answer the check on squared-error gradient weighting.",
+        "Plain squared error (`Linear MSE`) squares the eight-decade span between the `10⁻⁶` outer floor and `10²` wake peaks, drowning out quiet-flow gradients so training collapses near the mean null. **SignedLog1p** (`sign(νₜ/ν)·ln(1 + |νₜ/ν|/s)`) compresses all eight decades to balance gradient updates smoothly. **Global Upstream Camber** tells local wake nodes where blade turning shifted the shear core, and **Realizability Wall Clamp** enforces `νₜ ≥ 0` to stop anti-friction blowup. Toggle both ON at `180` epochs (`Rel L₂ < 0.35`), then answer the check.",
       tryPrompt:
         "Turn **ON** both `Global Upstream Camber` and `Realizability Wall Clamp` to watch green `SignedLog1p` snap onto the wake peak.",
       presetPatch: { mode: "nut_sgd", cutoffKc: 18, reynoldsExp: 6.0, sgdEpochs: 180, useGlobalCamber: false, wallClamp: false },

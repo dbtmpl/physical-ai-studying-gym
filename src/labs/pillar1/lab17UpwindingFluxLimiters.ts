@@ -749,7 +749,7 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
         }
       ],
       body:
-        "Switch **TVD Flux Limiter** from cautious `Minmod` to balanced `van Leer` or **compressive** `Superbee` (which steepens steps aggressively up to the top TVD bound) and watch the square step crisp up without raising `TV(u)` above its initial value. Drag the **Slope r** cursor on the bottom-left Sweby diagram to move the live dot along `φ(r)`.",
+        "To capture sharp moving fronts without Gibbs ringing or blurry smearing, modern solvers enforce **Total Variation Diminishing (`TVD`)**: `TV(u) = Σ|u_{i+1} − u_i|` must never grow. Each cell scales its slope via the **Sweby limiter diagram `φ(r)`** of the **consecutive slope ratio `r`** (`(u_i − u_{i−1})/(u_{i+1} − u_i)`). Switch **TVD Flux Limiter** from cautious **Minmod** (smears corners slightly) to balanced **van Leer** (smooth middle) or compressive **Superbee** (sharpest step inside the green TVD bound), and drag **Slope r** along `φ(r)` to compare them.",
       tryPrompt:
         "Switch **TVD Flux Limiter** from `Minmod` to **van Leer** or **Superbee**, and drag the **Slope r** cursor across Sweby's green zone.",
       presetPatch: { pde: "linear", scheme: "muscl_tvd", limiter: "minmod", cfl: 0.7 },

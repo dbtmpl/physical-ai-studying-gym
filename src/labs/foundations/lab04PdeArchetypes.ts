@@ -872,7 +872,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           camera: { scale: 1.06, nx: 0.50, ny: 0.44 }
         }
       ],
-      body: "Watch the jagged dashed `u₀` melt into smooth blue `u(t)` as high-`k` temperature ripples (`k = 8..16`) collapse first (`exp(−ν k² π² t)`). Raise **Diffusivity `ν` ≥ 0.016** to push **Diffusion `r` > 0.75** (past explicit FTCS's `0.5` limit, noting FTCS is not plotted) and verify implicit blue **Crank-Nicolson** stays completely smooth.",
+      body: "In our 1D metal rod cooled at both ends, sharp **temperature spikes** carry high spatial **wavenumber `k`** (steep curvature), so Fourier modes shrink as **`exp(−ν k² π² t)`** and fine ripples (`k = 8..16`) melt away far faster than broad hills while gray `u₀` flattens into blue `u(t)`. **Diffusion number `r = νΔt/Δx²`** compares spreading distance per step to grid spacing `Δx`: explicit **FTCS** (Forward-Time Central-Space, unplotted) blows up past `r = 0.5`, whereas implicit **Crank-Nicolson** stays smooth. Raise **Diffusivity `ν` ≥ 0.016** (`r > 0.75`) to test that unconditional stability.",
       tryPrompt: "Raise Diffusivity ν ≥ 0.016 to push Diffusion r > 0.75 while Crank-Nicolson stays smooth.",
       presetPatch: {
         archetype: "parabolic",
@@ -942,7 +942,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test that explicit stability boundary directly. Raise **Wave Speed `c` past `1.30`** so **`CFL = cΔt/Δx > 1.0`** (crossing the **cone of dependence** limit of the 3-point Verlet stencil) and watch **Wave Hamiltonian Energy `E(t)`** and jagged red high-`k` checkerboard modes erupt as a numerical instability.",
+      body: "Unlike decaying heat, a plucked wave carries energy at finite speed `c` along an explicit **3-point Verlet stencil** that reads only neighbors `(i − 1, i, i + 1)`. The **Courant-Friedrichs-Lewy ratio `CFL = cΔt/Δx`** measures how many cells the real wave travels per step `Δt`: keeping `CFL ≤ 1` ensures the stencil encloses the physical **cone of dependence**, holding **Wave Hamiltonian Energy `E(t)`** flat. Raise **Wave Speed `c` > 1.30** (`CFL > 1.0`) so the wave outruns its stencil and triggers a red high-`k` checkerboard **numerical instability**.",
       tryPrompt: "Push Wave Speed c past 1.30 until CFL > 1.0 and watch high-k instability erupt.",
       presetPatch: {
         archetype: "hyperbolic",

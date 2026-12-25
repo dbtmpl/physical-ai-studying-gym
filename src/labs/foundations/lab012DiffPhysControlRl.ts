@@ -484,7 +484,7 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "On `1` segment, a single long solve must coordinate all `16` steps simultaneously. Switch to **`OP+CFE`** and raise **OP Sub-Goal Splits** (`1..4`, controlling the number of intermediate purple dashed checkpoint waves) to **`>= 3`** so `CFE` chains shorter, smoother Burgers adjoint legs across the horizon.",
+      body: "Running one single 16-step Burgers solve forces gradients to travel across all 16 nonlinear steps at once, causing noisy, ill-conditioned long-horizon updates. Hierarchical control splits the job between two modules: **`OP`** (Objective Planner, predicting intermediate checkpoint sub-goal waves across time) and **`CFE`** (Control Force Estimator, running the local adjoint solver on each short leg between checkpoints). Switch to **`OP+CFE`** and raise **OP Sub-Goal Splits** to **`>= 3`** so 3+ faint purple dashed checkpoint waves keep every adjoint leg shorter and smoother.",
       tryPrompt: "Select OP+CFE and increase OP Sub-Goal Splits >= 3.",
       presetPatch: { method: "op", subgoalLevels: 1, effortWeight: 0.025, chaosGain: 1.2 },
       canvasStage: "compare",
@@ -497,7 +497,7 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
         progressText: (_sim, p) => `Mode=${String(p.method)}, Splits=${Math.round(Number(p.subgoalLevels))}`
       },
       whyExplanation:
-        "Splitting a 16-step nonlinear control problem into 3 or 4 short sub-goal legs cuts Jacobian chain depth proportionally, keeping optimization smooth and predictable.",
+        "Splitting a 16-step nonlinear Burgers control task into 3 or 4 intermediate checkpoint waves cuts each adjoint leg's Jacobian chain depth proportionally. Because OP anchors smooth waypoints and CFE only solves short local intervals, backward sensitivities stay far cleaner and better conditioned than one full-horizon rollout.",
       takeaway: "Hierarchical OP + CFE planning shortens differentiable control horizons into well-conditioned segments.",
       formalization: {
         label: "Hierarchical Dyadic Objective Planning",

@@ -631,7 +631,7 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
         }
       ],
-      body: "Even when latent `z` avoids collapsing, `ACT` still blends overlapping action chunks over time to smooth motor jitter. Exponential temporal ensembling computes a decaying weighted average (`exp(-m j)`) across recent chunk buffers. Toggle **Chunk Mode Flip** ON to alternate left and right chunks and watch their linear average crash through the obstacle.",
+      body: "Step 1 prevented latent `z` from collapsing to zero, yet `ACT` still blends overlapping action chunks from recent frames to smooth motor jitter. Exponential temporal ensembling weights chunk age `j` by `exp(-m j)` (small `m` averages long history, large `m` trusts the newest chunk). That works along one smooth branch, yet when consecutive frames alternate left (`-z`) and right (`+z`), linear averaging cancels them straight into the center obstacle. Toggle **Chunk Mode Flip** ON to trigger that crash.",
       tryPrompt:
         "Toggle **Chunk Mode Flip** ON to alternate $\\pm z$ across chunks, drag **Decay** $m$, and answer the Concept Check.",
       presetPatch: {
@@ -717,7 +717,7 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "To avoid averaging modes, **Diffusion Policy** sculpts one coherent chunk from noise via deterministic `DDIM` steps. Yet local `1D` convolutions blur sharp turns, whereas global **Temporal Self-Attention** preserves crisp reversals. Switch **Denoiser Backbone** to **Temporal Attention** so the blue curve hits the green dashed peak.",
+      body: "To eliminate cross-mode averaging, **Diffusion Policy** starts from random noise and uses fast deterministic **`DDIM`** (Denoising Diffusion Implicit Models) reverse steps to sculpt and commit to **one coherent action mode** over a receding horizon (execute `T_a` of `T_p` predicted steps from `T_o` frames) instead of mixing bimodal demos. Local `1D` convolutions average adjacent timesteps and round off sharp reversals, whereas global **Temporal Self-Attention** links distant steps cleanly. Switch **Denoiser Backbone** to **Temporal Attention** to restore the green dashed peak.",
       tryPrompt:
         "Switch **Denoiser Backbone** from **1D Temporal Conv** to **Temporal Attention** and tune **DDIM Steps** to restore the sharp reversal peak.",
       presetPatch: {

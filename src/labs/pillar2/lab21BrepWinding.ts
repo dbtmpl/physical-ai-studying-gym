@@ -671,7 +671,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         label: "Rational Cox-de Boor NURBS",
         formula:
           "C(u) = \\frac{\\sum_{i=0}^n N_{i,p}(u)\\,w_i\\,P_i}{\\sum_{i=0}^n N_{i,p}(u)\\,w_i}",
-        note: "Because $N_{i,p}(u) \\ge 0$ and the rational basis weights sum to $1$, $C(u)$ always stays inside the convex hull of its control points [@occt].",
+        note: "Because $N_{i,p}(u) \\ge 0$ and the rational basis weights sum to $1$, $C(u)$ always stays inside the convex hull of its control points.",
         citations: ["occt"]
       }
     },
@@ -700,7 +700,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Below the curve, click the **tree toggle pill** to compare two generative CAD paradigms: **BrepGen** [@xu2024brepgen] diffuses the explicit `Face → Edge → Vertex` B-Rep tree directly (great for curved aerodynamic skins), while **DeepCAD** [@wu2021deepcad] emits a sequential `[SketchLine, SketchArc, Extrude]` construction history (compact for prismatic blocks). You can also sweep `u` to inspect basis bells `N_{i,3}(u)`.",
+      body: "Below the curve, click the **tree toggle pill** to compare two generative CAD paradigms: **BrepGen** (Xu et al., 2024) diffuses the explicit `Face → Edge → Vertex` B-Rep tree directly (preserving curved aerodynamic skins and watertight Coedge adjacency), while **DeepCAD** (Wu et al., 2021) emits a sequential `[SketchLine, SketchArc, Extrude]` construction history (compact for prismatic blocks). You can also sweep curve parameter `u` to inspect the cubic basis bells `N_{i,3}(u)`.",
       tryPrompt:
         "Click the B-Rep tree toggle pill below the canvas to switch between BrepGen and DeepCAD.",
       presetPatch: {
@@ -734,7 +734,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         label: "OpenCASCADE B-Rep Hierarchy",
         formula:
           "\\text{Solid} \\to \\text{Shell} \\to \\text{Face} \\to \\text{Loop} \\to \\text{Coedge} \\to \\text{Edge} \\to \\text{Vertex}",
-        note: "Tracking oriented `Coedge` adjacency alongside trimmed `Geom_BSplineCurve` geometry prevents surface gaps from breaking solid modeling [@occt; @wu2021deepcad; @xu2024brepgen].",
+        note: "Tracking oriented `Coedge` adjacency alongside trimmed `Geom_BSplineCurve` geometry prevents surface gaps from breaking solid modeling.",
         citations: ["occt", "wu2021deepcad", "xu2024brepgen"]
       }
     },
@@ -763,7 +763,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.14, nx: 0.56, ny: 0.48 }
         }
       ],
-      body: "Notice the horizontal ray escaping the red open gap on the right flank, creating a wide red leak band across the solid interior. Switch **Occupancy Query Field** from Naive Ray / Normal to **Winding `w(q)`** and drag probe `q` across from the gap to verify GWN stays smoothly harmonic above `0.5`.",
+      body: "The horizontal ray from query point `q` escapes right through the missing red edge on the right flank, losing one crossing so odd-even parity flips inside points to false-outside and paints a wide red leak band. Unlike brittle ray-casting, the **Generalized Winding Number `w(q)`** sums signed boundary angles smoothly, forming a **harmonic** inside/outside field that stays near `1` inside (well above the `0.5` cutoff) even across small cracks. Switch **Occupancy Query Field** to **Winding `w(q)`** and drag probe `q` across from the gap to see the leak vanish.",
       tryPrompt:
         "Switch Occupancy Query Field from Naive Ray / Normal to Winding w(q) and drag probe q across from the red gap.",
       presetPatch: {
@@ -799,7 +799,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         label: "2D Generalized Winding Number",
         formula:
           "w(q) = \\frac{1}{2\\pi} \\sum_{j} \\operatorname{atan2}\\!\\big((p_{j,0}-q)\\times(p_{j,1}-q),\\; (p_{j,0}-q)\\cdot(p_{j,1}-q)\\big)",
-        note: "Here `cross` gives signed triangle area ($\\sin\\Delta\\theta$) and `dot` gives projection ($\\cos\\Delta\\theta$), so `atan2` returns the exact signed edge angle $\\Delta\\theta_j \\in (-\\pi, \\pi)$. An open crack of angular width $\\varepsilon$ shifts $w(q)$ by only $\\approx \\varepsilon / (2\\pi)$ [@jacobson2013].",
+        note: "Here `cross` gives signed triangle area ($\\sin\\Delta\\theta$) and `dot` gives projection ($\\cos\\Delta\\theta$), so `atan2` returns the exact signed edge angle $\\Delta\\theta_j \\in (-\\pi, \\pi)$. An open crack of angular width $\\varepsilon$ shifts $w(q)$ by only $\\approx \\varepsilon / (2\\pi)$.",
         citations: ["jacobson2013"]
       }
     },
@@ -828,7 +828,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Notice the inverted top segment (`n → −n`, red). Closest-normal SDF tests `(q − p*) · n` against only the nearest wall point `p*`, reversing the entire orange **Voronoi wedge** below that face to false-outside! Drag probe `q` inside the orange wedge to compare Closest-Normal (`FLIP ERR`) against exact GWN (`IN`), then answer the check.",
+      body: "With the seam gap closed, one top boundary edge now carries an inverted normal (`n → −n`, red arrow pointing inward). Naive closest-normal SDF locates the nearest boundary point `p*` and checks the signed dot test `(q − p*) · n` (positive outside, negative inside), so every point inside that segment's **Voronoi wedge** (the orange region closest to the corrupted edge) flips sign to false-outside. Exact **GWN** stays immune because it sums signed angles purely from oriented edge endpoints, ignoring normal metadata. Drag probe `q` into the orange wedge and answer the check.",
       tryPrompt:
         "Drag probe q into the orange Voronoi wedge under the top n → -n face, then answer the Concept Check.",
       presetPatch: {
@@ -868,7 +868,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         label: "Closest-Normal Sign vs Oriented Winding",
         formula:
           "\\operatorname{sign}\\!\\big((q - p^*) \\cdot (-n)\\big) = -\\operatorname{sign}\\!\\big((q - p^*) \\cdot n\\big)",
-        note: "Fast multipole winding numbers group distant edges into hierarchical tree clusters so queries run in $O(\\log N)$ instead of scanning every edge, bypassing corrupted normal metadata before PDE meshing [@jacobson2013; @barill2018].",
+        note: "Fast multipole winding numbers group distant edges into hierarchical tree clusters so queries run in $O(\\log N)$ instead of scanning every edge, bypassing corrupted normal metadata before PDE meshing.",
         citations: ["jacobson2013", "barill2018"]
       }
     }

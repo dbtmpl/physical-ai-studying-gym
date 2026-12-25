@@ -628,7 +628,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Dropping the pixel decoder solves background clutter, yet creates a subtle trap called representation collapse. Without pixels to anchor it, a naive predictor cheats by mapping every frame to one constant vector (`var(s) -> 0`). Disable the purple `EMA` stop-gradient target block and watch the planner turn red and go blind in the arena below.",
+      body: "Step 2 removed the pixel decoder so `V-JEPA 2.1` ignores wind-blown leaves, yet pixel-free world models risk **representation collapse**. Without pixels anchoring targets, an encoder can map every frame to one constant vector (`var(s) -> 0`), hitting zero loss while blinding the planner. Keeping the purple **Exponential Moving Average (`EMA`)** stop-gradient target encoder (`θ̄ <- τ θ̄ + (1 − τ) θ`, slow updates with no backprop) anchors targets so `var(s) > 0`. Toggle **Disable EMA / Stop-Grad** ON to trigger collapse.",
       tryPrompt:
         "Toggle **Disable EMA / Stop-Grad** ON to trigger representation collapse and watch `var(s) → 0`.",
       presetPatch: {

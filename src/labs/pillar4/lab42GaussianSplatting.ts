@@ -567,7 +567,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           camera: { scale: 1.10, nx: 0.50, ny: 0.55 }
         }
       ],
-      body: "With valid ellipses in place, we project them into the camera view using `EWA` splatting. As rays pass numbered splats front to back, closer clouds absorb light (`α'ᵢ`) and reduce remaining transmittance `T_rem`. Raise the front Blue splat's **Opacity (α)** past `0.90` and watch the dark `T(u)` curve drop on the bottom scanline.",
+      body: "Step 1 guaranteed every 3D Gaussian stays valid via `Σ = R S Sᵀ Rᵀ`. Next, **Elliptical Weighted Average (`EWA`)** projection shifts each 3D ellipsoid into camera axes and flattens it with a perspective slope matrix into a 2D screen ellipse. Marching a camera ray front to back across depth-sorted splats (`#1..#4`), each closer splat absorbs opacity `α'ᵢ` (peak opacity `α` dimmed by distance from its center) and lowers remaining ray **transmittance `T_rem`** (`T(u) = ∏(1 − α'ⱼ)`). Raise the front Blue splat's **Opacity (α)** past `0.90` and watch the dark `T(u)` curve drop on the bottom scanline.",
       tryPrompt:
         "Raise **Opacity (α)** to `≥ 0.90` (or drag the **Camera** handle), watch `T_rem` drop on the scanline, and answer the Concept Check.",
       presetPatch: {
@@ -639,7 +639,7 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           camera: { scale: 1.12, nx: 0.52, ny: 0.48 }
         }
       ],
-      body: "Photorealistic rendering alone leaves a major gap when moving from viewing to physical contact. Standard 3DGS optimizes only `L1 + D-SSIM` pixel error, storing no mass or collision geometry and turning objects into visual ghost towns. Drag the gray **Gripper** disc into the dashed red ring to watch it clip straight through with `0 N` force.",
+      body: "EWA projection renders sharp views fast, yet moving from passive viewing to robot contact exposes a physical flaw. Vanilla `3DGS` trains purely on **photometric loss (`L1 + D-SSIM`)**, minimizing raw pixel brightness error (`L1`) plus local patch texture mismatch (`D-SSIM`, structural dissimilarity) against photos. Because view synthesis stores no mass, solid interior boundaries, or collision geometry, reconstructed objects behave like weightless ghost towns. Drag the gray **Gripper** disc into the dashed red ring to watch it clip straight through with `0 N` contact force.",
       tryPrompt:
         "Drag the **Gripper** handle into the dashed circle around the splat cloud and observe `0 N (Ghost)` clipping.",
       presetPatch: {

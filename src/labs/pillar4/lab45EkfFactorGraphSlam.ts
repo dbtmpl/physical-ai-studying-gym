@@ -708,7 +708,7 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.46 }
         }
       ],
-      body: "At step `20`, a `+2.8 m` multipath glitch hits the range sensor and yanks the green path off course when left unchecked. Enable the **EKF χ²₀.₉₅ NIS Outlier Gate**, which computes Mahalanobis distance `γ = νᵀ S⁻¹ ν` to block impossible spikes above `5.99` before updating state.",
+      body: "Step 1 updated pose cleanly with noise-free pings. Now a **`+2.8 m` multipath glitch** (a beam bouncing off glass or metal) hits at step `20` and drags the green path off course if unguarded. A filter computes the **innovation residual `ν`** (actual minus predicted reading) and its expected spread **innovation covariance `S = H P Hᵀ + R`** (combining pose covariance `P`, measurement model `H`, and sensor noise `R`). **Normalized Innovation Squared (`NIS`)** scores **Mahalanobis distance `γ = νᵀ S⁻¹ ν`**. Enable the **EKF χ²₀.₉₅ NIS Outlier Gate** to block spikes past the 95% chi-squared ceiling (`5.99`).",
       tryPrompt: "Toggle **EKF χ²₀.₉₅ NIS Outlier Gate** to **Gate On** to reject the step-20 spike and snap the path back.",
       presetPatch: {
         mode: "ekf",

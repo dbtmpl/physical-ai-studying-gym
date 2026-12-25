@@ -773,7 +773,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
     {
       id: "lagrangian-dynamics",
       title: "RK4 Euler-Lagrange Gravity & M₁₂ Coupling",
-      body: "We begin with multi-link dynamics (`M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`). Computed-torque control cancels gravity `ĝ(q)`, Coriolis whip `C`, and off-diagonal inertia coupling `M₁₂` so feedback gains only handle small tracking errors. Watch the arm trace the dashed blue orbit, then toggle **Gravity Comp ĝ(q)** OFF to see uncompensated sag.",
+      body: "We begin with multi-link arm mechanics (`M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`), where `q = (q₁, q₂)` holds shoulder and elbow angles. Inertia matrix **`M(q)`** scales torque with acceleration (its off-diagonal **`M₁₂`** captures elbow kicks on the shoulder), **`C(q,q̇)q̇`** models Coriolis/centrifugal velocity whip, and **`g(q)`** pulls links down under gravity. Computed-torque feedforward adds predicted `ĝ(q)`, `Ĉ`, and `M̂` so feedback only corrects tiny orbit errors. Toggle **Gravity Comp ĝ(q)** OFF to watch uncompensated sag.",
       tryPrompt:
         "Toggle Gravity Comp ĝ(q) OFF (and try toggling Inertial Coupling M₁₂ OFF) to observe gravitational sag and cross-joint tracking error.",
       presetPatch: {
@@ -834,7 +834,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           camera: { scale: 1.15, nx: 0.54, ny: 0.48 }
         }
       ],
-      body: "Even with exact torque compensation, posture restricts how fast an arm moves or how hard it pushes in each direction. Manipulability ellipsoids plot Jacobian singular values as orthogonal speed (`σᵢ`) and force (`1/σᵢ`) ovals at the wrist. Pull **Target x_d** toward the outer ring (`r >= 0.70 m`) to watch the blue oval flatten.",
+      body: "Step 1 cancelled joint forces, yet arm geometry itself limits speed and strength. The manipulator **Jacobian `J`** maps joint speeds to end-effector motion; its singular values **`σᵢ`** (from `J = UΣVᵀ`) draw two orthogonal wrist ovals: the dashed blue **speed oval** (axes `σᵢ`) and the reciprocal solid orange **force oval** (axes `1/σᵢ`). Where speed shrinks, structural bracing spikes like low bicycle gears. Pull **Target x_d** toward the outer ring (`r >= 0.70 m`) to flatten the blue speed oval.",
       tryPrompt:
         "Drag Target x_d outward toward the outer workspace circle (r ≥ 0.70 m) to flatten the velocity ellipsoid, then answer the Concept Check.",
       presetPatch: {
@@ -907,7 +907,7 @@ export const lab54ManipulatorDynamicsIk: LabDefinition<ManipulatorSimState> = {
           camera: { scale: 1.12, nx: 0.56, ny: 0.50 }
         }
       ],
-      body: "That collapsing speed oval creates a numerical trap whenever an inverse kinematics (`IK`) solver chases an out-of-reach target. Exact Jacobian inversion divides radial error by `σ_min ≈ 0`, commanding unbounded joint spikes. Damped Least-Squares (`DLS`) adds regularizer `λ` to cap joint steps; raise `λ >= 0.08` to clear the blowup.",
+      body: "That flattening speed oval from Step 2 causes a numerical blowup during **inverse kinematics (`IK`)**, which converts wrist error `e` into joint angle steps `Δq`. Near full arm reach (`q₂ -> 0`), radial speed `σ_min` vanishes, so exact inversion `J⁻¹ e` amplifies error by **`1/σ_min`** into violent joint spikes. **Damped Least-Squares (`DLS`)** adds regularizer **`λ`** (penalizing `λ² ||Δq||²`) to cap gain at `σᵢ / (σᵢ² + λ²) <= 1/(2λ)`. Raise **DLS Damping λ >= 0.08** to tame the spike.",
       tryPrompt:
         "Raise DLS Damping λ from 0.01 to 0.08 or higher (and drag Target x_d beyond the outer ring) to keep joint steps bounded.",
       presetPatch: {

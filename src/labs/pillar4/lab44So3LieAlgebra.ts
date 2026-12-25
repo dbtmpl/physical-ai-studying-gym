@@ -617,7 +617,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "euler-gimbal-lock",
       title: "ZYX Euler Gimbal Lock (det E = cos θ)",
-      body: "We start with intrinsic `ZYX` Euler angles, drawn as three nested rings spinning the body axes. As middle pitch `θ` approaches `90°`, the green roll ring folds onto the blue yaw ring, and the Euler-rate Jacobian `E` loses rank (`det E = cos θ -> 0`). Drag **Pitch Angle (θ)** past `85°` to watch this coordinate singularity unfold.",
+      body: "We begin with **intrinsic `ZYX` Euler angles**, drawn as three nested rings turning around each moved hinge: outer blue yaw (`ψ`), middle amber pitch (`θ`), and inner green roll (`φ`). Gyroscopes measure body spin `ω_b`, and software converts `ω_b` into angle speeds by inverting the **Euler-rate Jacobian `E`**, whose determinant is **`det E = cos θ`**. A real 3D object never physically jams, yet at `θ = ±90°` roll folds onto yaw and `cos θ -> 0` causes software angle rates to blow up. Drag **Pitch Angle (θ)** past `85°` to trigger this coordinate singularity.",
       tryPrompt:
         "Push **Pitch Angle (θ)** to `≥ 85°` (via slider or canvas handle) until the rings lock and `det E → 0`.",
       presetPatch: {
@@ -696,7 +696,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.56 }
         }
       ],
-      body: "Unit quaternions on `S³` escape gimbal lock, and the bottom box visualizes `SLERP` across the `S³` cross-section circle. Currently `q₀ · q₁ < 0` sends the trajectory along the orange `>180°` long detour. Toggle **SLERP Shortest-Arc** on to negate `q₁` and snap onto the direct purple `<180°` geodesic, then scrub **t** from `0` to `1`.",
+      body: "To escape Euler gimbal lock, robotics stores orientations as **unit quaternions** `q = (cos(α/2), sin(α/2) n̂)` (`||q|| = 1`) on the 4D unit sphere **`S³`** (`n̂` spin axis, `α` turn angle). Because half-angle `α/2` shifts by `180°` after a full `360°` turn, opposite antipodal points **`q` and `−q`** represent the exact same 3D pose (a **2-to-1 double cover**). When dot product `q₀ · q₁ < 0`, naive **`SLERP`** (Spherical Linear Interpolation) spins the orange `>180°` long arc. Toggle **SLERP Shortest-Arc** on to negate `q₁` and snap onto the direct purple `<180°` geodesic.",
       tryPrompt:
         "Toggle **SLERP Shortest-Arc** to **Shortest** and scrub **SLERP Parameter (t)** to inspect the short purple geodesic.",
       presetPatch: {
@@ -756,7 +756,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "Now compare two optimizers aligning a 6-corner box onto the dashed gray landmarks. Flat gradient descent edits `3×3` matrix entries as 9 loose numbers (`R⁹`), leaving `SO(3)` and visibly shearing the orange wireframe. Step **Alignment Iteration (k)** from `0` to `>= 5` to watch green `se(3)` Gauss-Newton snap rigidly onto the target.",
+      body: "Beyond blending two poses, aligning a 6-corner box onto the dashed gray target demands iterative optimization over rigid poses **`SE(3)`**. Flat **`R⁹` gradient descent** treats a `3×3` rotation matrix as nine loose numbers; additive steps leave `SO(3)` (`||MᵀM − I|| > 0`) and visibly shear the orange wireframe like rubber. By contrast, **`se(3)` Lie-algebra Gauss-Newton** solves for a minimal 6-number tangent twist `δξ` and wraps it rigidly via `exp(δξ^) T`. Step **Alignment Iteration (k)** to `>= 5` to watch the green wireframe converge with zero shear.",
       tryPrompt:
         "Step **Alignment Iteration (k)** from `0` to `≥ 5`, compare the orange sheared wireframe vs green rigid fit, and answer the Concept Check.",
       presetPatch: {
@@ -833,7 +833,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Bring both panels together to test the full kinematics stack simultaneously. Drive the left Euler gimbals into lock past `85°` while keeping **Shortest-Arc SLERP** active (`<180°` geodesic) and the right `se(3)` alignment converged (`k >= 5`). Notice how manifold representations remain completely immune to Euler coordinate singularities.",
+      body: "Combine all three tools inside one live robotics stack. Driving middle pitch `θ >= 85°` collapses only the Euler-angle readout (`det E -> 0`), demonstrating gimbal-lock immunity in manifold math. Meanwhile, keeping **Shortest-Arc SLERP** active (`q₀ · q₁ >= 0`) locks onto the constant-speed purple `<180°` geodesic on `S³`, and converged **`se(3)` Gauss-Newton (`k >= 5`)** maintains rigid orthogonal alignment (`||RᵀR − I|| ≈ 10⁻¹³`) with zero shearing. Push **Pitch Angle (θ)** past `85°` while keeping both active.",
       tryPrompt:
         "Drive **Pitch Angle (θ)** into gimbal lock (`≥ 85°`) while keeping **Shortest-Arc SLERP** active and **k ≥ 5**.",
       presetPatch: {

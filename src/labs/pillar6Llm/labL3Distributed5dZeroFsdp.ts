@@ -591,7 +591,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       id: "intro-5",
       kicker: "Throughput & MFU",
       title: "Bandwidth Overhead and Model FLOPs Utilization",
-      body: "Small pipeline bubbles alone do not guarantee fast training if slow inter-node network links stall collective communication across servers. Model FLOPs Utilization (MFU) measures useful forward and backward model math divided by the GPU's peak floating-point operations per second (FLOP/s). On the right panel, compare the orange Communication Overhead bar against the green Estimated MFU bar as interconnect bandwidth rises from 50 GB/s past 250 GB/s. In real clusters, fast fabrics hide collective traffic inside compute; in this simplified model, heavy tensor-parallel traffic pins overhead at 95.0% and MFU at 5.0%, illustrating a severe network-bound stall.",
+      body: "Small pipeline bubbles alone do not guarantee fast training if slow inter-node network links stall collective communication across servers. Model FLOPs Utilization (MFU) measures useful forward and backward model math divided by the GPU's peak floating-point operations per second (FLOP/s). On the right panel, compare the orange Communication Overhead bar against the green Estimated MFU bar as interconnect bandwidth rises from 50 GB/s past 250 GB/s. At 50 GB/s, exposed collective traffic creates 46.4% overhead and pulls MFU down to 26.6%; at 300 GB/s, overhead shrinks to 12.6% and MFU climbs to 43.3% as communication hides behind useful tensor math.",
       callout: "High interconnect bandwidth keeps communication overhead low and MFU near hardware peak.",
       presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, interNodeBwGBps: 300 }
     }
@@ -778,7 +778,7 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     {
       id: "step-5",
       title: "Overcome Interconnect Bottlenecks for MFU",
-      body: "Stay in the Pipeline & MFU view with 12 microbatches and inspect the right panel starting at 50 GB/s inter-node bandwidth. Slow links expose collective traffic, leaving the orange Communication Overhead bar pinned at 95.0% and the green Estimated MFU bar floored at 5.0%. Raise Inter-Node BW to 250 GB/s or higher to test faster fabrics; notice the simplified simulator still pins overhead at 95.0% because its tensor-parallel byte estimate overwhelms compute, showing what happens when collectives cannot be hidden. Recall that real clusters pair fast NVLink and 250+ GB/s InfiniBand to lift MFU.",
+      body: "Stay in the Pipeline & MFU view with 12 microbatches and inspect the right panel starting at 50 GB/s inter-node bandwidth. Slow links expose collective traffic across GPUs, driving the orange Communication Overhead bar to 46.4% and holding the green Estimated MFU bar down at 26.6%. Raise Inter-Node BW to 250 GB/s or higher to test faster fabrics: at 250 GB/s overhead drops to 14.8% and MFU rises to 42.3%, and at 300 GB/s overhead falls to 12.6% while MFU reaches 43.3%. Notice how fast NVLink and InfiniBand interconnects stop wire delays from stalling tensor cores.",
       tryPrompt: "Raise Inter-Node BW to 250 GB/s or higher in Pipeline & MFU view.",
       presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, seqLen: 4096, interNodeBwGBps: 50 },
       bridgePages: [

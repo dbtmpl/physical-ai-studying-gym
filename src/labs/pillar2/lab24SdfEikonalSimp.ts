@@ -870,7 +870,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         label: "Smooth-Min Eikonal Breakdown",
         formula:
           "\\operatorname{smin}_k(d_1, d_2) = d_2 + (d_1 - d_2)h - k\\,h(1-h), \\quad \\operatorname{LSE}_{\\beta} = -\\frac{1}{\\beta}\\ln(e^{-\\beta d_1} + e^{-\\beta d_2})",
-        note: "Here $h = \\operatorname{clamp}(0.5 + (d_2 - d_1)/(2k), 0, 1)$ turns blending on only inside $|d_1 - d_2| < k$, whereas LSE blends globally. Convex averaging yields $\\|\\nabla\\phi\\| < 1$, requiring redistancing [@jacobson2013; @barill2018].",
+        note: "Here $h = \\operatorname{clamp}(0.5 + (d_2 - d_1)/(2k), 0, 1)$ turns blending on only inside $|d_1 - d_2| < k$, whereas LSE blends globally. Convex averaging yields $\\|\\nabla\\phi\\| < 1$, requiring redistancing.",
         citations: ["jacobson2013", "barill2018"]
       }
     },
@@ -892,7 +892,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Drag the airfoil thickness handle (or slider) and watch the `Δs` vs `t` bracket on the trailing edge: red cross-gap jumps appear in **Euclidean `k`-NN** whenever thickness `t < Δs`, while **Mesh-Adjacency BFS** below stays 100% side-faithful. Answer the Concept Check once you spot why the red arrows flip.",
+      body: "Drag the airfoil thickness handle (or slider) and inspect the two trailing-edge brackets: blue **`Δs`** marks along-skin sample spacing between neighboring elements, while orange **`t`** marks the hollow airfoil thickness separating upper and lower walls. Whenever `t < Δs`, straight-line **Euclidean `k`-NN** finds the opposite skin closer than the next neighbor on its own side, jumping across the gap and flipping red normals inward. Below, **Mesh-Adjacency BFS** walks connected face-edge links instead of raw distance, staying 100% side-faithful. Inspect the jumps, then answer the Concept Check.",
       tryPrompt:
         "Drag the thickness handle (or slider) to inspect red gap-jump connectors in Euclidean k-NN vs 100% green Mesh-Adjacency BFS, then answer the Concept Check.",
       presetPatch: { mode: "airfoil", airfoilThick: 0.036 },
@@ -925,7 +925,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         label: "Topological Coedge Orientation vs k-NN",
         formula:
           "t_{\\text{wall}} < \\Delta s \\implies \\arg\\min_{j \\ne i}\\|x_i - x_j\\|_2 \\text{ crosses interior gap}",
-        note: "OpenCASCADE B-Rep loops track explicit vertex-edge incidence (Mesh-Adjacency BFS), propagating coherent outward normals along each skin [@occt; @jacobson2013].",
+        note: "OpenCASCADE B-Rep loops track explicit vertex-edge incidence (Mesh-Adjacency BFS), propagating coherent outward normals along each skin.",
         citations: ["occt", "jacobson2013"]
       }
     },
@@ -947,7 +947,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "Watch the unfiltered 18×9 Q4 mesh evolve into alternating 1-0-1-0 checkerboards (and drag Load F vertically along the right edge to shift load paths), then answer the Concept Check explaining why bilinear Q4 elements produce this artifact.",
+      body: "Here the cantilevered plate uses an **`18×9` mesh of bilinear `Q4` finite elements** (4-node quads with linear edges) carrying tip **load `F`** on the right edge (drag `F` vertically to redirect the load path). With filtering OFF, the optimizer exploits a numerical flaw: alternating **`1-0-1-0` checkerboard modes** where solid squares meet only at single corner nodes. Bilinear `Q4` shape functions overestimate stiffness across those point hinges, making unbuildable checkerboards look artificially rigid. Watch them emerge, then answer the check.",
       tryPrompt:
         "Watch the unfiltered Q4 mesh develop diagonal checkerboards (and drag Load F along the right edge), then answer the Concept Check.",
       presetPatch: { mode: "simp", useFilter: false, volFrac: 0.45 },
@@ -981,7 +981,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         label: "SIMP Compliance & Adjoint Sensitivity",
         formula:
           "E_e(\\rho_e) = E_{\\min} + \\rho_e^p (E_0 - E_{\\min}), \\quad \\frac{\\partial c}{\\partial \\rho_e} = -p\\rho_e^{p-1}(E_0 - E_{\\min})\\,u_e^T k_0 u_e",
-        note: "Exact $2\\times 2$ Gauss quadrature yields an $8\\times 8$ stiffness matrix $k_0$ with 3 zero rigid-body modes and 5 positive deformation modes [@hughes2000fem; @bendsoe2003].",
+        note: "Exact $2\\times 2$ Gauss quadrature yields an $8\\times 8$ stiffness matrix $k_0$ with 3 zero rigid-body modes and 5 positive deformation modes.",
         citations: ["bendsoe2003", "hughes2000fem"]
       }
     },
@@ -1003,7 +1003,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "With cone filtering ON, watch diagonal load-bearing ribs form cleanly above the compliance sparkline. Keeping **Cone Sensitivity Filter ON**, shift **Target Volume `Vf`** to `≤ 0.35` or `≥ 0.55` to observe how trimming material lowers mass at the cost of higher compliance `fᵀu`.",
+      body: "Turning **cone sensitivity filtering** ON replaces each cell's raw sensitivity with a distance-weighted average inside radius `r_min = 1.5`, suppressing single-node corner hinges and carving clean diagonal ribs above the live sparkline. **Target volume fraction `Vf`** sets the allowed share of solid material (`0` = empty, `1` = full plate), while **compliance `fᵀu`** measures the total deflection work done under tip load `F` (lower means stiffer). Keeping the filter ON, shift **`Vf`** to `≤ 0.35` or `≥ 0.55` to observe how a leaner truss trades mass for extra deflection.",
       tryPrompt:
         "Keep Cone Filter ON and adjust Target Volume Vf away from 0.45 (to ≤ 0.35 or ≥ 0.55) to compare Compliance fᵀu against weight.",
       presetPatch: { mode: "simp", useFilter: true, volFrac: 0.45 },
@@ -1034,7 +1034,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         label: "Cone Sensitivity Filter & OC Update",
         formula:
           "\\widehat{\\frac{\\partial c}{\\partial \\rho_e}} = \\frac{\\sum_{i \\in \\mathcal{N}_e} w(x_i)\\,\\rho_i\\,\\frac{\\partial c}{\\partial \\rho_i}}{\\rho_e\\sum_{i \\in \\mathcal{N}_e} w(x_i)}, \\quad \\rho_e^{\\text{new}} = \\rho_e\\sqrt{\\frac{-\\widehat{\\partial c / \\partial \\rho_e}}{\\lambda\\, v_e}}",
-        note: "Cone filtering imposes a mesh-independent length scale $r_{\\min}$, producing smooth trusses ready for fast winding-number CAD export [@bendsoe2003; @barill2018].",
+        note: "Cone filtering imposes a mesh-independent length scale $r_{\\min}$, producing smooth trusses ready for fast winding-number CAD export.",
         citations: ["bendsoe2003", "barill2018"]
       }
     }

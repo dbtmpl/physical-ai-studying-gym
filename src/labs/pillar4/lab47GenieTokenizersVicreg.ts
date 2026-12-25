@@ -765,7 +765,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "step-lam-overfit",
       title: "Oversized Codebooks (K=32) Memorize Noise",
-      body: "That tight `K = 4` bottleneck worked precisely because capacity was scarce, so what happens when we expand the codebook? With `K = 32` entries available for 40 noisy transitions, extra black diamonds chase random jitter inside the clutter ring. Switch **VQ Codebook Size (K)** to `K=32` and watch the orange **Bg Memorize** bar surge on the right chart.",
+      body: "Step 1 kept `K = 4` discrete codebook diamonds anchored right through heavy background clutter (`σ_bg`). Now test what happens when capacity exceeds the four true movement directions. With `K = 32` prototypes chasing only `40` noisy frame-to-frame transitions, the `28` spare diamonds memorize random background jitter inside the orange ring, splitting true verbs into fragments. Switch **VQ Codebook Size (K)** to `K=32` and watch orange **Bg Memorize** jump while green **Dir. Purity** drops.",
       tryPrompt:
         "Switch **VQ Codebook Size (K)** from `K=4` to `K=32` and watch **Bg Memorize** jump while **Dir. Purity** drops.",
       presetPatch: {
@@ -948,7 +948,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Under **Naive MSE** alone, all `32` particles rush to `(0, 0)` because constant outputs give zero pair loss. Switch **Anti-Collapse Objective** to **VICReg** (`μ >= 4`) to restore both singular curves near the dashed `γ = 1.0` circle (you can also test **Stop-Grad+EMA** to compare asymmetric momentum stabilization).",
+      body: "Without a pixel decoder, **Naive `MSE`** (`||Z − Z'||_F²`) collapses all `32` particles to `(0, 0)`: a constant output scores zero pair loss while erasing every feature. **`VICReg`** (Variance-Invariance-Covariance regularization) keeps one symmetric encoder healthy via pair invariance, a variance hinge (weight `μ`) restoring unit spread around dashed **`γ = 1.0`**, and covariance decorrelation, contrasting with Lab `4.3`'s asymmetric **`Stop-Grad+EMA`** target. Switch **Anti-Collapse Objective** to **VICReg** (`μ >= 4`).",
       tryPrompt:
         "Switch **Anti-Collapse Objective** from **Naive MSE** to **VICReg** (`μ ≥ 4`) and watch `σ₁, σ₂` expand back to the `γ = 1.0` circle.",
       presetPatch: {

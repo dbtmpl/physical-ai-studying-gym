@@ -424,7 +424,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "step-1-dfsph",
       title: "Switch Soft EOS to Divergence-Free SPH (DFSPH)",
-      body: "On screen, the dam-break water column slumps under gravity and strikes the right wall. With **Soft EOS**, particles squish noticeably together (orange/red compression artifact) before weak spring pressure bounces them back. Switch **Particle Pressure Solver** to **DFSPH** to tighten both Density Err and Div Proxy.",
+      body: "Real water resists squeezing nearly completely, yet naive particle simulators let crashing waves bounce like gelatin. Watch the dam-break water column hit the right wall on screen: compressible **Soft EOS** (Equation of State) turns overlap into spring pressure *only after* dots squish together, creating orange/red compression clumps. Switch **Particle Pressure Solver** to **DFSPH** (Divergence-Free Smoothed Particle Hydrodynamics), which runs both constant-density and divergence-free velocity projections to hold **Density Err** and **Div Proxy** tightly near zero.",
       tryPrompt: "Switch Particle Pressure Solver to DFSPH and compare Density Error and Div Proxy in the HUD.",
       presetPatch: { solver: "compressible", convMode: "unconstrained", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
@@ -462,7 +462,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
           hudIndices: [2, 3]
         }
       ],
-      body: "Raise **Search Radius `R >= 0.26`** so more orange neighbors fall inside the dashed ball and remap as black dots onto the `4×4` kernel on the right; also drag **Probe R** across the droplet cluster to inspect live bilinear neighbor weights.",
+      body: "Unlike pixel grids, splashing droplets lack fixed left/right neighbors, so **Continuous Convolutions (`CConv`)** gather nearby particles inside a dashed **ball-query search radius `R`**. Raising `R` captures a larger **neighbor count `k`** (orange dots, costing `O(N·k)` work) and sends each offset through the odd ball-to-cube map `Λ` into the **continuous `4×4` kernel** (black dots reading interpolated bilinear weights: blue negative, red/orange positive). Raise **Search Radius `R >= 0.26`** and drag **Probe R** across droplets to inspect the live `4×4` remap weights.",
       tryPrompt: "Raise Search Radius R >= 0.26 (and optionally drag Probe R) so the kernel integrates a fuller local neighborhood.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.14, gravity: 1.0, restState: false },
       canvasStage: "cconv",
@@ -475,7 +475,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
         progressText: (_sim, p) => `R = ${Number(p.radius).toFixed(2)}`
       },
       whyExplanation:
-        "Larger radius R covers more neighbors per kernel evaluation, smoothing noise and capturing longer-range pressure coupling at higher O(N·k) neighbor-query cost.",
+        "Widening support captures smoother local gradients and longer-range pressure coupling across sparse splashes, stabilizing force predictions when droplets separate. However, neighbor gathering scales linearly with average crowding as O(N·k), so choosing too huge a ball multiplies memory bandwidth and runtime sharply without proportional physical fidelity.",
       takeaway: "CConv weights neighbors with smooth cubic falloff and maps the support ball onto a compact trainable 4×4 grid.",
       formalization: {
         label: "Normalized Continuous Convolution",

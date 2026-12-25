@@ -539,7 +539,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         label: "Jacobian Error Amplification",
         formula:
           "\\hat{J}(\\theta) = J(\\theta) + \\varepsilon\\sin(\\omega\\pi\\theta) \\implies \\|\\nabla\\hat{J}(\\theta) - \\nabla J(\\theta)\\| \\sim \\varepsilon\\omega\\pi",
-        note: "Forward $L^2$ error ignores spatial frequency $\\omega$, whereas taking derivatives multiplies tiny value ripples by $\\omega$ [@czarnecki2017].",
+        note: "Forward $L^2$ error ignores spatial frequency $\\omega$, whereas taking derivatives multiplies tiny value ripples by $\\omega$.",
         citations: ["czarnecki2017"]
       }
     },
@@ -566,7 +566,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now link `θ = (θ₁, θ₂)` directly to the left airfoil panel. Drag `θ_k` across the contour landscape: wherever misaligned orange arrows diverge from green true slopes, the airfoil turns red and corrugated instead of converging smoothly toward the dashed green target `θ*`, then answer the Concept Check.",
+      body: "Now tie the 2D design coordinates `θ = (θ₁, θ₂)` directly to the airfoil profile on the left panel, where `θ₁` and `θ₂` scale two smooth Hicks-Henne bump functions along the chord. Whenever surrogate Jacobian ripples rotate the orange slope arrow (`−∇Ĵ`) away from the green true-physics slope (`−∇J`), the optimizer follows fake valleys and excites wavy red wing corrugations instead of converging cleanly onto the dashed green target wing `θ*`. Drag `θ_k` across the contour landscape to watch the airfoil distort where `cos(∇J, ∇Ĵ)` breaks down, then answer the Concept Check.",
       tryPrompt:
         "Drag θ_k across the contour landscape to see the airfoil ripple where cos(∇J, ∇Ĵ) breaks down, then answer the Concept Check.",
       presetPatch: {
@@ -604,14 +604,14 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         label: "Hicks-Henne Bump Parameterization",
         formula:
           "b_k(x) = \\left[\\sin\\!\\left(\\pi x^{\\ln(0.5)/\\ln x_k}\\right)\\right]^w, \\quad x \\in (0, 1)",
-        note: "Here $x_k \\in (0, 1)$ sets the bump peak location along the chord and exponent $w$ controls bump sharpness; endpoints $x=0,1$ stay fixed while misaligned surrogate gradients excite mid-chord oscillations [@czarnecki2017].",
+        note: "Here $x_k \\in (0, 1)$ sets the bump peak location along the chord and exponent $w$ controls bump sharpness; endpoints $x=0,1$ stay fixed while misaligned surrogate gradients excite mid-chord oscillations.",
         citations: ["czarnecki2017"]
       }
     },
     {
       id: "sobolev-dino-gano",
       title: "Sobolev, Shape-DINO & GANO Gradient Alignment",
-      body: "To eliminate the corrugated airfoils from Step 2, Sobolev H¹ training [@czarnecki2017] and Fréchet operator losses (Shape-DINO [@shapedino2026], GANO [@gano2026]) supervise derivatives directly alongside values using true **adjoint sensitivities** (one reverse physics pass giving exact `∇_θ J` for all design variables). Raise **Sobolev / Fréchet Loss `λ`** from `0.00` to `≥ 0.60` and watch the orange `−∇Ĵ` arrow snap onto green `−∇J` while the wing smooths out.",
+      body: "To eliminate the corrugated airfoils from Step 2, **Sobolev `H¹` training** (Czarnecki et al., 2017) and **Fréchet derivative operator losses** (Shape-DINO and GANO) supervise slopes directly alongside values using true **adjoint sensitivities** (one reverse physics pass giving exact `∇_θ J` for all design variables). Raise **Sobolev / Fréchet Loss `λ`** from `0.00` to `≥ 0.60` and watch the orange `−∇Ĵ` arrow snap onto green `−∇J` while the red ripples smooth back toward the target wing.",
       tryPrompt:
         "Raise Sobolev / Fréchet Loss from 0.00 to ≥ 0.60 and watch the orange -∇Ĵ arrow snap onto the green -∇J arrow.",
       presetPatch: {
@@ -651,7 +651,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         label: "Sobolev H¹ & Fréchet Derivative Loss",
         formula:
           "\\mathcal{L}_{H^1} = \\|\\hat{J}(\\theta) - J(\\theta)\\|_2^2 + \\lambda_{\\text{Sob}}\\|\\nabla_\\theta\\hat{J}(\\theta) - \\nabla_\\theta J(\\theta)\\|_2^2",
-        note: "Supervising input Jacobians or infinite-dimensional Fréchet shape derivatives drives $\\cos(\\nabla J, \\nabla\\hat{J}) \\to 1$ [@czarnecki2017; @shapedino2026; @gano2026].",
+        note: "Supervising input Jacobians or infinite-dimensional Fréchet shape derivatives drives $\\cos(\\nabla J, \\nabla\\hat{J}) \\to 1$.",
         citations: ["czarnecki2017", "shapedino2026", "gano2026"]
       }
     },
@@ -663,7 +663,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           id: "bridge-sobolev-to-trmm",
           kicker: "Concept Bridge",
           title: "Staying Safe When Exact Adjoint Labels Are Scarce",
-          body: "Step 3 fixed ripples at training time using derivative labels. When exact adjoint gradients are unavailable or optimization pushes `θ_k` out-of-distribution, **Trust-Region Model Management (TRMM)** [@alexandrov1998] caps every candidate step `s_k` inside a dashed purple circle (`‖s_k‖ ≤ Δ_k`) and checks actual-to-predicted gain `ρ_k = ΔJ_true / ΔĴ_pred`. Whenever `ρ_k < η₁ = 0.2`, the move is rejected (red `X`), `Δ_k` shrinks, and a **Radial Basis Function (RBF)** residual (a smooth bell-curve patch centered on that newly evaluated true point) repairs `Ĵ` locally while weighted conformal band `±q_CPC` widens under covariate shift.",
+          body: "Step 3 fixed ripples at training time using derivative labels. When exact adjoints are scarce or `θ_k` drifts out-of-distribution, **Trust-Region Model Management (TRMM)** (Alexandrov et al., 1998) caps each candidate step `s_k` inside a dashed purple circle (`‖s_k‖ ≤ Δ_k`) and tests `ρ_k = ΔJ_true / ΔĴ_pred`. If `ρ_k < η₁ = 0.2`, TRMM rejects the step (red `X`), shrinks `Δ_k`, and adds a smooth **RBF** bell-curve residual to repair `Ĵ` locally while weighted conformal band `±q_CPC` widens under shift.",
           callout: "Green dots accept verified physics wins; red X markers reject false steps and feed the local RBF repair buffer.",
           presetPatch: {
             mode: "trmm",
@@ -678,7 +678,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Adjust **Initial Trust Radius `Δ₀`** (by at least `±0.02` away from `0.28`) and let TRMM run through `≥ 3` verified steps. Watch how `ρ_k < 0.2` triggers red `X` rejections that shrink `Δ_k` and add local **RBF** repairs, while the left panel's **conformal band `±q_CPC`** widens from purple into amber past `0.09` as shift `‖θ − θ₀‖` grows.",
+      body: "Set **Initial Trust Radius `Δ₀`** (starting size of the dashed purple step-limit circle) at least `±0.02` away from `0.28` and let TRMM run through `≥ 3` verified iterations. On each move, the agreement ratio `ρ_k = ΔJ_true / ΔĴ_pred` compares actual physics drop to surrogate prediction: whenever `ρ_k < 0.2`, TRMM rejects the step (red `X`), shrinks radius `Δ_k`, and adds a local **RBF** bell-curve repair centered on the true evaluation. Watch the left panel's split-conformal band **`±q_CPC`** widen from purple into amber past `0.09` as covariate shift `‖θ − θ₀‖` grows.",
       tryPrompt:
         "Adjust Initial Trust Radius Δ₀ (away from 0.28 by ≥ 0.02) and let TRMM run through ≥ 3 verified steps.",
       presetPatch: {
@@ -712,7 +712,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
         label: "Trust-Region Ratio & Conformal Shift",
         formula:
           "\\rho_k = \\frac{J(\\theta_k) - J(\\theta_k + s_k)}{\\hat{J}(\\theta_k) - \\hat{J}(\\theta_k + s_k)}, \\quad \\text{reject if } \\rho_k < \\eta_1 = 0.2",
-        note: "Rejected evaluations feed a local Gaussian RBF surrogate correction while weighted conformal bounds widen under out-of-distribution drift [@alexandrov1998; @prinster2026cpc; @tibshirani2019].",
+        note: "Rejected evaluations feed a local Gaussian RBF surrogate correction while weighted conformal bounds widen under out-of-distribution drift.",
         citations: ["alexandrov1998", "prinster2026cpc", "tibshirani2019"]
       }
     }

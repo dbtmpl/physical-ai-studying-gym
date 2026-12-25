@@ -365,7 +365,7 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
     {
       id: "step-1-unroll-stability",
       title: "Stabilize 100-Step Rollout Energy via Unrolling",
-      body: "On screen, red **Teacher-Forced (`M = 1`)** blows past `5×` wake energy because tiny high-`k` errors multiply every step. Switch **Rollout Strategy** to **Unrolled (`ut`)**, push **Unroll Horizon `M >= 8`**, and shrink **Mini-Batch Size `<= 16`** to watch the energy curve settle near `1.0`.",
+      body: "A simulator with tiny 1-step error can still wreck a 100-step forecast once every prediction feeds back as the next input. **Teacher-forced (`M = 1`)** training only ever sees clean ground truth, so small **high-`k` eddy errors** (right spectrum chart) compound every step and blow **Normalized Energy** past **`5×`** (red curve). Switch **Rollout Strategy** to **Unrolled (`ut`)**, push **Unroll Horizon `M >= 8`** (exposing multi-step drift during training), and shrink **Mini-Batch Size `<= 16`** (favoring flatter basins) to settle energy near **`1.0×`**.",
       tryPrompt: "Select Unrolled (ut) with M >= 8 and Batch Size <= 16 until Stable Runs >= 85%.",
       presetPatch: { rolloutMode: "teacher_forced", unrollM: 1, batchSize: 32 },
       canvasStage: "rollout",
@@ -407,7 +407,7 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
           hudIndices: [0]
         }
       ],
-      body: "Notice **Koopman ROM** stays stable partly by damping fine high-`k` swirls below the dashed truth curve on the right spectrum chart. Switch **Rollout Strategy** to **ACDM** (Autoregressive Conditional Diffusion Model): each step denoises a physical frame conditioned on past states, matching the dashed black spectrum with an honest ensemble spread.",
+      body: "Stability alone can hide blurry physics: **Koopman ROM** (a linear latent reduced-order model) keeps `Stable Runs` at `100%` partly by **spectrally damping** fine high-`k` eddies, dropping the purple `E(k)` curve below the dashed black truth spectrum. Switch **Rollout Strategy** to **ACDM** (**Autoregressive Conditional Diffusion Model**), which iteratively denoises every step conditioned on prior wake frames and flow parameters. Watch the green uncertainty band stay near `1.0×` energy while `ACDM` restores the full high-`k` turbulence spectrum.",
       tryPrompt: "Switch Rollout Strategy to ACDM to inspect 100% stable rollout and ensemble spread.",
       presetPatch: { rolloutMode: "koopman_rom", unrollM: 8, batchSize: 16 },
       canvasStage: "rollout",
@@ -443,7 +443,7 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
           hudIndices: [1]
         }
       ],
-      body: "With **Spatial GAN** active, fine details re-randomize independently on frames `t−1`, `t`, and `t+1`, causing a large **Advected Discrepancy**. Switch **Super-Res Model** to **tempoGAN** to drop frame-to-frame flicker while preserving sharp swirling detail.",
+      body: "When upscaling coarse wakes into sharp video, independent **Spatial GAN** synthesis invents crisp swirls fresh on every frame (`t−1`, `t`, `t+1`), making eddies strobe unphysically between timesteps. **Advected Discrepancy** measures that frame-to-frame flicker after warping neighbors along fluid velocity (`A_{±vΔt}`). Switch **Super-Res Model** to **`tempoGAN`**, whose temporal discriminator checks velocity-aligned triplets so synthesized eddies glide persistently with the flow, enforcing temporal coherence while keeping **Sharpness** high.",
       tryPrompt: "Switch Super-Res Model to tempoGAN to cut advected flicker below Spatial GAN.",
       presetPatch: { ganMode: "spatial_gan" },
       canvasStage: "tempogan",
@@ -478,7 +478,7 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
           id: "bridge-111-metrics",
           kicker: "Concept Bridge",
           title: "Why Your Loss Metric Shapes What Networks Generate",
-          body: "Three tiles now sit together: **Reference**, **Crisp Shifted Wake**, and **Blurred Dead Wake**. Drag the shift handle to nudge the eddies sideways and watch which candidate wins on **RMSE** versus **LSiM** (which compares multiscale CNN feature maps `φ_ℓ(u)`) and **PSD**. In the HUD, **`Sh/Bl`** lists `Shifted / Blurred` error side by side.",
+          body: "Steps 1 to 3 focused on stability and temporal coherence; now check which grading metric decides whether a wake prediction counts as accurate. Three tiles sit side by side: **Reference**, **Crisp Shifted Wake**, and **Blurred Dead Wake**. Drag the shift handle sideways and compare **RMSE** (pixelwise error) against **LSiM** (multiscale CNN feature maps `φ_ℓ(u)`) and **PSD** (wavenumber energy error). In the HUD, **`Sh/Bl`** lists `Shifted / Blurred` error side by side so you can spot immediately when a metric reverses the physical ranking.",
           callout: "Notice how a tiny phase mismatch reverses the ranking under naive pixelwise RMSE!",
           presetPatch: { phaseShift: 0.5 },
           canvasStage: "metrics",

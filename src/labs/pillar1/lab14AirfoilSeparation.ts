@@ -838,7 +838,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       ],
       body:
-        "Drag the purple **Howarth Probe** (or slider `Howarth Probe (x/L)`) along the blue `λθ` curve until it lands on the orange separation dot near `x/L = 0.123` (within `±0.012`). Watch the bottom panel link that exact coordinate to green skin friction `Cf` hitting zero beneath the linear velocity ramp `U_e/U₀`.",
+        "Before trusting a wing solver, engineers check Howarth's linear ramp, where outer **edge velocity `U_e/U₀`** slows uniformly along distance `x/L`. Thwaites' pressure-gradient parameter `λθ = (θ²/ν)(dU_e/ds)` (momentum thickness `θ` over viscosity `ν` times velocity slope) tracks how strongly rising pressure opposes near-wall air. Drag the purple **Howarth Probe** onto the orange **separation dot** at `x/L = 0.123` (`±0.012`), where blue `λθ` crosses `−0.09` and green wall **skin friction `Cf`** hits zero as flow detaches.",
       tryPrompt:
         "Drag the **Howarth Probe** onto the orange separation dot near `x/L = 0.123`.",
       presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.50, howarthXL: 0.15 },
@@ -907,7 +907,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         }
       ],
       body:
-        "Keep angle of attack fixed at `α = 8.5°` where smooth laminar flow detaches early in red shading (with high wake pressure drag `Cd,p`). Flip **Boundary Layer Closure** from **Thwaites Laminar** to **Head Turbulent** to pull fast outer momentum down to the wall: watch the red stall zone retreat and the `Cd,f + Cd,p` pill drop sharply.",
+        "Why do dimpled golf balls beat smooth ones in drag? At **angle of attack `α = 8.5°`** (wing chord tilt into oncoming air), orderly **laminar** sheets carry little momentum near the wall and peel off early into a wide **red stall zone**. Flip **Boundary Layer Closure** from **Thwaites Laminar** to **Head Turbulent**: chaotic eddies mix fast outer-stream momentum down toward the surface, energizing wall air so the red stall zone retreats aft. Inspect the `Cd,f + Cd,p` pill: skin **friction drag `Cd,f`** rises slightly, yet collapsed wake **pressure drag `Cd,p`** drops far more.",
       tryPrompt:
         "Keep `α = 8.5°` and switch **Boundary Layer Closure** from `Thwaites Laminar` to `Head Turbulent`.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
@@ -941,7 +941,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         correctIndex: 0,
         hint: "Compare how Head's turbulent entrainment feeds high-speed fluid into the near-wall layer versus a sluggish laminar profile.",
         explanation:
-          "Turbulent momentum exchange energizes near-wall fluid against rising pressure, delaying stall and cutting form pressure drag $C_{d,p}$ sharply [@dixon2014turbo; @ferziger2020]."
+          "Turbulent momentum exchange energizes near-wall fluid against rising pressure, delaying stall and cutting form pressure drag $C_{d,p}$ sharply."
       },
       takeaway:
         "Turbulent eddies transport high-momentum outer air to the wall, delaying stall and slashing pressure drag far more than skin friction rises.",

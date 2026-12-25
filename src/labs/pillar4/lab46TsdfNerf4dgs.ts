@@ -556,7 +556,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now inspect all three scene representations side by side to see why robotic systems combine them. Fine `TSDF` grids answer collision queries fast, Fourier-encoded `NeRFs` resolve sub-voxel geometry along rays, and `4DGS` tracks live contact deformation. Drag all three handles across the panels to compare their tradeoffs firsthand.",
+      body: "Inspect all three scene representations side by side to see why robots pair them instead of picking one winner. **`TSDF`** (Truncated Signed Distance Function) voxel grids store clipped surface distances for microsecond collision checks, risking dropped thin wires at coarse resolution. **`NeRF`** (Neural Radiance Field) uses `L`-band Fourier positional encoding to resolve sub-voxel geometry along continuous rays, yet ray-marching each frame is slow. **`4DGS`** (4D Gaussian Splatting) binds ellipsoids to a spring mesh (`F_t`) for real-time dynamic contact deformation. Drag all three handles to compare tradeoffs.",
       tryPrompt: "Manipulate all three representations together: drag **Depth Cam**, **Ray Aim**, and **Beam Tip**, then complete the synthesis check.",
       presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 1.0 },
       visibleControls: ["tsdfRes", "peLevels", "beamStiffness"],

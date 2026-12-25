@@ -922,7 +922,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "grazing-cliffs",
       title: "Grazing Bounces Create Cliffs",
-      body: "We start this differentiable-contact arc by watching how a single grazing collision breaks smooth trajectory sensitivity. A grazing bounce occurs when a slight change in launch angle swaps which face of an obstacle the ball hits first. Drag the black launch arrow upward until the red trajectory clears the gray ledge corner and lands on top.",
+      body: "Differentiable simulation asks a smooth question: if you nudge launch angle `θ` by a tiny amount, how smoothly does the landing position `x_land` shift? At a **grazing corner**, that **trajectory sensitivity** shatters. One fraction of a degree below the corner hits the vertical ledge wall and rebounds backward; one fraction above skips cleanly onto the top deck, jumping `x_land` by meters and carving a vertical **gradient cliff** into the objective. Drag the black **Launch Aim** arrow upward past the gray corner until the red arc lands on top.",
       tryPrompt:
         "Drag **Launch Aim** upward past the ledge corner until the ball skips onto the top face instead of bouncing back.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.4 },
@@ -977,7 +977,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "You just saw the landing spot jump meters at the corner, and now the right-hand loss plot exposes the optimizer's view. Pathwise autodiff (AD) differentiates only the specific impacts recorded at your current angle (`if gap <= 0`), ignoring missed surfaces nearby. Stuck left of the red dashed Contact Cliff `θ_c`, the red dot triggers a stalled **Grad ≈ 0** warning.",
+      body: "You just watched the landing spot jump meters across the ledge corner, and now the right-hand loss plot exposes what the optimizer sees. Pathwise **autodiff (AD)** differentiates strictly inside the specific collision branch recorded at your current angle (`if gap <= 0`), staying blind to missed surfaces just millimeters away. Stuck left of the red dashed **Contact Cliff `θ_c`**, the red dot hits a flat or wrong-way slope and triggers **Grad ≈ 0 (Stalled!)**.",
       tryPrompt:
         "Inspect the red **Contact Cliff θ_c** and stalled slope at θ = 21°, then answer the Concept Check.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
@@ -1000,7 +1000,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         correctIndex: 1,
         hint: "Look at the Objective J(θ) curve on the right: Hard AD only sees the slope on its own side of the red dashed cliff.",
         explanation:
-          "Exact pathwise AD differentiates only within a fixed contact mode [@warp2022]. Across a grazing boundary, contact switches abruptly, leaving flat or wrong-way basins on one side and an infinite spike right on the knife-edge cliff."
+          "Exact pathwise AD differentiates only within a fixed contact mode (such as recorded Warp tapes). Across a grazing boundary, contact switches abruptly, leaving flat or wrong-way basins on one side and an infinite spike right on the knife-edge cliff."
       },
       takeaway:
         "Pathwise reverse-mode autodiff differentiates within one fixed collision sequence and cannot see across discrete contact cliffs.",
@@ -1011,7 +1011,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         label: "Formalize Pathwise AD vs Branch Indicator",
         formula:
           "\\frac{d}{d\\theta} \\mathbf{1}\\{g(\\theta) \\le 0\\} = -\\delta(g(\\theta))\\,\\frac{\\partial g}{\\partial \\theta}",
-        note: "Recorded tapes like `wp.Tape` differentiate arithmetic kernels along the active branch only, missing contacts that almost occurred [@warp2022; @todorov2012mujoco].",
+        note: "Recorded tapes like `wp.Tape` differentiate arithmetic kernels along the active branch only, missing contacts that almost occurred.",
         citations: ["warp2022", "todorov2012mujoco"]
       }
     },
@@ -1069,7 +1069,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         label: "Formalize Stein Randomized Smoothing",
         formula:
           "\\nabla_\\theta \\tilde{J}_\\sigma(\\theta) = \\frac{1}{\\sigma^2}\\,\\mathbb{E}_{\\delta \\sim \\mathcal{N}(0,\\sigma^2 I)}\\!\\left[\\delta\\, J(\\theta + \\delta)\\right]",
-        note: "Zero-order Stein smoothing pairs naturally with continuous collision time-of-impact interpolation in `DiffTaichi` to cross discrete barriers [@hu2020difftaichi].",
+        note: "Zero-order Stein smoothing pairs naturally with continuous collision time-of-impact interpolation in `DiffTaichi` to cross discrete barriers.",
         citations: ["hu2020difftaichi"]
       }
     },
@@ -1126,7 +1126,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         label: "Formalize Active-Set KKT Sensitivity",
         formula:
           "\\frac{\\partial u}{\\partial \\theta} = -\\left(\\frac{\\partial R}{\\partial u}\\right)^{-1} \\frac{\\partial R}{\\partial \\theta}, \\qquad 0 \\le \\lambda_n \\perp g(q) \\ge 0",
-        note: "Applying the implicit function theorem to the complementarity residual $R(u, \\theta) = 0$ yields sharp local gradients in `Warp` and `DiffTaichi` [@hu2020difftaichi; @warp2022; @acary2008].",
+        note: "Applying the implicit function theorem to the complementarity residual $R(u, \\theta) = 0$ yields sharp local gradients in `Warp` and `DiffTaichi`.",
         citations: ["hu2020difftaichi", "warp2022", "acary2008"]
       }
     }

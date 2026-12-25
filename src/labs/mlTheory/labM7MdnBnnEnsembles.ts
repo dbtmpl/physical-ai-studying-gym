@@ -269,6 +269,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       bridgePages: [
         {
           id: "bridge-mdn",
+          kicker: "Inverse Ambiguity",
           title: "Preparing for MDN Mixture Modeling",
           body: "A single Gaussian cannot place sharp probability mass on disconnected vertical branches simultaneously, so minimizing MSE forces its mean into empty space and inflates its variance. To represent one-to-many inverse mappings, a Mixture Density Network replaces the scalar prediction with $K = 3$ Gaussian components. Each head supplies a branch center $\\mu_k(x)$, a local standard deviation $\\sigma_k(x)$, and a gating weight $\\pi_k(x)$ summing to 1 via softmax. Together they form a multimodal conditional density $p(t \\mid x)$ from which a robot can sample one valid motion cleanly.",
           callout: "Moving from single-mode averaging to multi-modal mixture estimation."
@@ -312,6 +313,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       bridgePages: [
         {
           id: "bridge-ood",
+          kicker: "Epistemic Uncertainty",
           title: "Transitioning to Out-of-Distribution Uncertainty",
           body: "Mixture Density Networks solve multimodal aleatoric spread wherever training data is plentiful, allowing policies to pick distinct valid maneuvers. Safety-critical robots, however, also encounter unfamiliar states far outside the training set where even a rich mixture can make overconfident guesses. Next, we swap the S-curve for a split-cluster regression task with an empty central OOD gap $[-0.8, 0.8]$. Instead of tracking multiple branches, we measure model disagreement (epistemic uncertainty) so a planner knows when to slow down or fall back.",
           callout: "Stepping from inverse manifolds to OOD epistemic variance.",

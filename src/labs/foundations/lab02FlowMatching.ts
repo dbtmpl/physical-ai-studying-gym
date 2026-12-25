@@ -883,7 +883,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test **1-Step Gaussian-Parzen Drifting** at `NFE = 1` (shown in green). Right now narrow **Branch Spread `σ₁ = 0.08`** compresses generated samples tightly toward branch centers (`σ_intra` small). Raise **`σ₁` ≥ 0.18** and watch peer repulsion expand **`σ_intra`** and **`B_eff(σ)`** across each ring's continuous manifold without hitting the obstacle.",
+      body: "Now test **1-Step Gaussian-Parzen Drifting** at `NFE = 1` (shown in green), where peer repulsion pushes generated particles apart so they cover each branch's smooth **continuous manifold** instead of memorizing single points. Right now narrow **Branch Spread `σ₁ = 0.08`** packs samples tightly near branch centers (small within-branch spread `σ_intra`). Raise **`σ₁` ≥ 0.18** and watch **`σ_intra`** and effective peer count **`B_eff(σ)`** expand safely inside both rings.",
       tryPrompt: "Raise Branch Spread σ₁ ≥ 0.18 at NFE = 1 to expand within-branch sample diversity.",
       presetPatch: {
         mode: "meanflow",
@@ -990,7 +990,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       question:
         "In **Conditional Flow Matching**, what specific problem does **Mini-Batch Optimal Transport (OT)** solve compared to random **Independent** pairing?",
       options: [
-        "It adds extra Gaussian noise `sdeNoise` at every step to escape local minima",
+        "It adds extra Gaussian noise via SDE Diffusion σ at every step to escape local minima",
         "It deletes Branch B so the policy only ever learns one path",
         "It pairs nearby noise and target samples to eliminate crossing paths whose opposing velocities average together",
         "It forces every sample to use `NFE = 100` for stability"

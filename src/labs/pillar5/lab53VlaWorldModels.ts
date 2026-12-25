@@ -349,7 +349,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-2-reactive-blindness",
       kicker: "Limits of Reactive VLAs",
       title: "Why Memorized One-Shot Policies Overshoot Ice",
-      body: "A **reactive policy** maps a camera frame straight to one memorized push impulse without simulating what happens after contact. Trained on dry tables (`μ = 0.28`), it keeps firing the same nominal impulse even when the blue strip turns to ice (`μ = 0.08`). Watch the orange puck blast straight past the blue coaster and fall off the red table edge.",
+      body: "A **reactive policy** maps a single camera frame straight to one memorized push impulse (`v_nom`) without simulating what happens after contact. Trained on dry wood (`μ_nom = 0.28` kinetic friction), it offers no forward rollout to notice that the blue strip has turned to slick ice (`μ_true = 0.08`). With less than one-third the braking resistance, the exact same impulse carries excess kinetic energy across the table. Watch the white puck shoot past the blue coaster and fall off the red edge.",
       callout: "Without forward mental rollouts, a reactive policy is blind to unseen changes in surface friction.",
       presetPatch: {
         pattern: "reactive",
@@ -389,7 +389,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-4-p1-bias",
       kicker: "Model Bias Limit",
       title: "How World-Model Mismatch Δμ Leaks Into Real Error",
-      body: "Even a perfect planner only knows what its internal physics model tells it. When the world model's estimated friction `μ_hat` differs from true table friction `μ_true` by bias **`Δμ = μ_hat - μ_true`** (`+0.12` here), every imagined ghost ring lands in the wrong place. The best-scoring candidate in imagination still misses the real blue coaster.",
+      body: "Even an optimal shooting **MPC** planner can only trust what its internal physics model predicts. When the world model's friction estimate **`μ_hat`** differs from true icy table friction **`μ_true`** by mismatch bias **`Δμ = μ_hat − μ_true`** (`+0.12` here, imagining grippier wood than ice), every dashed ghost-ring imagined stop sits too short. As a result, the green winning candidate that lands right on target in imagination still carries too much speed and misses the real blue coaster.",
       callout: "Online MPC accuracy is strictly bounded by how closely the learned world model matches real physics.",
       presetPatch: {
         pattern: "hierarchical",
@@ -450,7 +450,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     {
       id: "reactive-limits",
       title: "Why Reactive VLAs Slide Off Ice",
-      body: "We begin our tabletop benchmark with a reactive policy that maps one camera frame directly to a fixed push impulse (`v_nom`), assuming dry friction (`μ_nom = 0.28`) everywhere. Lower the blue strip's true friction `μ <= 0.12` to turn it icy and watch that blind push overshoot past the blue coaster and off the red table edge.",
+      body: "We begin our tabletop benchmark with a reactive open-loop policy that maps one camera frame directly to a fixed push impulse (`v_nom`), assuming dry kinetic friction (`μ_nom = 0.28`) everywhere without forward physics rollouts. By work-energy balance (`Δx = v₀² / (2μg)`), dropping surface grip triples stopping distance. Lower the strip's true friction `μ_true <= 0.12` to turn it icy blue and watch that memorized impulse send the puck past the blue coaster and off the red table edge.",
       tryPrompt:
         "Lower True Strip Friction μ to 0.12 or below to turn the strip icy and watch the reactive VLA overshoot past the coaster.",
       presetPatch: {
@@ -513,7 +513,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Because reactive guessing fails on ice, Pattern 1 adds an explicit latent simulator before pushing. Shooting MPC rolls seven candidate velocities through a learned world model (`μ_hat = μ_true + Δμ`) to pick the best impulse. Ghost rings mark those imagined stops; push **World-Model Mismatch |Δμ| >= 0.12** to measure sim-to-real drift.",
+      body: "Because reactive guessing fails on ice, Pattern 1 adds a latent world model before pushing. **Shooting `MPC`** evaluates seven candidate impulses in imagination, plotting dashed **ghost rings** at each predicted stopping spot (solid green marks the winner). Yet the model uses its own friction estimate **`μ_hat = μ_true + Δμ`** rather than true grip **`μ_true`**. Push **World-Model Mismatch |Δμ| >= 0.12** to shift the ghost rings and watch bias **`Δμ = μ_hat − μ_true`** leak straight into landing drift.",
       tryPrompt:
         "Push World-Model Mismatch Δμ to ±0.12 to measure sim-to-real landing drift, then answer the Concept Check.",
       presetPatch: {
@@ -590,7 +590,7 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Separate planner and policy modules add latency, so Pattern 2 merges world prediction and action generation inside one transformer (`WAM`). Co-training future video latents and motor chunks teaches internal features Newtonian momentum. Watch the purple ghost pucks settle onto the coaster, then toggle **Action-Only Skip** ON to jump from `12 Hz` to `48 Hz`.",
+      body: "Step 1 showed how separate world-model and planner modules add latency and inherit friction bias. Pattern 2 merges world prediction and action generation inside one shared Diffusion Transformer (`WAM`, World-Action Model). Co-training future video latents `ẑ` and motor chunks `â` over flow time `τ` embeds Newtonian momentum directly in shared weights, letting purple ghost stops settle on the coaster. Toggle **Action-Only Skip** ON to drop video decoding and jump from `12 Hz` to `48 Hz`.",
       tryPrompt:
         "Scrub Joint Denoise τ from 0.65 toward 1.0, then toggle Action-Only Skip ON to jump from 12 Hz to 48 Hz control.",
       presetPatch: {

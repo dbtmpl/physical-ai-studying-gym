@@ -1497,7 +1497,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Wave Step ratio cflFactor > 1.05x to trigger Explicit Central Difference blow-up",
+        prompt: "Push Wave Step Δt / (2/ω_max) past 1.05x to trigger Explicit Central Difference blow-up",
         check: (_sim, params) => Number(params.cflFactor ?? 0.8) > 1.05,
         progressText: (_sim, params) => {
           const w = evalWave(params);
@@ -1515,7 +1515,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         label: "Formalize Explicit CFL Spectral Limit",
         formula:
           "\\Delta t \\le \\Delta t_{\\text{CFL}} = \\frac{2}{\\omega_{\\max}}, \\qquad |\\zeta(\\omega\\Delta t)| \\le 1",
-        note: "Beyond $\\omega_{\\max}\\Delta t > 2$, Central Difference's amplification factor leaves the unit circle and diverges on high-frequency modes [@hughes2000fem].",
+        note: "Beyond $\\omega_{\\max}\\Delta t > 2$, Central Difference's amplification factor leaves the unit circle and diverges on high-frequency modes.",
         citations: ["hughes2000fem"]
       }
     },
@@ -1537,7 +1537,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "While explicit stepping blows up past the CFL limit, implicit solvers remain stable at large steps, yet not all preserve energy. Numerical damping is artificial energy loss caused when a one-sided timestep rule (`|ζ| < 1`) smooths out real oscillations. Scrub the step cursor past `60` on the energy plot to contrast decaying blue Backward Euler against flat green Newmark-β.",
+      body: "While explicit stepping blows up past the CFL limit, implicit solvers remain stable at large steps, yet stability alone does not preserve energy. **Numerical damping** is artificial energy loss caused when a one-sided stepping rule (`|ζ| < 1`) shrinks real elastic oscillations every tick. Scrub **Time Step Cursor** past `60` on the energy plot to contrast decaying blue **Backward Euler** against the flat green **Newmark-β** line at `1.0`.",
       tryPrompt:
         "Scrub **Time Step Cursor** past step 60 to compare Backward Euler decay against flat Newmark energy, then answer the check.",
       presetPatch: {
@@ -1579,7 +1579,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         correctIndex: 2,
         hint: "Look at the green E/E₀ = 1.000 line in the Total Mechanical Energy plot.",
         explanation:
-          "Newmark-β with β = 1/4, γ = 1/2 coincides with the trapezoidal rule on linear elastodynamics: unconditionally stable for all Δt > 0 with zero algorithmic damping [@hughes2000fem]."
+          "Newmark-β with β = 1/4, γ = 1/2 coincides with the trapezoidal rule on linear elastodynamics: unconditionally stable for all Δt > 0 with zero algorithmic damping."
       },
       takeaway:
         "Newmark-β (1/4, 1/2) achieves unconditional stability with exact energy conservation, avoiding Backward Euler's artificial dissipation.",
@@ -1590,7 +1590,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         label: "Formalize Newmark-β Trapezoidal Conservation",
         formula:
           "\\mathbf{u}_{n+1} - \\mathbf{u}_n = \\frac{\\Delta t}{2}(\\mathbf{v}_n + \\mathbf{v}_{n+1}), \\qquad |\\zeta_{\\text{Newmark}}| = 1, \\quad |\\zeta_{\\text{BE}}| < 1",
-        note: "Setting $\\gamma = 1/2$ eliminates numerical dissipation while $\\beta = 1/4$ ensures unconditional stability [@hughes2000fem].",
+        note: "Setting $\\gamma = 1/2$ eliminates numerical dissipation while $\\beta = 1/4$ ensures unconditional stability.",
         citations: ["hughes2000fem"]
       }
     },
@@ -1650,7 +1650,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         label: "Formalize Nonlinear Manifold Projection",
         formula:
           "\\mathbf{g}(\\mathbf{q}_{n+1}) = \\mathbf{0}, \\qquad \\mathbf{J}\\mathbf{v} = \\mathbf{0} \\;\\text{(tangent only)}",
-        note: "Baumgarte stabilization adds tuned PD feedback against drift, whereas P-ADMM alternates primal and dual updates onto the exact nonlinear manifold [@acary2008].",
+        note: "Baumgarte stabilization adds tuned PD feedback against drift, whereas P-ADMM alternates primal and dual updates onto the exact nonlinear manifold.",
         citations: ["acary2008"]
       }
     },
@@ -1709,7 +1709,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         label: "Formalize XPBD Compliance, MuJoCo Dual & IPC Barrier",
         formula:
           "\\tilde{\\alpha} = \\frac{1}{k\\,\\Delta t^2}, \\qquad b(d) = -(d - \\hat{d})^2 \\ln\\!\\left(\\frac{d}{\\hat{d}}\\right) \\; (0 < d < \\hat{d})",
-        note: "XPBD regularizes constraints via compliance [@macklin2016xpbd], while IPC enforces $d > 0$ via $C^2$ log-barriers and CCD, which is vital for differentiable contact [@li2020ipc; @deformer2026].",
+        note: "XPBD regularizes constraints via compliance, while IPC enforces $d > 0$ via $C^2$ log-barriers and CCD, which is vital for differentiable contact.",
         citations: ["macklin2016xpbd", "li2020ipc", "deformer2026"]
       }
     }

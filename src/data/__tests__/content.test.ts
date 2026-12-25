@@ -885,7 +885,6 @@ describe("Physical AI Studying Gym content integrity", () => {
   });
 
   it("enforces hardened adversarial remediation lints across all 96 labs (delimiters, cites, visibleControls, whyExplanation, camelCase leaks)", () => {
-    const LEGACY_PILLARS = new Set(["foundations", "pillar1", "pillar2", "pillar3", "pillar4", "pillar5"]);
     const PROPER_NOUN_ALLOWLIST = new Set([
       "RoPE", "LoRA", "QLoRA", "DoRA", "GaLore", "MuP", "muP", "InfoNCE", "ProtoNet", "RealNVP",
       "DeltaNet", "PointNet", "CenterPoint", "BoxInst", "DeepSeek", "StreamingLLM", "SimCLR",
@@ -925,8 +924,6 @@ describe("Physical AI Studying Gym content integrity", () => {
           errors.push(`${label}: forbidden raw \\(...\\) or \\[...\\] delimiter`);
         }
       }
-
-      if (LEGACY_PILLARS.has(lab.pillarId)) continue;
 
       const controlKeys = new Set(lab.controls.map((c) => c.key));
       const leakedControlKeys = lab.controls
@@ -1018,6 +1015,53 @@ describe("Physical AI Studying Gym content integrity", () => {
     expect(
       errors,
       `Hardened adversarial remediation lint failures (${errors.length}):\n${errors.join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("enforces Wave 5 prose-depth floors and zero '$' inside backtick spans across all 96 labs", () => {
+    const errors: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      for (const intro of lab.introPages ?? []) {
+        const len = intro.body.trim().length;
+        if (len < 345) {
+          errors.push(`${lab.code} intro(${intro.id}).body too short (${len} < 345 chars)`);
+        }
+      }
+
+      for (const step of lab.steps) {
+        const stepLen = step.body.trim().length;
+        if (stepLen < 345) {
+          errors.push(`${lab.code} step(${step.id}).body too short (${stepLen} < 345 chars)`);
+        }
+        const whyLen = (step.whyExplanation ?? "").trim().length;
+        if (whyLen < 160) {
+          errors.push(`${lab.code} step(${step.id}).whyExplanation too short (${whyLen} < 160 chars)`);
+        }
+        for (const bp of step.bridgePages ?? []) {
+          const bpLen = bp.body.trim().length;
+          if (bpLen < 340) {
+            errors.push(`${lab.code} bridge(${bp.id}).body too short (${bpLen} < 340 chars)`);
+          }
+          if ((bp.kicker ?? "").trim().length === 0) {
+            errors.push(`${lab.code} bridge(${bp.id}).kicker is empty`);
+          }
+        }
+      }
+
+      for (const { label, text } of collectLabTexts(lab)) {
+        const codeSpans = text.match(/`[^`]+`/g) ?? [];
+        for (const span of codeSpans) {
+          if (span.includes("$")) {
+            errors.push(`${label}: forbidden '$' inside inline backtick span ${span}`);
+          }
+        }
+      }
+    }
+
+    expect(
+      errors,
+      `Wave 5 prose-depth / backtick-$ lint failures (${errors.length}):\n${errors.join("\n")}`
     ).toEqual([]);
   });
 });

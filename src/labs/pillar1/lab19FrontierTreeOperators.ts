@@ -701,7 +701,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       ],
       body:
-        "With **AB-UPT** active, raise **Anchors (M) ≥ 20** to expand surface and volume anchor coverage around the airfoil, and drag the **Query Probe** to watch attention beam weights `α_m(x_q)` and predicted pressure `p̂` (`kPa`) redistribute.",
+        "In full 3D aircraft CFD, interior volume cells vastly outnumber surface triangles, making direct all-pairs attention impossible. **AB-UPT** (*Anchored Branched Universal Physics Transformer*) compresses the scene onto `M` compact **surface anchor** (orange) and **volume anchor** (purple) **tokens** (`M ≪ N`), then evaluates any spatial query in linear `O(N M)` time. Line thickness shows **attention beam weights `α_m(x_q)`**, which blend anchor features into **predicted pressure `p̂`** (`kPa`). Raise **AB-UPT Anchors (M) ≥ 20** and drag **Query Probe** to watch `α_m(x_q)` and `p̂` shift.",
       tryPrompt:
         "Increase **AB-UPT Anchors (M)** to ≥ 20 and drag the **Query Probe** to watch anchor weights redistribute.",
       presetPatch: {
@@ -769,7 +769,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         }
       ],
       body:
-        "Sweep **CAD Vertex Jitter `||δ||`** and **Sobolev Edge Weight `γ`** while dragging **Near-Wall Probe** vertically closer toward the noisy wing wall (`y → 0`). Watch the green circle (`|sdf_cad|` distance to the nearest wall) shrink calmly while the red `1/r` dipole curve explodes on the bottom slice plot (`x ∈ [-0.3, 0.3]`).",
+        "Dirty CAD exports nudge mesh vertices by **vertex jitter `||δ||`** and tilt wall normals slightly. Because boundary-integral dipoles (`GLOBE`) evaluate `(r·n)/r²`, noisy wall normals excite a sharp **`1/r` dipole spike** as probe height approaches the wall (`y → 0`). By contrast, Euclidean **signed wall distance `|sdf_cad|`** (green circle touching the nearest wall) is `1`-Lipschitz (`|Δsdf| ≤ ||δ||`). Sweep **CAD Vertex Jitter `||δ||`** and **Sobolev Edge Weight `γ`** (slope-error penalty on edge gradients), drag **Near-Wall Probe** toward `y → 0`, then answer the check.",
       tryPrompt:
         "Sweep **CAD Vertex Jitter** and drag **Near-Wall Probe** close to a jittered vertex to compare red dipole spikes vs green `sdf_cad`, then answer the check.",
       presetPatch: {

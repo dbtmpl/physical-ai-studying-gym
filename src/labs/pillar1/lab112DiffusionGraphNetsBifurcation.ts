@@ -273,7 +273,7 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
       id: "intro-1-ellipse-mesh",
       kicker: "Unstructured Geometries",
       title: "Generating Wakes on Curved Bodies Without Pixel Grids",
-      body: "Above a critical wind speed, an obstacle wake flips randomly between two swirling states: how can a simulator generate every valid wake cleanly on a curved mesh without averaging them to gray or producing noisy checkerboards? On screen right now is a **body-fitted unstructured triangular mesh** (`72` nodes, `~200` edges) hugging a solid ellipse (`aspectRatio` = length ÷ thickness; drag the pitch handle to tilt `angleDeg`, or click the canvas to cycle `Sample #1/16`). **Graph Neural Networks (`GNNs`)** pass messages straight along mesh edges.",
+      body: "Above a critical wind speed, an obstacle wake flips randomly between two swirling states: how can a simulator generate every valid wake cleanly on a curved mesh without averaging them to gray or producing noisy checkerboards? On screen right now is a **body-fitted unstructured triangular mesh** (`72` nodes, `~200` edges) hugging a solid ellipse (aspect ratio = length ÷ thickness; drag the pitch handle to tilt the ellipse angle, or click the canvas to cycle `Sample #1/16`). **Graph Neural Networks (`GNNs`)** pass messages straight along mesh edges.",
       callout: "Triangles pack tightly near the curved ellipse wall and stretch downstream into the wake.",
       presetPatch: { reynolds: 30, dgnModel: "flow_ldgn", aspectRatio: 2.0, angleDeg: 14, betaKl: 0.2, nfe: 4 },
       canvasStage: "mesh",
@@ -372,7 +372,7 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
     {
       id: "step-1-bifurcation",
       title: "Cross the Critical Hopf Bifurcation (Re > 47)",
-      body: "Below `Re = 47`, wake flow sits calmly symmetric behind the ellipse, so even a plain MSE GNN gets the right answer. Slide **Reynolds Number `Re` upward past `80`** with **MSE GNN** active and see the wake stall at washed-out gray even though real wakes bifurcate into oscillating alternating `+ω / −ω` eddies (a supercritical Hopf bifurcation).",
+      body: "Flow behavior changes abruptly as **Reynolds number `Re`** (fluid inertia ÷ viscosity) rises. Below `Re = 47`, wake eddies stay calm and symmetric, so a deterministic **MSE GNN** matches truth. Past `Re = 47`, flow undergoes a **supercritical Hopf wake bifurcation**, oscillating between equal-probability opposite-sign vorticity peaks (`+ω` and `−ω`). Slide **Reynolds Number `Re >= 80`** with **MSE** active: squared-error **mean-averaging** blends `+ω` and `−ω` toward zero, stalling the real shedding wake at washed-out gray.",
       tryPrompt: "Raise Reynolds Number Re >= 80 with MSE GNN active.",
       presetPatch: { reynolds: 30, dgnModel: "vanilla_mse_gnn", aspectRatio: 2.0, angleDeg: 14 },
       canvasStage: "mesh",
@@ -408,7 +408,7 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
           hudIndices: [1, 2, 3]
         }
       ],
-      body: "Switch **Graph Model** from `MSE` to **Indep GMM** and click the mesh canvas a few times: each node matches its own `+ω / −ω` histogram, making **Marginal Node `W₂`** look tiny while the mesh turns into noisy salt-and-pepper checkerboards and **Global Joint `W₂`** spikes red!",
+      body: "In Step 1, MSE erased the bimodal wake to gray. A tempting fix is **Indep GMM**, fitting a separate Gaussian Mixture histogram (`+ω` / `−ω`) independently at each node. Switch **Graph Model** to **Indep GMM** and click the mesh canvas several times: **Marginal Node `W₂`** checks each node's histogram in isolation and stays misleadingly tiny, while independent random coin flips shatter neighboring triangles into salt-and-pepper checkerboards. **Global Joint `W₂`** checks cross-node spatial correlation across whole wakes and spikes sharply red.",
       tryPrompt: "Switch Graph Model to Indep GMM and compare Marginal W₂ vs. Global Joint W₂.",
       presetPatch: { reynolds: 95, dgnModel: "vanilla_mse_gnn", nfe: 4 },
       canvasStage: "w2",
@@ -450,7 +450,7 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
           hudIndices: [1, 2, 3]
         }
       ],
-      body: "With **`VGAE`** active at `β_KL = 1.6`, posterior collapse shrinks shedding amplitude toward blurry gray. Drag **`β_KL <= 0.15`** to relax the prior penalty and recover sharp bimodal vortex modes.",
+      body: "Running iterative diffusion directly on huge 3D meshes is slow, so latent graph models first compress nodal fields through a **variational graph autoencoder (`VGAE`)** into compact latent code `z`. Its **KL penalty weight `β_KL`** pulls `q(z|Z)` toward a unit Gaussian prior `N(0, I)`. At `β_KL = 1.6`, the prior dominates reconstruction (**posterior collapse**), ignoring wake information and shrinking `+ω / −ω` swirls back to blurry gray. Lower **`β_KL <= 0.15`** to relax the penalty and restore sharp bimodal vortex modes.",
       tryPrompt: "Lower VGAE β_KL <= 0.15 to restore crisp wake amplitude.",
       presetPatch: { reynolds: 95, dgnModel: "vgae_latent", betaKl: 1.6, nfe: 4 },
       canvasStage: "w2",
@@ -486,7 +486,7 @@ export const lab112DiffusionGraphNetsBifurcation: LabDefinition<Lab112Sim> = {
           hudIndices: [1, 2, 3]
         }
       ],
-      body: "Switch from curved **DDPM** (`2` NFE) to **Flow LDGN** (straight latent transport paths) and use **`NFE >= 4`**. Watch the unstructured mesh commit cleanly to one coherent vortex wake and **Global Joint `W₂`** collapse below `0.35`!",
+      body: "Now compare how fast two generative models navigate the `VGAE` latent space from **`noise z₀`** to **`wake z₁`**. **DDPM** (orange dashed curve) follows a curved noisy reverse-diffusion path that leaves large discretization error at just `2` **NFE** (neural function evaluations). Switch **Graph Model** to **Flow LDGN** (solid green line), which learns **straight latent transport paths** via optimal-transport flow matching, and raise **`NFE >= 4`**. Watch each mesh sample commit to one coherent shedding branch as **Global Joint `W₂`** drops below `0.35`.",
       tryPrompt: "Switch to Flow LDGN with NFE >= 4 to cut both Marginal and Joint W₂.",
       presetPatch: { reynolds: 95, dgnModel: "ddpm_dgn", nfe: 2, betaKl: 0.1 },
       canvasStage: "paths",

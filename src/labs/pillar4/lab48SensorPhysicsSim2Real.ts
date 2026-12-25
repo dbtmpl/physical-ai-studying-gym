@@ -730,7 +730,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On the right heatmap, the white curve reads `σ_z (0..50 cm)` on the right axis while the viridis colors map `(z, B)` uncertainty. On the left camera floor, extrinsic pitch `Δθ` and yaw `Δψ` shift the target along the red arrow. Drag **Stereo Probe**, widen **Baseline B >= 0.24 m**, and zero **Extrinsic Pitch Error**.",
+      body: "Even frozen rigs face two geometric errors. Stereo depth uncertainty **`σ_z = (z² / (fB)) σ_d`** grows with range squared and shrinks with camera **baseline `B`** (lens spacing; `f` focal length, `σ_d` disparity noise). On the right viridis heatmap, horizontal axis is depth **`z` (`1..12 m`)**, vertical is **`B` (`0.05..0.35 m`)**, purple (low) to yellow (high), with the white `σ_z` curve read on the right `0..50 cm` axis. On the left, extrinsic pitch/yaw errors **`Δθ`/`Δψ`** push ground hits along the red arrow. Widen **B >= 0.24 m** and zero **Δθ**.",
       tryPrompt:
         "Drag **Stereo Probe** across the `(z, B)` heatmap, then widen **Stereo Baseline (B)** to `0.24+ m` and zero **Extrinsic Pitch Error**.",
       presetPatch: {
@@ -824,7 +824,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now see how plant mismatches (`v̇ = θ₁ u − θ₂ v`) expose open-loop validation illusions. Open-loop replay looks crisp because errors reset every step, whereas on a heavier real robot (`θ* = [0.65, 0.55]`), **Narrow DR** oscillates and **Wide DR** lags in tracking **RMSE**. Switch **Highlighted Policy** to Narrow or Wide DR to inspect the closed-loop gap.",
+      body: "Leaving camera geometry behind, we test **dynamics mismatch** on a robot plant obeying `v̇ = θ₁ u − θ₂ v` (motor push `u`, velocity `v`, inverse mass `θ₁ = 1/m`, damping `θ₂ = c/m`). **Open-loop replay** (gray dashed) hides crashes because errors reset to logged ground truth every tick. On a heavier real plant (`θ* = [0.65, 0.55]`), red **Narrow DR** (domain randomization) oscillates and amber **Wide DR** lags in tracking **RMSE** (root-mean-square error). Switch **Highlighted Policy** to Narrow or Wide DR to expose the closed-loop gap.",
       tryPrompt:
         "Switch **Highlighted Policy** from **Open Replay** to **Narrow DR** or **Wide DR** to inspect true closed-loop tracking.",
       presetPatch: {
@@ -909,7 +909,7 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Instead of trading agility for wide domain randomization, Recursive Least-Squares (`RLS`) identifies true mass and damping `θ̂_k` at every tick from live residuals, spiraling along the green path on the right `(1/m, c/m)` plane toward `θ*`. Enable **RLS SysID** and drag **θ* (True)** to watch both tracking and estimates lock on.",
+      body: "Conservative **domain randomization (`DR`)** locks one compromise policy across all masses, forcing Narrow DR to ring or Wide DR to lag sluggishly. Online **Recursive Least-Squares (`RLS`)** instead updates inverse mass **`θ₁ = 1/m`** and damping ratio **`θ₂ = c/m`** every tick from live acceleration tracking residuals, weighted by forgetting factor `λ` (memory window `1 / (1 − λ)`). Watch the green spiral converge from red prior `θ₀` onto purple true plant `θ*` on the right `(1/m, c/m)` plane. Enable **RLS SysID** and drag **θ* (True)** to track live.",
       tryPrompt:
         "Switch **Highlighted Policy** to **RLS SysID**, tune **RLS Forgetting Factor (λ)**, and drag **θ* (True)** to watch `θ̂_k` track it.",
       presetPatch: {

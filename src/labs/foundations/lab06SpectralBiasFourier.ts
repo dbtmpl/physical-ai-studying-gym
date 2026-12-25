@@ -465,7 +465,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-3-rff-preview",
       kicker: "Fourier Features",
       title: "Fixing Blurry Cliffs With Sine/Cosine Inputs (RFF)",
-      body: "**Random Fourier Features (`RFF`)** cure spectral bias by lifting `x` into fixed sine and cosine waves scaled by bandwidth `σ`: `[cos(2πσBx), sin(2πσBx)]`. At moderate `σ = 5.5`, blue RFF flattens the NTK learning speed across wavenumbers so the blue curve snaps onto the `x = 0.38` shock and wake ripples while blue FFT bars drop dramatically.",
+      body: "**Random Fourier Features (`RFF`)** cure plain ReLU's spectral bias by lifting position `x` into fixed sine and cosine harmonics `[cos(2πσBx), sin(2πσBx)]`, where `B` is a fixed random frequency matrix and **bandwidth `σ`** sets the highest oscillation scale. At moderate `σ = 5.5`, blue RFF flattens the **Neural Tangent Kernel (`NTK`)** learning speed across wavenumbers `k = 1..16`, snapping the blue curve onto the `x = 0.38` **shock** and trailing **wake ripples** while dropping high-`k` blue FFT bars far below orange ReLU.",
       callout: "Blue RFF resolves both the steep x = 0.38 shock and the wake ripples without changing the MLP optimizer.",
       presetPatch: {
         archView: "both",
@@ -672,7 +672,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
         }
       ],
-      body: "Drag the **`σ` handle** along the bottom rail from `1.0` past `4.0` (try `5.5–8.0`) and watch blue **`k ≥ 5` FFT bars** plunge below orange ReLU as the blue curve resolves the shock and wake ripples.",
+      body: "In Step 1, plain ReLU blurred the `x = 0.38` shock even after 280 epochs. Here **Random Fourier Features (`RFF`)** lift `x` into sine/cosine waves scaled by **bandwidth `σ`**, which directly tunes the **Neural Tangent Kernel (`NTK`)** learning speed across wavenumbers `k = 1..16`. Drag the bottom **`σ` handle** from `1.0` past `4.0` (try `5.5` to `8.0`) to flatten learning speed and watch blue **`k ≥ 5` FFT error bars** plunge below orange ReLU as the blue curve snaps onto both the shock jump and trailing wake ripples.",
       tryPrompt: "Drag the σ handle along the bottom rail from 1.0 up to 5.5–8.0 and watch blue k ≥ 5 FFT bars drop.",
       presetPatch: {
         archView: "both",
@@ -753,7 +753,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           camera: { scale: 1.06, nx: 0.48, ny: 0.52 }
         }
       ],
-      body: "Now test that overfitting trap directly. With **CAD Sample Jitter `δ = 0.06`** active (gray dots shifted off truth), push **`σ` ≥ 14** and watch **Runge-Gibbs ringing** erupt between dots, making clean `Test MSE` climb above `Train MSE` (see Inspector) and spiking **Sobolev `Slope ||∇e||`**.",
+      body: "Step 2 showed moderate `σ` captures shocks, so test what breaks when bandwidth gets too wide under noise. With **CAD sample jitter `δ = 0.06`** shifting the 64 gray training dots off truth, push **`σ` ≥ 14** to trigger **Runge-Gibbs ringing**: rapid wiggles fit noise between dots, pushing **`Train MSE`** lower while clean **`Test MSE`** diverges upward above `Train MSE` (see Live Inspector). Those steep false wiggles also spike **Sobolev slope error `||∇e||`**, ruining derived heat fluxes and wall shear stresses.",
       tryPrompt: "Push σ ≥ 14 under CAD Jitter δ ≥ 0.05 to trigger jitter ringing, then inspect the slope error.",
       presetPatch: {
         archView: "both",
@@ -858,7 +858,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Drag **`x_c`** along the blade chord (`0` nose to `1` tail) to test whether identical-input collapse happens at one spot or everywhere along the blades (`P₊` vs `P₋` pills). Then toggle **Global Geo / Normal Cond.** ON to inject outward surface normals **`n_Γ`** and global geometry context, dropping `2-Vane Cp Err` below `0.05`.",
+      body: "In this symmetric 2-vane channel, upper orange pressure (**`P₊`**, `Cp > 0`) and lower blue suction (**`P₋`**, `Cp < 0`) share the exact same local `(x, y, sdf)` inputs, causing **identical-input collapse** where a local MLP outputs one averaged value for both walls. Drag chord probe **`x_c`** (`0` nose to `1` tail) to verify that collision spans the whole blade. Then toggle **Global Geo / Normal Cond.** ON to inject **outward surface normals `n_Γ`** (green arrows) plus global camber context, dropping `2-Vane Cp Err` below `0.05`.",
       tryPrompt: "Drag x_c along the 2-vane channel and toggle Global Geo / Normal Cond. on.",
       presetPatch: {
         archView: "both",

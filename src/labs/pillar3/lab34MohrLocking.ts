@@ -1606,7 +1606,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         label: "Formalize Cauchy Traction & 2θ Mohr Circle",
         formula:
           "\\sigma_n(\\theta) = \\frac{\\sigma_{xx}+\\sigma_{yy}}{2} + \\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\cos 2\\theta + \\tau_{xy}\\sin 2\\theta, \\qquad \\tau_n(\\theta) = -\\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\sin 2\\theta + \\tau_{xy}\\cos 2\\theta",
-        note: "Traction $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ maps onto a circle of center $C = \\frac{1}{2}(\\sigma_{xx}+\\sigma_{yy})$ and radius $R$ parameterized by $2\\theta$ [@hughes2000fem].",
+        note: "Traction $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ maps onto a circle of center $C = \\frac{1}{2}(\\sigma_{xx}+\\sigma_{yy})$ and radius $R$ parameterized by $2\\theta$.",
         citations: ["hughes2000fem"]
       }
     },
@@ -1628,7 +1628,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Having seen traction vary with cut angle, we now examine Mohr's circle on the right. Hydrostatic pressure `-p I` shifts normal stresses equally without distorting shape. Raise pressure `p` (like sinking toward Mariana Trench depths) or drag the circle center left to slide the blue circle off its dashed baseline while `σ_vM = √(3 J₂)` stays flat.",
+      body: "Having seen traction vary with cut angle, we now open **Mohr's circle** on the right, plotting normal stress `σ_n` horizontally and shear stress `τ_n` vertically (with `+τ_n` pointing down so physical rotation `θ` matches `2θ` sweeps). Uniform **hydrostatic pressure `−p I`** squeezes equally on all faces and shifts `σ_n` left without distorting shape. Because yield risk depends only on the **deviatoric** invariant **`J₂ = ½ s:s`** (`s = σ − σ_m I`), **von Mises stress `σ_vM = √(3 J₂)`** stays completely flat. Raise **Hydrostatic Pressure `p` ≥ 80 MPa** to confirm.",
       tryPrompt:
         "Raise **Hydrostatic Pressure p** to ≥ 80 MPa (or drag the circle center left) and verify von Mises stress stays constant.",
       presetPatch: {
@@ -1666,7 +1666,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         label: "Formalize Hydrostatic-Deviatoric J₂ Split",
         formula:
           "\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}, \\qquad J_2 = \\tfrac{1}{2}\\mathbf{s}:\\mathbf{s}, \\qquad \\sigma_{\\text{vM}} = \\sqrt{3 J_2}",
-        note: "Uniform pressure $-p\\mathbf{I}_3$ shifts all normal components equally, canceling out of every deviatoric stress difference [@simo1998].",
+        note: "Uniform pressure $-p\\mathbf{I}_3$ shifts all normal components equally, canceling out of every deviatoric stress difference.",
         citations: ["simo1998"]
       }
     },
@@ -1739,7 +1739,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         label: "Formalize Timoshenko Beam & Shear Locking Ratio",
         formula:
           "\\delta_{\\text{Timoshenko}} = \\frac{P L^3}{3 E' I} + \\frac{P L}{\\kappa G A}, \\qquad E' = \\frac{E}{1 - \\nu^2}",
-        note: "As $L/t$ grows, parasitic transverse shear $\\gamma_{xy}$ at $2\\times 2$ Gauss points scales as $(L/t)^2$ relative to bending, locking the element [@hughes2000fem].",
+        note: "As $L/t$ grows, parasitic transverse shear $\\gamma_{xy}$ at $2\\times 2$ Gauss points scales as $(L/t)^2$ relative to bending, locking the element.",
         citations: ["hughes2000fem"]
       }
     },
@@ -1769,7 +1769,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Now we add the green **Selective Reduced Integration (`SRI` / `B-bar`)** beam and test **volumetric locking** as Poisson's ratio approaches incompressibility (`ν → 0.5`, where `λ → ∞`). Push `ν ≥ 0.490` along the sweep plot: watch the red `2×2` Q4 mesh freeze near zero while green `SRI` hugs the dashed exact line without hourglassing.",
+      body: "Now we add the green **Selective Reduced Integration (`SRI / B-bar`)** beam and test **volumetric locking**. As **Poisson's ratio `ν`** (sideways bulge per axial stretch) nears incompressible rubber (`ν → 0.5`), the **Lamé constant `λ = Eν / ((1 + ν)(1 − 2ν))`** diverges toward `∞`, turning all four `2×2` Gauss-point divergence checks into rigid locks inside the red `Q4` mesh. Green `SRI / B-bar` evaluates pressure and shear at `1` center point to unlock bending while keeping `2×2` deviatoric bending to prevent floppy hourglass modes. Push **`ν ≥ 0.490`**, then answer the check.",
       tryPrompt:
         "Push **Poisson's Ratio ν** to ≥ 0.490 (slider or sweep handle) to compare green **SRI / B-bar** against locked red **Full 2×2 Q4**, then answer the Concept Check.",
       presetPatch: {
@@ -1810,7 +1810,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         correctIndex: 1,
         hint: "Think about the split D = D_dev^(2×2) + D_vol^(1×1) + D_shear^(1×1): which part prevents hourglassing and which part lifts the over-constraint?",
         explanation:
-          "Evaluating volumetric and transverse shear at the single element centroid drops spurious constraints from 4 to 1 per element, while full 2×2 deviatoric integration preserves rank stability against hourglassing [@hughes2000fem; @acary2008]."
+          "Evaluating volumetric and transverse shear at the single element centroid drops spurious constraints from 4 to 1 per element, while full 2×2 deviatoric integration preserves rank stability against hourglassing."
       },
       takeaway:
         "Selective Reduced Integration (SRI / B-bar) cures both shear and volumetric Q4 locking while maintaining full deviatoric rank stability.",
@@ -1821,7 +1821,7 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         label: "Formalize Selective Reduced Integration (SRI / B-bar)",
         formula:
           "\\mathbf{K}_{\\text{SRI}} = \\sum_{g=1}^{4} w_g \\mathbf{B}_g^T \\mathbf{D}_{\\text{dev}} \\mathbf{B}_g J_g + 4\\,\\mathbf{B}_0^T (\\mathbf{D}_{\\text{vol}} + \\mathbf{D}_{\\text{shear}}) \\mathbf{B}_0 J_0",
-        note: "Splitting deviatoric bending ($2\\times 2$) from volumetric and shear ($1\\times 1$) recovers exact Timoshenko deflection even at $\\nu = 0.499$ [@hughes2000fem; @acary2008].",
+        note: "Splitting deviatoric bending ($2\\times 2$) from volumetric and shear ($1\\times 1$) recovers exact Timoshenko deflection even at $\\nu = 0.499$.",
         citations: ["hughes2000fem", "acary2008"]
       }
     }

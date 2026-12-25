@@ -693,7 +693,7 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
         }
       ],
       body:
-        "Inspect the red centroid-bias arrow `||Δx̄||` inside the dashed radius-`r` circle around **Query q** (this 2D `5×5` slice of the 3D `5×5×5` hash kernel breaks early before visiting all 25 cells). Toggle **Stencil Order** to **Symmetric Fix** so every cell is scanned and sorted radially, collapsing `||Δx̄||` relative to `r` toward zero.",
+        "To keep predicted wall pressure and shear unbiased, neighbor averages around **Query q** must stay centered. On screen is a 2D `5×5` slice of the 3D `5×5×5` spatial hash kernel (width `r/2` inside the dashed radius-`r` circle). Scanning cells from `(−2, −2)` and breaking early once `K` points are collected pulls averages into dense negative-offset wall cells, shown by the red centroid-bias arrow `||Δx̄||`. Toggle **Stencil Order** to **Symmetric Fix** to scan all 25 cells and sort by distance, restoring isotropic radial weighting and shrinking `||Δx̄||`.",
       tryPrompt:
         "Notice the red bias arrow pulling toward negative offsets, then toggle **Stencil Order → Symmetric Fix**.",
       presetPatch: {

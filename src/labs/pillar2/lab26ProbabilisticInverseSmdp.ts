@@ -579,7 +579,7 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
         }
       },
       whyExplanation:
-        "More observations pin down neural weights inside the sampled range (shrinking epistemic variance), while irreducible measurement jitter (aleatoric σ) stays unchanged.",
+        "Raising the sample count inside [−0.8, 0.35] pins down the model weights across that supported interval, shrinking the purple epistemic uncertainty fan sharply. Because irreducible sensor jitter sets a physical noise floor, the orange aleatoric band stays flat and empty out-of-distribution gaps stay wide.",
       takeaway: "More data shrinks epistemic uncertainty inside the support, never irreducible aleatoric noise or blind OOD gaps.",
       formalization: {
         label: "Bayesian Variational ELBO",
@@ -596,7 +596,7 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
           id: "bridge-26-flow",
           kicker: "Concept Bridge",
           title: "From Gaussian Error Bars to Non-Gaussian Posteriors",
-          body: "Step 1 wrapped Gaussian error bars around a single mean curve `μ(x)`. When inverse solutions twist into non-Gaussian shapes, **RealNVP Normalizing Flows** warp a 2D Gaussian cloud using invertible affine couplings (`x₁ = x₁' exp(s(x₀)) + t(x₀)`) whose triangular Jacobian determinant drops out as `log |det J| = Σ s_l`.",
+          body: "Step 1 wrapped Gaussian error bars around a single mean curve `μ(x)`, which misses multi-peaked or skewed posteriors. **RealNVP** builds invertible **affine coupling layers** that freeze one coordinate (`x₀`) while scaling and shifting the other (`x₁ = x₁' exp(s(x₀)) + t(x₀)`). Because `x₀` stays identical before and after, inversion is exact in one step and the Jacobian matrix is strictly triangular (`[[1, 0], [*, exp(s)]]`). Taking the log determinant collapses an expensive `O(D³)` matrix calculation into the simple diagonal sum `log |det J| = Σ s_l` (`O(D)`).",
           callout: "Notice blue and orange particle halves plus purple grid lines bend continuously without folding over themselves.",
           presetPatch: { flowLayers: 1 },
           canvasStage: "flow",
@@ -604,7 +604,7 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Right now only `1` affine coupling layer warps the particle cloud along one axis while leaving the frozen coordinate untouched. Drag **RealNVP Layers** up to **`4 / 4`** to see alternating masks twist *both* coordinates into a non-Gaussian density while tracking exact mean **`log |det J|`**, then answer the Concept Check.",
+      body: "With only **`1` RealNVP coupling layer** active, the mask freezes the horizontal axis `x₀` and shears particles solely along the vertical axis, leaving blue (`z₀ ≥ 0`) and orange (`z₀ < 0`) halves straight along `x₀`. Stacking **`4 / 4` alternating layers** swaps which axis stays frozen at each step so both coordinates twist smoothly into a curved non-Gaussian density with zero grid folding while tracking exact mean **`log |det J|`**. Slide **RealNVP Layers** to `4 / 4`, then answer the Concept Check.",
       tryPrompt: "Slide RealNVP Layers to 4 / 4, then answer the Concept Check.",
       presetPatch: { flowLayers: 1 },
       canvasStage: "flow",
@@ -646,7 +646,7 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
           id: "bridge-26-smdp",
           kicker: "Concept Bridge",
           title: "Reversing Physics Time Directly",
-          body: "The quadratic-decay SDE from Thuerey et al. (2021) shrinks `x(0) = ±1` into `x(1) ≈ 0`. Now **SMDP** runs time **backward from `t = 1` to `t = 0`** (following the green reverse-time arrow) so blue (`+1`) and orange (`−1`) trajectories split cleanly away from the unphysical red dashed MSE mean `x = 0`.",
+          body: "In the quadratic-decay SDE from Thuerey et al. (2021), faint gray **forward paths** start at two distinct valid origins `x(0) = ±1` and decay tightly toward `x(1) ≈ 0`, erasing which branch began the motion. Training a deterministic network with **MSE** averages both branches onto the invalid red dashed mean `x = 0`. **SMDP** reverses that physical clock directly from `t = 1` back to `t = 0` (green arrow), using a learned score field to split blue (`+1`) and orange (`−1`) trajectories cleanly onto the true bimodal roots.",
           callout: "Follow the reverse-time arrow from t = 1 (obs ≈ 0) back to the bimodal ±1 roots at t = 0.",
           presetPatch: { smdpMode: "ode", windowSteps: 4, gammaPhys: 0.2 },
           canvasStage: "smdp",
@@ -654,7 +654,7 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "With short **Sliding Window Steps** (`2`) and weak **Physics Guidance `γ`** (`0.2`), the reverse curve stops shy of `±1`. Switch **SMDP Reverse Sampler** to **Reverse SDE**, raise **Sliding Window Steps `>= 6`**, and boost **Physics Guidance `γ >= 0.8`** so trajectories snap cleanly onto the exact bimodal roots `±1`!",
+      body: "Two knobs govern how faithfully SMDP reverses the decaying trajectory: **Sliding Window Steps** sets how many consecutive timesteps are unrolled through differentiable physics to sharpen the learned score near the `x = 0` split, while **Physics Guidance `γ`** scales the residual pull snapping drifted points onto valid `±1` roots. At `2` steps and `γ = 0.2`, paths stop well short of `±1`. Switch **SMDP Reverse Sampler** to **Reverse SDE**, raise **Sliding Window Steps** to `≥ 6`, and set **`γ ≥ 0.8`** so trajectories converge cleanly onto `|x(0)| ≥ 0.88`.",
       tryPrompt: "Select Reverse SDE with Window >= 6 and Guidance γ >= 0.8.",
       presetPatch: { smdpMode: "ode", windowSteps: 2, gammaPhys: 0.2 },
       canvasStage: "smdp",
@@ -684,7 +684,7 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
     {
       id: "step-4-smdp-ode",
       title: "Compare Deterministic Probability Flow ODE",
-      body: "In Step 3, random Brownian kicks drove the **Reverse-Time SDE** across both roots. Now switch to **Prob. Flow ODE** while keeping `Window >= 6` and `γ >= 0.8`: the jitter vanishes into smooth deterministic streamlines splitting symmetrically toward `+1` and `−1` with the exact same marginal density at every time `t`, then answer the Concept Check.",
+      body: "In Step 3, random Brownian kicks (`λ₂ dw`) drove jittery **Reverse SDE** trajectories stochastically onto both `+1` and `−1` branches. Every reverse SDE has a paired deterministic **Probability Flow ODE** that removes the Brownian noise term and halves the score drift coefficient (`1/2` instead of `1`), trading jagged random walks for smooth, repeatable streamlines that share identical marginal densities `p_t(x)` at every time `t`. Switch **SMDP Reverse Sampler** to **Prob. Flow ODE** (keeping `|x(0)| ≥ 0.88`), then answer the Concept Check.",
       tryPrompt: "Switch SMDP Reverse Sampler to Prob. Flow ODE to compare smooth streamlines against noisy SDE paths, then answer the Concept Check.",
       presetPatch: { smdpMode: "sde", windowSteps: 8, gammaPhys: 1.0 },
       canvasStage: "smdp",

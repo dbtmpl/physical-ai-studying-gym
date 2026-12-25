@@ -463,7 +463,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       id: "intro-4-roadmap",
       kicker: "Systems Roadmap",
       title: "Four Systems Levers for Real-Time Neural Physics",
-      body: "Over the next four steps, we climb the stack from hardware physics to Python runtime dispatch: Step 1 tests the **Roofline** directly; Step 2 shrinks 3D mesh neighbor search and sorting memory; Step 3 keeps attention inside tiny on-chip memory; and Step 4 removes host launch overhead so small real-time physics meshes run without CPU stalls.",
+      body: "Over the next four steps, we climb the full GPU systems stack from memory physics to runtime dispatch. Step 1 maps **Roofline arithmetic intensity `I`** against ridge point `I*` to tell memory-bound from compute-bound kernels; Step 2 trims 3D mesh neighbor sorting memory with a `5³` spatial hash and warp-register Top-K; Step 3 keeps FlashAttention inside tiny on-chip **`SRAM`** scratchpads instead of spilling to HBM; and Step 4 removes eager Python launch overhead with compiled C++20 dispatch.",
       callout: "Each step attacks a real systems bottleneck: DRAM bandwidth, 3D neighbor traffic, on-chip SRAM limits, and CPU dispatch.",
       presetPatch: {
         gpuId: "l4",

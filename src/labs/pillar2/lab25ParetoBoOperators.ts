@@ -822,7 +822,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         label: "Supporting Hyperplane Convex-Hull Limit",
         formula:
           "\\min_{x \\in \\mathcal{X}} \\; w J_1(x) + (1-w) J_2(x) \\implies \\text{lower convex hull only}",
-        note: "Any Pareto design sitting inside a concave indent lies strictly above the convex-hull chord and never minimizes a linear sum for any $w \\in [0, 1]$ [@alexandrov1998].",
+        note: "Any Pareto design sitting inside a concave indent lies strictly above the convex-hull chord and never minimizes a linear sum for any $w \\in [0, 1]$.",
         citations: ["alexandrov1998"]
       }
     },
@@ -874,7 +874,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         label: "Augmented Chebyshev & ε-Constraint",
         formula:
           "\\min_{x \\in \\mathcal{X}} \\max_{i \\in \\{1,2\\}} w_i\\big(J_i(x) - z_i^*\\big) + \\rho\\,(J_1 + J_2), \\qquad \\min_x J_1(x) \\;\\text{s.t.}\\; J_2(x) \\le \\varepsilon",
-        note: "By the Bowman / Miettinen theorem, every Pareto point (convex or concave) is reachable by weighted Chebyshev or $\\varepsilon$-constraint sweeps [@alexandrov1998].",
+        note: "By the Bowman / Miettinen theorem, every Pareto point (convex or concave) is reachable by weighted Chebyshev or $\\varepsilon$-constraint sweeps.",
         citations: ["alexandrov1998"]
       }
     },
@@ -896,7 +896,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now we shift to expensive black-box simulations where every evaluation counts. Efficient Global Optimization [@jones1998ego] fits a Matérn-5/2 Gaussian Process [@rasmussen2006gp] whose blue `±2σ` ribbon tracks uncertainty between known runs (black dots). Toggle **Truth Visible** if you want to peek behind the hidden objective, click the GP plot to evaluate a new point, watch `EI(x)` pinch shut there, and answer the Concept Check.",
+      body: "Now we shift to expensive black-box simulations where every evaluation counts. Efficient Global Optimization (Jones et al., 1998) fits a Matérn-5/2 Gaussian Process (Rasmussen and Williams, 2006) whose blue `±2σ` ribbon tracks uncertainty between known runs (black dots). Toggle **Truth Visible** if you want to peek behind the hidden objective, click the GP plot to evaluate a new point, watch `EI(x)` pinch shut there, and answer the Concept Check.",
       tryPrompt:
         "Click directly on the GP plot to add a sample evaluation, toggle Truth Visible if desired, and answer the Concept Check.",
       presetPatch: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: false },
@@ -929,7 +929,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         label: "Matérn-5/2 Kernel & Expected Improvement",
         formula:
           "k_{5/2}(r) = \\sigma_f^2\\left(1 + \\sqrt{5}r + \\frac{5}{3}r^2\\right)e^{-\\sqrt{5}r}, \\quad \\mathrm{EI}(x) = (f_{\\min}-\\mu-\\xi)\\Phi(Z) + \\sigma\\phi(Z)",
-        note: "Matérn-$5/2$ produces $C^2$ sample paths without over-smoothing sharp transitions, with small exploration jitter $\\xi = 0.01$ and normal CDF/PDF $\\Phi(Z), \\phi(Z)$ [@jones1998ego; @rasmussen2006gp].",
+        note: "Matérn-$5/2$ produces $C^2$ sample paths without over-smoothing sharp transitions, with small exploration jitter $\\xi = 0.01$ and normal CDF/PDF $\\Phi(Z), \\phi(Z)$.",
         citations: ["jones1998ego", "rasmussen2006gp"]
       }
     },
@@ -951,7 +951,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Finally, we scale from scalar Bayesian search to full-field neural operators on morphing airfoil meshes. Coordinate-based operators [@lu2021deeponet; @shapedino2026] pair a geometry **branch `b_k(a)`** (encoding wing camber and thickness `a`) with a spatial **trunk `t_k(x)`** reading continuous `(x, y)` coordinates instead of fixed vertex IDs. Drag **Camber** or **Thickness** to morph the airfoil inset, then toggle **Permute Mesh Vertex IDs** ON to watch red **Fixed-Mesh POD** explode from `0.0134` to `277.12` while DeepONet and Shape-DINO hold steady.",
+      body: "Finally, we scale from scalar Bayesian search to full-field neural operators on morphing airfoil meshes. Coordinate-based operators (such as DeepONet and Shape-DINO) pair a geometry **branch `b_k(a)`** (encoding wing camber and thickness `a`) with a spatial **trunk `t_k(x)`** reading continuous `(x, y)` coordinates instead of fixed vertex IDs. Drag **Camber** or **Thickness** to morph the airfoil inset, then toggle **Permute Mesh Vertex IDs** ON to watch red **Fixed-Mesh POD** explode from `0.0134` to `277.12` while DeepONet and Shape-DINO hold steady.",
       tryPrompt:
         "Toggle Permute Mesh Vertex IDs ON to witness Fixed-Mesh POD explode from 0.0134 → 277.12 while DeepONet & Shape-DINO stay invariant.",
       presetPatch: { mode: "operators", permuteMesh: false },
@@ -980,7 +980,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         label: "Operator Trunk Invariance & Shape-DINO Fréchet Loss",
         formula:
           "\\mathcal{G}_\\theta(a)(x) = \\sum_{k=1}^p b_k(a)\\,t_k(x), \\qquad \\mathcal{L}_{\\text{DINO}} = \\|\\mathcal{G}_\\theta - \\mathcal{G}\\|^2 + \\lambda\\,\\|D\\mathcal{G}_\\theta - D\\mathcal{G}\\|_{\\text{HS}}^2",
-        note: "Supervising Fréchet shape derivatives via the Hilbert-Schmidt norm $\\|\\cdot\\|_{\\text{HS}}$ cuts gradient error to $0.028$ vs $0.245$ for unregularized DeepONet [@lu2021deeponet; @shapedino2026; @gano2026].",
+        note: "Supervising Fréchet shape derivatives via the Hilbert-Schmidt norm $\\|\\cdot\\|_{\\text{HS}}$ cuts gradient error to $0.028$ vs $0.245$ for unregularized DeepONet.",
         citations: ["lu2021deeponet", "shapedino2026", "gano2026"]
       }
     }

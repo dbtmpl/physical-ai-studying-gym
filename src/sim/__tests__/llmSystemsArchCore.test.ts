@@ -31,6 +31,43 @@ describe("LLM Systems Architecture Core Simulation Suite", () => {
     expect(resZero0.commOverheadPct).toBeLessThanOrEqual(95);
     expect(resZero0.estimatedMfu).toBeGreaterThanOrEqual(0.05);
     expect(resZero0.estimatedMfu).toBeLessThanOrEqual(0.65);
+
+    const resSlowBw = computeDistributed5dParallelism({
+      modelParamsB: 13,
+      zeroStage: 2,
+      dpDegree: 2,
+      tpDegree: 2,
+      ppDegree: 4,
+      cpDegree: 1,
+      microbatchesM: 12,
+      seqLen: 4096,
+      interNodeBwGBps: 50
+    });
+    const resFastBw = computeDistributed5dParallelism({
+      modelParamsB: 13,
+      zeroStage: 2,
+      dpDegree: 2,
+      tpDegree: 2,
+      ppDegree: 4,
+      cpDegree: 1,
+      microbatchesM: 12,
+      seqLen: 4096,
+      interNodeBwGBps: 300
+    });
+    expect(resSlowBw.commOverheadPct).toBeGreaterThan(40);
+    expect(resFastBw.commOverheadPct).toBeLessThan(18);
+    expect(resSlowBw.estimatedMfu).toBeLessThan(0.30);
+    expect(resFastBw.estimatedMfu).toBeGreaterThan(0.40);
+
+    const resSingleGpu = computeDistributed5dParallelism({
+      modelParamsB: 7,
+      zeroStage: 0,
+      dpDegree: 1,
+      tpDegree: 1,
+      ppDegree: 1,
+      cpDegree: 1
+    });
+    expect(resSingleGpu.commOverheadPct).toBe(0);
   });
 
   it("verifies subquadratic SSM selectivity and DeltaNet recall over Linear Attention", () => {

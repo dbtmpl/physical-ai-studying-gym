@@ -556,7 +556,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
     {
       id: "geom-fracture",
       title: "Visual IoU Trap: Thin-Neck Fractures",
-      body: "We start by measuring why geometry-only scoring misleads a CAD agent under real weight. Volumetric `IoU` checks only how closely a candidate overlaps a target solid [@cadrille2026], ignoring sharp inner corners where bending torque peaks. On the bottom cards, `o₁` Thin-Neck wins the overlap score even as its inner corner glows red. Raise **External Load `F`** (or drag the orange Load Tip handle, which tilts both force magnitude `F` and pull angle) to watch `SF = σ_y / σ_vm` fall below `1.0` and crack.",
+      body: "We start by measuring why geometry-only scoring misleads a CAD agent under real weight. Volumetric `IoU` checks only how closely a candidate overlaps a target solid (as in geometry-rewarded CAD fine-tuning), ignoring sharp inner corners where bending torque peaks. On the bottom cards, `o₁` Thin-Neck wins the overlap score even as its inner corner glows red. Raise **External Load `F`** (or drag the orange Load Tip handle, which tilts both force magnitude `F` and pull angle) to watch `SF = σ_y / σ_vm` fall below `1.0` and crack.",
       tryPrompt:
         "Raise External Load F to ≥ 1400 N (or drag the orange Load Tip handle) and watch SF collapse across Thin-Neck and Min-Mass.",
       presetPatch: {
@@ -592,7 +592,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
         label: "Fillet Stress Concentration & IoU Blindness",
         formula:
           "\\sigma_{\\text{vm}} \\propto K_t\\,\\frac{M}{S}, \\qquad K_t = 1 + 1.35\\sqrt{\\frac{t}{r_{\\text{fillet}}}}",
-        note: "Here $M$ is bending moment at the corner, $S$ is arm section modulus, $t$ is arm thickness, and $r_{\\text{fillet}}$ is inner corner radius: a tiny $1.4\\text{ mm}$ fillet barely alters bulk IoU yet triples local stress [@cadrille2026].",
+        note: "Here $M$ is bending moment at the corner, $S$ is arm section modulus, $t$ is arm thickness, and $r_{\\text{fillet}}$ is inner corner radius: a tiny $1.4\\text{ mm}$ fillet barely alters bulk IoU yet triples local stress.",
         citations: ["cadrille2026"]
       }
     },
@@ -620,7 +620,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
           camera: { scale: 1.05, nx: 0.48, ny: 0.46 }
         }
       ],
-      body: "With the fragile `o₁` failure clear, we switch to a two-tier physics verifier [@son2026cad]. Tier 1 checks CAD validity and keep-out pin clearance in OCCT, immediately rejecting colliding brackets like `o₅` Hole-Clash. Tier 2 evaluates structural safety factor `SF = σ_y / σ_vm` and balances mass across surviving designs (`o₁` Thin-Neck, `o₂` Min-Mass, `o₃` Chamfered-Rib, `o₄` Heavy-Block). Watch green `A > 0` advantage pills move onto `o₃` Chamfered-Rib.",
+      body: "With the fragile `o₁` failure clear, we switch to a two-tier physics verifier for structural CAD agents. Tier 1 checks CAD validity and keep-out pin clearance in OCCT, immediately rejecting colliding brackets like `o₅` Hole-Clash. Tier 2 evaluates structural safety factor `SF = σ_y / σ_vm` and balances mass across surviving designs (`o₁` Thin-Neck, `o₂` Min-Mass, `o₃` Chamfered-Rib, `o₄` Heavy-Block). Watch green `A > 0` advantage pills move onto `o₃` Chamfered-Rib.",
       tryPrompt:
         "Watch Physics-Verified GRPO shift onto o₃ Chamfered-Rib, and drag the red Keep-Out Pin into the gusset zone (or adjust σ_y) to test collision gating.",
       presetPatch: {
@@ -657,7 +657,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
         label: "Group-Relative Advantage Normalization",
         formula:
           "A_i = \\frac{R_i - \\operatorname{mean}(\\{R_j\\}_{j=1}^G)}{\\operatorname{std}(\\{R_j\\}_{j=1}^G) + \\epsilon_0}",
-        note: "GRPO [@shao2024] compares candidates within each sampled group of size $G=5$ (with tiny stabilizer $\\epsilon_0$ preventing division by zero when rewards tie), turning compiler and FEA checks [@son2026cad; @giles2000] into critic-free advantages.",
+        note: "GRPO compares candidates within each sampled group of size $G=5$ (with tiny stabilizer $\\epsilon_0$ preventing division by zero when rewards tie), turning compiler and FEA checks into critic-free advantages.",
         citations: ["shao2024", "son2026cad", "giles2000"]
       }
     },
@@ -685,7 +685,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
           camera: { scale: 1.02, nx: 0.50, ny: 0.56 }
         }
       ],
-      body: "Now that physics rewards rank the five candidates, we control how fast the policy updates its colored probability bars `π`. GRPO [@shao2024] computes each candidate's probability ratio `r_i = π_θ / π_old`, clips jumps outside `[1 − ε, 1 + ε]`, and adds **KL divergence penalty `β · D_KL`** (a tether measuring how far updated probabilities `π_θ` drift from starting reference `π_ref`). Adjust `KL Penalty β` and `PPO Clip ε`, step epochs, and complete the Concept Check.",
+      body: "Now that physics rewards rank the five candidates, we control how fast the policy updates its colored probability bars `π`. GRPO (Shao et al., 2024) computes each candidate's probability ratio `r_i = π_θ / π_old`, clips jumps outside `[1 − ε, 1 + ε]`, and adds **KL divergence penalty `β · D_KL`** (a tether measuring how far updated probabilities `π_θ` drift from starting reference `π_ref`). Adjust `KL Penalty β` and `PPO Clip ε`, step epochs, and complete the Concept Check.",
       tryPrompt:
         "Adjust KL Penalty β and PPO Clip ε, step GRPO epochs, and answer the Concept Check.",
       presetPatch: {
@@ -725,7 +725,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
         label: "DeepSeekMath Clipped GRPO Objective",
         formula:
           "\\mathcal{J}_{\\text{GRPO}} = \\frac{1}{G}\\sum_{i=1}^G \\min\\!\\big(r_i A_i,\\; \\operatorname{clip}(r_i, 1\\pm\\varepsilon) A_i\\big) - \\beta\\,D_{\\text{KL}}(\\pi_\\theta \\| \\pi_{\\text{ref}})",
-        note: "Clipping acts strictly on the probability ratio $r_i$, never the advantage $A_i$, preserving gradient direction inside trust bounds [@shao2024].",
+        note: "Clipping acts strictly on the probability ratio $r_i$, never the advantage $A_i$, preserving gradient direction inside trust bounds.",
         citations: ["shao2024"]
       }
     },
@@ -796,7 +796,7 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
         label: "Live Stress Safety Envelope",
         formula:
           "\\text{SF}(o_i) = \\frac{\\sigma_y}{\\sigma_{\\text{vm}}(F, \\theta_{\\text{load}}, o_i)} \\ge 1.25",
-        note: "Clearing $\\text{SF} \\ge 1.15$ rescues a part out of immediate yield failure, while $\\text{SF} \\ge 1.25$ provides the full design safety envelope [@son2026cad; @giles2000].",
+        note: "Clearing $\\text{SF} \\ge 1.15$ rescues a part out of immediate yield failure, while $\\text{SF} \\ge 1.25$ provides the full design safety envelope.",
         citations: ["son2026cad", "giles2000"]
       }
     }

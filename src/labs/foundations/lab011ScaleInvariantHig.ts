@@ -633,7 +633,7 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Right now **Naive Inv** divides every noisy mode by `exp(−νT k²)`, turning tiny sensor errors at `k > 10` into gigantic spikes (an **ill-posed inversion artifact**, not physical heat). Toggle `GD (2× Blur)`, `Naive Inv`, and **`Bayes SIP`**, and test `Sensor Noise σ = 0` vs `σ ≥ 0.08` to see Wiener damping recover sharp edges without exploding noise.",
+      body: "Right now **Naive Inv** divides every noisy mode by `exp(−νT k²)`, turning tiny sensor errors at wavenumber `k > 10` into gigantic spikes (an **ill-posed inversion artifact**, not physical heat). Toggle `GD (2× Blur)`, `Naive Inv`, and Bayesian-damped **`Bayes SIP`**, and sweep **Sensor Noise `σ`** from `0` up to `≥ 0.08`: Wiener damping recovers sharp low-to-mid edges while shrinking noise-dominated high-`k` modes smoothly toward zero instead of blowing up.",
       tryPrompt: "Compare GD vs Naive Inv, then switch to Bayes SIP (with σ >= 0.08) until MSE drops < 0.08.",
       presetPatch: { heatMode: "naive_inv", nuT: 0.048, sigmaNoise: 0.12 },
       canvasStage: "heat",
@@ -688,7 +688,7 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Right now **HIG Clamp** (`τ = 0.004`) blows up tiny singular values by `1/√τ`, slamming weights so `tanh` neurons pile up in the red `±1` dead saturation walls (`1 − tanh² ≈ 0`). Switch **Batch Update Rule** to **`HIG Trunc`** and raise **`τ ≥ 0.03`** to zero out unreliable modes and watch the loss drop while activations recenter.",
+      body: "Parameter **`τ`** sets the SVD **damping threshold** separating real physical directions from tiny noise singular values (`σᵢ < τ`). Right now **HIG Clamp** (`τ = 0.004`) lifts small modes up to `τ` instead of dropping them, multiplying noise by **`1/√τ`** (`≈ 15.8×`). Those oversized jumps slam weights so `tanh` activations pile into the red `±1` **dead saturation walls**, where slope **`1 − tanh² ≈ 0`** halts learning. Switch **Batch Update Rule** to **`HIG Trunc`** and raise **`τ ≥ 0.03`** to zero unreliable modes, lowering loss and recentering activations.",
       tryPrompt: "Switch Batch Update Rule to HIG Trunc with τ >= 0.03.",
       presetPatch: { higMethod: "hig_clamp", tau: 0.004, condLambda: 0.05 },
       canvasStage: "hig",

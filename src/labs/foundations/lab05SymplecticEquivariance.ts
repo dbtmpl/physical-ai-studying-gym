@@ -558,7 +558,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "intro-4-roadmap",
       kicker: "Lab Roadmap",
       title: "Beyond Area: Step-Size Limits and Frame Rotation Symmetry",
-      body: "Keeping `A_T / A₀ = 1` is only part of trustworthy mechanics. Even accurate solvers blow up if step size `Δt` is too large for a stiff vibration frequency `ω` (Step 2's complex stability map, previewed on the right), and physical force laws must rotate identically when you turn your coordinate axes (Step 3's spatial symmetry).",
+      body: "Locking phase-space area **`A_T / A₀ = 1.0000`** is only the first pillar of reliable mechanics. Step 1 tests Liouville area conservation across all four time steppers; Step 2 moves to the right **complex stability map**, checking how large a step size `Δt` survives a stiff vibration frequency `ω` without exponential blowup; Step 3 checks **`SO(2)` rotation symmetry**, ensuring internal forces turn rigidly with coordinate axes; and Step 4 combines all three over long horizons.",
       callout: "Step 1 locks Liouville area; Step 2 tests max safe step size `Δt`; Step 3 verifies rotation symmetry.",
       presetPatch: {
         hamiltonian: "spring",
@@ -767,7 +767,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           camera: { scale: 1.06, nx: 0.55, ny: 0.50 }
         }
       ],
-      body: "On the right panel, the shaded region shows every scaled eigenvalue `z = λΔt` where **RK4** stays stable (`|R(z)| ≤ 1`). Drag the blue **`z` handle** outside the shaded contour (or raise `Δt` and `ω`) until amplification `|R(z)| > 1.0` triggers exponential blowup.",
+      body: "Step 1 tested phase-space area; now test step-size blowup on the right complex plane. Multiplying a mode's eigenvalue `λ` (decay rate plus oscillation frequency) by step size `Δt` gives the **scaled eigenvalue `z = λΔt`**. Each time step multiplies amplitude by the **amplification factor `|R(z)|`**, so trajectories stay bounded only inside the shaded **RK4 contour `|R(z)| ≤ 1`**. Drag the standalone blue **`z` handle** outside the contour (or raise `Δt` and `ω`) until `|R(z)| > 1.0` triggers exponential growth.",
       tryPrompt: "Drag the standalone z probe outside the shaded |R(z)| ≤ 1 region (or raise Δt).",
       presetPatch: {
         hamiltonian: "spring",
@@ -852,7 +852,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           camera: { scale: 1.08, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "Compare the reference frame (`θ = 0°`, left) with the rotated frame (`θ`, right). Notice both green relative-vector arrows and orange dashed raw-MLP arrows are drawn on both frames. Spin the purple **`Drag θ`** dial (or tune **Frame Rotation `θ`**) past `±60°` to verify green `SO(2) Eq Err` stays `~10⁻¹⁶` while orange `Raw MLP Err` diverges.",
+      body: "Leaving time stepping behind, **`SO(2)` planar rotation equivariance** demands that turning a particle cluster by angle `θ` rotates every predicted force vector rigidly (`f(RX) = R f(X)`). Compare the left reference frame (`θ = 0°`) to the right rotated frame (`θ`): solid **green** arrows use invariant pairwise distances and relative vectors, whereas dashed **orange** arrows come from a coordinate-sensitive **raw MLP** fed absolute `(x, y)`. Spin the purple **`Drag θ`** dial past `±60°` to see green `SO(2) Eq Err` stay `~10⁻¹⁶` while orange `Raw MLP Err` diverges.",
       tryPrompt: "Rotate Frame Rotation θ to at least ±60° (slider or dial) to expose raw MLP error.",
       presetPatch: {
         hamiltonian: "pendulum",
@@ -919,7 +919,7 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Right now **RK4** is running a long 100-step spring rollout at `Δt = 0.44 s`: watch its trajectory slowly spiral inward (`A_T / A₀ < 1`) and accumulate `Max |ΔH|` drift. Switch **Time Integrator** to **Störmer-Verlet** (keeping `Horizon Steps ≥ 80`) to lock `A_T / A₀ = 1.0000` and bound `Max |ΔH|` along `[−2i, +2i]`.",
+      body: "Now all three panels run together for a long 100-step stiff spring rollout at `Δt = 0.44 s`. Despite 4th-order local accuracy, dissipative **RK4** has `|R(iωΔt)| < 1` on the pure-oscillation axis, so its phase-space orbit spirals inward (`A_T / A₀ < 1`) and steadily drains energy. Switch **Time Integrator** to symplectic **Störmer-Verlet** (keeping `Horizon Steps ≥ 80`) to lock Liouville area at **`A_T / A₀ = 1.0000`**, stay on the green `[−2i, +2i]` stability segment, and keep **`Max |ΔH|`** bounded around a nearby shadow Hamiltonian.",
       tryPrompt: "Switch Time Integrator from RK4 to Störmer-Verlet at Steps ≥ 80 and compare Max |ΔH|.",
       presetPatch: {
         hamiltonian: "spring",
