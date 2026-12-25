@@ -326,7 +326,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
     {
       id: "sindy-sparse",
       label: "Clean STLSQ Recovery",
-      description: "Optimal STLSQ thresholding recovering true governing library terms cleanly.",
+      description: "Balanced STLSQ thresholding that removes noise clutter across the governing library.",
       params: { view: "sindy", sindyNoise: 0.03, sindyLambda: 0.14, alpha: 0.25, omega: 1.4 }
     }
   ],
@@ -411,15 +411,15 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       id: "intro-1",
       kicker: "Continuous Depth",
       title: "ResNets as Discrete Euler Steps",
-      body: "Imagine a robotic arm joint spiraling smoothly to rest like a damped spring with cubic stiffness. A Residual Network updates a state in discrete hops $z_{t+1} = z_t + f(z_t, \\theta)$, which is just explicit Euler integration of an ordinary differential equation. On screen right now, the left panel plots the 2D phase portrait: the true spiral is solid green, coarse Euler steps drift outward along the red dashed curve, and adaptive Runge-Kutta tracks in blue. Drag the bottom-right handle to reshape damping and frequency while the right panel compares integration errors and gradients.",
-      callout: "ResNets act like coarse Euler steps; shrinking step size recovers smooth continuous-time dynamics.",
+      body: "On the left **2D phase portrait**, position $x$ runs horizontally and coupled velocity state $y$ runs vertically, so a damped cubic spring traces the solid green inward spiral. A Residual Network (ResNet) updates via $z_{t+1} = z_t + f_\\theta(z_t)$, which is one **explicit Euler step** of an ordinary differential equation (ODE) $\\dot{z} = f_\\theta(z)$. Marching along straight tangents around curves commits $\\mathcal{O}(\\Delta t^2)$ **local truncation error**, creating the outward red dashed drift. Blue shows adaptive Runge-Kutta tracking green, while the right panel logs errors and gradients.",
+      callout: "ResNets act like coarse Euler steps; smaller step sizes recover smooth continuous-time dynamics.",
       presetPatch: { view: "ode", eulerSteps: 8, rkTol: 0.02, alpha: 0.25, omega: 1.4 }
     },
     {
       id: "intro-2",
       kicker: "Adaptive Solvers",
       title: "Adaptive Runge-Kutta & Function Evaluations",
-      body: "Taking tiny fixed steps everywhere wastes compute on smooth arcs, while taking large fixed steps causes spiral blowup on tight curves. Adaptive Runge-Kutta solvers compare two embedded approximations at every step and adjust $\\Delta t$ dynamically to keep local error below a target tolerance while minimizing the Number of Function Evaluations (NFE). Watch the blue curve snap onto the green reference as tolerance tightens.",
+      body: "Fixed tiny steps waste compute on gentle arcs, while large steps drift on tight bends. An **embedded adaptive Runge-Kutta solver** (Bogacki-Shampine) estimates error without knowing the true answer by computing two approximations of different orders from shared intermediate slopes. Their gap flags local curvature: the solver shrinks $\\Delta t$ on sharp turns and stretches $\\Delta t$ on smooth segments to stay under tolerance with minimal **Number of Function Evaluations (NFE)**. Watch blue hug green; drag the bottom-right handle to raise oscillation frequency and push curvature harder.",
       callout: "Adaptive ODE solvers spend extra evaluations only where trajectories curve sharply.",
       presetPatch: { view: "ode", eulerSteps: 28, rkTol: 0.005, alpha: 0.25, omega: 1.4 }
     },
@@ -427,7 +427,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       id: "intro-3",
       kicker: "Adjoint & Augmentation",
       title: "Constant Memory & Crossing Flows",
-      body: "Standard backpropagation stores every intermediate solver stage, inflating memory linearly $O(N)$ with step count, as shown by the rising red line on the left. The continuous adjoint method integrates a backward sensitivity ODE in $O(1)$ constant memory (flat green line). Yet a standard 1D ODE cannot cross trajectories because flows preserve topology: in the right panel, the blue and orange paths get stuck near zero until an extra augmented dimension lifts them around each other.",
+      body: "Standard reverse-mode autodiff, or backpropagation through time (BPTT), caches every forward stage in GPU memory, tracing the rising red $\\mathcal{O}(N)$ line across $N$ solver steps. Pontryagin's **continuous adjoint method** integrates states and adjoint sensitivity $a(t)$ backward from the endpoint in $\\mathcal{O}(1)$ constant memory (flat green line). Yet ODE flows are **homeomorphisms**: smooth invertible maps where a unique velocity $f(z, t)$ prevents paths from crossing without merging forever. On the right, blue ($-1$ to $+1$) and orange ($+1$ to $-1$) stall until **Augmented Neural ODEs (ANODE)** add a zero-initialized coordinate $a_{\\text{aug}}$.",
       callout: "Adjoints cut memory to O(1), while Augmented Neural ODEs add extra dimensions so flows can cross.",
       presetPatch: { view: "adjoint", solverSteps: 64, augmented: false, coupling: 1.0 }
     },
@@ -435,7 +435,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       id: "intro-4",
       kicker: "Continuous Flows",
       title: "From Latent Flows to Probability Transport",
-      body: "Once you can integrate vector fields smoothly and differentiate through them in constant memory, Neural ODEs do more than model springs. Continuous normalizing flows and score-based probability flow ODEs (explored in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit)) transport simple Gaussian noise smoothly into complex data distributions along invertible trajectories.",
+      body: "Constant-memory ODE solvers power far more than mechanical springs. **Continuous normalizing flows** use an invertible vector field to morph simple Gaussian noise into rich data distributions while tracking how density stretches along each path. Similarly, **probability flow ODEs** in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit) give diffusion models fast, deterministic sampling routes without random jumps. Next, we invert this modeling lens: instead of fitting black-box network weights, we recover a readable governing equation straight from measured trajectories.",
       callout: "Continuous vector fields transport both physical states and probability densities smoothly.",
       presetPatch: { view: "ode", eulerSteps: 20, rkTol: 0.01, alpha: 0.25, omega: 1.4 }
     },
@@ -443,7 +443,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       id: "intro-5",
       kicker: "Symbolic Discovery",
       title: "SINDy Sparse Governing Equations",
-      body: "Neural ODEs learn black-box weights, but engineers often want an explicit equation they can read and verify. Sparse Identification of Nonlinear Dynamics (SINDy) builds a library of candidate functions ($1, x, y, x^2, xy, y^2, x^3$) and runs Sequential Thresholded Least Squares (STLSQ) to prune noisy terms. Compare the green ground-truth bars against the blue learned bars on screen.",
+      body: "Neural ODEs achieve strong accuracy, yet engineers often need an explicit, verifiable formula rather than opaque network weights. **Sparse Identification of Nonlinear Dynamics (SINDy)** builds a candidate library $\\Theta(X)$ of basis functions ($1, x, y, x^2, xy, y^2, x^3$, with $xy$ labeled `x*y` on screen) evaluated on measured trajectories. It then runs **Sequential Thresholded Least Squares (STLSQ)**: fit least squares, zero out terms below **sparsity threshold** $\\lambda$, and refit on surviving terms. Compare green `True` bars against blue `Learned` bars to test **parsimony**, the simplest equation fitting the data.",
       callout: "SINDy swaps black-box weights for sparse symbolic equations built from basis functions.",
       presetPatch: { view: "sindy", sindyNoise: 0.04, sindyLambda: 0.14, alpha: 0.25, omega: 1.4 }
     }
@@ -453,13 +453,13 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
     {
       id: "step-1",
       title: "Euler Truncation Error & Step Count",
-      body: "In the left phase portrait, the solid green curve is the ground-truth oscillator spiral, while the red dashed curve uses coarse explicit Euler integration. When the Euler step count is too low, local truncation errors accumulate into visible phase drift and orbital overshoot. Raise the Euler step count so the discrete approximation hugs the true trajectory.",
+      body: "On the left **2D phase portrait**, position $x$ sits on the horizontal axis and coupled velocity state $y$ sits on the vertical axis. The solid green curve traces the true damped cubic spring spiral, while the red dashed curve uses coarse explicit Euler steps matching a discrete ResNet update. Because each step commits $\\mathcal{O}(\\Delta t^2)$ **local truncation error**, following straight tangent slopes around tight curves accumulates into $\\mathcal{O}(\\Delta t)$ global drift and outward overshoot. To match continuous physics instead of discretization artifacts, raise **Euler Steps** to `24` or higher so Euler error drops below `0.40`.",
       tryPrompt: "Raise Euler Steps to 24 or higher so the Euler trajectory error drops below 0.40.",
       presetPatch: { view: "ode", eulerSteps: 8, rkTol: 0.02, alpha: 0.25, omega: 1.4 },
       visibleControls: ["eulerSteps"],
       visibleLayers: ["ode"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "We solved the nonlinear oscillator ODE with explicit Euler steps. Each step commits $O(\\Delta t^2)$ local error, so halving $\\Delta t$ by doubling step count cuts global drift proportionally to $O(\\Delta t)$ and restores orbital phase.",
+      whyExplanation: "Explicit Euler assumes the vector field stays constant across each interval $\\Delta t$, curving late and injecting energy on every turn. Doubling step count halves $\\Delta t$, quarters per-step truncation error, and cuts cumulative spiral drift proportionally so the final radius converges toward the reference.",
       takeaway: "Increasing fixed step count reduces explicit discretization drift at the cost of linearly higher compute.",
       goal: {
         prompt: "Raise Euler Steps to 24 or higher in Neural ODE view.",
@@ -506,7 +506,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
     {
       id: "step-2",
       title: "Adaptive Runge-Kutta Tolerance",
-      body: "In Step 1, you shrank Euler error only by forcing more uniform steps everywhere. Switching to an adaptive Runge-Kutta solver lets the integrator measure local step-to-step discrepancy automatically and refine steps only where the vector field bends sharply. Tighten the adaptive tolerance so the blue trajectory matches the green ground truth closely.",
+      body: "In Step 1, you tamed drift only by adding uniform Euler steps across the whole timeline. Now rely on the embedded Bogacki-Shampine solver instead, which monitors disagreement between two slope orders to refine $\\Delta t$ automatically only where curvature spikes. Check the right panel bars comparing `Euler Error` against `Adaptive RK Error`, alongside `RK NFE` and the adjoint versus finite-difference gradient match. Tightening the error budget keeps trajectories trustworthy when dynamics turn stiff. Lower **Adaptive RK Tolerance** to `0.015` or below so error stays under `0.05`.",
       tryPrompt: "Lower Adaptive RK Tolerance to 0.015 or below so the solver error drops under 0.05.",
       presetPatch: { view: "ode", eulerSteps: 16, rkTol: 0.08, alpha: 0.25, omega: 1.4 },
       bridgePages: [
@@ -514,14 +514,14 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
           id: "bridge-2",
           kicker: "Adaptive Solvers",
           title: "Controlling Error Bounds Dynamically",
-          body: "Instead of picking a rigid grid before running, an embedded Runge-Kutta solver computes two estimates of different orders at each step. Their difference flags local curvature error, shrinking $\\Delta t$ in tight bends and stretching $\\Delta t$ across smooth arcs to balance accuracy and function evaluations.",
+          body: "Fixed grids force an ugly compromise between drifting on tight bends and wasting evaluations on gentle arcs. An embedded **Bogacki-Shampine Runge-Kutta** solver avoids guessing step size upfront and never needs the true trajectory. At every advance, it builds both a second-order and third-order estimate from the same shared intermediate slope evaluations. Whenever those two estimates disagree beyond your target tolerance, the controller shrinks $\\Delta t$ locally to protect accuracy; when they agree closely, it stretches $\\Delta t$ to save **Number of Function Evaluations (NFE)**.",
           callout: "Lower tolerance targets force smaller, tighter steps wherever curvature spikes."
         }
       ],
       visibleControls: ["rkTol"],
       visibleLayers: ["ode"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "We integrated the ODE with an embedded Bogacki-Shampine Runge-Kutta solver. Tightening the local error tolerance forces the controller to shorten steps along tight spiral turns, driving final trajectory error below 0.05.",
+      whyExplanation: "The Bogacki-Shampine pair computes nested second- and third-order updates from shared slope calls, turning their difference into a free local error gauge. Setting a tighter tolerance rejects inaccurate bends early and trims step length selectively, keeping the blue curve accurate with modest NFE (drag the handle to higher frequency to watch NFE jump).",
       takeaway: "Adaptive tolerances guarantee numerical precision without wasting evaluations on smooth trajectory arcs.",
       goal: {
         prompt: "Lower Adaptive RK Tolerance to 0.015 or below in Neural ODE view.",
@@ -568,7 +568,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
     {
       id: "step-3",
       title: "Adjoint Memory & Augmented Crossing Flows",
-      body: "In the Adjoint and ANODE view, the left panel compares activation memory when training across $N$ solver steps: standard backprop climbs linearly while the continuous adjoint stays flat at $O(1)$. The right panel reveals a surprising expressivity limit: in 1D, two trajectories starting at $-1$ and $+1$ cannot cross to reach $+1$ and $-1$ because ODE flows preserve ordering. Enable State Augmentation to lift the flow into 2D so the paths detour around each other and swap places.",
+      body: "Switch to the **Adjoint & ANODE** view to diagnose both memory and topology at once. On the left, the red BPTT curve climbs linearly with solver steps $N$, whereas Pontryagin's green adjoint curve stays flat at `0.53 MB` regardless of $N$. On the right, blue trajectory A starts at $-1$ targeting $+1$ while orange trajectory B starts at $+1$ targeting $-1$, yet 1D uniqueness stalls both near zero because neither can cross without merging. Enable **Augmented (2D)** to append a zero-initialized coordinate $(x, a_{\\text{aug}})$ so both curves rotate around opposite half-planes in the `Lifted (x, a)` inset and swap targets cleanly.",
       tryPrompt: "Enable Augmented (2D) in Adjoint & ANODE view so the crossing trajectories reach their swapped targets.",
       presetPatch: { view: "adjoint", solverSteps: 64, augmented: false, coupling: 1.0 },
       bridgePages: [
@@ -576,14 +576,14 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
           id: "bridge-3-anode",
           kicker: "Memory & Topology",
           title: "Why Continuous Flows Need Extra Dimensions",
-          body: "Standard backpropagation caches every forward solver stage, scaling memory as $O(N)$ with depth. The adjoint method avoids caching by integrating states and gradients backward in $O(1)$ memory. Yet continuous ODEs are homeomorphisms: trajectories in the original dimension can never intersect. Adding auxiliary dimensions lets trajectories loop past one another cleanly in lifted space.",
+          body: "Training long ODE rollouts via reverse-mode autodiff (BPTT) stores every intermediate solver state, exhausting GPU memory as depth $N$ grows. Pontryagin's **continuous adjoint method** eliminates that cache by integrating an adjoint sensitivity state $a(t)$ backward from the final loss in flat $\\mathcal{O}(1)$ memory. Expressivity hits a separate wall called **topological non-crossing**: in 1D, velocity $f(z, t)$ assigns a unique speed at each $(z, t)$, so two trajectories cannot pass without merging forever. Appending a zero-initialized coordinate $a_{\\text{aug}}$ (shown as `a` in the lifted inset) turns the problem into a smooth 2D detour.",
           callout: "Adjoints solve the memory bottleneck; Augmented Neural ODEs solve the crossing bottleneck."
         }
       ],
       visibleControls: ["view", "solverSteps", "augmented", "coupling"],
       visibleLayers: ["adjoint"],
       focusHandles: ["adjoint-handle", "anode-handle"],
-      whyExplanation: "We coupled the 1D state to an auxiliary coordinate inside an Augmented Neural ODE. Because continuous trajectories cannot intersect in phase space, lifting from 1D to 2D gives the blue and orange paths opposite half-planes to rotate cleanly to their swapped targets.",
+      whyExplanation: "By uniqueness of ODE solutions, two distinct 1D paths sharing a position and time must follow the same velocity forever, making a swap impossible. Adding an auxiliary coordinate lifts both endpoints into opposite sides of the `(x, a)` plane, producing a clean crossing and zero endpoint mean squared error (MSE).",
       takeaway: "Continuous adjoints give O(1) memory gradients, while augmenting state dimensions breaks 1D topological crossing limits.",
       goal: {
         prompt: "Switch to Adjoint & ANODE view and enable Augmented (2D) so the paths swap targets.",
@@ -624,25 +624,25 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
     {
       id: "step-4",
       title: "SINDy Noise & Sparsity Thresholding",
-      body: "Switching to SINDy Discovery moves from black-box neural vector fields to explicit symbolic equations. The left panel compares true governing weights (green) against learned weights (blue) across seven candidate functions ($1, x, y, x^2, xy, y^2, x^3$), while the right panel shows the $y$-equation terms. Under sensor noise, plain least squares assigns tiny nonzero weights to noise artifacts. Raise the sparsity threshold $\\lambda$ to prune spurious terms.",
-      tryPrompt: "Raise Sparsity Threshold λ to 0.10 or higher so active library terms drop to 6 or fewer.",
+      body: "Switch to **SINDy Discovery** to trade opaque weights for explicit polynomial equations. On the left, green `True` bars mark the true $x$-equation terms while blue `Learned` bars show the STLSQ fit across seven candidates (`1, x, y, x^2, x*y, y^2, x^3`). The right panel lists the $y$-equation terms and counts `Active Terms` out of `14` total slots across both equations (only `5` are truly nonzero). Sensor noise fools plain least squares into keeping tiny bogus terms across every slot. Raise **Sparsity Threshold** $\\lambda$ (try `0.16` or higher at noise `0.08`, or lower sensor noise alongside $\\lambda \\ge 0.10$) to prune clutter to `6` active terms or fewer.",
+      tryPrompt: "Raise Sparsity Threshold λ to 0.10 or higher (try 0.16+ at noise 0.08, or lower noise) so active terms drop to 6 or fewer.",
       presetPatch: { view: "sindy", sindyNoise: 0.08, sindyLambda: 0.01, alpha: 0.25, omega: 1.4 },
       bridgePages: [
         {
           id: "bridge-4-sindy",
           kicker: "Black-Box vs Symbolic",
           title: "From Implicit Neural Flows to Sparse Equations",
-          body: "In Steps 1 to 3, a Neural ODE hid the vector field inside dense network weights, giving accuracy and constant-memory training without revealing a closed-form law. SINDy flips the perspective: it evaluates a dictionary of known candidate terms on trajectory data and uses Sequential Thresholded Least Squares to zero out weak coefficients, isolating the few true physical drivers.",
+          body: "Steps 1 through 3 treated the vector field as an opaque neural network, gaining smooth accuracy and flat memory without exposing an interpretable law. **SINDy** turns that workflow around when engineers need equations they can audit, extrapolate, and verify. First, it evaluates a candidate function library $\\Theta(X)$ containing polynomials ($1, x, y, x^2, xy, y^2, x^3$) on measured trajectory samples against estimated derivatives $\\dot{X}$. Next, **Sequential Thresholded Least Squares (STLSQ)** fits least squares, zeroes out coefficients smaller than **sparsity threshold** $\\lambda$, and refits solely on surviving terms.",
           callout: "Neural ODEs learn implicit flows; SINDy distills data into compact symbolic equations."
         }
       ],
       visibleControls: ["view", "sindyNoise", "sindyLambda"],
       visibleLayers: ["sindy"],
       focusHandles: ["sindy-handle"],
-      whyExplanation: "We solved Sequential Thresholded Least Squares on noisy trajectory derivatives. Raising the cutoff $\\lambda$ above the noise floor zeroes out spurious polynomial coefficients and refits regression solely on the surviving physical terms.",
+      whyExplanation: "Corrupted derivative measurements spread small spurious weights onto every unused polynomial basis column during ordinary least squares. Cutting off coefficients below $\\lambda$ suppresses noise artifacts below the floor, and refitting on survivors strips out their bias so only strong physical drivers remain.",
       takeaway: "STLSQ thresholding isolates true physical drivers by pruning small noise-induced library weights.",
       goal: {
-        prompt: "Switch to SINDy Discovery view and raise Sparsity Threshold λ to 0.10 or higher.",
+        prompt: "Switch to SINDy Discovery view and raise Sparsity Threshold λ to 0.10 or higher with at most 6 active terms.",
         check: (sim: LabG4Sim) => {
           const res = computeNeuralOdeAndSindy({
             alpha: sim.alpha,
@@ -686,25 +686,25 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
     {
       id: "step-5",
       title: "Balancing Sparsity & Coefficient Accuracy",
-      body: "In Step 4, raising the threshold pruned noisy clutter, but pushing the cutoff too high carries the opposite risk: genuine physical terms like the cubic restoring force ($-0.20\\,x^3$) get wiped out along with the noise! Starting from an over-pruned threshold ($0.36$) under low sensor noise, lower the threshold into the sweet spot so the learned bars match the green ground-truth weights closely.",
-      tryPrompt: "Lower Sparsity Threshold λ to 0.16 or below so the L2 coefficient error drops under 0.15.",
+      body: "In Step 4, raising $\\lambda$ stripped away noisy polynomial clutter, yet pushing it too high destroys genuine physics too. Here we start from an over-pruned cutoff ($\\lambda = 0.36$) where STLSQ has wiped out the weak cubic restoring stiffness $-0.20\\,x^3$, pushing `L2 Err` high. Your goal is the parsimony sweet spot between the sensor noise floor and the weakest real term. Lower **Sparsity Threshold** $\\lambda$ to `0.16` or below, and reduce **SINDy Sensor Noise** to `0.02` or below so the cubic term survives initial regression and drops `L2 Err` below `0.15`.",
+      tryPrompt: "Lower Sparsity Threshold λ to 0.16 or below and SINDy Sensor Noise to 0.02 or below so L2 error drops under 0.15.",
       presetPatch: { view: "sindy", sindyNoise: 0.03, sindyLambda: 0.36, alpha: 0.25, omega: 1.4 },
       bridgePages: [
         {
           id: "bridge-5-parsimony",
           kicker: "Optimal Parsimony",
           title: "Avoiding Over-Pruning of Weak True Terms",
-          body: "Real physical systems often mix strong linear couplings with weaker nonlinear terms like $-0.20\\,x^3$. If the sparsity cutoff $\\lambda$ exceeds the magnitude of a real nonlinear driver, STLSQ deletes it and forces the remaining terms to compensate inaccurately. Balancing $\\lambda$ between the noise floor and the weakest true term recovers the exact equation.",
+          body: "Parsimony means keeping the simplest model that still captures true physical behavior, not shrinking every coefficient to zero blindly. Real dynamical systems pair large linear couplings with smaller nonlinear terms like the cubic restoring stiffness $-0.20\\,x^3$ in our oscillator's $x$-equation. If **sparsity threshold** $\\lambda$ exceeds that weak term's magnitude, STLSQ deletes real physics and forces the remaining linear weights to soak up the error. You read that tradeoff directly in `L2 Err`, the root-sum-of-squares gap between true and learned coefficients across both equations.",
           callout: "Watch the L2 coefficient error drop as true nonlinear terms return to the active set."
         }
       ],
       visibleControls: ["sindyNoise", "sindyLambda"],
       visibleLayers: ["sindy"],
       focusHandles: ["sindy-handle"],
-      whyExplanation: "We tuned the STLSQ cutoff below the $-0.20$ cubic stiffness magnitude while staying above sensor noise. Restoring the true nonlinear term lets the least-squares refit snap all learned weights back onto the exact governing equation.",
+      whyExplanation: "Even moderate noise can bias initial least-squares estimates of a small cubic term below the cutoff, causing irreversible deletion during sequential pruning. Reducing noise below the stiffness signal while placing $\\lambda$ between clutter and $0.20$ restores $-0.20\\,x^3$, letting the final refit collapse coefficient mismatch near zero.",
       takeaway: "Optimal thresholding sits between the sensor noise floor and the smallest true physical coefficient.",
       goal: {
-        prompt: "Lower Sparsity Threshold λ to 0.16 or below in SINDy Discovery view.",
+        prompt: "Lower Sparsity Threshold λ to 0.16 or below with L2 error under 0.15 in SINDy Discovery view.",
         check: (sim: LabG4Sim) => {
           const res = computeNeuralOdeAndSindy({
             alpha: sim.alpha,

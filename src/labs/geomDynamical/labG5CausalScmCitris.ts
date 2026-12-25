@@ -300,7 +300,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "intro-1",
       kicker: "Correlation vs Causation",
       title: "Observational Confounding in Causal Graphs",
-      body: "Suppose a robot fleet log shows that turning on a cooling fan ($X$) correlates with hotter motors ($Y$), even though the fan actually cools the motor ($\\beta = -0.6$). A hidden heatwave ($Z$) drives both: hot ambient air forces the controller to spin the fan while heating the motor. On screen right now, the left scatter plot shows blue passive observations sloping upward, while orange active interventions ($do(X)$) slope downward at $-0.60$. On the right, directional arrows draw the 3-node causal graph ($Z \\to X$, $Z \\to Y$, $X \\to Y$) above slope bars.",
+      body: "Suppose robot fleet logs show cooling fan speed $X$ rising alongside hotter motor temperature $Y$, even though the fan cools the motor ($\\beta = -0.60$). A **Structural Causal Model (SCM)** captures data generation with directed equations plus noise: $X = cZ + \\epsilon_X$ and $Y = \\beta X + cZ + \\epsilon_Y$. Here $Z$ is an unobserved **confounder** (an ambient heatwave) driving both fan and motor heat. On screen, the blue passive scatter tilts upward while orange interventions slope downward at `-0.60`; the right **directed acyclic graph (DAG)** draws $Z \\to X$, $Z \\to Y$, and $X \\to Y$ above slope bars.",
       callout: "Passive correlation mixes direct physics with hidden common causes; interventions isolate causality.",
       presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 }
     },
@@ -308,7 +308,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "intro-2",
       kicker: "Simpson's Paradox",
       title: "Sign Reversal from Confounder Bias",
-      body: "When confounder strength $c$ grows large relative to sensor noise, the observational regression slope flips sign completely relative to the true causal effect $\\beta$. An action that actually lowers $Y$ appears to raise $Y$ in passive logs solely because high $X$ occurs alongside high $Z$. This reversal connects to conditional independence structure explored in [Lab M.5](#lab=graphical-models-dsep-belief-prop).",
+      body: "The fork motif $X \\leftarrow Z \\to Y$ (analyzed via conditional independence in [Lab M.5](#lab=graphical-models-dsep-belief-prop)) creates a **backdoor path** linking fan speed and motor heat through the hidden heatwave. In passive logs, high fan speeds disproportionately occur on hot days, adding positive backdoor bias $+c^2/(c^2 + \\sigma_X^2)$, where $\\sigma_X = 0.6$ is the fan's independent noise standard deviation. When confounder strength $c$ grows large (`1.4` here), that positive bias overwhelms negative $\\beta = -0.60$ and causes **Simpson's sign reversal**. The blue `Obs Slope` flips to `+0.24` while orange `Do Slope` stays true at `-0.60`.",
       callout: "Strong hidden confounding can invert the sign of an observed trend relative to true causality.",
       presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.4, doX: 1.0, interventionRate: 0.0 }
     },
@@ -316,7 +316,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "intro-3",
       kicker: "Pearl's do-Operator",
       title: "Graph Mutilation and Interventional Distributions",
-      body: "Pearl's do-operator $do(X = x)$ severs all incoming arrows pointing into $X$, setting $X$ manually without listening to confounder $Z$. Cutting the backdoor arrow $Z \\to X$ removes the spurious correlation path $X \\leftarrow Z \\to Y$, so the orange interventional regression recovers the exact causal slope $\\beta$ regardless of confounder strength.",
+      body: "Look at the purple vertical probe line crossing two hollow rings on the scatter plot. The blue ring marks **passive conditioning** $E[Y \\mid X = x]$, the average heat when watching the thermostat naturally pick fan speed $x$ (carrying hidden heatwave clues). The orange ring marks **active intervention** $E[Y \\mid do(X = x)]$, the average heat when overriding the thermostat to force fan speed to $x$. Mathematically, Pearl's operator performs **graph mutilation**, severing all incoming arrows into $X$ (deleting $Z \\to X$) so backdoor bias vanishes and orange predictions recover $\\beta x$.",
       callout: "Intervening with do(X) severs incoming arrows into X and blocks the backdoor confounding path.",
       presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 }
     },
@@ -324,7 +324,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "intro-4",
       kicker: "Latent Temporal Factors",
       title: "CITRIS Causal Blocks from Interventions",
-      body: "In raw video or sensor streams, two independent physical variables (such as motor spin and slider position) get mixed together in every frame. Causal Identifiability through Interventions (CITRIS) groups latent variables into temporal causal blocks. When sparse interventions nudge one physical factor at a time, its innovation variance shifts sharply at that step, letting CITRIS separate the mixed signals into a clean diagonal assignment matrix.",
+      body: "Sensor streams mix hidden physical states $(z_1, z_2)$ (motor spin, slider position) into rotated readings $(x_1, x_2)$. Any **orthogonal rotation** fits passive correlations equally well, echoing [Lab M.6](#lab=em-variational-inference-ppca) and leaving assignment cells at `0.50`. **Innovation (prediction-error) variance** measures the unpredictable step-to-step change $z_t - \\hat{z}_t$ unexplained by past state $z_{t-1}$. Sparse targeted interventions shift only their targeted factor's innovation variance, letting **CITRIS (Causal Identifiability through Interventions)** diagonalize the matrix.",
       callout: "Occasional targeted interventions break rotational ambiguity and separate mixed latent factors.",
       presetPatch: { view: "citris", interventionRate: 0.5, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
     },
@@ -332,7 +332,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       id: "intro-5",
       kicker: "World Models",
       title: "Causal Representations for Reliable Planning",
-      body: "Once a world model isolates independent causal blocks instead of entangled pixels, an agent can predict what changes when it acts versus what stays invariant. Identifiable temporal causal factors anchor counterfactual rollouts and video world models like those explored in [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals).",
+      body: "When an agent plans from entangled pixels, changing one actuator fools the model into predicting spurious shifts across unrelated objects. A diagonalized CITRIS assignment matrix (green `Identifiability` bar at `0.89`, low `Entanglement` equal to $1 - \\text{Identifiability}$) confirms each latent block tracks one real physical factor. When the agent acts, only that targeted factor and its true causal descendants update while independent factors remain invariant. Identifiable temporal factors anchor reliable counterfactual rollouts and video world models explored in [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals).",
       callout: "Disentangled causal factors keep world-model predictions stable under novel agent actions.",
       presetPatch: { view: "citris", interventionRate: 0.6, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 }
     }
@@ -342,13 +342,13 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "step-1",
       title: "Eliminating Confounding Bias",
-      body: "In the left scatter plot, blue observational samples tilt upward because hidden confounder $Z$ pushes both $X$ and $Y$ together, masking the true negative effect $\\beta = -0.6$. The right panel shows the directed causal graph ($Z \\to X$, $Z \\to Y$, $X \\to Y$) and slope bars. Lower Confounder Strength $c$ to $0.25$ or below and watch the blue observational line align with the orange causal line.",
+      body: "Passive motor logs distort physical reality whenever hidden heatwave $Z$ drives both fan speed $X$ and temperature $Y$. On the left scatter, blue passive samples tilt upward (`+0.17`) even though the orange true effect is negative (`-0.60`), while the right DAG highlights active orange arrows $Z \\to X$ and $Z \\to Y$. Before trusting observational regression for control, test what happens when the hidden common cause weakens. Lower **Confounder Strength** $c$ to `0.25` or below and watch the blue `Obs` line and bar align closely with orange `Do`.",
       tryPrompt: "Lower Confounder Strength c to 0.25 or below so observational and interventional slopes align.",
       presetPatch: { view: "scm", causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0, interventionRate: 0.0 },
       visibleControls: ["confounderStrength", "causalBeta", "doX"],
       visibleLayers: ["scm"],
       focusHandles: ["scm-handle"],
-      whyExplanation: "We weakened the hidden common cause $Z$ in the linear structural causal model. Reducing $c$ shrinks the backdoor bias term $c^2 / (c^2 + \\sigma_x^2)$ toward zero, so passive correlation converges back to the true causal slope $\\beta$.",
+      whyExplanation: "Because $X$ and $Y$ share the same parent $Z$ in the linear SCM, ordinary regression conflates the direct arrow $X \\to Y$ with the indirect fork $X \\leftarrow Z \\to Y$. Shrinking $c$ dries up the additive bias term $c^2/(c^2 + \\sigma_X^2)$ while leaving $\\beta$ untouched, uniting both regression slopes.",
       takeaway: "Without backdoor confounding, passive observational regression agrees with active do-interventions.",
       goal: {
         prompt: "Lower Confounder Strength c to 0.25 or below in SCM view.",
@@ -375,7 +375,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "step-2",
       title: "Inducing Simpson's Sign Reversal",
-      body: "In Step 1, removing the confounder brought the blue and orange lines together. Now test the reverse: starting from unconfounded data ($c = 0$), raise Confounder Strength $c$ to $1.1$ or higher. Watch the blue observational slope flip from negative to positive while the orange interventional line stays anchored at $\\beta = -0.5$, demonstrating Simpson's paradox.",
+      body: "In Step 1, removing the confounder brought both slopes together; now trigger the opposite failure mode. We start cleanly unconfounded at $c = 0.00$ with muted dashed arrows from $Z$ and true causal effect $\\beta = -0.50$, so both blue and orange slopes agree at `-0.50`. Raise **Confounder Strength** $c$ to `1.1` or higher to inject strong ambient heatwave confounding. Watch passive logs flip blue `Obs Slope` from negative to positive (`+0.27`) while orange `Do Slope` stays anchored at `-0.50`, reproducing **Simpson's sign reversal**.",
       tryPrompt: "Raise Confounder Strength c to 1.1 or higher to flip the observational slope sign.",
       presetPatch: { view: "scm", causalBeta: -0.5, confounderStrength: 0.0, doX: 1.0, interventionRate: 0.0 },
       bridgePages: [
@@ -383,14 +383,14 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
           id: "bridge-2",
           kicker: "Backdoor Paths",
           title: "When Association Inverts Causation",
-          body: "In real engineering logs, a safety override or cooling controller fires hardest under extreme load. Because load hurts performance far more than the controller helps, passive logs can show a positive correlation between the fix and failure even when the fix genuinely helps.",
+          body: "In real fleet logs, a cooling controller or safety brake activates hardest under extreme load. Because extreme load hurts outcomes far more than the fix helps, passive records select hard days whenever the fix is on. Quantitatively, that adds positive bias $+c^2/(c^2 + \\sigma_X^2)$ onto negative $\\beta$ along the backdoor fork $X \\leftarrow Z \\to Y$. Once that bias exceeds $|\\beta|$, helpful fixes look harmful in naive correlations even when direct causal physics helps every time.",
           callout: "Observe the blue observational slope invert sign relative to the orange causal slope."
         }
       ],
       visibleControls: ["confounderStrength", "causalBeta"],
       visibleLayers: ["scm"],
       focusHandles: ["scm-handle"],
-      whyExplanation: "We amplified the confounder weight $c$ until the backdoor bias exceeded the magnitude of $\\beta$. When $c^2 / (c^2 + \\sigma_x^2) > |\\beta|$, passive regression reverses sign and contradicts the true physical mechanism.",
+      whyExplanation: "Increasing $c$ pumps up both shared variance from $Z$ into $X$ and direct heating from $Z$ into $Y$. Past the tipping point where $c^2/(c^2 + \\sigma_X^2)$ outweighs $0.50$, naive regression treats high fan speed as a proxy for heatwaves and predicts the exact wrong sign compared to intervening.",
       takeaway: "Simpson's paradox proves that strong confounding can make helpful interventions look harmful in passive data.",
       goal: {
         prompt: "Raise Confounder Strength c to 1.1 or higher in SCM view.",
@@ -417,7 +417,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "step-3",
       title: "CITRIS Temporal Causal Identifiability",
-      body: "Now switch to the CITRIS view, where two hidden temporal factors ($z_1, z_2$) are rotated together into mixed sensor readings ($x_1, x_2$). Think of CITRIS as sorting the mixed readings into separate causal latent blocks over time: with zero interventions, the assignment matrix stays stuck at $0.50$ everywhere (complete ambiguity). Raise Intervention Rate to $0.40$ or above so targeted nudges sharpen the assignment diagonal and push identifiability past $0.75$.",
+      body: "Switch to the **CITRIS Temporal** view, where hidden factors $(z_1, z_2)$ are rotated into mixed readings $(x_1, x_2)$. The left heatmap displays `corr(x1, x2)` showing nonzero off-diagonal coupling from sensor mixing. On the right, with `Intervention Rate` at `0.00`, every cell of the **CITRIS Block Assignment Matrix** sits at `0.50`, giving complete rotational ambiguity (`Identifiability: 0.50`, `Entanglement: 0.50`). Raise **Intervention Rate** to `0.40` or higher so targeted nudges $I_i$ light up each factor's diagonal and lift `Identifiability` past `0.75`.",
       tryPrompt: "Raise Intervention Rate to 0.40 or higher in CITRIS view so identifiability exceeds 0.75.",
       presetPatch: { view: "citris", interventionRate: 0.0, mixAngle: 0.65, causalBeta: -0.6, confounderStrength: 1.1, doX: 1.0 },
       bridgePages: [
@@ -425,14 +425,14 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
           id: "bridge-3",
           kicker: "Latent Causal Blocks",
           title: "How CITRIS Untangles Mixed Temporal Streams",
-          body: "Without interventions, any orthogonal rotation of two latent variables produces identical passive correlations, leaving an autoencoder unable to tell which sensor component belongs to which physical cause. CITRIS organizes the latent space into causal blocks across time steps and tracks which block's prediction-error variance jumps whenever an intervention targets a specific factor.",
+          body: "Without interventions, rotating two hidden Gaussian factors by any angle leaves passive correlations indistinguishable, an identifiability limit echoing [Lab M.6](#lab=em-variational-inference-ppca). **CITRIS** breaks that tie across time steps by watching **innovation (prediction-error) variance**: the spread of $z_t - \\hat{z}_t$ left unexplained after predicting from past state $z_{t-1}$. When a binary intervention target $I_i$ flips to `1`, only factor $i$'s innovation distribution jumps abruptly. Comparing variance shifts across factors scores each matrix entry and isolates the true latent blocks.",
           callout: "Sparse targeted interventions over time break rotational symmetry and lock each block to its true factor."
         }
       ],
       visibleControls: ["view", "interventionRate"],
       visibleLayers: ["citris"],
       focusHandles: ["citris-handle"],
-      whyExplanation: "We increased the frequency of independent temporal interventions on the two latent blocks. Each intervention shifts the innovation variance of only its target factor, letting CITRIS match each latent block uniquely to the true causal variable.",
+      whyExplanation: "Each binary intervention $I_i$ overrides the transition for its own latent factor, injecting wider innovation variance than normal autoregressive updates while leaving other factors calmer. Tracking which residual jumps under $I_1$ versus $I_2$ yields normalized variance-shift ratios concentrating along the green diagonal above `0.75`.",
       takeaway: "Temporal interventions break rotational indeterminacy and make mixed latent causal blocks identifiable.",
       goal: {
         prompt: "Switch to CITRIS Temporal view and raise Intervention Rate to 0.40 or higher.",
@@ -477,7 +477,7 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
     {
       id: "step-4",
       title: "Probing Interventional Divergence",
-      body: "Switch back to the SCM view with active confounding and inspect the live probe marker on the scatter plot. Move the Intervention $do(X = x)$ slider to $1.0$ or higher. Compare the blue ring showing passive expectation $E[Y \\mid X = x]$ against the orange ring showing causal expectation $E[Y \\mid do(X = x)]$: acting on the system shifts expectations onto the orange causal line rather than the confounded blue curve.",
+      body: "Switch back to **SCM Confounding** view, now set to positive direct effect $\\beta = 0.60$ and strong confounding $c = 1.20$. Look at the purple dashed vertical probe line at $X = -0.50$: the blue ring sits at passive `Observed E[Y|X]` (`-0.70`), far from orange `Causal E[Y|do(X)]` (`-0.30`). Because a policy forces action $X = x$ rather than passively observing it, planning with the blue curve systematically misjudges action outcomes. Move **Intervention** $do(X = x)$ to `1.0` or higher and inspect the widened gap between `+1.40` (blue) and `+0.60` (orange).",
       tryPrompt: "Switch to SCM view and set Intervention do(X = x) to 1.0 or higher to inspect the divergence.",
       presetPatch: { view: "scm", causalBeta: 0.6, confounderStrength: 1.2, doX: -0.5, interventionRate: 0.5 },
       bridgePages: [
@@ -485,14 +485,14 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
           id: "bridge-4",
           kicker: "Counterfactual Divergence",
           title: "Passive Conditioning vs Active Policy Predictions",
-          body: "In Step 3, interventions untangled latent blocks over time. Back in a single-step causal graph, an agent choosing an action $X = x$ does not observe $X$ passively; it forces $X$ via $do(X = x)$. Using passive conditional expectations for control overestimates or mispredicts outcomes whenever confounders remain active.",
+          body: "In Step 3, sparse interventions untangled mixed latent factors across time. Returning to the single-step SCM graph, autonomous policies face the same split between seeing and doing whenever a confounder stays active (`c = 1.20`). **Passive conditioning** $E[Y \\mid X = x]$ treats a chosen action $x$ as evidence about hidden heatwave $Z$, adding backdoor bias onto the prediction. **Active intervention** $E[Y \\mid do(X = x)]$ applies graph mutilation to cut $Z \\to X$, leaving pure direct effect $\\beta x$ (even though the static DAG diagram still displays $Z \\to X$).",
           callout: "Watch the vertical gap widen between Observed E[Y|X] and Causal E[Y|do(X)] as the probe moves."
         }
       ],
       visibleControls: ["view", "doX", "confounderStrength", "causalBeta"],
       visibleLayers: ["scm"],
       focusHandles: ["scm-handle"],
-      whyExplanation: "We evaluated expected outcome at $X = x$ under both passive conditioning and active intervention. Conditioning incorporates spurious correlation from $Z$, whereas $do(X = x)$ cuts the backdoor link and isolates $\\beta x$.",
+      whyExplanation: "Observational conditioning updates our belief about hidden $Z$ from $X = x$, so `Observed E[Y|X]` compounds direct effect $0.60x$ with backdoor inflation $0.80x$ to hit $1.40x$. Overriding $X$ via $do(X = x)$ breaks the link from $Z$ into $X$, keeping expected outcome strictly on $\\beta x = 0.60x$ and doubling the gap as $x$ increases.",
       takeaway: "Policy decisions must evaluate interventional expectations E[Y | do(X)] rather than passive correlations E[Y | X].",
       goal: {
         prompt: "Switch to SCM Confounding view and set Intervention do(X = x) to 1.0 or higher.",

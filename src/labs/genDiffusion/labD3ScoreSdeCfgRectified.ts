@@ -361,31 +361,43 @@ const LabD3Inspector: React.FC<LabInspectorProps<LabD3Sim>> = ({ params, setPara
 const INTRO_PAGES: LabIntroPage[] = [
   {
     id: "intro-1",
+    kicker: "Forward Noising & Score",
     title: "Score Vector Fields & Diffusion Unblurring",
-    body: "How does a robot policy or image generator turn pure Gaussian static back into a crisp target state? Instead of guessing clean coordinates in one leap, diffusion models learn a velocity or score field pointing toward dense data clusters. In the left panel (top on mobile), grey field arrows and blue or orange particle paths flow toward modes $c_0$ and $c_1$. In the right panel (bottom on mobile), you see the variance-preserving SNR schedule with its draggable time slider above independent Curvature and Hit Rate gauges.",
-    callout: "Diffusion unblurring steers isotropic noise particles along learned fields toward valid data modes.",
-    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 0.5, timeT: 0.65, targetClass: 0 }
+    body: "Diffusion unblurs Gaussian static back into data by reversing a forward noising process across $t \\in [0, 1]$, where clean clusters $c_0$ (blue) and $c_1$ (orange) dissolve into noise. Rather than jumping straight to clean data, the model learns the **score vector field** $\\nabla_x \\log p_t(x)$: grey arrows pointing uphill toward higher density. On the right/bottom, the cosine **VP SNR** curve drops in dB as static swamps signal, with a draggable $t$ handle below. Bottom gauges show blue `Curvature` (1.00 is straight) and orange `Target Hit Rate`.",
+    callout: "With CFG Scale at 0, unguided trajectories split across both modes c0 and c1.",
+    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 0, timeT: 0.65, targetClass: 0 }
   },
   {
     id: "intro-2",
+    kicker: "Tweedie & PF ODE",
     title: "Tweedie's Formula & Probability Flow ODEs",
-    body: "When Gaussian noise corrupts a clean sample $x_0$ into $x_t$, the gradient of the log noisy density $\\nabla_x \\log p_t(x_t)$ directly estimates the clean posterior mean $\\mathbb{E}[x_0 \\mid x_t]$, a classic identity called Tweedie's formula. Every noisy Score SDE built on this field also has a deterministic Probability Flow ODE that removes Brownian jitter while keeping identical marginal densities $p_t(x)$.",
-    callout: "Tweedie's formula links the log-density gradient directly to the denoised posterior mean.",
+    body: "When Gaussian noise turns clean $x_0$ into $x_t$, **Tweedie's formula** shows $\\nabla_{x_t} \\log p_t(x_t)$ points along $\\mathbb{E}[x_0 \\mid x_t] - x_t$, directly toward the clean posterior mean. A reverse **Score SDE** follows this score plus Brownian thermal kicks, causing jagged curvature. Dropping Brownian jitter and halving score drift in the **Fokker-Planck** law gives the deterministic **Probability Flow ODE (PF ODE)**, matching all marginals $p_t(x)$ smoothly. On screen, `Curvature` falls from 6.51 to 1.10.",
+    callout: "Smooth deterministic ODE trajectories preserve exact time marginals and enable likelihood evaluation.",
     presetPatch: { view: "sampler", sampler: "pf_ode", nfeSteps: 16, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
   },
   {
     id: "intro-3",
+    kicker: "Conditional Steering",
     title: "Classifier-Free Guidance (CFG)",
-    body: "To steer generation toward a chosen class without training a separate classifier, Classifier-Free Guidance extrapolates away from the unconditional score toward the conditional score: $\\tilde{s} = s_{\\text{uncond}} + (1 + w)(s_{\\text{cond}} - s_{\\text{uncond}})$. Raising guidance weight $w$ pulls trajectories sharply onto the requested mode.",
-    callout: "CFG amplifies conditional score differences to concentrate samples on the target mode.",
+    body: "**Classifier-Free Guidance (CFG)** steers generation without an external classifier by randomly dropping labels during training, so one network learns unconditional ($s_{\\mathrm{uncond}}$) and conditional ($s_{\\mathrm{cond}}$) scores. At test time it computes $\\tilde{s} = s_{\\mathrm{uncond}} + (1 + w)(s_{\\mathrm{cond}} - s_{\\mathrm{uncond}})$, isolating class drift via subtraction. Our `CFG Scale` slider sets the multiplier $1 + w$ directly (0 unconditional, 1 conditional, 4.0 strong pull). On screen, paths lock onto $c_1$ with 100% `Target Hit Rate`.",
+    callout: "CFG amplifies conditional score differences to concentrate samples on the chosen target mode.",
     presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 4.0, timeT: 0.4, targetClass: 1 }
   },
   {
     id: "intro-4",
-    title: "Rectified Flows & DiT Patch Scaling",
-    body: "Curved diffusion paths require many function evaluations (NFE) to integrate accurately. Rectified Flow straightens transport by regressing velocity directly onto linear noise-to-data chords, cutting steps below 10. Paired with Diffusion Transformers (DiT), smaller spatial patches boost fidelity at quadratic attention cost, making few-step transport critical for compute efficiency.",
-    callout: "Straight transport paths and right-sized DiT patches jointly determine inference cost and quality.",
+    kicker: "Straight Transport",
+    title: "Rectified Flows & Few-Step Sampling",
+    body: "Every solver step calls the neural network once, so inference cost is counted in **Number of Function Evaluations (NFE)**. Curved diffusion trajectories force small Euler steps and high NFE budgets because large steps overshoot tight bends around data modes. **Rectified Flow** (also called Flow Matching in [Lab 0.2](#lab=flow-matching-vs-mse)) straightens paths by regressing velocity directly onto straight chords $x_1 - x_0$ linking noise to data. On screen, straight trajectories pin `Curvature` at exactly 1.00 and reach $c_0$ with 100% `Target Hit Rate` in only 8 NFE steps.",
+    callout: "Unit curvature means arc length equals chord length, making coarse Euler steps accurate.",
     presetPatch: { view: "sampler", sampler: "rectified", nfeSteps: 8, cfgScale: 1.5, timeT: 0.5, targetClass: 0 }
+  },
+  {
+    id: "intro-5",
+    kicker: "Architecture & Compute",
+    title: "DiT Patch Scaling & Compute Pareto",
+    body: "Once a fast sampler takes fewer NFE steps, the backbone architecture sets compute cost per step. A **Diffusion Transformer (DiT)** uses **patchification**: chopping an $H \\times H$ latent grid ($64 \\times 64$ here) into $p \\times p$ square tiles produces $T = (H/p)^2$ tokens. Because self-attention compares every token pair, its cost grows quadratically as $\\mathcal{O}(T^2)$; halving `4x4` patches (256 tokens) to `2x2` (1024 tokens) quadruples $T$ and multiplies attention FLOPs by 16x. On the right/bottom, bars compare total GFLOPs across patch sizes along a compute-quality **Pareto frontier**, above the green `Quality Score` vs `NFE` curve.",
+    callout: "Few-step Rectified Flow samplers make fine DiT patches affordable within tight compute budgets.",
+    presetPatch: { view: "dit", patchSize: "4", nfeSteps: 12 }
   }
 ];
 
@@ -393,10 +405,10 @@ const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-1",
     title: "Score Vector Fields & Tweedie's Formula",
-    body: "Recall Tweedie's formula: the score vector $\\nabla_x \\log p_t(x)$ points toward the clean posterior mean $\\mathbb{E}[x_0 \\mid x_t]$ given noisy sample $x_t$. In the left panel, arrows trace that score field around modes $c_0$ and $c_1$; in the right panel, the cosine variance-preserving SNR curve plots log signal-to-noise ratio across noise time $t$.",
-    tryPrompt: "Switch Sampler to Score SDE and drag the time handle $t$ across high and low SNR regimes.",
+    body: "Every diffusion sampler depends on estimating the score vector $\\nabla_x \\log p_t(x_t)$ across noisy states $x_t$. By **Tweedie's formula**, that score points directly toward the clean posterior mean $\\mathbb{E}[x_0 \\mid x_t]$ scaled by the cosine schedule factor $\\bar{\\alpha}_t$. On the left, **Rectified Flow** currently draws straight velocity chords toward $c_0$; on the right, the cosine VP SNR curve drops as noise time $t$ rises toward 0.92. Switch Sampler to **Score SDE** and drag the $t$ handle across high and low SNR regimes to see curved Tweedie gradients fan outward and Brownian jitter bend each trajectory.",
+    tryPrompt: "Switch Sampler to Score SDE and drag the time handle t across high and low SNR regimes.",
     presetPatch: { view: "sampler", sampler: "rectified", nfeSteps: 12, cfgScale: 1.0, timeT: 0.5, targetClass: 0 },
-    whyExplanation: "Switching to Score SDE replaces straight linear chords with Tweedie score gradients plus Brownian jitter, visibly curving particle trajectories and fanning field arrows outward when time $t$ moves toward lower SNR.",
+    whyExplanation: "Switching from straight linear chords to Score SDE evaluates the noisy mixture score $\\nabla_x \\log p_t(x_t)$ plus Brownian kicks at every step. Curvature jumps from 1.00 to 5.37 as particle paths zig-zag, while sliding $t$ shifts the field between broad high-noise pull and sharp low-noise attraction around $c_0$ and $c_1$.",
     takeaway: "Score vectors point from isotropic noise toward the clean posterior mean along the data manifold.",
     visibleControls: ["sampler", "timeT"],
     visibleLayers: ["vectorField"],
@@ -425,19 +437,19 @@ const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-2",
     title: "Classifier-Free Guidance (CFG)",
-    body: "Classifier-Free Guidance removes external classifiers by extrapolating between unconditional and conditional score predictions using scale $w$. Push $w$ higher and switch between Class 0 and Class 1 while watching the Hit Rate gauge climb as particles lock onto the selected class dot.",
+    body: "Unguided diffusion generates plausible samples from any mode, which fails when a user or robot policy requests a specific class. Here `Target Class` is set to orange mode `Class 1`, yet `CFG Scale` starts at 0.0 (pure unconditional score $s_{\\mathrm{uncond}}$), so trajectories split across both modes and `Target Hit Rate` sits at just 38%. Remember `CFG Scale` equals $1 + w$ in $\\tilde{s} = s_{\\mathrm{uncond}} + (1 + w)(s_{\\mathrm{cond}} - s_{\\mathrm{uncond}})$. Raise `CFG Scale` to 3.0 or higher to watch trajectories bend cleanly into the orange $c_1$ circle and push `Hit Rate` to 100%.",
     tryPrompt: "Increase CFG Scale to 3.0 or higher to concentrate trajectories onto the target mode.",
-    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 1.5, timeT: 0.45, targetClass: 1 },
+    presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 20, cfgScale: 0, timeT: 0.45, targetClass: 1 },
     bridgePages: [
       {
         id: "bridge-2",
         kicker: "Conditional Steering",
         title: "Extrapolating Without an External Classifier",
-        body: "By randomly dropping class labels during training, a single score network learns both conditional and unconditional vector fields. Subtracting the unconditional drift removes shared background pull so guidance amplifies only class-specific features.",
-        callout: "Watch the Hit Rate gauge climb toward 100% as CFG Scale grows."
+        body: "Earlier guided diffusion required training a separate noisy-image classifier just to steer generation at test time. **Classifier-Free Guidance (CFG)** drops the class label randomly during training so a single score network learns both the unconditional field $s_{\\mathrm{uncond}}$ and the conditional field $s_{\\mathrm{cond}}$. Subtracting $s_{\\mathrm{uncond}}$ removes shared background drift, leaving a pure class-pointing vector scaled by guidance weight $w$. Amplifying that difference locks samples onto the requested class, though extreme weights sacrifice sample diversity in real high-dimensional generators.",
+        callout: "Watch Target Hit Rate climb from 38% to 100% as CFG Scale grows from 0 toward 3.0."
       }
     ],
-    whyExplanation: "Raising CFG Scale scales the vector difference between conditional and unconditional scores, visually bending trajectories away from the rival cluster so nearly every particle lands in the target class circle.",
+    whyExplanation: "At `CFG Scale = 0`, the score ignores `Class 1` entirely so particles split roughly evenly between `c0` and `c1` (38% hit rate). Raising `CFG Scale` to 3.0 extrapolates strongly along $s_{\\mathrm{cond}} - s_{\\mathrm{uncond}}$, flipping every particle path away from the rival cluster onto `c1`.",
     takeaway: "Higher CFG scales sharpen target mode adherence at the cost of sample diversity.",
     visibleControls: ["cfgScale", "targetClass"],
     visibleLayers: ["conditioning"],
@@ -466,7 +478,7 @@ const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-3",
     title: "Probability Flow ODE vs Stochastic SDE",
-    body: "While reverse SDEs inject Brownian noise at every step, the deterministic Probability Flow ODE drops the diffusion noise term and halves the score drift factor. Compare the jagged Score SDE trajectories and high Curvature gauge against the smooth deterministic paths of the PF ODE.",
+    body: "So far our reverse **Score SDE** has injected random Brownian thermal kicks at every step, producing jagged trajectories with `Curvature` at 4.46 on the bottom-right gauge. Stochastic noise helps correct small score errors during sampling, yet it prevents deterministic encoding and exact likelihood evaluation. The **Probability Flow ODE (PF ODE)** deletes that noise term and halves the score drift factor in the Fokker-Planck equation, keeping identical marginal distributions $p_t(x)$ at every time $t$. Switch Sampler to **PF ODE** and watch the tangled paths smooth into clean curves with `Curvature` dropping near 1.12.",
     tryPrompt: "Switch Sampler to PF ODE and watch the Curvature gauge drop.",
     presetPatch: { view: "sampler", sampler: "sde", nfeSteps: 16, cfgScale: 2.0, timeT: 0.5, targetClass: 0 },
     bridgePages: [
@@ -474,12 +486,12 @@ const STEPS: LabStep<LabD3Sim>[] = [
         id: "bridge-3",
         kicker: "Deterministic Transport",
         title: "Matching Marginals Without Random Walk Jitter",
-        body: "When you remove stochastic Brownian injections and halve the score coefficient in the Fokker-Planck drift, individual sample paths stop zig-zagging while the ensemble density at every time slice remains unchanged.",
-        callout: "Notice how Curvature drops sharply once random walk jitter disappears."
+        body: "At first glance, deleting Brownian noise from a stochastic differential equation sounds like it should change the output distribution completely. The **Fokker-Planck equation** governs how ensemble probability density $p_t(x)$ evolves over time, showing that diffusion jitter acts like an extra outward drift proportional to the score. Halving the score drift coefficient compensates exactly for removing random noise, leaving every time-slice marginal $p_t(x)$ unchanged. Individual paths become smooth, reversible, and suitable for exact change-of-variables log-likelihood evaluation.",
+        callout: "Compare Score SDE Curvature (4.46) against smooth PF ODE Curvature (1.12) at the same NFE."
       }
     ],
-    whyExplanation: "Dropping the stochastic Brownian term removes step-to-step zig-zags along each trajectory, causing the arc-to-chord Curvature gauge to fall cleanly while preserving identical marginal class hit rates.",
-    takeaway: "Probability Flow ODEs remove stochastic jitter while preserving exact marginal distributions.",
+    whyExplanation: "Dropping Brownian noise eliminates step-to-step random walk reversals, turning each tangled trajectory into a single smooth deterministic arc. Because total path length shrinks almost down to straight chord length while marginal densities match, `Curvature` plunges from 4.46 to 1.12 with `Target Hit Rate` still at 100%.",
+    takeaway: "Probability Flow ODEs remove stochastic jitter while preserving exact marginal distributions and invertibility.",
     visibleControls: ["sampler", "nfeSteps"],
     visibleLayers: ["odeSde"],
     focusHandles: ["timeHandle"],
@@ -507,7 +519,7 @@ const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-4",
     title: "Rectified Flow Straight Transport",
-    body: "Even deterministic PF ODE trajectories curve near data modes, causing Euler integration errors at low step budgets. Rectified Flow regresses velocity directly onto straight linear interpolations $x_1 - x_0$, keeping the Curvature gauge pinned near 1.00 even when NFE Steps drop dramatically.",
+    body: "Even deterministic PF ODE trajectories still curve slightly near sharp modes, accumulating Euler discretization error whenever step count (NFE) is cut low. Because each NFE runs the entire backbone network once, robotics controllers and real-time generators want as few steps as possible. **Rectified Flow** solves this by regressing velocity onto straight linear chords $x_1 - x_0$ linking noise to data, pinning `Curvature` to exactly 1.00. Keep **Rectified Flow** selected and lower `NFE Steps` from 10 down to 6 or fewer while confirming all trajectories still strike $c_0$ cleanly.",
     tryPrompt: "Keep Rectified Flow selected and reduce NFE Steps to 6 or fewer.",
     presetPatch: { view: "sampler", sampler: "rectified", nfeSteps: 10, cfgScale: 2.0, timeT: 0.5, targetClass: 0 },
     bridgePages: [
@@ -515,12 +527,12 @@ const STEPS: LabStep<LabD3Sim>[] = [
         id: "bridge-4",
         kicker: "Straight Chords",
         title: "Why Low Curvature Unlocks Few-Step Sampling",
-        body: "Numerical ODE solvers accumulate discretization error proportional to path curvature. By training on straight noise-to-data velocities, Rectified Flow makes a handful of large Euler steps land accurately on target clusters.",
-        callout: "Curvature near 1.00 means arc length matches straight chord length."
+        body: "When an ODE solver integrates along a curved path using Euler steps, every straight segment shoots off the tangent and accumulates truncation error proportional to curvature. Many classic diffusion samplers therefore needed 50 to 1000 **Number of Function Evaluations (NFE)** just to stay near the data manifold. **Rectified Flow** (connected to Flow Matching in [Lab 0.2](#lab=flow-matching-vs-mse)) trains a velocity network directly on straight interpolations $x_1 - x_0$ so tangents never bend. With `Curvature` near 1.00, arc length matches chord length and coarse Euler jumps stay accurate in under 10 steps.",
+        callout: "Curvature = 1.00 means trajectories follow the shortest straight line straight into the mode."
       }
     ],
-    whyExplanation: "Because Rectified Flow aligns velocity arrows directly along straight chords to the target mode, cutting NFE Steps to 6 or fewer leaves trajectories straight with Curvature near 1.00 and high Hit Rate.",
-    takeaway: "Rectified flows straighten transport trajectories for fast few-step generation.",
+    whyExplanation: "On a straight velocity field, tangent directions stay constant along each particle's entire trip, so Euler truncation error nearly vanishes even for giant time steps. Cutting `NFE Steps` from 10 to 6 or fewer therefore preserves `Curvature = 1.00` and 100% `Target Hit Rate` while nearly halving neural-network calls.",
+    takeaway: "Rectified flows straighten transport trajectories so coarse few-step Euler integration stays accurate.",
     visibleControls: ["sampler", "nfeSteps"],
     visibleLayers: ["rectifiedFlow"],
     focusHandles: ["timeHandle"],
@@ -548,7 +560,7 @@ const STEPS: LabStep<LabD3Sim>[] = [
   {
     id: "step-5",
     title: "DiT Patch Scaling & Compute Pareto",
-    body: "Modern Diffusion Transformers (DiT) patchify latent grids of side $H$ into $T = (H/p)^2$ tokens. Halving patch size $p$ quadruples token count $T$ and multiplies self-attention compute $O(T^2)$ by 16x! Switch to DiT Scaling view to inspect the latent grid, per-patch FLOPs Pareto sweep, and Quality vs NFE curve.",
+    body: "Step count is only half the compute budget; the transformer backbone determines the cost of every single NFE. **Diffusion Transformers (DiT)** slice a $64 \\times 64$ latent grid into $p \\times p$ patches, yielding $T = (64/p)^2$ tokens. Because self-attention computes pairwise scores across all tokens, cost grows quadratically as $\\mathcal{O}(T^2)$: halving `4x4` (256 tokens) to `2x2` (1024 tokens) quadruples $T$ and multiplies attention FLOPs by 16x. Switch `Workspace View` to `DiT Scaling` and choose `2x2` patches to inspect the fine grid, `Attn Share` (18.2%), `Total GFLOPs` (5106 at 24 NFE), and the `Quality Score` curve.",
     tryPrompt: "Switch Workspace View to DiT Scaling and select 2x2 patches to observe token and FLOPs scaling.",
     presetPatch: { view: "sampler", patchSize: "8", nfeSteps: 24 },
     bridgePages: [
@@ -556,11 +568,11 @@ const STEPS: LabStep<LabD3Sim>[] = [
         id: "bridge-5",
         kicker: "Architecture & Compute",
         title: "Pairing Fine DiT Patches with Few-Step Flows",
-        body: "Shrinking DiT patch size sharpens spatial detail, but quadratic self-attention quickly dominates total GFLOPs. Because total inference cost scales linearly with NFE steps, straight Rectified Flow paths let practitioners afford finer patches.",
-        callout: "Compare 2x2 vs 8x8 patches on the compute-quality Pareto chart."
+        body: "Total generation compute equals `NFE` multiplied by the per-step cost of the **DiT** backbone, creating a fundamental compute-quality **Pareto frontier**. Shrinking patch size $p$ sharpens fine spatial tokens and raises the quality curve, yet quadratic $\\mathcal{O}(T^2)$ self-attention makes `2x2` patches surge in both `Attn Share` and activation memory (`Mem` MiB). Comparing `p=8` (64 tokens, 267 GFLOPs at 24 NFE) against `p=2` (1024 tokens, 5106 GFLOPs) exposes that steep jump immediately. Straight Rectified Flow samplers cut `NFE` sharply so fine DiT patches fit inside practical latency budgets.",
+        callout: "Compare 2x2 vs 8x8 patches on the log-scaled GFLOPs bars and drag the NFE handle below."
       }
     ],
-    whyExplanation: "Switching to DiT Scaling with 2x2 patches splits the 64x64 latent grid into 1024 tokens, spiking the Attention Share and Total GFLOPs bars compared to 8x8 patches for only a modest quality jump.",
+    whyExplanation: "Switching to `DiT Scaling` with `2x2` patches cuts the $64 \\times 64$ latent into 1024 tiles instead of 64 tiles at `8x8`. Pairwise self-attention climbs to 18.2% of total FLOPs and `Total GFLOPs` rockets from 267 to 5106 at 24 NFE, showing why practitioners pair fine patches with few-step flows.",
     takeaway: "Halving DiT patch size quadruples tokens and increases attention FLOPs 16x, making low-NFE samplers essential.",
     visibleControls: ["view", "patchSize", "nfeSteps"],
     visibleLayers: ["ditScaling"],

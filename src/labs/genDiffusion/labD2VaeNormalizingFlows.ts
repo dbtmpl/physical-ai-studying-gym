@@ -421,40 +421,40 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "intro-1",
       kicker: "Invertible Geometry",
       title: "Stretching Probability Without Losing Mass",
-      body: "Imagine rolling and stretching a lump of baker's dough: wherever you pinch it thin, the dough packs tighter, yet no mass is created or lost. On screen right now, the left/top panel stretches an isotropic Gaussian grid through a RealNVP coupling block, plotting blue warped coordinate lines and orange samples over shaded density, with a draggable Shear handle on the bottom rail. The right/bottom panel maps local Jacobian log-determinants in red (volume compression) and blue (expansion).",
-      callout: "Normalizing flows conserve total probability mass exactly via the change of variables formula.",
+      body: "Imagine rolling and pinching a lump of baker's dough: squeezing a region smaller packs dough tighter, yet total mass never changes. Normalizing flows apply this **change-of-variables rule** $p(x) = p(z) |\\det(\\partial f/\\partial z)|^{-1}$ to warp a simple Gaussian base $z$ into a complex density $x = f(z)$ with exact likelihoods. On the left/top, a single coupling layer bends blue grid lines and orange samples across the shaded density field, with a draggable Shear handle below. On the right/bottom, the Jacobian log-determinant heatmap colors compressed regions **red** (negative, denser probability) and stretched regions **blue** (positive, thinner probability).",
+      callout: "Conserving probability mass links local volume distortion directly to output density.",
       presetPatch: { view: "flow", numLayers: 1, shearScale: 0.4, shiftAmp: 0.3 }
     },
     {
       id: "intro-2",
       kicker: "Triangular Coupling",
       title: "RealNVP Affine Coupling Layers",
-      body: "Computing a general $D \\times D$ Jacobian determinant scales cubically, which breaks down in high dimensions. RealNVP avoids that bottleneck by splitting variables in half: one half stays unchanged while scaling and shifting the other half. Because each Jacobian matrix is strictly triangular, stacking 3 alternating layers creates deep nonlinear warps with trivial diagonal determinants and exact analytical inversion.",
-      callout: "Triangular coupling blocks evaluate exact likelihoods and inverses in one pass.",
+      body: "Computing the determinant of a general dense $D \\times D$ Jacobian matrix costs $\\mathcal{O}(D^3)$ operations, which quickly stalls in high dimensions. **RealNVP affine coupling** avoids that cost by splitting coordinates into $(z_1, z_2)$, leaving $x_1 = z_1$ unchanged, and transforming $x_2 = z_2 \\odot \\exp(s(z_1)) + t(z_1)$, where $s$ sets log-scale and $t$ sets shift (and $\\odot$ denotes elementwise multiplication). Because $x_1$ ignores $z_2$, the Jacobian is strictly **triangular**: its log-determinant reduces to the fast sum $\\sum s(z_1)$, and inversion is exact and closed-form. Alternating 3 layers on screen twists both axes cleanly with round-trip error below $10^{-11}$.",
+      callout: "Triangular coupling layers deliver exact densities and closed-form inverses in one pass.",
       presetPatch: { view: "flow", numLayers: 3, shearScale: 0.9, shiftAmp: 0.6 }
     },
     {
       id: "intro-3",
       kicker: "Amortized Inference",
       title: "Variational Autoencoders & Rate-Distortion",
-      body: "When data lives on thin lower-dimensional manifolds, invertible flows keep the full ambient dimension. Variational Autoencoders compress data into a compact latent bottleneck $z$ by maximizing the Evidence Lower Bound (ELBO). On screen, the left/top curve traces how increasing the KL penalty $\\beta$ lowers ELBO to enforce a tidy Gaussian latent code at the expense of reconstruction detail.",
-      callout: "Adjusting beta trades reconstruction fidelity against latent KL compression.",
+      body: "Invertible flows keep full ambient dimension $D$, which is wasteful when data lives on a lower-dimensional manifold. A **Variational Autoencoder (VAE)** compresses inputs into a compact latent $z$ via **amortized inference**: one shared encoder $q_\\phi(z \\mid x)$ predicts Gaussian latent parameters in one pass, paired with decoder $p_\\theta(x \\mid z)$. Training maximizes the $\\beta$-VAE **ELBO** (Evidence Lower Bound), a **rate-distortion tradeoff** pitting reconstruction fidelity against $\\beta \\cdot D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))$ in nats. On the left/top, raising $\\beta$ pulls the blue ELBO curve downward.",
+      callout: "See [Lab M.1](#lab=bayes-decision-kl-divergence) and [Lab M.6](#lab=em-variational-inference-ppca) for KL and ELBO basics.",
       presetPatch: { view: "vae", beta: 1.0, latentSigma: 0.5, iwaeSamplesK: 1 }
     },
     {
       id: "intro-4",
       kicker: "Multi-Sample Bounds",
       title: "Importance Weighted Autoencoders",
-      body: "A single-sample encoder posterior often sits poorly inside curved target regions, leaving a wide gap below the true log marginal likelihood $\\log p(x)$. In the right/bottom panel, the dashed orange line marks exact $\\log p(x)$ while the purple IWAE curve climbs monotonically as importance sample count $K$ grows from 1 to 32.",
-      callout: "Averaging K importance weights inside the logarithm monotonically tightens the bound.",
+      body: "With just one latent draw ($K = 1$), a simple Gaussian encoder often misses curved regions of the true posterior, leaving a wide inference gap below exact log marginal likelihood $\\log p(x)$. **Importance Weighted Autoencoders (IWAE)** narrow that gap by drawing $K = 1$ to $32$ latent samples and averaging their joint importance ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ inside the logarithm to form $\\mathcal{L}_K$. Because the average down-weights poor draws before taking the log, the expected bound climbs monotonically toward $\\log p(x)$. On the right/bottom, the purple $\\mathcal{L}_K$ curve rises from $-3.54$ at $K=1$ right into the dashed orange $\\log p(x)$ ceiling at $-2.02$.",
+      callout: "See [Lab 2.6](#lab=probabilistic-inverse-flows-smdp) for related inverse-flow bounds in decision models.",
       presetPatch: { view: "vae", beta: 1.0, latentSigma: 0.55, iwaeSamplesK: 16 }
     },
     {
       id: "intro-5",
       kicker: "Flow-Prior Bridge",
       title: "Replacing Rigid Gaussian Priors",
-      body: "Even with a strong encoder, forcing a multimodal posterior toward a single centered Gaussian prior wastes probability mass in the empty middle. Here the left/top panel overlays the isotropic Gaussian cloud (slate rings) against a 2-layer flow-warped prior (blue dots) wrapping both orange target modes, while the right/bottom bars measure the exact ELBO gain in nats.",
-      callout: "Flow priors unite normalizing flows and VAEs into expressive latent generative models.",
+      body: "Even a flexible multi-sample encoder wastes capacity when a standard centered Gaussian prior traps probability mass in the empty gap between separated data modes. On the left/top, orange dots mark a bimodal target posterior, hollow slate rings show the isotropic Gaussian prior stranded in the middle, and blue dots show a 2-layer RealNVP flow prior wrapping both clusters. On the right/bottom, `Gauss KL` (amber) drops sharply to `Flow KL` (blue), lifting the green `ELBO Gain` bar to +2.43 nats. Modern diffusion models extend these flow and VAE principles into continuous-time stochastic differential trajectories.",
+      callout: "Flow priors unite normalizing flows and VAEs, eliminating multimodal prior mismatch.",
       presetPatch: { view: "prior", numLayers: 2, shiftAmp: 1.15, shearScale: 0.8 }
     }
   ],
@@ -463,15 +463,15 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-1",
       title: "RealNVP Affine Coupling Layers",
-      body: "The left panel warps a 2D isotropic Gaussian grid through stacked RealNVP affine coupling layers, drawing warped blue coordinate lines and orange transformed samples over the induced density field. The right panel shows the Jacobian log-determinant heatmap (red where volume compresses, blue where it expands) alongside the Flow-Prior ELBO gain readout.",
+      body: "On the left, a 2D Gaussian grid passes through stacked RealNVP affine coupling layers, plotting warped blue coordinate lines and orange transformed samples over the shaded density field. On the right, the Jacobian log-determinant heatmap shows volume compression in **red** (negative, denser output) and expansion in **blue** (positive, thinner output), with round-trip error printed underneath. Starting with only 2 alternating layers, the grid bends moderately across both coordinate axes. Add a third coupling layer to compose deeper nonlinear warps while keeping every Jacobian determinant fast and strictly triangular.",
       tryPrompt: "Increase Coupling Layers to 3 or more and adjust Shear Scale to warp the grid across both axes.",
       presetPatch: { view: "flow", numLayers: 2, shearScale: 0.65, shiftAmp: 0.45 },
       canvasStage: "flow-coupling",
       visibleControls: ["view", "numLayers", "shearScale", "shiftAmp"],
       visibleLayers: ["flow"],
       focusHandles: ["handle-shear"],
-      takeaway: "Stacking alternating affine coupling layers creates expressive invertible transformations with triangular Jacobians.",
-      whyExplanation: "Each affine coupling layer leaves half the coordinates untouched to compute scale and shift parameters for the other half. Because alternating partitions twist both horizontal and vertical axes, raising coupling layers to 3 or more bends the coordinate grid smoothly while keeping the Jacobian triangular.",
+      takeaway: "Stacking alternating affine coupling layers builds expressive invertible warps with triangular Jacobians.",
+      whyExplanation: "Each block freezes half of the coordinates and scales plus shifts the other half, giving a block-triangular Jacobian whose log-determinant is just $\\sum s(z_1)$. Adding a third alternating layer lets both axes transform the other twice, curving the coordinate lattice strongly at linear $\\mathcal{O}(D)$ cost.",
       goal: {
         prompt: "Set coupling layers to 3 or more.",
         check: (sim) => sim.numLayers >= 3,
@@ -498,7 +498,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-2",
       title: "Exact Jacobian and Round-Trip Inversion",
-      body: "With 4 stacked coupling layers, raising the shear scale twists the warped blue grid steeply inside the clipped plot while deep red bands appear in the right-hand log-determinant heatmap. Even under extreme shear, inverting every coupling block analytically returns each point to its origin with max round-trip error below $10^{-11}$.",
+      body: "With 4 stacked coupling layers, every block adds its own log-scale sum to the total Jacobian log-determinant. Steep shear therefore paints saturated **red** compression bands and **blue** expansion bands on the right heatmap. Check the green readout below: `Max Round-Trip Err` stays near $4 \\times 10^{-15}$, far below $10^{-11}$, because affine inversion needs only subtraction and division. Push Shear Scale above 1.35 to drive compression past $-3.3$ while keeping exact analytical inversion.",
       tryPrompt: "Drag the Shear handle right or raise Shear Scale above 1.35 while verifying round-trip error stays below 1e-11.",
       presetPatch: { view: "flow", numLayers: 4, shearScale: 1.15, shiftAmp: 0.85 },
       canvasStage: "flow-jacobian",
@@ -507,15 +507,15 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-2",
           kicker: "Volume & Inversion",
           title: "Exact Jacobian Tracking & Round-Trip Precision",
-          body: "In Step 1 you saw how alternating layers bend a coordinate grid. By the change of variables rule, pinching a grid cell smaller (negative log-determinant, shaded red) concentrates local probability density proportionally. Unlike iterative numerical solvers, every affine coupling step inverts in closed form with zero iterative drift.",
-          callout: "Watch the round-trip error stay near machine epsilon even under steep shear."
+          body: "In Step 1, alternating coupling layers bent a flat coordinate grid into a nonlinear map without losing invertibility. By the change-of-variables rule, pinching a cell smaller (negative Jacobian log-determinant, **red**) forces probability density higher, while stretching a cell (positive, **blue**) spreads density thinner. In the inverse form shown on the formula card, $p_Y(y) = p_X(f^{-1}(y))|\\det(\\partial f^{-1}/\\partial y)|$ rescales the base density by that exact area ratio. Unlike iterative solvers, reversing $x_2 = (y_2 - t(y_1)) \\exp(-s(y_1))$ returns to $x$ in one closed-form pass with zero drift.",
+          callout: "Notice the round-trip error stays near floating-point machine precision under steep shear."
         }
       ],
       visibleControls: ["view", "numLayers", "shearScale", "shiftAmp"],
       visibleLayers: ["flow"],
       focusHandles: ["handle-shear"],
       takeaway: "Closed-form affine coupling layers guarantee exact round-trip reconstruction and precise density rescaling.",
-      whyExplanation: "Increasing shear scale magnifies the exponential scaling factor in each coupling block, deepening red compression zones in the log-determinant heatmap. Subtracting the shift and dividing by the exponential recovers every input to floating-point precision (< 1e-11) without numerical drift.",
+      whyExplanation: "Raising shear amplifies the exponential scale factor $s$ inside every coupling block, deepening red compression zones where local volume shrinks and output density spikes. Analytical subtraction of $t$ and division by $\\exp(s)$ still recover original coordinates below $10^{-11}$ error without iterative approximation.",
       goal: {
         prompt: "Raise shear scale above 1.35 to observe steep Jacobian compression.",
         check: (sim) => sim.shearScale > 1.35,
@@ -542,7 +542,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-3",
       title: "beta-VAE Rate-Distortion Trade-off",
-      body: "Switching to the Variational Autoencoder view, the left panel plots the auto-scaled $\\beta$-VAE ELBO curve across $\\beta$ from 0.1 to 4.0, with an orange dot marking your active setting. Starting at $\\beta = 2.6$ penalizes KL divergence heavily, squeezing the latent code toward the prior at the cost of lower ELBO.",
+      body: "Switching from full-dimensional flows to a compressed Variational Autoencoder lets us visualize the **rate-distortion tradeoff** explicitly. On the left, the auto-scaled blue curve traces the $\\beta$-VAE ELBO objective across $\\beta$ from 0.1 to 4.0, with an orange dot marking your active weight. Starting at $\\beta = 2.6$ multiplies the KL rate penalty $D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))$ heavily, pulling the latent code tight against the Gaussian prior while squeezing reconstruction sharpness. Lower Beta Weight into the balanced zone between 1.0 and 2.0 (at $\\beta = 1.0$, you recover the classic ELBO linked in [Lab M.6](#lab=em-variational-inference-ppca)).",
       tryPrompt: "Drag the Beta handle left or adjust Beta Weight into the balanced range between 1.0 and 2.0.",
       presetPatch: { view: "vae", beta: 2.6, latentSigma: 0.5, iwaeSamplesK: 1 },
       canvasStage: "vae-rate-distortion",
@@ -551,15 +551,15 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-3",
           kicker: "Flows to VAEs",
           title: "Amortized Inference and the Rate-Distortion Bottleneck",
-          body: "Normalizing flows keep the full ambient dimension so every layer stays invertible. When modeling compressed low-dimensional latents instead, Variational Autoencoders optimize the Evidence Lower Bound (ELBO), balancing reconstruction fidelity against a KL penalty toward a simple prior. Scaling that KL penalty by beta traces a rate-distortion curve.",
+          body: "Normalizing flows keep the full ambient dimension $D$ so every map stays invertible, yet images and robot trajectories occupy much lower-dimensional manifolds. Variational Autoencoders compress data into a smaller latent vector $z$ using **amortized inference**, where one shared encoder $q_\\phi(z \\mid x)$ predicts posteriors for any input in a single pass. Their objective balances negative distortion (reconstruction log-likelihood from decoder $p_\\theta(x \\mid z)$) against rate (KL divergence in nats toward prior $p(z)$). Scaling that rate term by $\\beta$ lets practitioners sweep directly along the rate-distortion curve.",
           callout: "Lower beta favors sharp reconstruction; higher beta enforces stronger latent compression."
         }
       ],
       visibleControls: ["view", "beta", "latentSigma"],
       visibleLayers: ["vae"],
       focusHandles: ["handle-beta"],
-      takeaway: "The beta-VAE objective explicitly trades reconstruction fidelity against latent KL compression.",
-      whyExplanation: "Lowering the beta weight from 2.6 into [1.0, 2.0] relaxes the KL penalty toward the Gaussian prior, letting the encoder posterior track the observation more closely and lifting the ELBO along the blue rate-distortion curve (see [Lab M.6](#lab=em-variational-inference-ppca)).",
+      takeaway: "The beta-VAE objective explicitly trades reconstruction fidelity against latent KL compression in nats.",
+      whyExplanation: "Pulling $\\beta$ down from 2.6 into $[1.0, 2.0]$ eases the KL penalty toward the centered Gaussian prior, giving the encoder posterior room to match the observation more faithfully. That shift trades a modest increase in latent rate (nats) for higher reconstruction likelihood and a steeper ELBO.",
       goal: {
         prompt: "Set beta weight between 1.0 and 2.0.",
         check: (sim) => sim.beta >= 1.0 && sim.beta <= 2.0,
@@ -574,7 +574,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-4",
       title: "IWAE Tightening Bound",
-      body: "In the right panel, the purple curve plots the Importance Weighted Autoencoder (IWAE) bound $\\mathcal{L}_K$ across sample counts $K \\in \\{1, 2, 4, 8, 16, 32\\}$ against the dashed orange line marking exact $\\log p(x)$. Notice how single-sample ELBO ($K=1$) sits noticeably below $\\log p(x)$, whereas increasing $K$ lifts the blue dot cleanly toward the true marginal evidence.",
+      body: "On the right panel, the purple curve plots the **IWAE** bound $\\mathcal{L}_K$ across sample counts $K \\in \\{1, 2, 4, 8, 16, 32\\}$ beneath the dashed orange line marking exact marginal log-likelihood $\\log p(x) = -2.02$. At $K = 1$, standard single-sample ELBO sits well below the ceiling ($-3.54$ in this 80-trial estimate) because poor encoder draws pull the average down directly. Moving to $K = 8$ lifts the blue dot to $-2.18$ by averaging importance ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ inside the log before taking expectation. Select $K = 16$ or $K = 32$ to close nearly the entire remaining inference gap.",
       tryPrompt: "Select Importance Samples K = 16 or K = 32 (via controls or dragging the K handle right).",
       presetPatch: { view: "vae", beta: 1.0, latentSigma: 0.55, iwaeSamplesK: 8 },
       canvasStage: "vae-iwae",
@@ -583,15 +583,15 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-4",
           kicker: "Single to Multi-Sample",
           title: "Closing the Inference Gap with Importance Weighting",
-          body: "In Step 3, standard ELBO drew a single latent sample from the encoder, so any mismatch between encoder and true posterior loosened the lower bound. Importance Weighted Autoencoders draw K samples and average their joint likelihood ratios inside the logarithm, tightening the bound toward true marginal log-likelihood.",
-          callout: "Notice the purple IWAE curve climb monotonically toward the dashed orange log p(x) line."
+          body: "In Step 3, standard ELBO drew only a single latent sample from the encoder $q_\\phi(z \\mid x)$, so any mismatch against the true posterior loosened the bound. **Importance Weighted Autoencoders (IWAE)** instead draw $K$ independent candidates and average their joint likelihood ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ *inside* the logarithm. Because $\\log$ is concave, **Jensen's inequality** says the log of an average beats the average of logs, so poor draws get down-weighted instead of dominating. In expectation, $\\mathcal{L}_K$ rises monotonically toward $\\log p(x)$, though the finite 80-trial plot shows tiny Monte Carlo wobble near the ceiling.",
+          callout: "Notice how sharply the purple curve jumps from $K = 1$ toward the dashed orange $\\log p(x)$ line."
         }
       ],
       visibleControls: ["view", "iwaeSamplesK", "beta", "latentSigma"],
       visibleLayers: ["vae"],
       focusHandles: ["handle-iwae"],
-      takeaway: "Increasing importance samples K monotonically tightens the marginal likelihood lower bound toward true log p(x).",
-      whyExplanation: "Averaging K importance likelihood ratios inside the logarithm invokes Jensen's inequality on a tighter multi-sample estimator, pulling the IWAE bound upward toward the dashed true log p(x) ceiling (see [Lab 2.6](#lab=probabilistic-inverse-flows-smdp)).",
+      takeaway: "Increasing importance samples K monotonically tightens the expected marginal likelihood bound toward log p(x).",
+      whyExplanation: "Averaging $K$ importance ratios before applying the concave logarithm invokes Jensen's inequality on a lower-variance estimator, guaranteeing $\\mathcal{L}_K \\ge \\mathcal{L}_1$ in expectation. Stepping from $K = 8$ to $16$ or $32$ pushes the blue marker into the dashed $\\log p(x)$ ceiling band (see [Lab 2.6](#lab=probabilistic-inverse-flows-smdp)).",
       goal: {
         prompt: "Select K = 16 or K = 32.",
         check: (sim) => sim.iwaeSamplesK >= 16,
@@ -618,7 +618,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-5",
       title: "Normalizing-Flow Prior vs Gaussian Prior",
-      body: "Here we combine flows and VAEs directly. In the left panel, orange points form a bimodal target posterior while hollow slate circles show an isotropic Gaussian prior trapped in the empty gap between modes. With only 1 coupling layer, the blue flow-warped prior can stretch only one axis; raise coupling layers to 2 or more so both modes align and boost ELBO gain above 1.8 nats in the right panel.",
+      body: "Now unite normalizing flows and VAEs in one model to fix the rigid Gaussian prior bottleneck. On the left, orange dots form two separated target posterior modes (`Target q`), while hollow slate rings show a centered isotropic Gaussian prior (`Gauss`) wasting probability mass in the empty gap between them. With just 1 coupling layer, the blue flow prior (`Flow Prior`) stretches only one axis, yielding `Gauss KL` 3.65 vs `Flow KL` 2.69 for only +0.96 nats of `ELBO Gain` on the right. Raise Coupling Layers to 2 or more so alternating warps cover both orange modes and push `ELBO Gain` past 1.8 nats.",
       tryPrompt: "Increase Coupling Layers to 2 or more until Flow-Prior ELBO gain exceeds 1.8 nats.",
       presetPatch: { view: "prior", numLayers: 1, shiftAmp: 1.15, shearScale: 0.8 },
       canvasStage: "flow-prior-vae",
@@ -627,15 +627,15 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-5",
           kicker: "Flows Meet VAEs",
           title: "Solving the Gaussian Prior Bottleneck with Flow Priors",
-          body: "Standard VAEs penalize posteriors against a single centered Gaussian prior, creating an irreducible KL gap whenever the aggregate posterior has multiple modes or curved clusters. Passing a Gaussian base sample through a RealNVP flow prior transforms the prior itself into a multimodal density, slashing KL divergence and boosting the ELBO directly.",
-          callout: "Watch the blue warped prior split cleanly onto both orange modes as coupling layers increase."
+          body: "Standard VAEs penalize posteriors against a single centered Gaussian prior, creating an irreducible KL penalty whenever real data clusters into separated modes. Replacing that fixed prior with a RealNVP **flow prior** warps base Gaussian noise into a multimodal shape while keeping exact change-of-variables log-densities. The KL gap saved between Gaussian and flow priors flows straight into the ELBO as pure gain measured in nats. Stepping further, continuous-time score-based diffusion models generalize both invertible flows and latent variational transitions along stochastic differential trajectories.",
+          callout: "Watch the blue flow-prior cloud split cleanly onto both orange modes as layers increase."
         }
       ],
       visibleControls: ["view", "numLayers", "shiftAmp"],
       visibleLayers: ["prior"],
       focusHandles: ["handle-layers"],
       takeaway: "A normalizing-flow prior splits unimodal Gaussian mass across separated posterior modes, eliminating prior-mismatch ELBO loss.",
-      whyExplanation: "A single affine coupling layer transforms only one coordinate conditioned on the other, leaving substantial KL mismatch against diagonal bimodal targets. Adding a second alternating layer bends both axes onto the two orange modes, cutting Flow KL sharply and lifting ELBO gain above 1.8 nats.",
+      whyExplanation: "One coupling layer shifts only a single coordinate axis, leaving one direction misaligned with diagonal bimodal clusters and saving just 0.96 nats. Adding a second alternating layer folds both axes right onto the orange modes, slashing Flow KL from 2.69 to 1.22 and lifting ELBO gain to +2.43 nats.",
       goal: {
         prompt: "Raise coupling layers to 2 or more so Flow-Prior ELBO gain exceeds 1.8 nats",
         check: (sim) => {

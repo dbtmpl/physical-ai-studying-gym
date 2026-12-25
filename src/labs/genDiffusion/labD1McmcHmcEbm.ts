@@ -297,23 +297,23 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
       id: "intro-1",
       kicker: "High Dimensions",
       title: "Why Darts Miss High-Dimensional Shells",
-      body: "Imagine throwing random darts from a flashlight beam to measure the volume of a thin soap-bubble shell in 10 dimensions: almost every dart misses the shell or lands on one rare hit that swamps the average. On screen right now, the left/top panel plots the blue Effective Sample Size (ESS) ratio curve collapsing from dimension 1 to 20, with a green dot at $d = 10$ and a draggable Scale $s$ handle along the bottom rail. The right/bottom panel displays 24 normalized sample weights where the tallest amber bar already dominates the blue bars.",
-      callout: "See [Lab M.1](#lab=bayes-decision-kl-divergence) for foundational KL divergence properties.",
+      body: "**Importance Sampling** throws random darts from a Gaussian proposal $q(x)$ of width $s$ to estimate expectations under target $p(x)$, weighting each draw by $w_i \\propto p(x_i)/q(x_i)$. On the right/bottom, 24 bars show normalized weights for the first 24 of 120 draws (sample 0 amber, others blue). On the left/top, the blue curve plots **Effective Sample Size** $\\mathrm{ESS}/N$, where $\\mathrm{ESS} = 1 / \\sum_{i=1}^N w_i^2$ counts how many equal-weight samples those darts equal. In $d = 10$ with $s = 1.40$, shell volume grows as $r^d$, so rare spikes swallow the weight and drop $\\mathrm{ESS}/N$ to 25.4%.",
+      callout: "Drag Scale s below; see [Lab M.1](#lab=bayes-decision-kl-divergence) for KL divergence basics.",
       presetPatch: { view: "is", proposalScale: 1.4, dim: 10 }
     },
     {
       id: "intro-2",
       kicker: "Markov Chains",
       title: "From Importance Weights to Chains",
-      body: "When independent darts waste almost all their weights, we switch to a Markov chain that walks locally inside high-probability regions. In the left/top panel, blue contours shade a curved banana valley while the amber trail traces random-walk Metropolis proposals crawling slowly around the bend. The right/bottom bars track acceptance, lag-1 autocorrelation, and Hamiltonian energy drift.",
-      callout: "High lag-1 autocorrelation means successive samples barely move to fresh regions.",
+      body: "When global darts miss thin shells, we switch to a **Markov chain**, a walker whose next step depends only on its current state. **Random-Walk Metropolis** proposes an isotropic Gaussian jump and accepts $x'$ with probability $\\min(1, p(x')/p(x))$. On the left/top, blue contours shade a curved 2D banana valley while the amber trail bounces slowly around the bend. On the right/bottom, bars track acceptance (green), **lag-1 autocorrelation** (blue, 0 independent to 1 frozen), and energy error (purple). Blind tiny steps push autocorrelation near 0.92.",
+      callout: "Rejections happen when blind proposals jump off the ridge into steep low-density walls.",
       presetPatch: { view: "mcmc", method: "mh", stepSize: 0.08, leapfrogL: 10, corrRho: 0.65 }
     },
     {
       id: "intro-3",
       kicker: "Symplectic HMC",
       title: "Hamiltonian Dynamics & Leapfrog",
-      body: "Instead of stumbling blindly in random directions, Hamiltonian Monte Carlo pairs position with auxiliary momentum and slides along energy contours like a frictionless marble on a curved track. Notice the bright green leapfrog arc leaping smoothly across the curved banana valley while keeping acceptance high and autocorrelation low.",
+      body: "**Hamiltonian Monte Carlo (HMC)** turns negative log density into a potential bowl $U(x) = -\\ln p(x)$ and draws Gaussian momentum $v$ with kinetic energy $\\frac{1}{2}\\|v\\|^2$. Total Hamiltonian $H = U(x) + \\frac{1}{2}\\|v\\|^2$ lets the sampler coast like a frictionless bobsled along curved contours. Its **symplectic leapfrog integrator** runs $L$ hops of size $\\epsilon$, alternating momentum half-steps with position full-steps to keep volume and $H$ nearly conserved. The bright green arc sweeps smoothly across the valley with 99% acceptance and tiny purple energy error.",
       callout: "Compare with [Lab 0.5](#lab=lagrangian-symplectic-equivariance) for symplectic integrator invariants.",
       presetPatch: { view: "mcmc", method: "hmc", stepSize: 0.08, leapfrogL: 10, corrRho: 0.65 }
     },
@@ -321,16 +321,16 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
       id: "intro-4",
       kicker: "Energy-Based Models",
       title: "Unnormalized Boltzmann Densities",
-      body: "What if we do not know the target density formula in advance and must learn it from data? Energy-based models define probability via an unnormalized Boltzmann density $p_\\theta(x) = \\frac{1}{Z_\\theta} e^{-E_\\theta(x)}$. On screen, the blue curve shows the bimodal target density, the purple curve shows the learned model density, and the right panel tracks discrete KL divergence across gradient updates.",
-      callout: "Computing the normalizing partition function $Z_\\theta$ requires integrating over all states.",
+      body: "Steps 2 and 3 assume we know $U(x)$, yet datasets give only samples and no closed-form density. An **Energy-Based Model (EBM)** learns an energy $E_\\theta(x)$ and defines probabilities via the **Boltzmann density** $p_\\theta(x) = \\exp(-E_\\theta(x)) / Z_\\theta$. The **partition function** $Z_\\theta = \\int \\exp(-E_\\theta(x))\\,dx$ normalizes total area to 1, an intractable integral in high dimensions. On screen, blue marks target density (`Data`), purple marks the learned model (`Model`), and right/bottom plots green KL divergence dropping across updates.",
+      callout: "Low energy means high probability; raising energy carves out forbidden gaps between peaks.",
       presetPatch: { view: "ebm", cdSteps: 8, lrSteps: 12 }
     },
     {
       id: "intro-5",
       kicker: "Contrastive Divergence",
       title: "Langevin Particles & CD Training",
-      body: "Contrastive Divergence avoids computing $Z_\\theta$ directly by pulling down energy at true data points while pushing up energy at negative particles (shown as amber ticks along the bottom axis) generated by short Langevin chains. Increasing Langevin steps and training iterations carves two deeper energy wells around the bimodal data peaks.",
-      callout: "Short-run Langevin dynamics approximates the intractable model expectation gradient.",
+      body: "Since computing $Z_\\theta$ directly fails in high dimensions, **Contrastive Divergence** (CD-$k$) replaces the intractable model term with sampling. Each update runs short $k$-step **Langevin MCMC chains** (downhill energy gradient plus Gaussian noise) to drop **negative particles** at current model peaks, shown as amber `Neg` ticks below. Training pulls $E_\\theta(x)$ down on blue data peaks and pushes it up on amber ticks so spurious modes shrink. At 11 steps and 18 iterations, both purple humps align with data and KL drops to 0.383.",
+      callout: "Short-run Langevin dynamics supplies negative particles without ever integrating $Z_\\theta$ explicitly.",
       presetPatch: { view: "ebm", cdSteps: 11, lrSteps: 18 }
     }
   ],
@@ -339,23 +339,23 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
     {
       id: "step-1",
       title: "Importance Sampling Collapse",
-      body: "In the left panel, the blue curve traces the analytical Effective Sample Size (ESS) ratio across dimensions 1 to 20 for your chosen proposal width $s$, with a green dot marking the active dimension. In the right panel, 24 vertical bars show normalized sample weights where a single amber spike swallows most of the total mass whenever the proposal scale mismatches the target.",
-      tryPrompt: "Drag the Scale s handle or adjust Proposal Scale and Dimension until ESS ratio exceeds 50%.",
+      body: "Watch how sensitive importance weights are to proposal width $s$ when drawing from $q(x)$ to estimate a standard Gaussian target $p(x)$. On the left, the blue curve traces the analytical **Effective Sample Size** ratio $\\mathrm{ESS}/N$ across $d = 1..20$, with a green dot at $d = 12, s = 1.60$ sitting at 6.2% (16 effective draws of 120). On the right, 24 bars plot the first 24 normalized weights $w_i$ (sample 0 amber, others blue), where rare spikes dwarf flat neighbors. Tightening $s$ toward 1.0 aligns the shells and lifts $\\mathrm{ESS}/N$ past 50%.",
+      tryPrompt: "Drag the Scale s handle left or adjust Proposal Scale s and Dimension d until ESS ratio exceeds 50%.",
       presetPatch: { view: "is", proposalScale: 1.6, dim: 12 },
       bridgePages: [
         {
           id: "bridge-1",
           kicker: "Curse of Dimensionality",
           title: "Thin Shells in High-Dimensional Space",
-          body: "In 1D or 2D, a slightly wide Gaussian proposal still overlaps the target peak. By 12 to 20 dimensions, volume grows exponentially with radius so probability mass concentrates in a narrow spherical shell; any variance mismatch puts nearly all proposal draws outside that shell, collapsing Effective Sample Size toward one single lucky sample.",
-          callout: "Watch how tightening proposal scale s toward 1.0 restores balanced weights across all draws."
+          body: "In 1D or 2D, a Gaussian proposal that is slightly too wide still overlaps the target peak nicely, keeping most importance weights moderate. By 12 to 20 dimensions, spherical shell volume grows like $r^d$, pulling probability mass off the origin into a razor-thin shell around radius $\\sqrt{d}$. When proposal width $s$ mismatches target width 1.0, almost every dart lands in the wrong shell and receives near-zero weight. One rare dart that happens to graze the target shell swallows almost all probability mass, collapsing $\\mathrm{ESS}$ toward a single sample.",
+          callout: "Watch how tightening proposal scale $s$ toward 1.0 restores balanced heights across all 24 bars."
         }
       ],
       visibleControls: ["view", "proposalScale", "dim"],
       visibleLayers: ["is-curve", "weights-bar"],
       focusHandles: ["proposalScale"],
-      takeaway: "Effective sample size drops exponentially as dimension increases whenever proposal variance mismatches the target.",
-      whyExplanation: "In high dimensions, probability mass sits on a thin radial shell rather than near the origin. Matching proposal scale s toward 1.0 aligns the proposal shell with the target shell, preventing one exponential likelihood ratio from dominating and lifting the ESS ratio above 50%.",
+      takeaway: "Effective sample size drops exponentially with dimension whenever proposal width mismatches the target shell.",
+      whyExplanation: "Because high-dimensional Gaussian mass lies on a thin shell at radius $\\sqrt{d}$, even a modest scale mismatch multiplies log-weight variance by $d$. Pulling $s$ closer to 1.0 overlaps the proposal and target shells, flattening the normalized weight spikes and lifting the analytical $\\mathrm{ESS}$ ratio above 50%.",
       goal: {
         prompt: "Reduce proposal scale or dimension until ESS ratio exceeds 50%",
         check: (sim: LabD1Sim) => {
@@ -380,13 +380,13 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
           "It oscillates periodically with zero decay"
         ],
         correctIndex: 1,
-        explanation: "Weight variance grows exponentially with dimension whenever proposal and target variances differ, concentrating all mass on a single draw."
+        explanation: "Weight variance grows exponentially with dimension whenever proposal and target variances differ, concentrating all mass on a single lucky draw."
       }
     },
     {
       id: "step-2",
       title: "MCMC & Symplectic HMC on Curved Valleys",
-      body: "Switching from independent importance weights to a Markov chain, the left panel plots a curved 2D banana density in blue with the sampled chain path in amber and the latest leapfrog momentum arc in green. Right now Metropolis random-walk proposals crawl slowly along the valley (`Lag-1 Autocorr` near 0.94). Switch to HMC to let gradients steer distant proposals.",
+      body: "Switching from independent darts to a local Markov chain solves shell-missing in high dimensions, yet blind proposals still stall on narrow curved ridges. The left panel shades a 2D banana density in blue with the sampled chain path in amber and, for HMC, the latest leapfrog momentum arc in green. Right now **Random-Walk Metropolis** (`MH`) takes blind steps of size 0.14 along curvature $\\rho = 0.78$: proposals either bounce off steep walls or shuffle tiny distances, pinning `Lag-1 Autocorr` near 0.94 with 89% acceptance. Switching to **HMC** lets energy gradients and random momentum $v$ glide around the bend, jumping cleanly across the valley while pushing acceptance past 90%.",
       tryPrompt: "Switch Sampler Method to HMC so acceptance exceeds 90% and lag-1 autocorrelation drops below 0.75.",
       presetPatch: { view: "mcmc", method: "mh", stepSize: 0.14, leapfrogL: 10, corrRho: 0.78 },
       bridgePages: [
@@ -394,15 +394,15 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
           id: "bridge-2",
           kicker: "Weights to Chains",
           title: "Replacing Global Darts with Gradient-Guided Dynamics",
-          body: "Importance sampling fails in high dimensions because unguided draws miss thin target manifolds. Markov Chain Monte Carlo stays on the manifold by taking sequential steps, yet isotropic random-walk Metropolis proposals still bounce off steep valley walls. By introducing auxiliary momentum and following energy gradients, Hamiltonian Monte Carlo glides smoothly along curved contours.",
-          callout: "Compare the meandering amber chain in Metropolis against the sweeping green leapfrog arc in HMC."
+          body: "Importance sampling collapses because unguided global draws miss thin target regions, so Markov Chain Monte Carlo stays inside high-density regions via sequential updates. Yet isotropic Random-Walk Metropolis still fails geometrically on curved valleys: large blind jumps strike low-density walls and get rejected, while tiny jumps creep forward with high lag-1 autocorrelation. Hamiltonian Monte Carlo fixes this by pairing position with auxiliary momentum $v$ (often written $p$ in mechanics textbooks alongside position $q$, matching the formula card). Following the potential gradient $\\nabla U(x)$ turns random stumbling into long, curved arcs that conserve total energy.",
+          callout: "Compare the cramped amber trail in Metropolis against the sweeping green leapfrog arc in HMC."
         }
       ],
       visibleControls: ["view", "method", "stepSize", "leapfrogL"],
       visibleLayers: ["density-grid", "mcmc-path", "leapfrog-arc"],
       focusHandles: ["stepSize", "leapfrogL"],
-      takeaway: "HMC exploits energy gradients to traverse curved probability valleys with high acceptance and low autocorrelation.",
-      whyExplanation: "Metropolis random walks make blind isotropic jumps that either stay tiny (high autocorrelation) or hit steep walls. HMC integrates Hamiltonian equations with analytical potential gradients, proposing distant states along constant-energy contours so acceptance exceeds 90% while lag-1 autocorrelation falls.",
+      takeaway: "HMC exploits energy gradients and momentum to traverse curved valleys with high acceptance and low autocorrelation.",
+      whyExplanation: "Blind Gaussian proposals have no map of the banana canyon, so big jumps hit steep walls and small jumps leave consecutive states tightly correlated. HMC uses analytical gradients of $U(x)$ to curve momentum trajectories along constant-energy contours, delivering distant accepted states that cut lag-1 autocorrelation below 0.75.",
       goal: {
         prompt: "Switch to HMC with acceptance above 90% and lag-1 autocorrelation below 0.75",
         check: (sim: LabD1Sim) => {
@@ -448,14 +448,14 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
     {
       id: "step-3",
       title: "Tuning Step Size and Trajectory Length",
-      body: "Here the valley curvature is steepened and the leapfrog step size $\\epsilon$ starts at 0.18, creating visible discretization error in total Hamiltonian energy (`Mean Ham Error` in the right panel). Drag the step size handle left or lower the slider below 0.10 to watch the purple energy error bar shrink while preserving high acceptance.",
+      body: "Even HMC needs a careful step size $\\epsilon$, because the symplectic leapfrog integrator takes finite hops of $L$ alternating momentum half-steps and position full-steps. Here valley curvature is steepened to $\\rho = 0.85$ and $\\epsilon$ starts at 0.18 with $L = 18$, causing visible energy drift: total Hamiltonian $H = U(x) + \\frac{1}{2}\\|v\\|^2$ fluctuates enough to push the purple `Mean Ham Error` bar to 0.065. Because leapfrog discretization error scales as $\\mathcal{O}(\\epsilon^2)$, cutting $\\epsilon$ in half shrinks energy error by roughly four times. Lower Step Size eps below 0.10 to keep the bobsled hugging the true energy shell with `Mean Ham Error` under 0.015.",
       tryPrompt: "Lower Step Size eps below 0.10 so Mean Hamiltonian Error drops below 0.015.",
       presetPatch: { view: "mcmc", method: "hmc", stepSize: 0.18, leapfrogL: 18, corrRho: 0.85 },
       visibleControls: ["view", "method", "stepSize", "leapfrogL"],
       visibleLayers: ["mcmc-metrics"],
       focusHandles: ["stepSize", "leapfrogL"],
       takeaway: "Symplectic leapfrog error scales quadratically with step size, requiring balanced tuning for accuracy and mixing.",
-      whyExplanation: "Although the leapfrog integrator is symplectic and volume-preserving, its finite step size introduces $O(\\epsilon^2)$ local Hamiltonian energy error. Reducing $\\epsilon$ below 0.10 cuts discretization drift below 0.015 so proposals stay tightly on the constant-energy shell.",
+      whyExplanation: "Each leapfrog step preserves phase-space volume exactly, yet finite discretization leaves an $\\mathcal{O}(\\epsilon^2)$ ripple in total energy $H$. Shrinking $\\epsilon$ from 0.18 below 0.10 suppresses those curvature overshoots sharply, pulling the purple error bar under 0.015 while keeping acceptance near 98%.",
       goal: {
         prompt: "Lower step size below 0.10 until mean Hamiltonian error drops below 0.015",
         check: (sim: LabD1Sim) => {
@@ -490,7 +490,7 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
     {
       id: "step-4",
       title: "Energy-Based Models & Contrastive Divergence",
-      body: "In the left panel, the blue curve shows the bimodal target density, the purple curve shows the learned Boltzmann density $p_\\theta(x)$, and amber tick marks along the bottom show Langevin negative particles. The right panel tracks discrete KL divergence across iterations. Raise Langevin steps and learning iterations so Contrastive Divergence deepens both energy wells.",
+      body: "Now flip from sampling a known energy bowl to training an unknown energy function $E_\\theta(x)$ from observed data. On the left, the blue curve marks the true bimodal data density (`Data`), the purple curve shows the current Boltzmann model $p_\\theta(x) = \\exp(-E_\\theta(x)) / Z_\\theta$ (`Model`), and amber bottom ticks (`Neg`) show Langevin negative particles. With only 5 Langevin steps and 2 learning iterations, those negative particles barely reach the model peaks and green discrete KL on the right stalls near 0.553. Raise both sliders so Contrastive Divergence pulls energy down on data peaks and pushes energy up on negative particles until final KL falls below 0.46.",
       tryPrompt: "Increase CD Langevin Steps and Learning Iterations until final KL drops below 0.46.",
       presetPatch: { view: "ebm", cdSteps: 5, lrSteps: 2 },
       bridgePages: [
@@ -498,15 +498,15 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
           id: "bridge-4",
           kicker: "Sampling to Learning",
           title: "Using Short-Run MCMC to Train Unknown Energies",
-          body: "In Steps 2 and 3, the energy landscape was fixed and known in advance. In Energy-Based Models, we flip the problem: we observe data samples and want to learn an energy function whose peaks match the data. Because the partition function gradient is intractable, Contrastive Divergence runs short Langevin MCMC chains to generate negative particles whose energy gets pushed up while data energy gets pulled down.",
-          callout: "Notice how both the purple Boltzmann curve and green KL history respond as training progresses."
+          body: "In Steps 2 and 3, the energy landscape $U(x)$ was fixed in advance and MCMC only collected samples from it. In Energy-Based Models, we flip that relationship: we observe samples and want to sculpt $E_\\theta(x)$ so its Boltzmann density matches the data. Differentiating the log-likelihood creates two competing forces: pull $E_\\theta(x)$ down at real data points, and push $E_\\theta(x)$ up at points sampled from the current model. Because $Z_\\theta$ is intractable, Contrastive Divergence approximates those model samples with short $k$-step Langevin MCMC chains producing amber negative particles.",
+          callout: "Watch both purple density humps rise onto the blue peaks while the green KL curve slopes downward."
         }
       ],
       visibleControls: ["view", "cdSteps", "lrSteps"],
       visibleLayers: ["ebm-density", "energy-curve", "negative-particles", "kl-history"],
       focusHandles: ["cdSteps", "lrSteps"],
-      takeaway: "Contrastive divergence aligns an unnormalized energy landscape with data by contrasting true samples against Langevin negative particles.",
-      whyExplanation: "Maximum likelihood updates require expectations under the current model, which are intractable due to the partition function. Running longer Langevin chains and more gradient iterations moves negative particles closer to the model modes, lowering KL divergence between true and learned densities below 0.46.",
+      takeaway: "Contrastive divergence sculpts an unnormalized energy landscape by contrasting real data against Langevin negative particles.",
+      whyExplanation: "Very short chains with few gradient updates misplace the negative particles, leaving spurious probability mass in the valley between modes. Giving the Langevin chains more steps lets negative particles settle on current model peaks so gradient ascent raises their energy accurately, driving discrete KL below 0.46.",
       goal: {
         prompt: "Raise CD Langevin steps and learning iterations until final KL drops below 0.46",
         check: (sim: LabD1Sim) => {
