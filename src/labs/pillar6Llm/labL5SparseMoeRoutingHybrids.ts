@@ -265,7 +265,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "moe-collapse",
       label: "Routing Collapse",
-      description: "Unbalanced router assigns nearly all tokens to a single expert, creating severe imbalance and high drop rate.",
+      description: "Unbalanced router funnels every token to the first two experts, starving the other six and dropping over 80% of slots.",
       params: { view: "counts", numExperts: 8, topK: 2, auxAlpha: 0.0, capacityFactor: 0.75, routerTemp: 0.5, hybridAttnRatio: 0.25 }
     },
     {
@@ -353,7 +353,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "intro-1",
       kicker: "Conditional Computation",
       title: "Routing Tokens Through a Team of Specialists",
-      body: "Imagine an emergency triage desk with eight specialist doctors (`E0` through `E7`): sending every patient to all eight specialists grinds the clinic to a halt. A sparse Mixture-of-Experts (`MoE`) layer routes each token to only one or two specialists, growing total parameters without raising active FLOPs. On screen right now, the left (or top) bar chart plots token loads across `E0` through `E7` against a dashed red capacity line (bars above it turn red and spill tokens), while the right (or bottom) panel shows entropy, drop rate, and active compute gauges above the bottom drag handle.",
+      body: "Imagine an emergency triage desk with eight specialist doctors (`E0` through `E7`): sending every patient to all eight doctors grinds the clinic to a halt. A sparse Mixture-of-Experts (`MoE`) layer replaces one dense Feed-Forward Network (`FFN`) with eight specialists scored by a lightweight softmax router, running only one or two experts per token. On the left (or top) panel, blue bars plot token counts across `E0` through `E7` against a dashed red capacity line (`Cap`), turning red on overflow. The right (or bottom) panel shows normalized entropy, dropped tokens, active floating-point operation (`FLOP`) ratio, and auxiliary loss above the drag handle.",
       callout: "Scale total parameters freely while activating only a sparse subset of experts per token.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 1.25, topK: 2 }
     },
@@ -361,7 +361,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "intro-2",
       kicker: "Token Gating",
       title: "Top-K Token-to-Expert Routing",
-      body: "A compact linear gate scores every expert for each incoming token and converts those scores into probabilities via softmax. Picking only the top $k$ experts per token concentrates compute on the most relevant feed-forward subnetworks while leaving idle experts unexecuted.",
+      body: "How does a token choose its specialists inside an MoE block? A compact linear gate scores all eight experts and turns those scores into probabilities via softmax. Executing only the top $k$ experts concentrates compute on the most relevant subnetworks while leaving idle experts untouched. Right now, Switch **Top-1** gating runs only `0.125` (`1/8`) of a dense eight-expert FFN per token, whereas **Top-2** runs `0.250` (`2/8`) and blends two specialists. Either way, total stored knowledge scales with all eight experts.",
       callout: "Selecting Top-1 instead of Top-2 halves active feed-forward compute per token.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 1.25, topK: 1 }
     },
@@ -369,7 +369,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "intro-3",
       kicker: "Routing Pathology",
       title: "The Routing Collapse Feedback Loop",
-      body: "Left unchecked, sparse routers fall into a rich-get-richer feedback loop: experts that happen to receive early tokens get more gradient updates, improve faster, and win even more tokens. As the left panel shows when load-balance weight is zero, `E0` and `E1` overflow their red capacity cap while `E4` through `E7` sit completely starved.",
+      body: "Why can't we simply let the router pick freely during training? Left unchecked, sparse routers fall into a rich-get-richer feedback loop called routing collapse: whichever experts win early tokens receive more gradient updates, improve faster, and capture even more tokens. On the left panel with load-balance weight at `0.0` and tight capacity (`Cap: 6.0`), `E0` and `E1` swallow all 32 tokens each, overflow past the dashed red line, and drop `81.3%` of slots. Meanwhile `E2` through `E7` sit completely starved at zero, crushing normalized entropy to `0.28`.",
       callout: "Unbalanced routers waste model capacity and trigger severe token dropping.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 0.75, topK: 2 }
     },
@@ -377,7 +377,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "intro-4",
       kicker: "Auxiliary Loss",
       title: "Switch Transformer Load-Balancing Loss",
-      body: "To break that collapse loop, Switch Transformers add a differentiable auxiliary penalty proportional to the dot product of dispatched token fraction $f_i$ and average router probability $P_i$ across all $N$ experts. Minimizing this product nudges both the router probabilities and actual assignments toward a uniform distribution.",
+      body: "To break routing collapse, Switch Transformers add a differentiable auxiliary loss: $\\alpha N \\sum_{i=1}^{N} f_i P_i$. Here $N = 8$ is the expert count and $\\alpha$ weights the penalty. Multiplying the hard dispatched fraction $f_i$ (the non-differentiable `argmax` or top-k count share) by the differentiable mean router probability $P_i$ supplies smooth gradients that push overloaded experts down and lift starved ones. At load-balance alpha `0.8`, tokens spread across experts and normalized entropy climbs to `0.95`.",
       callout: "Raising load-balance alpha spreads tokens evenly and revives starved experts.",
       presetPatch: { view: "counts", auxAlpha: 0.8, capacityFactor: 1.5, topK: 2 }
     },
@@ -385,7 +385,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       id: "intro-5",
       kicker: "Hybrid Layer Stacks",
       title: "Interleaving Attention, SSM, and MoE Layers",
-      body: "Sparse MoE slims down feed-forward compute, yet pure self-attention layers still accumulate massive key-value (`KV`) caches at 128K context as explored in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt). Modern hybrid models interleave a small fraction of attention layers with recurrent state-space (`SSM`) layers on top of MoE blocks, shrinking memory dramatically while preserving sharp long-range recall.",
+      body: "Sparse MoE shrinks FFN math, yet pure self-attention stacks still accumulate a huge `16.00 GiB` Key-Value (`KV`) cache at 128K context across 32 layers, as seen in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder). State-space model (`SSM`) layers from [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt) instead compress history into a tiny constant state of `0.002 GiB` per layer. Interleaving both architectures delivers the best of each world. On the right panel's 32-layer grid, 25% blue attention layers and 75% green SSM layers cut 128K KV memory nearly 75% to `4.05 GiB` while keeping recall at `90.5%`.",
       callout: "Combining sparse MoE with an attention-SSM hybrid cuts 128K KV memory without sacrificing recall.",
       presetPatch: { view: "hybrid", hybridAttnRatio: 0.25, auxAlpha: 0.8, capacityFactor: 1.5 }
     }
@@ -395,13 +395,13 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "step-1",
       title: "Curing Routing Collapse with Auxiliary Loss",
-      body: "With load-balance alpha set to $0.0$, early biases trap nearly every token on experts `E0` and `E1`, starving `E3` through `E7` and crushing normalized entropy. Raise Load-Balance Alpha to $0.7$ or higher (either via the slider or by dragging the handle right) to spread tokens evenly across all eight experts.",
+      body: "Start in `Counts & Gauges` with load-balance alpha at `0.0`: early router bias traps all 32 tokens inside `E0` and `E1` while starving `E2` through `E7` at zero. Those two red bars blast past the dashed `Cap: 10.0` line, dropping `68.8%` of dispatched slots and sinking normalized entropy (blue bar, right panel) to `0.59`. We care because starved specialists hold dead parameters you still pay memory to store. Raise Load-Balance Alpha to `0.7` or higher (slider or drag handle right) to lift entropy near `0.95` and wake idle experts.",
       tryPrompt: "Raise Load-Balance Alpha to 0.7 or higher to balance expert token counts.",
       presetPatch: { view: "counts", auxAlpha: 0.0, capacityFactor: 1.25, topK: 2 },
       visibleControls: ["auxAlpha"],
       visibleLayers: ["counts"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "The Switch auxiliary loss penalizes any expert whose routing probability and token fraction rise above uniform share, redirecting gradients toward underused experts until normalized entropy climbs near 1.0.",
+      whyExplanation: "Multiplying hard dispatch fraction by differentiable mean router probability penalizes any overloaded specialist. Gradient updates therefore lower logits for dominant experts and redistribute tokens smoothly until normalized entropy approaches 1.0.",
       takeaway: "Auxiliary load balancing prevents router collapse and keeps all expert capacity active.",
       goal: {
         prompt: "Raise load-balance alpha to 0.7 or higher in Counts view.",
@@ -428,7 +428,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "step-2",
       title: "Switch Routing Top-1 Compute Reduction",
-      body: "Notice in the right panel that routing each token to two experts keeps the active compute fraction at $0.250$ of a dense 8-expert layer. Switch Transformers cut that routing overhead further by dispatching each token to only a single expert. Switch Experts per Token from Top-2 to Top-1 and watch the active FLOP ratio drop in half to $0.125$.",
+      body: "Look at the purple `Active FLOP Ratio` bar in the right panel: routing each token to two of our eight specialist doctors uses `0.250` of a dense eight-expert FFN. Why pay for two matrix multiplies if one strong specialist suffices? Switch Transformers simplify routing by sending each token to just one expert, halving both FFN compute and cross-device dispatch communication while keeping all eight parameter banks intact. Change Experts per Token from `Top-2` to `Top-1` and watch the active FLOP ratio drop to `0.125`.",
       tryPrompt: "Switch Experts per Token from Top-2 to Top-1.",
       presetPatch: { view: "counts", topK: 2, auxAlpha: 0.5 },
       bridgePages: [
@@ -436,14 +436,14 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
           id: "bridge-2",
           kicker: "Sparsity",
           title: "Halving Compute via Top-1 Gating",
-          body: "In Step 1 you restored healthy load balance across experts. Now ask whether every token truly needs two experts at every layer. Routing to a single expert per token simplifies tensor dispatch and halves per-token feed-forward math while keeping the full parameter pool intact.",
+          body: "In Step 1 you broke the rich-get-richer collapse loop so all eight specialists stay active during training. Now ask whether every incoming token truly needs two doctors in every layer. Sending each token to a single top-ranked expert removes a second FFN pass and halves all-to-all token shuffling across GPUs. You trade a slight drop in multi-expert blending for a clean 2x cut in per-token active math, keeping the full eight-expert knowledge pool ready for rare inputs.",
           callout: "Top-1 gating trades multi-expert blending for 2x lower active compute per token."
         }
       ],
       visibleControls: ["topK"],
       visibleLayers: ["counts"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Each additional selected expert requires executing another feed-forward matrix multiply per token, so dropping from Top-2 to Top-1 cuts active arithmetic work and all-to-all communication in half.",
+      whyExplanation: "Every extra chosen specialist forces another FFN matrix multiplication and another network dispatch per token. Moving from two experts down to one cuts active arithmetic work and all-to-all communication volume exactly in half.",
       takeaway: "Top-1 Switch routing halves active feed-forward FLOPs while preserving total parameter capacity.",
       goal: {
         prompt: "Set Experts per Token to Top-1 in Counts view.",
@@ -470,7 +470,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "step-3",
       title: "Expert Capacity Buffers and Dropped Tokens",
-      body: "Hardware accelerators allocate static, fixed-size tensor buffers for every expert before a forward pass runs. Even with balanced routing, a tight capacity factor of $0.75$ causes red bars to surge past the dashed capacity line and drop over $30\\%$ of tokens. Raise Capacity Factor to $1.50$ or higher (or drag the handle upward) until dropped tokens fall below $5\\%$.",
+      body: "Even when load-balance alpha is `1.0` and normalized entropy reaches `0.96`, random token variance still pushes some specialists slightly above the average load. Here a tight Capacity Factor of `0.75` sets the dashed red cap at only `Cap: 6.0` slots per expert, turning seven bars red and dropping `32.8%` of tokens (over `30%`). Dropped tokens skip the expert FFN completely, hurting accuracy. Raise Capacity Factor to `1.50` or higher (or drag the handle up) until `Cap` reaches `12.0` and dropped tokens fall below `5%`.",
       tryPrompt: "Raise Capacity Factor to 1.50 or higher to bring dropped tokens below 5%.",
       presetPatch: { view: "counts", capacityFactor: 0.75, auxAlpha: 1.0, topK: 2 },
       bridgePages: [
@@ -478,14 +478,14 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
           id: "bridge-3",
           kicker: "Hardware Buffers",
           title: "Static Tensor Shapes vs. Dynamic Routing",
-          body: "Unlike dynamic Python loops, GPU and TPU kernels compile against fixed buffer dimensions. Each expert receives slots scaled by the capacity factor; tokens arriving after a buffer fills must skip that layer via the residual path, trading wasted padding memory for lower drop rates.",
+          body: "Unlike dynamic Python lists, compiled GPU and TPU kernels demand static, fixed-size tensor shapes before a step begins. MoE layers enforce this using a Capacity Factor (`CF`), giving every expert `CF × (tokens × k / N)` slots rounded up to a whole number. When a sudden burst fills an expert's buffer, overflow tokens are dropped from that specialist and forwarded untouched along the residual skip path. Higher `CF` buys safety against drops at the cost of extra zero-padded buffer memory.",
           callout: "Larger capacity factors guard against surge imbalance at the cost of extra buffer padding."
         }
       ],
       visibleControls: ["capacityFactor"],
       visibleLayers: ["counts"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Widening the capacity factor allocates more buffer slots per expert above the uniform average, absorbing natural token-routing fluctuations so fewer activations bypass computation.",
+      whyExplanation: "Increasing buffer slots above the uniform average gives each kernel headroom for natural batch-to-batch routing fluctuations. Padding unused slots costs modest extra memory while stopping overflow tokens from bypassing the FFN layer.",
       takeaway: "Generous capacity buffers prevent token dropping during uneven routing surges.",
       goal: {
         prompt: "Raise Capacity Factor to 1.50 or higher so dropped tokens fall below 5%.",
@@ -514,7 +514,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       },
       formalization: {
         label: "Expert Buffer Capacity",
-        formula: "C = \\left\\lceil \\frac{\\text{Tokens} \\cdot k}{N} \\cdot \\text{Capacity Factor} \\right\\rceil",
+        formula: "C = \\left\\lceil \\frac{\\text{Tokens} \\cdot k}{N} \\cdot \\text{CF} \\right\\rceil",
         citations: ["fedus2022switch"]
       },
       microCheck: {
@@ -532,7 +532,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "step-4",
       title: "Smoothing Router Temperatures in Heatmap View",
-      body: "Now switch from aggregate bar counts to individual token decisions in the Routing Heatmap view. At a cold router temperature ($T = 0.3$), each token row locks almost deterministically onto one bright blue expert cell. Raise Router Temperature to $1.5$ or higher to soften the softmax distribution across neighboring experts.",
+      body: "Aggregate bar counts hide whether individual tokens feel confident or uncertain about their chosen specialists. Look at the `Routing Heatmap` view: ten sample tokens (`T0` through `T9`) form the rows and eight experts (`E0` through `E7`) form the columns, shaded from pale (`P = 0.0`) to deep blue (`P = 1.0`). At cold temperature `T = 0.3`, each row locks rigidly onto one bright blue cell and entropy drops to `0.23`. Raise Router Temperature to `1.5` or higher to soften those sharp locks into diffuse bands.",
       tryPrompt: "Raise Router Temperature to 1.5 or higher in Routing Heatmap view.",
       presetPatch: { view: "heatmap", routerTemp: 0.3, numExperts: 8, auxAlpha: 0.2 },
       bridgePages: [
@@ -540,14 +540,14 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
           id: "bridge-4",
           kicker: "Gating Contrast",
           title: "Reading Token-by-Expert Routing Heatmaps",
-          body: "Aggregate counts hide whether individual tokens have sharp or diffuse gating weights. The heatmap displays ten sample tokens (`T0` through `T9`) as rows and eight experts (`E0` through `E7`) as columns, colored by each token's softmax routing probability.",
+          body: "Before selecting specialists, the router computes raw compatibility scores called logits $s_i$ for each expert. It divides those logits by Router Temperature $T$ inside softmax to produce routing probabilities. A cold temperature amplifies tiny logit gaps into near-binary one-hot picks, which can starve gradients on runner-up experts early in training. A warm temperature compresses those gaps, lighting up neighboring columns across tokens `T0` through `T9` so weights become diffuse and exploratory.",
           callout: "Warm temperatures broaden probability mass across experts for smoother early training."
         }
       ],
       visibleControls: ["view", "routerTemp"],
       visibleLayers: ["heatmap"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Dividing router logits by a larger temperature compresses logit differences before the exponential softmax step, spreading weight more evenly across experts and increasing gating entropy.",
+      whyExplanation: "Scaling logits by 1/T shrinks relative score differences before exponentiation. That keeps runner-up experts from collapsing toward zero weight, lifting normalized entropy from 0.23 up to 0.89 and easing gradient flow during optimization.",
       takeaway: "Router temperature directly tunes the sharpness and entropy of per-token softmax gating.",
       goal: {
         prompt: "Raise Router Temperature to 1.5 or higher in Routing Heatmap view.",
@@ -574,7 +574,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
     {
       id: "step-5",
       title: "Balancing Attention and SSM Layers in Hybrid MoE",
-      body: "Even with sparse MoE layers, a pure 32-layer attention stack (`100%` attention share) consumes $16.0\\text{ GiB}$ of KV cache at 128K context. Switch to the Attn-SSM Hybrid view and lower Attention Layer Share from $100\\%$ down to $25\\%$ or lower (interleaving one attention layer per three state-space layers) to slash KV memory by $75\\%$ while keeping long-range recall above $90\\%$.",
+      body: "Sparse MoE cuts FFN compute, yet it leaves the KV cache of attention layers untouched. On the right panel's 32-layer grid at `100%` blue attention share, storing keys and values across 128K tokens consumes `16.00 GiB` of memory (orange bar) for `99.9%` recall (blue bar). Replacing most layers with green constant-state SSM blocks slashes that bottleneck while retaining retrieval quality. Switch to `Attn-SSM Hybrid` if needed and lower Attention Layer Share to `25%` or below to cut KV memory nearly `75%` (`4.05 GiB`) while keeping recall above `90%`.",
       tryPrompt: "Lower Attention Layer Share to 25% or below in Attn-SSM Hybrid view.",
       presetPatch: { view: "hybrid", hybridAttnRatio: 1.0, auxAlpha: 0.8, capacityFactor: 1.5 },
       bridgePages: [
@@ -582,14 +582,14 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
           id: "bridge-5",
           kicker: "Hybrid Architectures",
           title: "Why Pure Attention Hits a Long-Context Memory Wall",
-          body: "Self-attention from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) excels at exact retrieval over arbitrary distances, yet its KV cache grows linearly with sequence length and layer count. State-space blocks from [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt) compress history into a tiny constant state; interleaving both yields a sweet spot on the memory-recall frontier.",
+          body: "Standard self-attention from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) excels at exact associative lookup across arbitrary spans, yet its KV cache grows linearly with context length and layer count. Selective SSM layers from [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt) instead fold history into a tiny constant state that never bloats with length. Jamba-style hybrid MoE backbones interleave both families in one stack. Keeping 12.5% to 25% attention layers preserves needle-in-a-haystack recall while SSM layers eliminate most KV memory growth.",
           callout: "Replacing 75% of attention layers with SSM blocks cuts KV cache 4x with minimal recall loss."
         }
       ],
       visibleControls: ["view", "hybridAttnRatio"],
       visibleLayers: ["hybrid"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Only attention layers store per-token keys and values across 128K tokens, whereas SSM layers maintain a fixed recurrent state; keeping one in four layers as attention preserves global associative lookup while eliminating three-quarters of KV memory.",
+      whyExplanation: "Per-token keys and values accumulate exclusively inside attention blocks, whereas recurrent SSM layers hold a fixed-size summary regardless of prompt length. Retaining one attention layer per three SSM layers removes three-quarters of linear cache bloat while keeping 90.5% long-range lookup.",
       takeaway: "Attention-SSM hybrid MoE stacks capture near-full long-context recall at a fraction of pure-attention KV memory.",
       goal: {
         prompt: "Lower Attention Layer Share to 25% or below in Attn-SSM Hybrid view.",

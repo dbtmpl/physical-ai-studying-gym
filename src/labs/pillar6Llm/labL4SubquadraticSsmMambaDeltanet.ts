@@ -302,7 +302,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       id: "intro-1",
       kicker: "The Sequence Memory Wall",
       title: "Escaping the Quadratic Key-Value Cache",
-      body: "Standard transformers from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) compare every new query against every past token, so compute grows quadratically as $O(L^2 d)$ and the key-value cache balloons across 100k-token contexts. On screen right now, the left panel plots log-scale FLOPs across sequence length, comparing quadratic attention (red dashed) against linear state-space recurrence (blue solid) with a draggable state-size slider below. The right panel contrasts associative recall error between additive linear attention (orange) and DeltaNet (green).",
+      body: "Standard transformers from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) score every query against every past token, so compute scales quadratically as $\\mathcal{O}(L^2 d)$ with sequence length $L$ and width $d$, while the key-value (KV) cache grows linearly with context. State-Space Models (SSMs) replace that growing cache with a fixed-size state of dimension $N$, cutting compute to $\\mathcal{O}(L N d)$. On the left, compare quadratic attention (red dashed) against linear SSM FLOPs (blue solid). On the right, compare associative recall mean squared error (MSE) for linear attention (orange) versus DeltaNet (green).",
       callout: "Recurrent fixed-size states run in O(L) time, avoiding the quadratic key-value bottleneck.",
       presetPatch: { view: "complexity_delta", stateDimN: 16, selectiveStrength: 0.0, assocPairs: 6, tttInnerLr: 0.35 }
     },
@@ -310,7 +310,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       id: "intro-2",
       kicker: "State-Space Models",
       title: "Fixed Decay Forgets Sparse Signals",
-      body: "Linear time-invariant (LTI) state-space models compress history into a single state vector updated via zero-order hold discretization. On the left panel now, the orange LTI trace blurs and forgets the green dashed target pulses because a constant decay rate treats every incoming token identically, drowning sharp cues in background noise.",
+      body: "Classic Linear Time-Invariant (LTI) SSMs compress token history via a continuous differential equation $\\dot{h} = A h + B x$, where $h$ is the hidden state, $x$ is the input, and $A, B$ are fixed matrices. Zero-order hold (ZOH) discretization holds each token constant across one step $\\Delta$, yielding a fixed discrete decay $h_t = \\bar{A} h_{t-1} + \\bar{B} x_t$. On the left, the orange LTI trace blurs the green dashed target pulses (MSE 0.685) because constant decay treats noise and salient cues identically. At selective strength 0.0, the blue trace lags even harder (MSE 0.905).",
       callout: "Fixed-decay LTI recurrence runs in linear time but washes out sparse target pulses.",
       presetPatch: { view: "selective", stateDimN: 16, selectiveStrength: 0.0, assocPairs: 6, tttInnerLr: 0.35 }
     },
@@ -318,7 +318,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       id: "intro-3",
       kicker: "Mamba Selectivity",
       title: "Input-Dependent Gating Locks Onto Salient Tokens",
-      body: "Mamba solves LTI amnesia by making step size $\\Delta$, input projection $B$, and output projection $C$ depend on the current token. Salient pulses widen the blue gate bars on the right so new values latch into state, while distractor tokens close the gate so stored context persists cleanly across long stretches.",
+      body: "Mamba introduces a Selective SSM that breaks the fixed-decay trap by turning step size $\\Delta_t$, input map $B_t$, and output map $C_t$ into functions of the current token $x_t$. When a salient pulse arrives, the model emits a large $\\Delta_t$, turning the right-panel gate bar blue so the new value latches into state. During background distractor tokens, $\\Delta_t$ shrinks close to zero (gray bars) so stored memory stays frozen against noise. Raising selective strength from 0.0 to 0.8 pulls the blue trace onto the green targets and cuts selective MSE from 0.905 to 0.113.",
       callout: "Input-dependent gating lets selective state-space models remember cues and ignore noise.",
       presetPatch: { view: "selective", stateDimN: 16, selectiveStrength: 0.8, assocPairs: 6, tttInnerLr: 0.35 }
     },
@@ -326,7 +326,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       id: "intro-4",
       kicker: "DeltaNet Correction",
       title: "Erasing Stale Memories with the Delta Rule",
-      body: "Plain linear attention sums key-value outer products $S = \\sum v k^T$, causing crosstalk whenever the same key is updated with a new value. DeltaNet uses an error-correcting delta rule $S_t = S_{t-1} + \\beta (v_t - S_{t-1} k_t) k_t^T$ to subtract the stale prediction before writing, cutting associative recall error dramatically.",
+      body: "Associative recall tests whether a fixed memory matrix can update a key-value binding when the same key $k_t$ reappears with a new value $v_t$. Additive linear attention sums outer products, $S_t = S_{t-1} + v_t k_t^\\top$, piling stale and new values onto the same direction and causing crosstalk at 6 pairs (orange MSE 0.141). DeltaNet fixes this with the error-correcting delta rule: $S_t = S_{t-1} + \\beta_t (v_t - S_{t-1} k_t) k_t^\\top$. Querying the stale prediction $S_{t-1} k_t$ first lets it subtract the old value and write only the residual, dropping green MSE to 0.014.",
       callout: "Delta updates actively overwrite stale key-value bindings instead of accumulating crosstalk.",
       presetPatch: { view: "complexity_delta", stateDimN: 32, selectiveStrength: 0.8, assocPairs: 6, tttInnerLr: 0.35 }
     },
@@ -334,7 +334,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       id: "intro-5",
       kicker: "Test-Time Training",
       title: "Hidden States as Fast-Weight Neural Networks",
-      body: "Test-Time Training (TTT) goes one step further: the hidden state itself is a fast-weight matrix $W_t$ trained at inference time via inner gradient descent on a self-supervised reconstruction loss. On screen now, the left curve tracks pre-update loss (orange) vs post-update error (green) across token steps, while the right curve shows recall MSE across inner learning rates.",
+      body: "Notice that DeltaNet's update equals one gradient-descent step on the squared error $\\frac{1}{2}\\|W k_t - v_t\\|^2$, connecting recurrent memory to online learning. Test-Time Training (TTT) pushes this further by making the hidden state a small nonlinear fast-weight network $W_t$ that runs inner-loop gradient steps with learning rate $\\eta_{\\text{in}}$ on every token. On the left, orange dashed pre-update loss falls to green post-step error as $W_t$ adapts. On the right, the purple sweep shows recall MSE versus inner learning rate; at 0.8 inside the stable [0.6, 1.2] basin, the green dot hits 0.015.",
       callout: "TTT turns sequence compression into online inner-loop gradient descent over fast weights.",
       presetPatch: { view: "ttt", stateDimN: 32, selectiveStrength: 0.8, assocPairs: 6, tttInnerLr: 0.8 }
     }
@@ -344,13 +344,13 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
     {
       id: "step-1",
       title: "Enable Selective Gating to Reduce Retention Error",
-      body: "In the Selective SSM view, the left panel compares target pulses (green dashed) against a fixed LTI trace (orange) and a selective Mamba trace (blue). Starting with selective strength at zero, the blue trace overlaps the blurry orange LTI baseline. Raise Selective Strength to 0.8 or higher so the gate bars open on salient pulses and selective retention MSE drops below LTI MSE.",
+      body: "In the Selective SSM view, the left panel plots green dashed target pulses against the fixed LTI baseline (orange, MSE 0.685) and the selective Mamba trace (blue). Starting with Selective Strength at 0.0, the blue trace barely reacts to salient pulses (MSE 0.905) because its step size never widens on cues. On the right, tall blue gate bars mark large $\\Delta_t$ writes while short gray bars preserve existing state during distractors. Raise Selective Strength to 0.8 or higher so the gates open on salient pulses and selective MSE drops below the orange LTI baseline.",
       tryPrompt: "Raise Selective Strength to 0.8 or higher in the Selective SSM view.",
       presetPatch: { view: "selective", stateDimN: 16, selectiveStrength: 0.0, assocPairs: 6, tttInnerLr: 0.35 },
       visibleControls: ["view", "selectiveStrength"],
       visibleLayers: ["selective"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "We solved the LTI forgetting failure where constant decay smears sparse signals. Input-dependent gating expands the transition step on salient tokens and shrinks it on distractors, preserving target memory across time.",
+      whyExplanation: "Fixed-decay recurrences smear sparse cues and distractors equally through one immutable transition rate. Input-dependent gating makes the discretization step respond to token salience, widening writes during sharp pulses and locking memory shut across noisy stretches.",
       takeaway: "Input-dependent selection lets recurrent state spaces retain sparse target cues while filtering out noise.",
       goal: {
         prompt: "Raise Selective Strength to 0.8 or higher so selective MSE falls below LTI MSE.",
@@ -383,7 +383,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
     {
       id: "step-2",
       title: "Scale State Dimension N to Shift the FLOP Crossover",
-      body: "Switch to the Complexity & Delta view. The left panel plots attention FLOPs (red dashed) against state-space FLOPs (blue solid) on a log scale across sequence lengths. Starting from state dimension N = 4, raise State Dim N to 32 or higher and watch the blue curve shift upward, moving the sequence-length crossover point rightward as recurrent state capacity grows.",
+      body: "Switch to the Complexity & Delta view to inspect log-scale FLOPs across sequence lengths 512 to 32768 for attention (red dashed) versus an SSM (blue solid). Starting at State Dim N = 4, drag or raise N to 32 or higher and watch the blue line lift upward across every sequence length, narrowing the gap to attention as per-token state work grows. Conceptually, a larger state $N$ pushes the break-even crossover rightward. On this sampled grid at width $d = 512$, attention already exceeds the SSM at 512 tokens, so the readout stays at 512 while the blue curve climbs from 275M (N = 4) to 319M FLOPs (N = 32).",
       tryPrompt: "Switch to Complexity & Delta view and raise State Dim N to 32 or higher.",
       presetPatch: { view: "complexity_delta", stateDimN: 4, selectiveStrength: 0.8, assocPairs: 6, tttInnerLr: 0.35 },
       bridgePages: [
@@ -391,14 +391,14 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           id: "bridge-2",
           kicker: "FLOP Crossover",
           title: "Trading State Capacity for Crossover Length",
-          body: "In Step 1 we saw how selective gating protects memory quality; now we inspect compute cost as context grows. A state-space layer processes each token in linear time proportional to state dimension N, whereas standard attention pays quadratic cost in sequence length L. Larger N boosts memory capacity at the price of a higher per-token constant.",
-          callout: "Watch the crossover sequence length shift rightward as State Dim N grows."
+          body: "Step 1 showed how input-selective gating lets a tiny fixed state retain sparse pulses amid clutter. Now we ask when linear recurrence also beats full attention on raw compute cost as context length $L$ grows. Attention pairs every query with every key in $\\mathcal{O}(L^2 d)$ FLOPs, whereas an SSM updates $N$ state channels per feature in $\\mathcal{O}(L N d)$ FLOPs. Increasing state dimension $N$ gives the recurrence more memory capacity, yet it raises the per-token constant and pushes the theoretical break-even length rightward.",
+          callout: "Watch the blue SSM curve lift upward as State Dim N grows from 4 toward 64."
         }
       ],
       visibleControls: ["view", "stateDimN"],
       visibleLayers: ["complexity"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "We quantified the compute crossover between quadratic attention and linear recurrence. Increasing state dimension N multiplies the per-token recurrent projection cost, shifting the break-even sequence length higher.",
+      whyExplanation: "Recurrent sequence models win asymptotically because their cost scales linearly rather than quadratically in context length. Widening the hidden state dimension boosts representational capacity while raising the linear slope, trading higher short-context FLOPs for better long-range fidelity.",
       takeaway: "Linear recurrence beats quadratic attention beyond a crossover length set by the state dimension.",
       goal: {
         prompt: "Raise State Dim N to 32 or higher in the Complexity & Delta view.",
@@ -428,7 +428,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
     {
       id: "step-3",
       title: "Trigger Repeated-Key Overwrites in DeltaNet",
-      body: "Look at the right panel in Complexity & Delta view, which compares associative recall error between additive linear attention (orange) and DeltaNet (green). With only 2 association pairs, keys never collide and both errors stay small. Raise Assoc Pairs to 6 or higher so keys repeat with new values, exposing additive crosstalk while DeltaNet keeps error low.",
+      body: "Watch the right panel in Complexity & Delta view, where orange measures additive linear attention MSE and green measures DeltaNet MSE. With only 2 association pairs, keys never repeat and both errors stay tiny (0.021 vs 0.018). Raise Assoc Pairs to 6 or higher so keys reappear with updated values. Notice additive outer products pile conflicting values together, spiking orange linear MSE to 0.141 at 6 pairs (0.227 at 10 pairs), while DeltaNet subtracts its stale prediction before writing and keeps green MSE down at 0.014.",
       tryPrompt: "Raise Assoc Pairs to 6 or higher in the Complexity & Delta view.",
       presetPatch: { view: "complexity_delta", stateDimN: 32, selectiveStrength: 0.8, assocPairs: 2, tttInnerLr: 0.35 },
       bridgePages: [
@@ -436,14 +436,14 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           id: "bridge-3",
           kicker: "Associative Recall",
           title: "Why Additive Memory Breaks on Key Overwrites",
-          body: "Standard linear attention writes each key-value pair by summing outer products into a matrix, never erasing prior values when a key reappears. DeltaNet first queries the matrix to predict the old value, then adds only the residual error, cleanly overwriting stale bindings without quadratic attention.",
+          body: "Even when an SSM runs cheaply at long context, a recurrent matrix still faces a memory interference problem known as associative recall. Suppose a sequence binds key $k_1$ to value $v_1$, then later reassigns that exact same key $k_1$ to a brand-new value $v_2$. Pure additive linear attention simply sums both outer products into its matrix, blending the obsolete binding with the fresh answer. Error-correcting delta updates fix this by checking what the matrix currently predicts for $k_t$ before writing the correction.",
           callout: "Delta updates prevent outer-product crosstalk when recurring keys are reassigned."
         }
       ],
       visibleControls: ["assocPairs", "view"],
       visibleLayers: ["delta"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "We revealed why naive linear attention fails associative overwrites. Additive outer products sum conflicting values onto the same key direction, whereas the delta rule subtracts the prior projection before writing.",
+      whyExplanation: "Accumulating rank-one updates works only when keys stay orthogonal and never collide. When recurring keys require overwriting, the delta term projects out old predictions along the incoming key direction, erasing stale entries inside fixed-capacity storage.",
       takeaway: "Error-correcting delta updates eliminate stale-key crosstalk inside fixed-size recurrent memory.",
       goal: {
         prompt: "Raise Assoc Pairs to 6 or higher so repeated keys trigger DeltaNet error correction.",
@@ -470,13 +470,13 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           "It uses zero-order hold discretization"
         ],
         correctIndex: 1,
-        explanation: "Summing outer products leaves old values embedded in the matrix, whereas DeltaNet subtracts S_{t-1} k_t before writing the new target."
+        explanation: "Summing outer products leaves old values embedded in the matrix, whereas DeltaNet subtracts $S_{t-1} k_t$ before writing the new target."
       }
     },
     {
       id: "step-4",
       title: "Adapt Fast Weights with Test-Time Training",
-      body: "Switch to the Test-Time Training view. Here the hidden state is a nonlinear fast-weight matrix updated by one inner gradient step on each incoming key-value token. At inner learning rate 0.0, fast weights never adapt and recall error stays high. Tune Inner Learning Rate into the sweet spot (around 0.6 to 1.2) so post-step errors collapse and recall MSE drops below 0.025 without overshooting.",
+      body: "Switch to the Test-Time Training view starting with Inner Learning Rate at 0.0 across 6 association pairs. With zero step size, the fast weights never move, so orange pre-update loss and green post-step error overlap on the left and recall MSE stalls at 0.055 (above the 0.025 green dashed target line). Tune Inner Learning Rate into the stable [0.6, 1.2] sweet spot, where green post-step dots plunge below orange pre-update loss and MSE drops to 0.015 near 0.8. Push past 2.0 and updates overshoot, driving the red dot back upward toward 0.134 at 2.5.",
       tryPrompt: "Switch to Test-Time Training view and tune Inner Learning Rate so recall MSE drops below 0.025.",
       presetPatch: { view: "ttt", stateDimN: 32, selectiveStrength: 0.8, assocPairs: 6, tttInnerLr: 0.0 },
       bridgePages: [
@@ -484,14 +484,14 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           id: "bridge-4",
           kicker: "Test-Time Training",
           title: "Turning Sequence State Into an Inner-Loop Learner",
-          body: "DeltaNet performs a single linear error correction per step, which can be viewed as one step of gradient descent on a quadratic loss. Test-Time Training (TTT) generalizes this idea by making the recurrent hidden state a nonlinear fast-weight network that takes inner-loop gradient steps on every token stream, trading sensitivity to the inner learning rate for richer expressive capacity.",
+          body: "Look closely at DeltaNet's residual term $(v_t - S_{t-1} k_t) k_t^\\top$: it equals the negative gradient of the quadratic objective $\\frac{1}{2}\\|W k_t - v_t\\|^2$ with respect to matrix $W$. Test-Time Training (TTT) builds directly on this equivalence by treating the hidden state as a small nonlinear fast-weight network, here $\\tanh(W_t k_t)$, trained online as tokens stream past. Instead of a fixed linear update, each token triggers an inner-loop gradient step scaled by inner learning rate $\\eta_{\\text{in}}$. Just like normal optimization, step size controls convergence versus overshoot.",
           callout: "Watch post-update step error plunge inside the inner learning-rate sweet spot."
         }
       ],
       visibleControls: ["view", "tttInnerLr", "assocPairs"],
       visibleLayers: ["ttt"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "We connected delta updates to online gradient optimization. When the inner learning rate is zero, fast weights freeze; inside the stable basin, each step cuts token loss sharply, while too large a step overshoots and raises recall error.",
+      whyExplanation: "Treating hidden memory as a trainable model reframes inference into streaming optimization. Frozen weights fail to absorb new bindings, moderate steps descend cleanly into low-loss basins around 0.8 to 1.0, and aggressive rates bounce violently across the objective valley.",
       takeaway: "Test-Time Training turns recurrent memory into online fast-weight gradient descent with an optimal inner step size.",
       goal: {
         prompt: "Tune Inner Learning Rate in Test-Time Training view so fast-weight recall MSE drops below 0.025.",
@@ -518,13 +518,13 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           "Association pairs are deleted from the input stream"
         ],
         correctIndex: 1,
-        explanation: "Just like outer-loop SGD, an excessive inner learning rate causes fast-weight updates to overshoot on each token, degrading associative recall."
+        explanation: "Just like outer-loop stochastic gradient descent (SGD), an excessive inner learning rate causes fast-weight updates to overshoot on each token, degrading associative recall."
       }
     },
     {
       id: "step-5",
       title: "Achieve Precision Selective Retention",
-      body: "Return to the Selective SSM view starting from weak selectivity (0.2). Raise Selective Strength to 1.0 to verify that full input-dependent gating drives the blue selective state trace tightly onto the green target pulses and pushes selective retention MSE below 0.10.",
+      body: "Return to the Selective SSM view starting from weak selectivity at 0.2, where the blue trace tracks only part of each green dashed pulse and yields MSE 0.590 against LTI's 0.685. Inspect the right panel as you move the slider: weak selectivity keeps gate bars middling, letting noise leak between pulses. Raise Selective Strength to 1.0 so salient pulses open blue gates to maximum height while distractor tokens clamp gray bars near 0.02. The blue trace snaps tightly onto the green target pulses and selective MSE drops to 0.028, well below the 0.10 target.",
       tryPrompt: "Switch to Selective SSM view and set Selective Strength to 1.0.",
       presetPatch: { view: "selective", stateDimN: 32, selectiveStrength: 0.2, assocPairs: 6, tttInnerLr: 0.8 },
       bridgePages: [
@@ -532,14 +532,14 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           id: "bridge-5",
           kicker: "Precision Gating",
           title: "Closing the Gap to Exact Pulse Retention",
-          body: "Having seen how linear delta rules and nonlinear TTT fast weights resolve key-value interference, we return to scalar pulse gating to confirm how high selectivity isolates signal from background clutter.",
+          body: "We have traced subquadratic sequence modeling from basic fixed-decay recurrences up to error-correcting delta rules and online fast-weight learning. Every step tackled the same core tension: how to fit long-range history into fixed memory without blurring cues or letting keys collide. Before wrapping up, return to the Selective SSM view to verify the precision limit of scalar pulse gating. Pushing selectivity all the way to 1.0 shows how cleanly dynamic gates separate sparse targets from background clutter.",
           callout: "Confirm selective retention error drops below 0.10 at maximum selectivity."
         }
       ],
       visibleControls: ["view", "selectiveStrength"],
       visibleLayers: ["selective"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "At full selectivity, the input gate opens wide on salient cues and closes tightly during quiescent noise intervals, minimizing mean-squared retention error against the ground-truth pulse train.",
+      whyExplanation: "Maximal selectivity turns the continuous transition into a near-binary latch. Big discretization steps overwrite state rapidly whenever high-salience inputs occur, whereas tiny steps hold exponential decay near unity so intervening noise leaves stored values untouched.",
       takeaway: "Strong input selectivity lets recurrent state spaces hold sparse information accurately across noisy horizons.",
       goal: {
         prompt: "Set Selective Strength to 1.0 in Selective SSM view so selective MSE is below 0.10.",
@@ -566,7 +566,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
           "It doubles the model parameter count"
         ],
         correctIndex: 1,
-        explanation: "A tiny gate step during noise keeps exp(-Delta) near 1, preserving the previously latched target value untouched."
+        explanation: "A tiny gate step during noise keeps $\\exp(-\\Delta_t A)$ near 1, preserving the previously latched target value untouched."
       }
     }
   ],
@@ -585,7 +585,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ],
       correctIndex: 1,
       hint: "Consider the dimensions of the query-key attention score matrix.",
-      explanation: "Computing pairwise dot products between L queries and L keys produces an L x L matrix, yielding O(L^2) time and KV-cache growth."
+      explanation: "Computing pairwise dot products between $L$ queries and $L$ keys produces an $L \\times L$ matrix, yielding $O(L^2)$ time and KV-cache growth."
     },
     {
       id: "quiz-2",
@@ -600,7 +600,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ],
       correctIndex: 3,
       hint: "Recall the exponential matrix mapping used for piecewise-constant inputs.",
-      explanation: "Zero-order hold discretization turns continuous dynamics dx/dt = Ax + Bu into discrete recurrent updates h_t = A_d h_{t-1} + B_d x_t."
+      explanation: "Zero-order hold discretization turns continuous dynamics $\\dot{h} = A h + B x$ into discrete recurrent updates $h_t = \\bar{A} h_{t-1} + \\bar{B} x_t$."
     },
     {
       id: "quiz-3",
@@ -615,7 +615,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ],
       correctIndex: 0,
       hint: "Compare constant decay rates against input-dependent gates.",
-      explanation: "Constant LTI decay blurs all tokens uniformly, while input-dependent Delta, B, and C projections let Mamba selectively retain or drop content."
+      explanation: "Constant LTI decay blurs all tokens uniformly, while input-dependent $\\Delta_t$, $B_t$, and $C_t$ projections let Mamba selectively retain or drop content."
     },
     {
       id: "quiz-4",
@@ -629,8 +629,8 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
         "It caps context length at 512 tokens"
       ],
       correctIndex: 2,
-      hint: "Look at the (v_t - S_{t-1} k_t) residual term in the update.",
-      explanation: "By subtracting S_{t-1} k_t before adding the new outer product, DeltaNet overwrites outdated key-value associations cleanly."
+      hint: "Look at the $v_t - S_{t-1} k_t$ residual term in the update.",
+      explanation: "By subtracting $S_{t-1} k_t$ before adding the new outer product, DeltaNet overwrites outdated key-value associations cleanly."
     },
     {
       id: "quiz-5",

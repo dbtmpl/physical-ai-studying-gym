@@ -218,40 +218,40 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       id: "intro-1",
       kicker: "Sequential Chains",
       title: "Tracking a Noisy Beacon Across Time",
-      body: "Suppose a warehouse robot moves between three zones while reading a noisy radio beacon that randomly flips zones. On the canvas right now, the left panel displays a $10 \\times 3$ smoothed posterior heatmap (blue, orange, green) overlaid with an orange Viterbi path, while the right panel charts the marginal state-belief distribution across time steps alongside sequence log-evidence. Extending static graphs from [Lab M.5](#lab=graphical-models-dsep-belief-prop), Markov transitions chain latent states $z_t$ forward in time.",
-      callout: "Time evolution couples successive latent states into a directed Markov chain.",
+      body: "A warehouse robot moves across $K = 3$ hidden zones $z_t \\in \\{0, 1, 2\\}$ over $T = 10$ steps (`0` to `9`) while reading noisy radio pings $x_t$ (78% accurate). A **Hidden Markov Model (HMM)** chains consecutive zones via a **switch probability** $p_{\\mathrm{switch}}$ controlling how often the robot leaves its zone. On the left, the `10x3` heatmap shows smoothed posteriors (blue, orange, green) with an orange Viterbi path. On the right, stacked belief bars appear below sequence log-evidence. Extending [Lab M.5](#lab=graphical-models-dsep-belief-prop), Markov links $z_{t-1} \\to z_t$ propagate evidence across time.",
+      callout: "Temporal Markov links chain hidden states forward in time so noisy pings inform neighboring steps.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.06, obsNoise: 0.8, processNoise: 0.15 }
     },
     {
       id: "intro-2",
       kicker: "Discrete HMMs",
       title: "Forward-Backward Message Passing",
-      body: "Discrete Hidden Markov Models compute exact posterior marginals $\\gamma_t(s)$ via scaled forward messages $\\alpha_t$ and backward messages $\\beta_t$. The normalization constant yields the exact sequence log-evidence.",
-      callout: "Forward-backward smoothing combines past evidence and future lookahead.",
+      body: "An HMM runs two **sum-product** passes across all ten pings to infer exact zone probabilities at each step. The **forward message** $\\alpha_t(s)$ sweeps $1 \\to T$, tracking causal belief from past and present pings. Rescaling $\\alpha_t$ at every step stops floating-point underflow, and summing the log-normalizers gives exact **sequence log-evidence** $\\ln p(x_{1:T})$. The **backward message** $\\beta_t(s)$ sweeps $T \\to 1$, scoring how strongly future pings support zone $s$. Multiplying them yields the smoothed marginal $\\gamma_t(s) \\propto \\alpha_t(s)\\beta_t(s)$.",
+      callout: "Forward-backward smoothing fuses past evidence and future lookahead while scaling prevents underflow.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.18, obsNoise: 0.8, processNoise: 0.15 }
     },
     {
       id: "intro-3",
       kicker: "Viterbi Decoding",
       title: "Max-Sum Sequence Decoding",
-      body: "While forward-backward computes marginal probabilities for each time step, Viterbi decoding extracts the single globally most likely state sequence using max-sum recursion and backtracking pointers.",
-      callout: "Viterbi finds the optimal global path through the discrete trellis.",
+      body: "Picking the top marginal zone $\\arg\\max_s \\gamma_t(s)$ independently at each tick can assemble unlikely zone jumps. At switch rate `0.18`, per-step winners hop through State 2 (`0011122100`), whereas the best full sequence stays in State 1 (`0011111100`). **Viterbi decoding** replaces sums with maximizations in log space (a **max-sum recursion**, or max-product in probability space). It records a **backtracking pointer** to the best prior zone at every cell, then traces $T \\to 1$ to recover the unbroken orange path.",
+      callout: "Viterbi swaps sums for maxes and backtracks pointers to recover the single best global trajectory.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.35, obsNoise: 0.8, processNoise: 0.15 }
     },
     {
       id: "intro-4",
       kicker: "Linear-Gaussian Filtering",
       title: "Kalman Filtering and Information Precision",
-      body: "For continuous state spaces, linear-Gaussian dynamics yield the Kalman filter. The optimal Kalman gain balances prediction uncertainty against sensor noise, bridging Gaussian precision forms studied in [Lab M.2](#lab=gaussian-precision-exponential-family).",
-      callout: "Kalman filtering maintains recursive mean and covariance estimates online.",
+      body: "For continuous states like 1D position and velocity $(x_t, v_t)$ over 24 steps (`0` to `23`), finite zone tables no longer work. Linear-Gaussian dynamics solve this with the **Kalman filter**, tracking only a mean and covariance matrix, extending [Lab M.2](#lab=gaussian-precision-exponential-family). Between ticks, **process noise** $Q$ captures unmodeled disturbances and widens predicted covariance $P$. When an orange ping arrives with **sensor noise variance** $R$, the **Kalman gain** balances prediction against measurement via $P/(P + R)$.",
+      callout: "The Kalman gain weights predicted covariance P against sensor variance R on every update.",
       presetPatch: { view: "kalman", obsNoise: 1.0, processNoise: 0.15, hmmSwitchProb: 0.18 }
     },
     {
       id: "intro-5",
       kicker: "Acausal Smoothing",
       title: "RTS Smoothing for Uncertainty Reduction",
-      body: "The Rauch-Tung-Striebel (RTS) smoother runs a backward pass over filter estimates, drastically reducing estimation variance. This foundational smoothing underpins nonlinear SLAM pipelines in [Lab 4.5](#lab=ekf-factor-graph-slam).",
-      callout: "Acausal smoothing incorporates future measurements to tighten state variance.",
+      body: "A **causal** forward Kalman filter sees only pings from `0` to $t$, so it lags slightly behind sudden turns. Offline, the **Rauch-Tung-Striebel (RTS) smoother** adds a backward pass (`23` down to `0`) to send future observations back to earlier steps. At default noise, the purple smoothed curve hugs the green truth and drops MSE from `0.134` (filter) to `0.022`. Its purple 95% confidence band also shrinks noticeably relative to filtering. This smoother underpins factor-graph SLAM in [Lab 4.5](#lab=ekf-factor-graph-slam).",
+      callout: "The backward RTS pass shares future pings with earlier ticks to slash both lag and variance.",
       presetPatch: { view: "kalman", obsNoise: 0.8, processNoise: 0.15, hmmSwitchProb: 0.18 }
     }
   ],
@@ -260,13 +260,13 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     {
       id: "step-1",
       title: "Discrete HMM Transition Rate",
-      body: "In the left panel, the $10 \\times 3$ heatmap shows smoothed posterior probabilities $\\gamma_t(s)$ across three discrete states over time, overlaid with the orange Viterbi path. The right panel stacks the posterior belief across all 10 steps alongside sequence log-evidence. Raise the HMM switch probability to 0.25 or higher to observe faster regime switches.",
+      body: "Why does the transition prior matter when beacon pings are noisy? With a low switch probability (`0.06`), the HMM expects the robot to linger in one zone and resists brief ping bursts, holding the orange Viterbi path at `0011111100` with log-evidence `-12.57`. The left `10x3` heatmap displays smoothed marginals $\\gamma_t(s)$ while the right panel stacks the same probabilities across steps `0` through `9` alongside total sequence log-evidence. Raise HMM Switch Prob to `0.25` or higher to watch both the marginal beliefs and the Viterbi trajectory follow the State 2 pings (`0011122100`) and push log-evidence above `-10.5`.",
       tryPrompt: "Raise HMM Switch Prob to 0.25 or higher in Discrete HMM view.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.06, obsNoise: 0.8, processNoise: 0.15 },
       visibleControls: ["hmmSwitchProb", "obsNoise"],
       visibleLayers: ["hmm"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Raising the transition switch probability reduces the penalty for jumping between latent zones across consecutive steps, allowing both the marginal posterior mass and the globally optimal Viterbi path to track rapid observation shifts and altering total log-evidence.",
+      whyExplanation: "A larger off-diagonal transition entry lowers the log-probability penalty for changing zones between adjacent ticks. Because the observed beacon sequence genuinely visits State 0, State 1, State 2, and back to State 0, higher transition agility aligns better with the data, freeing the posterior mass and backtracking path to switch zones and raising total log-likelihood.",
       takeaway: "HMM transition parameters govern the expected duration and frequency of latent regime changes.",
       goal: {
         prompt: "Raise HMM Switch Prob to 0.25 or higher.",
@@ -293,7 +293,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     {
       id: "step-2",
       title: "Transition to Continuous Kalman View",
-      body: "Switch from the discrete HMM trellis to the continuous Kalman and RTS view. This tracks a 1D position and velocity trajectory subjected to process noise and noisy sensor measurements over 24 discrete time steps.",
+      body: "Discrete HMMs work whenever state can be grouped into a handful of named zones, because summing over three states takes only a tiny matrix multiply. Physical robot tracking, however, needs smooth position and velocity estimates $(x_t, v_t)$ instead of coarse zone IDs, which calls for continuous linear-Gaussian filtering. Right now you are still viewing the discrete HMM trellis with a high switch rate (`0.40`). Switch View Mode to Kalman & RTS to replace the trellis with a 24-step continuous position trajectory, scattered orange pings, causal filter curve, and acausal RTS smoother.",
       tryPrompt: "Switch view to Kalman & RTS to track continuous state trajectories.",
       presetPatch: { view: "hmm", hmmSwitchProb: 0.40, obsNoise: 0.8, processNoise: 0.15 },
       bridgePages: [
@@ -301,14 +301,14 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           id: "bridge-2",
           kicker: "Continuous Dynamics",
           title: "From Discrete Trellises to Linear-Gaussian State Space",
-          body: "While discrete hidden Markov models track categorical regimes over finite state alphabets, continuous robotics estimation requires linear-Gaussian state-space models. Here, transition matrices propagate position and velocity while covariance matrices capture spreading uncertainty between noisy measurements.",
-          callout: "Switch view mode to explore continuous filtering."
+          body: "In discrete HMMs, every belief is a probability vector over finite categories like States 0, 1, and 2. Moving to continuous position and velocity replaces that table with a bell curve parameterized by a mean vector $\\hat{x}_t$ and a covariance matrix $P_t$. A constant-velocity transition matrix $A$ advances the mean forward each tick, while **process noise covariance** $Q$ adds disturbance uncertainty from unmodeled accelerations between measurements. Switching views reveals this continuous estimator live across 24 discrete steps (`0` to `23`), along with a right-hand bar chart comparing raw observation, forward filter, and RTS smoother mean squared error.",
+          callout: "Switch View Mode to explore continuous linear-Gaussian filtering and smoothing."
         }
       ],
       visibleControls: ["view", "obsNoise", "processNoise"],
       visibleLayers: ["kalman"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Switching to the continuous Kalman and RTS view activates the 24-step kinematic estimator, plotting the true trajectory, scattered sensor dots, causal forward filter tracking, and backward smoothed estimates with their 95% uncertainty envelope.",
+      whyExplanation: "Changing modes activates the continuous 2D constant-velocity model tracking both position and velocity via recursive Gaussian updates. Instead of discrete zone bars, the canvas renders the true path in green, noisy pings in orange, causal filter estimates in blue, and acausal RTS output in purple with its 95% confidence envelope.",
       takeaway: "Linear-Gaussian state estimation models continuous kinematics with recursive Gaussian updates.",
       goal: {
         prompt: "Switch view mode to Kalman & RTS.",
@@ -335,7 +335,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
     {
       id: "step-3",
       title: "Sensor Noise Reduction",
-      body: "In the Kalman view, noisy observations are plotted as orange dots around the true green trajectory. Lower the sensor noise slider to 0.6 or below so the filter tracking MSE drops below 0.25.",
+      body: "Why can the Kalman filter still beat a raw sensor even when every ping carries noise? Right now Sensor Noise is set high (`1.50`), scattering the orange dots far from the true green curve (`Raw Obs MSE` is `2.249` and `Filter MSE` sits at `0.427`). As precision improves, the filter trusts each incoming ping more strongly rather than smoothing over it conservatively. Lower Sensor Noise to `0.60` or below so the Kalman gain rises and pulls `Filter MSE` below `0.25` (reaching `0.081` at `0.60`).",
       tryPrompt: "Lower Sensor Noise to 0.6 or below in Kalman view.",
       presetPatch: { view: "kalman", obsNoise: 1.5, processNoise: 0.15, hmmSwitchProb: 0.18 },
       bridgePages: [
@@ -343,14 +343,14 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           id: "bridge-3",
           kicker: "Sensor Precision",
           title: "Balancing Observation Trust and Prior Dynamics",
-          body: "The optimal Kalman gain dynamically blends the prior prediction with each incoming observation according to the ratio between sensor noise variance $R$ and predicted state covariance $P$. When sensor precision improves, measurements carry greater statistical weight in every recursive update.",
-          callout: "Watch filter tracking error shrink as sensor noise decreases."
+          body: "Every Kalman correction computes the **innovation**, which is the gap between the incoming ping and the predicted position. Its uncertainty is the **innovation covariance** $S = H P_{t|t-1} H^T + R$, which in 1D position updates simplifies to predicted variance plus measurement variance ($P + R$). The **Kalman gain** $K_t$ divides predicted variance by $S$, producing a weight between `0` and `1` that splits trust between the motion model and the sensor. When $R$ shrinks relative to $P$, $K_t$ climbs toward `1`, pulling the estimate close to each measurement; when $R$ explodes, $K_t$ falls toward `0` so the filter coasts on its motion prediction.",
+          callout: "Lower Sensor Noise to see the orange pings tighten and Filter MSE drop sharply."
         }
       ],
       visibleControls: ["obsNoise", "processNoise"],
       visibleLayers: ["kalman"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Lowering sensor noise shrinks the observation variance $R$ inside the Kalman gain denominator, causing the filter to trust incoming measurements more strongly and pull both filtered and smoothed estimates tightly toward the true trajectory.",
+      whyExplanation: "Shrinking the sensor noise scale squares down the variance $R$ inside the innovation denominator $S = P + R$, simultaneously reducing ping scatter and raising the optimal weight placed on fresh measurements. Consequently, both the blue causal trace and the purple smoothed curve track the true green curve far more accurately.",
       takeaway: "High sensor precision enables tighter state tracking when observation noise is small.",
       goal: {
         prompt: "Lower Sensor Noise to 0.6 or below in Kalman view.",
@@ -377,13 +377,13 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           "It diverges to infinity without affecting state updates"
         ],
         correctIndex: 1,
-        explanation: "When sensor noise $R$ is negligible, innovation covariance $S$ is dominated by $R$, making the Kalman gain weight measurements fully."
+        explanation: "When sensor noise $R$ is negligible, innovation covariance $S$ is dominated by predicted variance $P$, making the Kalman gain weight measurements fully."
       }
     },
     {
       id: "step-4",
       title: "RTS Smoothing Variance Tightening",
-      body: "The Rauch-Tung-Striebel smoother runs backward from the final time step to incorporate future observations. Reduce process noise to 0.16 or lower to observe a tightly constricted purple smoothed uncertainty band relative to raw filtering.",
+      body: "Knowing how tightly your robot obeys constant-velocity physics determines how much future readings can sharpen past estimates. Right now Process Noise sits high at `0.45`, telling the model to expect large unpredictable velocity jolts between ticks, which loosens the purple 95% RTS band around the trajectory. Notice that `RTS Smooth MSE` (`0.037`) already beats `Filter MSE` (`0.211`) because the backward pass uses all 24 pings. Lower Process Noise to `0.16` or below to strengthen dynamic coupling across steps and visibly constrict the purple uncertainty envelope.",
       tryPrompt: "Lower Process Noise to 0.16 or lower in Kalman view.",
       presetPatch: { view: "kalman", obsNoise: 1.0, processNoise: 0.45, hmmSwitchProb: 0.18 },
       bridgePages: [
@@ -391,14 +391,14 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
           id: "bridge-4",
           kicker: "Acausal Smoothing",
           title: "Incorporating Future Lookahead",
-          body: "Because a causal forward filter only conditions on observations received up to time $t$, its estimate lags behind sudden turns. The Rauch-Tung-Striebel smoother runs a backward pass from the final step to condition every state on the entire trajectory.",
-          callout: "Observe how smoothing uncertainty is narrower than forward filtering."
+          body: "Because a causal forward filter only conditions on observations collected up to time $t$, it reacts to turns only after noisy pings pull it off its old heading. Offline trajectory reconstruction removes that limitation via the **Rauch-Tung-Striebel (RTS) smoother**, which walks backward across the 24 steps from `t = 23` down to `t = 0`. At each tick, the smoother gain $G_t = P_{t|t} A^T P_{t+1|t}^{-1}$ measures how strongly tomorrow's refined estimate constrains today's pose. Lower process noise increases that cross-time correlation, allowing future pings to reach further back and squeeze the purple 95% uncertainty band tighter.",
+          callout: "Lower Process Noise and watch the purple 95% uncertainty band narrow tightly."
         }
       ],
       visibleControls: ["processNoise", "obsNoise"],
       visibleLayers: ["kalman"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Reducing process noise increases confidence in the constant-velocity transition dynamics between measurements, enabling the backward RTS pass to propagate future observations backward and tighten the purple 95% uncertainty band.",
+      whyExplanation: "Tightening the process noise parameter lowers $Q$ inside the predicted covariance $P_{t+1|t}$, strengthening the correlation encoded in the smoother gain $G_t$. With stronger trust in the constant-velocity link between consecutive ticks, the backward pass propagates future measurements further back and trims residual variance.",
       takeaway: "RTS smoothing achieves lower mean squared error than forward filtering by utilizing acausal future information.",
       goal: {
         prompt: "Lower Process Noise to 0.16 or lower in Kalman view.",

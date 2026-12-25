@@ -356,40 +356,40 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       id: "intro-1",
       kicker: "Markov Foundations",
       title: "Navigating a Slippery Warehouse Grid",
-      body: "Imagine programming a warehouse robot to cross a slippery floor toward a charging dock while avoiding a high-voltage hazard pit. On the canvas right now, the left panel renders a $4 \\times 4$ gridworld with a green goal (+1.0), red hazard (-1.0), slate obstacle walls, state value estimates, and blue directional policy arrows, while the right panel charts the Bellman residual shrinking on a log scale. Formalized as an MDP $(S, A, P, R, \\gamma)$, Bellman optimality backups contract values to a unique fixed point.",
-      callout: "Bellman backup operators contract the value space toward a unique fixed point.",
+      body: "A robot crosses a `4x4` slippery warehouse floor toward a green goal (`+1.0`), avoiding a red hazard (`-1.0`) and dark slate walls. This **MDP** tuple $(S, A, P, R, \\gamma)$ pairs cells $S$ and moves $A$ with slippery transitions $P(s' \\mid s, a)$ (`0.8` intended, `0.1` left, `0.1` right). Moves earn living reward $R = -0.04$, while $\\gamma \\in [0, 1)$ discounts future payoffs. Each cell displays **state value** $V(s)$ and its best blue arrow, solved by **Value Iteration** applying synchronous **Bellman optimality backups** that contract the log10 residual on the right.",
+      callout: "Every Bellman backup shrinks the worst-case value error across the grid by at most factor gamma.",
       presetPatch: { view: "mdp", gamma: 0.9, valueIterSteps: 20, wallBlocked: true }
     },
     {
       id: "intro-2",
       kicker: "Discounting",
       title: "The Role of Discount Factor Gamma",
-      body: "The discount factor $\\gamma \\in [0, 1)$ ensures infinite-horizon return sums remain bounded and models temporal preference. Low $\\gamma$ forces myopic short-horizon policies, while $\\gamma$ near $1$ propagates value around walls from distant future rewards.",
-      callout: "Discounting controls the effective planning horizon and convergence rate.",
+      body: "Without discounting, infinite reward sums can diverge, making policies impossible to compare. The discount factor $\\gamma \\in [0, 1)$ keeps geometric sums bounded and weighs near-term rewards more heavily. It sets an **effective planning horizon** of roughly $1/(1-\\gamma)$ steps. At $\\gamma = 0.50$, the horizon is only `2` steps, so the start value sits at `-0.064`. Raising $\\gamma$ to `0.85` extends it to nearly `7` steps, lifting the start value to `0.160` around the slate walls.",
+      callout: "Discount gamma controls both geometric convergence and how many steps ahead the robot cares about.",
       presetPatch: { view: "mdp", gamma: 0.5, valueIterSteps: 20, wallBlocked: true }
     },
     {
       id: "intro-3",
       kicker: "Temporal Difference",
       title: "TD(0) Bootstrapping vs Monte Carlo",
-      body: "Monte Carlo methods average full empirical returns with high variance and zero bias. Temporal-difference learning updates estimates using successor bootstrapped values, trading slight initial bias for dramatically reduced variance. See related recursive estimators in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
-      callout: "TD bootstrapping updates estimates based on other learned estimates.",
+      body: "Without knowing $P(s' \\mid s, a)$, robots estimate values from noisy trial episodes. **Monte Carlo** ($\\lambda = 1$) averages full returns after an episode ends, giving zero bias but huge variance. **TD(0)** ($\\lambda = 0$) updates after one step using the **TD residual** $\\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t)$. By **bootstrapping** off its critic guess $V(s_{t+1})$, TD(0) slashes variance at the cost of initial bias, echoing recursive estimators in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
+      callout: "TD bootstrapping updates a value guess from a successor guess to trade small bias for low variance.",
       presetPatch: { view: "gae", gaeLambda: 0.0 }
     },
     {
       id: "intro-4",
       kicker: "Advantage Estimation",
       title: "Generalized Advantage Estimation (GAE)",
-      body: "Schulman et al. (2016) introduced Generalized Advantage Estimation $\\hat{A}_t^{\\text{GAE}(\\gamma, \\lambda)}$, which exponentially blends multi-step temporal difference residuals using parameter $\\lambda$ to smoothly balance bias and variance.",
-      callout: "GAE unifies TD(0) and Monte Carlo returns into a single tunable spectrum.",
+      body: "**Generalized Advantage Estimation (GAE)** unifies TD(0) and Monte Carlo via $\\lambda \\in [0, 1]$: $\\hat{A}_t^{\\mathrm{GAE}(\\gamma,\\lambda)} = \\sum_{l=0}^{\\infty} (\\gamma\\lambda)^l \\delta_{t+l}$. Advantage $\\hat{A}_t$ measures how much better an action did than average, weighted by $(\\gamma\\lambda)^l$. Setting $\\lambda = 0$ recovers low-variance TD(0). Setting $\\lambda = 1$ yields unbiased Monte Carlo (`Variance = 0.853`). Values in `0.4` to `0.7` blend multi-step residuals inside the low-MSE basin.",
+      callout: "Parameter lambda smoothly dials from TD(0) bootstrapping up to full Monte Carlo returns.",
       presetPatch: { view: "gae", gaeLambda: 0.5 }
     },
     {
       id: "intro-5",
       kicker: "Policy Gradients",
       title: "Actor-Critic Architectures",
-      body: "Modern actor-critic methods like PPO use a learned value critic baseline to compute the TD advantage $\\hat{A}_t$ and slash variance in policy gradient updates, linking value estimation to robotic control explored in [Lab 0.7](#lab=pid-lqr-mpc-mppi) and [Lab 0.12](#lab=diffphys-control-vs-ppo-rl).",
-      callout: "Advantage subtraction centers policy gradients around expected baseline performance.",
+      body: "Modern methods like **Proximal Policy Optimization (PPO)** pair an **Actor** softmax policy $\\pi_\\theta(a \\mid s)$ with a **Critic** baseline $V(s)$. Weighting policy updates by raw positive returns reinforces even below-average actions and amplifies noise. Subtracting $V(s_t)$ centers every step on the **TD advantage** $\\delta_t$, cutting gradient variance without biasing expected updates. This links value learning directly to control in [Lab 0.7](#lab=pid-lqr-mpc-mppi) and [Lab 0.12](#lab=diffphys-control-vs-ppo-rl).",
+      callout: "Pairing a softmax actor with a value critic centers updates on unexpected upside rather than raw return.",
       presetPatch: { view: "ac", actorLr: 0.08, criticLr: 0.15, useBaseline: true }
     }
   ],
@@ -398,13 +398,13 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
     {
       id: "step-1",
       title: "Value Iteration & Bellman Contraction",
-      body: "In the MDP Gridworld view, the left panel displays a $4 \\times 4$ grid with a terminal goal state (+1.0, green), hazard (-1.0, red), and wall obstacle (slate). Value iteration repeatedly applies the Bellman backup operator. Starting from 2 backups, raise Value Iteration Steps to 12 or higher so the contraction residual drops below 0.05.",
+      body: "How does a robot propagate a reward at the far corner backward through a slippery maze? Right now Value Iteration has completed only `2` synchronous sweeps, leaving most cells near zero, the start value at `-0.076`, and the purple log10 **Bellman residual** high at `0.5630`. Each sweep replaces every non-terminal cell with the best expected next-step payoff plus $\\gamma V(s')$, matching the **Bellman optimality backup** over the `0.8 / 0.1 / 0.1` slip probabilities. Raise Value Iteration Steps from `2` to `12` or higher to watch the residual drop below `0.05` (reaching `0.0045` at `12` sweeps) as the start value settles near `0.275`.",
       tryPrompt: "Raise Value Iteration Steps from 2 to 12 or higher in MDP view.",
       presetPatch: { view: "mdp", gamma: 0.9, valueIterSteps: 2, wallBlocked: true },
       visibleControls: ["view", "valueIterSteps", "gamma", "wallBlocked"],
       visibleLayers: ["mdp-grid"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Each synchronous Bellman optimality backup sweeps across all states and contracts the maximum value error by at most the discount factor $\\gamma$, steadily propagating goal rewards around the obstacle walls to a unique fixed point.",
+      whyExplanation: "Because the Bellman optimality backup obeys a supremum-norm contraction (Banach fixed-point theorem) with modulus $\\gamma$, every full sweep shrinks the worst-case gap to the true optimal table $V^*$ by at least factor `0.9`. Repeating sweeps feeds the `+1.0` goal payoff steadily around the slate obstacles until updates vanish.",
       takeaway: "Value iteration converges to optimal state values through repeated Bellman backup contractions.",
       goal: {
         prompt: "Raise Value Iteration Steps to 12 or higher in MDP view.",
@@ -431,7 +431,7 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
     {
       id: "step-2",
       title: "Discount Factor Horizon & Policy Extraction",
-      body: "Greedy policy arrows extracted from optimal values guide the agent around walls toward the goal. Starting from low discount $\\gamma = 0.50$ where distant rewards fade quickly, raise Discount Gamma to 0.85 or higher so the optimal start value exceeds 0.15.",
+      body: "Even with `20` converged sweeps, a short-sighted robot can still ignore distant goals. Currently Discount Gamma sits at `0.50`, giving an effective planning horizon of only `1 / (1 - 0.50) = 2` steps, so the `+1.0` dock payoff vanishes before reaching the bottom-left start cell (`-0.064`). Once optimal values settle, the greedy policy simply picks the blue arrow with the largest expected backup in every cell. Raise Discount Gamma to `0.85` or higher (roughly a `7`-step horizon) so long-range goal value propagates around the slate walls and pushes the start value above `0.15`.",
       tryPrompt: "Raise Discount Gamma to 0.85 or higher to expand the planning horizon.",
       presetPatch: { view: "mdp", gamma: 0.5, valueIterSteps: 20, wallBlocked: true },
       bridgePages: [
@@ -439,14 +439,14 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
           id: "bridge-2",
           kicker: "Horizon",
           title: "Myopic vs Far-Sighted Policies",
-          body: "When the discount factor $\\gamma$ is small, rewards several steps away are exponentially attenuated, causing the agent to undervalue paths around obstacles. Raising $\\gamma$ expands the effective horizon $1 / (1 - \\gamma)$ so long-range goal signals propagate cleanly back to the start cell.",
-          callout: "Watch policy arrows reorient toward the optimal path as gamma increases."
+          body: "In a multi-step corridor with a `-0.04` living penalty per move, a reward six steps away gets multiplied by $\\gamma^6$. At $\\gamma = 0.50$, that factor is under `0.02`, so the living penalty overwhelms the distant goal and the robot behaves **myopically**, caring only about avoiding immediate hazards. Raising $\\gamma$ expands the **effective planning horizon** $1 / (1 - \\gamma)$, letting distant payoffs survive the detour around the dark slate walls. Note the tradeoff too: as $\\gamma$ approaches `1`, each backup contracts slightly slower because the contraction modulus is $\\gamma$ itself.",
+          callout: "Raise Discount Gamma to lengthen the planning horizon and watch start value turn positive."
         }
       ],
       visibleControls: ["view", "gamma", "valueIterSteps", "wallBlocked"],
       visibleLayers: ["mdp-grid"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Higher discount factors preserve the value of future rewards over multi-step trajectories, enabling the greedy policy to route around blocking walls and reach distant high-reward terminal states.",
+      whyExplanation: "Increasing $\\gamma$ reduces the geometric decay applied to multi-step returns, letting the `+1.0` dock reward remain stronger than the `-0.04` living penalty across the detour around the blocked column. Greedy action selection then tracks that rising gradient cleanly back to the start cell.",
       takeaway: "Discount factor gamma determines how far ahead an agent evaluates future consequences.",
       goal: {
         prompt: "Raise Discount Gamma to 0.85 or higher in MDP view.",
@@ -479,7 +479,7 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
     {
       id: "step-3",
       title: "GAE Lambda Bias-Variance Tradeoff",
-      body: "Switch to the GAE Curve view. The left chart plots squared bias (orange), variance (blue), and mean squared error (purple) across $\\lambda \\in [0, 1]$. Move GAE Lambda from 0.0 into the interior valley between 0.4 and 0.7 to minimize estimation error.",
+      body: "Policy gradients need accurate advantages, yet critic errors add bias while noisy rewards add variance. Switch View Mode to GAE Curve to inspect `40` trajectories (`H = 8` steps). Orange plots **Squared Bias**, blue plots **Variance**, and purple plots **Mean Sq Error** (`MSE`). Starting at $\\lambda = 0.0$ (`Bias Sq = 0.037`, `Variance = 0.198`), drag GAE Lambda into `0.4` to `0.7` to see bias decline while MSE stays low before variance spikes.",
       tryPrompt: "Switch to GAE Curve view and set GAE Lambda between 0.4 and 0.7.",
       presetPatch: { view: "gae", gaeLambda: 0.0 },
       bridgePages: [
@@ -487,14 +487,14 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
           id: "bridge-3",
           kicker: "GAE",
           title: "Blending Multi-Step TD Residuals",
-          body: "Generalized Advantage Estimation uses $\\lambda$ to exponentially weight $k$-step temporal-difference residuals. At $\\lambda = 0$, the estimator trusts the value critic completely (low variance, high bias); intermediate $\\lambda$ values blend multi-step rewards to strike an optimal bias-variance balance.",
-          callout: "Observe the minimum of the purple MSE curve in the interior lambda range."
+          body: "Why not stick with $\\lambda = 0$ forever? Whenever the learned critic $V(s)$ is slightly wrong on the next state, one-step TD(0) inherits that error directly as **bootstrap bias** (`0.037` to `0.044` squared bias near the left edge here). Adding higher $\\lambda$ lets GAE weight two-step, three-step, and deeper **TD residuals** $\\delta_{t+l} = r_{t+l} + \\gamma V(s_{t+l+1}) - V(s_{t+l})$ by $(\\gamma \\lambda)^l$, averaging out local critic glitches. In return, extra future rewards inject more stochastic noise into the estimate, pulling the blue variance curve upward smoothly toward the right edge.",
+          callout: "Switch to GAE Curve and explore the gentle interior basin from lambda 0.4 to 0.7."
         }
       ],
       visibleControls: ["view", "gaeLambda"],
       visibleLayers: ["gae-chart"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Intermediate $\\lambda$ values exponentially average multi-step temporal-difference errors, dampening the value-function bootstrap bias of pure one-step TD while avoiding the high cumulative reward variance of full Monte Carlo rollouts.",
+      whyExplanation: "Intermediate $\\lambda$ geometrically blends consecutive TD errors so real observed rewards cancel out part of the imperfect critic's bias (`0.042` at `0.4` down to `0.017` at `0.7`). Because distant noisy rewards still shrink by $(\\gamma \\lambda)^l$, total variance stays controlled (`0.205` to `0.281`) compared with the right-edge spike.",
       takeaway: "GAE lambda provides a continuous spectrum balancing estimator bias and variance.",
       goal: {
         prompt: "Switch to GAE Curve view and set GAE Lambda between 0.4 and 0.7.",
@@ -521,7 +521,7 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
     {
       id: "step-4",
       title: "Monte Carlo Variance Explosion",
-      body: "Slide GAE Lambda from 0.2 up to 0.9 or 1.0 in the GAE Curve view. Watch the blue variance curve and the right-panel Mean Sq Error bar surge as the estimator collapses into unsmoothed Monte Carlo returns.",
+      body: "What happens if you try to eliminate critic bias completely by pushing $\\lambda$ all the way up? Starting at `0.2` in the GAE Curve view (`Bias Sq = 0.043`, `Variance = 0.195`, `MSE = 0.238`), move GAE Lambda to `0.9` or `1.0`. Watch the orange squared bias bar collapse to `0.001` at `0.9` and `0.000` at `1.0` as the estimator becomes unbiased. Simultaneously, the blue variance bar and purple `Mean Sq Error` bar explode upward (`0.522` at `0.9` and `0.853` at `1.0`), proving why raw Monte Carlo makes noisy gradient learning brittle.",
       tryPrompt: "Slide GAE Lambda to 0.9 or 1.0 to observe Monte Carlo variance dominance.",
       presetPatch: { view: "gae", gaeLambda: 0.2 },
       bridgePages: [
@@ -529,14 +529,14 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
           id: "bridge-4",
           kicker: "Monte Carlo",
           title: "Unbiased Returns with Maximum Variance",
-          body: "When $\\lambda = 1.0$, the telescoping sum of discounted TD residuals collapses identically to the full empirical return minus the current state value. This removes value-critic bias completely, but every noisy reward along the horizon adds variance directly into policy gradient updates.",
-          callout: "Inspect the surging blue variance bar in the right panel."
+          body: "Setting $\\lambda = 1.0$ turns the GAE sum into a clean telescoping series where every intermediate critic term $-\\gamma^l V(s_{t+l})$ cancels its neighbor $+\\gamma^l V(s_{t+l})$. What remains is identically the **Monte Carlo advantage** $G_t - V(s_t)$, containing zero bias from intermediate critic mistakes. However, every random reward fluctuation across all `H = 8` steps now enters with almost no decay, causing variance across episodes to compound rapidly. Watch the right-panel blue `Variance` and purple `Mean Sq Error` bars saturate as $\\lambda$ approaches `1.0`.",
+          callout: "Drag lambda to 0.9 or 1.0 to watch bias vanish while variance dominates total MSE."
         }
       ],
       visibleControls: ["view", "gaeLambda"],
       visibleLayers: ["gae-chart"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "At $\\lambda \\ge 0.9$, the estimator sums long strings of noisy future rewards with minimal attenuation, eliminating critic bootstrap bias while allowing stochastic trajectory noise to dominate total mean squared error.",
+      whyExplanation: "With $\\lambda \\ge 0.9$, the decay factor $(\\gamma \\lambda)^l$ fades barely across the rollout horizon, so intermediate critic guesses telescope out and eliminate bias. Unfortunately, adding eight independent noisy rewards together causes their variances to accumulate, overwhelming total mean squared error.",
       takeaway: "Setting lambda to 1.0 removes bootstrap bias but maximizes return variance.",
       goal: {
         prompt: "Slide GAE Lambda to 0.9 or 1.0 in GAE Curve view.",
@@ -563,7 +563,7 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
     {
       id: "step-5",
       title: "Actor-Critic TD Advantage Baseline",
-      body: "Switch to the Actor-Critic view, where a 4-state softmax actor learns alongside a TD value critic over 120 episodes. Currently the Critic Baseline is turned off (dashed reference shows baseline performance). Enable Critic Baseline to cut TD advantage error and gradient variance while sharpening policy confidence.",
+      body: "Why do raw policy-gradient algorithms waste so many episodes learning simple decisions? Switch View Mode to Actor-Critic, where a 4-state, 3-action softmax **Actor** trains over `120` episodes alongside a **Critic** table $V(s)$. Currently Critic Baseline is off (blue solid shows no-baseline returns ending at `4.20` with huge `TD Advantage |Err|` of `5.08` and `Grad Variance Proxy` of `1.68`; orange dashed previews the baseline run). Enable Critic Baseline to center updates on $\\delta_t$, slashing gradient variance to `0.06`, dropping `|Err|` to `0.78`, and raising final return to `4.60`.",
       tryPrompt: "Switch to Actor-Critic view and enable the TD Critic Baseline.",
       presetPatch: { view: "ac", actorLr: 0.08, criticLr: 0.15, useBaseline: false },
       bridgePages: [
@@ -571,14 +571,14 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
           id: "bridge-5",
           kicker: "Actor-Critic",
           title: "Variance Reduction via Learned Baselines",
-          body: "In REINFORCE without a baseline, every positive return reinforces the chosen action even when it performed worse than average. Subtracting a learned state-value baseline $V(s_t)$ centers updates around the TD advantage $\\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t)$, cutting policy gradient variance without biasing the expected gradient.",
-          callout: "Toggle the TD Critic Baseline and compare learning curves and variance bars."
+          body: "In **REINFORCE** (Monte Carlo policy gradient with no baseline), positive returns reinforce even below-average actions. Subtracting a state-value **baseline** $V(s_t)$ centers updates on the **TD advantage** $\\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t)$, rewarding only positive surprises. Because $\\sum_a \\nabla_\\theta \\pi_\\theta(a \\mid s) b(s) = b(s) \\nabla_\\theta 1 = 0$, this slashes variance with zero expected bias. Purple traces policy entropy across `120` episodes.",
+          callout: "Toggle Critic Baseline on to slash gradient variance from 1.68 down to 0.06."
         }
       ],
       visibleControls: ["view", "useBaseline", "actorLr", "criticLr"],
       visibleLayers: ["ac-chart"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Subtracting the learned TD value baseline centers policy updates around the advantage residual $\\delta_t$ instead of raw cumulative returns, slashing policy gradient variance and letting the softmax actor sharpen cleanly onto optimal actions.",
+      whyExplanation: "Replacing uncentered returns-to-go with the critic's TD error $\\delta_t$ removes the large state-dependent offset from every softmax gradient step. Good actions get positive reinforcement and poor moves get negative feedback, shrinking gradient variance twenty-eight-fold (`1.68` to `0.06`) while preserving an unbiased expected direction.",
       takeaway: "TD critic baselines drastically reduce policy gradient variance in actor-critic training.",
       goal: {
         prompt: "Enable Critic Baseline in Actor-Critic view.",

@@ -263,7 +263,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
       id: "intro-1",
       kicker: "Roofline Bottleneck",
       title: "Why Single-Token Decode Starves GPU Compute",
-      body: "Imagine reading a 20-page recipe book from shelf to counter just to chop a single onion. Autoregressive LLM decoding faces that exact bottleneck: generating one token (`Batch = 1`) loads gigabytes of weights from `HBM` memory for just one vector-matrix multiply, leaving tensor cores nearly idle. On screen right now, the left (or top) log-log chart plots the H100 roofline ceiling (`3.35 TB/s` slope meeting `989 TFLOP/s` at the dashed `295 FLOP/B` ridge): the orange dot sits deep in the memory-bound zone while purple marks compute-bound prefill, and the right (or bottom) panel compares their GPU utilization above the bottom drag handle.",
+      body: "Imagine hauling a 20-page recipe book from shelf to counter just to chop a single onion. Autoregressive Large Language Model (LLM) decoding hits that same wall: generating one token (`Batch = 1`) streams 2-byte BF16 weights from High Bandwidth Memory (`HBM`) at `3.35 TB/s` to do only 2 floating-point operations (FLOPs) per weight, yielding an arithmetic intensity (FLOPs per transferred byte) of `1.0 FLOP/B`. On the left (or top) log-log chart, the orange decode dot sits far below the H100's `989 TFLOP/s` roof (`3.4 TF/s`, under `0.4%` peak), while purple marks compute-bound prompt prefill at `512 FLOP/B`. The right (or bottom) panel compares their utilization above the bottom drag handle.",
       callout: "Single-request decoding is strictly memory-bandwidth bound, not compute bound.",
       presetPatch: { view: "roofline", batchSize: 1 }
     },
@@ -271,7 +271,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
       id: "intro-2",
       kicker: "Arithmetic Intensity",
       title: "Climbing the Bandwidth Slope via Batching",
-      body: "Each weight matrix loaded from `HBM` can serve multiple requests simultaneously. Increasing decode batch size multiplies the operations performed per loaded byte, sliding the orange decode point rightward up the bandwidth ramp toward the `295 FLOP/B` hardware ridge point where tensor cores finally saturate.",
+      body: "Why care about batch size during serving? Each weight matrix read from `HBM` can multiply tokens from $B$ concurrent requests at once, reusing those loaded bytes $B$ times instead of discarding them after one token. That reuse lifts decode arithmetic intensity linearly to $B$ FLOP/B. At `Batch = 64`, the orange decode dot climbs the `3.35 TB/s` bandwidth ramp to `214.4 TF/s` (`21.7%` peak). Crossing the dashed ridge point at $I^* = 989 / 3.35 \\approx 295$ FLOP/B (around `Batch = 320` or chunked prefill) turns the marker green on the flat compute ceiling.",
       callout: "Higher batch size reuses loaded weights across tokens, raising GPU utilization.",
       presetPatch: { view: "roofline", batchSize: 64 }
     },
@@ -279,7 +279,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
       id: "intro-3",
       kicker: "KV Fragmentation",
       title: "Why Contiguous Memory Blocks Large Batches",
-      body: "If batching unlocks roofline throughput, why do naive servers hit out-of-memory errors at small batches? As the left panel now shows for eight concurrent requests (`Req 1` to `Req 8`), contiguous pre-allocation reserves the full maximum sequence window per request, filling over 70% of VRAM with wasted red padding.",
+      body: "If larger batches unlock GPU throughput, why do naive servers run out of memory at small batch sizes? Each transformer request stores a Key-Value (`KV`) cache that grows token by token. As the left panel shows for eight requests (`Req 1` through `Req 8`), contiguous allocation reserves the entire 2048-token maximum window upfront for every sequence. Blue marks real tokens while light-red padding shows wasted space inside those reserved slabs. That internal fragmentation wastes `70.4%` of VRAM here, blocking the big batches needed to climb the roofline.",
       callout: "Contiguous KV-cache reservation wastes memory and starves serving concurrency.",
       presetPatch: { view: "paged_spec", usePagedKv: false, batchSize: 16, acceptAlpha: 0.5, specLookaheadK: 3 }
     },
@@ -287,7 +287,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
       id: "intro-4",
       kicker: "Virtual Memory Paging",
       title: "Slashing KV Waste with PagedAttention",
-      body: "PagedAttention borrows virtual-memory paging from operating systems, partitioning each request's KV cache into small non-contiguous physical blocks allocated on demand. That drops internal waste below 10%, complementing attention KV-head compression in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and constant-state layers in [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt).",
+      body: "PagedAttention borrows virtual-memory paging from operating systems to fix that waste. Instead of reserving huge contiguous slabs, it slices each request's KV cache into non-contiguous 16-token physical blocks mapped through a lightweight page table and allocated only as new tokens arrive. Look at the left panel now: the light-red padding vanishes, leaving only tiny light-green partial-block tails and dropping waste from `70.4%` down to `1.1%` (well below `10%`). This pairs naturally with KV-head sharing in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and constant-state layers in [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt).",
       callout: "Paged KV blocks free wasted VRAM so servers can run much larger batches.",
       presetPatch: { view: "paged_spec", usePagedKv: true, batchSize: 16, acceptAlpha: 0.5, specLookaheadK: 3 }
     },
@@ -295,7 +295,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
       id: "intro-5",
       kicker: "Speculative Verification",
       title: "Draft-Verify Speedup & Weight Compression",
-      body: "For latency-sensitive single requests, speculative decoding pairs a tiny fast draft model with the target verifier: verifying $K$ draft tokens in one parallel forward pass costs nearly the same HBM read as one decode step, multiplying throughput on the right panel's speedup curve. To shrink the weight bytes moved per decode step even further via quantization and adapters, continue to [Lab L.10](#lab=peft-lora-qlora-quantization-model-merging).",
+      body: "Batching boosts total throughput, yet a single user still waits on slow sequential token reads. Speculative decoding breaks that latency wall by pairing a tiny fast draft model with the large target verifier. The draft model proposes $K$ tokens at small relative step cost $\\gamma = 0.10$, and the target checks all $K$ in one parallel forward pass using roughly one HBM weight read for up to $K + 1$ tokens. Lossless rejection sampling preserves the exact target output distribution, hitting `2.77x` speedup on the purple curve at `K = 5` and acceptance `0.85`. To shrink weight bytes further, see [Lab L.10](#lab=peft-lora-qlora-quantization-model-merging).",
       callout: "Parallel verification amortizes HBM weight reads across multiple accepted tokens.",
       presetPatch: { view: "paged_spec", usePagedKv: true, acceptAlpha: 0.85, specLookaheadK: 5 }
     }
@@ -305,13 +305,13 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
     {
       id: "step-1",
       title: "Climb the Memory-Bandwidth Wall via Batching",
-      body: "At `Batch = 1`, the orange decode dot sits at an arithmetic intensity of $1.0\\text{ FLOP/B}$ and attains only $3.4\\text{ TFLOP/s}$ out of the H100's $989\\text{ TFLOP/s}$ peak (under $0.4\\%$ compute utilization). Raise Decode Batch Size to $64$ or higher (via the slider or dragging the bottom handle right) so weight reads are amortized across concurrent requests.",
+      body: "At `Batch = 1`, the orange decode dot sits far left at `1.0 FLOP/B` and achieves just `3.4 TF/s` out of the H100's `989 TFLOP/s` ceiling (under `0.4%` utilization). Paying full HBM transfer time for a single user wastes almost every tensor core cycle on the chip. Raising Decode Batch Size shares each weight read across multiple requests so arithmetic intensity grows proportionally to batch size. Raise Decode Batch Size to `64` or higher (using the slider or dragging the bottom handle right) to climb the `3.35 TB/s` slope.",
       tryPrompt: "Raise Decode Batch Size to 64 or higher to climb the roofline slope.",
       presetPatch: { view: "roofline", batchSize: 1 },
       visibleControls: ["batchSize"],
       visibleLayers: ["roofline"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Decoding one token per request transfers all model weights once per token; batching $B$ requests reuses those same weight bytes across $B$ vectors, scaling attainable throughput linearly up the 3.35 TB/s bandwidth slope.",
+      whyExplanation: "Single-token generation fetches all BF16 weights from HBM once per emitted token. Grouping B active sequences reuses those same fetched bytes across B matrix-vector products, pushing throughput linearly up the 3.35 TB/s memory-bandwidth ramp.",
       takeaway: "Batching increases decode arithmetic intensity linearly along the memory-bandwidth roof.",
       goal: {
         prompt: "Raise Decode Batch Size to 64 or higher in Prefill vs Decode view.",
@@ -338,7 +338,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
     {
       id: "step-2",
       title: "Cross the Ridge Point to Compute-Bound Prefill",
-      body: "At batch $64$, decode still sits left of the dashed `295 FLOP/B` ridge point in the orange memory-bound zone. During prompt prefill (or chunked prefill), processing hundreds of tokens together pushes intensity to $512\\text{ FLOP/B}$ on the purple marker. Push Decode Batch Size to $320$ or higher to cross the `295 FLOP/B` ridge point and saturate the flat $989\\text{ TFLOP/s}$ compute ceiling.",
+      body: "Even at batch `64`, the orange decode dot achieves `214.4 TF/s` (`21.7%` peak) and remains left of the dashed `295 FLOP/B` ridge line. Compare that against the purple prompt-prefill marker at `512 FLOP/B`, which processes many prompt tokens together to sit on the flat `989 TFLOP/s` roof. Production servers use large batches or chunked prefill to reach this saturated zone where GPUs deliver peak cost efficiency. Raise Decode Batch Size to `320` or higher until the dot crosses `295 FLOP/B` and turns green on the compute ceiling.",
       tryPrompt: "Raise Decode Batch Size to 320 or higher to cross the 295 FLOP/B ridge point.",
       presetPatch: { view: "roofline", batchSize: 64 },
       bridgePages: [
@@ -346,14 +346,14 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
           id: "bridge-2",
           kicker: "Ridge Point",
           title: "Where Memory Bandwidth Meets Peak Tensor FLOPs",
-          body: "The hardware ridge point $I^* = P_{\\text{peak}} / BW_{\\text{HBM}} \\approx 295\\text{ FLOP/B}$ marks the exact crossover where an H100 stops waiting on HBM memory and becomes compute limited. Chunked prefill deliberately mixes prompt tokens into decode batches to reach this flat compute roof.",
+          body: "Where does the dashed vertical cutoff come from? The hardware ridge point $I^* = P_{\\text{peak}} / BW_{\\text{HBM}}$ divides peak compute (`989 TFLOP/s`) by peak memory bandwidth (`3.35 TB/s`), landing near `295 FLOP/B` on an H100. Left of that dashed line, tensor cores stall waiting for bytes from HBM, colored light orange. Right of it, math takes longer than data transfer, colored light green. Techniques like chunked prefill deliberately blend prompt tokens into decode batches so every step crosses past $I^*$.",
           callout: "Crossing 295 FLOP/B shifts serving from bandwidth-starved to compute-saturated."
         }
       ],
       visibleControls: ["batchSize"],
       visibleLayers: ["roofline"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Once arithmetic intensity exceeds the peak-compute-to-bandwidth ratio of 295 FLOP/B, HBM transfers finish faster than tensor core math, pinning throughput at the flat 989 TFLOP/s hardware ceiling.",
+      whyExplanation: "Past the 295 FLOP/B balance ratio between compute and bandwidth, HBM delivers weight bytes faster than tensor cores consume them. Extra batching stops lifting throughput because execution is now capped by the flat 989 TFLOP/s peak.",
       takeaway: "Prefill and large-batch chunked serving operate on the compute-bound roof above the ridge point.",
       goal: {
         prompt: "Raise Decode Batch Size to 320 or higher to reach the compute-bound regime.",
@@ -400,7 +400,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
     {
       id: "step-3",
       title: "Slash KV Waste with PagedAttention",
-      body: "Large batch sizes require fitting dozens of request KV caches in VRAM at once. Switch to Paged KV & SpecDec view: with Paged KV-Cache disabled, the left panel shows eight requests (`Req 1` to `Req 8`) wasting over 70% of allocated memory in light-red contiguous padding. Enable Paged KV-Cache to allocate fixed-size blocks on demand and drop waste below $10\\%$.",
+      body: "Reaching large decode batches requires packing dozens of concurrent request KV caches into finite GPU VRAM. In the `Paged KV & SpecDec` view with Paged KV-Cache disabled, `Req 1` through `Req 8` each reserve a full contiguous 2048-token slab, leaving `70.4%` of VRAM wasted in light-red padding (internal and external fragmentation). We care because wasted slots directly cap concurrency and force decoding back down the roofline. Enable Paged KV-Cache to switch to 16-token blocks and slash waste to `1.1%` (well below `10%`).",
       tryPrompt: "Switch to Paged KV & SpecDec view and enable Paged KV-Cache.",
       presetPatch: { view: "paged_spec", usePagedKv: false, batchSize: 16, acceptAlpha: 0.5, specLookaheadK: 3 },
       bridgePages: [
@@ -408,14 +408,14 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
           id: "bridge-3",
           kicker: "Memory Paging",
           title: "Freeing VRAM to Unlock Larger Serving Batches",
-          body: "In Steps 1 and 2, larger batches pushed serving up the roofline. In practice, KV-cache bloat limits how many sequences fit in VRAM (compare head-sharing in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and recurrent caches in [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt)). Paging KV memory eliminates fragmentation so batches can scale.",
+          body: "In Steps 1 and 2, scaling batch size drove decoding up the H100 roofline, yet real servers hit VRAM limits long before compute peaks. Both internal fragmentation inside over-reserved slabs and external gaps between differently sized buffers eat away scarce GPU memory. Architectural ideas like KV-head sharing in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and fixed-size states in [Lab L.4](#lab=subquadratic-ssm-mamba-deltanet-ttt) shrink each token's footprint. Paging attacks the allocator side, mapping logical caches to uniform 16-token physical blocks.",
           callout: "Virtual-memory KV blocks reclaim over 60% of wasted VRAM for larger batches."
         }
       ],
       visibleControls: ["view", "usePagedKv"],
       visibleLayers: ["paged_spec"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Contiguous buffers must reserve the maximum possible sequence length upfront, wasting space on short or growing sequences; paging allocates small 16-token physical blocks only as tokens arrive, limiting waste to the final partial block.",
+      whyExplanation: "Upfront contiguous reservations force every short sequence to lock worst-case sequence buffers, stranding memory unused. On-demand 16-token physical pages grow alongside generation, bounding overhead strictly to the final partially filled block.",
       takeaway: "PagedAttention eliminates internal KV-cache fragmentation and expands maximum batch concurrency.",
       goal: {
         prompt: "Enable Paged KV-Cache in Paged KV & SpecDec view.",
@@ -435,7 +435,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
       },
       formalization: {
         label: "PagedAttention Waste Fraction",
-        formula: "\\text{Waste} = 1 - \\frac{\\sum \\text{SeqLen}}{\\sum \\lceil \\text{SeqLen} / B \\rceil \\cdot B}",
+        formula: "\\text{Waste} = 1 - \\frac{\\sum \\text{SeqLen}}{\\sum \\lceil \\text{SeqLen} / b \\rceil \\cdot b}",
         citations: ["kwon2023vllm"]
       },
       microCheck: {
@@ -453,7 +453,7 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
     {
       id: "step-4",
       title: "Maximize Speculative Decoding Speedup",
-      body: "Even with paged KV memory, a single low-batch request remains memory-bound unless we verify multiple candidate tokens per target step. The right panel plots speedup across lookahead $K = 1 \\dots 10$. Raise Acceptance Alpha from $0.40$ to $0.80$ or higher (or drag the handle on the right chart) and tune Lookahead $K$ until speculative speedup reaches at least $2.2\\times$.",
+      body: "Paged memory enables larger batches, yet latency-critical single requests stay memory-bound unless we verify multiple candidate tokens per target weight read. Look at the purple curve on the right panel plotting speculative speedup across lookahead $K = 1 \\dots 10$, with the orange dot showing your active point. At low acceptance $\\alpha = 0.40$ and $K = 3$, expected accepted tokens sit at `1.62` and speedup is only `1.25x`. Raise Acceptance Alpha to `0.80` or higher (or drag the handle right) and tune Lookahead $K$ until speedup reaches `2.2x` or higher.",
       tryPrompt: "Raise Acceptance Alpha and tune Lookahead K so speedup reaches 2.2x or higher.",
       presetPatch: { view: "paged_spec", usePagedKv: true, acceptAlpha: 0.4, specLookaheadK: 3 },
       bridgePages: [
@@ -461,14 +461,14 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
           id: "bridge-4",
           kicker: "Draft & Verify",
           title: "Trading Draft Accuracy Against Lookahead Length",
-          body: "Speculative decoding runs a lightweight draft model for $K$ steps and checks all $K$ proposals in a single parallel target pass via lossless rejection sampling. If acceptance probability $\\alpha$ is high, longer $K$ yields big speedups; if $\\alpha$ is low, extra draft steps waste compute.",
+          body: "How can we emit more than one token per HBM weight read without corrupting output quality? Speculative decoding lets a tiny fast draft model guess $K$ future tokens, each costing a fraction $\\gamma = 0.10$ of one target forward pass. The large target model then verifies all $K$ guesses in parallel in roughly one weight read, using lossless rejection sampling to keep its exact output distribution. On average, $(1 - \\alpha^{K+1}) / (1 - \\alpha)$ tokens advance per pass while total time grows by $(1 + K\\gamma)$.",
           callout: "Peak speedup balances expected accepted tokens against draft overhead."
         }
       ],
       visibleControls: ["acceptAlpha", "specLookaheadK"],
       visibleLayers: ["paged_spec"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Verifying $K$ draft tokens in parallel costs nearly the same HBM bandwidth as one decode step; as acceptance rate $\\alpha$ rises, expected accepted tokens $(1 - \\alpha^{K+1})/(1 - \\alpha)$ grow rapidly and multiply effective tokens per second.",
+      whyExplanation: "Checking K proposed tokens simultaneously reuses one target HBM pass across all K positions. As draft agreement climbs past 0.80, expected accepted length outpaces the (1 + K gamma) draft delay, unlocking over 2x faster token emission without altering exact probabilities.",
       takeaway: "High draft acceptance turns parallel target verification into multi-fold decode speedups without altering output distribution.",
       goal: {
         prompt: "Raise Acceptance Alpha and tune Lookahead K to achieve at least 2.2x speedup.",

@@ -316,40 +316,40 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       id: "intro-1",
       kicker: "Few-Shot Episodes",
       title: "Learning to Classify from Four Snapshots",
-      body: "Suppose a field robot must recognize three unfamiliar terrain hazards after seeing only four labeled examples of each. On the canvas right now, the left panel plots a 2D embedding box holding three colored support clusters (blue, green, red), white-centered diamond class prototypes, shaded Voronoi decision cells, and an orange query star, while the right panel bars display live class probabilities. Building on uncertainty foundations from [Lab M.3](#lab=bias-variance-evidence-laplace), meta-learning splits episodes into support and query sets for fast few-shot adaptation.",
-      callout: "Episodes split tasks into support adaptation and query evaluation sets.",
+      body: "A field robot sees three new terrain hazards with only four labeled examples each. **Meta-learning** (\"learning to learn\") trains across short **episodes** that mirror `N`-way `K`-shot testing (`3`-way `4`-shot here). Each episode pairs a labeled **support set** (`4` points per class) with an unlabeled **query point** (orange star). Left shows blue, green, and red clusters, diamond prototypes, and Voronoi cells; right shows class probabilities. This extends uncertainty ideas from [Lab M.3](#lab=bias-variance-evidence-laplace).",
+      callout: "Episodic training mirrors few-shot deployment by splitting each task into support and query sets.",
       presetPatch: { view: "protonet", supportSpread: 0.45, queryX: 0.15, queryY: 0.2 }
     },
     {
       id: "intro-2",
       kicker: "Metric Prototyping",
       title: "Prototypical Networks & Voronoi Partitions",
-      body: "Prototypical Networks compute a class prototype $c_k$ as the mean embedding of its support samples. Query points are classified by computing negative squared Euclidean distances to each prototype, inducing crisp Voronoi decision boundaries across the embedding space.",
-      callout: "Prototypes define class centroids for distance-based softmax classification.",
+      body: "**Prototypical Networks (ProtoNets)** solve few-shot episodes without extra gradient updates at test time. For each class $k$, the model averages its four support embeddings into one white-centered diamond **class prototype** $c_k$. It then classifies any query point $x_q$ by applying a **softmax** over negative squared Euclidean distances $-\\|x_q - c_k\\|^2$, so closer prototypes receive exponentially higher probability (`78.7%` for Class 2 at default settings). The shaded regions mark the **Voronoi partition**, assigning every point in space to its nearest prototype centroid.",
+      callout: "Averaging each support class into one prototype turns classification into nearest-centroid distance.",
       presetPatch: { view: "protonet", supportSpread: 0.2, queryX: -0.5, queryY: -0.5 }
     },
     {
       id: "intro-3",
       kicker: "Task Anisotropy",
       title: "Why Joint Average Initialization Fails",
-      body: "When tasks require opposing directions in parameter space, training a single joint initialization via standard average gradient descent lands in suboptimal compromise valleys that require too many gradient steps to adapt.",
-      callout: "Compromise initializations create high adaptation resistance across diverse tasks.",
+      body: "Metric averaging works for classification, yet robotics tasks often require adapting model parameters directly to new physics or goals. A naive approach pools all tasks together and optimizes one shared compromise initialization that minimizes their average loss. When tasks have **anisotropic valleys** (bowls that are steep along one axis and shallow along another) pointing toward conflicting optima (`Task 0` blue, `Task 1` green, `Task 2` red), that joint average stalls in a rigid middle ground. As the orange dashed trajectories show, a few fast gradient steps from the compromise point still leave large task loss.",
+      callout: "Standard joint pretraining balances conflicting losses instead of optimizing for rapid adaptation.",
       presetPatch: { view: "maml", innerSteps: 1, useSecondOrder: false, innerLr: 0.1 }
     },
     {
       id: "intro-4",
       kicker: "Bilevel Optimization",
       title: "Model-Agnostic Meta-Learning (MAML)",
-      body: "MAML optimizes a meta-initialization vector $\\theta$ such that a small number of gradient descent steps on task support data yields maximal performance on task query data. This bilevel objective trains the model specifically for fast adaptability.",
-      callout: "The outer loop optimizes initial parameters for rapid inner-loop adaptation.",
+      body: "**MAML** optimizes a **bilevel (two-loop) objective** for fast adaptation. In the **inner loop**, each task takes $K$ fast support steps ($K \\ge 3$ in our test) from a shared **meta-initialization** $\\theta$: $\\theta_i' = \\theta - \\alpha \\nabla_\\theta \\mathcal{L}_i^{\\mathrm{sup}}(\\theta)$. In the **outer loop**, MAML updates $\\theta$ to minimize post-adaptation query loss across all tasks. Blue solid paths depart from the purple `Meta Init` dot and converge much faster than orange dashed joint paths.",
+      callout: "MAML optimizes the starting point theta so just a few inner steps land close to every task optimum.",
       presetPatch: { view: "maml", innerSteps: 2, useSecondOrder: true, innerLr: 0.25 }
     },
     {
       id: "intro-5",
       kicker: "Hessian Approximations",
       title: "Second-Order Hessians vs FOMAML",
-      body: "Exact bilevel differentiation requires computing Hessian matrices of the inner adaptation loss with respect to meta-parameters. First-Order MAML (FOMAML) drops these second-order terms for computational efficiency, connecting closely with sequential control ideas in [Lab R.2](#lab=mdp-bellman-td-gae-actor-critic).",
-      callout: "FOMAML approximates meta-gradients by ignoring second-order Jacobian chains.",
+      body: "Differentiating through $\\theta_i'$ invokes the **Hessian curvature factor** $(I - \\alpha \\nabla_\\theta^2 \\mathcal{L}_i^{\\mathrm{sup}})$ via the chain rule. **Exact Hessian-Vector MAML** retains this second-derivative term to navigate steep anisotropic valleys accurately. **First-Order MAML (FOMAML)** drops the Hessian for speed and lower memory, risking a shifted initialization. This bilevel loop links directly to policy adaptation in [Lab R.2](#lab=mdp-bellman-td-gae-actor-critic).",
+      callout: "Keeping the Hessian aligns the outer update with inner-loop curvature, while FOMAML trades it for speed.",
       presetPatch: { view: "maml", innerSteps: 3, useSecondOrder: false, innerLr: 0.2 }
     }
   ],
@@ -358,13 +358,13 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-1",
       title: "Tighten ProtoNet Support Dispersion",
-      body: "In the Prototypical Networks view, the left panel displays support points for three classes, diamond prototype centroids, and a movable query star. The right panel plots posterior classification probabilities. Tighten Support Spread from its wide starting dispersion down to 0.30 or below to sharpen cluster separation.",
+      body: "Why does noisy support data blur few-shot decisions even when class centers stay fixed? Right now Support Spread is wide (`0.85`), scattering the four labeled points of each class across the 2D box and pulling the diamond prototypes off their true centers. The right panel translates squared distance from the orange query star directly into softmax probabilities (`Class 0: 3.9%`, `Class 1: 2.7%`, `Class 2: 93.3%`). Lower Support Spread to `0.30` or below to cluster each hazard tightly around its center and stabilize the Voronoi borders.",
       tryPrompt: "Lower Support Spread to 0.30 or below in ProtoNet view.",
       presetPatch: { view: "protonet", supportSpread: 0.85, queryX: 0.15, queryY: 0.2 },
       visibleControls: ["supportSpread", "queryX"],
       visibleLayers: ["protonet"],
       focusHandles: ["query-handle"],
-      whyExplanation: "Reducing support dispersion pulls same-class embeddings tightly around their true centers, shrinking prototype estimation variance and stabilizing the linear Voronoi bisectors between competing class regions.",
+      whyExplanation: "Each prototype is the sample mean of only four support examples, so its estimation variance scales with the spread squared divided by `4`. Tightening dispersion pulls the diamond centroids back toward their true class means, stopping random support outliers from skewing the nearest-centroid partition.",
       takeaway: "Low support dispersion sharpens prototypical classification confidence.",
       goal: {
         prompt: "Lower Support Spread to 0.30 or lower in ProtoNet view.",
@@ -373,7 +373,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       },
       formalization: {
         label: "Prototypical Distance Softmax",
-        formula: "p(y=c|x) = \\frac{\\exp(-||x - c_k||^2)}{\\sum_{k'} \\exp(-||x - c_{k'}||^2)}",
+        formula: "p(y=k|x) = \\frac{\\exp(-\\|x - c_k\\|^2)}{\\sum_{k'} \\exp(-\\|x - c_{k'}\\|^2)}",
         citations: ["snell2017protonet", "lippe2025uvadlc"]
       },
       microCheck: {
@@ -391,7 +391,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-2",
       title: "Shift Query Position for Class 0 Confidence",
-      body: "Drag the orange query star in the left panel or slide Query X Pos left to -0.75 or below toward Class 0. Observe how the Class 0 probability bar in the right panel surges above 55% as the query crosses the Voronoi boundary.",
+      body: "Knowing where a query lands relative to the class prototypes determines how confident the classifier is. Currently the orange star sits near the border between blue Class 0 and green Class 1 at `(0.15, -0.40)`, leaving probabilities nearly tied (`41.2%` vs `43.1%`, with `15.7%` on Class 2). Drag the orange star left or slide Query X Pos to `-0.75` or below so it enters the blue Class 0 Voronoi basin. Watch the Class 0 probability bar surge past `55%` (reaching `92.9%` at `-0.75`) as squared distance favors `C0 Proto`.",
       tryPrompt: "Shift Query X Pos to -0.75 or below so Class 0 probability exceeds 55%.",
       presetPatch: { view: "protonet", supportSpread: 0.25, queryX: 0.15, queryY: -0.4 },
       bridgePages: [
@@ -399,14 +399,14 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
           id: "bridge-2",
           kicker: "Voronoi Geometry",
           title: "Decision Boundaries in Metric Space",
-          body: "Because squared Euclidean distance grows quadratically away from each prototype mean, the set of points equidistant between any two class centroids forms a straight hyperplane. Together, these bisectors partition the embedding space into convex Voronoi cells.",
-          callout: "Watch query probabilities update instantly as you cross cell borders."
+          body: "Why are the walls between colored Voronoi cells completely straight lines rather than curved circles? Set the squared distances to two prototypes equal: $\\|x - c_1\\|^2 = \\|x - c_2\\|^2$. Expanding both sides gives $\\|x\\|^2 - 2c_1^T x + \\|c_1\\|^2 = \\|x\\|^2 - 2c_2^T x + \\|c_2\\|^2$, and the quadratic $\\|x\\|^2$ terms cancel out identically! That leaves a linear perpendicular-bisector hyperplane splitting the space into convex Voronoi cells where distance differences shift softmax probabilities exponentially.",
+          callout: "Drag the query star across the straight bisector to flip class confidence rapidly."
         }
       ],
       visibleControls: ["supportSpread", "queryX"],
       visibleLayers: ["protonet"],
       focusHandles: ["query-handle"],
-      whyExplanation: "Moving the query point deeper inside the Class 0 Voronoi basin reduces its squared Euclidean distance to the Class 0 centroid relative to other prototypes, exponentially concentrating softmax probability mass onto Class 0.",
+      whyExplanation: "Because the softmax logits equal negative squared distances, sliding left toward `C0 Proto` simultaneously shrinks its penalty and enlarges the squared penalties to Class 1 and Class 2. Once across the perpendicular bisector, exponentiating that growing logit gap concentrates probability mass sharply onto Class 0.",
       takeaway: "Query classification reflects relative proximity to class prototype vectors.",
       goal: {
         prompt: "Shift Query X Pos to -0.75 or lower in ProtoNet view.",
@@ -421,7 +421,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       },
       formalization: {
         label: "Voronoi Partition",
-        formula: "V_c = \\{x : ||x - c_c|| \\le ||x - c_{c'}|| \\ \\forall c'\\}",
+        formula: "V_k = \\{x : \\|x - c_k\\|^2 \\le \\|x - c_{k'}\\|^2 \\ \\forall k'\\}",
         citations: ["snell2017protonet", "lippe2025uvadlc"]
       },
       microCheck: {
@@ -439,7 +439,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-3",
       title: "Raise Inner Adaptation Steps in MAML",
-      body: "In the MAML Bilevel view, the left panel shows 2D parameter space with three task optima dots, joint compromise paths (orange dashed), and MAML paths (blue solid). Raise Inner Steps from 1 to 3 or higher so MAML adapted loss drops below joint adapted loss.",
+      body: "Switching from metric classification to gradient adaptation tests how far a few steps can carry a shared starting point. In the MAML Bilevel view, the left panel maps 2D parameter space with three task optima (`Task 0` blue, `Task 1` green, `Task 2` red), orange dashed joint paths, and blue solid MAML paths from the purple `Meta Init` dot. With only `1` inner step, `MAML Adapted Loss` (`0.274`) already halves `Joint Adapted Loss` (`0.559`). Raise Inner Steps to `3` or higher so both curves descend further and MAML drops to `0.059` versus `0.130` for joint pretraining.",
       tryPrompt: "Raise Inner Steps to 3 or higher in MAML Bilevel view.",
       presetPatch: { view: "maml", innerSteps: 1, useSecondOrder: true, innerLr: 0.25 },
       bridgePages: [
@@ -447,14 +447,14 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
           id: "bridge-3",
           kicker: "Bilevel Adaptation",
           title: "Adapting in Few Gradient Steps",
-          body: "Standard multi-task training converges to a joint compromise parameter vector weighted by average curvature, which often sits far from stiff task axes. MAML instead finds an initialization specifically positioned so a handful of inner gradient steps reach every task optimum rapidly.",
-          callout: "Compare the blue MAML trajectories against orange joint compromise paths."
+          body: "Multi-task pretraining parks weights at the curvature-weighted average of all three bowls, leaving steep task axes far away. MAML optimizes a **bilevel objective** instead. Its outer loop moves the purple `Meta Init` point so $K$ inner steps $\\theta_i' = \\theta - \\alpha \\nabla_\\theta \\mathcal{L}_i^{\\mathrm{sup}}(\\theta)$ land near every task optimum at once. Raising `Inner Steps` lets both methods progress further, while MAML pulls `Meta Init` inward (`0.89` to `0.48`) for sharply lower loss.",
+          callout: "Watch the blue solid MAML paths reach task optima much faster than orange dashed joint paths."
         }
       ],
       visibleControls: ["view", "innerSteps", "innerLr", "useSecondOrder"],
       visibleLayers: ["maml"],
       focusHandles: ["maml-handle"],
-      whyExplanation: "Increasing the number of inner gradient steps allows the meta-learned initialization to descend further along each task's anisotropic loss valley, outperforming the static joint initialization in post-adaptation query loss.",
+      whyExplanation: "Each extra inner step lets gradient descent travel further down the curved quadratic bowls of all three tasks before query loss is scored. Because the outer loop explicitly re-optimizes the shared start point for that exact step budget, MAML stays roughly twice as accurate as the fixed joint average.",
       takeaway: "Multi-step inner adaptation enables rapid task-specific fine-tuning.",
       goal: {
         prompt: "Raise Inner Steps to 3 or higher in MAML Bilevel view.",
@@ -469,7 +469,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       },
       formalization: {
         label: "MAML Inner Update",
-        formula: "\\theta'_i = \\theta - \\alpha \\nabla_\\theta \\mathcal{L}_{T_i}(f_\\theta)",
+        formula: "\\theta'_i = \\theta - \\alpha \\nabla_\\theta \\mathcal{L}_i^{\\mathrm{sup}}(\\theta)",
         citations: ["finn2017maml", "lippe2025uvadlc"]
       },
       microCheck: {
@@ -487,7 +487,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     {
       id: "step-4",
       title: "Enable Second-Order Hessian Meta-Gradient",
-      body: "Toggle Second-Order Hessian from FOMAML to Exact H-Vector in the MAML Bilevel view. Notice how exact Hessian-vector products account for how the inner gradient direction curves with respect to meta-parameters.",
+      body: "Differentiating back through an inner gradient step exposes how sensitive that update is to local loss curvature. Right now Second-Order Hessian is set to `FOMAML`, which ignores second derivatives and parks `Meta Init` further from the center (`Meta Dist = 0.89`, `MAML Loss = 0.10` at `2` steps). Large neural models sometimes accept this shortcut to save memory and compute. Toggle Second-Order Hessian to `Exact H-Vector` so the outer loop restores the curvature factor $(I - \\alpha \\nabla_\\theta^2 \\mathcal{L}_i^{\\mathrm{sup}})$, shifting `Meta Init` visibly inward to `0.75`.",
       tryPrompt: "Toggle Second-Order Hessian to Exact H-Vector in MAML view.",
       presetPatch: { view: "maml", innerSteps: 2, useSecondOrder: false, innerLr: 0.25 },
       bridgePages: [
@@ -495,14 +495,14 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
           id: "bridge-4",
           kicker: "Exact Bilevel Gradients",
           title: "Hessian-Vector Products vs FOMAML",
-          body: "Differentiating the post-adaptation query loss back through an inner gradient step introduces the Jacobian factor $(I - \\alpha \\nabla^2_\\theta \\mathcal{L})$. First-order MAML drops the Hessian term for speed, whereas exact second-order MAML captures task curvature to align the initialization accurately.",
-          callout: "Observe the trajectory refinement when second-order Hessians are active."
+          body: "Differentiating query loss back through an inner step $\\theta_i' = \\theta - \\alpha \\nabla_\\theta \\mathcal{L}_i^{\\mathrm{sup}}(\\theta)$ introduces the Jacobian factor $(I - \\alpha \\nabla_\\theta^2 \\mathcal{L}_i^{\\mathrm{sup}})$. **Exact Hessian-Vector MAML** applies that matrix to the query gradient without storing a full Hessian. **FOMAML** drops the Hessian term entirely to cut compute and memory. That shortcut works on gentle bowls but misses steep anisotropic curvature where valleys bend.",
+          callout: "Toggle Exact H-Vector to watch the purple Meta Init dot shift under curvature correction."
         }
       ],
       visibleControls: ["innerSteps", "innerLr", "useSecondOrder"],
       visibleLayers: ["maml"],
       focusHandles: ["maml-handle"],
-      whyExplanation: "Restoring second-order Hessian terms preserves the curvature correction along each inner gradient step, steering the meta-initialization away from steep anisotropic directions where first-order FOMAML drifts.",
+      whyExplanation: "Restoring the exact Hessian-vector product accounts for how shifting the starting point twists the inner-loop gradient vector itself across anisotropic task axes. As a result, the outer loop stops treating adapted directions as fixed and relocates `Meta Init` cleanly from distance `0.89` to `0.75`.",
       takeaway: "Second-order meta-gradients capture task curvature for optimal initialization.",
       goal: {
         prompt: "Toggle Second-Order Hessian to Exact H-Vector in MAML view.",
@@ -511,7 +511,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       },
       formalization: {
         label: "MAML Outer Meta-Gradient",
-        formula: "\\nabla_\\theta \\mathcal{L}_{T_i}(f_{\\theta'_i}) = \\nabla_{\\theta'_i} \\mathcal{L}_{T_i} \\left( I - \\alpha \\nabla^2_{\\theta} \\mathcal{L}_{T_i} \\right)",
+        formula: "\\nabla_\\theta \\mathcal{L}_i^{\\mathrm{qry}}(\\theta'_i) = \\nabla_{\\theta'_i} \\mathcal{L}_i^{\\mathrm{qry}} \\left( I - \\alpha \\nabla^2_{\\theta} \\mathcal{L}_i^{\\mathrm{sup}} \\right)",
         citations: ["finn2017maml", "lippe2025uvadlc"]
       },
       microCheck: {
