@@ -505,19 +505,19 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
     pC1Arr.push(post1);
     pC2Arr.push(post2);
 
-    const r1 = L21 * post2;
-    const r2 = L12 * post1;
+    const r1 = L12 * post2;
+    const r2 = L21 * post1;
     risk1Arr.push(r1);
     risk2Arr.push(r2);
 
-    const maxPost = Math.max(post1, post2);
+    const minClassRisk = Math.min(r1, r2);
     const wgt = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
 
-    if (maxPost < 1.0 - lambda) {
+    if (lambda < minClassRisk) {
       decisionArr.push(2);
       rejectCount++;
       totalBayesRisk += wgt * lambda * dx;
-    } else if (r1 < r2) {
+    } else if (r1 <= r2) {
       decisionArr.push(0);
       totalBayesRisk += wgt * r1 * dx;
     } else {

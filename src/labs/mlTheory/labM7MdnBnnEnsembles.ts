@@ -211,7 +211,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-robotics",
       kicker: "Ambiguous Inverse Mappings",
       title: "Robot Arms, Steering & Ambiguous Inverses",
-      body: "Consider an articulated robot arm or steering controller where multiple joint angles reach the same end-effector pose. Standard Mean Squared Error (MSE) regression averages conflicting targets, predicting an invalid middle trajectory that collides with obstacles, a challenge also tackled in [Lab 0.2](#lab=flow-matching-vs-mse) and [Lab 2.6](#lab=probabilistic-inverse-flows-smdp).\n\nOn the **left panel**, observe the folded S-curve scatter points overlaid on the predicted conditional density heatmap and branch mean curves. On the **right panel**, compare the geometric mean likelihood $\\exp(-\\mathrm{NLL})$ bars between unimodal MSE ($K=1$) and a 3-component mixture ($K=3$).",
+      body: "A robot arm can reach the same target pose with a left-elbow or right-elbow posture, making the forward map $t \\to x$ unique while the **inverse problem** $x \\to t$ is one-to-many (**multimodal**). Averaging opposing actions crashes into obstacles, a challenge also tackled in [Lab 0.2](#lab=flow-matching-vs-mse) and [Lab 2.6](#lab=probabilistic-inverse-flows-smdp). On the left panel, 45 amber S-curve dots show up to three valid branches $t$ per middle input $x$, overlaid by purple density $p(t \\mid x)$ and colored branch curves. On the right, **geometric-mean likelihood** $\\exp(-\\mathrm{NLL})$ bars rank $K=1$ against $K=3$ (higher is better).",
       callout: "One observation maps to multiple valid robot actions.",
       presetPatch: { view: "mdn", numComponents: 3, noise: 0.05 }
     },
@@ -219,7 +219,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-scurve",
       kicker: "The Folded Manifold",
       title: "The Multivalued S-Curve Challenge",
-      body: "In this synthetic inverse S-curve problem, horizontal input $x$ maps to up to three valid vertical target branches $t$ in the middle fold. A unimodal Gaussian ($K = 1$) collapses onto the conditional average between branches, spreading high variance across empty space and degrading negative log-likelihood (NLL).",
+      body: "Standard **Mean Squared Error (MSE)** regression is equivalent to fitting a single Gaussian ($K = 1$) with fixed variance around one predicted curve. Because squared error is minimized by the conditional mean $\\mathbb{E}[t \\mid x]$, the red curve slices straight through the empty forbidden space between the upper and lower S-curve folds. To score the full predicted distribution rather than just a line, we use **Negative Log-Likelihood (NLL)** $= -\\frac{1}{N}\\sum_{n=1}^{N} \\ln p(t_n \\mid x_n)$, measuring average surprise on true points (lower is better). Forcing $K = 1$ smears wide blue density across empty space, lowering its $\\exp(-\\mathrm{NLL})$ bar.",
       callout: "Unimodal regression fails when targets branch into multiple valid modes.",
       presetPatch: { view: "mdn", numComponents: 1, noise: 0.05 }
     },
@@ -227,7 +227,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-mdn",
       kicker: "Mixture Density Networks",
       title: "Mixture Density Networks (MDNs)",
-      body: "By modeling the conditional density as a mixture of Gaussian kernels whose mixing weights $\\pi_k(x)$, means $\\mu_k(x)$, and variances $\\sigma_k^2(x)$ are predicted as functions of $x$, a Mixture Density Network assigns sharp probability mass to every valid branch of the inverse mapping simultaneously.",
+      body: "A **Mixture Density Network (MDN)** fixes unimodal collapse by outputting parameters for $K = 3$ Gaussian components conditioned on input $x$. First, **mixing (gating) weights** $\\pi_k(x) \\in [0, 1]$ sum to 1 via a softmax layer, giving the probability that branch $k$ is active at $x$. Second, **branch means** $\\mu_k(x)$ place the colored curves directly on the lower, middle, and upper folds of the S-curve. Third, **branch standard deviations** $\\sigma_k(x)$ control local spread around observed points. Sampling one active branch yields a valid, collision-free motion rather than a dangerous average.",
       callout: "Parametric Gaussian mixtures solve multivalued inverse regression.",
       presetPatch: { view: "mdn", numComponents: 3, noise: 0.05 }
     },
@@ -235,7 +235,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-aleatoric",
       kicker: "Uncertainty Decomposition",
       title: "Aleatoric vs. Epistemic Uncertainty",
-      body: "Switching to the out-of-distribution (OOD) view, training points occupy two separated clusters while the central interval $[-0.8, 0.8]$ contains no observations. Aleatoric uncertainty reflects irreducible sensor noise present everywhere, whereas epistemic uncertainty measures model disagreement where training data is absent.",
+      body: "Shift to safety monitoring on a split-cluster dataset: 18 red training points sit on the left and right edges while the central **out-of-distribution (OOD) gap** $[-0.8, 0.8]$ holds zero observations. Two distinct kinds of doubt arise here. **Aleatoric uncertainty** (Latin *alea*, dice) is irreducible sensor or process noise present even inside dense data clusters, forming a flat baseline floor of 0.05 on the right panel. **Epistemic uncertainty** (Greek *episteme*, knowledge) is model ignorance caused by missing data; it spikes inside $[-0.8, 0.8]$ and shrinks whenever you collect observations there.",
       callout: "Distinguishing inherent sensor noise from model ignorance in data gaps.",
       presetPatch: { view: "ood", ensembleSize: 5, klWeight: 0.1 }
     },
@@ -243,7 +243,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-bnn",
       kicker: "Deep Ensembles & BNNs",
       title: "Deep Ensembles & Bayes-by-Backprop",
-      body: "Deep ensembles train multiple independently initialized models whose predictions agree on observed clusters and diverge wildly inside the OOD gap. Bayes-by-Backprop approximates a variational posterior over weights directly, propagating parameter covariance into analytical predictive variance.",
+      body: "This lab contrasts two practical ways neural networks expose epistemic doubt inside the OOD gap. **Deep Ensembles** train $M$ independent networks from different random initializations and bootstrap samples: thin purple curves hug the red clusters yet fan apart across $[-0.8, 0.8]$, spiking their purple sample variance on the right. **Bayes-by-Backprop** builds a variational **Bayesian Neural Network (BNN)** that learns a Gaussian mean and variance per weight in one model. Its loss balances data fit against a **KL prior penalty** $D_{\\mathrm{KL}}(q_\\phi(\\theta) \\parallel p(\\theta))$, producing the dashed amber predictive variance curve.",
       callout: "Pragmatic deep uncertainty quantification for physical AI safety.",
       presetPatch: { view: "ood", ensembleSize: 8, klWeight: 0.1 }
     }
@@ -253,10 +253,10 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
     {
       id: "mdn-collapse",
       title: "Unimodal MSE Collapse",
-      body: "Switch to $K = 1$ unimodal regression to observe mean-averaging failure on multivalued inverse data. Minimizing squared error forces the network to output a single conditional expectation $\\mathbb{E}[t \\mid x]$, which passes straight through the empty interior of the folded S-curve and drops the likelihood bar on the right panel.",
+      body: "Start from the 3-component mixture hugging all three folds of the amber S-curve, with tight purple density around every cluster of points. Switch MDN Components from K = 3 to K = 1 to force standard MSE regression. Watch the left panel collapse to a single red curve slicing straight through empty forbidden space inside a wide blue density band. On the right panel, compare the two $\\exp(-\\mathrm{NLL})$ bars to see how much likelihood is lost by forcing one Gaussian onto three branches.",
       tryPrompt: "Switch to K = 1 unimodal regression and inspect the likelihood bar drop.",
       takeaway: "Unimodal regression averages conflicting target modes into invalid intermediate predictions.",
-      whyExplanation: "Switching from K = 3 to K = 1 restricts the conditional density to one Gaussian component per input x. On the left canvas, the red regression curve cuts straight across the gap between the upper and lower S-curve branches while the blue density band blurs widely, causing the K = 1 likelihood exp(-NLL) bar on the right to drop well below K = 3.",
+      whyExplanation: "Restricting the model to $K = 1$ forces minimization of squared error, whose unique optimum is the conditional mean $\\mathbb{E}[t \\mid x]$. Because the residual variance must span all three vertical folds at once, Gaussian density spreads thin over empty space and drives mean NLL upward, shrinking $\\exp(-\\mathrm{NLL})$.",
       presetPatch: { view: "mdn", numComponents: 3, noise: 0.05 },
       visibleControls: ["view", "numComponents", "noise"],
       canvasStage: "mixture-k3",
@@ -270,7 +270,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
         {
           id: "bridge-mdn",
           title: "Preparing for MDN Mixture Modeling",
-          body: "Now that we have seen a single Gaussian average across disconnected inverse branches, we expand the output layer to predict $K = 3$ conditional Gaussian components simultaneously. Each component learns its own branch center $\\mu_k(x)$, width $\\sigma_k(x)$, and gating probability $\\pi_k(x)$.",
+          body: "A single Gaussian cannot place sharp probability mass on disconnected vertical branches simultaneously, so minimizing MSE forces its mean into empty space and inflates its variance. To represent one-to-many inverse mappings, a Mixture Density Network replaces the scalar prediction with $K = 3$ Gaussian components. Each head supplies a branch center $\\mu_k(x)$, a local standard deviation $\\sigma_k(x)$, and a gating weight $\\pi_k(x)$ summing to 1 via softmax. Together they form a multimodal conditional density $p(t \\mid x)$ from which a robot can sample one valid motion cleanly.",
           callout: "Moving from single-mode averaging to multi-modal mixture estimation."
         }
       ],
@@ -296,10 +296,10 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
     {
       id: "mdn-mixture",
       title: "Mixture Density Networks (K=3)",
-      body: "Select $K = 3$ components to fit separate local branches along the S-curve manifold. By maximizing mixture log-likelihood rather than minimizing squared error, the model allocates distinct Gaussian kernels to the lower, middle, and upper folds of the target distribution, raising geometric mean likelihood $\\exp(-\\mathrm{NLL})$.",
+      body: "From the collapsed unimodal blue fit, switch MDN Components back to K = 3 to allocate three Gaussian components across the S-curve. On the left panel, observe how the red, blue, and green branch curves lock onto the lower, middle, and upper folds while purple density concentrates tightly around the amber observations. You can also drag the Noise handle beneath the plot to see how added observation noise softens both curves. Notice on the right panel that the purple K = 3 likelihood bar climbs well above K = 1.",
       tryPrompt: "Select K = 3 components to fit the S-curve branches.",
       takeaway: "MDN components track distinct inverse branches with much higher conditional likelihood.",
-      whyExplanation: "Switching from K = 1 back to K = 3 unlocks three separate Gaussian mixture heads trained via expectation maximization on the inverse data. On the left panel, three colored mean curves snap onto the three S-curve branches and concentrate purple density tightly around the points, visibly outperforming K = 1 on the right likelihood gauge.",
+      whyExplanation: "Maximizing the three-component mixture log-likelihood via expectation maximization lets each linear-mean head specialize on one fold of the S-curve with its own small learned variance $\\sigma_k^2$. Concentrating probability mass onto occupied regions eliminates wasted density inside the gaps, sharply reducing NLL and raising $\\exp(-\\mathrm{NLL})$.",
       presetPatch: { view: "mdn", numComponents: 1, noise: 0.05 },
       visibleControls: ["view", "numComponents", "noise"],
       canvasStage: "mixture",
@@ -313,7 +313,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
         {
           id: "bridge-ood",
           title: "Transitioning to Out-of-Distribution Uncertainty",
-          body: "Mixture Density Networks capture multi-modal aleatoric spread where training data is abundant, but safety-critical robotics also requires knowing when inputs fall outside the training distribution. Next, we inspect a split-cluster dataset with a central data gap where model disagreement reveals epistemic ignorance.",
+          body: "Mixture Density Networks solve multimodal aleatoric spread wherever training data is plentiful, allowing policies to pick distinct valid maneuvers. Safety-critical robots, however, also encounter unfamiliar states far outside the training set where even a rich mixture can make overconfident guesses. Next, we swap the S-curve for a split-cluster regression task with an empty central OOD gap $[-0.8, 0.8]$. Instead of tracking multiple branches, we measure model disagreement (epistemic uncertainty) so a planner knows when to slow down or fall back.",
           callout: "Stepping from inverse manifolds to OOD epistemic variance.",
           presetPatch: { view: "ood", ensembleSize: 5, klWeight: 0.1 }
         }
@@ -340,10 +340,10 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
     {
       id: "ensemble-ood",
       title: "Deep Ensembles in OOD Gaps",
-      body: "Switch to the Ensemble & BNN OOD view and increase the ensemble size to at least 4 members. Independently initialized basis networks agree closely on the left and right training clusters, yet their randomized priors and bootstrap samples cause them to fan out across the central unobserved gap $[-0.8, 0.8]$.",
+      body: "Switch View Mode to Ensemble & BNN OOD to inspect the split-cluster task, where 18 red training points sit on the outer edges and the shaded amber interval $[-0.8, 0.8]$ is completely empty. Raise Ensemble Members to at least 4 using the slider or the horizontal handle below the left plot. Each thin purple curve is one independently initialized basis network; they agree tightly on the red dots yet fan apart across the empty gap. On the right panel, the solid purple epistemic variance curve spikes sharply inside $[-0.8, 0.8]$.",
       tryPrompt: "Switch to Ensemble & BNN OOD view and set ensemble members to 4 or more.",
       takeaway: "Deep ensemble member predictions diverge inside the OOD gap, exposing epistemic uncertainty.",
-      whyExplanation: "Changing to the OOD view with M >= 4 members evaluates multiple bootstrapped models across [-3, 3]. On the left canvas, the faint purple member curves hug the red training dots at the edges and splay apart inside the shaded central gap; on the right variance profile, the solid purple epistemic curve spikes sharply inside [-0.8, 0.8].",
+      whyExplanation: "Each ensemble member receives a different random prior draw and bootstrap resample of the 18 observations, so data constrains all members together only near the left and right clusters. Inside the unobserved interval $[-0.8, 0.8]$, random priors dominate and member outputs diverge, ballooning sample variance $\\sigma^2_{\\mathrm{ep}}(x)$.",
       presetPatch: { view: "mdn", numComponents: 3, ensembleSize: 2, klWeight: 0.02 },
       visibleControls: ["view", "ensembleSize", "klWeight"],
       visibleLayers: ["ensembleBand", "memberPreds", "oodGap"],
@@ -362,10 +362,10 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
     {
       id: "bnn-kl",
       title: "Bayes-by-Backprop & KL Prior",
-      body: "Increase the BNN KL prior weight above $0.05$ to inspect variational uncertainty regularization. Bayes-by-Backprop balances data log-likelihood against the KL divergence from a Gaussian prior over weights, shaping how steeply the analytical predictive variance grows as test inputs move away from observed training data.",
+      body: "Stay in the Ensemble & BNN OOD view, where the right panel compares solid purple ensemble variance against the dashed amber Bayes-by-Backprop predictive variance. Notice how both curves sit near the low irreducible aleatoric baseline (0.05) on the left and right training clusters while rising inside $[-0.8, 0.8]$. Increase the BNN KL Weight slider above 0.05 to strengthen the Gaussian prior penalty $D_{\\mathrm{KL}}(q_\\phi(\\theta) \\parallel p(\\theta))$. Watch the dashed amber curve adjust its peak across the gap as data fit trades off against prior regularization.",
       tryPrompt: "Raise the BNN KL weight slider above 0.05.",
       takeaway: "Variational BNNs propagate weight posterior covariance into analytical predictive uncertainty.",
-      whyExplanation: "Raising the KL weight increases the Gaussian prior precision added to the feature covariance inverse in the Bayes-by-Backprop solver. On the right panel, the dashed amber BNN predictive variance curve modulates its peak inside the central OOD gap while remaining near the constant aleatoric floor on the left and right training clusters.",
+      whyExplanation: "In variational Bayes-by-Backprop, the KL weight adds prior precision to the feature information matrix $\\Phi^\\top \\Phi$, shrinking posterior weight covariance $\\Sigma_\\theta$ in poorly constrained directions. Propagating $\\Sigma_\\theta$ into predictive variance $\\sigma^2_{\\mathrm{al}}(1 + \\phi(x)^\\top \\Sigma_\\theta \\phi(x))$ controls how strongly BNN uncertainty reacts across unobserved OOD gaps.",
       presetPatch: { view: "ood", ensembleSize: 5, klWeight: 0.02 },
       visibleControls: ["view", "ensembleSize", "klWeight"],
       visibleLayers: ["bnnVar", "aleatoricVar"],

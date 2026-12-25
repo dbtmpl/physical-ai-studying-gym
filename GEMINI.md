@@ -23,9 +23,12 @@ Every opening slide (`introPages[0]`) and every newly switched canvas view must 
 
 > **Forbidden Slide-1 anti-pattern:** Never open Slide 1 with a dry UI table of contents listing hidden future panels full of undefined jargon (for example, `"This lab switches across three views: a 4x4 mask, 256-bin steps, and an OOD intruder"`). Equally, never open with an abstract metaphor that leaves the live plot on screen unexplained.
 
-### 2. Zero Orphan Concepts (Define Every Term, Acronym, Symbol, and Axis on First Use)
-Assume the reader is curious and intelligent but does **not** carry specialist CFD, FEM, Lie-algebra, control, or RL jargon in memory.
-- On the first appearance of any technical term, acronym, mathematical operator, or solver name in a lab, immediately state in plain words: (a) what it represents, (b) why it arises here, and (c) how to read it on the canvas.
+### 2. Zero Orphan Concepts (Define Every Term, Acronym, Symbol, Variable, and Axis on First Use)
+Assume the reader is curious and intelligent but does **not** carry specialist CFD, FEM, Lie-algebra, control, probability, information-theory, or RL jargon in memory.
+- **Every Variable and Subscript Defined on First Use:** Never write a symbol like `$L_{12}$`, `$\lambda$`, `$\alpha$`, `$\beta$`, `$\gamma_{nk}$`, `$\Psi$`, or `$Q_{NN}$` without immediately stating in plain words what the base letter and every subscript stand for (for example, which class is true versus predicted in `$L_{12}$`, or that precision is inverse variance `$1/\sigma^2$`). Make control labels equally self-explanatory (`"False-Neg Cost L12"` rather than cryptic shorthand).
+- **Explicit Concept-Relationship Bridges:** Whenever two or more related quantities appear together (such as Shannon entropy `$H[p]$`, cross-entropy `$H(p,q)$`, and KL divergence `$KL(p \parallel q) = H(p,q) - H[p]$`; variance and precision; marginal log-likelihood and ELBO; or plug-in MAP logits and probit-moderated probabilities), walk through *how* one builds from the other in plain cause-and-effect prose before stating the formula.
+- **Why Do We Care First:** Before asking a learner to adjust any handle or slider, state *why* a scientist, roboticist, or ML engineer measures this quantity and *what real failure occurs* without it.
+- **No Two-Sentence Encyclopedia Stubs:** Every `introPages[k].body`, `bridgePages[k].body`, and `steps[k].body` must be **4 to 6 fluent sentences (roughly `320` to `720` characters)** so intermediate intro slides genuinely build intuition step by step instead of dropping compressed jargon summaries.
 - Do not assume linear completion of earlier labs. If a later lab mentions `Mach 1`, `CFL`, `SDF`, `SE(3)`, `NFE`, or `Sobolev`, re-ground it in one brief intuitive clause on first use in that lab.
 
 ### 3. Separate Real-World Nature/Hardware Phenomena From Simulation, CAD, Estimator, and Neural Artifacts
@@ -97,6 +100,12 @@ Pure-physics labs (`0.1, 0.4, 0.5, 0.7, 1.1, 1.4, 1.5, 1.6, 1.7, 2.1, 2.4, 3.1, 
   > Switch Discretization to MAC Staggered to eliminate the red-blue checkerboard pressure defect.
 - **After (links prior steps, defines both layouts, states tradeoff honestly):**
   > In Steps 1 and 2, we worked on a smooth sheet and separated an artificial leak from a real whirlpool. On a computer grid, a **collocated** layout stores pressure `p` and velocity `(u, v)` at cell centers (simpler on curved meshes, but wide central differences skip cell `i` and allow numerical `±p` checkerboards). A **staggered MAC** grid places `u` and `v` on cell walls so neighbors couple directly with zero checkerboards, at the cost of separate face arrays.
+
+### Example D: Concept Relationship & Subscript Grounding (Entropy, KL, and Asymmetric Loss L12)
+- **Before (assumes subscripts and leaves concept links unstated):**
+  > Raising the false-negative penalty `$L_{12}$` shifts the boundary, and `$H(p,q)$` grows with `$KL(p\|q)$`.
+- **After (defines classes, subscripts, and cause-and-effect relationship from scratch):**
+  > Class `C₁` (blue curve) represents a **Healthy** patient and `C₂` (red curve) represents a patient with **Disease**. The **false-negative cost `L₁₂`** (meaning: predict Healthy `C₁` when true state is Disease `C₂`) leaves a sick patient untreated, so raising `L₁₂` shifts the boundary leftward to protect against missed disease. Similarly, **Shannon entropy `H[p]`** is nature's unavoidable average surprise under the true curve `p(x)`, while **cross-entropy `H(p,q)`** is the average surprise suffered by our imperfect model `q(x)`. Subtracting them isolates **KL divergence `KL(p‖q) = H(p,q) - H[p]`**: the avoidable extra surprise caused purely by mismatch between `q` and `p`.
 
 ---
 

@@ -69,7 +69,7 @@ function syncSimWithParams(sim: LabM1Sim, params: LabParams) {
     sim.sigmaQ = clamp(pSigmaQ, 0.2, 2.5);
     sim.lastParamSigmaQ = pSigmaQ;
   }
-  const pLambda = Number(params.lambdaReject ?? 0.02);
+  const pLambda = Number(params.lambdaReject ?? 0.55);
   if (Math.abs(pLambda - sim.lastParamLambdaReject) > 1e-6) {
     sim.lambdaReject = clamp(pLambda, 0.01, 0.8);
     sim.lastParamLambdaReject = pLambda;
@@ -171,7 +171,7 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
     view: "kl",
     muQ: 0.0,
     sigmaQ: 1.25,
-    lambdaReject: 0.02,
+    lambdaReject: 0.55,
     l12: 1.0,
     l21: 1.0,
     pi1: 0.5,
@@ -182,7 +182,7 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
     const view = String(params.view ?? "kl") as LabM1Sim["view"];
     const muQ = Number(params.muQ ?? 0.0);
     const sigmaQ = Number(params.sigmaQ ?? 1.25);
-    const lambdaReject = Number(params.lambdaReject ?? 0.02);
+    const lambdaReject = Number(params.lambdaReject ?? 0.55);
     const l12 = Number(params.l12 ?? 1.0);
     const l21 = Number(params.l21 ?? 1.0);
     const pi1 = Number(params.pi1 ?? 0.5);
@@ -237,15 +237,15 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       id: "bayes-symmetric",
       label: "Symmetric Bayes Risk",
       description:
-        "Equal misclassification costs yielding a clean central decision boundary.",
-      params: { view: "bayes", l12: 1.0, l21: 1.0, lambdaReject: 0.05, pi1: 0.5 }
+        "Equal misclassification costs yielding a clean central decision boundary with deferral inactive.",
+      params: { view: "bayes", l12: 1.0, l21: 1.0, lambdaReject: 0.55, pi1: 0.5 }
     },
     {
       id: "bayes-reject",
       label: "Asymmetric Cost & Abstention",
       description:
         "High false-negative cost plus an explicit reject cost creating an abstention margin.",
-      params: { view: "bayes", l12: 3.5, l21: 1.0, lambdaReject: 0.28, pi1: 0.5 }
+      params: { view: "bayes", l12: 3.0, l21: 1.0, lambdaReject: 0.25, pi1: 0.5 }
     },
     {
       id: "mi-correlated",
@@ -297,7 +297,7 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
     {
       kind: "slider",
       key: "l12",
-      label: "Cost L(C1|C2)",
+      label: "False-Neg Cost L12",
       min: 0.5,
       max: 5.0,
       step: 0.25,
@@ -317,48 +317,48 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
   introPages: [
     {
       id: "intro-1",
-      kicker: "Clinical Diagnostic Stakes",
-      title: "1. The Medical Decision Dilemma",
-      body: "Imagine a screening test for a life-threatening condition: a false negative leaves a patient untreated, while a false positive triggers an invasive biopsy. Right now, the canvas plots both class posterior curves $p(C_1 \\mid x)$ (blue) and $p(C_2 \\mid x)$ (red) over shaded decision zones, with a dashed amber threshold $1 - \\lambda$ carving out a central abstention band where the classifier refuses to guess.",
+      kicker: "Information Basics",
+      title: "1. Surprise and Shannon Entropy",
+      body: "Seeing the sun rise each morning carries almost no surprise, whereas a sudden rare storm alert carries a great deal. Information theory scores an outcome with probability $p(x)$ by its **surprise** $-\\ln p(x)$: common events give small numbers and rare events give large ones. Averaging that surprise over all outcomes produces **Shannon entropy** $H[p] = -\\int p(x)\\ln p(x)\\,dx$, which is nature's unavoidable average surprise (and minimum average code length in nats) for draws from $p$. On the left panel, solid blue $p(x)$ shows a two-peaked (bimodal) target distribution with peaks at $x = -1.5$ and $x = 1.5$. On the right panel, the blue $H[p]$ bar records that fixed baseline uncertainty.",
       callout:
-        "Bayesian decision theory combines posterior probabilities with asymmetric loss costs $L_{ij}$ and an abstention margin.",
-      presetPatch: { view: "bayes", l12: 2.5, l21: 1.0, lambdaReject: 0.18 }
+        "Because $H[p]$ depends only on the true target distribution $p(x)$, no choice of model curve can push that blue bar lower.",
+      presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 1.15 }
     },
     {
       id: "intro-2",
-      kicker: "Information Surprise",
-      title: "2. Information Surprise & Shannon Entropy",
-      body: "Shannon entropy $H[p] = -\\int p(x)\\ln p(x)\\,dx$ quantifies the expected surprise of a probability distribution $p(x)$ and sets the fundamental lower bound on lossless code length. On the right bar chart, $H[p]$ remains fixed for the bimodal target $p(x)$ shown on the left, while the cross-entropy $H(p,q)$ grows whenever your model $q(x)$ assigns low density to true peaks.",
+      kicker: "Model Mismatch",
+      title: "2. How Entropy Connects to Cross-Entropy and KL Divergence",
+      body: "Now suppose we fit that two-peaked reality $p(x)$ with a simpler single bell curve $q(x)$, drawn in solid amber with center $\\mu_q$ and spread $\\sigma_q$. When nature draws from $p(x)$ while our model scores surprise using $q(x)$, we pay **cross-entropy** $H(p,q) = -\\int p(x)\\ln q(x)\\,dx$, the purple bar on the right. Subtracting baseline entropy yields **Kullback-Leibler (KL) divergence** $KL(p \\parallel q) = H(p,q) - H[p]$, the amber bar of avoidable extra surprise caused by $q$ differing from $p$. Since $H[p]$ never moves, minimizing cross-entropy equals minimizing $KL(p \\parallel q)$.",
       callout:
-        "Notice how cross-entropy $H(p,q)$ always equals target entropy $H[p]$ plus a non-negative divergence penalty.",
-      presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 1.15 }
+        "Watch the right chart verify $H(p,q) = H[p] + KL(p \\parallel q)$ as the purple bar always sits exactly $KL(p \\parallel q)$ above blue $H[p]$.",
+      presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 0.55 }
     },
     {
       id: "intro-3",
       kicker: "Divergence Asymmetry",
-      title: "3. Forward vs Reverse KL Divergence",
-      body: "When fitting a unimodal Gaussian $q(x)$ to a bimodal target $p(x)$, the direction of Kullback-Leibler divergence changes everything. Forward KL $KL(p\\|q)$ averages under $p(x)$, heavily penalizing regions where $p$ is large and $q$ is small (mass-covering). Reverse KL $KL(q\\|p)$ averages under $q(x)$, penalizing $q$ wherever $p$ vanishes (mode-seeking).",
+      title: "3. Forward Mass-Covering vs. Reverse Mode-Seeking KL",
+      body: "Crucially, KL divergence is not symmetric: $KL(p \\parallel q) \\neq KL(q \\parallel p)$ because each direction averages over a different curve. **Forward KL** $KL(p \\parallel q)$ (amber bar) averages over reality $p(x)$: leaving either true peak uncovered makes $\\ln(p/q)$ explode, forcing a **mass-covering** spread across both peaks like the dashed purple moment-matched fit $q^*(x)$. **Reverse KL** $KL(q \\parallel p)$ (green bar) averages over model draws $q(x)$: putting mass in the empty valley around $x = 0$ where $p(x)$ is tiny draws a steep penalty. That drives amber $q(x)$ to collapse onto one peak in **mode-seeking** fashion.",
       callout:
-        "The left panel shows bimodal $p(x)$ (blue), your live $q(x)$ (amber), and the moment-matched fit $q^*(x)$ (dashed purple).",
+        "Compare the low green $KL(q \\parallel p)$ bar when amber $q(x)$ hugs the right peak against the elevated amber $KL(p \\parallel q)$ bar.",
       presetPatch: { view: "kl", muQ: 1.45, sigmaQ: 0.45 }
     },
     {
       id: "intro-4",
-      kicker: "Abstention Options",
-      title: "4. Asymmetric Loss & The Reject Option",
-      body: "In safety-critical autonomy and clinical triage, forcing a hard binary label when posterior confidence is ambiguous can be catastrophic. Raising the false-negative penalty $L_{12}$ shifts the boundary toward the safer class, and choosing a reject cost $\\lambda$ creates an amber abstention zone wherever $\\max_k p(C_k \\mid x) < 1 - \\lambda$.",
+      kicker: "High-Stakes Decisions",
+      title: "4. From Probabilities to Actions: Asymmetric Loss L12 and Deferral",
+      body: "Accurate probabilities only solve half the problem when errors carry unequal harm. Given biomarker score $x$, blue $p(C_1 \\mid x)$ is the chance of **Healthy** ($C_1$) and red $p(C_2 \\mid x)$ is the chance of **Disease** ($C_2$). Missing Disease incurs **false-negative cost** $L_{12} = L(C_1 \\mid C_2)$, while a false alarm costs $L_{21} = 1$ (an extra biopsy). Specialist review adds fixed **reject (deferral) cost** $\\lambda$. Class risks are $R_1(x) = L_{12} p(C_2 \\mid x)$ and $R_2(x) = L_{21} p(C_1 \\mid x)$, opening the amber deferral zone wherever $\\lambda < \\min(R_1(x), R_2(x))$.",
       callout:
-        "Whenever both posteriors fall below the dashed $1 - \\lambda$ line, abstaining minimizes expected Bayes risk.",
-      presetPatch: { view: "bayes", l12: 3.5, l21: 1.0, lambdaReject: 0.28 }
+        "For symmetric $0$-$1$ loss ($L_{12} = L_{21} = 1$), deferral simplifies to $\\max_k p(C_k \\mid x) < 1 - \\lambda$, matching the dashed amber reference line.",
+      presetPatch: { view: "bayes", l12: 3.0, l21: 1.0, lambdaReject: 0.25 }
     },
     {
       id: "intro-5",
-      kicker: "Mutual Information",
-      title: "5. Joint Entropy & Mutual Information",
-      body: "Mutual information $I(X;Y) = H[X] - H[X \\mid Y]$ measures how much uncertainty about variable $X$ disappears once you observe $Y$. For a correlated 2D Gaussian, the covariance ellipse on screen narrows diagonally as $|\\rho|$ increases, driving conditional entropy down and mutual information up according to $I(X;Y) = -\\frac{1}{2}\\ln(1 - \\rho^2)$.",
+      kicker: "Shared Information",
+      title: "5. Mutual Information: KL Divergence Against Independence",
+      body: "Entropy and KL divergence extend cleanly to two continuous sensor variables $(X, Y)$ linked by linear correlation coefficient $\\rho \\in (-1, 1)$. **Mutual information** $I(X;Y) = H[X] - H[X \\mid Y] = KL(p(x,y) \\parallel p(x)p(y))$ measures how much uncertainty about $X$ disappears once you read $Y$, or equivalently how far the joint density sits from complete independence. The tilted purple contour shows the 2D Gaussian spread: at $\\rho = 0$ it is circular and $I(X;Y) = 0$. As $|\\rho|$ approaches $1$, the ellipse narrows into a diagonal ridge and $I(X;Y) = -\\frac{1}{2}\\ln(1 - \\rho^2)$ grows rapidly.",
       callout:
-        "Tighter diagonal correlation collapses conditional uncertainty and raises mutual information toward infinity.",
-      presetPatch: { view: "mi", rho: 0.8 }
+        "Notice how tight diagonal correlation shrinks the conditional spread of $X$ given $Y$, pushing the green $I(X;Y)$ pill upward.",
+      presetPatch: { view: "mi", rho: 0.80 }
     }
   ],
 
@@ -367,18 +367,18 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       id: "step-1",
       title: "Explore Forward vs Reverse KL Fit",
       presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 1.25 },
-      body: "Drag the amber Mean $\\mu_q$ handle across the bimodal target $p(x)$ or move the $\\mu_q$ and $\\sigma_q$ sliders. Watch the bar chart on the right: when $q(x)$ centers between both peaks and covers both tails, forward $KL(p\\|q)$ stays moderate, whereas sliding $\\mu_q$ onto one peak sharply reduces reverse $KL(q\\|p)$ while spiking forward $KL(p\\|q)$.",
+      body: "Amber $q(x)$ starts at $\\mu_q = 0$, straddling the low-density valley between the two blue peaks at $x = -1.5$ and $x = 1.5$. That center choice keeps forward $KL(p \\parallel q)$ moderate while forcing amber $q(x)$ to waste probability over empty space. Drag the amber Mean $\\mu_q$ handle on the plot (or slide the $\\mu_q$ slider) rightward past $1.0$ to seat $q(x)$ directly over the right peak. Compare the amber $KL(p \\parallel q)$ bar with the green $KL(q \\parallel p)$ bar as the model abandons the left peak.",
       tryPrompt:
-        "Slide or drag $\\mu_q$ to at least $1.0$ to lock onto the right mode and compare $KL(p\\|q)$ vs $KL(q\\|p)$.",
+        "Drag or slide Mean $\\mu_q$ to at least $1.0$ so $q(x)$ locks onto the right peak, then watch the green and amber KL bars split.",
       whyExplanation:
-        "Moving $\\mu_q \\ge 1.0$ centers $q(x)$ on one mode of $p(x)$, so $q(x)$ no longer places probability mass in the low-density central valley. That drops reverse $KL(q\\|p)$ while leaving the left mode uncovered, which visibly drives the forward $KL(p\\|q)$ bar upward.",
+        "Because reverse KL weights $\\ln(q/p)$ by $q(x)$, vacating the empty valley around $x = 0$ trims wasted model mass and lowers the green bar. Meanwhile, forward KL weights $\\ln(p/q)$ by true density $p(x)$, so starving the uncovered peak at $x = -1.5$ makes that log-ratio blow up and drives the amber bar skyward.",
       takeaway:
-        "Forward KL covers all modes to avoid infinite surprise, whereas reverse KL collapses onto a single high-density mode.",
+        "Forward KL spreads across every true peak to avoid infinite surprise, whereas reverse KL locks onto a single high-density mode.",
       visibleControls: ["view", "muQ", "sigmaQ"],
       visibleLayers: ["kl-target", "gaussian-approx"],
       focusHandles: ["muQHandle"],
       goal: {
-        prompt: "Adjust $\\mu_q \\ge 1.0$ to observe reverse mode-seeking behavior.",
+        prompt: "Adjust Mean $\\mu_q \\ge 1.0$ to trigger reverse mode-seeking behavior.",
         check: (sim) => sim.view === "kl" && sim.muQ >= 1.0
       },
       microCheck: {
@@ -410,23 +410,23 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
           id: "bridge-2",
           kicker: "Bridge to Cross-Entropy",
           title: "From KL Divergence to Cross-Entropy Loss",
-          body: "Because $KL(p\\|q) = H(p,q) - H[p]$ and the true data entropy $H[p]$ does not depend on the model parameters, minimizing forward KL divergence with respect to $q$ is identical to minimizing cross-entropy $H(p,q)$. Every maximum-likelihood classifier optimizes this exact objective.",
+          body: "When we train a classifier or generative model with maximum likelihood, we adjust $q(x)$ to push down **cross-entropy** $H(p,q) = H[p] + KL(p \\parallel q)$. Notice that the blue bar $H[p]$ stacks underneath the amber bar $KL(p \\parallel q)$ to form the purple bar $H(p,q)$. Since true data entropy $H[p]$ is fixed by nature and ignores model weights, every drop in cross-entropy comes strictly from cutting the avoidable KL gap. That turns an abstract information bound into the everyday objective minimized across modern machine learning.",
           callout:
             "Explore [Lab 0.2](#lab=flow-matching-vs-mse) to see density matching in continuous generative flows."
         }
       ],
-      body: "Compare the blue $H[p]$ bar with the purple cross-entropy $H(p,q)$ bar as you tighten the approximation scale $\\sigma_q$ below $0.6$. A narrow central Gaussian leaves both outer modes of $p(x)$ unguarded in the tails, causing cross-entropy $H(p,q)$ and forward $KL(p\\|q)$ to surge well above the irreducible entropy floor $H[p]$.",
+      body: "Here $\\sigma_q = 1.25$ still spans both peaks of $p(x)$ near $x = -1.5$ and $x = 1.5$. That keeps the purple $H(p,q)$ bar fairly close to the blue $H[p]$ baseline. Now tighten the **Approximation Scale** $\\sigma_q$ slider below $0.6$ while leaving $\\mu_q$ near the middle. A skinny bell starves both outer peaks of density, so watch the purple cross-entropy bar surge far above the unmoving blue entropy floor.",
       tryPrompt:
-        "Reduce the approximation scale $\\sigma_q$ below $0.6$ to observe tail under-coverage inflating cross-entropy.",
+        "Reduce Approximation Scale $\\sigma_q$ below $0.6$ to starve the outer peaks and watch purple $H(p,q)$ surge.",
       whyExplanation:
-        "Shrinking $\\sigma_q < 0.6$ concentrates $q(x)$ tightly around $\\mu_q$, stripping probability mass from the outer modes of $p(x)$. On the right chart, $H[p]$ stays anchored while both $KL(p\\|q)$ and cross-entropy $H(p,q) = H[p] + KL(p\\|q)$ jump sharply.",
+        "A Gaussian log-density falls off quadratically as $-(x - \\mu_q)^2 / (2\\sigma_q^2)$, so halving $\\sigma_q$ multiplies the surprise charged at both outer peaks at $\\pm 1.5$ by four. Blue $H[p]$ depends only on $p(x)$ and stays pinned, so every bit of that extra tail surprise flows directly into amber $KL(p \\parallel q)$ and purple $H(p,q)$.",
       takeaway:
-        "Cross-entropy equals intrinsic target entropy plus forward KL divergence, so tail under-coverage inflates training loss.",
+        "Cross-entropy equals fixed target entropy plus forward KL divergence, so under-covering true tails inflates training loss.",
       visibleControls: ["view", "muQ", "sigmaQ"],
       visibleLayers: ["entropy-bars"],
       focusHandles: ["muQHandle"],
       goal: {
-        prompt: "Set approximation scale $\\sigma_q < 0.6$ to observe cross-entropy inflation.",
+        prompt: "Set Approximation Scale $\\sigma_q < 0.6$ to observe cross-entropy inflation.",
         check: (sim) => sim.view === "kl" && sim.sigmaQ < 0.6
       },
       formalization: {
@@ -438,48 +438,48 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
     {
       id: "step-3",
       title: "Asymmetric Bayes Risk & Abstention",
-      presetPatch: { view: "bayes", l12: 1.0, l21: 1.0, lambdaReject: 0.02, pi1: 0.5 },
+      presetPatch: { view: "bayes", l12: 1.0, l21: 1.0, lambdaReject: 0.55, pi1: 0.5 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Bridge to Decision Bounds",
-          title: "Asymmetric Costs and Conformal Refusals",
-          body: "While density estimation aligns probability curves, Bayesian decision theory maps posteriors to actions under asymmetric consequence matrices $L_{ij}$. In safety-critical robotics, abstaining when posterior confidence drops mirrors conformal prediction refusal sets.",
+          title: "Expected Bayes Risks and Deferral",
+          body: "Fitting accurate posteriors $p(C_1 \\mid x)$ (Healthy) and $p(C_2 \\mid x)$ (Disease) tells us what is likely, yet acting requires weighing the cost of each mistake. Predicting Healthy carries expected risk $R_1(x) = L_{12} p(C_2 \\mid x)$, while predicting Disease carries $R_2(x) = L_{21} p(C_1 \\mid x)$ with $L_{21} = 1$. Introducing a specialist review option adds a third action with fixed deferral cost $\\lambda$. The optimal Bayes rule picks whichever of $R_1(x)$, $R_2(x)$, or $\\lambda$ is smallest at every biomarker score $x$.",
           callout:
             "Explore [Lab 0.3](#lab=adjoints-and-conformal) for conformal prediction sets and robust adjoint bounds."
         }
       ],
-      body: "Switch to the Bayes & Reject view and raise both the false-negative cost $L(C_1 \\mid C_2)$ and the reject cost $\\lambda$. As $L(C_1 \\mid C_2)$ rises, the decision boundary shifts leftward to protect the high-cost class, and an amber abstention zone opens wherever both posterior curves fall below the dashed $1 - \\lambda$ threshold.",
+      body: "Right now this symmetric baseline sets false-negative cost $L_{12} = 1.0$ and reject cost $\\lambda = 0.55$. Because even a coin-flip point gives guessing risk $0.50 < 0.55$, deferral never pays off and there is zero amber band on screen. Raise **False-Neg Cost L12** to at least $2.5$ so missing a sick patient hurts far more than a false alarm, watching the red Disease zone expand leftward. Then lower **Reject Cost** $\\lambda$ to $0.30$ or below to make specialist review cheap enough to open an amber abstention band in the uncertain middle.",
       tryPrompt:
-        "Increase cost $L(C_1 \\mid C_2) \\ge 1.5$ and set reject cost $\\lambda > 0.1$ to activate a visible abstention band.",
+        "Raise False-Neg Cost L12 $\\ge 2.5$ and lower Reject Cost $\\lambda \\le 0.30$ to shift the boundary leftward and open deferral.",
       whyExplanation:
-        "Raising $L(C_1 \\mid C_2)$ makes misclassifying class $C_2$ far more expensive, shifting the minimum-risk boundary toward class $C_1$. Raising $\\lambda > 0.1$ lowers the dashed confidence ceiling $1 - \\lambda$ below the crossing point of $p(C_1 \\mid x)$ and $p(C_2 \\mid x)$, opening the shaded amber reject band.",
+        "Multiplying $p(C_2 \\mid x)$ by $L_{12} \\ge 2.5$ inflates $R_1(x)$ everywhere Disease has non-negligible odds, so the crossover $R_1(x) = R_2(x)$ shifts leftward into lower biomarker scores. Cutting $\\lambda \\le 0.30$ drops deferral cost below $\\min(R_1(x), R_2(x))$ around that crossover, carving out the shaded amber zone where abstaining beats either guess.",
       takeaway:
-        "Asymmetric costs shift the decision threshold, while a reject option prevents costly errors by abstaining under uncertainty.",
+        "Asymmetric false-negative costs push the decision boundary leftward to guard against missed disease, while low deferral cost $\\lambda$ creates an abstention zone.",
       visibleControls: ["view", "l12", "lambdaReject"],
       visibleLayers: ["bayes-posteriors", "abstention-zones"],
       focusHandles: [],
       goal: {
-        prompt: "Set cost $L(C_1 \\mid C_2) \\ge 1.5$ and reject cost $\\lambda > 0.1$ to open an abstention zone.",
-        check: (sim) => sim.view === "bayes" && sim.l12 >= 1.5 && sim.lambdaReject > 0.1
+        prompt: "Set False-Neg Cost L12 $\\ge 2.5$ and Reject Cost $\\lambda \\le 0.30$ to open an abstention band.",
+        check: (sim) => sim.view === "bayes" && sim.l12 >= 2.5 && sim.lambdaReject <= 0.30
       },
       microCheck: {
         question:
-          "When does an abstention reject zone activate in Bayesian decision theory with reject threshold $\\lambda$?",
+          "When does an abstention reject zone activate in general Bayesian decision theory with class risks $R_1(x), R_2(x)$ and reject cost $\\lambda$?",
         options: [
           "When both posterior class probabilities exceed $0.9$.",
-          "When the maximum posterior probability falls below $1 - \\lambda$.",
+          "When $\\lambda < \\min(R_1(x), R_2(x))$ (which simplifies to $\\max_k p(C_k \\mid x) < 1 - \\lambda$ under symmetric $0$-$1$ loss).",
           "When the loss matrix is completely symmetric.",
           "When prior probabilities are uniform."
         ],
         correctIndex: 1,
-        hint: "Compare the highest posterior probability against $1 - \\lambda$.",
+        hint: "Deferring beats guessing whenever its fixed cost $\\lambda$ is strictly lower than the smaller expected class risk.",
         explanation:
-          "With a symmetric $0$-$1$ base loss and reject cost $\\lambda$, abstaining incurs lower expected risk than either class decision whenever $\\max_k p(C_k \\mid x) < 1 - \\lambda$."
+          "The Bayes rule chooses the lowest-risk action, so it defers whenever $\\lambda < \\min(R_1(x), R_2(x))$. In the special symmetric $0$-$1$ case ($L_{12} = L_{21} = 1$), $\\min(R_1, R_2) = 1 - \\max_k p(C_k \\mid x)$, giving $\\max_k p(C_k \\mid x) < 1 - \\lambda$."
       },
       formalization: {
         label: "Bayes Decision Rule with Reject",
-        formula: "R(\\alpha_i \\mid x) = \\sum_j L_{ij}\\, p(C_j \\mid x), \\quad \\max_k p(C_k \\mid x) < 1 - \\lambda",
+        formula: "R(\\alpha_i \\mid x) = \\sum_j L_{ij}\\, p(C_j \\mid x), \\quad \\lambda < \\min(R_1(x), R_2(x))",
         citations: ["bishop2006prml"]
       }
     },
@@ -491,19 +491,19 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
         {
           id: "bridge-4",
           kicker: "Bridge to Multivariate Information",
-          title: "Differential Entropy and Correlation",
-          body: "Information theory extends smoothly from one-dimensional densities to joint continuous spaces. Mutual information $I(X;Y)$ measures shared statistical dependence, linking differential entropy reductions directly to the correlation coefficient $\\rho$ in bivariate Gaussians.",
+          title: "From 1D Entropy to 2D Sensor Correlation",
+          body: "So far we measured surprise and KL divergence along a single axis $x$. In robotics and perception, we routinely track paired variables $(X, Y)$ such as two nearby sensors whose joint Gaussian distribution depends on linear correlation $\\rho$. Applying KL divergence between the true joint density $p(x,y)$ and the independent product $p(x)p(y)$ produces **mutual information** $I(X;Y) = H[X] - H[X \\mid Y]$. It counts exactly how much uncertainty about $X$ vanishes once we observe $Y$.",
           callout:
-            "Inspect how correlation squeezes the 2D covariance ellipse into a tight diagonal ridge."
+            "Watch the nearly circular contour at $\\rho = 0.1$ collapse into a narrow diagonal ridge as $|\\rho|$ increases."
         }
       ],
-      body: "Switch to the Mutual Info view and sweep correlation $\\rho$ from near zero above $0.7$. At $\\rho = 0$, the joint covariance contour is nearly circular and knowing $Y$ tells you nothing about $X$; as $\\rho$ climbs toward $0.95$, the ellipse tilts and collapses along the diagonal, causing mutual information $I(X;Y)$ to rise logarithmically.",
+      body: "In the Mutual Info view, $\\rho = 0.1$ draws an almost round purple contour. Learning vertical coordinate $Y$ barely narrows where horizontal coordinate $X$ can land, keeping $I(X;Y)$ near zero. Drag the **Correlation** $\\rho$ slider so its magnitude reaches at least $0.7$ (toward $0.95$ or $-0.95$). Watch the contour tilt and squeeze along the diagonal while the green $I(X;Y)$ pill climbs steeply.",
       tryPrompt:
-        "Increase correlation $|\\rho| \\ge 0.7$ to collapse conditional uncertainty and boost mutual information.",
+        "Push Correlation $\\rho$ so $|\\rho| \\ge 0.7$ and compare the squeezed diagonal ridge against the green $I(X;Y)$ pill.",
       whyExplanation:
-        "Increasing $|\\rho| \\ge 0.7$ concentrates joint probability mass along a diagonal axis on the canvas, shrinking conditional variance $\\sigma_{X\\mid Y}^2 = \\sigma_X^2(1 - \\rho^2)$. Because $I(X;Y) = -\\frac{1}{2}\\ln(1 - \\rho^2)$, the flattened ellipse directly corresponds to higher mutual information.",
+        "In a bivariate Gaussian, observing $Y$ shrinks the conditional variance of $X$ by the exact factor $1 - \\rho^2$. Pushing $|\\rho|$ above $0.7$ cuts remaining spread more than in half, and plugging that shrinking factor into $I(X;Y) = -\\frac{1}{2}\\ln(1 - \\rho^2)$ causes mutual information to climb steeply toward infinity as $|\\rho| \\to 1$.",
       takeaway:
-        "Stronger correlation collapses conditional entropy along the diagonal, increasing mutual information logarithmically.",
+        "Stronger correlation shrinks conditional variance by $1 - \\rho^2$, raising mutual information logarithmically.",
       visibleControls: ["view", "rho"],
       visibleLayers: ["correlation-ellipse"],
       focusHandles: [],
@@ -540,17 +540,17 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       id: "q2",
       title: "Abstention Reject Option",
       question:
-        "What is the primary operational purpose of introducing a reject cost $\\lambda$ in Bayesian decision theory?",
+        "What is the primary operational purpose of introducing a reject (deferral) cost $\\lambda$ in Bayesian decision theory with unequal costs like $L_{12}$?",
       options: [
         "To speed up covariance matrix inversion during training.",
         "To normalize posterior probabilities so they sum to $1.0$.",
-        "To establish an explicit abstention zone where low-confidence predictions are deferred.",
+        "To open an abstention zone wherever deferring ($\\lambda$) carries lower expected risk than guessing either class.",
         "To eliminate prior class probability biases."
       ],
       correctIndex: 2,
-      hint: "Think about high-stakes classification when posterior probabilities hover near $0.5$.",
+      hint: "Compare the fixed deferral cost $\\lambda$ against the expected risks $R_1(x)$ and $R_2(x)$.",
       explanation:
-        "The reject option introduces a threshold where choosing either class carries higher expected risk than $\\lambda$, preventing confident errors in ambiguous boundary regions."
+        "The reject option introduces a third action with fixed cost $\\lambda$. Whenever $\\lambda < \\min(R_1(x), R_2(x))$, deferring to a specialist achieves strictly lower expected risk than guessing either Healthy ($C_1$) or Disease ($C_2$)."
     },
     {
       id: "q3",
@@ -588,7 +588,7 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       id: "q5",
       title: "Reject-Option Decision Boundary",
       question:
-        "In a two-class Bayes classifier with $0$-$1$ misclassification loss and reject cost $\\lambda = 0.25$, when should the classifier abstain rather than assign a class?",
+        "In a two-class Bayes classifier with symmetric $0$-$1$ loss ($L_{12} = L_{21} = 1$) and reject cost $\\lambda = 0.25$, when should the classifier abstain rather than assign a class?",
       options: [
         "Whenever both class likelihoods are strictly positive.",
         "Whenever the prior probability of class 1 equals $0.5$.",
@@ -598,7 +598,7 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       correctIndex: 3,
       hint: "Compare expected $0$-$1$ error $1 - \\max_k p(C_k \\mid x)$ against the reject cost $\\lambda = 0.25$.",
       explanation:
-        "Predicting the higher-posterior class incurs expected $0$-$1$ loss $1 - \\max_k p(C_k \\mid x)$. Abstaining is optimal whenever $1 - \\max_k p(C_k \\mid x) > \\lambda$, which equals $\\max_k p(C_k \\mid x) < 1 - 0.25 = 0.75$."
+        "Under symmetric $0$-$1$ loss, predicting the higher-posterior class incurs expected risk $1 - \\max_k p(C_k \\mid x)$. Abstaining beats either class whenever $\\lambda < 1 - \\max_k p(C_k \\mid x)$, which equals $\\max_k p(C_k \\mid x) < 1 - 0.25 = 0.75$."
     }
   ],
 
@@ -984,7 +984,7 @@ function renderBayesView(
     [
       { text: "p(C1|x)", color: PALETTE.blue },
       { text: "p(C2|x)", color: PALETTE.red },
-      { text: `Reject 1-λ=${(1 - sim.lambdaReject).toFixed(2)}`, color: PALETTE.amber },
+      { text: `Defer λ=${sim.lambdaReject.toFixed(2)}`, color: PALETTE.amber },
       { text: `Risk ${res.bayes.bayesRisk.toFixed(2)}`, color: PALETTE.ink }
     ],
     frame.x + 6,
@@ -1049,8 +1049,8 @@ function renderBayesView(
   }
   ctx.stroke();
 
-  // Reject threshold line at 1 - lambda
-  const rejectY = toScreenY(1.0 - sim.lambdaReject);
+  // Symmetric 0-1 reference line at clamp(1 - lambda, 0, 1)
+  const rejectY = toScreenY(clamp(1.0 - sim.lambdaReject, 0, 1));
   ctx.strokeStyle = PALETTE.amber;
   ctx.lineWidth = 1.75;
   ctx.setLineDash([5, 4]);

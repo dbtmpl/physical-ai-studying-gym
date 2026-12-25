@@ -428,45 +428,45 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       id: "intro-1",
       kicker: "Two Sensors Puzzle",
       title: "Barometer & Altimeter Sensor Fusion",
-      body: "Suppose a drone fuses two correlated sensors measuring altitude $x_1$ and vertical drift $x_2$. Right now, the left panel draws the 2D joint Gaussian covariance contours ($1\\sigma$ solid blue, $2\\sigma$ dashed grey) sliced by an orange horizontal line at $x_2$, while the right panel compares the dashed marginal $p(x_1)$ against the solid purple conditional $p(x_1 \\mid x_2)$.",
+      body: "Suppose a drone fuses two noisy sensors: a barometer measuring altitude error $x_1$ and a vertical inertial measurement unit (IMU) tracking vertical drift $x_2$. Before reading $x_2$, our uncertainty about $x_1$ is the **marginal distribution** $p(x_1)$, drawn as the dashed grey curve on the right. Once we measure $x_2$ (the dashed orange horizontal slice line on the left), our updated belief becomes the **conditional distribution** $p(x_1 \\mid x_2)$, drawn in solid purple. The left panel shows joint Gaussian contours ($1\\sigma$ solid blue, $2\\sigma$ dashed grey); at correlation $\\rho = 0$, both right-hand curves overlap identically.",
       callout:
-        "When $\\rho = 0$, conditioning on $x_2$ leaves $p(x_1 \\mid x_2)$ identical to $p(x_1)$; nonzero correlation shifts and narrows it.",
+        "When $\\rho = 0$, knowing $x_2$ reveals nothing about $x_1$, so $p(x_1 \\mid x_2)$ matches $p(x_1)$; nonzero $\\rho$ tilts the ellipse and narrows the purple curve.",
       presetPatch: { view: "schur", rho: 0.0, x2Val: 0.0 }
     },
     {
       id: "intro-2",
       kicker: "Precision & Schur",
       title: "Precision Matrices & Schur Complements",
-      body: "In robotic factor graphs and SLAM, working with the precision matrix $\\Lambda = \\Sigma^{-1}$ turns conditional independence into exact zero entries. Conditioning on $x_2$ isolates the upper-left precision block $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ via the Schur complement, shrinking conditional variance $\\operatorname{Var}(x_1 \\mid x_2) = \\Lambda_{11}^{-1} = \\Sigma_{11}(1 - \\rho^2)$.",
+      body: "Statisticians define **precision** as inverse variance ($1/\\text{variance}$): sharp certainty means high precision, while wide spread means low precision. In Simultaneous Localization and Mapping (SLAM), factor graphs connect robot poses and landmarks using the **precision matrix** $\\Lambda = \\Sigma^{-1}$, because exact zero entries in $\\Lambda$ reveal conditional independence even when covariance $\\Sigma$ is dense. Conditioning on $x_2$ isolates the upper-left precision block $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ via the **Schur complement**. That shrinks conditional variance to $\\Sigma_{11}(1 - \\rho^2)$.",
       callout:
-        "Notice on the right panel how positive correlation $\\rho = 0.7$ shifts the purple conditional peak and makes it taller and narrower.",
+        "At $\\rho = 0.7$, compare the taller, shifted solid purple $p(x_1 \\mid x_2)$ curve against the wider dashed grey marginal $p(x_1)$.",
       presetPatch: { view: "schur", rho: 0.7, x2Val: 1.0 }
     },
     {
       id: "intro-3",
       kicker: "Heavy Tails",
       title: "Student-t Robustness vs Outlier Spikes",
-      body: "Standard Gaussian maximum likelihood minimizes squared residuals, so a single corrupted sensor glitch $x_{\\text{out}}$ drags the estimated mean far off target. Representing the Student-t density as an infinite scale mixture of Gaussians gives polynomial tails that assign a tiny EM responsibility weight $w_{\\text{out}}$ to distant spikes, keeping the green curve anchored on the clean cluster.",
+      body: "Real lidar and GPS streams occasionally spit out a wild glitch $x_{\\text{out}}$, shown by the red drag handle. Standard Gaussian maximum likelihood estimation (MLE) minimizes squared residuals $(x - \\mu)^2$, so an outlier at distance $9$ pulls $81$ times harder than a point at distance $1$, dragging the dashed orange curve off the blue clean cluster. The heavy-tailed **Student-t** distribution fixes this with degrees of freedom $\\nu$: small $\\nu \\le 3$ yields fat power-law tails, while $\\nu \\to \\infty$ recovers a Gaussian. Inside Expectation-Maximization (EM), each point receives a trust weight $w_i \\in (0,1]$ that drops $w_{\\text{out}} \\to 0$.",
       callout:
-        "Compare the dashed orange Gaussian fit pulled toward the red outlier handle against the green Student-t curve.",
+        "Look at the right panel: with $\\nu = 3$ and the outlier at $9.0$, the green Student-t estimate stays anchored while the orange Gaussian mean shifts rightward.",
       presetPatch: { view: "student", xOut: 9.0, nu: 3.0 }
     },
     {
       id: "intro-4",
       kicker: "Exponential Families",
       title: "Conjugate Priors & Log-Partition Cumulants",
-      body: "Every exponential family density $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$ is governed by its log-partition (cumulant) function $A(\\theta)$: its first derivative $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ yields the expected sufficient statistics, and its second derivative $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$ yields their covariance. Because of this canonical structure, conjugate priors like Beta-Bernoulli update hyperparameters by adding $m$ successes and $N - m$ failures.",
+      body: "A drone logging sensor dropouts at $100$ Hz cannot keep every past reading in memory to refit probabilities. **Exponential family** densities $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$ compress $N$ readings into fixed-size **sufficient statistics** $u(x)$, such as success count $m$ in $N$ trials. The **log-partition (cumulant) function** $A(\\theta)$ generates moments: $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$. Pairing Bernoulli trials with a **conjugate Beta prior** $\\mathrm{Beta}(\\alpha_0, \\beta_0)$ updates simply to $\\mathrm{Beta}(\\alpha_0 + m, \\beta_0 + N - m)$.",
       callout:
-        "Look at the right panel: as trials $N$ accumulate, the purple posterior concentrates sharply around the empirical MLE.",
+        "On the right panel, $20$ trials with $14$ successes sharpen the purple posterior Beta density tightly around the dashed orange MLE rate $m/N = 0.70$.",
       presetPatch: { view: "beta", alpha0: 2.0, beta0: 2.0, trialsN: 20, headsM: 14 }
     },
     {
       id: "intro-5",
-      kicker: "Exploration Ready",
-      title: "Interactive Precision & Estimation Lab",
-      body: "You can switch across all three statistical mechanisms in the simulation toolbar: slice correlated 2D Gaussians vertically by dragging the orange $x_2$ handle, stress-test Gaussian vs Student-t estimators by dragging the red outlier handle, and watch conjugate Beta posteriors sharpen as trial counts grow from prior belief to data dominance.",
+      kicker: "Connected Toolkit",
+      title: "Three Pillars of Practical Probabilistic Inference",
+      body: "Together, these three ideas form the daily backbone of robot state estimation. First, **Schur conditioning** turns joint correlation into sharper predictions and lets SLAM factor graphs eliminate variables in sparse precision form. Second, **heavy-tailed Student-t weights** keep a single corrupted lidar return or GPS multipath spike from wrecking your fused state estimate. Third, **exponential family conjugacy** lets online beliefs update in constant memory by adding fresh sufficient statistics as new telemetry arrives. In the next four steps, you will stress-test each mechanism directly.",
       callout:
-        "Every curve, precision block, and EM weight updates analytically in real time as you drag.",
+        "Every curve, precision block $\\Lambda_{11}$, EM weight $w_{\\text{out}}$, and Beta posterior updates analytically as you drag handles or tune sliders.",
       presetPatch: { view: "schur", rho: 0.8, x2Val: 1.5 }
     }
   ],
@@ -476,18 +476,18 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       id: "step-1",
       title: "Slice the 2D Gaussian",
       presetPatch: { view: "schur", rho: 0.1, x2Val: 0.0, sigma1: 1.0, sigma2: 1.0 },
-      body: "Inspect the bivariate Gaussian contours on the left and the marginal vs conditional densities on the right. Raise correlation $\\rho$ above $0.5$ to tilt the ellipse diagonally, then drag the orange slice handle upward past $x_2 = 1.0$ to watch the conditional mean $\\mu_{1\\mid 2}$ track along the tilted ridge.",
+      body: "Right now correlation sits near zero ($\\rho = 0.1$) and the orange slice sits at $x_2 = 0$. That leaves the ellipses almost round, so the solid purple conditional curve nearly overlaps the dashed grey marginal curve. To see how one sensor narrows another, raise **Correlation** $\\rho$ above $0.45$ so the contours tilt diagonally. Then drag the orange `x2` slice handle upward past $0.8$ (or use the Slice x2 slider) to watch the conditional mean $\\mu_{1\\mid 2}$ glide rightward along the ridge.",
       tryPrompt:
-        "Raise correlation $\\rho > 0.45$ and drag the orange slice handle above $x_2 = 0.8$.",
+        "Raise Correlation $\\rho > 0.45$ and drag the orange slice handle above $x_2 = 0.8$.",
       whyExplanation:
-        "Setting $\\rho > 0.45$ couples $x_1$ and $x_2$, tilting the covariance ellipse so conditioning on $x_2 > 0.8$ shifts $\\mu_{1\\mid 2} = \\rho(\\sigma_1/\\sigma_2)x_2$ rightward on the right panel while shrinking conditional variance below marginal variance.",
+        "Nonzero $\\rho$ couples the barometer and IMU variables along a tilted axis, so observing $x_2 > 0.8$ rules out much of the ellipse. Mathematically, the peak shifts to $\\mu_{1\\mid 2} = \\rho(\\sigma_1/\\sigma_2)x_2$ while conditional variance shrinks by $1 - \\rho^2$, making the purple curve both narrower and taller than the dashed marginal.",
       takeaway:
-        "Conditioning on a correlated measurement shifts the posterior mean and reduces uncertainty below the marginal variance.",
+        "Conditioning on a correlated measurement shifts the posterior mean and reduces uncertainty strictly below the marginal variance.",
       visibleControls: ["view", "rho", "x2Val"],
       visibleLayers: ["ellipse", "sliceLine"],
       focusHandles: ["x2Handle"],
       goal: {
-        prompt: "Set correlation $\\rho > 0.45$ and drag the slice handle above $x_2 = 0.8$.",
+        prompt: "Set Correlation $\\rho > 0.45$ and drag the slice handle above $x_2 = 0.8$.",
         check: (sim) => {
           const part = computePartitionedGaussian({
             rho: sim.rho,
@@ -519,23 +519,23 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
           id: "bridge-2",
           kicker: "Bridge to Robotics",
           title: "Precision Matrix Sparsity in SLAM",
-          body: "When building factor graphs for Simultaneous Localization and Mapping, precision matrices $\\Lambda = \\Sigma^{-1}$ encode sparse connectivity graphs where edges link consecutive poses and landmarks. Zero entries denote conditional independence, keeping large-scale inference fast.",
+          body: "Full-pose covariance matrices $\\Sigma$ become dense as a robot maps thousands of landmarks, making repeated inversion costly. Switching to the **precision matrix** $\\Lambda = \\Sigma^{-1}$ (inverse covariance) restores sparsity. Exact zero entries in $\\Lambda$ encode conditional independence between distant poses, letting solvers skip irrelevant pairs. Each elimination step applies the **Schur complement** $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ to fold out observed variables cleanly.",
           callout:
             "Explore [Lab 4.5](#lab=ekf-factor-graph-slam) to see factor graph precision structures in mobile robotics."
         }
       ],
-      body: "Increase correlation magnitude $|\\rho|$ toward $0.9$ and adjust the marginal scales $\\sigma_1$ and $\\sigma_2$. Watch the purple conditional curve peak sharply as the Schur complement precision $\\Lambda_{11} = 1 / \\operatorname{Var}(x_1 \\mid x_2)$ climbs, demonstrating how blockwise precision captures remaining conditional certainty.",
+      body: "Starting at mild correlation $\\rho = 0.25$ and slice $x_2 = 1.0$, the purple conditional bell is only slightly sharper than the dashed grey marginal bell. Push correlation magnitude $|\\rho|$ to $0.78$ or higher. Optionally test adjusting marginal spreads $\\sigma_1$ and $\\sigma_2$ to see how base sensor widths scale the ellipse. Watch the `Schur` pill and the purple peak as conditional variance collapses and inverse-variance precision $\\Lambda_{11} = 1 / \\operatorname{Var}(x_1 \\mid x_2)$ climbs rapidly.",
       tryPrompt:
-        "Push correlation magnitude $|\\rho| \\ge 0.78$ to watch conditional variance collapse via the Schur complement.",
+        "Push Correlation magnitude $|\\rho| \\ge 0.78$ to watch conditional variance collapse via the Schur complement.",
       whyExplanation:
-        "Driving $|\\rho| \\ge 0.78$ squeezes the 2D Gaussian into a narrow ridge, reducing $\\operatorname{Var}(x_1 \\mid x_2) = \\Sigma_{11}(1 - \\rho^2)$ and boosting Schur precision $\\Lambda_{11}$ on the right panel. In factor graphs, this exact Schur complement enables sparse block elimination.",
+        "Because $\\operatorname{Var}(x_1 \\mid x_2) = \\sigma_1^2(1 - \\rho^2)$, raising $|\\rho|$ past $0.78$ cuts remaining variance by more than $60\\%$ regardless of the slice height $x_2$. Taking its reciprocal boosts the diagonal precision block $\\Lambda_{11}$ directly, showing how tightly correlated pairs squeeze conditional uncertainty in factor graphs.",
       takeaway:
-        "Precision matrix diagonal blocks store conditional inverse covariances given by the Schur complement.",
+        "Precision matrix diagonal blocks equal conditional inverse covariances determined exactly by the Schur complement.",
       visibleControls: ["view", "rho", "sigma1", "sigma2"],
       visibleLayers: ["precisionMatrix", "conditionalPdf"],
       focusHandles: ["x2Handle"],
       goal: {
-        prompt: "Increase correlation magnitude $|\\rho| \\ge 0.78$.",
+        prompt: "Increase Correlation magnitude $|\\rho| \\ge 0.78$.",
         check: (sim) => {
           const part = computePartitionedGaussian({
             rho: sim.rho,
@@ -566,18 +566,18 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
           id: "bridge-3",
           kicker: "Bridge to Heavy Tails",
           title: "Robust Estimation Under Corrupted Data",
-          body: "Real lidar and IMU streams experience occasional multi-path spikes. Because Gaussian negative log-likelihood grows quadratically, a single bad point pulls the MLE away from truth, whereas heavy-tailed Student-t distributions bound outlier influence automatically.",
+          body: "Laser rangefinders (lidar) and motion sensors (IMUs) occasionally throw extreme multi-path reflections far outside normal measurement noise. Gaussian negative log-likelihood grows quadratically with error. So a single bad reading acts like a huge lever pulling the MLE mean away from the true cluster. Heavy-tailed **Student-t** models treat each point as coming from a Gaussian with random precision scale, automatically bounding outlier leverage without hand-tuned deletion rules.",
           callout:
-            "Lower the degrees of freedom $\\nu$ to thicken the Student-t tails against extreme sensor spikes."
+            "Watch the `Outlier EM Weight w` readout drop toward zero as you lower degrees of freedom $\\nu$."
         }
       ],
-      body: "Switch to the Student-t Robust view, drag the red outlier handle past $8.5$, and lower degrees of freedom $\\nu$ to $3.5$ or below. Notice how the dashed orange Gaussian curve stretches and drifts rightward toward the spike, while the green Student-t density stays locked onto the blue clean cluster.",
+      body: "On the Student-t Robust view, the red outlier dot currently sits near the blue clean cluster at $1.0$. High degrees of freedom $\\nu = 15$ make the green Student-t curve nearly identical to the dashed orange Gaussian curve. Drag the red **Out** handle rightward to at least $8.5$ and lower **Student-t d.o.f.** $\\nu$ to $3.5$ or below. Compare the drifting, widened orange Gaussian curve against the green Student-t density, and check how small `Shift S` stays relative to `Shift G`.",
       tryPrompt:
-        "Switch to Student-t Robust, drag the red outlier handle to $\\ge 8.5$, and set degrees of freedom $\\nu \\le 3.5$.",
+        "Switch to Student-t Robust, drag the red outlier handle to $\\ge 8.5$, and lower degrees of freedom $\\nu \\le 3.5$.",
       whyExplanation:
-        "Lowering $\\nu \\le 3.5$ thickens the polynomial tails of the Student-t scale mixture, driving the EM responsibility weight $w_{\\text{out}}$ of the distant outlier toward zero. On the canvas, the green Student-t mean shift stays small while the orange Gaussian MLE suffers large distortion.",
+        "Lowering $\\nu \\le 3.5$ replaces fast-decaying Gaussian tails with polynomial tails that expect rare extreme spikes. In each EM iteration, the responsibility weight $w_i = (\\nu + 1) / (\\nu + d_i^2)$ divides by squared residual distance $d_i^2$, so the distant red spike earns near-zero weight $w_{\\text{out}}$ and stops hijacking the green mean.",
       takeaway:
-        "Heavy-tailed Student-t estimation automatically down-weights extreme outliers via EM responsibility weights.",
+        "Heavy-tailed Student-t estimation automatically down-weights extreme outliers via EM responsibility weights instead of letting squared errors hijack the mean.",
       visibleControls: ["view", "xOut", "nu"],
       visibleLayers: ["studentPdf", "outlierPoints"],
       focusHandles: ["outlierHandle"],
@@ -623,18 +623,18 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
           id: "bridge-4",
           kicker: "Bridge to Exponential Families",
           title: "Conjugate Updating & Log-Partition Cumulants",
-          body: "In any exponential family $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$, the log-partition function $A(\\theta)$ acts as a cumulant generator: $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ gives the mean sufficient statistics and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$ gives their covariance. Conjugate priors match this structure so posterior updates simply add sufficient statistics.",
+          body: "In any **exponential family** $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$, the log-partition function $A(\\theta)$ generates moments by differentiation. Its gradient $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ gives expected sufficient statistics, and its Hessian $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$ gives their covariance. **Conjugate priors** match that exact exponential shape. Bayesian updating then needs no numerical integration and simply adds new counts $m$ and $N - m$ to prior pseudo-counts $\\alpha_0$ and $\\beta_0$.",
           callout:
             "Link forward to [Lab M.1](#lab=bayes-decision-kl-divergence) for Bayesian decision theory and KL divergence."
         }
       ],
-      body: "Switch to the Beta-Bernoulli view and raise Trial Count $N$ to at least $40$ while varying Successes $m$ and prior strength $\\alpha_0$. Watch the purple posterior Beta curve on the right sharpen far beyond the flat grey prior on the left, pulling the posterior mean smoothly toward the orange empirical MLE marker.",
+      body: "On the Beta-Bernoulli view, only $N = 5$ trials with $m = 2$ successes have arrived. The purple posterior curve on the right therefore remains nearly as broad as the grey prior $\\mathrm{Beta}(2, 2)$ on the left. Raise **Trial Count N** to at least $40$, and try shifting **Successes m** or prior strength **Beta Prior** $\\alpha_0$ (with $\\beta_0$ held at $2.0$). Watch the posterior sharpen rapidly while the purple `Post Mean` pulls toward the dashed orange empirical MLE line at $m/N$.",
       tryPrompt:
         "Switch to Beta-Bernoulli and raise Trial Count $N \\ge 40$ to concentrate the posterior Beta density.",
       whyExplanation:
-        "Increasing trial count $N \\ge 40$ adds $m$ and $N - m$ directly to the prior pseudo-counts $\\alpha_0$ and $\\beta_0$, collapsing posterior variance below $0.1$. On the right panel, the purple posterior peak narrows tightly around the empirical success rate $m/N$.",
+        "Because every new trial adds $1$ directly to either $\\alpha_N = \\alpha_0 + m$ or $\\beta_N = \\beta_0 + N - m$, total pseudo-count $\\alpha_N + \\beta_N$ grows linearly with $N$. The posterior variance shrinks roughly as $1/N$, pulling the purple peak tightly around the orange sample frequency $m/N$ once $N$ reaches $40$.",
       takeaway:
-        "Sufficient statistics accumulate by closed-form addition in exponential family conjugate updating.",
+        "Sufficient statistics accumulate by closed-form addition in exponential family conjugate updating, shrinking posterior variance as $N$ grows.",
       visibleControls: ["view", "alpha0", "trialsN", "headsM"],
       visibleLayers: ["priorPdf", "posteriorPdf"],
       focusHandles: [],

@@ -28,6 +28,19 @@ describe("ML Theory Core Kernels M.1..M.4", () => {
 
     // Reverse KL locks onto a single mode (tighter variance than moment-matching)
     expect(res.sigmaRevOpt).toBeLessThan(res.sigmaStar * 1.1);
+
+    // Asymmetric false-negative cost L12 shifts boundary leftward (more C2 predictions = decision 1)
+    const symNoReject = computeDecisionKl({ L12: 1.0, L21: 1.0, lambda: 0.9, pi1: 0.5 });
+    const asymNoReject = computeDecisionKl({ L12: 3.0, L21: 1.0, lambda: 0.9, pi1: 0.5 });
+    const c2CountSym = symNoReject.bayes.decision.filter((d) => d === 1).length;
+    const c2CountAsym = asymNoReject.bayes.decision.filter((d) => d === 1).length;
+    expect(c2CountAsym).toBeGreaterThan(c2CountSym);
+
+    // Lowering reject cost lambda opens a contiguous abstention band (~5.8% of [-6, 6])
+    const highLambda = computeDecisionKl({ L12: 1.0, L21: 1.0, lambda: 0.6, pi1: 0.5 });
+    const lowLambda = computeDecisionKl({ L12: 1.0, L21: 1.0, lambda: 0.2, pi1: 0.5 });
+    expect(highLambda.bayes.abstentionFraction).toBe(0);
+    expect(lowLambda.bayes.abstentionFraction).toBeGreaterThan(0.04);
   });
 
   it("M.2 GaussianExpFamSim: Schur complement precision identity, Student-t robust mean shift, Beta-Bernoulli update", () => {

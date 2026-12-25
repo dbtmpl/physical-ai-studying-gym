@@ -1016,8 +1016,8 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       id: "intro-1",
       kicker: "Safety-Critical Perception",
       title: "Imperceptible Stickers Can Flip Predictions",
-      body: "An autonomous vehicle camera classifies a stop sign with high confidence, yet tiny pixel shifts bounded by an $L_\\infty$ budget $\\epsilon$ can flip the decision to a speed limit sign. On screen right now, the left panel renders a curved 2D classifier probability field (blue safe region versus red misclassified region), clean anchor $x_0$, dashed amber $L_\\infty$ threat box, single-step FGSM arrow, and multi-step crimson PGD path; the right panel compares Clean, FGSM, and PGD losses.",
-      callout: "Compare the single-step FGSM arrow and multi-step PGD trajectory inside the amber L-inf box.",
+      body: "An autonomous vehicle camera classifies a stop sign confidently, yet tiny pixel shifts can flip it to a speed limit sign. Instead of random snow or blur, an **adversarial perturbation** $\\delta$ nudges every input uphill along the loss slope. The left 2D plot splits along the solid **decision boundary** $p = 0.5$ into blue safe ($p > 0.5$) and red misclassified ($p < 0.5$) zones, with blue `Clean x0`, dashed orange box and `FGSM` arrow, and crimson `PGD` path. The right panel compares `Clean`, `FGSM`, and `PGD` bars against the dashed flip line at $\\ln(2) \\approx 0.693$.",
+      callout: "Compare the single-step FGSM arrow and multi-step PGD trajectory inside the orange L-inf box.",
       presetPatch: { view: "attack", epsilon: 0.35, pgdSteps: 10, startX: 0.55, startY: 0.80, robustWeight: 0 },
       visibleLayers: ["grid", "box", "fgsm", "pgd"],
       canvasStage: "overview"
@@ -1026,8 +1026,8 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       id: "intro-2",
       kicker: "Threat Geometry",
       title: "The L-Infinity Perturbation Box",
-      body: "Instead of measuring Euclidean distance, physical pixel budgets often constrain each coordinate separately: $\\|\\delta\\|_\\infty \\le \\epsilon$. In two dimensions, this feasible threat set forms an axis-aligned square of half-width $\\epsilon$ centered on the clean input $x_0$.",
-      callout: "Observe the shaded square around clean anchor x0 bounding all allowed perturbations.",
+      body: "Two ideas define the attack testbed on screen. First, the $L_\\infty$ **threat budget** $\\|\\delta\\|_\\infty = \\max_i |\\delta_i| \\le \\epsilon$ caps each coordinate shift independently within $\\pm \\epsilon$. In 2D, this forms an **axis-aligned square** centered at $x_0$, unlike a circular Euclidean ($L_2$) disk that couples both axes. Second, binary cross-entropy loss equals $-\\ln p$ for the true class (see [Lab M.1](#lab=bayes-decision-kl-divergence)), which explains the dashed $\\ln(2)$ threshold on the right panel. Whenever true-class probability $p$ drops below `0.50`, loss climbs past $-\\ln(0.5) = \\ln(2) \\approx 0.693$ and `Status` turns `Flipped`.",
+      callout: "Observe the shaded orange square around clean anchor x0 bounding all allowed perturbations.",
       presetPatch: { view: "attack", epsilon: 0.32, pgdSteps: 1, startX: 0.65, startY: 0.25, robustWeight: 0 },
       visibleLayers: ["grid", "box"],
       canvasStage: "threat"
@@ -1036,8 +1036,8 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       id: "intro-3",
       kicker: "Linear Approximation",
       title: "Single-Step FGSM Sign Ascent",
-      body: "The Fast Gradient Sign Method (FGSM) linearizes the loss surface at $x_0$ and takes one full step of size $\\epsilon$ along the sign of the input gradient. Because it commits to a single corner in one jump, curved decision pockets can cause FGSM to overshoot the steepest loss ridge.",
-      callout: "Follow the dashed amber FGSM vector jumping straight to one corner of the threat square.",
+      body: "The **Fast Gradient Sign Method (FGSM)** builds the simplest attack inside the square: $x_{\\mathrm{FGSM}} = x_0 + \\epsilon \\operatorname{sign}(\\nabla_x L(x_0))$. It evaluates the loss gradient $\\nabla_x L(x_0)$ just once at clean anchor $x_0$, takes $+1$ or $-1$ along each axis to push uphill as fast as possible, and leaps directly to one corner. That single linearization works well when the decision boundary is nearly flat. Near a curved pocket such as `(0.55, 0.80)`, however, the local slope freezes too early, causing the straight orange jump to overshoot past the deepest red loss ridge and underestimate true vulnerability.",
+      callout: "Follow the dashed orange FGSM vector jumping straight to one corner of the threat square.",
       presetPatch: { view: "attack", epsilon: 0.35, pgdSteps: 1, startX: 0.55, startY: 0.80, robustWeight: 0 },
       visibleLayers: ["grid", "box", "fgsm"],
       canvasStage: "fgsm"
@@ -1046,7 +1046,7 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       id: "intro-4",
       kicker: "Iterative Adversary",
       title: "Multi-Step PGD Projected Ascent",
-      body: "Projected Gradient Descent (PGD) replaces the single jump with small iterative gradient-sign steps of size $\\alpha$, clipping back inside the $L_\\infty$ box after every update. This lets the crimson path bend around boundary curvature and uncover the true worst-case adversary.",
+      body: "**Projected Gradient Descent (PGD)** replaces FGSM's blind leap with $T$ small uphill steps of size $\\alpha$. At every dot $x^t$, it re-evaluates $\\operatorname{sign}(\\nabla_x L(x^t))$ so its heading tracks curved boundaries. After each step, the **projection operator** $\\Pi_{x_0 + \\mathcal{S}_\\epsilon}$ clips each coordinate back into $[x_{0,i} - \\epsilon, x_{0,i} + \\epsilon]$, keeping every iterate inside the feasible $L_\\infty$ square $\\mathcal{S}_\\epsilon$. The crimson path therefore bends into the deeper red pocket and lifts the `PGD` loss bar cleanly above `FGSM`.",
       callout: "Notice how the crimson PGD path curves away from the FGSM corner to reach higher loss.",
       presetPatch: { view: "attack", epsilon: 0.35, pgdSteps: 12, startX: 0.55, startY: 0.80, robustWeight: 0 },
       visibleLayers: ["grid", "box", "fgsm", "pgd"],
@@ -1056,7 +1056,7 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       id: "intro-5",
       kicker: "Saddle-Point Defense",
       title: "Adversarial Training & Margin Smoothness",
-      body: "Defending against worst-case attacks requires training against the inner PGD maximizer, which smooths high-curvature ripples in the decision boundary and lowers input Lipschitz sensitivity. Switching to Margin Defense reveals the trade-off across perturbation budgets $\\epsilon$.",
+      body: "Finding stronger attacks enables stronger defenses through **min-max adversarial training** (a saddle-point objective). An inner PGD loop maximizes loss inside each sample's $\\epsilon$-box, while the outer training loop updates model weights to minimize that worst-case loss. Geometrically, this tames **Lipschitz sensitivity** $\\|\\nabla_x f\\|$, which measures how steeply the classifier logit $f(x)$ swings per unit input shift. In `Margin Defense` view, smoothing sharp sinusoidal wiggles into the purple boundary trades a small rise in nominal clean loss for major drops in the green robust PGD curve across the right $\\epsilon$-sweep.",
       callout: "Inspect the green robust loss curve falling below the dashed standard PGD curve.",
       presetPatch: { view: "defense", epsilon: 0.35, pgdSteps: 10, startX: 0.45, startY: 0.25, robustWeight: 0.75 },
       visibleLayers: ["grid", "box", "pgd", "sweep"],
@@ -1068,10 +1068,10 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
     {
       id: "step-1",
       title: "Single-Step FGSM Budget Stress",
-      body: "Start with a small threat budget around clean anchor $x_0$ where both FGSM and PGD stay mostly inside the blue class. Increase the epsilon budget to at least 0.32 so the single-step FGSM jump crosses the curved $p = 0.5$ decision boundary into the misclassified red zone.",
+      body: "Begin with a tight perturbation budget (`0.12`) around clean anchor $x_0$ at `(0.55, 0.80)`, where the entire dashed orange square sits mostly inside the blue safe class and both attack bars stay below the $\\ln(2)$ flip line. Raising the budget widens the axis-aligned box along both axes at once. Slide Epsilon Budget to at least `0.32` so the one-shot orange FGSM arrow leaps across the solid $p = 0.5$ boundary into the red region. Watch the `FGSM` bar on the right rise against `Clean` and the dashed $\\ln(2)$ threshold.",
       tryPrompt: "Increase epsilon budget to 0.32 or higher to push FGSM across the boundary.",
       whyExplanation:
-        "Widening $\\epsilon$ expands the $L_\\infty$ square around $x_0$, allowing FGSM to move farther along $\\operatorname{sign}(\\nabla_x L(x_0))$ in a single step. On the canvas, the amber square grows until the FGSM endpoint lands across the solid decision boundary and raises the FGSM bar above $\\ln(2)$.",
+        "Larger $\\epsilon$ scales the corner offset $\\epsilon \\operatorname{sign}(\\nabla_x L(x_0))$, allowing the frozen first-order gradient step to travel farther along each coordinate axis. Once the box crosses the $p = 0.5$ contour, true-class probability drops below `0.50`, pushing cross-entropy loss past $-\\ln(0.5) = \\ln(2) \\approx 0.693$.",
       takeaway:
         "FGSM takes a one-shot linear step to a corner of the L-infinity perturbation square.",
       presetPatch: { view: "attack", epsilon: 0.12, pgdSteps: 1, startX: 0.55, startY: 0.80, robustWeight: 0 },
@@ -1109,14 +1109,14 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
           id: "bridge-m9-2",
           kicker: "First-Order Universal Adversary",
           title: "Following Curvature Inside the Threat Set",
-          body: "When the decision boundary bends sharply, the optimal direction near $x_0$ points differently than the optimal direction near the box wall. Iterating smaller projected updates lets PGD adapt to local curvature instead of blindly committing to one corner.",
+          body: "Curved boundaries cause the steepest loss direction at $x_0$ to differ from the best direction deeper inside the square. A single FGSM leap locks onto the first corner it sees. Often that leaves a much deeper pocket of misclassification untouched nearby. Splitting the ascent into many small projected steps lets PGD check its gradient compass repeatedly and follow the curve.",
           callout: "Increase PGD steps next to watch the crimson path turn away from the FGSM corner."
         }
       ],
-      body: "Now keep the threat budget fixed at $\\epsilon = 0.35$ where FGSM overshoots below the boundary pocket. Increase PGD steps to at least 10 so the iterative projected gradient ascent turns along the curved ridge and reaches a strictly higher adversarial loss than FGSM.",
+      body: "Here the budget stays fixed at `0.35`. PGD begins at just `1` step, so it collapses onto the orange FGSM arrow that overshoots below the curved red pocket. Raise PGD Steps to at least `10` so the iterative solver takes smaller strides across the shaded square. Watch the crimson path bend away from the orange corner as the right `PGD` bar climbs above `FGSM`.",
       tryPrompt: "Increase PGD steps to 10 or more to trace the curved ascent path.",
       whyExplanation:
-        "Taking multiple smaller steps $\\alpha$ with coordinate-wise clipping back onto $[x_0 - \\epsilon, x_0 + \\epsilon]$ allows the attack to re-evaluate gradients inside the box and steer toward the true local maximum. On the canvas, the crimson PGD path bends upward toward the ridge and lifts the PGD loss bar past FGSM.",
+        "Breaking the ascent into small increments $\\alpha$ lets PGD recompute $\\operatorname{sign}(\\nabla_x L(x^t))$ at every visited state, while coordinate-wise clipping $\\Pi_{x_0 + \\mathcal{S}_\\epsilon}$ pins each update inside $[x_{0,i} - \\epsilon, x_{0,i} + \\epsilon]$. That repeated feedback steers around non-linear curvature to discover a stronger local maximum than a frozen corner jump.",
       takeaway:
         "Multi-step PGD adapts to curved loss landscapes and finds stronger adversaries than single-step FGSM.",
       presetPatch: { view: "attack", epsilon: 0.35, pgdSteps: 1, startX: 0.55, startY: 0.80, robustWeight: 0 },
@@ -1141,14 +1141,14 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
           id: "bridge-m9-3",
           kicker: "Physical AI Margins",
           title: "Distance to Boundary Determines Robustness",
-          body: "An input deep inside the blue class has a large margin to the boundary, surviving small sensor noise or patch budgets. Pairing wide margins with smooth representations from [Lab M.8](#lab=contrastive-infonce-adversarial-pgd) reduces sensitivity to input perturbations.",
+          body: "In real perception pipelines, safety hinges on geometric distance, or **margin**, from a clean sample to the nearest decision boundary. When the entire $L_\\infty$ box around $x_0$ clears the boundary, no allowed attack can invert the prediction. Smooth, normalized features from [Lab M.8](#lab=contrastive-infonce-adversarial-pgd) help keep logits steady under noise. Wide margins therefore defend against both sensor jitter and bounded patches.",
           callout: "Drag clean anchor x0 closer to the decision boundary or expand epsilon to trigger a flip."
         }
       ],
-      body: "Here clean anchor $x_0$ begins deep inside the safe blue region, so PGD cannot push loss above the decision flip threshold $\\ln(2) \\approx 0.693$. Drag the blue anchor $x_0$ leftward toward the curved boundary or raise epsilon until PGD flips the classifier prediction ($\\text{PGD Loss} \\ge 0.75$).",
+      body: "Clean anchor $x_0$ now sits deep inside the blue zone at `(0.75, 0.20)` with a modest budget (`0.20`). Because the whole orange square clears the $p = 0.5$ boundary, `Status` reads `Safe` and the `PGD` bar sits below $\\ln(2) \\approx 0.693$. Drag `Clean x0` leftward or widen Epsilon Budget until `PGD Loss` reaches at least `0.75`. Watch the readout switch from `Safe` to `Flipped` once the square touches red.",
       tryPrompt: "Drag Clean x0 toward the boundary or raise epsilon until PGD flips the class.",
       whyExplanation:
-        "A classifier flips its predicted label whenever the logit $f(x)$ crosses zero, which corresponds to binary cross-entropy loss exceeding $\\ln(2)$. Moving $x_0$ closer to the $p = 0.5$ contour or increasing $\\epsilon$ lets the $L_\\infty$ box intersect the red region, turning the readout status to Flipped.",
+        "Safety under an $L_\\infty$ threat holds if and only if the margin condition $\\min_{\\|\\delta\\|_\\infty \\le \\epsilon} y \\cdot f_\\theta(x_0 + \\delta) > 0$ is satisfied everywhere inside the hypercube. Once the square intersects the $p = 0.5$ contour, the logit $f(x)$ changes sign and cross-entropy loss $-\\ln p$ crosses above $\\ln(2)$, proving a misclassifying perturbation exists.",
       takeaway:
         "Robustness holds only when the L-infinity threat box lies entirely within the clean margin.",
       presetPatch: { view: "attack", epsilon: 0.20, pgdSteps: 8, startX: 0.75, startY: 0.20, robustWeight: 0 },
@@ -1194,14 +1194,14 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
           id: "bridge-m9-4",
           kicker: "Saddle-Point Optimization",
           title: "Defending via Inner Maximization",
-          body: "Adversarial training frames robustness as a min-max game: the inner loop searches for the worst-case perturbation inside the $L_\\infty$ ball using PGD, while the outer loop updates model weights to flatten boundary curvature and lower worst-case loss.",
+          body: "Standard training optimizes loss only on clean frames, leaving sharp boundary ripples that attackers exploit effortlessly. **Adversarial training** recasts learning as a **min-max** (saddle-point) game between attacker and defender. Inside the loop, PGD maximizes loss within the $L_\\infty$ box; outside, parameter updates $\\theta$ minimize that worst-case score. Over time, the classifier drops brittle local folds and flattens its loss surface.",
           callout: "Switch to Margin Defense and increase robust regularization to smooth the boundary."
         }
       ],
-      body: "Explore the min-max adversarial defense trade-off. Switch to Margin Defense mode and raise robust regularization to at least 0.65. Watch how smoothing out high-frequency boundary ripples slightly trades clean loss while sharply suppressing worst-case PGD loss across the entire epsilon sweep.",
+      body: "Now test how smoothing the classifier changes risk across every budget size. Switch Analysis Mode from `FGSM vs PGD` to `Margin Defense` to reveal the purple smoothed curve beside the dashed standard boundary. Slide Robust Regularization up to at least `0.65` to damp the sharp sinusoidal folds in the boundary. On the right $\\epsilon$-sweep, compare the solid green `Rob PGD` curve against the dashed orange standard curve alongside `Clean` loss.",
       tryPrompt: "Switch to Margin Defense and set robust regularization to 0.65 or higher.",
       whyExplanation:
-        "Regularizing input sensitivity damps the steep sinusoidal ripples of the standard boundary and shrinks the local Lipschitz constant $\\|\\nabla_x f\\|$. On the left panel, the purple boundary straightens and pulls the green PGD path back toward $p = 0.5$; on the right panel, the green robust sweep drops cleanly below the dashed standard PGD curve.",
+        "Optimizing the min-max objective penalizes steep logit slopes and lowers the local **Lipschitz constant** $\\|\\nabla_x f\\|$, preventing tiny coordinate shifts from swinging predictions across $p = 0.5$. Damping high-frequency boundary folds pulls the worst-case PGD loss down across the entire $\\epsilon$-sweep, trading slight accuracy on tight nominal bends for stronger reliability under attack.",
       takeaway:
         "Adversarial training trades minor clean margin curvature for major reductions in worst-case PGD loss.",
       presetPatch: { view: "attack", epsilon: 0.35, pgdSteps: 10, startX: 0.45, startY: 0.25, robustWeight: 0.0 },
