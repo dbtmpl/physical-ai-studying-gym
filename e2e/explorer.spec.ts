@@ -1310,9 +1310,10 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await page.waitForTimeout(260);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "dark_lab13_sandbox_1440.png") });
 
-    // Mobile 375x667 & 390x844 topbar collision checks on Lab 0.1
+    // Mobile 360x667 (15px Linux scrollbar budget), 375x667 & 390x844 topbar collision checks on Lab 0.1
     await page.goto("/#lab=conservation-projection");
     for (const [w, h, save] of [
+      [360, 667, false],
       [375, 667, false],
       [390, 844, true]
     ] as const) {

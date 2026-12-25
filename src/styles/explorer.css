@@ -4176,14 +4176,14 @@ body:has(.pe-workspace) {
 /* Compact Phone Topbar (< 640px): clean spacing with zero control collisions */
 @media (max-width: 639px) {
   .pe-topbar {
-    padding: var(--sat) calc(8px + var(--sar)) 0 calc(8px + var(--sal));
-    gap: 4px;
+    padding: var(--sat) calc(6px + var(--sar)) 0 calc(6px + var(--sal));
+    gap: 3px;
   }
 
   .pe-topbar-left,
   .pe-topbar-center,
   .pe-topbar-right {
-    gap: 3px;
+    gap: 2px;
   }
 
   .pe-top-progress {
@@ -4191,7 +4191,7 @@ body:has(.pe-workspace) {
   }
 
   .pe-page-counter {
-    font-size: 10.5px;
+    font-size: 10px;
     padding: 0 1px;
   }
 
@@ -4226,13 +4226,13 @@ body:has(.pe-workspace) {
   }
 
   .pe-topbar-lab {
-    padding: 4px 6px;
-    font-size: 10.5px;
-    gap: 4px;
+    padding: 3px 5px;
+    font-size: 10px;
+    gap: 3px;
   }
 
   .pe-mode-switch button {
-    padding: 4px 5px;
+    padding: 3px 4px;
     font-size: 10px;
     min-height: 28px;
   }
@@ -4257,6 +4257,48 @@ body:has(.pe-workspace) {
 
   .pe-mode-guided .pe-step-controls-bar .pe-seg {
     flex-wrap: nowrap;
+  }
+}
+
+/* Narrow Phone Topbar (<= 420px): keep clearance even with 15px Linux scrollbars */
+@media (max-width: 420px) {
+  .pe-exit-btn,
+  .pe-theme-toggle {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+  }
+
+  .pe-theme-toggle svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .pe-page-prev-btn,
+  .pe-page-next-btn,
+  .pe-play-toggle,
+  .pe-reset-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  .pe-topbar-lab i {
+    width: 5px;
+    height: 5px;
+  }
+
+  .pe-mode-switch {
+    padding: 1px;
+    gap: 1px;
+  }
+
+  .pe-mode-switch button {
+    padding: 3px 4px;
+    font-size: 9.5px;
+    min-height: 24px;
   }
 }
 
