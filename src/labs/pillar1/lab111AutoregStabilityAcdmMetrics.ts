@@ -652,11 +652,17 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
   getHandles(safe, state): DragHandle[] {
     const stage = state.canvasStage ? String(state.canvasStage) : (state.mode === "sandbox" ? "rollout" : "metrics");
     if (stage === "metrics") {
-      const pad = safe.w < 460 ? 8 : 14;
+      const pad = safe.w < 460 ? 6 : 14;
       const innerX = safe.x + pad + (safe.w < 460 ? 10 : 12);
       const innerW = Math.max(60, safe.w - pad * 2 - (safe.w < 460 ? 20 : 24));
+      const innerY = safe.y + pad + (safe.w < 460 ? 30 : 34);
+      const innerH = Math.max(60, safe.h - pad * 2 - (safe.w < 460 ? 40 : 46));
+      const twoPlusOne = safe.w < 360 || innerW < 310;
+      const hy = twoPlusOne
+        ? innerY + innerH - 64
+        : Math.min(innerY + innerH - 58, innerY + 18 + Math.max(54, Math.min((innerW - 28 - 16) / 3, innerH - 114)) + 18);
       const x = innerX + innerW * (0.2 + 0.6 * (state.sim.phaseShift / 6));
-      return [{ id: "shift-handle", x, y: safe.y + safe.h * 0.46, radius: 11, label: `Shift ${state.sim.phaseShift.toFixed(1)}` }];
+      return [{ id: "shift-handle", x, y: hy, radius: 11, label: `Shift ${state.sim.phaseShift.toFixed(1)}` }];
     }
     return [];
   },
@@ -741,14 +747,14 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
       const twoPlusOne = safe.w < 360 || inner.w < 310;
       if (twoPlusOne) {
         const gap = 8;
-        const side = Math.max(44, Math.min((inner.w - gap - 16) / 2, (inner.h - 90) / 2));
+        const side = Math.max(44, Math.min((inner.w - gap - 16) / 2, (inner.h - 118) / 2));
         const row1X0 = inner.x + (inner.w - (side * 2 + gap)) * 0.5;
         const y0 = inner.y + 18;
         drawFieldGrid(ctx, m.refField, row1X0, y0, side, side, "Reference", inner);
         drawFieldGrid(ctx, m.shiftedField, row1X0 + side + gap, y0, side, side, `Shifted (${state.sim.phaseShift.toFixed(1)}px)`, inner);
         const y1 = y0 + side + 18;
         drawFieldGrid(ctx, m.blurField, inner.cx - side * 0.5, y1, side, side, "MSE Blur", inner);
-        const yBar = Math.min(inner.y + inner.h - 32, y1 + side + 13);
+        const yBar = Math.min(inner.y + inner.h - 32, Math.max(y1 + side + 40, inner.y + inner.h - 32));
         drawPillLabel(ctx, `RMSE Sh:${m.shiftedRmse.toFixed(3)} | Bl:${m.blurRmse.toFixed(3)} ${m.blurRmse < m.shiftedRmse ? "(BLUR!)" : ""}`, inner.cx, yBar, {
           color: m.blurRmse < m.shiftedRmse ? PALETTE.red : PALETTE.ink,
           font: "600 9px ui-monospace, SFMono-Regular, Menlo, monospace",

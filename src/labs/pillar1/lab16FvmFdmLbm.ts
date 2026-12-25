@@ -1994,7 +1994,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     );
     drawBadge(
       ctx,
-      `Stretched FVM: y⁺=${budget.fvmYPlus.toFixed(2)}`,
+      topInner.w < 380
+        ? `FVM: y⁺=${budget.fvmYPlus.toFixed(2)}`
+        : `Stretched FVM: y⁺=${budget.fvmYPlus.toFixed(2)}`,
       splitX + (topInner.x + topInner.w - splitX) * 0.5,
       topInner.y + 13,
       PALETTE.green,
@@ -2059,16 +2061,15 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     });
 
     const summaryY = Math.min(botInner.y + botInner.h - 10, bar2Y + bar2H + 13);
-    ctx.font = botInner.w < 420 ? "600 9px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
+    ctx.font = botInner.w < 420 ? "600 8.5px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(
-      `3D LBM = ${budget.vramGbFp32.toFixed(1)} GB (${budget.fits24GbGpu ? "y+ blind!" : "OOM > 24 GB!"}) · 24 GB forces y⁺ ≥ ${Math.round(budget.minFeasibleYPlusAt24Gb)}`,
-      botInner.x + 10,
-      summaryY,
-      Math.max(60, botInner.w - 20)
-    );
+    const summaryStr =
+      botInner.w < 380
+        ? `3D LBM ${budget.vramGbFp32.toFixed(0)}GB (${budget.fits24GbGpu ? "y+ blind" : "OOM>24GB"}) · 24GB → y⁺≥${Math.round(budget.minFeasibleYPlusAt24Gb)}`
+        : `3D LBM = ${budget.vramGbFp32.toFixed(1)} GB (${budget.fits24GbGpu ? "y+ blind!" : "OOM > 24 GB!"}) · 24 GB forces y⁺ ≥ ${Math.round(budget.minFeasibleYPlusAt24Gb)}`;
+    ctx.fillText(summaryStr, botInner.x + 10, summaryY, Math.max(60, botInner.w - 20));
     ctx.restore();
 
     for (const h of handles) {

@@ -1528,7 +1528,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       ctx,
       `Ma=${nozzle.mach[pIdx].toFixed(2)} · p/p₀₁=${nozzle.pOverP01[pIdx].toFixed(2)}`,
       nozX0 + 8,
-      topInner.y + topInner.h - 14,
+      topInner.w < 460 ? topInner.y + topInner.h - 34 : topInner.y + topInner.h - 14,
       {
         align: "left",
         color: PALETTE.purple,

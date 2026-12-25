@@ -805,8 +805,18 @@ function renderOodView(
 
   const xMin = -3.0;
   const xMax = 3.0;
-  const yMin = -2.0;
-  const yMax = 2.0;
+  let maxAbs = 0;
+  for (let i = 0; i < res.gridX.length; i++) {
+    const bound = Math.abs(res.ensembleMean[i]) + 2 * Math.sqrt(Math.max(0, res.totalVar[i]));
+    if (bound > maxAbs) maxAbs = bound;
+  }
+  for (let i = 0; i < res.trainY.length; i++) {
+    const ay = Math.abs(res.trainY[i]);
+    if (ay > maxAbs) maxAbs = ay;
+  }
+  const yBound = clamp(Math.max(2.1, maxAbs * 1.1), 2.1, 4.5);
+  const yMin = -yBound;
+  const yMax = yBound;
 
   const toScreenX = (x: number) => lx + ((x - xMin) / (xMax - xMin)) * lw;
   const toScreenY = (y: number) => ly + lh - ((y - yMin) / (yMax - yMin)) * lh;

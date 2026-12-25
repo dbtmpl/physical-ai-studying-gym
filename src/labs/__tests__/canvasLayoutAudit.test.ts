@@ -49,10 +49,21 @@ function multiplyTransform(m1: CtxTransform, m2: CtxTransform): CtxTransform {
 }
 
 function createRecordingCtx(canvasW: number, canvasH: number) {
-  const texts: TextBoxRecord[] = [];
+  const texts: (TextBoxRecord & { clipped: boolean })[] = [];
   const badCoords: string[] = [];
   const rawEnums: string[] = [];
-  const stack: { t: CtxTransform; font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline }[] = [];
+  const strokeRects: { x: number; y: number; w: number; h: number }[] = [];
+  let pathOutTop = 0;
+  let pathOutBot = 0;
+  let curClip: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  let pendingRect: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  const stack: {
+    t: CtxTransform;
+    font: string;
+    textAlign: CanvasTextAlign;
+    textBaseline: CanvasTextBaseline;
+    curClip: { x0: number; y0: number; x1: number; y1: number } | null;
+  }[] = [];
 
   let t: CtxTransform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let font = "11px Inter, sans-serif";
@@ -94,14 +105,24 @@ function createRecordingCtx(canvasW: number, canvasH: number) {
     const p0 = applyPt(lx, ly);
     const p1 = applyPt(lx + w, ly + fs);
     const rotated = Math.abs(t.b) > 1e-3 || Math.abs(t.c) > 1e-3;
+    const x0 = Math.min(p0.x, p1.x);
+    const y0 = Math.min(p0.y, p1.y);
+    const x1 = Math.max(p0.x, p1.x);
+    const y1 = Math.max(p0.y, p1.y);
+    const clipped = Boolean(
+      !rotated &&
+        curClip &&
+        (x0 < curClip.x0 - 3 || x1 > curClip.x1 + 3 || y0 < curClip.y0 - 3 || y1 > curClip.y1 + 3)
+    );
     texts.push({
       text: trimmed,
-      x0: Math.min(p0.x, p1.x),
-      y0: Math.min(p0.y, p1.y),
-      x1: Math.max(p0.x, p1.x),
-      y1: Math.max(p0.y, p1.y),
+      x0,
+      y0,
+      x1,
+      y1,
       fontSize: fs,
-      rotated
+      rotated,
+      clipped
     });
   };
 
@@ -138,7 +159,13 @@ function createRecordingCtx(canvasW: number, canvasH: number) {
     shadowOffsetX: 0,
     shadowOffsetY: 0,
     save() {
-      stack.push({ t: { ...t }, font, textAlign, textBaseline });
+      stack.push({
+        t: { ...t },
+        font,
+        textAlign,
+        textBaseline,
+        curClip: curClip ? { ...curClip } : null
+      });
     },
     restore() {
       const prev = stack.pop();
@@ -147,6 +174,7 @@ function createRecordingCtx(canvasW: number, canvasH: number) {
         font = prev.font;
         textAlign = prev.textAlign;
         textBaseline = prev.textBaseline;
+        curClip = prev.curClip;
       }
     },
     translate(dx: number, dy: number) {
@@ -169,13 +197,25 @@ function createRecordingCtx(canvasW: number, canvasH: number) {
     resetTransform() {
       t = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     },
-    beginPath() {},
+    beginPath() {
+      pendingRect = null;
+    },
     closePath() {},
     moveTo(x: number, y: number) {
       checkFinite("moveTo", [x, y]);
+      const p = applyPt(x, y);
+      if (curClip && curClip.y1 - curClip.y0 > 25) {
+        if (p.y < curClip.y0 - 4) pathOutTop = Math.max(pathOutTop, curClip.y0 - p.y);
+        if (p.y > curClip.y1 + 4) pathOutBot = Math.max(pathOutBot, p.y - curClip.y1);
+      }
     },
     lineTo(x: number, y: number) {
       checkFinite("lineTo", [x, y]);
+      const p = applyPt(x, y);
+      if (curClip && curClip.y1 - curClip.y0 > 25) {
+        if (p.y < curClip.y0 - 4) pathOutTop = Math.max(pathOutTop, curClip.y0 - p.y);
+        if (p.y > curClip.y1 + 4) pathOutBot = Math.max(pathOutBot, p.y - curClip.y1);
+      }
     },
     bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number) {
       checkFinite("bezier", [a, b, c, d, e, f]);
@@ -194,18 +234,46 @@ function createRecordingCtx(canvasW: number, canvasH: number) {
     },
     rect(x: number, y: number, w: number, h: number) {
       checkFinite("rect", [x, y, w, h]);
+      const p0 = applyPt(x, y);
+      const p1 = applyPt(x + w, y + h);
+      pendingRect = {
+        x0: Math.min(p0.x, p1.x),
+        y0: Math.min(p0.y, p1.y),
+        x1: Math.max(p0.x, p1.x),
+        y1: Math.max(p0.y, p1.y)
+      };
     },
     roundRect(x: number, y: number, w: number, h: number) {
       checkFinite("roundRect", [x, y, w, h]);
+      const p0 = applyPt(x, y);
+      const p1 = applyPt(x + w, y + h);
+      pendingRect = {
+        x0: Math.min(p0.x, p1.x),
+        y0: Math.min(p0.y, p1.y),
+        x1: Math.max(p0.x, p1.x),
+        y1: Math.max(p0.y, p1.y)
+      };
     },
     fill() {},
     stroke() {},
-    clip() {},
+    clip() {
+      if (pendingRect) {
+        curClip = curClip
+          ? {
+              x0: Math.max(curClip.x0, pendingRect.x0),
+              y0: Math.max(curClip.y0, pendingRect.y0),
+              x1: Math.min(curClip.x1, pendingRect.x1),
+              y1: Math.min(curClip.y1, pendingRect.y1)
+            }
+          : { ...pendingRect };
+      }
+    },
     fillRect(x: number, y: number, w: number, h: number) {
       checkFinite("fillRect", [x, y, w, h]);
     },
     strokeRect(x: number, y: number, w: number, h: number) {
       checkFinite("strokeRect", [x, y, w, h]);
+      strokeRects.push({ x, y, w, h });
     },
     clearRect() {},
     setLineDash() {},
@@ -235,7 +303,19 @@ function createRecordingCtx(canvasW: number, canvasH: number) {
     putImageData() {}
   };
 
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, texts, badCoords, rawEnums };
+  return {
+    ctx: ctx as unknown as CanvasRenderingContext2D,
+    texts,
+    badCoords,
+    rawEnums,
+    strokeRects,
+    get pathOutTop() {
+      return pathOutTop;
+    },
+    get pathOutBot() {
+      return pathOutBot;
+    }
+  };
 }
 
 function findSevereOverlaps(texts: TextBoxRecord[]): string[] {
@@ -274,22 +354,22 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
     {
       name: "mobile-390-guided",
       w: 390,
-      h: 844,
-      safe: computeSafeRect(390, 844, false, "guided", 164, {
-        top: 240,
+      h: 625,
+      safe: computeSafeRect(390, 625, false, "guided", 8, {
+        top: 0,
         right: 0,
-        bottom: 170,
+        bottom: 0,
         left: 0
       })
     },
     {
       name: "phone-375-compact",
       w: 375,
-      h: 667,
-      safe: computeSafeRect(375, 667, false, "guided", 164, {
-        top: 220,
+      h: 580,
+      safe: computeSafeRect(375, 580, false, "guided", 8, {
+        top: 0,
         right: 0,
-        bottom: 165,
+        bottom: 0,
         left: 0
       })
     }
@@ -452,16 +532,16 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
       {
         name: "mobile-390-guided",
         w: 390,
-        h: 844,
+        h: 625,
         isMobile: true,
-        safe: computeSafeRect(390, 844, true, "guided", 310, { top: 230, right: 0, bottom: 310, left: 0 })
+        safe: computeSafeRect(390, 625, false, "guided", 8, { top: 0, right: 0, bottom: 0, left: 0 })
       },
       {
         name: "mobile-375-se",
         w: 375,
-        h: 667,
+        h: 580,
         isMobile: true,
-        safe: computeSafeRect(375, 667, true, "guided", 260, { top: 195, right: 0, bottom: 260, left: 0 })
+        safe: computeSafeRect(375, 580, false, "guided", 8, { top: 0, right: 0, bottom: 0, left: 0 })
       },
       {
         name: "landscape-844x390",
@@ -585,5 +665,119 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
       issues,
       `Hardened 4-viewport canvas audit failures (${issues.length}):\n${issues.slice(0, 60).join("\n")}`
     ).toEqual([]);
+  }, 45_000);
+
+  it("audits all 96 labs on tall mobile stages (375x580 & 390x625) and verifies M.1 curve headroom & plot height", () => {
+    const mobileVps = [
+      {
+        name: "375x580",
+        w: 375,
+        h: 580,
+        safe: computeSafeRect(375, 580, false, "guided", 8, { top: 0, right: 0, bottom: 0, left: 0 })
+      },
+      {
+        name: "390x625",
+        w: 390,
+        h: 625,
+        safe: computeSafeRect(390, 625, false, "guided", 8, { top: 0, right: 0, bottom: 0, left: 0 })
+      }
+    ];
+
+    const issues: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      const pages = buildLessonPages(lab);
+      const configs: { tag: string; params: Record<string, any>; stepIndex: number; visibleLayers?: string[]; canvasStage?: string | number }[] = [];
+      pages.forEach((p, idx) => {
+        const patch = p.kind === "intro" ? p.intro.presetPatch ?? {} : p.step.presetPatch ?? {};
+        configs.push({
+          tag: `p${idx}`,
+          params: { ...lab.defaultParams, ...patch },
+          stepIndex: p.stepIndex,
+          visibleLayers: p.kind === "intro" ? p.intro.visibleLayers : p.step.visibleLayers,
+          canvasStage: p.kind === "intro" ? p.intro.canvasStage : p.step.canvasStage
+        });
+      });
+      for (const pr of lab.presets) {
+        configs.push({
+          tag: `preset:${pr.id}`,
+          params: { ...lab.defaultParams, ...pr.params },
+          stepIndex: 0
+        });
+      }
+
+      for (const vp of mobileVps) {
+        for (const cfg of configs) {
+          const sim = lab.initSim(cfg.params);
+          const rec = createRecordingCtx(vp.w, vp.h);
+          lab.draw(rec.ctx, vp.safe, {
+            sim,
+            params: cfg.params,
+            stepIndex: cfg.stepIndex,
+            time: 0.4,
+            dt: 0.016,
+            playing: false,
+            hoveredHandle: null,
+            activeHandle: null,
+            mode: "guided",
+            visibleLayers: cfg.visibleLayers,
+            canvasStage: cfg.canvasStage,
+            focusHandles: []
+          });
+
+          for (const t of rec.texts) {
+            if (t.rotated) continue;
+            if (t.x0 < -2 || t.x1 > vp.w + 2 || t.y0 < -2 || t.y1 > vp.h + 2) {
+              issues.push(`${lab.code}(${vp.name}/${cfg.tag}) OOB: "${t.text}"`);
+            }
+            if (t.clipped) {
+              issues.push(`${lab.code}(${vp.name}/${cfg.tag}) clipped: "${t.text}"`);
+            }
+          }
+          for (const ov of findSevereOverlaps(rec.texts)) {
+            issues.push(`${lab.code}(${vp.name}/${cfg.tag}) overlap: ${ov}`);
+          }
+        }
+      }
+    }
+
+    expect(
+      issues,
+      `All-96 mobile stage audit failures (${issues.length}):\n${issues.slice(0, 60).join("\n")}`
+    ).toEqual([]);
+
+    // Explicit M.1 Intro 3 & Step 1 regression checks on both tall mobile stages
+    const labM1 = ALL_LABS.find((l) => l.code === "M.1")!;
+    for (const vp of mobileVps) {
+      for (const [label, params] of [
+        ["intro-3", { ...labM1.defaultParams, view: "kl", muQ: 1.45, sigmaQ: 0.45 }],
+        ["step-1", { ...labM1.defaultParams, view: "kl", muQ: 0.0, sigmaQ: 1.25 }]
+      ] as const) {
+        const sim = labM1.initSim(params);
+        const rec = createRecordingCtx(vp.w, vp.h);
+        labM1.draw(rec.ctx, vp.safe, {
+          sim,
+          params,
+          stepIndex: 0,
+          time: 0,
+          dt: 0.016,
+          playing: false,
+          hoveredHandle: null,
+          activeHandle: null,
+          mode: "guided",
+          visibleLayers: ["kl-target", "gaussian-approx"],
+          focusHandles: []
+        });
+        expect(rec.pathOutTop, `M.1 ${label} (${vp.name}) curve top clip`).toBe(0);
+        const bigRects = rec.strokeRects.filter((r) => r.w > 180);
+        expect(bigRects.length, `M.1 ${label} (${vp.name}) plot boxes`).toBeGreaterThanOrEqual(2);
+        expect(bigRects[0].h, `M.1 ${label} (${vp.name}) top plot height >= 190px`).toBeGreaterThanOrEqual(190);
+        expect(bigRects[1].h, `M.1 ${label} (${vp.name}) bottom bar-chart height >= 160px`).toBeGreaterThanOrEqual(160);
+        expect(
+          rec.texts.some((t) => t.text.includes("…")),
+          `M.1 ${label} (${vp.name}) zero ellipsized pills`
+        ).toBe(false);
+      }
+    }
   }, 45_000);
 });

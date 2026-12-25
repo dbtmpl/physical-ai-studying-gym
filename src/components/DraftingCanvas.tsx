@@ -43,6 +43,7 @@ export interface DraftingCanvasProps<S = any> {
   focusHandles?: string[];
   spotlightHandle?: string | null;
   goalMet?: boolean;
+  mobileScroll?: boolean;
   onInteraction: () => void;
   onPointerAction?: () => void;
   onSetParam?: (key: string, value: number | string | boolean) => void;
@@ -84,11 +85,15 @@ export function computeSafeRect(
       ? allowBleed
         ? 214
         : Math.max(214, Math.ceil(insets.top) + 12)
+      : insets.top <= 16
+      ? Math.max(6, Math.ceil(insets.top) + (insets.top > 0 ? 4 : 0))
       : Math.max(48, Math.ceil(insets.top) + 6)
     : fallbackTop;
   const bottomPad = insets
     ? mode === "guided" && isDesktopGuided
       ? Math.max(bottomClearance + 10, Math.ceil(insets.bottom) + 10)
+      : insets.bottom <= 16
+      ? Math.max(6, Math.ceil(insets.bottom) + (insets.bottom > 0 ? 4 : 0))
       : Math.max(16, Math.ceil(insets.bottom) + 6)
     : fallbackBottom;
 
@@ -175,7 +180,7 @@ function computeTargetCamera(
 
   const availLeft = Math.min(safe.x, 8);
   const availRight = Math.max(safe.x + safe.w, safe.fullW - 8);
-  const availTop = Math.max(44, safe.y - 2);
+  const availTop = Math.max(safe.y < 32 ? 6 : 44, safe.y - 2);
   const availBottom = Math.min(safe.fullH - 8, safe.y + safe.h + 2);
   const maxScaleX = Math.max(1.0, (availRight - availLeft) / Math.max(1, safe.w));
   const maxScaleY = Math.max(1.0, (availBottom - availTop) / Math.max(1, safe.h));
@@ -263,11 +268,14 @@ export function DraftingCanvas<S = any>({
   focusHandles,
   spotlightHandle = null,
   goalMet = false,
+  mobileScroll = false,
   onInteraction,
   onPointerAction,
   onSetParam
 }: DraftingCanvasProps<S>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mobileScrollRef = useRef(mobileScroll);
+  mobileScrollRef.current = mobileScroll;
   const sizeRef = useRef({ w: 1440, h: 900, dpr: 1 });
   const paramsRef = useRef(params);
   paramsRef.current = params;
@@ -419,6 +427,7 @@ export function DraftingCanvas<S = any>({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const handleWheel = (e: WheelEvent) => {
+      if (mobileScrollRef.current && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
@@ -539,6 +548,13 @@ export function DraftingCanvas<S = any>({
           }
 
           const cam = camRef.current;
+          const desiredTouchAction =
+            !mobileScrollRef.current || userOverrideRef.current || cam.scale > 1.02
+              ? "none"
+              : "pan-y";
+          if (canvas.style.touchAction !== desiredTouchAction) {
+            canvas.style.touchAction = desiredTouchAction;
+          }
           const relPct = Math.round((cam.scale / Math.max(0.1, baseTarget.scale)) * 100);
           const overridden = userOverrideRef.current;
           if (
@@ -663,6 +679,59 @@ export function DraftingCanvas<S = any>({
     };
   };
 
+  // Coordinate vertical page scrolling against handle drags and pinch zoom on mobile scroll stages
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleTouchStart = (ev: TouchEvent) => {
+      if (!mobileScrollRef.current) return;
+      if (ev.touches.length >= 2 || userOverrideRef.current || camRef.current.scale > 1.02) {
+        ev.preventDefault();
+        return;
+      }
+      if (ev.touches.length === 1) {
+        const touch = ev.touches[0];
+        const rect = canvas.getBoundingClientRect();
+        const sx = touch.clientX - rect.left;
+        const sy = touch.clientY - rect.top;
+        const { x, y } = screenToWorld(sx, sy);
+        const safe = getCurrentSafe();
+        const handles = getCurrentHandles(safe);
+        const stage = stageRef.current;
+        const hit = hitHandleForPointer(
+          handles,
+          x,
+          y,
+          camRef.current.scale,
+          "touch",
+          stage.mode === "guided" && !stage.goalMet ? stage.spotlightHandle : null
+        );
+        if (hit) ev.preventDefault();
+      }
+    };
+
+    const handleTouchMove = (ev: TouchEvent) => {
+      if (!mobileScrollRef.current) return;
+      if (
+        ev.touches.length >= 2 ||
+        gestureRef.current.kind === "handle" ||
+        gestureRef.current.kind === "pinch" ||
+        userOverrideRef.current ||
+        camRef.current.scale > 1.02
+      ) {
+        ev.preventDefault();
+      }
+    };
+
+    canvas.addEventListener("touchstart", handleTouchStart, { passive: false });
+    canvas.addEventListener("touchmove", handleTouchMove, { passive: false });
+    return () => {
+      canvas.removeEventListener("touchstart", handleTouchStart);
+      canvas.removeEventListener("touchmove", handleTouchMove);
+    };
+  }, []);
+
   const reportZoomNow = (scale: number) => {
     const safe = getCurrentSafe();
     const base = computeTargetCamera(
@@ -712,13 +781,13 @@ export function DraftingCanvas<S = any>({
     }
 
     pointers.set(e.pointerId, { sx, sy, pointerType: e.pointerType });
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events without active pointer id
-    }
 
     if (pointers.size >= 2) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic events without active pointer id
+      }
       enterPinchGesture();
       return;
     }
@@ -735,6 +804,22 @@ export function DraftingCanvas<S = any>({
       e.pointerType,
       stage.mode === "guided" && !stage.goalMet ? stage.spotlightHandle : null
     );
+
+    const allowScrollPassThrough =
+      mobileScrollRef.current &&
+      e.pointerType === "touch" &&
+      !hit &&
+      pointers.size < 2 &&
+      !userOverrideRef.current &&
+      camRef.current.scale <= 1.02;
+
+    if (!allowScrollPassThrough) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic events without active pointer id
+      }
+    }
 
     if (hit) {
       activeHandleRef.current = hit.id;
@@ -844,6 +929,17 @@ export function DraftingCanvas<S = any>({
       const slop = getSlopPx(gesture.pointerType);
       const dist = Math.hypot(sx - gesture.downSx, sy - gesture.downSy);
       gesture.movedMaxPx = Math.max(gesture.movedMaxPx, dist);
+      if (
+        mobileScrollRef.current &&
+        gesture.pointerType === "touch" &&
+        !userOverrideRef.current &&
+        camRef.current.scale <= 1.02
+      ) {
+        if (gesture.movedMaxPx >= slop) {
+          gesture.tapEligible = false;
+        }
+        return;
+      }
       if (!gesture.panned && gesture.movedMaxPx >= slop) {
         gesture.panned = true;
         gesture.tapEligible = false;
@@ -1020,7 +1116,7 @@ export function DraftingCanvas<S = any>({
       className="pe-canvas"
       role="application"
       aria-label={`${lab.title} interactive simulation canvas`}
-      style={{ cursor: cursorMode }}
+      style={{ cursor: cursorMode, touchAction: mobileScroll ? "pan-y" : "none" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

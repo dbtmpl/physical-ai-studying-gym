@@ -1477,7 +1477,7 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       drawBadge(ctx, statusText, inner.x + 98, stripY + 16, statusColor, { bounds: inner });
       drawPillLabel(ctx, subPill, inner.x + 98, stripY + 42, { color: PALETTE.sub, bounds: inner });
     } else {
-      drawBadge(ctx, statusText, mapRect.x + 84, mapRect.y + 12, statusColor, { bounds: mapRect });
+      drawBadge(ctx, statusText, mapRect.x + mapRect.w * 0.5, mapRect.y + mapRect.h - 13, statusColor, { bounds: mapRect });
     }
 
     ctx.restore();

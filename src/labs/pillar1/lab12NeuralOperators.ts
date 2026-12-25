@@ -1239,7 +1239,9 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
       }
       drawPillLabel(
         ctx,
-        "Red FFT cells alias 20× packed wall boundary layer",
+        inner.w < 360
+          ? "Red FFT cells alias wall boundary layer"
+          : "Red FFT cells alias 20× packed wall boundary layer",
         inner.cx,
         inner.y + inner.h - 14,
         {
@@ -1420,7 +1422,9 @@ export const lab12NeuralOperators: LabDefinition<NeuralOpsSim> = {
 
       drawPillLabel(
         ctx,
-        `Exact Near: ${gl.exactFaceInteractions.length} faces · Multipole Far: ${gl.multipoleInteractions.length} clusters`,
+        inner.w < 360
+          ? `Near: ${gl.exactFaceInteractions.length} · Far: ${gl.multipoleInteractions.length} clusters`
+          : `Exact Near: ${gl.exactFaceInteractions.length} faces · Multipole Far: ${gl.multipoleInteractions.length} clusters`,
         inner.cx,
         inner.y + inner.h - 14,
         {

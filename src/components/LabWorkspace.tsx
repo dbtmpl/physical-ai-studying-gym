@@ -391,6 +391,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       setVisitedStepIds((prev) =>
         prev.includes(targetPage.id) ? prev : [...prev, targetPage.id]
       );
+      workspaceRef.current?.scrollTo?.({ top: 0, behavior: "auto" });
 
       bump();
     },
@@ -646,32 +647,38 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   // Dynamic bottom clearance & measured HudInsets so overlays never occlude Stage handles
   const isCompactWidth = viewport.w < 900;
   const isLandscapeShort = viewport.h <= 500 && viewport.w >= 600;
+  const isMobileScrollLayout = mode === "guided" && isCompactWidth && !isLandscapeShort;
+  const isTallMobileStage =
+    (pageVisibleLayers?.length ?? 0) >= 3 ||
+    ["0.4", "1.5", "1.6", "1.7", "4.4", "4.6", "D.3", "D.4"].includes(lab.code);
   const isGuidedCornerHud = viewport.w >= 1360 && !isLandscapeShort;
 
   const sandboxSheetHeightPx = useMemo(() => {
     if (mode !== "sandbox" || !isCompactWidth) return 0;
     if (!rightOpen || sandboxSheetSnap === "collapsed") return 50;
     if (sandboxSheetSnap === "full") return Math.round(viewport.h * 0.68);
-    return Math.round(viewport.h * 0.36);
+    return Math.min(220, Math.round(viewport.h * 0.27));
   }, [mode, isCompactWidth, rightOpen, sandboxSheetSnap, viewport.h]);
 
   const sandboxSheetClearancePx = useMemo(() => {
     if (mode !== "sandbox" || !isCompactWidth) return 0;
     if (!rightOpen || sandboxSheetSnap === "collapsed") return 50;
     // Hold camera framing steady at peek height when temporarily expanding to full
-    return Math.round(viewport.h * 0.36);
+    return Math.min(220, Math.round(viewport.h * 0.27));
   }, [mode, isCompactWidth, rightOpen, sandboxSheetSnap, viewport.h]);
 
   const bottomClearance = useMemo(() => {
     if (mode === "sandbox") {
-      return isCompactWidth ? sandboxSheetClearancePx + 54 : 68;
+      return isCompactWidth ? sandboxSheetClearancePx + 12 : 68;
     }
+    if (isMobileScrollLayout) return 8;
     if (isQuizPage) return 244;
     if (isManipulatePage && guidedControls.length > 0) return 164;
     return 108;
   }, [
     mode,
     isCompactWidth,
+    isMobileScrollLayout,
     sandboxSheetClearancePx,
     isQuizPage,
     isManipulatePage,
@@ -707,6 +714,15 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     if (!wsEl) return;
 
     const measure = () => {
+      if (isMobileScrollLayout) {
+        const zero: HudInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+        setHudInsets((prev) =>
+          prev && prev.top === 0 && prev.right === 0 && prev.bottom === 0 && prev.left === 0
+            ? prev
+            : zero
+        );
+        return;
+      }
       const wsRect = wsEl.getBoundingClientRect();
       const topbarRect = topbarRef.current?.getBoundingClientRect();
       const stackRect = topStackRef.current?.getBoundingClientRect();
@@ -798,6 +814,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     displayedHud.length,
     isManipulateSolved,
     isQuizSolved,
+    isMobileScrollLayout,
     viewport.w,
     viewport.h
   ]);
@@ -896,12 +913,14 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       isCurrentPageSolved ||
       visitedStepIds.includes(lessonPages[pageIndex + 1]?.id ?? ""));
 
-  const hideBehindWhyOnMobile = isCompactWidth && whyOpen;
+  const hideBehindWhyOnMobile = isCompactWidth && !isMobileScrollLayout && whyOpen;
 
   return (
     <div
       ref={workspaceRef}
       className={`pe-workspace pe-mode-${mode} ${
+        isMobileScrollLayout ? "pe-mobile-scroll" : ""
+      } ${
         mode === "guided" && isCurrentPageSolved ? "is-page-solved" : ""
       } ${mode === "sandbox" && isCompactWidth ? `has-sheet sheet-${!rightOpen ? "collapsed" : sandboxSheetSnap}` : ""}`}
       style={
@@ -914,31 +933,34 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       data-page-kind={activePage?.kind ?? "intro"}
       data-page-index={pageIndex}
     >
-      <DraftingCanvas
-        lab={lab}
-        simRef={simRef}
-        params={params}
-        stepIndex={activeStepIndex}
-        playing={playing}
-        speed={1}
-        timeRef={timeRef}
-        rightOpen={mode === "sandbox" && rightOpen && !isCompactWidth}
-        mode={mode}
-        bottomClearance={bottomClearance}
-        hudInsets={hudInsets}
-        camera={pageCamera}
-        pageKey={`${lab.slug}:${activePage?.id ?? pageIndex}`}
-        zoomControlRef={zoomControlRef}
-        onZoomChange={handleZoomChange}
-        visibleLayers={pageVisibleLayers}
-        canvasStage={pageCanvasStage}
-        focusHandles={pageFocusHandles}
-        spotlightHandle={spotlightHandle}
-        goalMet={isManipulateSolved}
-        onInteraction={bump}
-        onPointerAction={handlePointerAction}
-        onSetParam={setParam}
-      />
+      <div className={`pe-canvas-stage ${isTallMobileStage ? "is-tall-stage" : ""}`}>
+        <DraftingCanvas
+          lab={lab}
+          simRef={simRef}
+          params={params}
+          stepIndex={activeStepIndex}
+          playing={playing}
+          speed={1}
+          timeRef={timeRef}
+          rightOpen={mode === "sandbox" && rightOpen && !isCompactWidth}
+          mode={mode}
+          bottomClearance={bottomClearance}
+          hudInsets={hudInsets}
+          camera={pageCamera}
+          pageKey={`${lab.slug}:${activePage?.id ?? pageIndex}`}
+          zoomControlRef={zoomControlRef}
+          onZoomChange={handleZoomChange}
+          visibleLayers={pageVisibleLayers}
+          canvasStage={pageCanvasStage}
+          focusHandles={pageFocusHandles}
+          spotlightHandle={spotlightHandle}
+          goalMet={isManipulateSolved}
+          mobileScroll={isMobileScrollLayout}
+          onInteraction={bump}
+          onPointerAction={handlePointerAction}
+          onSetParam={setParam}
+        />
+      </div>
 
       {/* Minimal Top Bar: Exit · Green Progress Bar · Auto-Play/Reset + Mode */}
       <header ref={topbarRef} className="pe-topbar">
@@ -1450,51 +1472,53 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         </div>
       )}
 
-      {/* Collapsed-by-Default Bottom Deep Dive Drawer */}
-      <button
-        type="button"
-        className={`pe-deep-dive-trigger ${deepDiveOpen ? "on" : ""}`}
-        aria-expanded={deepDiveOpen}
-        onClick={() => setDeepDiveOpen((o) => !o)}
-      >
-        {deepDiveOpen ? "▾ Close Deep Dive" : "▴ Deep Dive"}
-      </button>
+      <div className="pe-workspace-foot">
+        {/* Collapsed-by-Default Bottom Deep Dive Drawer */}
+        <button
+          type="button"
+          className={`pe-deep-dive-trigger ${deepDiveOpen ? "on" : ""}`}
+          aria-expanded={deepDiveOpen}
+          onClick={() => setDeepDiveOpen((o) => !o)}
+        >
+          {deepDiveOpen ? "▾ Close Deep Dive" : "▴ Deep Dive"}
+        </button>
 
-      {/* Bottom-Right Floating Zoom Controls */}
-      <div
-        className={`pe-zoom-controls ${
-          mode === "sandbox" && rightOpen ? "shift-left" : ""
-        }`}
-        role="group"
-        aria-label="Canvas zoom controls"
-      >
-        <button
-          type="button"
-          className="pe-zoom-btn"
-          aria-label="Zoom out"
-          title="Zoom out"
-          onClick={() => zoomControlRef.current?.zoomBy(1 / 1.25)}
+        {/* Bottom-Right Floating Zoom Controls */}
+        <div
+          className={`pe-zoom-controls ${
+            mode === "sandbox" && rightOpen ? "shift-left" : ""
+          }`}
+          role="group"
+          aria-label="Canvas zoom controls"
         >
-          −
-        </button>
-        <button
-          type="button"
-          className={`pe-zoom-pct ${zoomOverridden ? "overridden" : ""}`}
-          aria-label="Reset zoom"
-          title="Reset view to 100%"
-          onClick={() => zoomControlRef.current?.resetZoom()}
-        >
-          {zoomPct}%
-        </button>
-        <button
-          type="button"
-          className="pe-zoom-btn"
-          aria-label="Zoom in"
-          title="Zoom in"
-          onClick={() => zoomControlRef.current?.zoomBy(1.25)}
-        >
-          +
-        </button>
+          <button
+            type="button"
+            className="pe-zoom-btn"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => zoomControlRef.current?.zoomBy(1 / 1.25)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className={`pe-zoom-pct ${zoomOverridden ? "overridden" : ""}`}
+            aria-label="Reset zoom"
+            title="Reset view to 100%"
+            onClick={() => zoomControlRef.current?.resetZoom()}
+          >
+            {zoomPct}%
+          </button>
+          <button
+            type="button"
+            className="pe-zoom-btn"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => zoomControlRef.current?.zoomBy(1.25)}
+          >
+            +
+          </button>
+        </div>
       </div>
 
       {deepDiveOpen && (

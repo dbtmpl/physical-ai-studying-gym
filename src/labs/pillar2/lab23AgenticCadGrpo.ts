@@ -1264,7 +1264,8 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
       const cy = L.cardsRow.y + row * (L.cardHeight + L.cardGap);
       const cw = L.cardWidth;
       const ch = L.cardHeight;
-      const compactCard = ch < 145;
+      const compactCard = ch < 145 || cw < 138;
+      const narrowCard = cw < 126;
 
       const fractured = ev.safetyFactor < 1.0;
       const marginal = ev.safetyFactor >= 1.0 && ev.safetyFactor < 1.25;
@@ -1453,22 +1454,30 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
             : showGrpo
               ? 58
               : 40);
-      ctx.font = compactCard
+      ctx.font = narrowCard
+        ? '600 7.8px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : compactCard
         ? '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
         : '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.textAlign = "left";
+      ctx.textAlign = narrowCard ? "center" : "left";
+      const metricX = narrowCard ? cx + cw * 0.5 : cx + 10;
+      const metricMaxW = narrowCard ? cw - 12 : cw - 20;
       ctx.fillStyle = fractured || !ev.occtValid ? PALETTE.red : PALETTE.ink;
       const sfStr = !ev.occtValid
         ? "PIN CLASH!"
+        : narrowCard
+        ? `SF=${ev.safetyFactor.toFixed(2)}`
         : `SF=${ev.safetyFactor.toFixed(2)} (${Math.round(ev.sigmaVmMpa)}MPa)`;
-      ctx.fillText(sfStr, cx + 10, mY, cw - 20);
+      ctx.fillText(sfStr, metricX, mY, metricMaxW);
 
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
-        `IoU ${ev.spec.iou.toFixed(2)} · ${ev.spec.massKg.toFixed(2)}kg`,
-        cx + 10,
+        narrowCard
+          ? `IoU ${ev.spec.iou.toFixed(2)}`
+          : `IoU ${ev.spec.iou.toFixed(2)} · ${ev.spec.massKg.toFixed(2)}kg`,
+        metricX,
         mY + (compactCard ? 12 : 15),
-        cw - 20
+        metricMaxW
       );
 
       // Advantage Pill

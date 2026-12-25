@@ -1267,7 +1267,9 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
 
       drawPillLabel(
         ctx,
-        `Blue: Conservative (RH s=0.70) · Red: Non-Cons (lags)`,
+        topInner.w < 360
+          ? "Blue: Conserv. (s=0.70) · Red: Non-Cons"
+          : `Blue: Conservative (RH s=0.70) · Red: Non-Cons (lags)`,
         topInner.cx,
         topInner.y + 11,
         {
@@ -1338,7 +1340,9 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
 
       drawPillLabel(
         ctx,
-        "Blue: ρ · Orange: p · Purple: u · Dashed: Exact Riemann",
+        topInner.w < 360
+          ? "Blue: ρ · Orange: p · Purple: u · Dash: Exact"
+          : "Blue: ρ · Orange: p · Purple: u · Dashed: Exact Riemann",
         topInner.cx,
         topInner.y + 11,
         {

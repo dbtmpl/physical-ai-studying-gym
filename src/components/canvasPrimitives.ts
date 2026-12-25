@@ -162,10 +162,15 @@ export function computeResponsiveTwoPanels(
   } = {}
 ): ResponsiveTwoPanels {
   const pad =
-    safe.w < 460 || safe.h < 340
+    safe.w < 460
+      ? Math.min(opts.pad ?? 14, 6)
+      : safe.h < 340
       ? Math.min(opts.pad ?? 14, 8)
       : opts.pad ?? 16;
-  const gap = safe.h < 340 ? Math.min(opts.gap ?? 10, 8) : opts.gap ?? 12;
+  const gap =
+    safe.w < 460 || safe.h < 340
+      ? Math.min(opts.gap ?? 10, 8)
+      : opts.gap ?? 12;
   const leftFrac = opts.leftFrac ?? 0.52;
   const topFrac = opts.topFrac ?? 0.52;
   const minSideBySideW = opts.minSideBySideW ?? 580;
@@ -220,10 +225,15 @@ export function computeResponsiveThreePanels(
   opts: { pad?: number; gap?: number; topFrac?: number } = {}
 ): ResponsiveThreePanels {
   const pad =
-    safe.w < 460 || safe.h < 340
+    safe.w < 460
+      ? Math.min(opts.pad ?? 14, 6)
+      : safe.h < 340
       ? Math.min(opts.pad ?? 14, 8)
       : opts.pad ?? 16;
-  const gap = safe.h < 340 ? Math.min(opts.gap ?? 10, 8) : opts.gap ?? 10;
+  const gap =
+    safe.w < 460 || safe.h < 340
+      ? Math.min(opts.gap ?? 10, 8)
+      : opts.gap ?? 10;
   const topFrac = opts.topFrac ?? 0.5;
   const x = safe.x + pad;
   const y = safe.y + pad;
@@ -327,7 +337,7 @@ function ellipsizeText(
   maxWidth: number
 ): string {
   if (maxWidth <= 8) return "";
-  if (ctx.measureText(text).width <= maxWidth) return text;
+  if (ctx.measureText(text).width <= maxWidth + 0.75) return text;
   let out = text;
   while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
     out = out.slice(0, -1);
@@ -808,8 +818,9 @@ export function drawPillRow(
   ctx.font = font;
   const measured = pills.map((p) => {
     const clean = humanizeCanvasLabel(p.text);
-    const w = Math.min(maxW, ctx.measureText(clean).width + padX * 2);
-    return { ...p, clean, w };
+    const rawW = ctx.measureText(clean).width + padX * 2;
+    const w = Math.min(maxW, rawW);
+    return { ...p, clean, rawW, w };
   });
   ctx.restore();
 
@@ -845,7 +856,7 @@ export function drawPillRow(
         font,
         padX,
         padY,
-        maxWidth: item.w
+        maxWidth: item.rawW > maxW ? maxW : undefined
       });
       cursorX += item.w + gapX;
     }

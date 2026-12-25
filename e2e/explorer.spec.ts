@@ -135,7 +135,8 @@ async function assertCanvasRendered(
   page: Page,
   slug: string,
   expectedW = 1440,
-  expectedH = 900
+  expectedH = 900,
+  opts?: { minHeight?: number }
 ) {
   const canvas = page.locator("canvas.pe-canvas");
   await expect(canvas, `${slug}: canvas.pe-canvas should exist`).toHaveCount(1);
@@ -143,8 +144,14 @@ async function assertCanvasRendered(
 
   const box = await canvas.boundingBox();
   expect(box, `${slug}: canvas bounding box`).not.toBeNull();
-  expect(Math.round(box!.width), `${slug}: canvas width`).toBe(expectedW);
-  expect(Math.round(box!.height), `${slug}: canvas height`).toBe(expectedH);
+  if (opts?.minHeight !== undefined) {
+    expect(Math.round(box!.width), `${slug}: canvas width >= ${expectedW - 18}`).toBeGreaterThanOrEqual(expectedW - 18);
+    expect(Math.round(box!.width), `${slug}: canvas width <= ${expectedW}`).toBeLessThanOrEqual(expectedW);
+    expect(Math.round(box!.height), `${slug}: canvas height >= ${opts.minHeight}`).toBeGreaterThanOrEqual(opts.minHeight);
+  } else {
+    expect(Math.round(box!.width), `${slug}: canvas width`).toBe(expectedW);
+    expect(Math.round(box!.height), `${slug}: canvas height`).toBe(expectedH);
+  }
 
   const nonWhiteCount = await page.evaluate(() => {
     const el = document.querySelector("canvas.pe-canvas") as HTMLCanvasElement | null;
@@ -696,9 +703,60 @@ test.describe("Physical AI Studying Gym E2E", () => {
     expect(seMetrics.overflowX, "375x667 L.3 horizontal overflow").toBeLessThanOrEqual(2);
     expect(
       seMetrics.gap,
-      `375x667 L.3 middle canvas gap should be >= 150px (got ${Math.round(seMetrics.gap)}px)`
-    ).toBeGreaterThanOrEqual(150);
+      `375x667 L.3 middle canvas gap should be >= 500px (got ${Math.round(seMetrics.gap)}px)`
+    ).toBeGreaterThanOrEqual(500);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_375_labL3_guided.png") });
+
+    // 2b. M.1 Intro 3 & Step 1 tall mobile stages at 390x844 and 375x667
+    for (const [vpW, vpH, saveShots] of [
+      [390, 844, true],
+      [375, 667, false]
+    ] as const) {
+      await page.setViewportSize({ width: vpW, height: vpH });
+      await page.evaluate(() => localStorage.clear());
+      await page.goto("/#lab=bayes-decision-kl-divergence");
+      await page.reload();
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(320);
+
+      for (let i = 0; i < 2; i++) {
+        await page.locator(".pe-action-dock .pe-continue-btn").click();
+        await page.waitForTimeout(200);
+      }
+      await assertCanvasRendered(page, `m1-intro3-${vpW}x${vpH}`, vpW, vpH, { minHeight: 560 });
+      const m1IntroMetrics = await page.evaluate(() => {
+        const story = document.querySelector(".pe-prompt-story");
+        return {
+          title: document.querySelector(".pe-prompt-title")?.textContent ?? "",
+          overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          storyClipped: story ? story.scrollHeight - story.clientHeight : 0
+        };
+      });
+      expect(m1IntroMetrics.title).toContain("Forward Mass-Covering");
+      expect(m1IntroMetrics.overflowX, `M.1 intro3 ${vpW}x${vpH} overflowX`).toBeLessThanOrEqual(2);
+      expect(m1IntroMetrics.storyClipped, `M.1 intro3 ${vpW}x${vpH} story unclipped`).toBeLessThanOrEqual(2);
+      if (saveShots) {
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_labM1_intro3.png"), fullPage: true });
+      }
+
+      await advancePastIntros(page);
+      await page.waitForTimeout(260);
+      await assertCanvasRendered(page, `m1-step1-${vpW}x${vpH}`, vpW, vpH, { minHeight: 560 });
+      const m1StepMetrics = await page.evaluate(() => {
+        const story = document.querySelector(".pe-prompt-story");
+        return {
+          kicker: document.querySelector(".pe-prompt-kicker")?.textContent ?? "",
+          overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          storyClipped: story ? story.scrollHeight - story.clientHeight : 0
+        };
+      });
+      expect(m1StepMetrics.kicker).toContain("Explore Forward vs Reverse KL Fit");
+      expect(m1StepMetrics.overflowX, `M.1 step1 ${vpW}x${vpH} overflowX`).toBeLessThanOrEqual(2);
+      expect(m1StepMetrics.storyClipped, `M.1 step1 ${vpW}x${vpH} story unclipped`).toBeLessThanOrEqual(2);
+      if (saveShots) {
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_labM1_step1.png"), fullPage: true });
+      }
+    }
 
     // 3. Short Landscape Phone (844x390) multi-control Guided Mode on L.3
     await page.setViewportSize({ width: 844, height: 390 });
@@ -903,11 +961,13 @@ test.describe("Physical AI Studying Gym E2E", () => {
       const sx = el.width / Math.max(1, rect.width);
       const sy = el.height / Math.max(1, rect.height);
       const ctx = el.getContext("2d")!;
-      const countBand = (y0: number, y1: number) => {
+      const countBand = (f0: number, f1: number) => {
+        const y0 = rect.height * f0;
+        const y1 = rect.height * f1;
         const d = ctx.getImageData(
           Math.floor(24 * sx),
           Math.floor(y0 * sy),
-          Math.floor(342 * sx),
+          Math.floor((rect.width - 48) * sx),
           Math.floor((y1 - y0) * sy)
         ).data;
         let n = 0;
@@ -916,7 +976,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
         }
         return n;
       };
-      return [countBand(220, 380), countBand(390, 560), countBand(570, 740)];
+      return [countBand(0.06, 0.32), countBand(0.38, 0.64), countBand(0.70, 0.95)];
     });
     expect(bandActivity[0], "390x844 Lab 4.6 top band rendered").toBeGreaterThan(10);
     expect(bandActivity[1], "390x844 Lab 4.6 middle band rendered").toBeGreaterThan(10);
@@ -1069,7 +1129,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     }
     await page.waitForTimeout(300);
     await expect(page.locator(".katex-error"), "390x844 Lab 0.4 intro3 zero katex error").toHaveCount(0);
-    await assertCanvasRendered(page, "mobile_390_lab04_intro3_2dslice", 390, 844);
+    await assertCanvasRendered(page, "mobile_390_lab04_intro3_2dslice", 390, 844, { minHeight: 560 });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_lab04_intro3_2dslice.png") });
 
     await advancePastIntros(page);
@@ -1091,7 +1151,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
     expect(mob04Overflow, "390x844 Lab 0.4 step1 horizontal overflow").toBeLessThanOrEqual(2);
-    await assertCanvasRendered(page, "mobile_390_lab04_step1_2dslice", 390, 844);
+    await assertCanvasRendered(page, "mobile_390_lab04_step1_2dslice", 390, 844, { minHeight: 560 });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_lab04_step1_2dslice.png") });
 
     for (let s = 0; s < 10; s++) {
@@ -1103,7 +1163,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
     }
     await page.waitForTimeout(300);
     await expect(page.locator(".katex-error"), "390x844 Lab 0.4 step2 zero katex error").toHaveCount(0);
-    await assertCanvasRendered(page, "mobile_390_lab04_step2_multigrid", 390, 844);
+    await assertCanvasRendered(page, "mobile_390_lab04_step2_multigrid", 390, 844, { minHeight: 560 });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_lab04_step2_multigrid.png") });
 
     // 10. iPhone 14 (390x844) Lab 4.4 Multi-Stage + Desktop (1440x900) Step 4 Synthesis
@@ -1134,7 +1194,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
       );
       expect(ov, `${shotName} horizontal overflow`).toBeLessThanOrEqual(2);
       await expect(page.locator(".katex-error"), `${shotName} zero katex error`).toHaveCount(0);
-      await assertCanvasRendered(page, shotName, 390, 844);
+      await assertCanvasRendered(page, shotName, 390, 844, { minHeight: 560 });
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, shotName) });
     }
 

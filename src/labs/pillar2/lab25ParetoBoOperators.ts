@@ -1486,24 +1486,33 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         shadow: true
       });
       ctx.save();
-      ctx.font = L.compactH
+      const narrowFoot = L.footer.w < 460;
+      ctx.font = narrowFoot
+        ? '600 9px Inter, ui-sans-serif, system-ui, sans-serif'
+        : L.compactH
         ? '600 10px Inter, ui-sans-serif, system-ui, sans-serif'
         : '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        "Orange Arc = Non-Convex Pareto Indent (Skipped by Linear w·J₁ + (1−w)·J₂)",
+        narrowFoot
+          ? "Orange Arc = Non-Convex Indent (Linear Skips)"
+          : "Orange Arc = Non-Convex Pareto Indent (Skipped by Linear w·J₁ + (1−w)·J₂)",
         L.footer.x + 12,
         L.footer.y + (L.compactH ? 18 : 22),
         Math.max(120, L.footer.w - 24)
       );
-      ctx.font = L.compactH
+      ctx.font = narrowFoot
+        ? '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : L.compactH
         ? '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
         : '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
-        `Chebyshev lands inside indent at t=${res.chebyshevChoice.t.toFixed(2)} · ε-cap J₂ ≤ ${eps.toFixed(2)} at t=${res.epsilonChoice.t.toFixed(2)}`,
+        narrowFoot
+          ? `Chebyshev t=${res.chebyshevChoice.t.toFixed(2)} · ε-cap J₂≤${eps.toFixed(2)} → t=${res.epsilonChoice.t.toFixed(2)}`
+          : `Chebyshev lands inside indent at t=${res.chebyshevChoice.t.toFixed(2)} · ε-cap J₂ ≤ ${eps.toFixed(2)} at t=${res.epsilonChoice.t.toFixed(2)}`,
         L.footer.x + 12,
         L.footer.y + (L.compactH ? 42 : 48),
         Math.max(120, L.footer.w - 24)

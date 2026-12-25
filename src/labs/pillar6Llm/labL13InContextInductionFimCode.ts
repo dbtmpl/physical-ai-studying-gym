@@ -797,7 +797,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         undefined,
         PALETTE.purple
       );
-      const isCompact = left.w < 260 || left.h < 165 || right.h < 165;
+      const isCompact = left.w < 360 || left.h < 165 || right.h < 165;
 
       // Left panel: Two side-by-side 5x5 matrices (Layer 1 Prev-Token & Layer 2 Induction)
       ctx.save();
@@ -973,7 +973,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         undefined,
         PALETTE.purple
       );
-      const isCompact = left.w < 260 || left.h < 165 || right.h < 165;
+      const isCompact = left.w < 360 || left.h < 165 || right.h < 165;
 
       // Left panel: k = 1..16 MSE curves
       ctx.save();
@@ -1066,8 +1066,10 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       ctx.fillText(maxMse.toFixed(1), plotX - 4, plotY + 2);
       ctx.fillText("0.0", plotX - 4, baseY);
       ctx.textBaseline = "top";
-      ctx.textAlign = "left";
-      ctx.fillText("k=1", plotX, baseY + 4);
+      if (sim.iclShotsK > 1 && curPx - plotX > 28) {
+        ctx.textAlign = "left";
+        ctx.fillText("k=1", plotX, baseY + 4);
+      }
       ctx.textAlign = "center";
       ctx.fillText(`k=${sim.iclShotsK}`, curPx, baseY + 4);
       ctx.restore();
@@ -1140,7 +1142,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         undefined,
         PALETTE.purple
       );
-      const isCompact = left.w < 260 || left.h < 165 || right.h < 165;
+      const isCompact = left.w < 360 || left.h < 165 || right.h < 165;
 
       // Left panel: Token blocks diagram for L2R vs PSM FIM
       ctx.save();
@@ -1201,18 +1203,20 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         );
       }
 
-      if (!isCompact && infoY + 34 <= left.y + left.h) {
+      if (infoY + 34 <= left.y + left.h) {
         ctx.fillStyle = PALETTE.sub;
-        ctx.font = "9.5px sans-serif";
+        ctx.font = left.w < 380 ? "8.5px sans-serif" : "9.5px sans-serif";
         ctx.textAlign = "left";
         ctx.textBaseline = "top";
-        ctx.fillText(
-          sim.fimEnabled
+        const caption =
+          left.w < 380
+            ? sim.fimEnabled
+              ? "FIM: <MID> reads both <PRE> and <SUF>."
+              : "L2R mask blocks <MID> from suffix."
+            : sim.fimEnabled
             ? "Causal mask preserved: <MID> attends left to both <PRE> and <SUF>."
-            : "Causal mask blocks <MID> from inspecting trailing return statements.",
-          rx,
-          infoY + 18
-        );
+            : "Causal mask blocks <MID> from inspecting trailing return statements.";
+        ctx.fillText(caption, rx, infoY + 18, rw);
       }
       ctx.restore();
 

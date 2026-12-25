@@ -1406,7 +1406,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       const rw = Math.max(80, right.w - 24);
       const curveTop = right.y + (isRightCompact ? 16 : 22);
       const barsNeedH = isRightCompact ? 50 : 68;
-      const curveH = clamp(right.h - (curveTop - right.y) - barsNeedH - 12, 36, 130);
+      const curveH = clamp(right.h - (curveTop - right.y) - barsNeedH - 12, 44, 260);
 
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(rx, curveTop, rw, curveH);
@@ -1468,7 +1468,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
           const xv = xMin + (i / 60) * (xMax - xMin);
           const yv = fn(xv);
           const px = rx + (i / 60) * rw;
-          const py = baseZeroY - (yv / 3.2) * (curveH * 0.65);
+          const py = baseZeroY - (yv / 8.8) * (curveH * 0.65);
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }

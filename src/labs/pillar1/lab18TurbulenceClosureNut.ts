@@ -1506,6 +1506,7 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       for (const kv of [1, 4, 16, 64, 128]) {
+        ctx.textAlign = kv === 1 ? "left" : kv === 128 ? "right" : "center";
         ctx.fillText(`k=${kv}`, xOfK(kv), botInner.y + botInner.h - 4);
       }
       ctx.restore();

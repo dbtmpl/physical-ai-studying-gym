@@ -1405,11 +1405,18 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
             ctx.lineWidth = 2;
             ctx.stroke();
             ctx.restore();
+            const badgeX = roofBox.w < 420 ? plotX + plotW * 0.5 : wx;
+            const badgeY =
+              roofBox.w < 420
+                ? roofBox.y + roofBox.h - 32
+                : wx > plotX + plotW * 0.42 || wy < plotY + 34
+                ? wy + 18
+                : wy - 16;
             drawBadge(
               ctx,
               `${ev.bottleneck} · I=${ev.arithmeticIntensity.toFixed(0)} OP/B`,
-              wx,
-              wy - 16,
+              badgeX,
+              badgeY,
               ev.spec.color,
               { bounds: roofBox }
             );

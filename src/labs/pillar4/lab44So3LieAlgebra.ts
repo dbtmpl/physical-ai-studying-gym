@@ -150,7 +150,7 @@ function computeLeftGimbalGeom(lInner: SafeRect, showSlerp: boolean) {
 
   const slerpBandH = showSlerp ? (lInner.h < 220 ? 58 : 76) : 0;
   const omitPitchTrack = lInner.h < 180 && showSlerp;
-  const pitchTrackH = omitPitchTrack ? 0 : 26;
+  const pitchTrackH = omitPitchTrack ? 0 : 34;
   const topBadgeH = 24;
   const availH = Math.max(40, lInner.h - topBadgeH - slerpBandH - pitchTrackH);
   const gCx = lInner.cx;
@@ -159,7 +159,7 @@ function computeLeftGimbalGeom(lInner: SafeRect, showSlerp: boolean) {
 
   const trackX0 = lInner.x + 6;
   const trackW = Math.max(40, lInner.w - 12);
-  const pitchTrackY = lInner.y + lInner.h - slerpBandH - 8;
+  const pitchTrackY = lInner.y + lInner.h - slerpBandH - (showSlerp ? 18 : 10);
 
   const slerpBoxX = lInner.x + 2;
   const slerpBoxW = Math.max(60, lInner.w - 4);

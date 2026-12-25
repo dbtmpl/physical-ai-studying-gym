@@ -1490,34 +1490,45 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
         shadow: true
       });
       ctx.save();
-      ctx.font = L.compactH
+      const narrowFoot = L.footer.w < 460;
+      ctx.font = narrowFoot
+        ? '600 9px Inter, ui-sans-serif, system-ui, sans-serif'
+        : L.compactH
         ? '600 10px Inter, ui-sans-serif, system-ui, sans-serif'
         : '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        "Eikonal Legend · Blue=Inside (φ<0) · Green=Out · Dashed=±0.16",
+        narrowFoot
+          ? "Blue=In (φ<0) · Green=Out · Dash=±0.16"
+          : "Eikonal Legend · Blue=Inside (φ<0) · Green=Out · Dashed=±0.16",
         L.footer.x + 12,
         L.footer.y + (L.compactH ? 15 : 20),
         Math.max(120, L.footer.w - 24)
       );
-      ctx.font = L.compactH
+      ctx.font = narrowFoot
+        ? '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+        : L.compactH
         ? '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace'
         : '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(
-        `Red glow = |‖∇φ‖ − 1| > 0.05 · Viol: ${grid.bandViolationPct.toFixed(1)}% · Max err: ${grid.bandMaxViolation.toFixed(3)}`,
+        narrowFoot
+          ? `Red: |‖∇φ‖−1|>0.05 · Viol ${grid.bandViolationPct.toFixed(1)}% · Max ${grid.bandMaxViolation.toFixed(2)}`
+          : `Red glow = |‖∇φ‖ − 1| > 0.05 · Viol: ${grid.bandViolationPct.toFixed(1)}% · Max err: ${grid.bandMaxViolation.toFixed(3)}`,
         L.footer.x + 12,
         L.footer.y + (L.compactH ? 34 : 44),
         Math.max(120, L.footer.w - 24)
       );
       if (!L.compactH) {
         ctx.fillText(
-          "Hard min preserves unit gradient away from medial axis; smooth-min collapses gradient in blend zones.",
+          narrowFoot
+            ? "Hard min keeps |∇φ|=1; smooth-min blurs blend zones."
+            : "Hard min preserves unit gradient away from medial axis; smooth-min collapses gradient in blend zones.",
           L.footer.x + 12,
           L.footer.y + 64,
-          L.footer.w - 24
+          Math.max(120, L.footer.w - 24)
         );
       }
       ctx.restore();

@@ -715,7 +715,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
     if (sim.view === "protonet") {
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "ProtoNet Support & Voronoi", undefined, PALETTE.blue);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Query Probabilities", undefined, PALETTE.purple);
-      const isCompact = left.w < 260 || left.h < 180;
+      const isCompact = left.w < 350 || left.h < 180;
       const isRightCompact = right.w < 260 || right.h < 160;
 
       // Left panel: Voronoi grid & support clusters & prototypes & query star
@@ -824,7 +824,11 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       const qLabelLeft = qsx > plotX + plotW * 0.72;
       ctx.textAlign = qLabelLeft ? "right" : "left";
       ctx.textBaseline = "middle";
-      const qLabelY = qsy < plotY + plotH * 0.58 ? qsy + 9 : qsy - 8;
+      const p1 = res.prototypes[1] ? toScreen(res.prototypes[1][0], res.prototypes[1][1]) : null;
+      const nearP1 = p1 !== null && Math.hypot(qsx - p1[0], qsy - p1[1]) < 40;
+      const qLabelY = nearP1
+        ? (qsy >= p1![1] ? qsy + 14 : qsy - 14)
+        : (qsy < plotY + plotH * 0.58 ? qsy + 10 : qsy - 10);
       ctx.fillText(
         "Query",
         clamp(qLabelLeft ? qsx - 10 : qsx + 10, plotX + 4, plotX + plotW - 4),
@@ -892,7 +896,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       // MAML View
       const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "MAML Parameter Space [-2, 2]", undefined, PALETTE.purple);
       const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Bilevel Loss & Distance", undefined, PALETTE.blue);
-      const isCompact = left.w < 260 || left.h < 180;
+      const isCompact = left.w < 350 || left.h < 180;
       const isRightCompact = right.w < 260 || right.h < 160;
 
       // Left panel: 2D parameter space clipped strictly inside plot box

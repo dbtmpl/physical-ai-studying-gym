@@ -1534,8 +1534,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.green;
         ctx.textAlign = "left";
-        ctx.fillText("n_Γ", upPx.x + unx * nArrowLen + 4, upPx.y + uny * nArrowLen);
-        ctx.fillText("n_Γ", loPx.x + lnx * nArrowLen + 4, loPx.y + lny * nArrowLen);
+        const nOffsetX = Math.abs(state.sim.vaneProbeX - 0.5) < 0.1 ? 20 : 4;
+        ctx.fillText("n_Γ", upPx.x + unx * nArrowLen + nOffsetX, upPx.y + uny * nArrowLen);
+        ctx.fillText("n_Γ", loPx.x + lnx * nArrowLen + nOffsetX, loPx.y + lny * nArrowLen);
       }
 
       ctx.fillStyle = PALETTE.orange;

@@ -890,11 +890,12 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           lineWidth: 2.2
         });
       } else {
-        drawPillLabel(ctx, "Grad ≈ 0 (Stalled!)", objInner.x + 8, objInner.y + 10, {
+        const stallY = Math.min(plotB - 12, maxJump > 1.5 ? plotT + 33 : plotT + 14);
+        drawPillLabel(ctx, "Grad ≈ 0 (Stalled!)", plotL + 6, stallY, {
           align: "left",
           color: PALETTE.red,
           border: PALETTE.red,
-          bounds: objInner
+          bounds: { x: plotL, y: plotT, w: Math.max(80, plotR - plotL), h: Math.max(24, plotB - plotT) }
         });
       }
 

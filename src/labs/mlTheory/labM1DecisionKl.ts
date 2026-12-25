@@ -41,6 +41,7 @@ export interface LabM1Sim {
   lastParamRho: number;
   cachedKlKey?: string;
   cachedKlLeftInner?: SafeRect;
+  cachedKlPillsH?: number;
 }
 
 const M1_PANEL_OPTS = {
@@ -127,23 +128,35 @@ function getKlLeftInner(safe: SafeRect, sim?: LabM1Sim): SafeRect {
   return approxPanelInner(split.left);
 }
 
-function getKlPlotBox(leftInner: SafeRect) {
-  const topBand = leftInner.h < 100 ? 20 : 24;
-  const botBand = leftInner.h < 100 ? 12 : 16;
-  const px = leftInner.x + 8;
+function getKlYMax(sigmaQ: number, sigmaStar = 1.58): number {
+  const qPeak = 1 / (Math.max(0.2, sigmaQ) * Math.sqrt(2 * Math.PI));
+  const starPeak = 1 / (Math.max(0.2, sigmaStar) * Math.sqrt(2 * Math.PI));
+  return clamp(Math.max(0.55, qPeak * 1.14, starPeak * 1.14), 0.55, 2.3);
+}
+
+function getKlPlotBox(leftInner: SafeRect, pillsH = 20) {
+  const topBand = Math.max(24, pillsH + 6);
+  const botBand = 18;
+  const leftAxisW = 28;
+  const px = leftInner.x + leftAxisW;
   const py = leftInner.y + topBand;
-  const pw = Math.max(30, leftInner.w - 16);
-  const ph = Math.max(28, leftInner.h - topBand - botBand);
+  const pw = Math.max(30, leftInner.w - leftAxisW - 8);
+  const ph = Math.max(32, leftInner.h - topBand - botBand);
   return { px, py, pw, ph };
 }
 
-function computeKlHandle(leftInner: SafeRect, muQ: number): DragHandle {
-  const { px, py, pw, ph } = getKlPlotBox(leftInner);
+function computeKlHandle(leftInner: SafeRect, muQ: number, sigmaQ = 1.25, pillsH = 20): DragHandle {
+  const { px, py, pw, ph } = getKlPlotBox(leftInner, pillsH);
   const xMin = -6.0;
   const xMax = 6.0;
-  const yMax = 0.55;
+  const yMax = getKlYMax(sigmaQ);
+  const hVal = clamp(
+    (1 / (Math.max(0.2, sigmaQ) * Math.sqrt(2 * Math.PI))) * 0.68,
+    yMax * 0.28,
+    yMax * 0.78
+  );
   const hx = px + ((muQ - xMin) / (xMax - xMin)) * pw;
-  const hy = py + ph - (0.35 / yMax) * ph;
+  const hy = py + ph - (hVal / yMax) * ph;
   return {
     id: "muQHandle",
     x: clamp(hx, px + 8, px + pw - 8),
@@ -739,13 +752,13 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       return [];
     }
     const leftInner = getKlLeftInner(safe, sim);
-    return [computeKlHandle(leftInner, sim.muQ)];
+    return [computeKlHandle(leftInner, sim.muQ, sim.sigmaQ, sim.cachedKlPillsH ?? 20)];
   },
 
   onDrag: (handleId: string, ctx: PointerCtx, sim: LabM1Sim) => {
     if (handleId === "muQHandle" && sim.view === "kl") {
       const leftInner = getKlLeftInner(ctx.safe, sim);
-      const { px, pw } = getKlPlotBox(leftInner);
+      const { px, pw } = getKlPlotBox(leftInner, sim.cachedKlPillsH ?? 20);
       const xMin = -6.0;
       const xMax = 6.0;
       const rawMu = xMin + ((ctx.x - px) / Math.max(1, pw)) * (xMax - xMin);
@@ -826,7 +839,7 @@ function renderKlView(
   sim: LabM1Sim,
   state: LabRenderState<LabM1Sim>
 ) {
-  drawPillRow(
+  const pillsH = drawPillRow(
     ctx,
     [
       { text: "p(x)", color: PALETTE.blue },
@@ -838,8 +851,9 @@ function renderKlView(
     Math.max(40, leftInner.w - 12),
     { align: "right" }
   );
+  sim.cachedKlPillsH = pillsH;
 
-  const { px, py, pw, ph } = getKlPlotBox(leftInner);
+  const { px, py, pw, ph } = getKlPlotBox(leftInner, pillsH);
 
   ctx.strokeStyle = PALETTE.line;
   ctx.lineWidth = 1;
@@ -848,10 +862,31 @@ function renderKlView(
   const xMin = -6.0;
   const xMax = 6.0;
   const yMin = 0.0;
-  const yMax = 0.55;
+  const yMax = getKlYMax(sim.sigmaQ, res.sigmaStar);
 
   const toScreenX = (x: number) => px + ((x - xMin) / (xMax - xMin)) * pw;
   const toScreenY = (y: number) => py + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+  // Subtle horizontal gridlines and y-axis ticks
+  ctx.save();
+  ctx.font = "8.5px ui-monospace, monospace";
+  ctx.fillStyle = PALETTE.mute;
+  ctx.strokeStyle = PALETTE.soft;
+  ctx.lineWidth = 1;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (const frac of [0, 0.5, 1]) {
+    const val = yMax * frac;
+    const gy = toScreenY(val);
+    if (frac > 0 && frac < 1) {
+      ctx.beginPath();
+      ctx.moveTo(px, gy);
+      ctx.lineTo(px + pw, gy);
+      ctx.stroke();
+    }
+    ctx.fillText(frac === 0 ? "0" : val.toFixed(2), px - 4, clamp(gy, py + 4, py + ph - 3));
+  }
+  ctx.restore();
 
   ctx.save();
   ctx.beginPath();
@@ -912,7 +947,7 @@ function renderKlView(
   }
 
   // Single authoritative handle matching getHandles()
-  const handle = computeKlHandle(leftInner, sim.muQ);
+  const handle = computeKlHandle(leftInner, sim.muQ, sim.sigmaQ, pillsH);
   const isHovered = state.hoveredHandle === handle.id;
   const isActive = state.activeHandle === handle.id;
   drawDragHandle(ctx, handle, {
@@ -943,8 +978,8 @@ function renderKlView(
     const sideMargin = Math.min(14, rw * 0.06);
     const barGap = Math.min(10, Math.max(4, rw * 0.03));
     const barW = Math.max(12, (rw - sideMargin * 2 - barGap * (bars.length - 1)) / bars.length);
-    const labelBand = rh < 80 ? 15 : 20;
-    const topBand = rh < 80 ? 14 : 18;
+    const labelBand = rh < 80 ? 18 : 22;
+    const topBand = rh < 80 ? 16 : 22;
     const maxBarH = Math.max(10, rh - labelBand - topBand);
     const globalMax = Math.max(3.0, ...bars.map((b) => b.val * 1.15));
 
@@ -952,6 +987,17 @@ function renderKlView(
     ctx.beginPath();
     ctx.rect(rx, ry, rw, rh);
     ctx.clip();
+
+    // Subtle horizontal gridlines for bar comparison
+    ctx.strokeStyle = PALETTE.soft;
+    ctx.lineWidth = 1;
+    for (const frac of [0.25, 0.5, 0.75]) {
+      const gy = ry + rh - labelBand - maxBarH * frac;
+      ctx.beginPath();
+      ctx.moveTo(rx + sideMargin * 0.5, gy);
+      ctx.lineTo(rx + rw - sideMargin * 0.5, gy);
+      ctx.stroke();
+    }
 
     bars.forEach((b, idx) => {
       const bx = rx + sideMargin + idx * (barW + barGap);

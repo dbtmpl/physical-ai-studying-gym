@@ -1802,11 +1802,22 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
 
     // Aspect ratio & status badge
     const aspect = colW / Math.max(1, cellPx);
+    const isNarrowY = topInner.w < 360;
     const aspectStr =
       yp.yPlus > 300
-        ? "1× uniform (skips BL!)"
+        ? isNarrowY
+          ? "1× unif."
+          : "1× uniform (skips BL!)"
+        : isNarrowY
+        ? `${Math.round(clamp(aspect * 12, 25, 800))}×`
         : `${Math.round(clamp(aspect * 12, 25, 800))}× aspect stretching`;
-    drawPillLabel(ctx, `${tone.label} · ${aspectStr}`, topInner.x + 6, topInner.y + 12, {
+    const shortToneLabel =
+      isNarrowY && yp.yPlus <= 1.0
+        ? "Resolved (y+≤1)"
+        : isNarrowY && yp.yPlus > 300
+        ? "Uniform Fail"
+        : tone.label;
+    drawPillLabel(ctx, `${shortToneLabel} · ${aspectStr}`, topInner.x + 6, topInner.y + 12, {
       align: "left",
       color: tone.color,
       border: `${tone.color}66`,

@@ -771,7 +771,7 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
     const legend =
       sim.view === "defense"
         ? "Dashed: Std Boundary | Purple: Robust | Green: Rob PGD"
-        : isCompact
+        : isCompact || left.w < 360
           ? "x0 (Blue) | FGSM (Amber) | PGD (Red)"
           : "x0 (Blue)  |  L-inf Box & FGSM (Amber)  |  PGD Path (Red)";
     ctx.fillText(

@@ -942,8 +942,10 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         for (let b = 0; b < 4; b++) {
           const z = col.res.centersZ[b];
           const bh = col.res.heights[b];
-          const topY = floorY - (z + 0.5 * bh) * meterScale;
-          const hPx = bh * meterScale;
+          const rawTopY = floorY - (z + 0.5 * bh) * meterScale;
+          const rawHPx = bh * meterScale;
+          const topY = clamp(rawTopY, leftInner.y - 120, floorY + 120);
+          const hPx = clamp(rawHPx, 2, 300);
           const isTop = b === 3;
           drawRoundedBox(
             ctx,
@@ -958,7 +960,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
               lineWidth: isTop ? 2.0 : 1.4
             }
           );
-          if (isTop) {
+          if (isTop && topY >= leftInner.y - 2 && topY + hPx <= floorY + 6) {
             ctx.font = leftInner.w < 320 ? '700 8px ui-monospace, monospace' : '700 9px ui-monospace, monospace';
             ctx.fillStyle = PALETTE.ink;
             ctx.textAlign = "center";

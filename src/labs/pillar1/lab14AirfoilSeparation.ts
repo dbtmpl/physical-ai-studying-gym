@@ -1649,7 +1649,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       color: PALETTE.slate,
       lineWidth: 2
     });
-    drawPillLabel(ctx, "U∞", topInner.x + 42, topInner.cy - 16, {
+    drawPillLabel(ctx, "U∞", topInner.x + 24, topInner.y + 14, {
       color: PALETTE.slate,
       border: PALETTE.line,
       bounds: { x: topInner.x + 4, y: topInner.y + 2, w: topInner.w - 8, h: topInner.h - 4 }
