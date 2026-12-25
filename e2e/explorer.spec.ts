@@ -1206,4 +1206,157 @@ test.describe("Physical AI Studying Gym E2E", () => {
 
     expect(errors, `Responsive E2E errors: ${errors.join(" | ")}`).toEqual([]);
   });
+
+  test("Dark Mode Toggle (Half-Moon <-> Sun): Overview, Persistence, Lab Canvas & Mobile Topbar", async ({
+    page
+  }) => {
+    test.setTimeout(90_000);
+    const errors = attachErrorCollector(page);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+
+    // Light mode starts with Half-Moon button
+    const moonBtn = page.getByRole("button", { name: "Switch to dark mode" });
+    await expect(moonBtn).toBeVisible();
+    await expect(moonBtn).toHaveAttribute("data-theme-current", "light");
+    await moonBtn.click();
+    await page.waitForTimeout(250);
+
+    // Dark mode turns body pure black, background canvas black, and shows Sun button
+    const sunBtn = page.getByRole("button", { name: "Switch to light mode" });
+    await expect(sunBtn).toBeVisible();
+    await expect(sunBtn).toHaveAttribute("data-theme-current", "dark");
+    const ovTheme = await page.evaluate(() => {
+      const c = document.querySelector("canvas.pe-overview-bg") as HTMLCanvasElement | null;
+      let px: number[] = [];
+      if (c) {
+        const ctx = c.getContext("2d");
+        if (ctx) {
+          px = Array.from(ctx.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data);
+        }
+      }
+      return {
+        dataTheme: document.documentElement.dataset.theme,
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        px
+      };
+    });
+    expect(ovTheme.dataTheme).toBe("dark");
+    expect(ovTheme.bodyBg).toBe("rgb(0, 0, 0)");
+    expect(ovTheme.px.slice(0, 3), "Overview dark grid pixel should be near pure black").toEqual(
+      expect.arrayContaining([expect.any(Number)])
+    );
+    expect(ovTheme.px[0]).toBeLessThan(30);
+    expect(ovTheme.px[1]).toBeLessThan(30);
+    expect(ovTheme.px[2]).toBeLessThan(30);
+
+    // Expand F0 Foundations to verify dark pillar accent and SVG thumbnails
+    await page.locator(".pe-pillar-node.pe-node-foundations").first().click();
+    await expect(page.locator(".pe-pillar-tray")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "dark_overview_1440.png") });
+
+    // Reload persistence check
+    await page.reload();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
+    await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+
+    // Lab M.1 Guided dark canvas check
+    await page.goto("/#lab=bayes-decision-kl-divergence");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+    await advancePastIntros(page);
+    await page.waitForTimeout(320);
+    const m1Pixels = await page.evaluate(() => {
+      const c = document.querySelector("canvas.pe-canvas") as HTMLCanvasElement | null;
+      if (!c) return { dark: 0, bright: 0 };
+      const ctx = c.getContext("2d");
+      if (!ctx) return { dark: 0, bright: 0 };
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      let dark = 0;
+      let bright = 0;
+      for (let i = 0; i < data.length; i += 64) {
+        const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        if (lum < 25) dark += 1;
+        if (lum > 100) bright += 1;
+      }
+      return { dark, bright };
+    });
+    expect(m1Pixels.dark, "Dark M.1 canvas should contain black background pixels").toBeGreaterThan(200);
+    expect(m1Pixels.bright, "Dark M.1 canvas should contain bright curve/text pixels").toBeGreaterThan(40);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "dark_labM1_1440.png") });
+
+    // Lab 1.3 Sandbox + Live Inspector + Deep Dive drawer in dark mode
+    await page.goto("/#lab=generative-turbulence-pbfm");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+    await page.locator(".pe-mode-switch").getByRole("button", { name: "Sandbox" }).click();
+    await page.waitForTimeout(280);
+    const inspTab = page.getByRole("tab", { name: "Live Inspector" });
+    if (await inspTab.isVisible()) {
+      await inspTab.click();
+      await page.waitForTimeout(240);
+    }
+    const deepDiveTrigger = page.locator(".pe-deep-dive-trigger");
+    await deepDiveTrigger.click();
+    await expect(page.locator(".pe-deep-dive-drawer")).toBeVisible();
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, "dark_lab13_sandbox_1440.png") });
+
+    // Mobile 375x667 & 390x844 topbar collision checks on Lab 0.1
+    await page.goto("/#lab=conservation-projection");
+    for (const [w, h, save] of [
+      [375, 667, false],
+      [390, 844, true]
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(320);
+      const metrics = await page.evaluate(() => {
+        const r = (sel: string) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { left: b.left, right: b.right };
+        };
+        return {
+          overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          topbarLab: r(".pe-topbar-lab"),
+          prevBtn: r(".pe-page-prev-btn"),
+          nextBtn: r(".pe-page-next-btn"),
+          topbarRight: r(".pe-topbar-right")
+        };
+      });
+      expect(metrics.overflowX, `${w}x${h} dark Lab 0.1 overflowX`).toBeLessThanOrEqual(2);
+      expect(metrics.topbarLab!.right, `${w}x${h} lab chip vs prev btn`).toBeLessThanOrEqual(
+        metrics.prevBtn!.left + 1
+      );
+      expect(metrics.nextBtn!.right, `${w}x${h} next btn vs right controls`).toBeLessThanOrEqual(
+        metrics.topbarRight!.left + 1
+      );
+      if (save) {
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, "dark_lab01_mobile_390.png") });
+      }
+    }
+
+    // Toggle back to light mode via Sun button
+    await page.getByRole("button", { name: "Switch to light mode" }).click();
+    await page.waitForTimeout(250);
+    const backToLight = await page.evaluate(() => ({
+      dataTheme: document.documentElement.dataset.theme,
+      bodyBg: getComputedStyle(document.body).backgroundColor
+    }));
+    expect(backToLight.dataTheme).toBe("light");
+    expect(backToLight.bodyBg).toBe("rgb(255, 255, 255)");
+    await expect(page.getByRole("button", { name: "Switch to dark mode" })).toBeVisible();
+
+    expect(errors, `Dark mode E2E errors: ${errors.join(" | ")}`).toEqual([]);
+  });
 });

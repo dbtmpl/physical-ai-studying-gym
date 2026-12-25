@@ -2469,7 +2469,7 @@ body:has(.pe-workspace) {
   padding: 0 16px;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 640px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 580px) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   pointer-events: none;
@@ -4196,19 +4196,19 @@ body:has(.pe-workspace) {
   }
 
   .pe-exit-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
-    font-size: 18px;
-  }
-
-  .pe-page-prev-btn,
-  .pe-page-next-btn {
     width: 28px;
     height: 28px;
     min-width: 28px;
     min-height: 28px;
+    font-size: 17px;
+  }
+
+  .pe-page-prev-btn,
+  .pe-page-next-btn {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
     font-size: 15px;
   }
 
@@ -4219,10 +4219,10 @@ body:has(.pe-workspace) {
 
   .pe-play-toggle,
   .pe-reset-btn {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
   }
 
   .pe-topbar-lab {
@@ -4232,9 +4232,16 @@ body:has(.pe-workspace) {
   }
 
   .pe-mode-switch button {
-    padding: 4px 6px;
-    font-size: 10.5px;
-    min-height: 30px;
+    padding: 4px 5px;
+    font-size: 10px;
+    min-height: 28px;
+  }
+
+  .pe-theme-toggle {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
   }
 
   .pe-mode-guided .pe-step-controls-bar {
@@ -4389,6 +4396,445 @@ body:has(.pe-workspace) {
   bottom: auto;
   left: auto;
   right: auto;
+}
+
+/* Theme Toggle Button (Half-Moon <-> Sun) */
+.pe-theme-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+}
+
+.pe-theme-toggle:hover {
+  border-color: var(--accent);
+  color: #1c5cab;
+  background: rgba(239, 246, 255, 0.96);
+}
+
+.pe-theme-toggle:active {
+  transform: scale(0.94);
+}
+
+/* =========================================================
+   DARK MODE (Pure Black Canvas, Elevated Dark Surfaces)
+   ========================================================= */
+:root[data-theme="dark"] {
+  --ink: #f5f7fa;
+  --ink-inverse: #090d16;
+  --sub: #cbd5e1;
+  --mute: #94a3b8;
+  --line: #263042;
+  --soft: #161e2e;
+  --accent: #60a5fa;
+  --orange: #fb923c;
+  --green: #34d399;
+  --purple: #a78bfa;
+  --red: #f87171;
+  --amber: #fbbf24;
+  --preview-bg: #0d121c;
+  --preview-grid: rgba(255, 255, 255, 0.055);
+  --preview-stroke: #cbd5e1;
+  --preview-line-strong: #475569;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] #root,
+:root[data-theme="dark"] .pe-workspace,
+:root[data-theme="dark"] .pe-workspace.pe-mobile-scroll .pe-canvas-stage {
+  background: #000000;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .pe-theme-toggle {
+  background: rgba(18, 25, 38, 0.92);
+  border-color: var(--line);
+  color: #fbbf24;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .pe-theme-toggle:hover {
+  border-color: #fbbf24;
+  color: #fde68a;
+  background: rgba(38, 48, 66, 0.96);
+}
+
+/* Header, Floating Glass Surfaces & Mobile Sticky Topbar */
+:root[data-theme="dark"] .pe-header {
+  background: rgba(0, 0, 0, 0.86);
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme="dark"] .pe-workspace.pe-mobile-scroll .pe-topbar {
+  background: rgba(0, 0, 0, 0.92);
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme="dark"] .pe-workspace.pe-mobile-scroll .pe-canvas-stage {
+  border-top-color: var(--line);
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme="dark"] .pe-brand-mark {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+:root[data-theme="dark"] .pe-filter-pill,
+:root[data-theme="dark"] .pe-search-input,
+:root[data-theme="dark"] .pe-frontier-toggle,
+:root[data-theme="dark"] .pe-frontier-col,
+:root[data-theme="dark"] .pe-lab-card,
+:root[data-theme="dark"] .pe-refs-pill,
+:root[data-theme="dark"] .pe-paper-chip,
+:root[data-theme="dark"] .pe-back-btn,
+:root[data-theme="dark"] .pe-lab-select,
+:root[data-theme="dark"] .pe-mini-btn,
+:root[data-theme="dark"] .pe-step-pill,
+:root[data-theme="dark"] .pe-sim-challenge,
+:root[data-theme="dark"] .pe-microcheck,
+:root[data-theme="dark"] .pe-mc-opt,
+:root[data-theme="dark"] .pe-ghost-btn,
+:root[data-theme="dark"] .pe-preset-btn,
+:root[data-theme="dark"] .pe-clear-filter-btn {
+  background: #0d121c;
+  border-color: var(--line);
+  color: var(--sub);
+}
+
+:root[data-theme="dark"] .pe-search-input,
+:root[data-theme="dark"] .pe-lab-select,
+:root[data-theme="dark"] .pe-back-btn,
+:root[data-theme="dark"] .pe-mini-btn,
+:root[data-theme="dark"] .pe-preset-name,
+:root[data-theme="dark"] .pe-frontier-col h4,
+:root[data-theme="dark"] .pe-card-title,
+:root[data-theme="dark"] .pe-tray-title,
+:root[data-theme="dark"] .pe-node-title {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .pe-search-input::placeholder {
+  color: var(--mute);
+}
+
+:root[data-theme="dark"] .pe-search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+}
+
+:root[data-theme="dark"] .pe-filter-pill.on,
+:root[data-theme="dark"] .pe-toggle-btn.on,
+:root[data-theme="dark"] .pe-check-btn,
+:root[data-theme="dark"] .pe-mc-opt.selected .pe-mc-letter,
+:root[data-theme="dark"] .pe-play-btn {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-inverse);
+}
+
+:root[data-theme="dark"] .pe-seg button.on {
+  background: #263248;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .pe-invite-pill,
+:root[data-theme="dark"] .pe-jump-chip,
+:root[data-theme="dark"] .pe-connector-ribbon > span,
+:root[data-theme="dark"] .pe-edge-label,
+:root[data-theme="dark"] .pe-pillar-node,
+:root[data-theme="dark"] .pe-pillar-tray,
+:root[data-theme="dark"] .pe-empty-state,
+:root[data-theme="dark"] .pe-filtered-bar,
+:root[data-theme="dark"] .pe-hud,
+:root[data-theme="dark"] .pe-hud-corner,
+:root[data-theme="dark"] .pe-panel,
+:root[data-theme="dark"] .pe-panel-pill,
+:root[data-theme="dark"] .pe-transport,
+:root[data-theme="dark"] .pe-exit-btn,
+:root[data-theme="dark"] .pe-topbar-lab,
+:root[data-theme="dark"] .pe-page-prev-btn,
+:root[data-theme="dark"] .pe-page-next-btn,
+:root[data-theme="dark"] .pe-sandbox-banner,
+:root[data-theme="dark"] .pe-mini-transport,
+:root[data-theme="dark"] .pe-prompt-card,
+:root[data-theme="dark"] .pe-intro-callout,
+:root[data-theme="dark"] .pe-step-controls-bar,
+:root[data-theme="dark"] .pe-quiz-card,
+:root[data-theme="dark"] .pe-prompt-collapse-btn,
+:root[data-theme="dark"] .pe-deep-dive-trigger,
+:root[data-theme="dark"] .pe-zoom-controls {
+  background: rgba(13, 18, 28, 0.9);
+  border-color: var(--line);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="dark"] .pe-why-popover,
+:root[data-theme="dark"] .pe-deep-dive-drawer {
+  background: rgba(13, 18, 28, 0.98);
+  border-color: var(--line);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72);
+}
+
+:root[data-theme="dark"] .pe-why-popover {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+:root[data-theme="dark"] .pe-deep-dive-trigger:hover,
+:root[data-theme="dark"] .pe-deep-dive-trigger.on {
+  background: #161e2e;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .pe-pillar-node:hover,
+:root[data-theme="dark"] .pe-lab-card:hover {
+  background: #121926;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme="dark"] .pe-pillar-node.selected {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pillar-accent, #60a5fa) 24%, transparent),
+    0 14px 32px rgba(0, 0, 0, 0.68);
+}
+
+/* Inset surfaces, dividers & math blocks */
+:root[data-theme="dark"] .pe-bridge-line,
+:root[data-theme="dark"] .pe-card-refs-list,
+:root[data-theme="dark"] .pe-try-box,
+:root[data-theme="dark"] .pe-guided-controls,
+:root[data-theme="dark"] .pe-insight-locked,
+:root[data-theme="dark"] .pe-formal-math,
+:root[data-theme="dark"] .pe-formula,
+:root[data-theme="dark"] .pe-presets-drawer,
+:root[data-theme="dark"] .pe-deep-dive-head,
+:root[data-theme="dark"] .pe-step-pill.visited,
+:root[data-theme="dark"] .pe-dock-feedback.hint {
+  background: #121926;
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .pe-step-pill.visited {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .pe-prompt-story p {
+  color: var(--sub);
+}
+
+:root[data-theme="dark"] .pe-prompt-task {
+  border-top-color: var(--line);
+}
+
+:root[data-theme="dark"] .pe-task-arrow {
+  color: var(--green);
+}
+
+:root[data-theme="dark"] .pe-prompt-badge,
+:root[data-theme="dark"] .pe-goal-progress {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .pe-prompt-badge.subtle {
+  color: var(--sub);
+}
+
+:root[data-theme="dark"] .pe-top-progress {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"] .pe-top-dot::before {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: #0d121c;
+}
+
+:root[data-theme="dark"] .pe-top-dot.quiz:not(.done):not(.on)::before {
+  border-color: rgba(167, 139, 250, 0.72);
+  background: rgba(167, 139, 250, 0.22);
+}
+
+:root[data-theme="dark"] .pe-top-dot.done::before {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+:root[data-theme="dark"] .pe-top-dot.on::before {
+  border-color: #ffffff;
+  background: var(--green);
+}
+
+:root[data-theme="dark"] .pe-sheet-grabber span {
+  background: #475569;
+}
+
+/* Semantic chips, kickers, citations & feedback */
+:root[data-theme="dark"] .pe-start-here-chip,
+:root[data-theme="dark"] .pe-prompt-kicker.intro,
+:root[data-theme="dark"] .pe-cat-theory,
+:root[data-theme="dark"] .pe-cite {
+  background: rgba(96, 165, 250, 0.16);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .pe-prompt-kicker.task {
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .pe-prompt-kicker.quiz,
+:root[data-theme="dark"] .pe-cat-architecture,
+:root[data-theme="dark"] .pe-cite-frontier {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+
+:root[data-theme="dark"] .pe-explored-chip,
+:root[data-theme="dark"] .pe-prompt-kicker.solved,
+:root[data-theme="dark"] .pe-prompt-badge.ready,
+:root[data-theme="dark"] .pe-cat-systems,
+:root[data-theme="dark"] .pe-step-pill.done,
+:root[data-theme="dark"] .pe-goal-box.met .pe-goal-progress,
+:root[data-theme="dark"] .pe-mc-feedback.ok,
+:root[data-theme="dark"] .pe-micro-praise {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .pe-goal-box.met .pe-goal-label,
+:root[data-theme="dark"] .pe-sim-challenge.passed .pe-sc-label,
+:root[data-theme="dark"] .pe-insight-label,
+:root[data-theme="dark"] .pe-why-head {
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .pe-inprogress-chip,
+:root[data-theme="dark"] .pe-hint-box,
+:root[data-theme="dark"] .pe-mc-feedback.warn,
+:root[data-theme="dark"] .pe-dock-feedback.warn {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .pe-goal-box {
+  background: rgba(251, 191, 36, 0.08);
+  border-color: var(--line);
+  border-left-color: var(--amber);
+}
+
+:root[data-theme="dark"] .pe-goal-box.met {
+  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.35);
+  border-left-color: var(--green);
+}
+
+:root[data-theme="dark"] .pe-goal-label {
+  color: #fbbf24;
+}
+
+/* Action buttons (Check / Continue / Why?) */
+:root[data-theme="dark"] .pe-continue-btn,
+:root[data-theme="dark"] .pe-primary-check-btn {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #1d4ed8, 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .pe-continue-btn:hover:not(:disabled),
+:root[data-theme="dark"] .pe-primary-check-btn:hover:not(:disabled) {
+  background: #3b82f6;
+}
+
+:root[data-theme="dark"] .pe-continue-btn:active:not(:disabled),
+:root[data-theme="dark"] .pe-primary-check-btn:active:not(:disabled) {
+  box-shadow: 0 1px 0 #1d4ed8, 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="dark"] .pe-primary-check-btn.ready {
+  background: #3b82f6;
+  box-shadow: 0 3px 0 #1d4ed8, 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .pe-primary-check-btn:disabled {
+  background: #1e293b;
+  color: #64748b;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .pe-continue-btn.is-solved {
+  background: #16c76c;
+  color: #04130b;
+  box-shadow: 0 3px 0 #0d944e, 0 10px 24px rgba(22, 199, 108, 0.25);
+}
+
+:root[data-theme="dark"] .pe-continue-btn.is-solved:hover:not(:disabled) {
+  background: #22d77b;
+}
+
+:root[data-theme="dark"] .pe-why-btn {
+  border-color: #334155;
+  background: #161e2e;
+  color: #f5f7fa;
+  box-shadow: 0 3px 0 #0b0f17;
+}
+
+:root[data-theme="dark"] .pe-why-btn:hover,
+:root[data-theme="dark"] .pe-why-btn.on {
+  background: #1f2a3e;
+}
+
+:root[data-theme="dark"] .pe-why-btn:active {
+  box-shadow: 0 1px 0 #0b0f17;
+}
+
+:root[data-theme="dark"] .pe-mc-opt:hover,
+:root[data-theme="dark"] .pe-preset-btn:hover,
+:root[data-theme="dark"] .pe-ghost-btn:hover:not(:disabled),
+:root[data-theme="dark"] .pe-filter-pill:hover,
+:root[data-theme="dark"] .pe-clear-filter-btn:hover {
+  border-color: #64748b;
+  color: var(--ink);
+  background: #161e2e;
+}
+
+:root[data-theme="dark"] .pe-mc-opt.selected,
+:root[data-theme="dark"] .pe-preset-btn.on,
+:root[data-theme="dark"] .pe-refs-pill.on,
+:root[data-theme="dark"] .pe-frontier-toggle.on {
+  background: #1e293b;
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .pe-open-lab-btn {
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .pe-workspace.is-page-solved::after {
+  box-shadow: inset 0 0 0 3px rgba(52, 211, 153, 0.7),
+    inset 0 0 40px rgba(52, 211, 153, 0.16);
+}
+
+:root[data-theme="dark"] .pe-slider input[type="range"] {
+  accent-color: var(--accent);
 }
 
 /* Reduced Motion Accessibility */

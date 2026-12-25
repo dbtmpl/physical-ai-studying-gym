@@ -14,7 +14,13 @@ import type {
 import { buildLessonPages, type LessonPage } from "../utils/lessonPages";
 import { DraftingCanvas, type ZoomControlApi } from "./DraftingCanvas";
 import { FormulaBlock, Rich } from "./Rich";
-import { hudTextToneColor, toneColor } from "./canvasPrimitives";
+import { ThemeToggle, getPillarAccent, type ThemeMode } from "./ThemeToggle";
+import {
+  adaptSurfaceOrStrokeForDark,
+  adaptTextFillForDark,
+  hudTextToneColor,
+  toneColor
+} from "./canvasPrimitives";
 
 export interface LabWorkspaceProps {
   lab: LabDefinition;
@@ -23,6 +29,97 @@ export interface LabWorkspaceProps {
   onBackToMap: () => void;
   initialProgress?: LabProgress;
   onProgressChange?: (slug: string, progress: LabProgress) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+}
+
+const INSPECTOR_COLOR_TOKEN_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\)/g;
+const INSPECTOR_BORDER_KEYS = new Set([
+  "border",
+  "borderTop",
+  "borderBottom",
+  "borderLeft",
+  "borderRight",
+  "borderColor",
+  "borderTopColor",
+  "borderBottomColor",
+  "borderLeftColor",
+  "borderRightColor"
+]);
+
+function adaptBorderShorthandForDark(val: string): string {
+  return val.replace(INSPECTOR_COLOR_TOKEN_RE, (tok) =>
+    adaptSurfaceOrStrokeForDark(tok)
+  );
+}
+
+function adaptInspectorNodeForDark(node: React.ReactNode): React.ReactNode {
+  if (Array.isArray(node)) {
+    return node.map((child, idx) => {
+      const adapted = adaptInspectorNodeForDark(child);
+      if (React.isValidElement(adapted) && adapted.key === null) {
+        return React.cloneElement(adapted, { key: idx });
+      }
+      return adapted;
+    });
+  }
+  if (!React.isValidElement(node)) return node;
+
+  const props = node.props as Record<string, unknown>;
+  const isTextTag = node.type === "text" || node.type === "tspan";
+  const nextProps: Record<string, unknown> = {};
+  let propsChanged = false;
+
+  if (props.style && typeof props.style === "object") {
+    const style = props.style as Record<string, unknown>;
+    const nextStyle: Record<string, unknown> = { ...style };
+    let styleChanged = false;
+    for (const [k, v] of Object.entries(style)) {
+      if (typeof v !== "string") continue;
+      let mapped = v;
+      if (k === "background" || k === "backgroundColor") {
+        mapped = adaptBorderShorthandForDark(v);
+      } else if (k === "color") {
+        mapped = adaptTextFillForDark(v);
+      } else if (INSPECTOR_BORDER_KEYS.has(k)) {
+        mapped = adaptBorderShorthandForDark(v);
+      }
+      if (mapped !== v) {
+        nextStyle[k] = mapped;
+        styleChanged = true;
+      }
+    }
+    if (styleChanged) {
+      nextProps.style = nextStyle;
+      propsChanged = true;
+    }
+  }
+
+  if (typeof props.fill === "string") {
+    const mappedFill = isTextTag
+      ? adaptTextFillForDark(props.fill)
+      : adaptSurfaceOrStrokeForDark(props.fill);
+    if (mappedFill !== props.fill) {
+      nextProps.fill = mappedFill;
+      propsChanged = true;
+    }
+  }
+
+  if (typeof props.stroke === "string") {
+    const mappedStroke = adaptSurfaceOrStrokeForDark(props.stroke);
+    if (mappedStroke !== props.stroke) {
+      nextProps.stroke = mappedStroke;
+      propsChanged = true;
+    }
+  }
+
+  const rawChildren = props.children as React.ReactNode;
+  if (rawChildren !== undefined) {
+    const nextChildren = React.Children.map(rawChildren, adaptInspectorNodeForDark);
+    return React.cloneElement(node, propsChanged ? nextProps : undefined, nextChildren);
+  }
+
+  return propsChanged ? React.cloneElement(node, nextProps) : node;
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -76,7 +173,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   onSelectLab,
   onBackToMap,
   initialProgress,
-  onProgressChange
+  onProgressChange,
+  theme,
+  onToggleTheme
 }) => {
   const initialProgressRef = useRef(initialProgress);
   initialProgressRef.current = initialProgress;
@@ -956,6 +1055,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
           spotlightHandle={spotlightHandle}
           goalMet={isManipulateSolved}
           mobileScroll={isMobileScrollLayout}
+          theme={theme}
           onInteraction={bump}
           onPointerAction={handlePointerAction}
           onSetParam={setParam}
@@ -976,7 +1076,11 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
           </button>
           <span
             className="pe-topbar-lab"
-            style={{ "--pillar-accent": section?.color ?? "#0f172a" } as React.CSSProperties}
+            style={
+              {
+                "--pillar-accent": getPillarAccent(section?.color, theme)
+              } as React.CSSProperties
+            }
           >
             <i />
             <span className="pe-topbar-lab-code">{lab.code}</span>
@@ -1097,6 +1201,8 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               Sandbox
             </button>
           </div>
+
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>
       </header>
 
@@ -1811,14 +1917,36 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               <div className="pe-inspector-subhead">
                 <span className="pe-live-pill">Live</span>
               </div>
-              <Inspector
-                sim={simRef.current}
-                params={params}
-                stepIndex={activeStepIndex}
-                time={timeRef.current}
-                setParam={setParam}
-                bump={bump}
-              />
+              {theme === "dark" &&
+              typeof Inspector === "function" &&
+              !(Inspector.prototype && Inspector.prototype.isReactComponent)
+                ? adaptInspectorNodeForDark(
+                    (Inspector as (p: {
+                      sim: unknown;
+                      params: LabParams;
+                      stepIndex: number;
+                      time: number;
+                      setParam: (key: string, value: number | string | boolean) => void;
+                      bump: () => void;
+                    }) => React.ReactNode)({
+                      sim: simRef.current,
+                      params,
+                      stepIndex: activeStepIndex,
+                      time: timeRef.current,
+                      setParam,
+                      bump
+                    })
+                  )
+                : (
+                  <Inspector
+                    sim={simRef.current}
+                    params={params}
+                    stepIndex={activeStepIndex}
+                    time={timeRef.current}
+                    setParam={setParam}
+                    bump={bump}
+                  />
+                )}
             </div>
           )}
         </section>

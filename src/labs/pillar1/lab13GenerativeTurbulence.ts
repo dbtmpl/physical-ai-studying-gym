@@ -18,6 +18,7 @@ import {
   drawPanelFrame,
   drawPillLabel,
   hasLayer,
+  isDarkCanvasTheme,
   isHandleFocused
 } from "../../components/canvasPrimitives";
 import {
@@ -134,7 +135,17 @@ function writeHeatmapToOffscreen(
   const img = offCtx.createImageData(N, N);
   const data = img.data;
 
-  // Diverging Blue (42,120,214) -> Crisp Paper White (250,251,253) -> Orange-Red (235,104,52)
+  // Diverging Blue -> Neutral Base -> Orange-Red (dark-mode aware)
+  const isDark = isDarkCanvasTheme();
+  const baseR = isDark ? 18 : 250;
+  const baseG = isDark ? 24 : 251;
+  const baseB = isDark ? 38 : 253;
+  const negR = isDark ? 96 : 42;
+  const negG = isDark ? 165 : 120;
+  const negB = isDark ? 250 : 214;
+  const posR = isDark ? 251 : 235;
+  const posG = isDark ? 146 : 104;
+  const posB = isDark ? 60 : 52;
   const scale = 7.5;
   for (let i = 0; i < N * N; i++) {
     const t = clamp(field.vorticity[i] / scale, -1, 1);
@@ -143,14 +154,14 @@ function writeHeatmapToOffscreen(
     let b: number;
     if (t < 0) {
       const u = Math.pow(-t, 0.85);
-      r = Math.round(250 + (42 - 250) * u);
-      g = Math.round(251 + (120 - 251) * u);
-      b = Math.round(253 + (214 - 253) * u);
+      r = Math.round(baseR + (negR - baseR) * u);
+      g = Math.round(baseG + (negG - baseG) * u);
+      b = Math.round(baseB + (negB - baseB) * u);
     } else {
       const u = Math.pow(t, 0.85);
-      r = Math.round(250 + (235 - 250) * u);
-      g = Math.round(251 + (104 - 251) * u);
-      b = Math.round(253 + (52 - 253) * u);
+      r = Math.round(baseR + (posR - baseR) * u);
+      g = Math.round(baseG + (posG - baseG) * u);
+      b = Math.round(baseB + (posB - baseB) * u);
     }
     const p = i * 4;
     data[p] = r;

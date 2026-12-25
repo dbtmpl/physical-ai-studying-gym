@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { computeSafeRect } from "../../components/DraftingCanvas";
+import {
+  drawPaperGrid,
+  setCanvasTheme,
+  wrapCanvasContextForTheme
+} from "../../components/canvasPrimitives";
 import { ALL_LABS } from "../registry";
 import type { LabRenderState, SafeRect } from "../../types/lab";
 import { buildLessonPages } from "../../utils/lessonPages";
@@ -780,4 +785,167 @@ describe("Canvas layout & anti-overlap programmatic audit (all 51 labs)", () => 
       }
     }
   }, 45_000);
+
+  it("renders all 96 labs cleanly in dark mode with #000000 grid and zero leaked light fills or dark text", () => {
+    const leakedSurfaceFills = new Set([
+      "#ffffff",
+      "#fff",
+      "white",
+      "#f8fafc",
+      "#f1f5f9",
+      "#fafbfc",
+      "#fcfdff",
+      "#fef2f2",
+      "#eff6ff",
+      "#f0fdf4",
+      "#fff7ed"
+    ]);
+    const leakedDarkTextFills = new Set(["#0f172a", "#1e293b", "#334155"]);
+
+    const createDarkAuditCtx = () => {
+      let curFill = "";
+      let curStroke = "";
+      const fillStack: string[] = [];
+      const surfaceFills: string[] = [];
+      const textFills: string[] = [];
+      const grad = { addColorStop() {} };
+      const raw = {
+        get fillStyle() {
+          return curFill;
+        },
+        set fillStyle(v: unknown) {
+          curFill = typeof v === "string" ? v : "";
+        },
+        get strokeStyle() {
+          return curStroke;
+        },
+        set strokeStyle(v: unknown) {
+          curStroke = typeof v === "string" ? v : "";
+        },
+        lineWidth: 1,
+        lineCap: "butt",
+        lineJoin: "miter",
+        miterLimit: 10,
+        globalAlpha: 1,
+        globalCompositeOperation: "source-over",
+        font: "11px Inter, sans-serif",
+        textAlign: "left",
+        textBaseline: "alphabetic",
+        shadowColor: "transparent",
+        shadowBlur: 0,
+        shadowOffsetX: 0,
+        shadowOffsetY: 0,
+        save() {
+          fillStack.push(curFill);
+        },
+        restore() {
+          curFill = fillStack.pop() ?? "";
+        },
+        translate() {},
+        scale() {},
+        rotate() {},
+        transform() {},
+        setTransform() {},
+        beginPath() {},
+        closePath() {},
+        moveTo() {},
+        lineTo() {},
+        quadraticCurveTo() {},
+        bezierCurveTo() {},
+        arc() {},
+        arcTo() {},
+        ellipse() {},
+        rect() {},
+        roundRect() {},
+        fill() {
+          if (curFill) surfaceFills.push(curFill.trim().toLowerCase());
+        },
+        stroke() {},
+        clip() {},
+        fillRect() {
+          if (curFill) surfaceFills.push(curFill.trim().toLowerCase());
+        },
+        strokeRect() {},
+        clearRect() {},
+        setLineDash() {},
+        getLineDash() {
+          return [];
+        },
+        fillText() {
+          if (curFill) textFills.push(curFill.trim().toLowerCase());
+        },
+        strokeText() {},
+        measureText(text: string) {
+          return { width: estimateTextWidth(String(text ?? ""), raw.font) };
+        },
+        createLinearGradient() {
+          return grad;
+        },
+        createRadialGradient() {
+          return grad;
+        },
+        createPattern() {
+          return null;
+        },
+        drawImage() {},
+        getImageData() {
+          return { data: new Uint8ClampedArray(4), width: 1, height: 1 };
+        },
+        putImageData() {}
+      };
+      return {
+        raw: raw as unknown as CanvasRenderingContext2D,
+        surfaceFills,
+        textFills
+      };
+    };
+
+    const issues: string[] = [];
+    setCanvasTheme("dark");
+    try {
+      const gridRec = createDarkAuditCtx();
+      drawPaperGrid(wrapCanvasContextForTheme(gridRec.raw), 1440, 900, 32);
+      expect(gridRec.surfaceFills[0], "dark-mode paper grid base fill").toBe("#000000");
+
+      const safe = computeSafeRect(1440, 900, false, "guided", 116);
+      for (const lab of ALL_LABS) {
+        const params = { ...lab.defaultParams };
+        const sim = lab.initSim(params);
+        const rec = createDarkAuditCtx();
+        const drawCtx = wrapCanvasContextForTheme(rec.raw);
+        drawPaperGrid(drawCtx, 1440, 900, 32);
+        lab.draw(drawCtx, safe, {
+          sim,
+          params,
+          stepIndex: 0,
+          time: 0.4,
+          dt: 0.016,
+          playing: false,
+          hoveredHandle: null,
+          activeHandle: null,
+          mode: "sandbox",
+          focusHandles: []
+        });
+        for (const sf of rec.surfaceFills) {
+          if (leakedSurfaceFills.has(sf)) {
+            issues.push(`${lab.code}: leaked light surface fill "${sf}"`);
+            break;
+          }
+        }
+        for (const tf of rec.textFills) {
+          if (leakedDarkTextFills.has(tf)) {
+            issues.push(`${lab.code}: leaked dark text fill "${tf}"`);
+            break;
+          }
+        }
+      }
+    } finally {
+      setCanvasTheme("light");
+    }
+
+    expect(
+      issues,
+      `Dark-mode 96-lab canvas audit failures (${issues.length}):\n${issues.join("\n")}`
+    ).toEqual([]);
+  }, 30_000);
 });

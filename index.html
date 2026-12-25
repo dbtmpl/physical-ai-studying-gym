@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Physical AI Studying Gym: 44 interactive visual simulation labs across continuum physics, CFD, neural operators, differentiable CAD, contact mechanics, world models, and VLAs." />
     <title>Physical AI Studying Gym: Interactive Physics & Model Architectures</title>
+    <script>
+      try {
+        var t = localStorage.getItem("physical-ai-studying-gym:theme:v1");
+        var m = t === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = m;
+        document.documentElement.style.colorScheme = m;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

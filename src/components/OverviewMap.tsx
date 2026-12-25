@@ -4,6 +4,7 @@ import { CURRICULUM_BY_SLUG, getPillarTracks, getInformsLabCodes } from "../data
 import { PILLAR_EDGES, SECTION_BY_ID, SECTIONS, type PillarSection, type PillarGroup } from "../data/pillars";
 import type { LabDefinition, LabProgress, LabTag, PillarId } from "../types/lab";
 import { LabPreviewSvg } from "./LabPreviewSvg";
+import { ThemeToggle, getPillarAccent, getPillarSolidBg, type ThemeMode } from "./ThemeToggle";
 import { drawPaperGrid } from "./canvasPrimitives";
 import { getLessonPageIds } from "../utils/lessonPages";
 
@@ -11,6 +12,8 @@ export interface OverviewMapProps {
   labs: LabDefinition[];
   progressBySlug: Record<string, LabProgress>;
   onOpenLab: (slug: string) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }
 
 const FILTER_TAGS: LabTag[] = [
@@ -43,7 +46,9 @@ function getLabMastery(lab: LabDefinition, progress?: LabProgress) {
 export const OverviewMap: React.FC<OverviewMapProps> = ({
   labs,
   progressBySlug,
-  onOpenLab
+  onOpenLab,
+  theme,
+  onToggleTheme
 }) => {
   const [selectedTag, setSelectedTag] = useState<LabTag | "all">("all");
   const [search, setSearch] = useState("");
@@ -97,7 +102,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
     return () => cancelAnimationFrame(id);
   }, [expandedPillar]);
 
-  // Full-window subtle white drafting-paper background canvas
+  // Full-window subtle drafting-paper background canvas (re-renders when theme switches)
   useEffect(() => {
     const canvas = bgCanvasRef.current;
     if (!canvas) return;
@@ -115,7 +120,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
     draw();
     window.addEventListener("resize", draw);
     return () => window.removeEventListener("resize", draw);
-  }, []);
+  }, [theme]);
 
   const filteredLabs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -280,26 +285,28 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
     const informsCodes = getInformsLabCodes(lab.code);
 
     const refOpen = openRefsSlug === lab.slug;
+    const accentColor = getPillarAccent(sec?.color, theme);
+    const solidBg = getPillarSolidBg(sec?.color, theme);
 
     return (
       <article
         key={lab.slug}
         className="pe-lab-card"
-        style={{ "--pillar-accent": sec?.color ?? "#2a78d6" } as React.CSSProperties}
+        style={{ "--pillar-accent": accentColor } as React.CSSProperties}
       >
         <div className="pe-card-top">
           <LabPreviewSvg
             previewKind={lab.previewKind}
-            accent={sec?.color ?? "#2a78d6"}
+            accent={accentColor}
           />
           <div className="pe-card-badges">
             <div className="pe-card-badges-left">
               <span
                 className="pe-code-chip"
                 style={{
-                  color: sec?.color,
-                  background: `${sec?.color}12`,
-                  borderColor: `${sec?.color}35`
+                  color: accentColor,
+                  background: `${accentColor}18`,
+                  borderColor: `${accentColor}42`
                 }}
               >
                 {lab.code}
@@ -405,7 +412,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
           <button
             type="button"
             className="pe-open-lab-btn"
-            style={{ background: sec?.color ?? "#0f172a" }}
+            style={{ background: solidBg }}
             onClick={() => onOpenLab(lab.slug)}
           >
             {mastery.inProgress ? "Resume →" : "Open Lab →"}
@@ -483,6 +490,8 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                   Grid
                 </button>
               </div>
+
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             </div>
           </div>
 
@@ -534,24 +543,27 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                   : "Select any pillar to expand its interactive labs"}
               </span>
               <div className="pe-quick-jump" aria-label="Quick jump to pillar">
-                {visibleSections.map((sec) => (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    className={`pe-jump-chip ${
-                      expandedPillar === sec.id ? "on" : ""
-                    }`}
-                    style={{
-                      "--pillar-accent": sec.color
-                    } as React.CSSProperties}
-                    onClick={() => handleSelectPillar(sec.id)}
-                  >
-                    <i style={{ background: sec.color }} />
-                    <span>
-                      {sec.code} · {sec.shortTitle}
-                    </span>
-                  </button>
-                ))}
+                {visibleSections.map((sec) => {
+                  const accentColor = getPillarAccent(sec.color, theme);
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      className={`pe-jump-chip ${
+                        expandedPillar === sec.id ? "on" : ""
+                      }`}
+                      style={{
+                        "--pillar-accent": accentColor
+                      } as React.CSSProperties}
+                      onClick={() => handleSelectPillar(sec.id)}
+                    >
+                      <i style={{ background: accentColor }} />
+                      <span>
+                        {sec.code} · {sec.shortTitle}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -572,6 +584,9 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                         ).length;
                         const downstream = getPopulatedDownstream(sec);
 
+                        const accentColor = getPillarAccent(sec.color, theme);
+                        const solidBg = getPillarSolidBg(sec.color, theme);
+
                         return (
                           <button
                             key={sec.id}
@@ -579,7 +594,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                             className={`pe-pillar-node pe-node-${sec.id} ${isSelected ? "selected" : ""}`}
                             style={
                               {
-                                "--pillar-accent": sec.color
+                                "--pillar-accent": accentColor
                               } as React.CSSProperties
                             }
                             onClick={() => handleSelectPillar(sec.id)}
@@ -588,7 +603,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                             <div className="pe-node-head">
                               <span
                                 className="pe-node-code"
-                                style={{ background: sec.color }}
+                                style={{ background: solidBg }}
                               >
                                 {sec.code}
                               </span>
@@ -638,6 +653,9 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                           (l) => getLabMastery(l, progressBySlug[l.slug]).mastered
                         ).length;
 
+                        const accentColor = getPillarAccent(sec.color, theme);
+                        const solidBg = getPillarSolidBg(sec.color, theme);
+
                         return (
                           <button
                             key={sec.id}
@@ -645,7 +663,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                             className={`pe-pillar-node pe-node-${sec.id} ${isSelected ? "selected" : ""}`}
                             style={
                               {
-                                "--pillar-accent": sec.color
+                                "--pillar-accent": accentColor
                               } as React.CSSProperties
                             }
                             onClick={() => handleSelectPillar(sec.id)}
@@ -654,7 +672,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                             <div className="pe-node-head">
                               <span
                                 className="pe-node-code"
-                                style={{ background: sec.color }}
+                                style={{ background: solidBg }}
                               >
                                 {sec.code}
                               </span>
@@ -682,7 +700,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                 className="pe-pillar-tray"
                 style={
                   {
-                    "--pillar-accent": activeSection.color
+                    "--pillar-accent": getPillarAccent(activeSection.color, theme)
                   } as React.CSSProperties
                 }
               >
@@ -691,7 +709,7 @@ export const OverviewMap: React.FC<OverviewMapProps> = ({
                     <div className="pe-tray-kicker">
                       <span
                         className="pe-node-code"
-                        style={{ background: activeSection.color }}
+                        style={{ background: getPillarSolidBg(activeSection.color, theme) }}
                       >
                         {activeSection.code}
                       </span>

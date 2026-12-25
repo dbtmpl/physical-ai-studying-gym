@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { LabWorkspace } from "./components/LabWorkspace";
 import { OverviewMap } from "./components/OverviewMap";
+import {
+  applyThemeToDomAndCanvas,
+  readInitialTheme,
+  type ThemeMode
+} from "./components/ThemeToggle";
 import { ALL_LABS, getLabBySlug } from "./labs/registry";
 import type { LabProgress } from "./types/lab";
 
@@ -50,6 +55,22 @@ function loadProgressMap(): Record<string, LabProgress> {
 }
 
 export const App: React.FC = () => {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const initial = readInitialTheme();
+    applyThemeToDomAndCanvas(initial);
+    return initial;
+  });
+
+  useEffect(() => {
+    applyThemeToDomAndCanvas(theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    const next: ThemeMode = theme === "light" ? "dark" : "light";
+    applyThemeToDomAndCanvas(next);
+    setTheme(next);
+  }, [theme]);
+
   const [activeSlug, setActiveSlug] = useState<string | null>(() => {
     const slug = readSlugFromHash();
     return slug && getLabBySlug(slug) ? slug : null;
@@ -132,6 +153,8 @@ export const App: React.FC = () => {
         onBackToMap={backToMap}
         initialProgress={progressBySlug[activeLab.slug]}
         onProgressChange={handleProgressChange}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
     );
   }
@@ -141,6 +164,8 @@ export const App: React.FC = () => {
       labs={ALL_LABS}
       progressBySlug={progressBySlug}
       onOpenLab={openLab}
+      theme={theme}
+      onToggleTheme={toggleTheme}
     />
   );
 };

@@ -14,8 +14,10 @@ import {
   drawPaperGrid,
   drawSpotlightRing,
   hitHandleForPointer,
-  setCanvasPointerModality
+  setCanvasPointerModality,
+  wrapCanvasContextForTheme
 } from "./canvasPrimitives";
+import type { ThemeMode } from "./ThemeToggle";
 
 export interface ZoomControlApi {
   zoomBy: (factor: number) => void;
@@ -44,6 +46,7 @@ export interface DraftingCanvasProps<S = any> {
   spotlightHandle?: string | null;
   goalMet?: boolean;
   mobileScroll?: boolean;
+  theme?: ThemeMode;
   onInteraction: () => void;
   onPointerAction?: () => void;
   onSetParam?: (key: string, value: number | string | boolean) => void;
@@ -581,7 +584,8 @@ export function DraftingCanvas<S = any>({
           );
 
           setCanvasPointerModality(isTouchModalityRef.current, cam.scale);
-          drawPaperGrid(ctx, worldW, worldH, 32, worldX0, worldY0);
+          const drawCtx = wrapCanvasContextForTheme(ctx);
+          drawPaperGrid(drawCtx, worldW, worldH, 32, worldX0, worldY0);
 
           const stage = stageRef.current;
           const state: LabRenderState<S> = {
@@ -603,7 +607,7 @@ export function DraftingCanvas<S = any>({
             cameraScale: cam.scale
           };
 
-          currentLab.draw(ctx, safe, state);
+          currentLab.draw(drawCtx, safe, state);
 
           if (
             stage.mode === "guided" &&
@@ -619,7 +623,7 @@ export function DraftingCanvas<S = any>({
                   ? timeRef.current
                   : now * 0.001;
               drawSpotlightRing(
-                ctx,
+                drawCtx,
                 target.x,
                 target.y,
                 pulseTime,

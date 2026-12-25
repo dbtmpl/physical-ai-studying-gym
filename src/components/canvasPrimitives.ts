@@ -1,6 +1,22 @@
 import type { DragHandle, HudMetric, SafeRect, WorkspaceMode } from "../types/lab";
 
-export const PALETTE = {
+export interface PaletteColors {
+  ink: string;
+  sub: string;
+  mute: string;
+  line: string;
+  soft: string;
+  blue: string;
+  orange: string;
+  green: string;
+  purple: string;
+  red: string;
+  amber: string;
+  slate: string;
+  white: string;
+}
+
+export const LIGHT_PALETTE: Readonly<PaletteColors> = {
   ink: "#0f172a",
   sub: "#475569",
   mute: "#94a3b8",
@@ -14,7 +30,266 @@ export const PALETTE = {
   amber: "#eda100",
   slate: "#334155",
   white: "#ffffff"
-} as const;
+};
+
+// Keep DARK_PALETTE hexes disjoint from light-surface hexes so dark-mode adaptation stays idempotent.
+export const DARK_PALETTE: Readonly<PaletteColors> = {
+  ink: "#f5f7fa",
+  sub: "#c8d3e1",
+  mute: "#8fa0b8",
+  line: "#263042",
+  soft: "#141b26",
+  blue: "#60a5fa",
+  orange: "#fb923c",
+  green: "#34d399",
+  purple: "#a78bfa",
+  red: "#f87171",
+  amber: "#fbbf24",
+  slate: "#b8c5d6",
+  white: "#000000"
+};
+
+export const PALETTE: PaletteColors = { ...LIGHT_PALETTE };
+
+let activeCanvasTheme: "light" | "dark" = "light";
+
+export function setCanvasTheme(theme: "light" | "dark"): void {
+  activeCanvasTheme = theme;
+  Object.assign(PALETTE, theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE);
+}
+
+export function getCanvasTheme(): "light" | "dark" {
+  return activeCanvasTheme;
+}
+
+export function isDarkCanvasTheme(): boolean {
+  return activeCanvasTheme === "dark";
+}
+
+const DARK_EXACT_COLOR_MAP: Record<string, string> = {
+  "#ffffff": "#0c111b",
+  "#fff": "#0c111b",
+  white: "#0c111b",
+  "#fcfdff": "#111724",
+  "#fafbfc": "#111724",
+  "#f8fafc": "#121926",
+  "#f1f5f9": "#161e2e",
+  "#e2e8f0": "#263042",
+  "#cbd5e1": "#475569",
+  "#0f172a": "#f5f7fa",
+  "#1e293b": "#e2e8f0",
+  "#334155": "#b8c5d6",
+  "#475569": "#a3b3c9",
+  "#64748b": "#94a3b8",
+  "#2a78d6": "#60a5fa",
+  "#1d4ed8": "#60a5fa",
+  "#eb6834": "#fb923c",
+  "#c2410c": "#fb923c",
+  "#1baf7a": "#34d399",
+  "#6250d6": "#a78bfa",
+  "#e34948": "#f87171",
+  "#eda100": "#fbbf24",
+  "#9a6700": "#fbbf24",
+  "#fef2f2": "rgba(248, 113, 113, 0.14)",
+  "#fee2e2": "rgba(248, 113, 113, 0.18)",
+  "#fecaca": "rgba(248, 113, 113, 0.34)",
+  "#fca5a5": "rgba(248, 113, 113, 0.45)",
+  "#eff6ff": "rgba(96, 165, 250, 0.14)",
+  "#eef2ff": "rgba(129, 140, 248, 0.15)",
+  "#dbeafe": "rgba(96, 165, 250, 0.2)",
+  "#bfdbfe": "rgba(96, 165, 250, 0.32)",
+  "#93c5fd": "rgba(96, 165, 250, 0.45)",
+  "#f0fdf4": "rgba(52, 211, 153, 0.14)",
+  "#ecfdf5": "rgba(52, 211, 153, 0.14)",
+  "#bbf7d0": "rgba(52, 211, 153, 0.32)",
+  "#fff7ed": "rgba(251, 146, 60, 0.14)",
+  "#ffedd5": "rgba(251, 146, 60, 0.2)",
+  "#fed7aa": "rgba(251, 146, 60, 0.32)",
+  "#fde68a": "rgba(251, 191, 36, 0.32)",
+  "#f5f3ff": "rgba(167, 139, 250, 0.14)",
+  "#f3e8ff": "rgba(167, 139, 250, 0.16)",
+  "#ddd6fe": "rgba(167, 139, 250, 0.32)",
+  "#c4b5fd": "rgba(167, 139, 250, 0.45)"
+};
+
+const darkColorCache = new Map<string, string>();
+const RGBA_RE =
+  /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)$/;
+
+export function adaptSurfaceOrStrokeForDark(color: string): string {
+  if (!color || typeof color !== "string") return color;
+  const cached = darkColorCache.get(color);
+  if (cached !== undefined) return cached;
+
+  const key = color.trim().toLowerCase();
+  let out = DARK_EXACT_COLOR_MAP[key];
+  if (out === undefined) {
+    const m = RGBA_RE.exec(key);
+    if (m) {
+      const r = Number(m[1]);
+      const g = Number(m[2]);
+      const b = Number(m[3]);
+      const a = m[4] !== undefined ? Number(m[4]) : 1;
+      if (r === 255 && g === 255 && b === 255) {
+        out = a === 0 ? "rgba(0, 0, 0, 0)" : `rgba(18, 25, 38, ${a})`;
+      } else if (r === 248 && g === 250 && b === 252) {
+        out = `rgba(18, 25, 38, ${a})`;
+      } else if (
+        (r === 254 && g === 242 && b === 242) ||
+        (r === 254 && g === 226 && b === 226)
+      ) {
+        out = `rgba(56, 20, 26, ${a})`;
+      } else if (r === 226 && g === 232 && b === 240) {
+        out = `rgba(38, 48, 66, ${a})`;
+      } else if (r === 15 && g === 23 && b === 42) {
+        out = `rgba(245, 247, 250, ${Math.min(1, Number((a * 1.35).toFixed(3)))})`;
+      } else if (
+        (r === 51 && g === 65 && b === 85) ||
+        (r === 71 && g === 85 && b === 105)
+      ) {
+        out = `rgba(184, 197, 214, ${Math.min(1, Number((a * 1.25).toFixed(3)))})`;
+      } else {
+        out = color;
+      }
+    } else {
+      out = color;
+    }
+  }
+
+  darkColorCache.set(color, out);
+  return out;
+}
+
+export function adaptTextFillForDark(rawColor: string): string {
+  if (!rawColor || typeof rawColor !== "string") return rawColor;
+  const key = rawColor.trim().toLowerCase();
+  if (key === "#ffffff" || key === "#fff" || key === "white") {
+    return "#ffffff";
+  }
+  return adaptSurfaceOrStrokeForDark(rawColor);
+}
+
+const themeProxyCache = new WeakMap<
+  CanvasRenderingContext2D,
+  CanvasRenderingContext2D
+>();
+
+export function wrapCanvasContextForTheme(
+  ctx: CanvasRenderingContext2D
+): CanvasRenderingContext2D {
+  if (!isDarkCanvasTheme()) return ctx;
+  const existing = themeProxyCache.get(ctx);
+  if (existing) return existing;
+
+  let rawFill = "";
+  const rawFillStack: string[] = [];
+  const methodCache = new Map<PropertyKey, unknown>();
+
+  const proxy = new Proxy(ctx, {
+    get(target, prop) {
+      if (prop === "save") {
+        let fn = methodCache.get(prop);
+        if (!fn) {
+          fn = () => {
+            rawFillStack.push(rawFill);
+            return target.save();
+          };
+          methodCache.set(prop, fn);
+        }
+        return fn;
+      }
+      if (prop === "restore") {
+        let fn = methodCache.get(prop);
+        if (!fn) {
+          fn = () => {
+            rawFill = rawFillStack.pop() ?? "";
+            return target.restore();
+          };
+          methodCache.set(prop, fn);
+        }
+        return fn;
+      }
+      if (prop === "fillText") {
+        let fn = methodCache.get(prop);
+        if (!fn) {
+          fn = (text: string, x: number, y: number, maxWidth?: number) => {
+            if (rawFill) {
+              const textColor = adaptTextFillForDark(rawFill);
+              const surfaceColor = adaptSurfaceOrStrokeForDark(rawFill);
+              if (textColor !== surfaceColor) {
+                target.fillStyle = textColor;
+                if (maxWidth !== undefined) {
+                  target.fillText(text, x, y, maxWidth);
+                } else {
+                  target.fillText(text, x, y);
+                }
+                target.fillStyle = surfaceColor;
+                return;
+              }
+            }
+            if (maxWidth !== undefined) {
+              target.fillText(text, x, y, maxWidth);
+            } else {
+              target.fillText(text, x, y);
+            }
+          };
+          methodCache.set(prop, fn);
+        }
+        return fn;
+      }
+      if (prop === "createLinearGradient" || prop === "createRadialGradient") {
+        let fn = methodCache.get(prop);
+        if (!fn) {
+          fn = (...args: unknown[]) => {
+            const orig = target[prop] as (...a: unknown[]) => CanvasGradient;
+            const grad = orig.apply(target, args);
+            if (grad && typeof grad.addColorStop === "function") {
+              const origAdd = grad.addColorStop.bind(grad);
+              grad.addColorStop = (offset: number, color: string) =>
+                origAdd(offset, adaptSurfaceOrStrokeForDark(color));
+            }
+            return grad;
+          };
+          methodCache.set(prop, fn);
+        }
+        return fn;
+      }
+      const value = Reflect.get(target, prop, target);
+      if (typeof value === "function") {
+        let bound = methodCache.get(prop);
+        if (!bound) {
+          bound = value.bind(target);
+          methodCache.set(prop, bound);
+        }
+        return bound;
+      }
+      return value;
+    },
+    set(target, prop, value) {
+      if (prop === "fillStyle") {
+        if (typeof value === "string") {
+          rawFill = value;
+          target.fillStyle = adaptSurfaceOrStrokeForDark(value);
+        } else {
+          rawFill = "";
+          target.fillStyle = value;
+        }
+        return true;
+      }
+      if (prop === "strokeStyle") {
+        target.strokeStyle =
+          typeof value === "string"
+            ? adaptSurfaceOrStrokeForDark(value)
+            : value;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  });
+
+  themeProxyCache.set(ctx, proxy);
+  return proxy;
+}
 
 export function toneColor(tone?: HudMetric["tone"]): string {
   switch (tone) {
@@ -37,6 +312,25 @@ export function toneColor(tone?: HudMetric["tone"]): string {
 }
 
 export function hudTextToneColor(tone?: HudMetric["tone"]): string {
+  if (isDarkCanvasTheme()) {
+    switch (tone) {
+      case "blue":
+        return "#60a5fa";
+      case "orange":
+        return "#fb923c";
+      case "green":
+        return "#34d399";
+      case "purple":
+        return "#a78bfa";
+      case "red":
+        return "#f87171";
+      case "amber":
+        return "#fbbf24";
+      case "ink":
+      default:
+        return PALETTE.ink;
+    }
+  }
   switch (tone) {
     case "blue":
       return "#1c5cab";
@@ -373,9 +667,12 @@ export function drawPaperGrid(
   ctx.lineWidth = 1;
 
   // Minor grid lines
+  const isDark = isDarkCanvasTheme();
   const startX = Math.floor(x0 / step) * step;
   const startY = Math.floor(y0 / step) * step;
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.032)";
+  ctx.strokeStyle = isDark
+    ? "rgba(255, 255, 255, 0.045)"
+    : "rgba(15, 23, 42, 0.032)";
   ctx.beginPath();
   for (let x = startX; x <= x1; x += step) {
     const px = Math.floor(x) + 0.5;
@@ -393,7 +690,9 @@ export function drawPaperGrid(
   const major = step * 4;
   const mStartX = Math.floor(x0 / major) * major;
   const mStartY = Math.floor(y0 / major) * major;
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.065)";
+  ctx.strokeStyle = isDark
+    ? "rgba(255, 255, 255, 0.09)"
+    : "rgba(15, 23, 42, 0.065)";
   ctx.beginPath();
   for (let x = mStartX; x <= x1; x += major) {
     const px = Math.floor(x) + 0.5;
@@ -444,22 +743,27 @@ export function drawRoundedBox(
   r = 12,
   opts: RoundedBoxOpts = {}
 ): void {
+  const isDark = isDarkCanvasTheme();
   ctx.save();
   if (opts.shadow) {
-    ctx.shadowColor = "rgba(15, 23, 42, 0.06)";
+    ctx.shadowColor = isDark
+      ? "rgba(0, 0, 0, 0.52)"
+      : "rgba(15, 23, 42, 0.06)";
     ctx.shadowBlur = 16;
     ctx.shadowOffsetY = 4;
   }
   roundedRectPath(ctx, x, y, w, h, r);
   if (opts.fill) {
-    ctx.fillStyle = opts.fill;
+    ctx.fillStyle = isDark ? adaptSurfaceOrStrokeForDark(opts.fill) : opts.fill;
     ctx.fill();
   }
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
   if (opts.stroke) {
-    ctx.strokeStyle = opts.stroke;
+    ctx.strokeStyle = isDark
+      ? adaptSurfaceOrStrokeForDark(opts.stroke)
+      : opts.stroke;
     ctx.lineWidth = opts.lineWidth ?? 1.25;
     if (opts.dash) ctx.setLineDash(opts.dash);
     ctx.stroke();
@@ -544,7 +848,9 @@ export function drawPanelFrame(
     ctx.setLineDash([3, 3]);
     ctx.moveTo(x + pad, y + ruleY);
     ctx.lineTo(x + w - pad, y + ruleY);
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+    ctx.strokeStyle = isDarkCanvasTheme()
+      ? "rgba(255, 255, 255, 0.12)"
+      : "rgba(15, 23, 42, 0.08)";
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
@@ -591,7 +897,9 @@ export function drawPanelFrame(
       ctx.setLineDash([3, 3]);
       ctx.moveTo(x + 10, y + 25.5);
       ctx.lineTo(x + w - 10, y + 25.5);
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+      ctx.strokeStyle = isDarkCanvasTheme()
+      ? "rgba(255, 255, 255, 0.12)"
+      : "rgba(15, 23, 42, 0.08)";
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -634,7 +942,9 @@ export function drawPanelFrame(
       ctx.setLineDash([3, 3]);
       ctx.moveTo(x + 10, y + 33.5);
       ctx.lineTo(x + w - 10, y + 33.5);
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+      ctx.strokeStyle = isDarkCanvasTheme()
+      ? "rgba(255, 255, 255, 0.12)"
+      : "rgba(15, 23, 42, 0.08)";
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -698,7 +1008,9 @@ export function drawPanelFrame(
     ctx.setLineDash([3, 3]);
     ctx.moveTo(x + 12, y + 28.5);
     ctx.lineTo(x + w - 12, y + 28.5);
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+    ctx.strokeStyle = isDarkCanvasTheme()
+      ? "rgba(255, 255, 255, 0.12)"
+      : "rgba(15, 23, 42, 0.08)";
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
@@ -775,16 +1087,25 @@ export function drawPillLabel(
 
   const cy = by + bh * 0.5;
 
+  const isDark = isDarkCanvasTheme();
   roundedRectPath(ctx, bx, by, bw, bh, bh * 0.5);
-  ctx.fillStyle = opts.bg ?? "rgba(255, 255, 255, 0.94)";
+  ctx.fillStyle = opts.bg
+    ? isDark
+      ? adaptSurfaceOrStrokeForDark(opts.bg)
+      : opts.bg
+    : isDark
+    ? "rgba(18, 25, 38, 0.94)"
+    : "rgba(255, 255, 255, 0.94)";
   ctx.fill();
   if (opts.border ?? PALETTE.line) {
-    ctx.strokeStyle = opts.border ?? PALETTE.line;
+    const rawBorder = opts.border ?? PALETTE.line;
+    ctx.strokeStyle = isDark ? adaptSurfaceOrStrokeForDark(rawBorder) : rawBorder;
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 
-  ctx.fillStyle = opts.color ?? PALETTE.ink;
+  const rawTextColor = opts.color ?? PALETTE.ink;
+  ctx.fillStyle = isDark ? adaptTextFillForDark(rawTextColor) : rawTextColor;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(labelText, bx + bw * 0.5, cy + 0.5);
@@ -873,10 +1194,11 @@ export function drawBadge(
   toneColorHex: string = PALETTE.blue,
   opts: { maxWidth?: number; bounds?: { x: number; y?: number; w: number; h?: number } } = {}
 ): void {
+  const isDark = isDarkCanvasTheme();
   drawPillLabel(ctx, text, x, y, {
     color: toneColorHex,
-    bg: "#ffffff",
-    border: toneColorHex + "55",
+    bg: isDark ? "#121926" : "#ffffff",
+    border: toneColorHex + (isDark ? "77" : "55"),
     font: '600 10px ui-monospace, SFMono-Regular, Menlo, monospace',
     padX: 7,
     padY: 3,
@@ -1000,13 +1322,16 @@ export function drawDragHandle(
     ctx.stroke();
   }
 
-  // White body + accent border
-  ctx.shadowColor = "rgba(15, 23, 42, 0.14)";
+  // Surface body + accent border
+  const isDark = isDarkCanvasTheme();
+  ctx.shadowColor = isDark
+    ? "rgba(0, 0, 0, 0.55)"
+    : "rgba(15, 23, 42, 0.14)";
   ctx.shadowBlur = 6;
   ctx.shadowOffsetY = 2;
   ctx.beginPath();
   ctx.arc(handle.x, handle.y, active ? r + 1 : r, 0, Math.PI * 2);
-  ctx.fillStyle = active ? accent : PALETTE.white;
+  ctx.fillStyle = active ? accent : isDark ? "#121926" : PALETTE.white;
   ctx.fill();
   ctx.shadowColor = "transparent";
   ctx.lineWidth = 2.2;
@@ -1016,7 +1341,7 @@ export function drawDragHandle(
   // Inner pip
   ctx.beginPath();
   ctx.arc(handle.x, handle.y, Math.max(2.5, r * 0.3), 0, Math.PI * 2);
-  ctx.fillStyle = active ? PALETTE.white : accent;
+  ctx.fillStyle = active ? (isDark ? "#090d16" : PALETTE.white) : accent;
   ctx.fill();
 
   if (handle.label) {
@@ -1175,9 +1500,29 @@ export function viridis(tRaw: number, alpha = 1): string {
   );
 }
 
-// Diverging Blue -> White -> Orange-Red ramp for signed fields (vorticity, residuals, Cp)
+// Diverging Blue -> Neutral -> Orange-Red ramp for signed fields (vorticity, residuals, Cp)
 export function divergingColor(tSigned: number, alpha = 1): string {
   const t = clamp(tSigned, -1, 1);
+  if (isDarkCanvasTheme()) {
+    if (t < 0) {
+      const u = -t;
+      // dark slate (20, 27, 41) -> luminous blue (96, 165, 250)
+      return rgbCss(
+        lerp(20, 96, u),
+        lerp(27, 165, u),
+        lerp(41, 250, u),
+        alpha
+      );
+    }
+    const u = t;
+    // dark slate (20, 27, 41) -> luminous orange (251, 146, 60)
+    return rgbCss(
+      lerp(20, 251, u),
+      lerp(27, 146, u),
+      lerp(41, 60, u),
+      alpha
+    );
+  }
   if (t < 0) {
     const u = -t;
     // white (248, 250, 252) -> blue (42, 120, 214)
