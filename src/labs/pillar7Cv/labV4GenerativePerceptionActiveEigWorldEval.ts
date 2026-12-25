@@ -330,7 +330,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       id: "intro-1",
       kicker: "Active Perception",
       title: "Choosing Camera Views by Information Gain",
-      body: "A static robot camera stalled behind a barrier gains zero information about hidden hazards until it actively moves to a clearer viewpoint. On the left panel, a 12x12 occupancy belief map places a dark occluder wall between the blue camera cone and an amber pocket of unknown cells. Drag the angle handle along its track to orbit the camera while the right panel plots Expected Information Gain across all angles with red current and green best markers.",
+      body: "A fixed camera staring into a solid barrier learns nothing about hidden hazards until the robot moves for a clearer view. On the left (or top) is a 12x12 occupancy belief map where a dark occluder wall blocks the blue camera cone from 32 amber unknown cells ($p = 0.5$, maximum Shannon entropy $H = 1.0$ bit/cell, see [Lab M.1](#lab=bayes-decision-kl-divergence)). Next-Best-View Expected Information Gain (EIG) counts the bits of entropy removed when camera rays observe unknown cells. The right (or bottom) plot maps EIG across orbital angles, marking your pose in red and the 100 deg peak in green above the drag handle.",
       callout: "Expected Information Gain scores viewpoints in exact bits of uncertainty removed.",
       presetPatch: { view: "eig", camAngleDeg: 0, numRays: 18 }
     },
@@ -338,7 +338,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       id: "intro-2",
       kicker: "Belief Mapping",
       title: "Clearing Unknown Cells Behind Obstacles",
-      body: "Each unknown voxel behind the central wall begins at occupancy probability $p = 0.5$ with maximum entropy $H = 1.0$ bit. Orbiting the camera past 100 to 250 degrees lets rays bypass the wall and collapse uncertainty, building on [Lab V.3](#lab=lidar-sparse-conv-bev-occupancy-fusion).",
+      body: "At 0 deg directly in front of the wall, every ray stops on dark concrete before reaching any unknown cell, so EIG sits at 0.0 bits; even at 10 to 20 deg only 0.6 to 1.8 bits leak past the edge. Orbiting around the obstacle into the rear 100 to 250 deg arc unlocks direct line-of-sight into the amber pocket, jumping to 10.8 bits at 180 deg with 24 rays and peaking at 12.6 bits at 100 deg. Unlike passive bird's-eye-view mapping from [Lab V.3](#lab=lidar-sparse-conv-bev-occupancy-fusion), active perception deliberately spends robot motion to shrink map uncertainty before planning a path.",
       callout: "A camera blocked by a wall reads near-zero EIG until it orbits around the edge.",
       presetPatch: { view: "eig", camAngleDeg: 180, numRays: 24 }
     },
@@ -346,7 +346,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       id: "intro-3",
       kicker: "Diffusion Depth",
       title: "Generative Depth Ensembles Flag Occlusion Edges",
-      body: "Latent diffusion depth estimators like Marigold sample multiple stochastic denoising trajectories, building on score SDEs from [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit). Flat walls agree tightly across samples, while sharp foreground-background edges show bimodal variance spikes.",
+      body: "Single-view depth estimates also carry uncertainty that planners must respect. Building on score SDEs from [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit), generative diffusion models like Marigold draw multiple stochastic reverse-diffusion trajectories from the same image. On the left (or top), 6 orange and green sample curves cross a true depth step edge (red) rising from 2.0 m to 6.5 m, wrapped by a shaded blue $\\pm 1\\sigma$ band showing epistemic standard deviation. Samples agree closely on flat walls ($\\sigma \\approx 0.61$ m here) yet split bimodally right at the occlusion jump ($x = 9..11$, peaking above 2.5 m).",
       callout: "Multi-sample depth standard deviation pinpoints risky occlusion step edges automatically.",
       presetPatch: { view: "eval", diffusionNoiseScale: 0.8, rolloutHorizon: 6, numEvalSeeds: 12 }
     },
@@ -354,7 +354,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       id: "intro-4",
       kicker: "Closed-Loop Eval",
       title: "Why Open-Loop Benchmarks Reverse Policy Rankings",
-      body: "As seen in world-model planning ([Lab 4.3](#lab=world-models-jepa-mpc)) and sim-to-real noise ([Lab 4.8](#lab=sensor-physics-sim-to-real)), single-step open-loop accuracy masks compounding drift. Over long closed-loop horizons, a slightly noisier predictor with lower drift rate overtakes the open-loop winner.",
+      body: "Evaluating embodied policies inside learned world models ([Lab 4.3](#lab=world-models-jepa-mpc)) under real sensor noise ([Lab 4.8](#lab=sensor-physics-sim-to-real)) exposes a dangerous benchmark trap. Open-loop replay resets the state to ground truth every tick, so Policy A wins on single-step accuracy (bar A-Op at 0.94 vs B-Op at 0.86). In closed-loop rollouts, however, per-step error rates ($e_A = 0.085 > e_B = 0.032$) compound multiplicatively as $(1 - e_A)^H$ vs $(1 - e_B)^H$. Ranks already reverse by horizon $H = 6$ (0.51 vs 0.67, 95% CI [0.11, 0.19]), widening to 0.15 vs 0.44 at $H = 18$.",
       callout: "Open-loop validation scores often crown the wrong policy once actions feed back into state.",
       presetPatch: { view: "eval", diffusionNoiseScale: 0.45, rolloutHorizon: 18, numEvalSeeds: 12 }
     },
@@ -362,7 +362,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       id: "intro-5",
       kicker: "Statistical Rigor",
       title: "Paired Bootstrap Confidence Intervals",
-      body: "Comparing policies on just a handful of noisy seeds can flip rankings by pure luck. Running paired bootstrap resampling over more evaluation seeds shrinks the 95% confidence interval for the closed-loop performance gap until the winner is statistically certified.",
+      body: "Noisy rollouts can still crown the wrong winner if you test too few random seeds. Paired bootstrap resampling runs both policies on the same initial states $i = 1..M$, records paired gaps $\\Delta_i = R_i^{(B)} - R_i^{(A)}$, and resamples those $M$ gaps 200 times with replacement to build a 95% confidence interval (significance level 0.05). Because standard error shrinks as $1/\\sqrt{M}$, tiny seed counts yield wide intervals that risk containing zero, leaving the gap indistinguishable from luck. Raising to 32 seeds at $H = 18$ tightens the interval to [0.26, 0.31], strictly above zero.",
       callout: "More paired evaluation seeds tighten bootstrap CIs around true closed-loop gains.",
       presetPatch: { view: "eval", diffusionNoiseScale: 0.45, rolloutHorizon: 18, numEvalSeeds: 32 }
     }
@@ -372,13 +372,13 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
     {
       id: "step-1",
       title: "Orbit Around the Wall to Maximize EIG",
-      body: "The left panel displays a 12x12 occupancy belief map with a dark occluder wall blocking an amber unknown pocket ($H = 1$ bit/cell). Starting at 20 degrees, the camera stares straight into the wall. Orbit Camera Angle into the 100 to 250 degree arc to maximize ray-cast Expected Information Gain.",
+      body: "The left (or top) occupancy belief map holds a dark occluder wall between your blue camera cone and 32 amber unknown cells ($H = 1.0$ bit/cell at $p = 0.5$). At 20 deg, most rays clip the barrier and EIG reads only 1.8 bits, far below the green 100 deg peak of 12.6 bits on the right (or bottom) curve. Notice how ray-cast visibility governs information gain rather than raw pixel count or distance to the wall. Drag the handle or raise Camera Angle into the 100 to 250 deg arc behind the wall to clear the hidden pocket directly.",
       tryPrompt: "Orbit Camera Angle between 100 and 250 degrees in Active EIG view.",
       presetPatch: { view: "eig", camAngleDeg: 20, numRays: 18 },
       visibleControls: ["view", "camAngleDeg", "numRays"],
       focusHandles: ["sim-handle"],
       takeaway: "Moving behind the occluder maximizes bits of entropy cleared by the camera frustum.",
-      whyExplanation: "Rays starting at 20 degrees terminate on the dark occluder before touching any unknown cell, yielding zero EIG; orbiting past 100 degrees opens direct line-of-sight into the amber unknown region.",
+      whyExplanation: "Blocked viewpoints waste observations on already-known concrete: rays entering at 0 to 20 deg terminate on the occluder face and leave hidden binary entropy untouched at $p = 0.5$. Once the orbit clears the corner past 100 deg, rays pass unobstructed across the amber pocket, updating cell beliefs toward observed certainty and summing a large net drop in Shannon entropy.",
       goal: {
         prompt: "Set Camera Angle between 100 and 250 degrees in Active EIG view.",
         check: (sim: LabV4Sim) => sim.view === "eig" && sim.camAngleDeg >= 100 && sim.camAngleDeg <= 250,
@@ -404,7 +404,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
     {
       id: "step-2",
       title: "Inspect Diffusion Depth Variance at Edges",
-      body: "Switch to the World Eval view to inspect six latent diffusion depth samples crossing a sharp step edge from 2.0m to 6.5m. The shaded blue band shows $\\pm 1\\sigma$ standard deviation. Raise Diffusion Noise to 0.75 or higher to watch variance amplify most sharply right at the occlusion jump.",
+      body: "In World Eval view, the left (or top) plot shows 6 latent diffusion depth samples (orange and green) tracing a sharp step edge from 2.0 m to 6.5 m against the red ground-truth profile. The shaded blue band marks the per-pixel $\\pm 1\\sigma$ empirical standard deviation, measuring epistemic disagreement across denoising seeds. Starting at low Diffusion Noise (0.30), flat walls sit around 0.23 m spread while the edge already hits 2.13 m. Raise Diffusion Noise to 0.75 or higher to watch bimodal edge spread expand past 2.5 m.",
       tryPrompt: "Switch to World Eval view and raise Diffusion Noise to 0.75 or higher.",
       presetPatch: { view: "eval", diffusionNoiseScale: 0.3, rolloutHorizon: 12, numEvalSeeds: 12 },
       bridgePages: [
@@ -412,14 +412,14 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
           id: "bridge-2",
           kicker: "Epistemic Uncertainty",
           title: "Why Ensembles Disagree at Occlusion Steps",
-          body: "Foreground-background boundaries are ambiguous under monocular noise. Sampling multiple latent diffusion trajectories exposes that bimodal depth uncertainty directly instead of hiding it inside one point estimate.",
+          body: "Active viewpoint planning chooses where to look next, yet robots also need to know when a single camera frame is ambiguous. A deterministic depth head hides edge uncertainty behind one blurred prediction, tricking planners into trusting shaky geometry near sharp foreground drops. In World Eval view, switching from geometry to generative perception lets a diffusion depth ensemble draw 6 independent denoising samples over a 2.0 m to 6.5 m step edge, exposing where predictions diverge rather than averaging modes together.",
           callout: "Ensemble spread flags depth discontinuities before planners collide with thin edges."
         }
       ],
       visibleControls: ["view", "diffusionNoiseScale", "rolloutHorizon"],
       focusHandles: ["sim-handle"],
       takeaway: "Latent diffusion ensembles reveal high epistemic depth variance right at occlusion boundaries.",
-      whyExplanation: "Each sample denoises independently across the step discontinuity, splitting between near and far depths around $x = 9..11$ while staying tightly clustered over flat surfaces.",
+      whyExplanation: "Flat interiors provide unambiguous local texture cues, so every stochastic reverse-diffusion trajectory converges near the same depth value. Right across the discontinuity at $x = 9..11$, minor injected noise tips different runs toward either the foreground ledge (2.0 m) or background wall (6.5 m), inflating ensemble variance far faster than on smooth surfaces.",
       goal: {
         prompt: "Switch to World Eval view and set Diffusion Noise >= 0.75.",
         check: (sim: LabV4Sim) => sim.view === "eval" && sim.diffusionNoiseScale >= 0.75,
@@ -445,7 +445,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
     {
       id: "step-3",
       title: "Certify Closed-Loop Rank Reversal",
-      body: "On the right panel in World Eval view, Policy A beats Policy B in single-step open-loop evaluation, yet Policy B compounds errors more slowly in closed loop. Increase Rollout Horizon to 18 or higher and Eval Seeds to 30 or more to trigger rank reversal and shrink the paired bootstrap 95% CI.",
+      body: "Focus on the right (or bottom) bar chart in World Eval view. Faded bars compare open-loop single-step scores (A-Op 0.94 vs B-Op 0.86), while solid bars show closed-loop returns (A-Cl vs B-Cl) over the active horizon. Starting at Rollout Horizon 6 with only 8 Eval Seeds, Policy B already edges ahead in closed loop (0.67 vs 0.51), but the sample is small and short. Raise Rollout Horizon to 18 or more and Eval Seeds to 30 or more to magnify compounding drift, widen the closed-loop reversal, and tighten the paired bootstrap 95% confidence interval.",
       tryPrompt: "Set Rollout Horizon >= 18 and Eval Seeds >= 30 in World Eval view.",
       presetPatch: { view: "eval", diffusionNoiseScale: 0.45, rolloutHorizon: 6, numEvalSeeds: 8 },
       bridgePages: [
@@ -453,14 +453,14 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
           id: "bridge-3",
           kicker: "Evaluation Rigor",
           title: "Open-Loop Wins Can Lose in Closed Loop",
-          body: "Open-loop replay feeds ground-truth observations at every tick, hiding how tiny prediction errors compound. Multi-seed closed-loop rollouts with paired bootstrap CIs expose the true winner.",
+          body: "Knowing where perception is uncertain prepares us to judge full robot policies fairly. Single-step open-loop replay hides errors because it resets the simulator to ground truth after every tick, stopping small prediction mistakes from snowballing. Multi-step closed-loop rollouts instead feed each action back into the next state, exposing which policy stays stable over long horizons. Evaluating both policies on matched seeds with paired bootstrap 95% confidence intervals tells us whether an observed gain survives random noise.",
           callout: "Always rank embodied world models using closed-loop rollouts and uncertainty intervals."
         }
       ],
       visibleControls: ["view", "rolloutHorizon", "numEvalSeeds"],
       focusHandles: ["sim-handle"],
       takeaway: "Paired bootstrap confidence intervals shrink with more seeds while revealing closed-loop rank reversal.",
-      whyExplanation: "Policy A starts stronger open-loop yet decays faster per step ($0.085$ vs $0.032$), so long horizons flip the winner toward Policy B while more seeds narrow bootstrap uncertainty around $B - A$.",
+      whyExplanation: "Multiplicative error decay $(1 - e)^H$ penalizes Policy A's higher drift rate ($0.085$ vs $0.032$) exponentially as the horizon grows, flipping its early open-loop lead into a decisive deficit (0.17 vs 0.46 at $H = 18$, 32 seeds). Meanwhile, pairing identical initial states cancels shared task difficulty, and adding seeds shrinks the interval width toward [0.26, 0.31].",
       goal: {
         prompt: "Set Rollout Horizon >= 18 and Eval Seeds >= 30 in World Eval view.",
         check: (sim: LabV4Sim) => sim.view === "eval" && sim.rolloutHorizon >= 18 && sim.numEvalSeeds >= 30,

@@ -147,14 +147,7 @@ export function computeDetrDinoOpenVocab(params: DetrDinoParams = {}): DetrDinoR
       }
     }
   }
-  let nmsMissed = 0;
-  for (let g = 0; g < gtBoxes.length; g++) {
-    let maxIouFound = 0;
-    for (const kept of keptProps) {
-      maxIouFound = Math.max(maxIouFound, boxIoU(kept.box, gtBoxes[g]));
-    }
-    if (maxIouFound < 0.4) nmsMissed++;
-  }
+  const nmsMissed = gtBoxes.length - matchedGt.size;
 
   const nmsProposals = rawProposals.map((p, i) => ({
     box: p.box,
@@ -1565,7 +1558,7 @@ function clipConvexPolygon(subject: Vec2[], clipperCCW: Vec2[]): Vec2[] {
       const dpY = p2[1] - p1[1];
       const denom = edgeDx * dpY - edgeDy * dpX;
       if (Math.abs(denom) < 1e-12) return p2;
-      const t = (edgeDx * (a[1] - p1[1]) - edgeDy * (a[0] - p1[0])) / -denom;
+      const t = (edgeDx * (a[1] - p1[1]) - edgeDy * (a[0] - p1[0])) / denom;
       return [p1[0] + t * dpX, p1[1] + t * dpY];
     };
 

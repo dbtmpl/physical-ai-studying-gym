@@ -313,7 +313,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-1",
       kicker: "In-Context Learning Puzzle",
       title: "Zero Weight Updates, Yet New Tasks Emerge Inside the Prompt",
-      body: "How does a frozen language model infer a brand-new mapping from five prompt examples without a single gradient step, and why is a left-to-right coder blind to the closing line right below the cursor? Look at the canvas now: the left panel shows two 5x5 causal attention matrices for sequence [A, B, C, D, A], where Layer 1 shifts keys one step forward so Layer 2 locks onto B; the right panel tracks the sharp phase transition curve as circuit sharpness rises.",
+      body: "How does a frozen language model infer a brand-new pattern from a few prompt examples via **In-Context Learning (ICL)** with zero gradient updates, and why is a left-to-right coder blind to the closing line right below the cursor? On the left (or top) panel sit two 5x5 causal attention matrices on sequence `[A, B, C, D, A]`: the **Layer-1 Previous-Token Head** shifts keys one step forward so the **Layer-2 Induction Head** locks onto `B` (orange border). On the right (or bottom), the curve tracks the sharp phase transition as Head Sharpness climbs.",
       callout: "Two-layer key-value composition turns frozen attention weights into an in-context algorithm.",
       presetPatch: {
         view: "induction",
@@ -327,7 +327,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-2",
       kicker: "Two-Layer Circuit Necessity",
       title: "Why One Attention Layer Cannot Copy Patterns",
-      body: "A single causal attention layer can only compare the current query $q_i$ at token A against earlier keys at positions containing A, never shifting one step forward to inspect B. Composing a Layer-1 Previous-Token Head with a Layer-2 Induction Head writes the embedding of A into B's residual key so the final A retrieves B directly.",
+      body: "On unseen random tokens `[A, B, C, D, A]`, a single causal attention layer stalls below `20%` when predicting `B`. At position `4` (the second `A`), query $q_4$ can only match earlier keys holding `A`, whereas position `1` (`B`) carries only `B`'s own embedding. Through **Key-Composition (K-composition)**, Layer 1 copies `A`'s identity into `B`'s residual key slot so Layer 2 advertises \"follows A\" and outputs value `B`. Probability rises from `30.3%` at Head Sharpness `1.0` (attention **entropy** `1.58`, measuring spread) to `97.2%` at `5.0` and `100.0%` past `9.0`.",
       callout: "Pattern completion [A][B]...[A] -> [B] strictly requires at least two composed attention layers.",
       presetPatch: {
         view: "induction",
@@ -341,7 +341,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-3",
       kicker: "Implicit Optimization",
       title: "Attention Layers as Few-Shot Ridge & Gradient Descent",
-      body: "When given $k$ input-output demonstrations $(x_i, y_i)$ in the prompt, transformer attention layers implement implicit gradient descent updates over the context examples in a single forward pass. As $k$ grows, test MSE falls smoothly toward the closed-form Ridge estimator, though noisy labels or disrupted demonstration structure slow convergence.",
+      body: "Given $k$ clean input-output demonstrations $(x_i, y_i)$ in the prompt, transformer attention acts as an optimizer inside forward activations without touching weights. Linearized attention computes inner products $(x_{\\text{test}}^T x_i) y_i$ that mimic implicit gradient descent steps over the prompt pairs. As Few-Shot Demos k increases, mean squared error (MSE) drops steadily toward the closed-form **Ridge regression** optimum $(X_k^T X_k + \\lambda I)^{-1} X_k^T y_k$, while noisy demonstration labels lift an irreducible error floor.",
       callout: "Increasing clean prompt demonstrations $k$ drives in-context error down toward Ridge optimality.",
       presetPatch: {
         view: "icl",
@@ -355,7 +355,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-4",
       kicker: "Code Infilling & Retries",
       title: "Seeing Below the Cursor Without Breaking Causal Masking",
-      body: "Standard left-to-right pretraining masks out future code lines, blinding autocomplete to return statements or closing brackets below the cursor. Moving the suffix ahead of the middle in a Prefix-Suffix-Middle stream exposes both context sides under exact causal masking. Connects with [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp).",
+      body: "Left-to-right (**L2R**) masking blinds autocomplete to lines below the cursor (`48%` accuracy, `36%` base pass, `83.2%` at 4 retries). **Fill-in-the-Middle (FIM)** uses **Prefix-Suffix-Middle (PSM)** rearrangement, `<PRE> p <SUF> s <MID> m`, placing suffix $s$ left of middle $m$ under exact causal masking (`91%` accuracy, `62%` base pass). Execution Retries boost $\\text{Pass@}R = 1 - (1 - p_{\\text{base}})^R$ to `97.9%` at `R = 4`. See [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp).",
       callout: "PSM token rearrangement unlocks bidirectional code context with zero architectural change.",
       presetPatch: {
         view: "fim",
@@ -371,8 +371,8 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "step-1",
       title: "Two-Layer Induction Head Composition",
-      body: "Observe the 5x5 attention matrices on the sequence [A, B, C, D, A]. At low sharpness, attention spreads diffusely across past tokens and fails to isolate B. Raising circuit sharpness locks Layer 1 onto $i-1$ (Previous-Token Head) so Layer 2's final A query matches B's copied key instead of stalling at the 1-layer self-match ceiling.",
-      tryPrompt: "Increase head sharpness to 6.0 or higher so the 2-layer circuit locks onto token B.",
+      body: "Inspect both 5x5 causal attention matrices on `[A, B, C, D, A]` in the left (or top) panel while Head Sharpness starts at `1.0`. Soft attention smears weight across earlier tokens, giving high entropy (`1.58`) and only `30.3%` probability on target `B` (orange cell in Layer 2). Raise Head Sharpness to `6.0` or higher so Layer 1 locks onto each predecessor $i - 1$, feeding `A`'s identity into position `B` and pushing Layer 2's probability onto `B` to `99.0%`.",
+      tryPrompt: "Increase Head Sharpness to 6.0 or higher so the 2-layer circuit locks onto token B.",
       presetPatch: {
         view: "induction",
         headSharpness: 1.0,
@@ -385,17 +385,18 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       focusHandles: ["sharpness-handle"],
       takeaway: "Layer-1 key shifting plus Layer-2 query matching solves [A][B]...[A] -> [B] where any 1-layer model fails.",
       whyExplanation:
-        "In a 1-layer head, key vectors at position j encode token j itself, so querying with A attends only to A. Layer 1 moves A's representation into B's position, letting Layer 2 attend directly to B and output B as the next token.",
+        "Without a prior attention block, position `j` stores only its own token embedding, so query `A` at the end of the sequence can retrieve `A` itself but never identify the token following it. Layer 1 copies predecessor `x_{j-1}` into the residual stream at `j`, letting Layer 2 match `q_T` against shifted keys and emit the successor value directly.",
       goal: {
-        prompt: "Raise head sharpness to 6.0 or higher in the Induction Circuit view.",
+        prompt: "Raise Head Sharpness to 6.0 or higher in the Induction Circuit view.",
         check: (sim: LabL13Sim) => sim.view === "induction" && sim.headSharpness >= 6.0,
         progressText: (sim: LabL13Sim) => `Sharpness: ${sim.headSharpness.toFixed(1)} (target >= 6.0)`
       },
       bridgePages: [
         {
           id: "bridge-1",
+          kicker: "Key Composition",
           title: "K-Composition Across Residual Streams",
-          body: "Mechanistic interpretability calls this key-composition (K-composition): Layer 1 writes the identity of token $t-1$ into an orthogonal subspace at position $t$, and Layer 2 reads that subspace via its key matrix so every repetition of a prefix triggers instant continuation.",
+          body: "In mechanistic interpretability, chaining Layer 1's output into Layer 2's key matrix is called **Key-Composition (K-composition)**. Layer 1 (the Previous-Token Head) copies token $t - 1$ into a dedicated subspace inside position $t$'s residual stream without erasing token $t$ itself. Layer 2 reads that copied subspace as its search key, turning the final `A` query into an associative lookup that fetches whatever arbitrary unseen token followed `A` earlier.",
           callout: "K-composition creates a general associative memory over arbitrary new tokens."
         }
       ],
@@ -420,8 +421,8 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "step-2",
       title: "Pretraining Phase Transition Knee",
-      body: "Look at the right panel showing how the induction score and in-context loss evolve across circuit sharpness during pretraining. Early in training, the score stays flat and in-context learning is absent; once Layer 1 and Layer 2 align past a critical sharpness threshold, induction probability surges past 90% and loss drops sharply.",
-      tryPrompt: "Push head sharpness to 9.0 or higher to cross the phase-transition knee above 90% induction score.",
+      body: "Focus on the right (or bottom) curve plotting **Induction Score** (solid blue) and normalized **ICL Loss** (dashed orange) across Head Sharpness from `0.2` to `15.0`. Starting at `2.2`, the model sits midway up the transition (`60.0%` target `B` probability, entropy `1.22`), where attention still hedges across distractors. Push Head Sharpness to `9.0` or higher to cross the coupled knee, driving induction score to `100.0%` and collapsing entropy to `0.00` as ICL loss plunges.",
+      tryPrompt: "Push Head Sharpness to 9.0 or higher to cross the phase-transition knee above 90% induction score.",
       presetPatch: {
         view: "induction",
         headSharpness: 2.2,
@@ -434,17 +435,18 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       focusHandles: ["sharpness-handle"],
       takeaway: "In-context learning emerges abruptly at a pretraining phase transition when induction heads lock into place.",
       whyExplanation:
-        "Because Layer-1 and Layer-2 heads form a coupled bilinear circuit, both heads must sharpen together before softmax concentrates mass onto the shifted target. Once crossed, general few-shot copying activates across the entire context.",
+        "Because Key-Composition multiplies Layer-1 routing quality against Layer-2 query-key alignment, the circuit obeys a **coupled bilinear** feedback loop. While either head remains fuzzy, gradients stay weak and scores stagnate; once both sharpen together past the knee, softmax probability snaps decisively onto the shifted target across every repeated pattern in the context.",
       goal: {
-        prompt: "Push head sharpness to 9.0 or above to exceed 90% induction copy score.",
+        prompt: "Push Head Sharpness to 9.0 or above to exceed 90% induction copy score.",
         check: (sim: LabL13Sim) => sim.view === "induction" && sim.headSharpness >= 9.0,
         progressText: (sim: LabL13Sim) => `Sharpness: ${sim.headSharpness.toFixed(1)} (target >= 9.0)`
       },
       bridgePages: [
         {
           id: "bridge-2",
+          kicker: "Circuit Emergence",
           title: "Coupled Circuit Emergence in Pretraining",
-          body: "Olsson et al. (2022) observed a sudden dip in the in-context learning score curve (loss on late tokens minus early tokens) coinciding with the exact training step where Previous-Token and Induction Heads co-crystallize across transformer layers.",
+          body: "Rather than improving smoothly from step zero, language models exhibit an abrupt jump in **in-context learning score** (token loss late in a document minus loss near the start). That dip marks the exact pretraining window where Previous-Token and Induction Heads reinforce each other and co-crystallize inside the residual stream. Once aligned, copying works even on brand-new random symbols that never appeared together during training.",
           callout: "Sharp capability jumps often reflect coupled two-layer circuit alignment."
         }
       ],
@@ -469,8 +471,8 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "step-3",
       title: "Few-Shot ICL Loss vs Demonstrations, Noise & Order",
-      body: "Switch to the ICL Regression view to trace test MSE across $k = 1..16$ prompt demonstrations $(x_i, y_i)$. Notice how clean ordered examples let implicit gradient descent track the exact Ridge curve down as $k$ increases, whereas label noise raises the error floor and broken prompt ordering slows implicit convergence.",
-      tryPrompt: "Switch to ICL Regression and raise few-shot demonstrations k to 10 or more.",
+      body: "Switch to ICL Regression to compare test MSE across `k = 1` to `16` demonstrations $(x_i, y_i)$ on the left (or top) curves and right (or bottom) bars. At `k = 2`, both the exact Ridge curve (blue, `2.000`) and Implicit GD (orange, `1.978`) suffer severe estimation variance, while noisy labels (dashed red) sit higher still (`+0.28` floor). Raise Few-Shot Demos k to `10` or higher to watch Ridge collapse toward `0.006` (`0.003` at `k = 16`) as implicit forward-pass steps gather richer evidence.",
+      tryPrompt: "Switch to ICL Regression and raise Few-Shot Demos k to 10 or more.",
       presetPatch: {
         view: "icl",
         headSharpness: 5.0,
@@ -483,17 +485,18 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       focusHandles: ["shots-handle"],
       takeaway: "Clean few-shot demonstrations $k$ act as training steps inside attention, driving MSE toward the Ridge solution.",
       whyExplanation:
-        "Linearized self-attention computes inner products between query $x_{\\text{test}}$ and prompt keys $x_i$, weighting prompt values $y_i$ like one or more steps of gradient descent. More clean shots $k$ reduce estimation variance, while label noise adds an irreducible floor.",
+        "In linearized self-attention, dot products between query $x_{\\text{test}}$ and prompt keys $x_i$ linearly combine target values $y_i$ into the exact algebraic form of gradient updates on a regression loss. Supplying more clean pairs stabilizes the implicit covariance estimate $X_k^T X_k$, whereas corrupted labels inject irreducible target variance that no forward pass can erase.",
       goal: {
-        prompt: "In ICL Regression view, increase demonstration count k to 10 or higher.",
+        prompt: "In ICL Regression view, increase Few-Shot Demos k to 10 or higher.",
         check: (sim: LabL13Sim) => sim.view === "icl" && sim.iclShotsK >= 10,
         progressText: (sim: LabL13Sim) => `Demos k: ${sim.iclShotsK} / 10+ target`
       },
       bridgePages: [
         {
           id: "bridge-3",
+          kicker: "Prompt Sensitivity",
           title: "Sensitivity to Label Noise and Example Order",
-          body: "Unlike standard batch gradient descent, few-shot ICL relies on positional proximity and clean input-label pairing. Corrupted demonstration labels lift the asymptotic MSE floor, while putting harder or mismatched examples last can bias implicit gradient steps.",
+          body: "Adding the penalty $\\lambda I$ inside $(X_k^T X_k + \\lambda I)^{-1} X_k^T y_k$ corresponds to **Bayesian Ridge** regularization, keeping the sample **covariance matrix** well-conditioned (invertible and numerically stable) when $k$ is small. Unlike shuffled batch training, prompt-based ICL depends directly on clean pairings and example ordering: mislabeled demonstrations lift the asymptotic MSE floor permanently, and weak examples placed last can pull implicit gradient steps off course.",
           callout: "Prompt curation and demonstration ordering directly steer the implicit in-context optimizer."
         }
       ],
@@ -518,8 +521,8 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "step-4",
       title: "Fill-in-the-Middle (FIM) Code & Execution Retries",
-      body: "Switch to FIM Code to compare causal left-to-right (L2R) infilling against Prefix-Suffix-Middle (PSM) rearrangement: `<PRE> p <SUF> s <MID> m`. By placing the suffix ahead of the middle span, every token in `m` attends causally to both prefix and suffix, nearly doubling context accuracy and compounding pass rate across execution retries.",
-      tryPrompt: "Switch to FIM Code, enable PSM FIM ordering, and raise execution retries to 4 or higher.",
+      body: "Switch to FIM Code, starting in `L2R Only` with Execution Retries at `1`. On the left (or top) blocks, causal masking hides trailing return lines (`48%` context accuracy, `36%` single-shot pass rate). Enable **PSM FIM Ordering** to rearrange the stream into `<PRE> p <SUF> s <MID> m`, placing suffix $s$ left of middle $m$ (`91%` accuracy, `62%` base pass). On the right (or bottom), raise Execution Retries to `4` or higher to push `Pass@R` past `97.9%` (`99.2%` at `5` retries) versus `83.2%` for L2R at `4`.",
+      tryPrompt: "Switch to FIM Code, enable PSM FIM Ordering, and raise Execution Retries to 4 or higher.",
       presetPatch: {
         view: "fim",
         headSharpness: 5.0,
@@ -532,9 +535,9 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       focusHandles: ["retries-handle"],
       takeaway: "PSM token rearrangement gives causal decoders full suffix visibility, and unit-test retries amplify pass probability.",
       whyExplanation:
-        "Because causal masks block tokens from attending rightward, L2R decoding cannot see closing brackets or return types below the cursor. Moving suffix tokens before `<MID>` satisfies causal masking while feeding full surrounding context into every generated middle token.",
+        "An upper-triangular attention mask forbids tokens at index `t` from inspecting anything placed to the right, blinding L2R decoders to variable names or return types below the cursor. Moving suffix tokens ahead of `<MID>` lets standard causal attention condition on both sides without architectural edits, while independent unit-test retries shrink failure rate exponentially as $(1 - p_{\\text{base}})^R$.",
       goal: {
-        prompt: "Enable PSM FIM ordering and set execution retries to 4 or higher in the FIM Code view.",
+        prompt: "Enable PSM FIM Ordering and set Execution Retries to 4 or higher in the FIM Code view.",
         check: (sim: LabL13Sim) =>
           sim.view === "fim" && sim.fimEnabled && sim.execRetries >= 4,
         progressText: (sim: LabL13Sim) =>
@@ -543,8 +546,9 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       bridgePages: [
         {
           id: "bridge-4",
+          kicker: "Causal Infilling",
           title: "Causal Autoregression Without Architectural Hacks",
-          body: "Bavarian et al. (2022) showed that transforming a random fraction of pretraining documents into `<PRE> p <SUF> s <MID> m` costs almost zero L2R perplexity while granting strong bidirectional infilling. Pairing FIM with sandboxed unit-test execution turns 62% single-shot accuracy into >97% pass rates within four retries.",
+          body: "Reordering a random fraction of training files with sentinel tokens `<PRE>`, `<SUF>`, and `<MID>` lets ordinary decoder-only transformers learn bidirectional code infilling at virtually zero cost to standard left-to-right perplexity. Pairing that higher single-shot accuracy (`62%` vs `36%` for L2R) with sandboxed unit-test verification drives the probability of failing all $R$ independent attempts, $(1 - p)^R$, down sharply, clearing `97.9%` within four retries.",
           callout: "Token-level PSM rearrangement plus execution verification powers modern code assistants."
         }
       ],

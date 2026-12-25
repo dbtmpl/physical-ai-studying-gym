@@ -547,7 +547,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       id: "intro-l10-hook",
       kicker: "Memory & Precision Bottleneck",
       title: "Fitting a 70B Fine-Tune Onto One 80 GiB GPU",
-      body: "Full fine-tuning of a 70B language model needs over 1,050 GiB of GPU memory, yet a single H100 holds only 80 GiB. How do we compress weights and optimizer states onto one chip without crushing outlier channels or corrupting merged skills? On the left panel, the blue Frobenius error curve and green energy curve trace how rank-$r$ adapters capture task updates at the orange rank marker ($r=16$); on the right panel, stacked memory bars compare weights (blue), gradients (purple), optimizer states (orange), and activations (green) against the dashed 80 GiB limit.",
+      body: "Full BF16 Adam training of a 70B model needs `1,050.2 GiB` HBM: `130.4 GiB` weights (`2 B/param`), `130.4 GiB` grads (`2 B/param`), `782.3 GiB` FP32 master weights, momentum, and variance (`12 B/param`), plus `7.2 GiB` activations vs one `80 GiB` H100. Standard 70B LoRA ($r = 16$) still uses `144.6 GiB` (`131.4 GiB` BF16 base plus adapter), while QLoRA ($r = 16$) fits in `48.1 GiB` (`35.6` NF4 base+adapter, `7.1` grads/Adam, `5.4` activations). Left traces Frobenius error and energy vs $r$; right stacks HBM vs `80 GiB`.",
       callout: "Freezing 4-bit quantized weights and updating only low-rank adapters brings 70B training under 80 GiB.",
       presetPatch: { view: "peft", modelBillions: 70, method: "qlora", loraRank: 16 }
     },
@@ -555,7 +555,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       id: "intro-l10-awq",
       kicker: "Salient Channel Protection",
       title: "Why Naive 4-Bit Rounding Breaks Outlier Features",
-      body: "Transformer activations contain rare outlier channels an order of magnitude larger than typical coordinates. Uniform 4-bit rounding clips or coarsens the weights multiplying those channels, spiking output distortion. Switching to activation-aware weight quantization scales salient weights up before rounding and divides activations by the same factor, preserving matrix products.",
+      body: "Transformer layers contain rare **salient outlier channels** (roughly 1% of input coordinates $x_i$ carrying `12x` typical amplitude here) that amplify weight rounding noise $\\Delta w_i$ inside $y = \\sum_i w_i x_i$. On the left (or top) 4-bit MSE bars, **uniform INT4** (15 symmetric bins) suffers `0.326` output error, while **NormalFloat4** (NF4: 16 equal-probability Gaussian quantile bins denser near zero) cuts that to `0.166`. **Activation-Aware Weight Quantization** (AWQ) scales salient weight columns by $s = 3 > 1$ before rounding and divides $x_i$ by $s$, preserving $w_i x_i$ and dropping MSE to `0.046`.",
       callout: "Protecting the top salient weight channels preserves precision without mixed-precision hardware.",
       presetPatch: { view: "quant", quantBits: "4", useAwq: false }
     },
@@ -563,7 +563,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       id: "intro-l10-peft",
       kicker: "Low-Rank Subspaces",
       title: "LoRA, DoRA & Projected Optimizer States",
-      body: "Weight updates during fine-tuning exhibit rapid singular-value decay, so a low-rank product $B A$ captures nearly all task energy. Weight-decomposed adaptation separates scalar magnitudes from directional updates to close the gap with full tuning, while gradient low-rank projection shrinks Adam momentum buffers when adapting full weight matrices.",
+      body: "Fine-tuning weight updates exhibit rapid **singular-value decay**, so a low-rank product $BA$ ($r \\ll d$) cuts **Frobenius approximation error** quickly on the left (or top) curve. **LoRA** freezes base weights $W_0$ and learns only $BA$. **DoRA** (Weight-Decomposed Low-Rank Adaptation) decouples $W_0 + BA$ into a trainable per-column magnitude $m$ times a normalized direction to mirror full tuning. **QLoRA** packs frozen weights into 4-bit NF4 with double-quantized block scales (`~0.53 B/param`), whereas **GaLore** keeps full BF16 weights and projects gradients onto rank-$r$ subspaces to shrink Adam states.",
       callout: "Low-rank structure compresses both trainable adapter parameters and optimizer momentum buffers.",
       presetPatch: { view: "peft", modelBillions: 7, method: "dora", loraRank: 16 }
     },
@@ -571,7 +571,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       id: "intro-l10-merge",
       kicker: "Zero-Training Composition",
       title: "Combining Specialist Adapters Without Sign Collapse",
-      body: "Once specialist adapters are trained on distinct domains, linear weight averaging fails whenever task vectors oppose each other in sign. Trimming small noisy deltas and electing a consensus sign per coordinate lets merged models retain both skills. This closes the deployment loop with [Lab L.6](#lab=llm-serving-paged-kv-speculative-peft-ptq) and [Lab L.3](#lab=distributed-5d-parallelism-zero-fsdp).",
+      body: "Specialists trained from one base form **task vectors** $\\tau_k = W_k - W_{\\text{base}}$ at **conflict angle** $\\theta \\in [0, 180]$ deg. At `135 deg` on the left (or top), **Linear Sum** cancels opposite signs (`66.9%` on both tasks), **Task Arithmetic** scales by $\\lambda$, and **SLERP** interpolates on a sphere. **TIES** trims the bottom 35% deltas, elects majority-mass signs, and averages agreeing values. See [Lab L.6](#lab=llm-serving-paged-kv-speculative-peft-ptq) and [Lab L.3](#lab=distributed-5d-parallelism-zero-fsdp).",
       callout: "Trimming redundant coordinates and resolving sign conflicts prevents destructive task cancellation.",
       presetPatch: { view: "merge", mergeMethod: "ties", mergeConflictDeg: 135, mergeLambda: 0.7 }
     }
@@ -581,14 +581,14 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
     {
       id: "step-l10-quant",
       title: "Outlier Quantization & AWQ Scaling",
-      body: "Inspect the left bar chart comparing uniform rounding, normal-float quantile coding, and activation-aware scaling at 4-bit precision. Because one salient input channel carries $12\\times$ amplitude, uniform rounding leaves output MSE near $0.166$. Toggle AWQ outlier protection on to scale salient weights before rounding and watch the error drop sharply across the 4-bit sweep on the right.",
+      body: "Inspect the left (or top) 4-bit MSE bar chart comparing three strategies when one salient input channel carries `12x` typical amplitude. Naive **uniform INT4** leaves output MSE at `0.326` because symmetric bins waste precision on rare tails; unscaled **NF4** quantile bins reduce that to `0.166`, yet still ignore the giant input multiplier. Toggle **AWQ Outlier Scaling** on to apply per-channel scaling ($s = 3$) and watch 4-bit error fall to `0.046` (over `7x` below uniform INT4 and over `3.5x` below NF4) on the right (or bottom) precision sweep.",
       tryPrompt: "Keep 4-bit precision selected and enable AWQ outlier scaling to drop output distortion below 0.06.",
       presetPatch: { view: "quant", quantBits: "4", useAwq: false },
       visibleControls: ["view", "quantBits", "useAwq"],
       visibleLayers: ["quant"],
       focusHandles: ["precision-handle"],
       takeaway: "Scaling salient channels prior to 4-bit rounding slashes outlier-amplified output distortion without changing bit-width.",
-      whyExplanation: "Because quantization step size scales with each block's maximum weight, multiplying salient weights by $s > 1$ before rounding reduces their relative rounding noise by $s$, while dividing the corresponding input channel by $s$ keeps the exact dot product unchanged.",
+      whyExplanation: "Quantization step size follows each tensor's largest absolute weight. Pre-multiplying the high-activation weight column by $s = 3$ lifts it above background rounding noise before INT4 snapping, and dividing the matching input activation by $s$ cancels the scale factor inside the matrix product.",
       goal: {
         prompt: "In the Quant & AWQ view at INT4 precision, enable AWQ outlier scaling.",
         check: (sim: LabL10Sim) => {
@@ -609,8 +609,9 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       bridgePages: [
         {
           id: "bridge-l10-1",
+          kicker: "Outlier Amplification",
           title: "Why Salient Channels Dominate Rounding Error",
-          body: "In a dot product $y = \\sum_i w_i x_i$, weight rounding noise $\\Delta w_i$ is multiplied directly by the input activation $x_i$. Even if only 1% of channels carry outlier activations, their squared error contribution dominates total perplexity loss unless per-channel scaling shifts precision toward them.",
+          body: "In a dot product $y = \\sum_i w_i x_i$, any weight rounding error $\\Delta w_i$ gets multiplied directly by input activation $x_i$ before summing. Because squared output error grows with $(x_i \\Delta w_i)^2$, a single `12x` outlier channel magnifies its quantization error `144x` relative to a unit channel. Even if only 1% of activations spike this way, they dominate total perplexity collapse, which is why protecting salient columns beats adding finer uniform bins everywhere.",
           callout: "Error in $y$ scales with $|x_i \\Delta w_i|$, so protecting high-$|x_i|$ columns is far more effective than finer uniform bins."
         }
       ],
@@ -635,14 +636,14 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
     {
       id: "step-l10-dora",
       title: "LoRA Rank-r Subspace & DoRA",
-      body: "Examine the singular-value decay curve on the left panel. At rank $r = 4$, the low-rank matrix still leaves substantial Frobenius approximation error. Standard LoRA couples weight magnitude and direction inside $W_0 + B A$, whereas DoRA decouples a learnable per-column magnitude vector from the directional update. Switch to DoRA and raise rank $r$ to at least $16$ (or drag the handle right) to capture over $95\\%$ of task energy.",
+      body: "Examine the singular-value decay curve on the left (or top) panel. At **Adapter Rank r** $= 4$, the low-rank matrix leaves a large relative **Frobenius error** of `0.546`, capturing only 70.2% of task energy. Raising rank to `16` slices that error to `0.094` and captures 99.1% of energy because most update energy concentrates in the leading singular vectors. Standard LoRA couples length and direction inside $W_0 + BA$, whereas **DoRA** splits out a trainable column magnitude vector. Switch to **DoRA** and raise **Adapter Rank r** to at least `16`.",
       tryPrompt: "Select DoRA in the PEFT view and increase rank r to 16 or higher.",
       presetPatch: { view: "peft", modelBillions: 7, method: "lora", loraRank: 4 },
       visibleControls: ["view", "method", "loraRank"],
       visibleLayers: ["peft"],
       focusHandles: ["rank-handle"],
       takeaway: "Rank r >= 16 captures over 95% of task-update energy, and DoRA aligns magnitude-direction dynamics with full fine-tuning.",
-      whyExplanation: "Fine-tuning updates concentrate along a small number of dominant singular vectors, so low rank suffices. Decoupling the column norm vector lets the low-rank adapter focus purely on rotating weight directions, matching full-parameter learning behavior.",
+      whyExplanation: "Because task updates decay exponentially across singular modes, expanding rank from `4` to `16` picks up nearly all remaining spectral variance. Separately learning per-column norms prevents the rank-limited adapter from spending capacity just rescaling vectors, matching full-parameter learning trajectories more closely.",
       goal: {
         prompt: "Select the DoRA regime and raise adapter rank r to at least 16.",
         check: (sim: LabL10Sim) => sim.view === "peft" && sim.method === "dora" && sim.loraRank >= 16,
@@ -651,8 +652,9 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       bridgePages: [
         {
           id: "bridge-l10-2",
+          kicker: "Vector Decomposition",
           title: "Magnitude vs Direction in Weight Updates",
-          body: "Empirical weight analysis shows full fine-tuning often changes either the direction or the magnitude of a weight vector independently, whereas standard LoRA forces coupled linear scaling. Decomposing $W'$ into a directional unit matrix and a trainable magnitude vector removes that coupling.",
+          body: "In Step 1 we protected frozen weights from rounding distortion; now we decide how to parameterize new task updates without updating every entry. Empirical analysis of full fine-tuning reveals that layers often rotate a column vector's direction independently of changing its length, whereas vanilla LoRA forces linear coupling through $W_0 + BA$. **DoRA** explicitly decomposes the updated matrix into a trainable per-column magnitude vector $m$ multiplying unit-normalized directional columns, adding tiny parameter overhead (`0.004 B/param`) for stronger expressivity.",
           callout: "Separating norm scaling from directional rotation improves convergence at low adapter rank."
         }
       ],
@@ -677,14 +679,14 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
     {
       id: "step-l10-qlora-galore",
       title: "QLoRA & GaLore Optimizer Memory",
-      body: "Compare the stacked HBM memory bars on the right panel at 70B scale. Even with rank-16 LoRA, frozen BF16 base weights occupy 131 GiB and exceed the dashed 80 GiB single-GPU ceiling. Switching to QLoRA stores frozen base weights in 4-bit NF4 with double quantization, dropping total memory to roughly 48 GiB. Contrast this with GaLore, which keeps full weights in BF16 while projecting Adam optimizer states into a low-rank subspace.",
+      body: "Compare the stacked HBM memory bars on the right (or bottom) panel at **Model Size** `70B`. Even with rank-16 **LoRA**, frozen BF16 base weights plus adapter take `131.4 GiB`, pushing total HBM to `144.6 GiB` above the dashed `80 GiB` single-GPU ceiling. Switching to **QLoRA** stores the frozen base in 4-bit NF4 with double quantization (`~0.53 B/param`), pulling weights down to `35.6 GiB` and total memory to `48.1 GiB`. **GaLore** instead keeps full BF16 weights while shrinking Adam states in a rank-$r$ gradient subspace.",
       tryPrompt: "Keep model size at 70B and switch to QLoRA so the entire fine-tune fits under 80 GiB.",
       presetPatch: { view: "peft", modelBillions: 70, method: "lora", loraRank: 16 },
       visibleControls: ["view", "modelBillions", "method", "loraRank"],
       visibleLayers: ["peft"],
       focusHandles: ["rank-handle"],
       takeaway: "QLoRA fits 70B fine-tuning onto one 80 GiB GPU by compressing frozen base weights to 4-bit NF4 alongside tiny rank-r Adam states.",
-      whyExplanation: "In full tuning, Adam stores fp32 weights, momentum, and variance (12 bytes/param), blowing past 80 GiB at 70B. LoRA shrinks optimizer states by adapting only B and A, and QLoRA shrinks the frozen base weights 3.7x via 4-bit NF4 so the total fits on one GPU.",
+      whyExplanation: "Adapters alone trim only the gradient and Adam pools (`1.0 GiB` plus `6.1 GiB` at `70B`, `r = 16`), leaving the `131.4 GiB` BF16 base tensor untouched. Compressing that frozen base tensor nearly `4x` into double-quantized 4-bit NF4 clears the `80 GiB` H100 ceiling with `31.9 GiB` to spare.",
       goal: {
         prompt: "Keep model size >= 65B and switch to QLoRA to bring total GPU memory under 80 GiB.",
         check: (sim: LabL10Sim) => {
@@ -707,8 +709,9 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       bridgePages: [
         {
           id: "bridge-l10-3",
+          kicker: "HBM Memory Ledger",
           title: "Where GPU Memory Actually Goes During Training",
-          body: "Standard mixed-precision Adam allocates 2 bytes for BF16 parameters, 2 bytes for gradients, and 12 bytes per trainable parameter for FP32 master weights plus first and second moments. Compressing both the frozen base weights (QLoRA) and the trainable optimizer states (LoRA or GaLore) unlocks single-GPU tuning.",
+          body: "Step 2 shrunk the trainable adapter subspace, yet single-GPU feasibility depends on all four HBM pools together. Mixed-precision Adam allocates `2 B/param` for BF16 weights, `2 B/param` for gradients, and `12 B/param` for FP32 master weights plus first and second moments (`16 B/param` total before activations). At `70B`, **QLoRA** compresses both optimizer states (via low-rank adapters) and the frozen base matrix (via 4-bit NF4 + double-quantized block scales), whereas **GaLore** shrinks only optimizer states while keeping `130.4 GiB` BF16 weights for full-rank updates.",
           callout: "Optimizer states consume 6x more memory than weights in full training; QLoRA compresses both."
         }
       ],
@@ -733,14 +736,14 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
     {
       id: "step-l10-ties",
       title: "Model Merging & Sign Interference",
-      body: "Examine the task-delta geometry in the left panel at conflict angle $\\theta = 135^\\circ$. Under naive linear summing, opposite-sign coordinates cancel out and inflate conflict norm, pulling retention down symmetrically on both tasks. Switch the merging rule to TIES to trim noisy small-magnitude weights, elect the dominant sign per coordinate, and merge agreeing deltas.",
+      body: "Switch to **Model Merging** at **Task Conflict Angle** `135 deg` and **Merge Scale Lambda** `0.70` (conflict norm `3.57`). Under naive **Linear Sum**, opposing coordinates cancel directly across the blue Task A and orange Task B arrows on the left (or top), pinning both retention curves on the right (or bottom) down at 66.9%. Switch **Merging Rule** to **TIES** to trim the bottom 35% small noisy deltas, elect each coordinate's majority-mass sign, and merge only agreeing entries (lifting sharper Task A retention to 73.4% vs 57.1% on Task B here).",
       tryPrompt: "With task conflict angle at 120 deg or higher, switch from Linear Sum to TIES merging.",
       presetPatch: { view: "merge", mergeMethod: "sum", mergeConflictDeg: 135, mergeLambda: 0.7 },
       visibleControls: ["view", "mergeMethod", "mergeConflictDeg", "mergeLambda"],
       visibleLayers: ["merge"],
       focusHandles: ["conflict-handle"],
       takeaway: "Trimming low-magnitude noise and electing consensus signs prevents destructive sign cancellation when merging conflicting task vectors.",
-      whyExplanation: "Fine-tuned task deltas contain many small noisy coordinates whose opposite signs cancel informative updates during naive averaging. TIES keeps only top-magnitude entries, resolves sign conflicts by majority mass, and averages only agreeing parameters.",
+      whyExplanation: "Most entries in fine-tuned deltas are small noise rather than critical features. Zeroing out the bottom 35% before majority-mass sign election stops opposing clutter from cancelling dominant coordinates, though the stronger-magnitude task can win contested ties asymmetrically.",
       goal: {
         prompt: "Keep conflict angle >= 120 deg and switch the merging rule to TIES.",
         check: (sim: LabL10Sim) => sim.view === "merge" && sim.mergeConflictDeg >= 120 && sim.mergeMethod === "ties",
@@ -749,8 +752,9 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       bridgePages: [
         {
           id: "bridge-l10-4",
+          kicker: "Sign Interference",
           title: "Task Vectors and Constructive Interference",
-          body: "In Task Arithmetic, each skill is a displacement vector $\\tau_k = W_k - W_{\\text{base}}$ from the pretrained initialization. Simply adding $\\tau_A + \\tau_B$ fails when two tasks push shared weights in opposite directions; TIES resolves that tug-of-war coordinate by coordinate.",
+          body: "Step 3 showed how to train specialist adapters cheaply on one GPU; combining several specialists without retraining starts with **task vectors** $\\tau_k = W_k - W_{\\text{base}}$. Simply summing $\\tau_A + \\tau_B$ works when vectors point together ($\\theta \\approx 0^\\circ$), yet fails sharply past $90^\\circ$ as opposite signs cancel useful features. **Task Arithmetic** rescales the sum by $\\lambda$, **SLERP** walks along the sphere between two endpoints, and **TIES** resolves coordinate tug-of-war in three steps: Trim, Elect Sign, and disjoint Merge.",
           callout: "TIES decouples magnitude trimming from sign election before averaging surviving parameters."
         }
       ],

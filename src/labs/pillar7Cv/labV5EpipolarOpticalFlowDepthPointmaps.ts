@@ -503,7 +503,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       id: "intro-1",
       kicker: "Stereo Triangulation",
       title: "Why Narrow Camera Baselines Amplify Depth Noise",
-      body: "Place two cameras just 15 cm apart on a mobile robot and a single pixel of matching jitter turns into meters of range error at 6 m. Right now, the left panel projects 30 tracked features onto Camera 2 with slanted blue epipolar lines, green RANSAC inliers, and red outliers; the right panel plots hyperbolic triangulation uncertainty $1/B$ against baseline $B$ with a blue current-state dot and bottom drag handle.",
+      body: "Two cameras placed only 15 cm apart turn tiny pixel matching errors into large range error at distance $Z$, a real ray-geometry limit. Stereo baseline $B$ separates camera centers, focal length $f$ sets angular resolution, and pixel noise $\\sigma_{\\text{px}}$ jitters each match along Camera 2's slanted blue epipolar lines ($x_2^\\top F x_1 = 0$, fundamental matrix $F$). On the left (or top), 8-point RANSAC splits green consensus inliers from red outliers; the right (or bottom) blue $1/B$ curve and orange dot plot $\\sigma_Z \\approx Z^2\\sigma_{\\text{px}}/(fB)$ (0.60 m error at $B = 0.15$ m).",
       callout:
         "Triangulation depth error grows inversely with stereo baseline $B$ and quadratically with scene distance $Z$.",
       presetPatch: {
@@ -518,7 +518,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       id: "intro-2",
       kicker: "Optical Flow",
       title: "1D Edges Trigger the Aperture Problem",
-      body: "Zooming into a 5x5 local window around a straight intensity edge reveals why single-patch optical flow cannot tell motion along the edge from motion across it. The local structure tensor collapses to rank 1, leaving an entire constraint line of valid velocities instead of a unique flow vector.",
+      body: "When consecutive video frames arrive milliseconds apart, estimating motion between them yields optical flow $(u, v)$, the horizontal and vertical pixel velocity. Assuming constant brightness gives one constraint, $I_x u + I_y v + I_t = 0$, where $I_x, I_y$ are spatial gradients and $I_t$ is temporal change. Lucas-Kanade pools those equations inside a 5x5 patch $W$ into a 2x2 structure tensor $M$. On this straight 1D edge, parallel gradient vanishes ($\\lambda_1 = 1.745$, $\\lambda_2 = 0.000$), trapping the blue arrow at normal flow $(1.50, 0.00)$ instead of the green true velocity $(1.50, 1.00)$.",
       callout:
         "Only 2D corners with two large structure-tensor eigenvalues pin down the full velocity vector locally.",
       presetPatch: { view: "flow", flowTexture: "edge" }
@@ -527,7 +527,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       id: "intro-3",
       kicker: "Monocular Depth",
       title: "Single-Image Depth Carries Unknown Scale and Shift",
-      body: "A single monocular frame cannot distinguish a close toy car from a distant full-size sedan without metric priors. Because diverse depth datasets carry arbitrary scale and depth-offset conventions, MiDaS trains with a scale-and-shift-invariant loss that aligns predictions affinely before penalizing errors.",
+      body: "A single camera frame suffers gauge ambiguity: without metric priors, a close toy car looks identical to a distant full-size sedan, and public datasets record depth with incompatible scales and offsets. MiDaS resolves this using Scale-and-Shift-Invariant (SSI) loss, solving per-image least-squares affine scale $s^*$ and shift $t^*$ to snap raw red dashed predictions onto green ground truth (blue curve). At Depth Scale 1.8x and Depth Shift 2.6 m, naive L1 error balloons to 5.58 m while SSI error stays 0.007 m; at 2.3x and 4.0 m, naive L1 hits 8.85 m versus 0.007 m SSI.",
       callout:
         "Scale-and-shift-invariant alignment lets one monocular backbone learn across incompatible depth sensors.",
       presetPatch: { view: "ssi", monocularScale: 1.8, monocularShift: 2.6 }
@@ -536,7 +536,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       id: "intro-4",
       kicker: "Shared-Frame 3D",
       title: "DUSt3R Regresses Pointmaps Without Known Extrinsics",
-      body: "Classical pipelines calibrate intrinsics, run 8-point RANSAC, and triangulate sparse points step by step. DUSt3R turns two uncalibrated images directly into paired dense 3D pointmaps expressed in the first camera frame, recovering relative pose and scale by similarity alignment.",
+      body: "Classical reconstruction chains calibration, RANSAC, and triangulation across separate brittle stages. Building toward active multi-view perception from [Lab V.4](#lab=generative-perception-active-eig-world-eval), DUSt3R regresses two dense 3D pointmaps $X_1$ and $X_2$ directly in View 1 coordinates without known camera extrinsics. On the left (or top) top-down map, blue View 1 circles and orange View 2 crosses fuse together via closed-form Sim(3) Horn quaternion Procrustes alignment (positive scale $s > 0$, rotation $R \\in SO(3)$ as in [Lab 4.4](#lab=so3-quaternions-lie-algebra), translation $t$), holding RMSE below 0.01 m across wide yaw.",
       callout:
         "Direct two-view 3D pointmap regression unifies matching, depth, and relative pose into one geometric representation.",
       presetPatch: { view: "dust3r", baselineM: 1.2, camYawDeg: 18, monocularScale: 1.6 }
@@ -547,7 +547,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
     {
       id: "step-1",
       title: "Widen Baseline to Collapse Stereo Depth Uncertainty",
-      body: "In the left panel, green points land tightly on their epipolar lines ($x_2^\\top F x_1 = 0$) while red mismatches are rejected by 8-point RANSAC. On the right curve, your current 0.25 m baseline sits near the steep cliff where sub-pixel noise triggers large metric error. Drag the baseline handle or slider up to at least 1.50 m and watch the uncertainty drop.",
+      body: "The left (or top) frame draws slanted blue epipolar lines on Camera 2 where each Camera 1 ray can intersect; true green matches sit along those lines while red false matches are rejected by 8-point RANSAC consensus. At your starting Baseline of 0.25 m on the right (or bottom) hyperbolic curve, shallow ray angles amplify pixel jitter to 0.40 m triangulation error ($\\sigma_Z = 0.41$ m). Drag the bottom handle or raise Baseline (m) to at least 1.50 m and watch error fall roughly 6x down to 0.06 m ($\\sigma_Z = 0.07$ m).",
       tryPrompt: "Raise Baseline to 1.50 m or higher in Epipolar view.",
       presetPatch: {
         view: "epipolar",
@@ -561,7 +561,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       takeaway:
         "Widening stereo baseline directly shrinks triangulation depth variance in inverse proportion to baseline.",
       whyExplanation:
-        "When camera rays intersect at a shallow angle under a narrow baseline, a small horizontal pixel error shifts the ray intersection far along the depth axis. Doubling the baseline halves that geometric sensitivity.",
+        "With cameras close together, both viewing rays travel almost parallel, so a 1.4 px disparity mistake slides their estimated crossing point dramatically farther forward or back along depth. Separating the cameras widens the triangulation triangle, shrinking sensitivity proportionally to $1/B$ without changing image resolution or RANSAC.",
       goal: {
         prompt: "Raise Baseline to 1.50 m or higher in Epipolar view.",
         check: (sim: LabV5Sim) => sim.view === "epipolar" && sim.baselineM >= 1.5,
@@ -588,7 +588,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
     {
       id: "step-2",
       title: "Break the Optical Flow Aperture Ambiguity at a Corner",
-      body: "Notice how the 5x5 patch on the left depicts a vertical 1D edge: the solved blue Lucas-Kanade arrows point strictly horizontally, missing the vertical component of the dashed green true flow. On the right, the second structure-tensor eigenvalue is near zero. Switch Patch Texture to 2D Corner to unlock rank-2 gradients and recover the true diagonal flow.",
+      body: "Look at the 5x5 grayscale patch on the left (or top): it shows a vertical 1D edge moving diagonally right and down at true green flow $(1.50, 1.00)$. Because brightness changes only horizontally across the wall, the blue Lucas-Kanade arrows recover normal flow $(1.50, 0.00)$ and miss the vertical slide. On the right (or bottom), eigenvalue $\\lambda_1 = 1.745$ towers over $\\lambda_2 = 0.000$, creating an orange dashed constraint line of valid solutions. Switch Patch Texture to 2D Corner to add vertical gradient and unlock the full vector.",
       tryPrompt: "Switch to Optical Flow view and set Patch Texture to 2D Corner.",
       presetPatch: { view: "flow", flowTexture: "edge" },
       bridgePages: [
@@ -596,7 +596,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
           id: "bridge-v5-2",
           kicker: "Small-Baseline Motion",
           title: "From Wide-Baseline Geometry to Pixel-Level Optical Flow",
-          body: "When consecutive video frames are separated by milliseconds instead of meters, stereo matching shrinks into local optical flow estimation. Here the bottleneck is no longer ray angle, but whether local image gradients span two independent directions so brightness constancy yields a unique velocity.",
+          body: "Moving from wide stereo pairs to consecutive video frames shrinks the camera gap from meters down to milliseconds. Here triangulation geometry gives way to local optical flow, tracking how pixel patterns slide across the image plane over one tick. The bottleneck is no longer ray angle, but texture geometry inside the tracking window: a window containing only a straight edge cannot tell motion along the contour from motion across it, causing the classic aperture problem.",
           callout:
             "Dense methods like RAFT resolve flat and edge ambiguities globally using all-pairs correlation volumes."
         }
@@ -606,7 +606,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       takeaway:
         "A 2D corner produces two large structure-tensor eigenvalues, curing the 1D aperture ambiguity locally.",
       whyExplanation:
-        "Along a straight 1D edge, brightness constancy gives one linear equation in two velocity unknowns, leaving motion parallel to the edge unobservable. Adding an orthogonal gradient at a corner creates two intersecting constraint lines that pin down the full velocity vector.",
+        "Brightness constancy supplies one linear equation in two unknowns $(u, v)$ per pixel. Along a straight edge every patch pixel produces the same parallel equation, leaving a rank-1 structure tensor whose nullspace slides freely along the contour. Introducing a perpendicular corner edge supplies an independent constraint line, making the tensor rank 2 ($\\lambda_1 = 1.016, \\lambda_2 = 0.517$) with one unique crossing at $(1.50, 1.00)$.",
       goal: {
         prompt: "Switch to Optical Flow view and set Patch Texture to 2D Corner.",
         check: (sim: LabV5Sim) => sim.view === "flow" && sim.flowTexture === "corner",
@@ -633,7 +633,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
     {
       id: "step-3",
       title: "Expose Scale-Shift Ambiguity vs MiDaS SSI Alignment",
-      body: "On the left, the red dashed monocular prediction tracks the green ground-truth profile up to an affine stretch and offset, while the blue SSI-aligned curve snaps directly onto truth. Currently scale is 1.0 and shift is 0.0 m. Raise Depth Scale to at least 2.0x and Depth Shift to at least 3.0 m to watch naive L1 blow up while SSI error stays tiny.",
+      body: "In Monocular SSI view, the left (or top) curve compares true depth (green), raw monocular predictions (red dashed), and SSI-aligned predictions (blue). Starting at Depth Scale 1.00x and Depth Shift 0.0 m, the curves overlap cleanly with naive L1 error at just 0.01 m. Raise Depth Scale to at least 2.00x and Depth Shift (m) to at least 3.0 m to introduce a steep affine stretch and offset: naive L1 shoots past 6.73 m on the right (or bottom) bar chart, while least-squares SSI alignment recovers the shape at 0.007 m error.",
       tryPrompt: "In Monocular SSI view, set Depth Scale >= 2.0x and Depth Shift >= 3.0 m.",
       presetPatch: { view: "ssi", monocularScale: 1.0, monocularShift: 0.0 },
       bridgePages: [
@@ -641,7 +641,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
           id: "bridge-v5-3",
           kicker: "Single-View Depth",
           title: "When Only One Image Is Available, Metric Scale Disappears",
-          body: "Optical flow and stereo rely on multiple viewpoints, yet embodied agents often receive single monocular frames or train on mixed datasets with different camera focal lengths and depth conventions. Resolving this requires a training loss invariant to global scale and translation along depth.",
+          body: "Stereo triangulation and optical flow both rely on matching features across at least two camera frames. Embodied robots often must infer geometry from a single monocular photo, and foundation depth models must combine diverse training datasets whose sensors measure disparity or depth in different unknown units and zero offsets. Without a scale-and-shift-invariant objective, mixing those incompatible labels forces the neural network to fight contradictory metric errors rather than learning clean 3D shape.",
           callout:
             "MiDaS fits optimal scale and shift per image before evaluating depth accuracy."
         }
@@ -651,7 +651,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       takeaway:
         "MiDaS scale-and-shift-invariant alignment isolates relative 3D scene structure from unknown global affine factors.",
       whyExplanation:
-        "Because monocular images lack an absolute meter ruler, raw L1 loss penalizes valid relative depth predictions whenever scale or offset differs. Solving least-squares affine alignment before scoring removes global gauge ambiguity cleanly.",
+        "Relative depth structure depends on depth ordering and ratios between scene surfaces, not on an arbitrary global multiplier or additive offset. Raw L1 penalizes that harmless gauge mismatch heavily, drowning out geometric signal. Fitting $(s^*, t^*)$ per image cancels the affine distortion before scoring, keeping the residual purely focused on structural accuracy.",
       goal: {
         prompt: "In Monocular SSI view, set Depth Scale >= 2.00x and Depth Shift >= 3.0 m.",
         check: (sim: LabV5Sim) =>
@@ -680,7 +680,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
     {
       id: "step-4",
       title: "Align Uncalibrated DUSt3R Pointmaps via Sim(3)",
-      body: "On the left top-down map, DUSt3R predicts View 1 points (blue circles) and View 2 points (orange crosses) directly in one shared 3D frame without known camera extrinsics, using Sim(3) Procrustes alignment just like the rigid transforms in [Lab 4.4](#lab=so3-quaternions-lie-algebra). Rotate Camera Yaw to 25 deg or higher to verify alignment across wide viewpoint changes.",
+      body: "The left (or top) top-down $(X, Z)$ map shows Camera 1 (blue) and Camera 2 (orange with its yaw arrow) observing shared scene points. Rather than requiring pre-calibrated camera extrinsics, DUSt3R regresses both View 1 circles and View 2 crosses in one reference frame and aligns them with Sim(3) Procrustes similarity recovery (matching the rigid 3D rotations from [Lab 4.4](#lab=so3-quaternions-lie-algebra)). Starting at 8 deg, rotate Camera Yaw (deg) magnitude to 25 deg or higher to verify alignment RMSE stays below 0.01 m.",
       tryPrompt: "Switch to DUSt3R 3D view and set Camera Yaw magnitude to 25 deg or higher.",
       presetPatch: {
         view: "dust3r",
@@ -693,7 +693,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
           id: "bridge-v5-4",
           kicker: "Pointmap Foundation",
           title: "Unifying Two-View Geometry and Monocular Depth in One Frame",
-          body: "Instead of predicting uncalibrated relative depth per image and running brittle post-hoc triangulation, DUSt3R regresses two dense 3D pointmaps directly in View 1 coordinates. Combined with active viewpoint selection from [Lab V.4](#lab=generative-perception-active-eig-world-eval), this lets robots fuse multi-view geometry without pre-calibration.",
+          body: "So far we solved three separate subproblems: wide-baseline epipolar matching, frame-to-frame optical flow, and single-view relative depth. Classical 3D mapping chains them sequentially, meaning an early calibration slip breaks every downstream step. DUSt3R unifies the pipeline by predicting paired dense 3D pointmaps for both views directly inside View 1's coordinate system. Combined with active viewpoint planning from [Lab V.4](#lab=generative-perception-active-eig-world-eval), this lets robots fuse uncalibrated scenes directly.",
           callout:
             "Expressing both views in View 1 coordinates turns multi-view reconstruction into direct Sim(3) pointmap registration."
         }
@@ -703,7 +703,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       takeaway:
         "Sim(3) Procrustes alignment recovers scale, rotation, and translation directly from DUSt3R pointmaps.",
       whyExplanation:
-        "Because DUSt3R outputs corresponding 3D coordinates for both views in a common reference frame up to an unknown global scale, Horn quaternion Procrustes alignment recovers the exact similarity transform even across large camera rotations.",
+        "Because pixel-aligned pointmap predictions already encode 3D correspondences across both views up to one global scale factor, closed-form Horn quaternion Procrustes alignment finds the unique optimal scale, rotation matrix, and translation minimizing squared point gaps. That single algebraic step stays accurate even across wide camera rotations where small-baseline flow assumptions fail.",
       goal: {
         prompt: "Switch to DUSt3R 3D view and set Camera Yaw magnitude to 25 deg or higher.",
         check: (sim: LabV5Sim) => sim.view === "dust3r" && Math.abs(sim.camYawDeg) >= 25,

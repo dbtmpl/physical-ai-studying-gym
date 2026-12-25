@@ -282,40 +282,40 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
       id: "intro-1",
       kicker: "Graphical Models",
       title: "Why Pixelwise Masks Need Spatial Coherence",
-      body: "An autonomous warehouse picker classifies camera pixels independently, leaving salt-and-pepper noise speckles across smooth pallets whenever sensor noise spikes. Pairwise Potts penalties from Markov Random Fields ([Lab M.5](#lab=graphical-models-dsep-belief-prop)) penalize neighboring pixels that disagree on label. On screen right now, the left (or top) panel compares the noisy $10 \\times 10$ unary grid beside the ICM output above a $\\lambda$ drag handle, while the right (or bottom) panel plots the flat $\\lambda = 0$ energy baseline across five sweeps.",
-      callout: "Unary evidence tells each pixel what it looks like; pairwise Potts terms tell neighbors to agree.",
+      body: "A warehouse robot needs crisp pixel masks to grasp parts without clipping nearby bins. Independent pixelwise classification assigns unary data cost $\\psi_u(y_i)$ per pixel, leaving 18% salt-and-pepper speckles (a classifier artifact) and 41% initial IoU on this $10 \\times 10$ grid. Pairwise Potts penalties $\\lambda \\cdot \\mathbb{I}[y_i \\ne y_j]$ from Markov Random Fields ([Lab M.5](#lab=graphical-models-dsep-belief-prop)) penalize disagreeing neighbors ($\\mathbb{I} = 1$ on mismatch). Left (or top) compares Unary vs ICM grids above the lambda handle; right (or bottom) plots the flat trace ($E = 0.1$) at $\\lambda = 0$.",
+      callout: "Unary evidence scores each pixel alone; pairwise Potts terms reward coherent neighbors.",
       presetPatch: { view: "potts", pottsLambda: 0.0, bilateralSigma: 0.25 }
     },
     {
       id: "intro-2",
       kicker: "Edge Preservation",
       title: "Bilateral Weights Keep Boundaries Sharp",
-      body: "Uniform smoothing blurs real object edges. Contrast-sensitive bilateral weights scale the Potts penalty by $\\exp(-\\Delta I^2 / 2\\sigma^2)$ so smoothing acts strongly across flat interiors yet drops sharply whenever intensity jumps across a boundary.",
-      callout: "Bilateral weighting clears interior speckles while respecting sharp object borders.",
+      body: "Uniform neighbor smoothing erases isolated speckles but blurs sharp object edges. Contrast-sensitive bilateral weights $w_{ij} = \\exp(-(I_i - I_j)^2 / (2\\sigma^2))$ scale the Potts penalty using neighboring pixel intensity difference $\\Delta I = I_i - I_j$ and Bilateral Sigma $\\sigma$. Smoothing acts strongly across flat interiors where $\\Delta I$ is tiny, yet shuts off across sharp edges. Iterated Conditional Modes (ICM) runs 5 deterministic coordinate-descent sweeps, flipping each pixel whenever total energy drops. At $\\lambda = 1.6$, energy falls from 87.0 to 7.9 and Refined IoU jumps from 41% to 100%.",
+      callout: "Bilateral weighting clears interior noise while turning smoothing off across high-contrast edges.",
       presetPatch: { view: "potts", pottsLambda: 1.6, bilateralSigma: 0.25 }
     },
     {
       id: "intro-3",
       kicker: "Prompt Ambiguity",
       title: "One Click Fits Three Nested Masks in SAM",
-      body: "Building on vision encoders in [Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab), Segment Anything (SAM) lets users click an image to extract a mask. A single positive click lands inside a sub-part, the whole object, and the background all at once, leaving high posterior entropy.",
-      callout: "Promptable segmentation emits multiple nested mask candidates when one click is ambiguous.",
+      body: "Building on vision encoders in [Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab), Segment Anything (SAM) lets a robot or user prompt a mask with clicks. On the left (or top) panel, one positive inclusion click $p^+ = (0.48, 0.48)$ falls inside three valid nested scales at once: Sub-part (34.9%), Whole Object (36.7%), and Full Background (28.4%). Rather than averaging incompatible boundaries, SAM outputs all three with high posterior Shannon entropy of 1.58 bits (near $\\log_2 3$). The right (or bottom) panel previews 12 video frames (f0 to f11) with Memory Bank OFF.",
+      callout: "A single click spans nested object scales, keeping posterior mask entropy near its maximum.",
       presetPatch: { view: "sam_mem", samHasNegClick: false, memoryBankEnabled: false }
     },
     {
       id: "intro-4",
       kicker: "Disambiguation",
       title: "Negative Clicks Collapse Mask Entropy",
-      body: "Placing a negative click outside the intended sub-part penalizes larger masks covering that point. Posterior probability concentrates sharply onto the intended region, cutting entropy and isolating the exact segment requested by the user or robot.",
-      callout: "One negative click resolves nested whole-vs-part ambiguity instantly.",
+      body: "Bayesian prompt disambiguation resolves nested scale uncertainty with one extra cue. Adding a single negative exclusion click $p^- = (0.62, 0.48)$ inside Whole Object and Full Background, but outside Sub-part, applies an exclusion penalty to both larger masks. On the left (or top) panel, posterior entropy collapses from 1.58 bits down to 0.13 bits as Sub-part locks at 98.5% probability (Whole Object 0.9%, Full Background 0.7%). On the right (or bottom), Memory Bank remains OFF, so tracking still drops to 15% at frame 6 and recovers only to 53% by frame 11.",
+      callout: "One negative click penalizes conflicting outer scales and isolates the intended sub-part instantly.",
       presetPatch: { view: "sam_mem", samHasNegClick: true, memoryBankEnabled: false }
     },
     {
       id: "intro-5",
       kicker: "Temporal Tracking",
       title: "SAM 2 Streaming Memory Recovers After Occlusion",
-      body: "Frame-to-frame mask propagation drifts whenever another object blocks the view. SAM 2 stores clean historical keyframes in a streaming memory bank so the model re-identifies and snaps back onto the target object the moment the occluder clears.",
-      callout: "A temporal memory bank bridges multi-frame occlusions without losing object identity.",
+      body: "Single-frame mask propagation chains frame $t - 1$ directly into frame $t$, which overwrites the object template with occluder noise whenever a barrier crosses the view. On the right (or bottom) plot, red shading marks 4 blocked frames (f4 to f7): the orange No Mem curve sinks to 10% at f7 and ends at 44% on f11. SAM 2 adds a streaming temporal memory bank, cross-attending current query $Q = f_t$ against clean pre-occlusion keyframes $K, V = \\mathcal{M}_{0:t-1}$ so the blue curve snaps back toward 89% IoU (90% over 3 frames). Tradeoff: storing keyframes costs bounded memory.",
+      callout: "Cross-attending to clean stored keyframes bridges multi-frame occlusions without identity loss.",
       presetPatch: { view: "sam_mem", samHasNegClick: true, memoryBankEnabled: true, occlusionFrames: 4 }
     }
   ],
@@ -324,13 +324,13 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
     {
       id: "step-1",
       title: "Denoise Unary Speckles with Potts ICM",
-      body: "The left panel compares a noisy $10 \\times 10$ unary mask beside the output of five Iterated Conditional Modes (ICM) coordinate-descent sweeps. With Potts Lambda at zero, pairwise smoothness vanishes and speckles remain. Raise Potts Lambda to 1.2 or higher and watch energy descend on the right while mask IoU climbs.",
+      body: "The left (or top) panel compares a noisy $10 \\times 10$ Unary grid against 5 Iterated Conditional Modes (ICM) coordinate-descent sweeps. IoU (intersection over union) divides overlapping foreground pixels by combined foreground pixels; sensor/classifier noise leaves 18% random speckles (41% Init IoU). With Potts Lambda at 0.0, pairwise cost vanishes and the right (or bottom) energy trace sits flat at 0.1. Raise Potts Lambda to 1.2 or higher to watch energy descend (65.3 to 7.7 at 1.2) and Refined IoU hit 100%. Tradeoff: ICM finds local minima fast, unlike global graph cuts.",
       tryPrompt: "Raise Potts Lambda to 1.2 or higher in Potts ICM view.",
       presetPatch: { view: "potts", pottsLambda: 0.0, bilateralSigma: 0.25 },
       visibleControls: ["view", "pottsLambda", "bilateralSigma"],
       focusHandles: ["sim-handle"],
       takeaway: "Bilateral Potts regularization removes isolated speckles while preserving sharp object edges.",
-      whyExplanation: "Each ICM sweep flips any pixel whose energy drops by matching its neighbors, lowering total MRF energy monotonically until the smooth foreground region snaps cleanly to the intensity boundary.",
+      whyExplanation: "ICM tests foreground versus background at each cell while holding neighbors fixed. An isolated noisy flip pays a heavy penalty against surrounding uniform pixels and reverses immediately, whereas sharp borders stay decoupled because $\\exp(-\\Delta I^2 / 2\\sigma^2)$ shrinks near zero across high contrast.",
       goal: {
         prompt: "Raise Potts Lambda to 1.2 or higher in Potts ICM view.",
         check: (sim: LabV2Sim) => sim.view === "potts" && sim.pottsLambda >= 1.2,
@@ -356,7 +356,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
     {
       id: "step-2",
       title: "Resolve SAM Hierarchy with a Negative Click",
-      body: "Switch to the SAM & Memory view. On the left, posterior probabilities span three nested masks matching a positive click at $(0.48, 0.48)$: Sub-part, Whole Object, and Full Background. Toggle SAM Neg Click ON to place a negative click inside Whole Object at $(0.62, 0.48)$ and watch posterior mass lock onto Sub-part while entropy drops.",
+      body: "Step 1 cleaned noisy speckles using fixed intensity edges. Now switch View Mode to SAM & Memory to examine prompt ambiguity. On the left (or top) panel, posterior bars span three nested masks matching positive inclusion click $p^+ = (0.48, 0.48)$: Sub-part (34.9%), Whole Object (36.7%), and Full Background (28.4%), leaving Shannon entropy at 1.58 bits. Toggle SAM Neg Click ON to place exclusion click $p^- = (0.62, 0.48)$ outside Sub-part but inside both larger masks, collapsing entropy to 0.13 bits and locking Sub-part at 98.5%.",
       tryPrompt: "Switch to SAM & Memory view and toggle SAM Neg Click ON.",
       presetPatch: { view: "sam_mem", samHasNegClick: false, memoryBankEnabled: false, occlusionFrames: 3 },
       bridgePages: [
@@ -364,14 +364,14 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
           id: "bridge-2",
           kicker: "Interactive Prompting",
           title: "Turning Clicks into Log-Likelihood Updates",
-          body: "When a single point falls inside multiple valid masks, SAM distributes probability across all matching scales. Adding one negative exclusion point penalizes every larger mask containing that point.",
+          body: "In Step 1, intensity edges separated foreground from background on a static grid. Real scenes stack nested parts: clicking a car door hits the door, the whole car, and the street at once. SAM handles ambiguity via Bayes' rule over candidate masks $m$ rather than blurring scales together. An inclusion click $p^+$ boosts masks containing it, while a negative exclusion click $p^-$ applies likelihood $\\ell(p^- \\notin m)$ that heavily penalizes every outer mask covering that unwanted point.",
           callout: "Positive clicks include candidates; negative clicks prune conflicting outer masks."
         }
       ],
       visibleControls: ["view", "samHasNegClick"],
       focusHandles: ["sim-handle"],
       takeaway: "Adding a negative prompt sharply reduces SAM posterior entropy by excluding nested outer masks.",
-      whyExplanation: "Because the negative click lands inside Whole Object and Full Background but outside Sub-part, Bayes' rule heavily downweights both larger masks and concentrates posterior mass on Sub-part.",
+      whyExplanation: "Posterior updates multiply each mask prior by point-constraint likelihoods before normalizing. Because coordinates $(0.62, 0.48)$ lie inside Whole Object and Full Background yet outside Sub-part, the negative log-likelihood slashes scores for both larger hypotheses and concentrates mass cleanly.",
       goal: {
         prompt: "Switch to SAM & Memory view and turn SAM Neg Click ON.",
         check: (sim: LabV2Sim) => sim.view === "sam_mem" && sim.samHasNegClick === true,
@@ -397,7 +397,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
     {
       id: "step-3",
       title: "Recover Object Identity with a Memory Bank",
-      body: "Look at the right-panel 12-frame video tracking trace where an occluder blocks the target starting at frame 4. Without a memory bank, frame-to-frame propagation drifts rapidly during occlusion and struggles to recover afterwards. Enable Memory Bank and extend Occlusion Span to 3 or more frames to compare recovery.",
+      body: "With the single-frame mask pinned to Sub-part in Step 2, inspect the right (or bottom) 12-frame tracking trace (f0 to f11, IoU 0% to 100%). Red shading marks an occluder blocking the target starting at f4 for Occlusion Span = 3 frames (f4 to f6). Memoryless drift is a tracker artifact, not the real object disappearing. Right now Memory Bank is OFF, so orange and blue lines overlap, dropping to 15% at f6 and recovering only to 53% at f11. Turn Memory Bank ON with Occlusion Span >= 3 to watch the blue trace jump back to 90% IoU by f11.",
       tryPrompt: "Enable Memory Bank with Occlusion Span >= 3 in SAM & Memory view.",
       presetPatch: { view: "sam_mem", samHasNegClick: true, memoryBankEnabled: false, occlusionFrames: 3 },
       bridgePages: [
@@ -405,14 +405,14 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
           id: "bridge-3",
           kicker: "Video Tracking",
           title: "Why Single-Frame Propagation Drifts",
-          body: "Chaining predictions only from the immediately preceding frame compounds errors whenever an object disappears behind an obstacle. Attending to clean stored keyframes prevents permanent identity loss.",
+          body: "Step 2 resolved one static image with interactive clicks, yet robot grasping runs continuously over video where obstacles block the camera. Chaining predictions only from frame $t - 1$ to frame $t$ introduces compounding template drift: each blocked frame overwrites the tracker with occluder pixels. SAM 2 replaces fragile chaining with a bounded streaming memory bank $\\mathcal{M}_{0:t-1}$, conditioning each new query $Q = f_t$ on clean pre-occlusion keyframes via cross-attention so identity recovers swiftly.",
           callout: "Streaming memory keeps uncorrupted keyframe references ready when occlusion ends."
         }
       ],
       visibleControls: ["view", "memoryBankEnabled", "occlusionFrames"],
       focusHandles: ["sim-handle"],
       takeaway: "Cross-frame memory banks restore tracking IoU rapidly once a temporary occlusion clears.",
-      whyExplanation: "Even after several blocked frames corrupt recent predictions, attending back to clean pre-occlusion keyframes lets SAM 2 recognize and re-segment the object immediately upon reappearance.",
+      whyExplanation: "Once the barrier leaves view, a memoryless tracker must re-match against its corrupted last prediction and crawls back gradually. Cross-attention queries uncorrupted historical keys and values saved before frame 4, re-identifying the true appearance and snapping segmentation accuracy back within a couple of frames.",
       goal: {
         prompt: "Enable Memory Bank with Occlusion Span >= 3 in SAM & Memory view.",
         check: (sim: LabV2Sim) => sim.view === "sam_mem" && sim.memoryBankEnabled === true && sim.occlusionFrames >= 3,

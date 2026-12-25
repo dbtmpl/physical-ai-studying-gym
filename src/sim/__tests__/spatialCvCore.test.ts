@@ -22,6 +22,15 @@ describe("spatialCvCore simulation kernels", () => {
     expect(Number.isFinite(res.hungarianCost)).toBe(true);
     expect(res.costMatrix.length).toBe(4);
     expect(res.costMatrix[0].length).toBe(4);
+
+    // 1-to-1 unmatched GT count: tight NMS suppresses GT2; loose NMS leaves duplicates
+    const tightNms = computeDetrDinoOpenVocab({ nmsIouThresh: 0.25, crowdGap: 0.25 });
+    expect(tightNms.nmsMissed).toBe(1);
+    const balancedNms = computeDetrDinoOpenVocab({ nmsIouThresh: 0.55, crowdGap: 0.25 });
+    expect(balancedNms.nmsMissed).toBe(0);
+    expect(balancedNms.nmsDuplicates).toBe(0);
+    const looseNms = computeDetrDinoOpenVocab({ nmsIouThresh: 0.75, crowdGap: 0.25 });
+    expect(looseNms.nmsDuplicates).toBe(2);
   });
 
   it("verifies DINOv2 self-distillation entropy collapse with centering OFF vs ON", () => {
@@ -157,6 +166,20 @@ describe("spatialCvCore simulation kernels", () => {
     expect(resCanon.criticalPointIndices.length).toBeGreaterThan(0);
     expect(resCanon.anchorIoU).toBeCloseTo(1.0, 6);
     expect(resCanon.centerPointScore).toBeCloseTo(1.0, 6);
+
+    // Exact Sutherland-Hodgman rotated rectangle IoU monotonically decreases in (0, 1]
+    for (let i = 0; i < resCanon.iouCurve.length; i++) {
+      const pt = resCanon.iouCurve[i];
+      expect(pt.anchorIoU).toBeGreaterThan(0);
+      expect(pt.anchorIoU).toBeLessThanOrEqual(1.0);
+      if (i > 0) {
+        expect(pt.anchorIoU).toBeLessThan(resCanon.iouCurve[i - 1].anchorIoU);
+      }
+    }
+    const iou45 = resCanon.iouCurve.find((p) => p.yawDeg === 45)!.anchorIoU;
+    const iou90 = resCanon.iouCurve.find((p) => p.yawDeg === 90)!.anchorIoU;
+    expect(iou45).toBeCloseTo(0.4070, 3);
+    expect(iou90).toBeCloseTo(3.24 / 12.6, 6);
 
     for (let order = 1; order <= 5; order++) {
       const resPerm = computePointNetCenterPointMil({ permuteOrder: order, boxYawDeg: 45 });
