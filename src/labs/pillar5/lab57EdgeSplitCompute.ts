@@ -140,8 +140,8 @@ function computeQuantLayout(
     hY: left.y + 22,
     hH: Math.max(20, left.h - 28),
     qTitleY: right.y + 11,
-    qPlotX: right.x + 10,
-    qPlotW: Math.max(40, right.w - 20),
+    qPlotX: right.x + 28,
+    qPlotW: Math.max(40, right.w - 38),
     qPlotY: right.y + 22,
     qPlotH: Math.max(20, right.h - 30)
   };
@@ -167,7 +167,7 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
       })
     );
     const quant = evaluateActivationQuantizationSweep(sim.clipAlpha);
-    const maxHz = Math.max(40, ...evals.map((e) => e.maxControlHz));
+    const maxLogHz = Math.log10(600);
 
     return h(
       "div",
@@ -181,7 +181,7 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
       h(
         "svg",
         {
-          viewBox: "0 0 276 94",
+          viewBox: "0 0 276 110",
           style: {
             width: "100%",
             height: "auto",
@@ -191,9 +191,12 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
           }
         },
         ...evals.flatMap((ev, idx) => {
-          const y = 12 + idx * 28;
+          const y = 12 + idx * 26;
           const isSel = ev.spec.id === hardwareId;
-          const barW = clamp((ev.maxControlHz / maxHz) * 125, 6, 125);
+          const logFrac = ev.fitsMemory
+            ? clamp(Math.log10(Math.max(1, ev.maxControlHz)) / maxLogHz, 0, 1)
+            : 0;
+          const barW = !ev.fitsMemory ? 0 : Math.max(4, logFrac * 125);
           return [
             h(
               "text",
@@ -214,18 +217,21 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
               width: 125,
               height: 10,
               rx: 4,
-              fill: "#e2e8f0"
+              fill: PALETTE.soft,
+              stroke: PALETTE.line
             }),
-            h("rect", {
-              key: `fg-${idx}`,
-              x: 98,
-              y: y + 2,
-              width: barW,
-              height: 10,
-              rx: 4,
-              fill: ev.spec.color,
-              opacity: isSel ? 1 : 0.65
-            }),
+            barW > 0
+              ? h("rect", {
+                  key: `fg-${idx}`,
+                  x: 98,
+                  y: y + 2,
+                  width: barW,
+                  height: 10,
+                  rx: 4,
+                  fill: ev.spec.color,
+                  opacity: isSel ? 1 : 0.65
+                })
+              : null,
             h(
               "text",
               {
@@ -241,6 +247,22 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
               ev.fitsMemory ? `${ev.maxControlHz.toFixed(0)} Hz` : "OOM"
             )
           ];
+        }),
+        ...[1, 10, 100, 600].map((hz) => {
+          const tx = 98 + (Math.log10(hz) / maxLogHz) * 125;
+          return h(
+            "text",
+            {
+              key: `hz-tick-${hz}`,
+              x: tx,
+              y: 104,
+              textAnchor: hz === 1 ? "start" : hz === 600 ? "end" : "middle",
+              fontSize: 8,
+              fontFamily: "ui-monospace, monospace",
+              fill: PALETTE.sub
+            },
+            hz === 600 ? "600 Hz" : `${hz}`
+          );
         })
       ),
       h(
@@ -298,13 +320,13 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
     h(
       "div",
       { style: { display: "flex", justifyContent: "space-between", fontSize: "11px", fontWeight: 600 } },
-      h("span", { style: { color: PALETTE.sub } }, "100 Hz Loop Stability & Tail Latency"),
+      h("span", { style: { color: PALETTE.sub } }, "100 Hz Loop Tilt & Latency"),
       h("span", { style: { fontFamily: "monospace", color: PALETTE.purple } }, `Dropout ${sim.dropoutMs.toFixed(0)} ms`)
     ),
     h(
       "svg",
       {
-        viewBox: "0 0 276 114",
+        viewBox: "0 0 276 122",
         style: {
           width: "100%",
           height: "auto",
@@ -313,13 +335,22 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
           border: `1px solid ${PALETTE.line}`
         }
       },
+      h("line", {
+        x1: 112 + (0.55 / 1.6) * 105,
+        y1: 8,
+        x2: 112 + (0.55 / 1.6) * 105,
+        y2: 106,
+        stroke: PALETTE.red,
+        strokeWidth: 1.2,
+        strokeDasharray: "3 2"
+      }),
       ...rows.flatMap((r, idx) => {
-        const y = 14 + idx * 25;
-        const barW = clamp((r.tr.peakAbsTheta / 1.2) * 105, 6, 105);
+        const y = 12 + idx * 24;
+        const barW = r.tr.peakAbsTheta <= 1e-6 ? 0 : clamp((r.tr.peakAbsTheta / 1.6) * 105, 0, 105);
         return [
           h("text", { key: `l-${idx}`, x: 8, y: y + 9, fontSize: 9, fontWeight: 600, fill: PALETTE.ink }, r.label),
-          h("rect", { key: `b-${idx}`, x: 112, y: y + 1, width: 105, height: 9, rx: 4, fill: "#e2e8f0" }),
-          h("rect", { key: `f-${idx}`, x: 112, y: y + 1, width: barW, height: 9, rx: 4, fill: r.color }),
+          h("rect", { key: `b-${idx}`, x: 112, y: y + 1, width: 105, height: 9, rx: 4, fill: PALETTE.soft, stroke: PALETTE.line }),
+          barW > 0 ? h("rect", { key: `f-${idx}`, x: 112, y: y + 1, width: barW, height: 9, rx: 4, fill: r.color }) : null,
           h(
             "text",
             {
@@ -335,7 +366,29 @@ const Lab57Inspector: React.FC<LabInspectorProps<Lab57Sim>> = ({ sim, params }) 
             r.tr.stabilized ? `OK ${r.tr.maxLatencyMs.toFixed(0)}ms` : `FAIL ${r.tr.maxLatencyMs.toFixed(0)}ms`
           )
         ];
-      })
+      }),
+      h(
+        "text",
+        { x: 112, y: 116, fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+        "0"
+      ),
+      h(
+        "text",
+        {
+          x: 112 + (0.55 / 1.6) * 105,
+          y: 116,
+          textAnchor: "middle",
+          fontSize: 8,
+          fontFamily: "ui-monospace, monospace",
+          fill: PALETTE.red
+        },
+        "0.55"
+      ),
+      h(
+        "text",
+        { x: 217, y: 116, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+        "1.6 rad"
+      )
     )
   );
 };
@@ -1503,11 +1556,21 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         );
 
         ctx.beginPath();
-        ctx.moveTo(qPlotX, qPlotY + qPlotH);
+        ctx.moveTo(qPlotX, qPlotY);
+        ctx.lineTo(qPlotX, qPlotY + qPlotH);
         ctx.lineTo(qPlotX + qPlotW, qPlotY + qPlotH);
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 1;
         ctx.stroke();
+
+        ctx.font = '500 8px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText("45", qPlotX - 4, qPlotY + 6);
+        if (qPlotH >= 38) {
+          ctx.fillText("25", qPlotX - 4, qPlotY + qPlotH * 0.5 + 3);
+        }
+        ctx.fillText("5dB", qPlotX - 4, qPlotY + qPlotH + 2);
 
         ctx.save();
         ctx.beginPath();
@@ -1520,7 +1583,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
               1
             ) *
               qPlotW;
-          const py = qPlotY + qPlotH - clamp((pt.coreSqnrDb - 15) / 30, 0.03, 0.97) * qPlotH;
+          const py = qPlotY + qPlotH - clamp((pt.coreSqnrDb - 5) / 40, 0, 1) * qPlotH;
           if (idx === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
@@ -1539,7 +1602,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
             1
           ) *
             qPlotW;
-        const klY = qPlotY + qPlotH - clamp((quant.klCoreSqnrDb - 15) / 30, 0.03, 0.97) * qPlotH;
+        const klY = qPlotY + qPlotH - clamp((quant.klCoreSqnrDb - 5) / 40, 0, 1) * qPlotH;
         drawPillLabel(
           ctx,
           `KL Opt α*=${quant.calibration.optimalAlpha.toFixed(1)}`,
@@ -1706,14 +1769,23 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         lineWidth: 1.2
       });
 
-      const tX = botBox.x + (botBox.w < 380 ? 22 : 40);
-      const tW = Math.max(60, botBox.w - (botBox.w < 380 ? 34 : 60));
+      const tX = botBox.x + (botBox.w < 380 ? 30 : 44);
+      const tW = Math.max(60, botBox.w - (botBox.w < 380 ? 42 : 64));
       const tY = botBox.y + 16;
       const tH = Math.max(40, botBox.h - 36);
       const midY = tY + tH * 0.5;
-      const yScale = tH * 0.44; // maps +-1.0 rad
+      const yScale = tH * 0.44; // maps +-1.6 rad
       const toPX = (t: number) => tX + (t / 3.6) * tW;
-      const toPY = (th: number) => midY - clamp(th, -1.0, 1.0) * yScale;
+      const toPY = (th: number) => midY - clamp(th / 1.6, -1, 1) * yScale;
+
+      ctx.font = '500 8px ui-monospace, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.fillText("+1.6", tX - 4, midY - yScale + 4);
+      if (tH >= 44) {
+        ctx.fillText("0", tX - 4, midY + 3);
+      }
+      ctx.fillText("-1.6", tX - 4, midY + yScale + 2);
 
       // Wi-Fi dropout shading
       const dX1 = toPX(ctrl.dropoutStartSec);

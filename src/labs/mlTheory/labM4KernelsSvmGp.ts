@@ -216,6 +216,7 @@ const LabM4Inspector: React.FC<LabInspectorProps<LabM4Sim>> = ({ params, setPara
   const gpKernel = readGpKernel(params.gpKernel ?? "rbf");
   const cVal = clamp(Number(params.C ?? 2.0), 0.2, 30.0);
   const ellVal = clamp(Number(params.ell ?? 0.8), 0.25, 2.5);
+  const signalVarVal = clamp(Number(params.signalVar ?? 1.0), 0.2, 2.5);
   const sigmaNVal = clamp(Number(params.sigmaN ?? 0.05), 0.005, 0.5);
 
   return React.createElement(
@@ -366,6 +367,20 @@ const LabM4Inspector: React.FC<LabInspectorProps<LabM4Sim>> = ({ params, setPara
             step: 0.05,
             value: ellVal,
             onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("ell", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        ),
+        React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Signal Variance: ${signalVarVal.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.2,
+            max: 2.5,
+            step: 0.05,
+            value: signalVarVal,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("signalVar", parseFloat(e.target.value)),
             style: { width: "100%" }
           })
         ),
@@ -1173,14 +1188,15 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       ctx.clip();
 
       const plotR = {
-        x: right.x + 14,
+        x: right.x + 28,
         y: right.y + 18,
-        w: Math.max(40, right.w - 28),
+        w: Math.max(40, right.w - 40),
         h: Math.max(30, right.h - 42)
       };
 
-      // Pruned threshold line
+      // Pruned threshold line (10^4)
       const threshY = plotR.y + plotR.h * 0.22;
+      const threshH = plotR.y + plotR.h - threshY;
       ctx.strokeStyle = PALETTE.orange;
       ctx.lineWidth = 1.2;
       ctx.setLineDash([4, 3]);
@@ -1202,14 +1218,35 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       ctx.lineTo(plotR.x + plotR.w, plotR.y + plotR.h);
       ctx.stroke();
 
+      // Compact log10 y-axis ticks across [-2, 4]
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const rvmTicks =
+        threshH * 0.5 < 18
+          ? [
+              { y: plotR.y + plotR.h, label: "10⁻²" },
+              { y: threshY, label: "10⁴" }
+            ]
+          : [
+              { y: plotR.y + plotR.h, label: "10⁻²" },
+              { y: plotR.y + plotR.h - threshH * 0.5, label: "10¹" },
+              { y: threshY, label: "10⁴" }
+            ];
+      for (const tk of rvmTicks) {
+        ctx.fillText(tk.label, plotR.x - 4, tk.y);
+      }
+
       const nAlpha = rvmRes.finalAlphas.length;
       const rSlotW = plotR.w / Math.max(1, nAlpha);
       const rBarW = Math.max(4, rSlotW - 4);
       const skipLabels = rSlotW < 18;
 
       rvmRes.finalAlphas.forEach((prec, i) => {
-        const isPruned = prec > 1000;
-        const barH = isPruned ? plotR.h * 0.85 : clamp((Math.log10(Math.max(1, prec)) / 4) * plotR.h * 0.6 + 14, 14, plotR.h * 0.65);
+        const isPruned = prec > 1e4;
+        const logT = clamp((Math.log10(Math.max(1e-2, prec)) + 2) / 6, 0, 1);
+        const barH = isPruned ? plotR.h * 0.9 : Math.max(2, logT * threshH);
         const bx = plotR.x + i * rSlotW + (rSlotW - rBarW) * 0.5;
         const by = plotR.y + plotR.h - barH;
 

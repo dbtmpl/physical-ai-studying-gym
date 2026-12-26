@@ -1036,8 +1036,7 @@ export function computeBnnVsEnsembleOod(params?: {
   const Xt = matrixTranspose(PhiMat);
   const XtX = matrixMul(Xt, PhiMat);
   for (let i = 0; i < D; i++) XtX[i][i] += klWeight;
-  const cholBayes = choleskyDecomposition(XtX);
-  const invRes = matrixInverseCholesky(cholBayes.L);
+  const invRes = matrixInverseCholesky(XtX);
   const invCov = invRes.inv;
 
   for (let i = 0; i < gridX.length; i++) {
@@ -1160,7 +1159,7 @@ export function computeInfoNceRing(params?: {
   const uniformity = Math.log(Math.max(1e-12, sumExpDist / Math.max(1, pairCount)));
 
   const tauSweep: { tau: number; loss: number }[] = [];
-  for (let tVal = 0.01; tVal <= 1.51; tVal += 0.05) {
+  for (let tVal = 0.05; tVal <= 1.51; tVal += 0.05) {
     const lArr = [sPos / tVal, ...sNeg.map(sn => sn / tVal)];
     const mLog = Math.max(...lArr);
     let sExp = 0;

@@ -143,7 +143,7 @@ function computeM3Geom(safe: SafeRect, leftOverride?: SafeRect, rightOverride?: 
     w: Math.max(40, leftPanel.w - bvPadX * 2)
   };
 
-  const evPadX = clamp(rightPanel.w * 0.09, 14, 28);
+  const evPadX = clamp(rightPanel.w * 0.09, 24, 30);
   const evPadTop = clamp(rightPanel.h * 0.12, 14, 24);
   const evPadBot = clamp(rightPanel.h * 0.16, 20, 28);
   const evPlot = {
@@ -930,20 +930,21 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const rPadX = clamp(right.w * 0.08, 12, 24);
+      const rPadL = 28;
+      const rPadR = clamp(right.w * 0.05, 10, 18);
       const rPadTop = clamp(right.h * 0.14, 18, 26);
       const rPadBot = clamp(right.h * 0.16, 20, 28);
       const pRight = {
-        x: right.x + rPadX,
+        x: right.x + rPadL,
         y: right.y + rPadTop,
-        w: Math.max(40, right.w - rPadX * 2),
+        w: Math.max(40, right.w - rPadL - rPadR),
         h: Math.max(30, right.h - rPadTop - rPadBot)
       };
 
       const barW = clamp(pRight.w / 5.5, 16, 48);
-      const maxVal = Math.max(0.02, bv.totalMse * 1.2, bv.bias2 * 1.2, bv.variance * 1.2, bv.noiseFloor * 1.2);
+      const maxVal = Math.max(0.36, bv.noiseFloor * 3.0);
 
-      // Horizontal reference lines
+      // Horizontal reference lines & numeric y-axis ticks
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       for (let g = 0; g <= 2; g++) {
@@ -954,22 +955,47 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
         ctx.stroke();
       }
 
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const bvTicks = pRight.h < 38 ? [0, maxVal] : [0, maxVal * 0.5, maxVal];
+      for (const tv of bvTicks) {
+        const gy = pRight.y + pRight.h - (tv / maxVal) * pRight.h;
+        ctx.fillText(tv === 0 ? "0" : tv.toFixed(2), pRight.x - 4, gy);
+      }
+
       const drawBar = (xCenter: number, val: number, color: string, label: string) => {
-        const barH = clamp((val / maxVal) * pRight.h, 2, pRight.h);
+        const capped = val > maxVal;
+        const barH = val <= 1e-6 ? 0 : Math.min(pRight.h, Math.max(1.5, (val / maxVal) * pRight.h));
         const bx = xCenter - barW / 2;
         const by = pRight.y + pRight.h - barH;
-        ctx.fillStyle = color;
-        ctx.fillRect(bx, by, barW, barH);
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx, by, barW, barH);
+        if (barH > 0) {
+          ctx.fillStyle = color;
+          ctx.fillRect(bx, by, barW, barH);
+          ctx.strokeStyle = PALETTE.ink;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, barW, barH);
+
+          if (capped) {
+            ctx.strokeStyle = PALETTE.ink;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(bx, by + 2);
+            ctx.lineTo(xCenter, by - 2);
+            ctx.lineTo(bx + barW, by + 2);
+            ctx.stroke();
+          }
+        }
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = "600 10px Inter, ui-sans-serif, system-ui, sans-serif";
         ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
         ctx.fillText(label, xCenter, pRight.y + pRight.h + 13);
         ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
-        ctx.fillText(val.toFixed(3), xCenter, Math.max(right.y + 10, by - 6));
+        const valText = capped ? `${val.toFixed(2)}↑` : val.toFixed(3);
+        ctx.fillText(valText, xCenter, Math.max(right.y + 10, by - 6));
       };
 
       drawBar(pRight.x + pRight.w * 0.14, bv.bias2, PALETTE.orange, "Bias²");
@@ -1120,6 +1146,30 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.moveTo(pRight.x, pRight.y + pRight.h);
       ctx.lineTo(pRight.x + pRight.w, pRight.y + pRight.h);
       ctx.stroke();
+
+      // Compact numeric y-axis ticks
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const evYMax = minEv + evSpan;
+      const evMid = minEv + evSpan * 0.5;
+      const evTicks =
+        pRight.h < 40
+          ? [
+              { val: minEv, label: minEv.toFixed(0) },
+              { val: evYMax, label: evYMax.toFixed(0) }
+            ]
+          : [
+              { val: minEv, label: minEv.toFixed(0) },
+              { val: evMid, label: evMid.toFixed(0) },
+              { val: evYMax, label: evYMax.toFixed(0) }
+            ];
+      for (const tk of evTicks) {
+        const normEv = clamp((tk.val - minEv) / evSpan, 0, 1);
+        const py = pRight.y + pRight.h - normEv * pRight.h;
+        ctx.fillText(tk.label, pRight.x - 4, py);
+      }
 
       ctx.strokeStyle = PALETTE.green;
       ctx.lineWidth = 2.5;
@@ -1296,14 +1346,27 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       ctx.lineTo(mapX, pRight.y + pRight.h);
       ctx.stroke();
 
-      // Auto-scale ellipse around MAP center (w1, w2)
+      // Fixed world-space scale around MAP center (w1, w2) so increasing alpha visibly shrinks the ellipse
       const wMap1 = lap.wMap[1] ?? 0;
       const wMap2 = lap.wMap[2] ?? 0;
-      let maxExtent = 0.25;
-      lap.weightEllipse.forEach((we) => {
-        maxExtent = Math.max(maxExtent, Math.abs(we[0] - wMap1), Math.abs(we[1] - wMap2));
-      });
+      const maxExtent = 2.6;
       const scalePx = (Math.min(pRight.w, pRight.h) * 0.38) / maxExtent;
+
+      // Compact -2, 0, +2 axis ticks
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      const tickStepPx = 2 * scalePx;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText("-2", mapX - tickStepPx, mapY + 3);
+      ctx.fillText("+2", mapX + tickStepPx, mapY + 3);
+      if (tickStepPx >= 28) {
+        ctx.fillText("0", mapX + 6, mapY + 3);
+      }
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+2", mapX - 4, mapY - tickStepPx);
+      ctx.fillText("-2", mapX - 4, mapY + tickStepPx);
 
       ctx.strokeStyle = PALETTE.purple;
       ctx.lineWidth = 2.5;

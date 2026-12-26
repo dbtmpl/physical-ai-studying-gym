@@ -412,6 +412,42 @@ const TactileInspector: React.FC<LabInspectorProps<TactileSimState>> = ({ sim, p
         stroke: PALETTE.mute,
         strokeWidth: 1
       }),
+      React.createElement(
+        "text",
+        {
+          x: padL - 4,
+          y: padT + 5,
+          textAnchor: "end",
+          fontSize: 8.5,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "1.0"
+      ),
+      React.createElement(
+        "text",
+        {
+          x: padL - 4,
+          y: padT + plotH * 0.5 + 3,
+          textAnchor: "end",
+          fontSize: 8.5,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "0.5"
+      ),
+      React.createElement(
+        "text",
+        {
+          x: padL - 4,
+          y: padT + plotH + 2,
+          textAnchor: "end",
+          fontSize: 8.5,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "0"
+      ),
       React.createElement("path", {
         d: tactilePath,
         fill: "none",
@@ -1543,10 +1579,28 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       );
 
       const baseLineY = layout.hertzY + layout.topH - 18;
-      const plotHalfW = layout.rightW * 0.4;
-      const rMaxMm = 9.0;
+      const plotHalfW = layout.rightW * 0.36;
+      const rMaxMm = 11.0;
       const maxCurveH = Math.max(24, layout.topH - 42);
-      const pScale = clamp(maxCurveH / Math.max(hertz.peakPressureKpa, 80), 0.08, 1.15);
+      const pScale = maxCurveH / 280;
+
+      // Subtle kPa reference grid and ticks (0, 140, 280 kPa)
+      ctx.save();
+      ctx.strokeStyle = PALETTE.line;
+      ctx.lineWidth = 0.8;
+      ctx.font = '500 8px ui-monospace, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "left";
+      for (const kpa of [0, 140, 280]) {
+        if (kpa === 140 && maxCurveH < 36) continue;
+        const gy = baseLineY - kpa * pScale;
+        ctx.beginPath();
+        ctx.moveTo(layout.forceOriginX - plotHalfW, gy);
+        ctx.lineTo(layout.forceOriginX + plotHalfW, gy);
+        ctx.stroke();
+        ctx.fillText(kpa === 280 ? "280 kPa" : `${kpa}`, layout.rightX + 8, gy + 3);
+      }
+      ctx.restore();
 
       ctx.beginPath();
       ctx.moveTo(layout.forceOriginX - plotHalfW, baseLineY);
@@ -1646,7 +1700,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         {
           name: "Occl. RGB",
           y: layout.rgbBarY,
-          frac: mod.rgbAlert ? clamp(mod.objectDropMm / 5.0, 0.35, 1) : 0.03,
+          frac: mod.rgbAlert ? clamp(mod.objectDropMm / 5.0, 0.35, 1) : 0,
           color: mod.rgbAlert ? PALETTE.red : PALETTE.mute,
           status: mod.rgbLabel
         }
@@ -1674,12 +1728,14 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
             dash: [3, 2]
           });
         }
-        const fillW = Math.max(4, r.frac * layout.barW);
-        drawRoundedBox(ctx, layout.barX, r.y, fillW, barH, 4, {
-          fill: `${r.color}33`,
-          stroke: r.color,
-          lineWidth: 1.3
-        });
+        const fillW = ft <= 1e-6 || r.frac <= 0 ? 0 : Math.max(4, r.frac * layout.barW);
+        if (fillW > 0) {
+          drawRoundedBox(ctx, layout.barX, r.y, fillW, barH, 4, {
+            fill: `${r.color}33`,
+            stroke: r.color,
+            lineWidth: 1.3
+          });
+        }
         ctx.font = '600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = r.color === PALETTE.mute ? PALETTE.sub : r.color;
         ctx.textAlign = "right";

@@ -342,12 +342,12 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
   const H = 142;
   const cx = 138;
   const cy = 76;
-  const sxScale = 210;
-  const syScale = 0.42;
+  const sxScale = 140;
+  const syScale = 0.20;
 
   const toSvg = (strain: number, stress: number) => ({
     x: clamp(cx + strain * sxScale, 16, W - 16),
-    y: clamp(cy - stress * syScale, 20, H - 18)
+    y: clamp(cy - stress * syScale, 20, H - 16)
   });
 
   const pathD = sim.hysteresis
@@ -360,8 +360,8 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
   const curStrain = cState.logAxialStrain;
   const curStress = cState.axialStress;
   const curPt = toSvg(curStrain, curStress);
-  const yYieldTop = clamp(cy - sigmaY * syScale, 20, H - 18);
-  const yYieldBot = clamp(cy + sigmaY * syScale, 20, H - 18);
+  const yYieldTop = clamp(cy - sigmaY * syScale, 20, H - 16);
+  const yYieldBot = clamp(cy + sigmaY * syScale, 20, H - 16);
 
   return h(
     "div",
@@ -402,6 +402,51 @@ const Lab31Inspector: React.FC<LabInspectorProps<Lab31Sim>> = ({
         "text",
         { x: 18, y: 14, fontSize: 9.5, fontWeight: 700, fill: PALETTE.ink },
         "Axial Stress vs ln(λ₁) True Strain"
+      ),
+      h(
+        "text",
+        {
+          x: cx + 4,
+          y: cy - 260 * syScale + 3,
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "+260 MPa"
+      ),
+      h(
+        "text",
+        {
+          x: cx + 4,
+          y: cy + 260 * syScale + 3,
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "-260 MPa"
+      ),
+      h(
+        "text",
+        {
+          x: 16,
+          y: cy - 3,
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "-0.85"
+      ),
+      h(
+        "text",
+        {
+          x: W - 16,
+          y: cy - 3,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "+0.85"
       ),
       h(
         "text",
@@ -1355,7 +1400,7 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         ctx.rect(vmInner.x, vmInner.y, vmInner.w, vmInner.h);
         ctx.clip();
 
-        const scale = clamp((Math.min(vmInner.w, vmInner.h) * 0.34) / Math.max(20, sigmaY), 0.35, 2.2);
+        const scale = (Math.min(vmInner.w, vmInner.h) * 0.34) / 260;
         // Axes
         ctx.strokeStyle = PALETTE.line;
         ctx.lineWidth = 1;
@@ -1366,11 +1411,39 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         ctx.lineTo(vmInner.cx, vmInner.y + vmInner.h - 10);
         ctx.stroke();
 
+        // Compact MPa ticks along σ₁, σ₂ axes
+        ctx.font = '500 8px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        const tickStep = 200 * scale >= 30 ? 200 : 100;
+        for (const sgn of [-1, 1]) {
+          const val = sgn * tickStep;
+          const tx = vmInner.cx + val * scale;
+          if (tx >= vmInner.x + 22 && tx <= vmInner.x + vmInner.w - 22 && Math.abs(tx - vmInner.cx) >= 28) {
+            ctx.beginPath();
+            ctx.moveTo(tx, vmInner.cy - 3);
+            ctx.lineTo(tx, vmInner.cy + 3);
+            ctx.stroke();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            ctx.fillText(`${val}`, tx, vmInner.cy + 4);
+          }
+          const ty = vmInner.cy - val * scale;
+          if (ty >= vmInner.y + 20 && ty <= vmInner.y + vmInner.h - 24 && Math.abs(ty - vmInner.cy) >= 18) {
+            ctx.beginPath();
+            ctx.moveTo(vmInner.cx - 3, ty);
+            ctx.lineTo(vmInner.cx + 3, ty);
+            ctx.stroke();
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`${val}`, vmInner.cx - 5, ty);
+          }
+        }
+
         ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "right";
         ctx.textBaseline = "bottom";
-        ctx.fillText("σ₁", vmInner.x + vmInner.w - 10, vmInner.cy - 3);
+        ctx.fillText("σ₁ (MPa)", vmInner.x + vmInner.w - 10, vmInner.cy - 3);
         ctx.textAlign = "left";
         ctx.textBaseline = "top";
         ctx.fillText("σ₂", vmInner.cx + 4, vmInner.y + 8);

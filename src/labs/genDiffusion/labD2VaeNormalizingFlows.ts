@@ -188,8 +188,8 @@ const LabD2Inspector: React.FC<LabInspectorProps<LabD2Sim>> = ({ sim, params, se
     ),
     React.createElement(
       "div",
-      { style: { padding: "8px 10px", background: "#f1f5f9", borderRadius: "8px", color: PALETTE.ink, fontSize: "11px" } },
-      `Flow-Prior ELBO Gain: +${priorRes.elboGain.toFixed(2)} nats (Gauss KL ${priorRes.gaussPriorKl.toFixed(2)} vs Flow KL ${priorRes.flowPriorKl.toFixed(2)})`
+      { style: { padding: "8px 10px", background: PALETTE.soft, borderRadius: "8px", color: PALETTE.ink, fontSize: "11px" } },
+      `Flow-Prior ELBO Gain: ${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)} nats (Gauss KL ${priorRes.gaussPriorKl.toFixed(2)} vs Flow KL ${priorRes.flowPriorKl.toFixed(2)})`
     ),
     p.view !== "vae"
       ? React.createElement(
@@ -794,7 +794,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         { label: "Layers", value: String(sim.numLayers), tone: "blue" },
         { label: "Shear", value: sim.shearScale.toFixed(2), tone: "orange" },
         { label: "Round-Trip", value: res.maxRoundTripError.toExponential(1), tone: "green" },
-        { label: "Flow ELBO Gain", value: `+${priorRes.elboGain.toFixed(2)}`, unit: "nats", tone: "purple" }
+        { label: "Flow ELBO Gain", value: `${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)}`, unit: "nats", tone: "purple" }
       ];
     } else if (sim.view === "vae") {
       const res = computeBetaVaeIwae({
@@ -806,14 +806,14 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         { label: "Beta", value: sim.beta.toFixed(2), tone: "blue" },
         { label: "ELBO", value: res.elbo.toFixed(2), tone: "orange" },
         { label: "IWAE K", value: String(sim.iwaeSamplesK), tone: "purple" },
-        { label: "Flow Gain", value: `+${priorRes.elboGain.toFixed(2)}`, unit: "nats", tone: "green" }
+        { label: "Flow Gain", value: `${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)}`, unit: "nats", tone: "green" }
       ];
     } else {
       return [
         { label: "Layers", value: String(sim.numLayers), tone: "blue" },
         { label: "Gauss KL", value: priorRes.gaussPriorKl.toFixed(2), tone: "amber" },
         { label: "Flow KL", value: priorRes.flowPriorKl.toFixed(2), tone: "blue" },
-        { label: "Flow ELBO Gain", value: `+${priorRes.elboGain.toFixed(2)}`, unit: "nats", tone: "green" }
+        { label: "Flow ELBO Gain", value: `${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)}`, unit: "nats", tone: "green" }
       ];
     }
   },
@@ -952,7 +952,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         ? `Err ${flowRes!.maxRoundTripError.toExponential(1)}`
         : p.view === "vae"
           ? `K=${p.iwaeSamplesK} | ${vaeRes!.selectedIwaeBound.toFixed(2)}`
-          : `+${priorRes.elboGain.toFixed(2)} nats`;
+          : `${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)} nats`;
 
     const left = drawPanelFrame(
       ctx,
@@ -1069,7 +1069,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         const j = idx % gridN;
         const xPos = rOx + i * rCellW;
         const yPos = rOy + rPlotH - j * rCellH;
-        const val = clamp(logDet / 2.0, -1, 1);
+        const val = clamp(logDet / 4.0, -1, 1);
         const rColor = val < 0 ? Math.floor(255 * Math.abs(val)) : 30;
         const bColor = val > 0 ? Math.floor(255 * val) : 30;
         ctx.fillStyle = `rgba(${rColor}, 80, ${bColor}, 0.48)`;
@@ -1083,10 +1083,11 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         : "500 10px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
+      const gainFormatted = `${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)}`;
       const legendText =
         right.w < 300
-          ? `Red: compress | Blue: expand | +${priorRes.elboGain.toFixed(2)} nats`
-          : `Red=Compress, Blue=Expand | Flow ELBO Gain: +${priorRes.elboGain.toFixed(2)} nats`;
+          ? `Red: compress | Blue: expand | ${gainFormatted} nats`
+          : `Red=Compress, Blue=Expand | Flow ELBO Gain: ${gainFormatted} nats`;
       ctx.fillText(legendText, rOx, rOy + rPlotH + 3, rPlotW);
       if (!isCompactR) {
         ctx.fillStyle = PALETTE.green;
@@ -1376,32 +1377,52 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       ctx.rect(rOx, rOy, rPlotW, rPlotH);
       ctx.clip();
 
-      const maxKl = Math.max(priorRes.gaussPriorKl, priorRes.flowPriorKl, 1.0) * 1.15;
+      const maxKl = 8.5;
       const items = [
-        { label: "Gauss KL", val: priorRes.gaussPriorKl, col: PALETTE.amber },
-        { label: "Flow KL", val: priorRes.flowPriorKl, col: PALETTE.blue },
-        { label: "ELBO Gain", val: Math.max(0, priorRes.elboGain), col: PALETTE.green, signed: true }
+        { label: "Gauss KL", val: priorRes.gaussPriorKl, col: PALETTE.amber, signed: false },
+        { label: "Flow KL", val: priorRes.flowPriorKl, col: PALETTE.blue, signed: false },
+        { label: "ELBO Gain", val: priorRes.elboGain, col: priorRes.elboGain >= 0 ? PALETTE.green : PALETTE.red, signed: true }
       ];
+      const gainStr = `${priorRes.elboGain >= 0 ? "+" : ""}${priorRes.elboGain.toFixed(2)}`;
 
       if (rPlotH >= 96) {
-        const slotH = rPlotH / 3;
+        const tickAxisH = 14;
+        const slotH = (rPlotH - tickAxisH) / 3;
+        const barW = Math.max(20, rPlotW - 20);
         items.forEach((it, idx) => {
-          const sy = rOy + idx * slotH + Math.max(6, slotH * 0.2);
+          const sy = rOy + idx * slotH + Math.max(4, slotH * 0.16);
           ctx.fillStyle = PALETTE.ink;
           ctx.font = "600 11px Inter, sans-serif";
           ctx.textAlign = "left";
           ctx.textBaseline = "top";
-          const valStr = it.signed ? `+${priorRes.elboGain.toFixed(2)} nats` : `${it.val.toFixed(2)} nats`;
+          const valStr = it.signed ? `${gainStr} nats` : `${it.val.toFixed(2)} nats`;
           ctx.fillText(`${it.label}: ${valStr}`, rOx + 10, sy);
 
-          const barW = Math.max(20, rPlotW - 20);
-          const fillW = barW * clamp(it.val / maxKl, 0, 1);
-          const barTop = sy + 16;
-          const barH = Math.min(14, Math.max(8, slotH - 26));
+          const mag = Math.abs(it.val);
+          const fillW = mag < 1e-6 ? 0 : barW * clamp(mag / maxKl, 0, 1);
+          const barTop = sy + 15;
+          const barH = Math.min(13, Math.max(7, slotH - 23));
           ctx.fillStyle = PALETTE.soft;
           ctx.fillRect(rOx + 10, barTop, barW, barH);
           ctx.fillStyle = it.col;
           ctx.fillRect(rOx + 10, barTop, fillW, barH);
+        });
+
+        // Fixed x-ticks for [0..8.5] nats
+        const tickY = rOy + rPlotH - 11;
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8.5px ui-monospace, monospace";
+        ctx.textBaseline = "top";
+        const klTicks = [
+          { v: 0, label: "0", align: "left" as const },
+          { v: 4.25, label: "4.2", align: "center" as const },
+          { v: 8.5, label: "8.5", align: "right" as const }
+        ];
+        klTicks.forEach((t) => {
+          if (barW < 70 && t.v === 4.25) return;
+          ctx.textAlign = t.align;
+          const tx = rOx + 10 + (t.v / maxKl) * barW;
+          ctx.fillText(t.label, tx, tickY);
         });
       } else {
         const colW = rPlotW / 3;
@@ -1412,15 +1433,17 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           ctx.font = "600 9px Inter, sans-serif";
           ctx.textAlign = "left";
           ctx.textBaseline = "top";
-          const shortVal = it.signed ? `+${priorRes.elboGain.toFixed(2)}` : it.val.toFixed(2);
+          const shortVal = it.signed ? gainStr : it.val.toFixed(2);
           ctx.fillText(`${it.label}: ${shortVal}`, cx, rOy + 4);
 
           const barTop = rOy + 17;
           const barH = Math.min(8, Math.max(4, rPlotH - 20));
+          const mag = Math.abs(it.val);
+          const fillW = mag < 1e-6 ? 0 : cw * clamp(mag / maxKl, 0, 1);
           ctx.fillStyle = PALETTE.soft;
           ctx.fillRect(cx, barTop, cw, barH);
           ctx.fillStyle = it.col;
-          ctx.fillRect(cx, barTop, cw * clamp(it.val / maxKl, 0, 1), barH);
+          ctx.fillRect(cx, barTop, fillW, barH);
         });
       }
       ctx.restore();

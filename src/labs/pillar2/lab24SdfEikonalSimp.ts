@@ -325,11 +325,13 @@ const Lab24Inspector: React.FC<LabInspectorProps<SdfEikonalSimpSim>> = ({
     const W = 272;
     const H = 118;
     const padL = 28;
-    const padR = 10;
+    const padR = 26;
     const padT = 12;
     const padB = 20;
     const pw = W - padL - padR;
     const ph = H - padT - padB;
+    const yOfPhi = (phi: number) => padT + (1 - (clamp(phi, -1.5, 1.5) + 1.5) / 3.0) * ph;
+    const yOfGrad = (g: number) => padT + (1 - clamp(g, 0, 1.5) / 1.5) * ph;
 
     // Sample 1D slice from Circle center to Box center
     const steps = 48;
@@ -341,12 +343,12 @@ const Lab24Inspector: React.FC<LabInspectorProps<SdfEikonalSimpSim>> = ({
       const py = scene.circleCenter.y + s * (scene.boxCenter.y - scene.circleCenter.y);
       const ev = evalCsgSdf({ x: px, y: py }, scene);
       const sx = padL + (i / steps) * pw;
-      const yPhi = padT + clamp(0.5 - ev.phi * 0.55, 0, 1) * ph;
-      const yGrad = padT + clamp(1.2 - ev.gradNorm, 0, 1.2) / 1.2 * ph;
+      const yPhi = yOfPhi(ev.phi);
+      const yGrad = yOfGrad(ev.gradNorm);
       dPhi += `${i === 0 ? "M" : "L"}${sx.toFixed(1)},${yPhi.toFixed(1)} `;
       dGrad += `${i === 0 ? "M" : "L"}${sx.toFixed(1)},${yGrad.toFixed(1)} `;
     }
-    const yOne = padT + ((1.2 - 1.0) / 1.2) * ph;
+    const yOne = yOfGrad(1.0);
     const probeEval = evalCsgSdf(sim.probePt, scene);
 
     return e(
@@ -380,6 +382,36 @@ const Lab24Inspector: React.FC<LabInspectorProps<SdfEikonalSimpSim>> = ({
         }),
         e("path", { d: dPhi, fill: "none", stroke: PALETTE.blue, strokeWidth: "1.8" }),
         e("path", { d: dGrad, fill: "none", stroke: PALETTE.red, strokeWidth: "1.8" }),
+        ...[1.5, 0, -1.5].map((phiTick) =>
+          e(
+            "text",
+            {
+              key: `phi-${phiTick}`,
+              x: padL - 4,
+              y: yOfPhi(phiTick) + 3,
+              textAnchor: "end",
+              fontSize: "8",
+              fill: PALETTE.blue,
+              fontFamily: "ui-monospace, monospace"
+            },
+            phiTick > 0 ? "+1.5" : phiTick === 0 ? "0" : "-1.5"
+          )
+        ),
+        ...[1.5, 1.0, 0].map((gTick) =>
+          e(
+            "text",
+            {
+              key: `grad-${gTick}`,
+              x: padL + pw + 4,
+              y: yOfGrad(gTick) + 3,
+              textAnchor: "start",
+              fontSize: "8",
+              fill: PALETTE.red,
+              fontFamily: "ui-monospace, monospace"
+            },
+            gTick === 0 ? "0" : gTick.toFixed(1)
+          )
+        ),
         e(
           "text",
           { x: padL + 2, y: yOne - 3, fontSize: "8", fill: PALETTE.green, fontFamily: "monospace" },
@@ -1851,9 +1883,10 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     );
 
     // Sparkline of compliance history
-    const spX = L.footer.x + 12;
+    const spPadL = 34;
+    const spX = L.footer.x + 12 + spPadL;
     const spY = L.footer.y + (compactFooter ? 26 : 34);
-    const spW = Math.max(80, L.footer.w - 24);
+    const spW = Math.max(60, L.footer.w - 24 - spPadL);
     const spH = Math.max(18, L.footer.h - (compactFooter ? 38 : 50));
     const hist = s.complianceHistory;
     if (hist.length > 1) {
@@ -1871,8 +1904,17 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       ctx.lineWidth = 2;
       ctx.stroke();
 
+      ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const fmtC = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
+      ctx.fillText(fmtC(hMax), spX - 4, spY + 3);
+      ctx.fillText(fmtC(hMin), spX - 4, spY + spH);
+
       ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.mute;
+      ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
       ctx.fillText("OC iter 0", spX, L.footer.y + L.footer.h - 7);
       ctx.textAlign = "right";
@@ -1949,11 +1991,11 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       const L = computeAirfoilLayout(ctx.safe);
       if (handleId === "thick") {
         const yScale = L.chordPx * 1.45;
-        const worldY = (L.topInner.cy + 8 - ctx.y) / yScale;
+        const worldY = (L.topInner.cy + 6 - ctx.y) / yScale;
         sim.airfoilThick = clamp((worldY - sim.airfoilCamber) * 2, 0.02, 0.15);
       } else if (handleId === "probeElem") {
         const xNorm = clamp((ctx.x - (L.botInner.cx - L.chordPx * 0.5)) / L.chordPx, 0, 1);
-        sim.probeElemRatio = ctx.y < L.botInner.cy + 8 ? 0.45 * (1 - xNorm) : 0.5 + 0.48 * xNorm;
+        sim.probeElemRatio = ctx.y < L.botInner.cy + 6 ? 0.45 * (1 - xNorm) : 0.5 + 0.48 * xNorm;
       }
       return;
     }

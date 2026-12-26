@@ -161,6 +161,20 @@ const LabR3Inspector: React.FC<LabInspectorProps<LabR3Sim>> = ({ params, setPara
               onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("queryX", parseFloat(e.target.value)),
               style: { width: "100%" }
             })
+          ),
+          React.createElement(
+            "div",
+            null,
+            React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Query Y Pos: ${p.queryY.toFixed(2)}`),
+            React.createElement("input", {
+              type: "range",
+              min: -1.8,
+              max: 1.8,
+              step: 0.05,
+              value: p.queryY,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("queryY", parseFloat(e.target.value)),
+              style: { width: "100%" }
+            })
           )
         )
       : React.createElement(
@@ -278,6 +292,15 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       kind: "slider",
       key: "queryX",
       label: "Query X Pos",
+      min: -1.8,
+      max: 1.8,
+      step: 0.05,
+      visibleWhen: (p: LabParams) => String(p.view ?? "protonet") === "protonet"
+    },
+    {
+      kind: "slider",
+      key: "queryY",
+      label: "Query Y Pos",
       min: -1.8,
       max: 1.8,
       step: 0.05,
@@ -739,22 +762,27 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
         return [sx, sy];
       };
 
-      // Map kernel voronoiGrid (covering [-2.2, 2.2]) cleanly onto [-2.6, 2.6] tiles
-      const vGrid = res.voronoiGrid;
-      const gRows = vGrid.length;
-      const gCols = vGrid[0]?.length ?? 14;
+      // Compute exact nearest prototype per tile across [-2.6, 2.6]^2
       const tileN = 22;
       const tileW = plotW / tileN;
       const tileH = plotH / tileN;
       const vorColors = ["rgba(59, 130, 246, 0.11)", "rgba(16, 185, 129, 0.11)", "rgba(239, 68, 68, 0.11)"];
       for (let tr = 0; tr < tileN; tr++) {
         const wy = PROTO_DOMAIN_MAX - ((tr + 0.5) / tileN) * PROTO_DOMAIN_SPAN;
-        const gr = clamp(Math.round(((2.2 - wy) / 4.4) * (gRows - 1)), 0, gRows - 1);
         for (let tc = 0; tc < tileN; tc++) {
           const wx = PROTO_DOMAIN_MIN + ((tc + 0.5) / tileN) * PROTO_DOMAIN_SPAN;
-          const gc = clamp(Math.round(((wx + 2.2) / 4.4) * (gCols - 1)), 0, gCols - 1);
-          const cls = vGrid[gr]?.[gc] ?? 0;
-          ctx.fillStyle = vorColors[cls] ?? vorColors[0];
+          let bestCls = 0;
+          let bestDistSq = Infinity;
+          for (let c = 0; c < res.prototypes.length; c++) {
+            const dx = wx - res.prototypes[c][0];
+            const dy = wy - res.prototypes[c][1];
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestDistSq) {
+              bestDistSq = d2;
+              bestCls = c;
+            }
+          }
+          ctx.fillStyle = vorColors[bestCls] ?? vorColors[0];
           ctx.fillRect(plotX + tc * tileW, plotY + tr * tileH, tileW + 0.6, tileH + 0.6);
         }
       }
@@ -1011,7 +1039,7 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       ctx.fillText("Adapted Loss Comparison", rx, ry);
       ry += titleH - 4;
 
-      const maxLoss = Math.max(2.5, res.jointAdaptedLoss, res.mamlAdaptedLoss);
+      const maxLoss = 4.0;
       const lossBars = [
         { label: "Joint Adapted Loss", val: res.jointAdaptedLoss, color: PALETTE.orange },
         { label: "MAML Adapted Loss", val: res.mamlAdaptedLoss, color: PALETTE.blue }
@@ -1020,19 +1048,21 @@ export const labR3MetaProtoNetMaml: LabDefinition<LabR3Sim> = {
       for (const lb of lossBars) {
         const labelY = ry + Math.min(10, Math.floor(slotH * 0.4));
         const barY = labelY + 3;
-        const bw = Math.max(4, Math.min(rw, (lb.val / maxLoss) * rw));
+        const bw = lb.val <= 1e-9 ? 0 : Math.min(rw, clamp(lb.val / maxLoss, 0, 1) * rw);
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
         ctx.textAlign = "left";
         ctx.fillText(lb.label, rx, labelY);
         ctx.textAlign = "right";
-        ctx.fillText(lb.val.toFixed(2), rx + rw, labelY);
+        ctx.fillText(`${lb.val.toFixed(2)}${lb.val > maxLoss ? " \u2191" : ""}`, rx + rw, labelY);
 
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, barY, rw, barH);
-        ctx.fillStyle = lb.color;
-        ctx.fillRect(rx, barY, bw, barH);
+        if (bw > 0) {
+          ctx.fillStyle = lb.color;
+          ctx.fillRect(rx, barY, bw, barH);
+        }
 
         ry += slotH;
       }

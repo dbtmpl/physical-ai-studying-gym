@@ -769,13 +769,37 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       let minP = Infinity;
       let maxP = -Infinity;
       for (let t = 0; t < T_k; t++) {
-        minP = Math.min(minP, res.kalman.truePos[t], res.kalman.observations[t], res.kalman.smoothPos[t]);
-        maxP = Math.max(maxP, res.kalman.truePos[t], res.kalman.observations[t], res.kalman.smoothPos[t]);
+        const band = 1.96 * Math.sqrt(res.kalman.smoothVar[t]);
+        minP = Math.min(
+          minP,
+          res.kalman.truePos[t],
+          res.kalman.observations[t],
+          res.kalman.filterPos[t],
+          res.kalman.smoothPos[t] - band
+        );
+        maxP = Math.max(
+          maxP,
+          res.kalman.truePos[t],
+          res.kalman.observations[t],
+          res.kalman.filterPos[t],
+          res.kalman.smoothPos[t] + band
+        );
       }
       const rangeP = Math.max(1e-3, maxP - minP);
 
       const getX = (t: number) => plotX + (t / (T_k - 1)) * plotW;
       const getY = (val: number) => plotY + plotH - ((val - minP) / rangeP) * plotH;
+
+      // Y-axis ticks for trajectory plot
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(maxP.toFixed(1), plotX - 4, plotY + 4);
+      if (plotH >= 38) {
+        ctx.fillText(((minP + maxP) * 0.5).toFixed(1), plotX - 4, plotY + plotH * 0.5);
+      }
+      ctx.fillText(minP.toFixed(1), plotX - 4, plotY + plotH - 3);
 
       // Clip trajectory plot inside plot box
       ctx.save();
@@ -880,7 +904,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       ctx.fillText("Mean Squared Error", rx, ry);
       ry += titleH - 6;
 
-      const maxMse = Math.max(0.5, res.kalman.rawMse, res.kalman.filterMse, res.kalman.smoothMse);
+      const maxMse = 3.5;
       const bars = [
         { label: "Raw Obs MSE", val: res.kalman.rawMse, color: PALETTE.orange },
         { label: "Filter MSE", val: res.kalman.filterMse, color: PALETTE.blue },
@@ -890,7 +914,7 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
       for (const b of bars) {
         const labelY = ry + Math.min(10, Math.floor(slotH * 0.38));
         const barY = labelY + 3;
-        const bw = Math.max(3, Math.min(rw, (b.val / maxMse) * rw));
+        const bw = b.val < 1e-9 ? 0 : Math.min(rw, clamp(b.val / maxMse, 0, 1) * rw);
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
@@ -901,17 +925,32 @@ export const labR1HmmKalmanRts: LabDefinition<LabR1Sim> = {
 
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, barY, rw, barH);
-        ctx.fillStyle = b.color;
-        ctx.fillRect(rx, barY, bw, barH);
+        if (bw > 0) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(rx, barY, bw, barH);
+        }
 
         ry += slotH;
+      }
+
+      if (rw >= 60 && ry + 8 < right.y + right.h) {
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textBaseline = "top";
+        ctx.textAlign = "left";
+        ctx.fillText("0", rx, ry - 2);
+        ctx.textAlign = "center";
+        ctx.fillText("1.75", rx + rw * 0.5, ry - 2);
+        ctx.textAlign = "right";
+        ctx.fillText("3.5", rx + rw, ry - 2);
+        ctx.textBaseline = "alphabetic";
       }
 
       if (showFooter) {
         ctx.textAlign = "left";
         ctx.fillStyle = PALETTE.sub;
         ctx.font = "9.5px sans-serif";
-        ctx.fillText(`R = ${sim.obsNoise.toFixed(2)}  |  Q = ${sim.processNoise.toFixed(2)}`, rx, ry + 12);
+        ctx.fillText(`R = ${sim.obsNoise.toFixed(2)}  |  Q = ${sim.processNoise.toFixed(2)}`, rx, ry + 15);
       }
       ctx.restore();
     }

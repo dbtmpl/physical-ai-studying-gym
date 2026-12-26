@@ -1465,11 +1465,22 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
         ctx.stroke();
       }
 
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const ratioTicks = rPlotH >= 38 ? [0, 6, 12] : [0, 12];
+      for (const rv of ratioTicks) {
+        const ty = rBaseY - (rv / 12) * rPlotH;
+        ctx.fillText(String(rv), rPlotX - 4, ty);
+      }
+      ctx.textBaseline = "alphabetic";
+
       // Linear 1:1 fresh-data baseline (scaled to max 12)
       ctx.strokeStyle = PALETTE.mute;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(rPlotX, rBaseY - (1 / 6) * rPlotH);
+      ctx.moveTo(rPlotX, rBaseY - (1 / 12) * rPlotH);
       ctx.lineTo(rPlotX + rPlotW, rPlotY);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -1480,14 +1491,14 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       ctx.beginPath();
       res.muennighoffCurve.forEach((pt, idx) => {
         const px = rPlotX + ((pt.epoch - 1) / 11) * rPlotW;
-        const py = rBaseY - clamp(pt.effectiveRatio / 6.0, 0, 1) * rPlotH;
+        const py = rBaseY - clamp(pt.effectiveRatio / 12.0, 0, 1) * rPlotH;
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
 
       const epX = rPlotX + ((sim.epochs - 1) / 11) * rPlotW;
-      const epY = rBaseY - clamp(res.activeEffectiveDataRatio / 6.0, 0, 1) * rPlotH;
+      const epY = rBaseY - clamp(res.activeEffectiveDataRatio / 12.0, 0, 1) * rPlotH;
       ctx.fillStyle = PALETTE.orange;
       ctx.beginPath();
       ctx.arc(epX, epY, 5, 0, Math.PI * 2);

@@ -79,13 +79,14 @@ function estimateInnerBox(panel: { x: number; y: number; w: number; h: number })
 }
 
 function getCorridorPlotRect(inner: { x: number; y: number; w: number; h: number }) {
-  const padX = inner.w < 260 ? 8 : 12;
+  const leftPad = inner.w < 260 ? 24 : 30;
+  const rightPad = inner.w < 260 ? 8 : 12;
   const topPad = inner.h < 140 ? 4 : 8;
   const botPad = inner.h < 140 ? 16 : 20;
   return {
-    plotX: inner.x + padX,
+    plotX: inner.x + leftPad,
     plotY: inner.y + topPad,
-    plotW: Math.max(48, inner.w - padX * 2),
+    plotW: Math.max(48, inner.w - leftPad - rightPad),
     plotH: Math.max(34, inner.h - topPad - botPad)
   };
 }
@@ -794,10 +795,11 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       ctx.textBaseline = "top";
       ctx.fillText("Wall", Math.min(plotX + plotW - 2, wallX + wallW * 0.4), trackTop + 2);
 
-      // Posterior histogram bars (24 bins)
+      // Posterior histogram bars (24 bins) on shared fixed maxBin = 0.55
       const numBins = res.histBins.length;
-      const maxBin = Math.max(0.12, ...res.histBins);
+      const maxBin = 0.55;
       const binW = plotW / numBins;
+      const binWidthM = CORRIDOR_LEN / numBins;
       for (let b = 0; b < numBins; b++) {
         const bh = clamp((res.histBins[b] / maxBin) * (histH - 8), 0, histH - 4);
         const bx = plotX + b * binW;
@@ -810,8 +812,9 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
         }
       }
 
-      // Unimodal EKF Gaussian bell curve overlay in orange
+      // Unimodal EKF Gaussian bell curve overlay in orange, scaled to true bin-mass units
       const ekfStdSafe = Math.max(0.25, res.ekfStd);
+      const normConst = 1 / (ekfStdSafe * Math.sqrt(2 * Math.PI));
       ctx.strokeStyle = PALETTE.orange;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -819,9 +822,9 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       for (let s = 0; s <= samples; s++) {
         const wx = (s / samples) * CORRIDOR_LEN;
         const z = (wx - res.ekfMean) / ekfStdSafe;
-        const pdfNorm = Math.exp(-0.5 * z * z);
+        const binMass = binWidthM * normConst * Math.exp(-0.5 * z * z);
         const sx = xToScreen(wx);
-        const sy = plotY + plotH - pdfNorm * (histH - 10);
+        const sy = plotY + plotH - (binMass / maxBin) * (histH - 8);
         if (s === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       }
@@ -874,6 +877,18 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       ctx.lineWidth = 1;
       ctx.strokeRect(plotX, plotY, plotW, plotH);
 
+      // Shared bin-mass y-axis ticks (0, 0.25, 0.50)
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const binTickY = (v: number) => plotY + plotH - (v / 0.55) * (histH - 8);
+      ctx.fillText("0.50", plotX - 4, binTickY(0.50));
+      if (histH >= 38) {
+        ctx.fillText("0.25", plotX - 4, binTickY(0.25));
+      }
+      ctx.fillText("0", plotX - 4, plotY + plotH - 3);
+
       // Axis labels cleanly below plot box
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
@@ -913,13 +928,14 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       );
       ry += titleH - 4;
 
-      const maxErr = Math.max(4.0, res.smcErr, res.ekfErr);
+      const maxErr = 5.5;
       const bars = [
-        { label: "SMC Error", valText: `${res.smcErr.toFixed(2)} m`, frac: res.smcErr / maxErr, color: PALETTE.blue, marker: -1 },
-        { label: "EKF Error", valText: `${res.ekfErr.toFixed(2)} m`, frac: res.ekfErr / maxErr, color: PALETTE.orange, marker: -1 },
+        { label: "SMC Error", valText: `${res.smcErr.toFixed(2)} m`, val: res.smcErr, frac: res.smcErr / maxErr, color: PALETTE.blue, marker: -1 },
+        { label: "EKF Error", valText: `${res.ekfErr.toFixed(2)} m`, val: res.ekfErr, frac: res.ekfErr / maxErr, color: PALETTE.orange, marker: -1 },
         {
           label: "Eff Sample Ratio",
           valText: `${(res.nEffRatio * 100).toFixed(0)}%`,
+          val: res.nEffRatio,
           frac: res.nEffRatio,
           color: res.nEffRatio < 0.25 ? PALETTE.red : PALETTE.green,
           marker: sim.resampleThreshold
@@ -929,7 +945,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       for (const b of bars) {
         const labelY = ry + Math.min(10, Math.floor(slotH * 0.4));
         const barY = labelY + 3;
-        const bw = Math.max(3, Math.min(rw, clamp(b.frac, 0, 1) * rw));
+        const bw = b.val <= 1e-6 ? 0 : Math.min(rw, clamp(b.frac, 0, 1) * rw);
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
@@ -940,8 +956,10 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
 
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, barY, rw, barH);
-        ctx.fillStyle = b.color;
-        ctx.fillRect(rx, barY, bw, barH);
+        if (bw > 0) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(rx, barY, bw, barH);
+        }
 
         if (b.marker >= 0) {
           const mx = rx + clamp(b.marker, 0, 1) * rw;

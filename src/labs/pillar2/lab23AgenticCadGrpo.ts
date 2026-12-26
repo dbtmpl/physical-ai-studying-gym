@@ -261,7 +261,7 @@ const AgenticCadGrpoInspector: React.FC<LabInspectorProps<GrpoSimState>> = ({
       ...evals.map((ev, i) => {
         const y = 10 + i * 20;
         const clampedA = Math.max(-2, Math.min(2, ev.advantage));
-        const rawBw = Math.max(2, (Math.abs(clampedA) / 2) * halfBar);
+        const rawBw = clampedA === 0 ? 0 : Math.max(2, (Math.abs(clampedA) / 2) * halfBar);
         const bx = clampedA >= 0 ? zeroX : Math.max(barMinX, zeroX - rawBw);
         const bw = clampedA >= 0 ? Math.min(rawBw, barMaxX - zeroX) : zeroX - bx;
         const col = clampedA >= 0 ? PALETTE.green : PALETTE.red;
@@ -273,7 +273,15 @@ const AgenticCadGrpoInspector: React.FC<LabInspectorProps<GrpoSimState>> = ({
             { x: 4, y: y + 11, fontSize: "9.5", fontFamily: "monospace", fontWeight: "700", fill: PALETTE.ink },
             ev.spec.shortName
           ),
-          e("rect", { x: bx, y: y + 2, width: Math.max(2, bw), height: 12, rx: 3, fill: col, opacity: 0.85 }),
+          e("rect", {
+            x: bx,
+            y: y + 2,
+            width: clampedA === 0 ? 0 : Math.max(2, bw),
+            height: 12,
+            rx: 3,
+            fill: col,
+            opacity: 0.85
+          }),
           e(
             "text",
             {
@@ -1502,16 +1510,19 @@ export const lab23AgenticCadGrpo: LabDefinition<GrpoSimState> = {
       if (showPolicy) {
         const barY = cy + ch - (compactCard ? 11 : 20);
         const barW = cw - 20;
+        const fillW = ev.policyProb <= 0 ? 0 : Math.max(4, barW * ev.policyProb);
         drawRoundedBox(ctx, cx + 10, barY, barW, 8, 4, { fill: "#f1f5f9" });
-        drawRoundedBox(
-          ctx,
-          cx + 10,
-          barY,
-          Math.max(4, barW * ev.policyProb),
-          8,
-          4,
-          { fill: CARD_COLORS[idx] }
-        );
+        if (fillW > 0) {
+          drawRoundedBox(
+            ctx,
+            cx + 10,
+            barY,
+            fillW,
+            8,
+            4,
+            { fill: CARD_COLORS[idx] }
+          );
+        }
         ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "right";

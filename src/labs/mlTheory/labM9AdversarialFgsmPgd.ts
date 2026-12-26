@@ -808,7 +808,18 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       const padR = 14;
       const chartX = right.x + padL;
       const chartW = Math.max(80, right.w - padL - padR);
-      const maxL = Math.max(adv.cleanLoss, adv.fgsmLoss, adv.pgdLoss, 1.4) * 1.12;
+      const maxL = 4.5;
+
+      // Numeric y-axis ticks (0, 2.0, 4.0)
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const atkTicks = chartH < 40 ? [0, 4.0] : [0, 2.0, 4.0];
+      for (const tv of atkTicks) {
+        const ty = chartY + chartH - (tv / maxL) * chartH;
+        ctx.fillText(tv === 0 ? "0" : tv.toFixed(1), chartX - 4, ty);
+      }
 
       // Decision flip threshold ln(2)
       const flipY = chartY + chartH - (Math.LN2 / maxL) * chartH;
@@ -821,12 +832,6 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
-
-      ctx.fillStyle = PALETTE.mute;
-      ctx.font = rCompact ? "8.5px sans-serif" : "9.5px sans-serif";
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-      ctx.fillText(rCompact ? "ln2" : "ln(2)", chartX - 4, flipY);
 
       // Baseline axis
       ctx.strokeStyle = PALETTE.line;
@@ -845,17 +850,31 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       const slotW = chartW / bars.length;
       const barW = Math.min(48, Math.max(20, slotW * 0.52));
 
+      const barLabelYs: number[] = [];
       bars.forEach((b, idx) => {
         const cxBar = chartX + slotW * (idx + 0.5);
         const bx = cxBar - barW * 0.5;
-        const bh = clamp((b.val / maxL) * chartH, 2, chartH);
+        const capped = b.val > maxL;
+        const bh = b.val <= 1e-6 ? 0 : Math.min(chartH, Math.max(1.5, (b.val / maxL) * chartH));
         const by = chartY + chartH - bh;
 
-        ctx.fillStyle = b.color;
-        ctx.fillRect(bx, by, barW, bh);
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx, by, barW, bh);
+        if (bh > 0) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(bx, by, barW, bh);
+          ctx.strokeStyle = PALETTE.ink;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, barW, bh);
+
+          if (capped) {
+            ctx.strokeStyle = PALETTE.ink;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(bx, by + 2);
+            ctx.lineTo(cxBar, by - 2);
+            ctx.lineTo(bx + barW, by + 2);
+            ctx.stroke();
+          }
+        }
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = rCompact ? "9.5px sans-serif" : "10.5px sans-serif";
@@ -863,8 +882,23 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
         ctx.textBaseline = "top";
         ctx.fillText(b.label, cxBar, chartY + chartH + 4);
         ctx.textBaseline = "bottom";
-        ctx.fillText(b.val.toFixed(2), cxBar, Math.max(chartY + 10, by - 2));
+        const valY = Math.max(chartY + 10, by - 2);
+        barLabelYs.push(valY);
+        const valText = capped ? `${b.val.toFixed(1)}↑` : b.val.toFixed(2);
+        ctx.fillText(valText, cxBar, valY);
       });
+
+      // Place ln(2) label clear of y-axis "0" tick and bar value labels
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textBaseline = "bottom";
+      if (Math.abs(flipY - 4 - barLabelYs[0]) > 14) {
+        ctx.textAlign = "left";
+        ctx.fillText(rCompact ? "ln2" : "ln(2)", chartX + 4, flipY - 2);
+      } else {
+        ctx.textAlign = "right";
+        ctx.fillText(rCompact ? "ln2" : "ln(2)", chartX + chartW - 4, flipY - 2);
+      }
     } else {
       // Defense Mode: real epsilon sweep calling computeFgsmVsPgd vs robust model
       const padL = rCompact ? 34 : 42;
@@ -940,13 +974,27 @@ export const labM9AdversarialFgsmPgd: LabDefinition<LabM9Sim> = {
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      ctx.fillStyle = PALETTE.sub;
-      ctx.font = rCompact ? "9px sans-serif" : "10px sans-serif";
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const defYTicks = chartH < 40 ? [0, maxL] : [0, maxL * 0.5, maxL];
+      for (const tv of defYTicks) {
+        const ty = chartY + chartH - (tv / maxL) * chartH;
+        ctx.fillText(tv === 0 ? "0" : tv.toFixed(1), chartX - 4, ty);
+      }
+
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText("Epsilon Budget", chartX + chartW * 0.5, chartY + chartH + 4);
-      ctx.textAlign = "right";
-      ctx.fillText("Loss", chartX - 6, chartY);
+      ctx.fillText("0.05", chartX + 8, chartY + chartH + 2);
+      ctx.fillText("0.30", chartX + chartW * 0.5, chartY + chartH + 2);
+      ctx.fillText("0.55", chartX + chartW - 8, chartY + chartH + 2);
+
+      if (!rCompact) {
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = "9.5px sans-serif";
+        ctx.fillText("Epsilon Budget", chartX + chartW * 0.5, chartY + chartH + 13);
+      }
     }
 
     // Responsive readout box strictly inside remaining right panel height

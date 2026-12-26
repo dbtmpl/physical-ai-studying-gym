@@ -1238,6 +1238,11 @@ export function evaluateFlowMatching(
   const mseDensity: number[] = [];
   const flowDensity: number[] = [];
   const s1 = Math.max(0.05, params.modeSigma);
+  const sMse = s1 * 0.9;
+  const bw = Math.max(0.07, s1 * 0.9);
+  const normTarget = 1 / (Math.sqrt(2 * Math.PI) * s1);
+  const normMse = 1 / (Math.sqrt(2 * Math.PI) * sMse);
+  const normKde = 1 / (Math.sqrt(2 * Math.PI) * bw);
   const mseMeanY = 0.5 * (params.modeAY + params.modeBY);
 
   for (let i = 0; i <= 40; i++) {
@@ -1245,16 +1250,17 @@ export function evaluateFlowMatching(
     crossSectionY.push(y);
     const pA = Math.exp(-((y - params.modeAY) ** 2) / (2 * s1 * s1));
     const pB = Math.exp(-((y - params.modeBY) ** 2) / (2 * s1 * s1));
-    targetDensity.push(0.5 * (pA + pB));
-    mseDensity.push(Math.exp(-((y - mseMeanY) ** 2) / (2 * (s1 * 0.9) ** 2)));
+    targetDensity.push(0.5 * (pA + pB) * normTarget);
+    mseDensity.push(
+      normMse * Math.exp(-((y - mseMeanY) ** 2) / (2 * sMse * sMse))
+    );
 
     // Empirical KDE of active particles' final y
     let kde = 0;
-    const bw = Math.max(0.07, s1 * 0.9);
     for (const e of endpoints) {
       kde += Math.exp(-((y - e.y) ** 2) / (2 * bw * bw));
     }
-    flowDensity.push(kde / endpoints.length);
+    flowDensity.push((kde / endpoints.length) * normKde);
   }
 
   return {

@@ -167,8 +167,8 @@ const Lab19Inspector: React.FC<LabInspectorProps<FrontierOperatorsSim>> = ({
       jitterAmp,
       sobolevGamma
     });
-    const maxErr = 0.6;
-    const bar = (v: number) => clamp((v / maxErr) * 145, 3, 145);
+    const maxErr = 0.7;
+    const bar = (v: number) => (v <= 0 ? 0 : clamp((v / maxErr) * 145, 3, 145));
 
     return React.createElement(
       "div",
@@ -254,7 +254,7 @@ const Lab19Inspector: React.FC<LabInspectorProps<FrontierOperatorsSim>> = ({
   // tie_break mode inspector
   const tie = runNeighborTieBreakExperiment(shuffleSeed, 6);
   const maxPa = 220;
-  const barW = (pa: number) => clamp((pa / maxPa) * 140, 3, 140);
+  const barW = (pa: number) => (pa <= 0 ? 0 : clamp((pa / maxPa) * 140, 3, 140));
 
   return React.createElement(
     "div",
@@ -1617,7 +1617,7 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         );
 
         const nSamples = 36;
-        const padL = 30;
+        const padL = 36;
         const padR = 12;
         const padT = 22;
         const padB = 14;
@@ -1637,13 +1637,16 @@ export const lab19FrontierTreeOperators: LabDefinition<FrontierOperatorsSim> = {
         ctx.lineTo(plotX + plotW, baseLineY);
         ctx.stroke();
 
-        ctx.font = "500 8.5px ui-monospace, monospace";
+        ctx.font = "500 8px ui-monospace, monospace";
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
-        ctx.fillText("+1", plotX - 4, baseLineY - ampPx * 0.85);
+        const tickOffset = ampPx * (0.55 * 1.8);
+        if (tickOffset >= 18) {
+          ctx.fillText("+0.55", plotX - 4, baseLineY - tickOffset);
+          ctx.fillText("-0.55", plotX - 4, baseLineY + tickOffset);
+        }
         ctx.fillText("0", plotX - 4, baseLineY);
-        ctx.fillText("-1", plotX - 4, baseLineY + ampPx * 0.85);
 
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";

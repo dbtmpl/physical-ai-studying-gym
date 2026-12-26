@@ -222,7 +222,7 @@ function computeLayout(
     w: plot1DBox.w,
     h: Math.max(28, plot1DBox.h - clampedLegendBand),
     yMin: -1.4,
-    yMax: 1.8,
+    yMax: 2.25,
     legendY: plot1DBox.y + 2
   };
 
@@ -267,7 +267,7 @@ function map1DX(p: Lab04Layout["plot1D"], xVal: number): number {
 }
 
 function map1DY(p: Lab04Layout["plot1D"], yVal: number): number {
-  const t = (clamp(yVal, p.yMin, p.yMax) - p.yMin) / (p.yMax - p.yMin);
+  const t = (yVal - p.yMin) / (p.yMax - p.yMin);
   return p.y + (1 - t) * p.h;
 }
 
@@ -281,9 +281,9 @@ function buildHandles(safe: SafeRect, state: LabRenderState<Lab04Sim>): DragHand
   const { plot1D, botRightPlot } = layout;
 
   const srcX = map1DX(plot1D, state.sim.x0);
-  const srcY = map1DY(plot1D, clamp(state.sim.impulseAmp, -1.1, 1.55));
+  const srcY = map1DY(plot1D, clamp(state.sim.impulseAmp, -0.95, 1.45));
   const bcX = map1DX(plot1D, 1.0);
-  const bcY = map1DY(plot1D, clamp(state.sim.uRight, -1.1, 1.3));
+  const bcY = map1DY(plot1D, clamp(state.sim.uRight, -1.0, 1.2));
 
   const scrubT =
     arch === "elliptic"
@@ -1630,12 +1630,16 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       if (arch === "elliptic") {
         // Log-scaled error magnitude from 10^-6 to 10^0
         const logBot = -6;
-        const logTop = 0.2;
+        const logTop = 0.0;
         const mapBarH = (v: number) => {
           const lv = Math.log10(Math.max(1e-6, v));
           const frac = clamp((lv - logBot) / (logTop - logBot), 0.02, 1);
           return frac * (blp.h - 6);
         };
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(blp.x, blp.y, blp.w, blp.h);
+        ctx.clip();
         for (let k = 0; k < nBars; k++) {
           const gx = blp.x + k * groupW + groupW * 0.14;
           const hJac = mapBarH(res.errorSpectrumJacobi[k]);
@@ -1645,6 +1649,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           ctx.fillStyle = PALETTE.green;
           ctx.fillRect(gx + barW + 1.2, blp.y + blp.h - hMg, barW, hMg);
         }
+        ctx.restore();
         ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.mute;
         ctx.textAlign = "right";
@@ -1654,16 +1659,35 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         // Physical solution modal amplitudes
         const modes = res.uCurrent.slice(1, -1);
         const specCurr = discreteModesHelper(modes, 16);
-        const specInit = discreteModesHelper(res.uSecondary.slice(1, -1), 16);
-        const maxM = Math.max(0.15, ...specCurr, ...specInit);
+        const initArr =
+          arch === "hyperbolic"
+            ? solvePdeArchetype({ ...toSolverParams(state.sim, state.params), timeStepCount: 0 }).uCurrent.slice(1, -1)
+            : res.uSecondary.slice(1, -1);
+        const specInit = discreteModesHelper(initArr, 16);
+        const maxM = 0.85;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(blp.x, blp.y, blp.w, blp.h);
+        ctx.clip();
         for (let k = 0; k < nBars; k++) {
           const gx = blp.x + k * groupW + groupW * 0.14;
           const h0 = clamp((specInit[k] / maxM) * (blp.h - 6), 2, blp.h - 6);
           const h1 = clamp((specCurr[k] / maxM) * (blp.h - 6), 2, blp.h - 6);
           ctx.fillStyle = "rgba(148, 163, 184, 0.45)";
           ctx.fillRect(gx, blp.y + blp.h - h0, barW, h0);
-          ctx.fillStyle = arch === "parabolic" ? PALETTE.blue : PALETTE.purple;
+          const overflow = arch === "hyperbolic" && res.cflNumber > 1 && specCurr[k] > maxM;
+          ctx.fillStyle = overflow ? PALETTE.red : arch === "parabolic" ? PALETTE.blue : PALETTE.purple;
           ctx.fillRect(gx + barW + 1.2, blp.y + blp.h - h1, barW, h1);
+        }
+        ctx.restore();
+        ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        const mTicks = blp.h >= 44 ? [0, 0.4, 0.8] : [0, 0.8];
+        for (const mt of mTicks) {
+          const ty = clamp(blp.y + blp.h - (mt / maxM) * (blp.h - 6), blp.y + 6, blp.y + blp.h - 3);
+          ctx.fillText(mt === 0 ? "0" : mt.toFixed(1), blp.x - 3, ty);
         }
       }
       ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -1701,16 +1725,19 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       if (arch === "elliptic") {
         const jacLogs = res.jacobiResidualHistory.map((r) => Math.log10(Math.max(1e-11, r)));
         const mgLogs = res.mgResidualHistory.map((r) => Math.log10(Math.max(1e-11, r)));
-        const lMax = Math.max(2, ...jacLogs, ...mgLogs);
-        const lMin = -10.5;
+        const lMax = 3.0;
+        const lMin = -10.0;
         const drawLogCurve = (logs: number[], col: string) => {
           ctx.save();
+          ctx.beginPath();
+          ctx.rect(brp.x, brp.y, brp.w, brp.h);
+          ctx.clip();
           ctx.strokeStyle = col;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           logs.forEach((lv, idx) => {
             const px = brp.x + (idx / 25) * brp.w;
-            const t = clamp((lv - lMin) / (lMax - lMin), 0, 1);
+            const t = (lv - lMin) / (lMax - lMin);
             const py = brp.y + (1 - t) * brp.h;
             if (idx === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
@@ -1723,24 +1750,33 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = PALETTE.mute;
         ctx.textAlign = "right";
-        ctx.fillText(`10^${lMax.toFixed(0)}`, brp.x - 3, brp.y + 8);
+        ctx.fillText("10³", brp.x - 3, brp.y + 8);
         ctx.fillText("10⁻¹⁰", brp.x - 3, brp.y + brp.h - 2);
       } else {
         const eHist = res.energyHistory;
-        const eMax = Math.max(0.05, ...eHist) * 1.15;
+        const eMax = Math.max(0.05, (eHist[0] ?? 0.5) * 1.4);
         ctx.save();
+        ctx.beginPath();
+        ctx.rect(brp.x, brp.y, brp.w, brp.h);
+        ctx.clip();
         ctx.strokeStyle = arch === "parabolic" ? PALETTE.blue : PALETTE.purple;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         eHist.forEach((ev, idx) => {
-          const px = brp.x + (idx / Math.max(1, eHist.length - 1)) * brp.w;
-          const t = clamp(ev / eMax, 0, 1);
+          const px = brp.x + (idx / 180) * brp.w;
+          const t = ev / eMax;
           const py = brp.y + (1 - t) * brp.h;
           if (idx === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
         ctx.stroke();
         ctx.restore();
+        ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(eMax.toFixed(1), brp.x - 3, brp.y + 6);
+        ctx.fillText("0", brp.x - 3, brp.y + brp.h - 4);
       }
 
       // Scrubber vertical line
@@ -1785,7 +1821,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         bounds: hBounds
       });
     }
-  }
+  },
+  Inspector: Lab04Inspector
 };
 
 function discreteModesHelper(arr: number[], maxK: number): number[] {

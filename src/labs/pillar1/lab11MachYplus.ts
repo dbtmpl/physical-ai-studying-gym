@@ -77,6 +77,17 @@ function getReynolds(params: LabParams): number {
   return Math.pow(10, exp);
 }
 
+/** Shared probe conservative state (angleRad = 0, clamped probeNx) for Inspector and Canvas. */
+function getProbeConservativeState(
+  nozzle: ReturnType<typeof solveQuasi1DNozzle>,
+  emitterNx: number
+) {
+  const probeNx = clamp(emitterNx, 0.05, 0.95);
+  const probeLocalMa = clamp(nozzle.sampleMachAt(probeNx), 0.15, 3.5);
+  const state = computeConservativeState(1.225, probeLocalMa, 0.0, 288.15);
+  return { probeNx, probeLocalMa, state };
+}
+
 /** Local Mach number at the acoustic emitter probe position via exact Area-Mach solver. */
 function getProbeLocalMach(
   sim: MachYPlusSim,
@@ -241,8 +252,7 @@ const Lab11Inspector: React.FC<LabInspectorProps<MachYPlusSim>> = ({
     const nozzle = solveQuasi1DNozzle(mach, camber, 61);
     const evalMach = nozzle.hasShock ? nozzle.shockMach1 : nozzle.throatMach;
     const rh = computeRankineHugoniot(evalMach);
-    const probeMach = nozzle.sampleMachAt(sim.emitterNx);
-    const state = computeConservativeState(1.225, probeMach, 0.08, 288.15);
+    const { state } = getProbeConservativeState(nozzle, sim.emitterNx);
 
     // SVG plot: Rankine-Hugoniot p2/p1 vs Ma1 in [0.4, 2.8]
     const W = 264;
@@ -520,7 +530,7 @@ const Lab11Inspector: React.FC<LabInspectorProps<MachYPlusSim>> = ({
     React.createElement(
       "svg",
       {
-        viewBox: `0 0 ${W} 64`,
+        viewBox: `0 0 ${W} 80`,
         style: {
           width: "100%",
           height: "auto",
@@ -529,17 +539,36 @@ const Lab11Inspector: React.FC<LabInspectorProps<MachYPlusSim>> = ({
           border: `1px solid ${PALETTE.line}`
         }
       },
+      React.createElement(
+        "text",
+        { x: 24, y: 11, textAnchor: "end", fontSize: "8", fill: PALETTE.sub, fontFamily: "ui-monospace, monospace" },
+        "45%"
+      ),
+      React.createElement(
+        "text",
+        { x: 24, y: 52, textAnchor: "end", fontSize: "8", fill: PALETTE.sub, fontFamily: "ui-monospace, monospace" },
+        "0%"
+      ),
+      React.createElement("line", {
+        x1: 28,
+        y1: 52,
+        x2: W - 8,
+        y2: 52,
+        stroke: PALETTE.line,
+        strokeWidth: 1
+      }),
       prof.bins.map((_, i) => {
-        const bw = (W - 20) / prof.bins.length;
-        const x = 10 + i * bw;
-        const hRoe = prof.roeHist[i] * 34;
-        const hNut = prof.nutHist[i] * 34;
+        const bw = (W - 36) / prof.bins.length;
+        const x = 28 + i * bw;
+        const maxShare = 0.45;
+        const hRoe = clamp(prof.roeShare[i] / maxShare, 0, 1) * 44;
+        const hNut = clamp(prof.nutShare[i] / maxShare, 0, 1) * 44;
         return React.createElement(
           "g",
           { key: i },
           React.createElement("rect", {
             x: x + 1,
-            y: 40 - hRoe,
+            y: 52 - hRoe,
             width: bw * 0.42,
             height: hRoe,
             rx: 1.5,
@@ -548,7 +577,7 @@ const Lab11Inspector: React.FC<LabInspectorProps<MachYPlusSim>> = ({
           }),
           React.createElement("rect", {
             x: x + bw * 0.48,
-            y: 40 - hNut,
+            y: 52 - hNut,
             width: bw * 0.42,
             height: hNut,
             rx: 1.5,
@@ -559,40 +588,40 @@ const Lab11Inspector: React.FC<LabInspectorProps<MachYPlusSim>> = ({
       }),
       React.createElement(
         "text",
-        { x: 10, y: 50, fontSize: "7.5", fill: PALETTE.mute, fontFamily: "ui-monospace, monospace" },
+        { x: 28, y: 62, fontSize: "7.5", fill: PALETTE.mute, fontFamily: "ui-monospace, monospace" },
         "10⁻⁶"
       ),
       React.createElement(
         "text",
-        { x: W * 0.5, y: 50, textAnchor: "middle", fontSize: "7.5", fill: PALETTE.mute, fontFamily: "ui-monospace, monospace" },
+        { x: 28 + (W - 36) * 0.5, y: 62, textAnchor: "middle", fontSize: "7.5", fill: PALETTE.mute, fontFamily: "ui-monospace, monospace" },
         "10⁻⁴ m²/s"
       ),
       React.createElement(
         "text",
-        { x: W - 10, y: 50, textAnchor: "end", fontSize: "7.5", fill: PALETTE.mute, fontFamily: "ui-monospace, monospace" },
+        { x: W - 8, y: 62, textAnchor: "end", fontSize: "7.5", fill: PALETTE.mute, fontFamily: "ui-monospace, monospace" },
         "10⁻²"
       ),
       React.createElement(
         "text",
         {
           x: 10,
-          y: 61,
-          fontSize: "8.5",
+          y: 75,
+          fontSize: "8",
           fill: PALETTE.blue,
           fontFamily: "ui-monospace, monospace"
         },
-        "■ ρE (bounded)"
+        "■ ρE: norm [0..1]"
       ),
       React.createElement(
         "text",
         {
-          x: 120,
-          y: 61,
-          fontSize: "8.5",
+          x: 122,
+          y: 75,
+          fontSize: "8",
           fill: PALETTE.orange,
           fontFamily: "ui-monospace, monospace"
         },
-        "■ νₜ log-hist (BL + wake)"
+        "■ νₜ: log₁₀ [10⁻⁶..10⁻²]"
       )
     )
   );
@@ -1551,10 +1580,11 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         emitterWalls.yTop + 14,
         emitterWalls.yBot - 14
       );
-      const probeNx = clamp((emitterX - inner.x) / inner.w, 0.05, 0.95);
-      const probeLocalMa = clamp(nozzle.sampleMachAt(probeNx), 0.15, 3.5);
+      const { probeNx, probeLocalMa, state: probeState } = getProbeConservativeState(
+        nozzle,
+        (emitterX - inner.x) / inner.w
+      );
       const probeRh = computeRankineHugoniot(probeLocalMa);
-      const probeState = computeConservativeState(1.225, probeLocalMa, 0.0, 288.15);
 
       if (showAcoustic) {
         const nRings = 5;
@@ -1976,16 +2006,17 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
         { align: "left", gapX: 5, rowH: 18 }
       );
 
-      const hPadL = 10;
+      const hPadL = 30;
       const hPadR = 10;
       const hPadT = Math.max(22, pillsH + 6);
-      const hPadB = 18;
+      const hPadB = 26;
       const hpw = Math.max(40, histInner.w - hPadL - hPadR);
       const hph = Math.max(22, histInner.h - hPadT - hPadB);
       const baseY = histInner.y + hPadT + hph;
       const bw = hpw / prof.bins.length;
+      const maxShare = 0.45;
 
-      // Baseline
+      // Baseline & Y-axis % ticks (0% and 45%)
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -1993,24 +2024,41 @@ export const lab11MachYplus: LabDefinition<MachYPlusSim> = {
       ctx.lineTo(histInner.x + hPadL + hpw, baseY);
       ctx.stroke();
 
+      ctx.font = "500 8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("0%", histInner.x + hPadL - 4, baseY);
+      ctx.fillText("45%", histInner.x + hPadL - 4, histInner.y + hPadT);
+
       for (let i = 0; i < prof.bins.length; i++) {
         const bx = histInner.x + hPadL + i * bw;
-        const hRoe = prof.roeHist[i] * hph;
-        const hNut = prof.nutHist[i] * hph;
+        const hRoe = clamp(prof.roeShare[i] / maxShare, 0, 1) * hph;
+        const hNut = clamp(prof.nutShare[i] / maxShare, 0, 1) * hph;
         ctx.fillStyle = "rgba(42, 120, 214, 0.80)";
         ctx.fillRect(bx + 1, baseY - hRoe, Math.max(2, bw * 0.42), hRoe);
         ctx.fillStyle = "rgba(235, 104, 52, 0.88)";
         ctx.fillRect(bx + bw * 0.48, baseY - hNut, Math.max(2, bw * 0.42), hNut);
       }
 
-      ctx.font = "500 9.5px ui-monospace, monospace";
+      ctx.font = "500 8.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
+      ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
-      ctx.fillText("10⁻⁶", histInner.x + hPadL, histInner.y + histInner.h - 4);
+      ctx.fillText("10⁻⁶", histInner.x + hPadL, baseY + 11);
       ctx.textAlign = "center";
-      ctx.fillText("10⁻⁴ m²/s", histInner.x + hPadL + hpw * 0.5, histInner.y + histInner.h - 4);
+      ctx.fillText("10⁻⁴ m²/s", histInner.x + hPadL + hpw * 0.5, baseY + 11);
       ctx.textAlign = "right";
-      ctx.fillText("10⁻²", histInner.x + hPadL + hpw, histInner.y + histInner.h - 4);
+      ctx.fillText("10⁻²", histInner.x + hPadL + hpw, baseY + 11);
+
+      ctx.font = "500 8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.mute;
+      ctx.textAlign = "center";
+      ctx.fillText(
+        "x: νₜ log [10⁻⁶..10⁻²] vs ρE norm [0..1]",
+        histInner.x + hPadL + hpw * 0.5,
+        histInner.y + histInner.h - 3
+      );
 
       ctx.restore();
     }

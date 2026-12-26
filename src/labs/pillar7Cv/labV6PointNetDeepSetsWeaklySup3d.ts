@@ -835,26 +835,42 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
       const rx = right.x + 8;
       const rw = Math.max(60, right.w - 16);
       let ry = right.y + (isCompact ? 12 : 15);
-      const maxDrift = Math.max(1.0, res.mlpOutputDrift);
+      const maxDrift = 3.5;
+      const driftBarH = isCompact ? 9 : 11;
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`Flattened MLP Drift: ${res.mlpOutputDrift.toFixed(3)}`, rx, ry);
       ry += 6;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, isCompact ? 9 : 11);
+      ctx.fillRect(rx, ry, rw, driftBarH);
       ctx.fillStyle = res.mlpOutputDrift > 0.01 ? PALETTE.red : PALETTE.green;
-      ctx.fillRect(rx, ry, rw * clamp(res.mlpOutputDrift / maxDrift, 0.02, 1), isCompact ? 9 : 11);
+      const mlpW = res.mlpOutputDrift <= 1e-6 ? 0 : rw * clamp(res.mlpOutputDrift / maxDrift, 0, 1);
+      ctx.fillRect(rx, ry, mlpW, driftBarH);
       ry += isCompact ? 18 : 23;
 
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`PointNet Symmetric Drift: ${res.pointNetDrift.toFixed(3)}`, rx, ry);
       ry += 6;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, isCompact ? 9 : 11);
+      ctx.fillRect(rx, ry, rw, driftBarH);
       ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rx, ry, rw * 0.03, isCompact ? 9 : 11);
-      ry += isCompact ? 19 : 25;
+      const pnW = res.pointNetDrift <= 1e-6 ? 0 : rw * clamp(res.pointNetDrift / maxDrift, 0, 1);
+      ctx.fillRect(rx, ry, pnW, driftBarH);
+
+      const driftTickY = ry + driftBarH + 10;
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("0", rx, driftTickY);
+      if (rw >= 80) {
+        ctx.textAlign = "center";
+        ctx.fillText("1.75", rx + rw * 0.5, driftTickY);
+      }
+      ctx.textAlign = "right";
+      ctx.fillText("3.5", rx + rw, driftTickY);
+      ctx.textAlign = "left";
+      ry = Math.max(driftTickY + 12, ry + (isCompact ? 19 : 25));
 
       if (ry + 16 <= right.y + right.h - 2) {
         ctx.fillStyle = PALETTE.sub;

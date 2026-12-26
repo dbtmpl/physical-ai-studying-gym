@@ -1215,8 +1215,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
         const ty = b.y - a.y;
         const len = Math.hypot(tx, ty) || 1;
         // Screen inward normal (flipped from outward)
-        const nxScr = -(ty / len) * 20;
-        const nyScr = (tx / len) * 20;
+        const nxScr = (ty / len) * 20;
+        const nyScr = -(tx / len) * 20;
         drawArrow(ctx, mx, my, mx + nxScr, my + nyScr, {
           color: PALETTE.red,
           lineWidth: 1.6,

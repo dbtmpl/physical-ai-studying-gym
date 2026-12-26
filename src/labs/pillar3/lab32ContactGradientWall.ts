@@ -113,11 +113,7 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
     grad: computeBounceGradient(bp, k).grad
   }));
 
-  const maxLoss = Math.max(
-    1,
-    ...hardHist.map((s) => s.loss),
-    ...activeHist.map((s) => s.loss)
-  );
+  const maxLoss = 25;
   const W = 276;
   const H = 112;
   const px0 = 28;
@@ -134,7 +130,7 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
       })
       .join(" ");
 
-  const maxGrad = Math.max(0.5, ...all4.map((a) => Math.min(25, Math.abs(a.grad))));
+  const maxGrad = 25;
 
   return h(
     "div",
@@ -142,6 +138,15 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
     h(
       "svg",
       { viewBox: `0 0 ${W} ${H}`, style: { width: "100%", height: "auto", display: "block" } },
+      h(
+        "defs",
+        null,
+        h(
+          "clipPath",
+          { id: "lab32-loss-clip" },
+          h("rect", { x: px0, y: 18, width: pw, height: ph })
+        )
+      ),
       h("rect", {
         x: 1,
         y: 1,
@@ -158,19 +163,59 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
       ),
       h("line", { x1: px0, y1: py0, x2: px0 + pw, y2: py0, stroke: PALETTE.line }),
       h("line", { x1: px0, y1: 18, x2: px0, y2: py0, stroke: PALETTE.line }),
-      h("path", {
-        d: toPath(hardHist),
-        fill: "none",
-        stroke: PALETTE.red,
-        strokeWidth: 1.5,
-        strokeDasharray: "4 2"
-      }),
-      h("path", {
-        d: toPath(activeHist),
-        fill: "none",
-        stroke: ESTIMATOR_COLOR[est],
-        strokeWidth: 2.2
-      }),
+      h(
+        "text",
+        {
+          x: px0 - 4,
+          y: 22,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "25"
+      ),
+      h(
+        "text",
+        {
+          x: px0 - 4,
+          y: 18 + ph * 0.5 + 3,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "12.5"
+      ),
+      h(
+        "text",
+        {
+          x: px0 - 4,
+          y: py0 + 2,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "0"
+      ),
+      h(
+        "g",
+        { clipPath: "url(#lab32-loss-clip)" },
+        h("path", {
+          d: toPath(hardHist),
+          fill: "none",
+          stroke: PALETTE.red,
+          strokeWidth: 1.5,
+          strokeDasharray: "4 2"
+        }),
+        h("path", {
+          d: toPath(activeHist),
+          fill: "none",
+          stroke: ESTIMATOR_COLOR[est],
+          strokeWidth: 2.2
+        })
+      ),
       h(
         "text",
         { x: W - 10, y: 14, textAnchor: "end", fontSize: 8.5, fill: PALETTE.red },
@@ -187,7 +232,7 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
       ),
       ...all4.map((item) => {
         const mag = Math.abs(item.grad);
-        const pct = clamp((Math.min(25, mag) / maxGrad) * 100, 0, 100);
+        const pct = mag <= 1e-6 ? 0 : clamp((Math.min(25, mag) / maxGrad) * 100, 0, 100);
         return h(
           "div",
           {
@@ -241,7 +286,30 @@ const Lab32Inspector: React.FC<LabInspectorProps<Lab32Sim>> = ({ sim, params, bu
             mag > 99 ? ">99" : mag.toFixed(2)
           )
         );
-      })
+      }),
+      h(
+        "div",
+        {
+          style: {
+            display: "grid",
+            gridTemplateColumns: "62px 1fr 48px",
+            alignItems: "center",
+            gap: 6,
+            fontSize: 8.5,
+            fontFamily: "ui-monospace, monospace",
+            color: PALETTE.sub
+          }
+        },
+        h("span", null),
+        h(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between" } },
+          h("span", null, "0"),
+          h("span", null, "12.5"),
+          h("span", null, "25")
+        ),
+        h("span", null)
+      )
     ),
     h(
       "button",
@@ -748,11 +816,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       const softCurve =
         est === "penalty" ? sampleBounceLandscape(bp, 120, true) : null;
 
-      const maxJ = Math.max(
-        4,
-        ...hardCurve.map((s) => s.loss),
-        ...(softCurve ? softCurve.map((s) => s.loss) : [0])
-      );
+      const maxJ = 30;
 
       // Legend pills tucked cleanly along the top safe row
       const legendPills: { text: string; color: string; border: string }[] = [

@@ -916,13 +916,16 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       curveTop + plotH - clamp((lv - minLog) / span, 0, 1) * Math.max(6, plotH - 8) - 4;
 
     // Y ticks & dashed gridlines
-    ctx.font = "8px sans-serif";
+    ctx.font = "8px ui-monospace, monospace";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    const yTicks = plotH < 34 ? [0, -4] : [0, -2, -4];
+    const botTick = minLog < -4.05 ? Number(minLog.toFixed(1)) : -4;
+    const yTicks = plotH < 38 ? [0, botTick] : [0, -2, botTick];
+    let lastTickY = -Infinity;
     for (const tick of yTicks) {
       if (tick < minLog - 0.1 || tick > maxLog + 0.1) continue;
       const ty = yForLog(tick);
+      if (ty - lastTickY < 18) continue;
       ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
       ctx.lineWidth = 0.8;
       ctx.beginPath();
@@ -931,6 +934,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       ctx.stroke();
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(String(tick), plotX - 3, ty);
+      lastTickY = ty;
     }
 
     // X ticks

@@ -83,9 +83,10 @@ function syncSimWithParams(sim: LabR2Sim, params: LabParams): void {
 }
 
 function getGaePlotGeometry(left: SafeRect) {
-  const lx = left.x + 14;
+  const yAxisW = left.w < 260 ? 24 : 30;
+  const lx = left.x + yAxisW;
   const ly = left.y + 24;
-  const lw = Math.max(40, left.w - 28);
+  const lw = Math.max(40, left.w - yAxisW - 12);
   const lh = Math.max(30, left.h - 42);
   return { lx, ly, lw, lh };
 }
@@ -773,7 +774,7 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         const { lx, lw } = getGaePlotGeometry(innerLeft);
         const nextLambda = Number(clamp((pointer.x - lx) / Math.max(20, lw), 0.0, 1.0).toFixed(2));
         sim.gaeLambda = nextLambda;
-        pointer.setParam?.("gaeLambda", Number(nextLambda.toFixed(1)));
+        pointer.setParam?.("gaeLambda", nextLambda);
       } else {
         const nextActorLr = Number(clamp(sim.actorLr + pointer.dx * 0.0015, 0.01, 0.3).toFixed(3));
         sim.actorLr = nextActorLr;
@@ -929,9 +930,10 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const rx = right.x + 12;
+      const yAxisW = isRightCompact ? 22 : 28;
+      const rx = right.x + 8 + yAxisW;
       const ry = right.y + (isRightCompact ? 18 : 24);
-      const rw = Math.max(40, right.w - 24);
+      const rw = Math.max(40, right.w - 18 - yAxisW);
       const rh = Math.max(24, right.h - (isRightCompact ? 26 : 36));
 
       ctx.textAlign = "left";
@@ -949,6 +951,19 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       if (residuals.length > 0) {
         const logMin = -5;
         const logMax = 0.2;
+
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        const yForLogTick = (lv: number) =>
+          ry + rh - clamp((lv - logMin) / (logMax - logMin), 0, 1) * (rh - 10) - 5;
+        ctx.fillText("0", rx - 4, yForLogTick(0));
+        if (rh >= 38) {
+          ctx.fillText("-2", rx - 4, yForLogTick(-2));
+        }
+        ctx.fillText("-5", rx - 4, yForLogTick(-5));
+
         ctx.save();
         ctx.beginPath();
         ctx.rect(rx, ry, rw, rh);
@@ -1006,6 +1021,16 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       if (pts.length > 0) {
         const maxVal = Math.max(0.2, ...pts.map((p) => Math.max(p.biasSq, p.variance, p.mse)));
 
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(maxVal.toFixed(2), lx - 4, ly + 5);
+        if (lh >= 38) {
+          ctx.fillText((maxVal * 0.5).toFixed(2), lx - 4, ly + lh * 0.5);
+        }
+        ctx.fillText("0", lx - 4, ly + lh - 5);
+
         ctx.save();
         ctx.beginPath();
         ctx.rect(lx, ly, lw, lh);
@@ -1060,31 +1085,33 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isRightCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
-      ctx.fillText(`Metrics at Lambda = ${sim.gaeLambda.toFixed(1)}`, rx, ry);
+      ctx.fillText(`Metrics at Lambda = ${sim.gaeLambda.toFixed(2)}`, rx, ry);
       ry += titleH - 4;
 
       const metricsData = [
-        { label: "Squared Bias", val: mdpRes.gaeBiasSq, max: 0.5, color: PALETTE.orange },
-        { label: "Variance", val: mdpRes.gaeVariance, max: 0.5, color: PALETTE.blue },
-        { label: "Mean Sq Error", val: mdpRes.gaeMse, max: 0.5, color: PALETTE.purple }
+        { label: "Squared Bias", val: mdpRes.gaeBiasSq, max: 1.2, color: PALETTE.orange },
+        { label: "Variance", val: mdpRes.gaeVariance, max: 1.2, color: PALETTE.blue },
+        { label: "Mean Sq Error", val: mdpRes.gaeMse, max: 1.2, color: PALETTE.purple }
       ];
 
       for (const m of metricsData) {
         const labelY = ry + Math.min(10, Math.floor(slotH * 0.4));
         const barY = labelY + 3;
-        const barW = Math.max(3, Math.min(rw, (m.val / m.max) * rw));
+        const barW = m.val <= 1e-6 ? 0 : Math.min(rw, clamp(m.val / m.max, 0, 1) * rw);
 
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
         ctx.textAlign = "left";
         ctx.fillText(m.label, rx, labelY);
         ctx.textAlign = "right";
-        ctx.fillText(m.val.toFixed(3), rx + rw, labelY);
+        ctx.fillText(`${m.val.toFixed(3)}${m.val > m.max ? " \u2191" : ""}`, rx + rw, labelY);
 
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, barY, rw, barH);
-        ctx.fillStyle = m.color;
-        ctx.fillRect(rx, barY, barW, barH);
+        if (barW > 0) {
+          ctx.fillStyle = m.color;
+          ctx.fillRect(rx, barY, barW, barH);
+        }
 
         ry += slotH;
       }
@@ -1115,9 +1142,10 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
-      const lx = left.x + 14;
+      const yAxisW = isCompact ? 26 : 32;
+      const lx = left.x + yAxisW;
       const ly = left.y + 22;
-      const lw = Math.max(40, left.w - 28);
+      const lw = Math.max(40, left.w - yAxisW - 12);
       const lh = Math.max(30, left.h - 38);
 
       ctx.textAlign = "left";
@@ -1148,6 +1176,16 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         maxR = Math.max(maxR, pt.avgReturn);
       }
       const spanR = Math.max(0.5, maxR - minR);
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(maxR.toFixed(1), lx - 4, ly + 6);
+      if (lh >= 38) {
+        ctx.fillText(((minR + maxR) * 0.5).toFixed(1), lx - 4, ly + lh * 0.5);
+      }
+      ctx.fillText(minR.toFixed(1), lx - 4, ly + lh - 6);
 
       ctx.save();
       ctx.beginPath();

@@ -34,7 +34,6 @@ export interface Lab33Sim {
   impactDepth: number;
   liveTimeMs: number;
   lastParamTimeMs: number;
-  hudTimeMs: number | null;
   lastShowEnergy: boolean;
 }
 
@@ -43,7 +42,6 @@ function getEffectiveTimeMs(sim: Lab33Sim, params: LabParams): number {
   if (Math.abs(paramT - sim.lastParamTimeMs) > 1e-4) {
     sim.liveTimeMs = clamp(paramT, 0, 40);
     sim.lastParamTimeMs = paramT;
-    sim.hudTimeMs = sim.liveTimeMs;
   }
   return sim.liveTimeMs;
 }
@@ -114,7 +112,7 @@ const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) 
 
   const series = frame.energySeries;
   const e0 = Math.max(1, frame.energy.eInitial_kJ);
-  const eMax = Math.max(e0 * 1.32, ...series.map((s) => s.eTotal_kJ * 1.05));
+  const eMax = e0 * 1.9;
 
   const xAt = (tMs: number) => px0 + (tMs / 40) * pw;
   const yAt = (eKj: number) => py0 - clamp(eKj / eMax, 0, 1) * ph;
@@ -157,6 +155,15 @@ const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) 
     h(
       "svg",
       { viewBox: `0 0 ${W} ${H}`, style: { width: "100%", height: "auto", display: "block" } },
+      h(
+        "defs",
+        null,
+        h(
+          "clipPath",
+          { id: "lab33-energy-clip" },
+          h("rect", { x: px0, y: 18, width: pw, height: ph })
+        )
+      ),
       h("rect", {
         x: 1,
         y: 1,
@@ -171,25 +178,66 @@ const Lab33Inspector: React.FC<LabInspectorProps<Lab33Sim>> = ({ sim, params }) 
         { x: 10, y: 14, fontSize: 9.5, fontWeight: 700, fill: PALETTE.ink },
         "Work-Energy Balance (0..40 ms)"
       ),
-      h("path", { d: areaPath(eIntArr, zeros), fill: "rgba(235, 104, 52, 0.45)" }),
-      h("path", { d: areaPath(eIntFricArr, eIntArr), fill: "rgba(98, 80, 214, 0.38)" }),
-      h("path", { d: areaPath(eTotArr, eIntFricArr), fill: "rgba(42, 120, 214, 0.35)" }),
-      h("line", {
-        x1: px0,
-        y1: yE0,
-        x2: px0 + pw,
-        y2: yE0,
-        stroke: PALETTE.ink,
-        strokeWidth: 1.4,
-        strokeDasharray: "4 3"
-      }),
+      h(
+        "g",
+        { clipPath: "url(#lab33-energy-clip)" },
+        h("path", { d: areaPath(eIntArr, zeros), fill: "rgba(235, 104, 52, 0.45)" }),
+        h("path", { d: areaPath(eIntFricArr, eIntArr), fill: "rgba(98, 80, 214, 0.38)" }),
+        h("path", { d: areaPath(eTotArr, eIntFricArr), fill: "rgba(42, 120, 214, 0.35)" }),
+        h("line", {
+          x1: px0,
+          y1: yE0,
+          x2: px0 + pw,
+          y2: yE0,
+          stroke: PALETTE.ink,
+          strokeWidth: 1.4,
+          strokeDasharray: "4 3"
+        }),
+        h(
+          "text",
+          { x: px0 + 6, y: yE0 - 4, textAnchor: "start", fontSize: 8.5, fontWeight: 700, fill: PALETTE.ink },
+          `E₀ = ${e0.toFixed(1)} kJ`
+        ),
+        h("line", { x1: curX, y1: 20, x2: curX, y2: py0, stroke: PALETTE.red, strokeWidth: 1.4 })
+      ),
+      h("line", { x1: px0, y1: 18, x2: px0, y2: py0, stroke: PALETTE.line }),
+      h("line", { x1: px0, y1: py0, x2: px0 + pw, y2: py0, stroke: PALETTE.line }),
       h(
         "text",
-        { x: px0 + 6, y: yE0 - 4, textAnchor: "start", fontSize: 8.5, fontWeight: 700, fill: PALETTE.ink },
-        `E₀ = ${e0.toFixed(1)} kJ`
+        {
+          x: px0 - 4,
+          y: 23,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        `${eMax.toFixed(0)}`
       ),
-      h("line", { x1: curX, y1: 20, x2: curX, y2: py0, stroke: PALETTE.red, strokeWidth: 1.4 }),
-      h("line", { x1: px0, y1: py0, x2: px0 + pw, y2: py0, stroke: PALETTE.line }),
+      h(
+        "text",
+        {
+          x: px0 - 4,
+          y: py0 - ph * 0.5 + 3,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        `${(eMax * 0.5).toFixed(0)}`
+      ),
+      h(
+        "text",
+        {
+          x: px0 - 4,
+          y: py0 + 2,
+          textAnchor: "end",
+          fontSize: 8,
+          fill: PALETTE.sub,
+          fontFamily: "ui-monospace, monospace"
+        },
+        "0"
+      ),
       h(
         "text",
         { x: px0, y: H - 6, fontSize: 8.5, fill: PALETTE.sub },
@@ -265,7 +313,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
   tags: ["ML Architecture", "2026 Frontier"],
   previewKind: "crash",
   controlsSummary:
-    "Drag the Rigid Impact Pole horizontally (offsetX) & vertically (impactDepth), or scrub crash time t in [0, 40] ms.",
+    "Drag the Rigid Impact Pole horizontally and vertically, or scrub crash time across the 0 to 40 ms window.",
   landmarkPapers: [
     "sanchez2020gns",
     "pfaff2021",
@@ -454,7 +502,6 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       impactDepth: 1.0,
       liveTimeMs: t,
       lastParamTimeMs: t,
-      hudTimeMs: null,
       lastShowEnergy: false
     };
     lab33DeformerCrashtral.resetSim!(sim, params);
@@ -469,7 +516,6 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     sim.impactDepth = 1.0;
     sim.liveTimeMs = t;
     sim.lastParamTimeMs = t;
-    sim.hudTimeMs = null;
   },
   stepSim: (sim, dt, params) => {
     // Sync with slider changes first
@@ -482,7 +528,6 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     const model = String(params.model ?? "deformer") as CrashModelKind;
     const cp = toCrashParams(sim, params);
     const f: CrashFrameState = evaluateCrashFrame(cp, model);
-    sim.hudTimeMs = f.timeMs;
     const ruptured = f.welds.filter((w) => w.ruptured).length;
     return [
       { label: "Crash Time", value: f.timeMs.toFixed(1), unit: "ms", tone: "blue" },
@@ -562,11 +607,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     state.sim.lastShowEnergy = showEnergy;
     const g = getCrashMapper(safe, showEnergy);
     const model = String(state.params.model ?? "deformer") as CrashModelKind;
-    const baseCp = toCrashParams(state.sim, state.params);
-    const cp = {
-      ...baseCp,
-      timeMs: state.sim.hudTimeMs ?? baseCp.timeMs
-    };
+    const cp = toCrashParams(state.sim, state.params);
     const frame = evaluateCrashFrame(cp, model);
 
     const modelTitle =
@@ -827,7 +868,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       const ph = Math.max(36, eInner.h - 56);
       const series = frame.energySeries;
       const e0 = Math.max(1, frame.energy.eInitial_kJ);
-      const eMax = Math.max(e0 * 1.32, ...series.map((s) => s.eTotal_kJ * 1.06));
+      const eMax = e0 * 1.9;
       const xAt = (tMs: number) => px0 + (tMs / 40) * pw;
       const yAt = (eKj: number) => py0 + ph * (1 - clamp(eKj / eMax, 0, 1));
 

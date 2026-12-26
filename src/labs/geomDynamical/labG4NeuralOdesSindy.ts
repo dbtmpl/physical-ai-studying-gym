@@ -134,146 +134,153 @@ const LabG4Inspector: React.FC<LabInspectorProps<LabG4Sim>> = ({ params, setPara
         )
       )
     ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "ode" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Euler Steps: ${p.eulerSteps}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Euler Steps: ${p.eulerSteps}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 6,
+          max: 40,
+          step: 2,
+          value: p.eulerSteps,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("eulerSteps", parseInt(e.target.value, 10)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: 6,
-        max: 40,
-        step: 2,
-        value: p.eulerSteps,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("eulerSteps", parseInt(e.target.value, 10)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "ode" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Adaptive RK Tolerance: ${p.rkTol.toFixed(3)}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Adaptive RK Tolerance: ${p.rkTol.toFixed(3)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.005,
+          max: 0.1,
+          step: 0.005,
+          value: p.rkTol,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("rkTol", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.005,
-        max: 0.1,
-        step: 0.005,
-        value: p.rkTol,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("rkTol", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "adjoint" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Solver Steps N: ${p.solverSteps}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Solver Steps N: ${p.solverSteps}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 4,
+          max: 128,
+          step: 4,
+          value: p.solverSteps,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("solverSteps", parseInt(e.target.value, 10)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: 4,
-        max: 128,
-        step: 4,
-        value: p.solverSteps,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("solverSteps", parseInt(e.target.value, 10)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } },
+    p.view === "adjoint" &&
       React.createElement(
-        "span",
-        { style: { color: PALETTE.sub } },
-        "Augmented Lift (2D)"
+        "div",
+        { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } },
+        React.createElement(
+          "span",
+          { style: { color: PALETTE.sub } },
+          "Augmented Lift (2D)"
+        ),
+        React.createElement(
+          "button",
+          {
+            onClick: () => setParam("augmented", !p.augmented),
+            style: {
+              padding: "4px 10px",
+              borderRadius: "6px",
+              fontSize: "11px",
+              fontWeight: 600,
+              cursor: "pointer",
+              background: p.augmented ? PALETTE.green : PALETTE.soft,
+              color: p.augmented ? "#ffffff" : PALETTE.ink,
+              border: `1px solid ${PALETTE.line}`
+            }
+          },
+          p.augmented ? "Augmented (2D)" : "Standard (1D)"
+        )
       ),
+    p.view === "adjoint" &&
       React.createElement(
-        "button",
-        {
-          onClick: () => setParam("augmented", !p.augmented),
-          style: {
-            padding: "4px 10px",
-            borderRadius: "6px",
-            fontSize: "11px",
-            fontWeight: 600,
-            cursor: "pointer",
-            background: p.augmented ? PALETTE.green : PALETTE.soft,
-            color: p.augmented ? "#ffffff" : PALETTE.ink,
-            border: `1px solid ${PALETTE.line}`
-          }
-        },
-        p.augmented ? "Augmented (2D)" : "Standard (1D)"
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Flow Coupling: ${p.coupling.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.2,
+          max: 1.5,
+          step: 0.05,
+          value: p.coupling,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("coupling", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+    p.view === "sindy" &&
+      React.createElement(
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `SINDy Sensor Noise: ${p.sindyNoise.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.0,
+          max: 0.15,
+          step: 0.01,
+          value: p.sindyNoise,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("sindyNoise", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+    p.view === "sindy" &&
+      React.createElement(
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Sparsity Threshold λ: ${p.sindyLambda.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.01,
+          max: 0.4,
+          step: 0.02,
+          value: p.sindyLambda,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("sindyLambda", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
       )
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Flow Coupling: ${p.coupling.toFixed(2)}`
-      ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.2,
-        max: 1.5,
-        step: 0.05,
-        value: p.coupling,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("coupling", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `SINDy Sensor Noise: ${p.sindyNoise.toFixed(2)}`
-      ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 0.15,
-        step: 0.01,
-        value: p.sindyNoise,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("sindyNoise", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Sparsity Threshold λ: ${p.sindyLambda.toFixed(2)}`
-      ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.01,
-        max: 0.4,
-        step: 0.02,
-        value: p.sindyLambda,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("sindyLambda", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    )
   );
 };
 
@@ -1168,9 +1175,9 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       ctx.fillText("Trajectory Integration Errors", rx, ry);
       ry += isCompact ? 16 : 22;
 
-      const maxErr = Math.max(0.6, res.eulerError, res.rkError);
-      const eW = Math.max(4, Math.min(rw, (res.eulerError / maxErr) * rw));
-      const rkW = Math.max(4, Math.min(rw, (res.rkError / maxErr) * rw));
+      const maxErr = 2.2;
+      const eW = res.eulerError < 1e-9 ? 0 : Math.min(rw, clamp(res.eulerError / maxErr, 0, 1) * rw);
+      const rkW = res.rkError < 1e-9 ? 0 : Math.min(rw, clamp(res.rkError / maxErr, 0, 1) * rw);
       const barH = isCompact ? 11 : 14;
 
       ctx.fillStyle = PALETTE.ink;
@@ -1534,7 +1541,7 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       const terms = res.sindy.terms;
       const numTerms = terms.length;
       const topPad = isCompact ? 15 : 24;
-      const botPad = isCompact ? 4 : 10;
+      const botPad = isCompact ? 12 : 16;
       const availBarH = Math.max(20, left.h - topPad - botPad);
       const rowH = availBarH / numTerms;
       const labelW = isCompact ? 34 : 44;
@@ -1555,12 +1562,15 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
       ctx.fillStyle = PALETTE.blue;
       ctx.fillText("Learned", lx, left.y + (isCompact ? 10 : 12));
 
-      const maxCoeff = 1.6;
+      const maxCoeff = 3.2;
+      const halfBarW = barMaxW * 0.5;
+      const trueZeroX = bx + halfBarW;
+      const learnedZeroX = lx + halfBarW;
       let lastTermLabelY = -Infinity;
       const minTermLabelGap = isCompact ? 8.5 : 10;
       for (let i = 0; i < numTerms; i++) {
         const y = left.y + topPad + i * rowH;
-        if (y + Math.min(rowH, 4) > left.y + left.h) break;
+        if (y + Math.min(rowH, 4) > left.y + left.h - botPad) break;
         const trueC = res.sindy.trueCoeffsX[i];
         const learnedC = res.sindy.learnedCoeffsX[i];
 
@@ -1576,20 +1586,38 @@ export const labG4NeuralOdesSindy: LabDefinition<LabG4Sim> = {
         const bh = Math.max(3, Math.min(14, rowH - (rowH < 8 ? 2 : 5)));
         const by = y + (rowH - bh) * 0.5;
 
-        const tW = Math.min(barMaxW, (Math.abs(trueC) / maxCoeff) * barMaxW);
-        ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(bx, by, barMaxW, bh);
-        if (Math.abs(trueC) > 0.001) {
-          ctx.fillStyle = PALETTE.green;
-          ctx.fillRect(bx, by, Math.max(2, tW), bh);
-        }
+        const drawSignedCoeffBar = (colX: number, zeroX: number, val: number, col: string) => {
+          ctx.fillStyle = PALETTE.soft;
+          ctx.fillRect(colX, by, barMaxW, bh);
+          ctx.strokeStyle = PALETTE.line;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(zeroX, by);
+          ctx.lineTo(zeroX, by + bh);
+          ctx.stroke();
+          if (Math.abs(val) > 0.001) {
+            const w = Math.min(halfBarW, Math.max(2, (Math.abs(val) / maxCoeff) * halfBarW));
+            ctx.fillStyle = col;
+            ctx.fillRect(val >= 0 ? zeroX : zeroX - w, by, w, bh);
+          }
+        };
 
-        const lW = Math.min(barMaxW, (Math.abs(learnedC) / maxCoeff) * barMaxW);
-        ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(lx, by, barMaxW, bh);
-        if (Math.abs(learnedC) > 0.001) {
-          ctx.fillStyle = PALETTE.blue;
-          ctx.fillRect(lx, by, Math.max(2, lW), bh);
+        drawSignedCoeffBar(bx, trueZeroX, trueC, PALETTE.green);
+        drawSignedCoeffBar(lx, learnedZeroX, learnedC, PALETTE.blue);
+      }
+
+      if (barMaxW >= 56) {
+        const tickY = left.y + left.h - 4;
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textBaseline = "alphabetic";
+        for (const colX of [bx, lx]) {
+          ctx.textAlign = "left";
+          ctx.fillText("-3.2", colX, tickY);
+          ctx.textAlign = "center";
+          ctx.fillText("0", colX + halfBarW, tickY);
+          ctx.textAlign = "right";
+          ctx.fillText("+3.2", colX + barMaxW, tickY);
         }
       }
       ctx.restore();

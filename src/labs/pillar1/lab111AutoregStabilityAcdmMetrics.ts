@@ -132,7 +132,7 @@ function drawFieldGrid(
 
 function drawRolloutStage(ctx: CanvasRenderingContext2D, left: SafeRect, right: SafeRect, r: AutoregRolloutResult, mode: string) {
   const inL = drawPanelFrame(ctx, left.x, left.y, left.w, left.h, "Normalized Energy Over 100 Rollout Steps", `Stable: ${r.stableRunPct}%`, r.stableRunPct > 80 ? PALETTE.green : PALETTE.red);
-  const padL = inL.w < 320 ? 30 : 36;
+  const padL = inL.w < 320 ? 32 : 38;
   const padR = 10;
   const padT = 26;
   const padB = 22;
@@ -140,12 +140,24 @@ function drawRolloutStage(ctx: CanvasRenderingContext2D, left: SafeRect, right: 
   const ph = Math.max(36, inL.h - padT - padB);
   const px0 = inL.x + padL;
   const py0 = inL.y + padT;
-  const maxE = Math.min(8.5, Math.max(1.8, ...r.predEnergy) * 1.1);
+  const maxE = 9.6;
   const toX = (t: number) => px0 + (t / r.tSteps) * pw;
   const toY = (e: number) => py0 + ph - (clamp(e, 0, maxE) / maxE) * ph;
 
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
+
+  // Dashed 1.0x reference line
+  const yOne = toY(1.0);
+  ctx.save();
+  ctx.strokeStyle = PALETTE.mute;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(px0, yOne);
+  ctx.lineTo(px0 + pw, yOne);
+  ctx.stroke();
+  ctx.restore();
 
   if (mode === "acdm_diffusion") {
     ctx.fillStyle = "rgba(27,175,122,0.18)";
@@ -175,12 +187,15 @@ function drawRolloutStage(ctx: CanvasRenderingContext2D, left: SafeRect, right: 
     bounds: { x: inL.x, y: inL.y, w: inL.w, h: inL.h }
   });
   ctx.fillStyle = PALETTE.sub;
-  ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.fillText(`${maxE.toFixed(1)}×`, px0 - 4, py0 + 5);
-  ctx.fillText("1.0×", px0 - 4, toY(1.0));
-  ctx.fillText("0", px0 - 4, py0 + ph);
+  ctx.fillText("9.6×", px0 - 4, toY(maxE) + 2);
+  ctx.fillText("5×", px0 - 4, toY(5.0));
+  if (toY(0) - yOne >= 18) {
+    ctx.fillText("1×", px0 - 4, yOne);
+  }
+  ctx.fillText("0", px0 - 4, toY(0));
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.fillText("rollout step (0 → 100)", px0 + pw * 0.5, py0 + ph + 14);

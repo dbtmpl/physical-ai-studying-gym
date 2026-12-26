@@ -209,14 +209,7 @@ export function computeMdpBellmanAndGae(params?: MdpGaeParams): MdpGaeResult {
   }
   const meanTrue = trueReturns.reduce((a, b) => a + b, 0) / numEpisodes;
 
-  const lambdaValues = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
-  const lambdaStats: GaeLambdaPoint[] = [];
-
-  let defaultGaeBiasSq = 0;
-  let defaultGaeVariance = 0;
-  let defaultGaeMse = 0;
-
-  for (const lam of lambdaValues) {
+  const evalGaeStats = (lam: number): GaeLambdaPoint => {
     const estimates: number[] = [];
     for (let ep = 0; ep < numEpisodes; ep++) {
       const rewards = episodeRewards[ep];
@@ -242,14 +235,16 @@ export function computeMdpBellmanAndGae(params?: MdpGaeParams): MdpGaeResult {
     variance /= numEpisodes;
     const mse = biasSq + variance;
 
-    lambdaStats.push({ lambda: lam, biasSq, variance, mse });
+    return { lambda: lam, biasSq, variance, mse };
+  };
 
-    if (Math.abs(lam - gaeLambda) < 1e-5) {
-      defaultGaeBiasSq = biasSq;
-      defaultGaeVariance = variance;
-      defaultGaeMse = mse;
-    }
-  }
+  const lambdaValues = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+  const lambdaStats: GaeLambdaPoint[] = lambdaValues.map((lam) => evalGaeStats(lam));
+
+  const activeGae = evalGaeStats(gaeLambda);
+  const defaultGaeBiasSq = activeGae.biasSq;
+  const defaultGaeVariance = activeGae.variance;
+  const defaultGaeMse = activeGae.mse;
 
   return {
     values: V,

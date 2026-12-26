@@ -111,7 +111,7 @@ function drawWaveformPanel(
     }
   }
 
-  const padL = narrow ? 28 : 34;
+  const padL = narrow ? 30 : 36;
   const padR = 10;
   const padT = narrow && legendPills.length >= 3 ? 34 : 22;
   const padB = 24;
@@ -122,7 +122,7 @@ function drawWaveformPanel(
   const yMin = -0.6;
   const yMax = 1.15;
   const toX = (x: number) => px0 + ((x + 1) * 0.5) * pw;
-  const toY = (u: number) => py0 + ((yMax - clamp(u, yMin, yMax)) / (yMax - yMin)) * ph;
+  const toY = (u: number) => py0 + ((yMax - u) / (yMax - yMin)) * ph;
 
   ctx.strokeStyle = PALETTE.line;
   ctx.beginPath();
@@ -135,6 +135,9 @@ function drawWaveformPanel(
   // Ghost initial condition & sub-goals
   const plot = (arr: number[], color: string, dash?: number[], w = 2.2) => {
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(px0, py0, pw, ph);
+    ctx.clip();
     ctx.strokeStyle = color;
     ctx.lineWidth = w;
     if (dash) ctx.setLineDash(dash);
@@ -181,6 +184,14 @@ function drawWaveformPanel(
   ctx.fillText("x = −1", px0 + 18, py0 + ph + 14);
   ctx.fillText(narrow ? "domain x" : "domain x (pinned 0 at walls)", px0 + pw * 0.5, py0 + ph + 14);
   ctx.fillText("x = +1", px0 + pw - 18, py0 + ph + 14);
+  ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.mute;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const waveTicks = ph >= 64 ? [1.0, 0, -0.5] : [1.0, 0];
+  for (const wt of waveTicks) {
+    ctx.fillText(wt === 0 ? "0" : wt.toFixed(1), px0 - 4, clamp(toY(wt), py0 + 5, py0 + ph - 3));
+  }
 }
 
 function drawConvergenceOrGradPanel(
@@ -188,10 +199,11 @@ function drawConvergenceOrGradPanel(
   box: SafeRect,
   res: BurgersControlEvalResult,
   stage: string,
-  showMethod: string
+  showMethod: string,
+  ppoBudget: number
 ) {
   if (stage === "grad") {
-    const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Backward Gradient Norm ||∂J/∂a_t||", "Raw BPTT vs. SBPTT", PALETTE.red);
+    const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "Backward Gradient Norm ||∂J/∂a_t||", "Raw BPTT vs. SBPTT (log₁₀)", PALETTE.red);
     const narrow = inner.w < 340;
     const padL = narrow ? 32 : 40;
     const padR = 12;
@@ -201,18 +213,23 @@ function drawConvergenceOrGradPanel(
     const ph = Math.max(40, inner.h - padT - padB);
     const px0 = inner.x + padL;
     const py0 = inner.y + padT;
-    const maxG = Math.max(0.5, ...res.dpGradNorms, ...res.sbpttGradNorms) * 1.1;
+    const minLog = -3;
+    const maxLog = 3;
     ctx.strokeStyle = "#cbd5e1";
     ctx.strokeRect(px0, py0, pw, ph);
     const plot = (arr: number[], color: string, dash?: number[]) => {
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(px0, py0, pw, ph);
+      ctx.clip();
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.3;
       if (dash) ctx.setLineDash(dash);
       ctx.beginPath();
       arr.forEach((v, t) => {
         const px = px0 + (t / Math.max(1, arr.length - 1)) * pw;
-        const py = py0 + ph - (clamp(v, 0, maxG) / maxG) * ph;
+        const lv = Math.log10(Math.max(1e-4, v));
+        const py = py0 + ((maxLog - lv) / (maxLog - minLog)) * ph;
         if (t === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
@@ -238,6 +255,25 @@ function drawConvergenceOrGradPanel(
     ctx.textAlign = "center";
     ctx.fillText(narrow ? "t=0 (16 J)" : "early t = 0 (16 J)", px0 + 36, py0 + ph + 14);
     ctx.fillText(narrow ? "t=15 (1 J)" : "late t = 15 (1 J)", px0 + pw - 36, py0 + ph + 14);
+    ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = PALETTE.mute;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const logTicks =
+      ph >= 42
+        ? [
+            { lv: 3, label: "10³" },
+            { lv: 0, label: "10⁰" },
+            { lv: -3, label: "10⁻³" }
+          ]
+        : [
+            { lv: 3, label: "10³" },
+            { lv: -3, label: "10⁻³" }
+          ];
+    for (const lt of logTicks) {
+      const ty = clamp(py0 + ((maxLog - lt.lv) / (maxLog - minLog)) * ph, py0 + 5, py0 + ph - 3);
+      ctx.fillText(lt.label, px0 - 4, ty);
+    }
     return;
   }
 
@@ -261,30 +297,29 @@ function drawConvergenceOrGradPanel(
   const py0 = inner.y + padT;
   const showPpo = showMethod === "both" || showMethod === "ppo";
   const showDp = showMethod === "both" || showMethod === "dp" || showMethod === "op";
-  const maxE =
-    Math.max(
-      1.2,
-      ...(showDp ? res.dpLossCurve : [0]),
-      ...(showPpo ? res.ppoLossCurve : [0])
-    ) * 1.08;
+  const maxE = 1.8;
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
-  const plot = (arr: number[], color: string) => {
+  const plot = (arr: number[], color: string, xFracSpan = 1.0) => {
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(px0, py0, pw, ph);
+    ctx.clip();
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.3;
     ctx.beginPath();
     arr.forEach((v, i) => {
-      const px = px0 + (i / Math.max(1, arr.length - 1)) * pw;
-      const py = py0 + ph - (clamp(v, 0, maxE) / maxE) * ph;
+      const px = px0 + (i / Math.max(1, arr.length - 1)) * xFracSpan * pw;
+      const py = py0 + ph - (v / maxE) * ph;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     });
     ctx.stroke();
     ctx.restore();
   };
-  if (showPpo) plot(res.ppoLossCurve, PALETTE.orange);
-  if (showDp) plot(res.dpLossCurve, PALETTE.green);
+  const ppoSpan = clamp(ppoBudget / 456, 0.05, 1.0);
+  if (showPpo) plot(res.ppoLossCurve, PALETTE.orange, ppoSpan);
+  if (showDp) plot(res.dpLossCurve, PALETTE.green, 1.0);
   const errLabel =
     showMethod === "ppo"
       ? `PPO: ${res.ppoTerminalErr.toFixed(2)}`
@@ -299,11 +334,25 @@ function drawConvergenceOrGradPanel(
       : "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace",
     bounds: inner
   });
+  ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.mute;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const convTicks = ph >= 42 ? [0, 0.9, 1.8] : [0, 1.8];
+  for (const ct of convTicks) {
+    const ty = clamp(py0 + ph - (ct / maxE) * ph, py0 + 5, py0 + ph - 3);
+    ctx.fillText(ct === 0 ? "0" : ct.toFixed(1), px0 - 4, ty);
+  }
   ctx.fillStyle = PALETTE.sub;
-  ctx.font = narrow ? "600 8.8px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("early updates", px0 + 36, py0 + ph + 14);
-  ctx.fillText("final updates", px0 + pw - 36, py0 + ph + 14);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.fillText("0", px0, py0 + ph + 14);
+  if (pw >= 80) {
+    ctx.textAlign = "center";
+    ctx.fillText("228", px0 + pw * 0.5, py0 + ph + 14);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText("456 eps", px0 + pw, py0 + ph + 14);
 }
 
 export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
@@ -317,7 +366,7 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
   tags: ["Robotics", "ML Architecture", "Foundational"],
   previewKind: "pdecontrol",
   controlsSummary:
-    "Drag the timeline scrub handle across steps 0..16, raise PPO episode budget, add hierarchical OP sub-goals, or steepen chaosGain.",
+    "Drag the timeline scrub handle across steps 0..16, raise PPO rollout budget, add hierarchical OP sub-goals, or steepen Nonlinearity / Chaos.",
   landmarkPapers: ["thuerey2021pbdl", "holl2019pdecontrol", "schulman2017ppo", "schnell2024sbptt"],
   hasTransport: false,
   introPages: [
@@ -742,7 +791,8 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
     const showMethod = String(state.params.method ?? "both");
     drawWaveformPanel(ctx, toSafeRect(panels.left, safe), state.sim.res, showMethod, state.sim.inspectStep, stage);
     if (stage !== "setup") {
-      drawConvergenceOrGradPanel(ctx, toSafeRect(panels.right, safe), state.sim.res, stage, showMethod);
+      const ppoBudget = Math.round(clamp(Number(state.params.ppoBudget ?? 96), 48, 456));
+      drawConvergenceOrGradPanel(ctx, toSafeRect(panels.right, safe), state.sim.res, stage, showMethod, ppoBudget);
     }
     const isCompactH = panels.left.h < 148;
     const isNarrowW = panels.left.w < 460;

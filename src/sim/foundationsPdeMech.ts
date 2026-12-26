@@ -908,12 +908,36 @@ export function solveSymplecticLab(params: SymplecticParams): SymplecticResult {
   const energyHistory: number[] = [e0];
   const verletEnergyHistory: number[] = [e0];
 
-  const initialCorners: PhaseState[] = [
-    { q: params.q0 - params.boxHalfQ, p: params.p0 - params.boxHalfP },
-    { q: params.q0 + params.boxHalfQ, p: params.p0 - params.boxHalfP },
-    { q: params.q0 + params.boxHalfQ, p: params.p0 + params.boxHalfP },
-    { q: params.q0 - params.boxHalfQ, p: params.p0 + params.boxHalfP }
-  ];
+  const ptsPerEdge = 6;
+  const initialCorners: PhaseState[] = [];
+  for (let k = 0; k < ptsPerEdge; k++) {
+    const t = k / ptsPerEdge;
+    initialCorners.push({
+      q: params.q0 - params.boxHalfQ + t * 2 * params.boxHalfQ,
+      p: params.p0 - params.boxHalfP
+    });
+  }
+  for (let k = 0; k < ptsPerEdge; k++) {
+    const t = k / ptsPerEdge;
+    initialCorners.push({
+      q: params.q0 + params.boxHalfQ,
+      p: params.p0 - params.boxHalfP + t * 2 * params.boxHalfP
+    });
+  }
+  for (let k = 0; k < ptsPerEdge; k++) {
+    const t = k / ptsPerEdge;
+    initialCorners.push({
+      q: params.q0 + params.boxHalfQ - t * 2 * params.boxHalfQ,
+      p: params.p0 + params.boxHalfP
+    });
+  }
+  for (let k = 0; k < ptsPerEdge; k++) {
+    const t = k / ptsPerEdge;
+    initialCorners.push({
+      q: params.q0 - params.boxHalfQ,
+      p: params.p0 + params.boxHalfP - t * 2 * params.boxHalfP
+    });
+  }
   let corners = initialCorners.map((pt) => ({ ...pt }));
   const cornerHistory: PhaseState[][] = [corners.map((pt) => ({ ...pt }))];
 

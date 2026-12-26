@@ -325,7 +325,7 @@ const Lab47Inspector: React.FC<LabInspectorProps<Lab47Sim>> = ({ sim, params }) 
           React.createElement("rect", {
             x: padL,
             y: y + 2,
-            width: Math.max(3, fillW),
+            width: r.val <= 0 ? 0 : Math.max(3, fillW),
             height: 11,
             rx: 4,
             fill: r.color
@@ -1695,7 +1695,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
           { label: "Factorized", flops: sc.factorizedAttnFlops, color: PALETTE.blue },
           { label: "DreamerV4", flops: sc.dreamerShortcutFlops, color: PALETTE.green }
         ];
-        const maxLog = Math.log10(Math.max(1e9, sc.joint3dAttnFlops)) + 0.3;
+        const maxLog = 14.5;
         const minLog = 7.0;
         const labelW = li.w < 260 ? 64 : 78;
         const valW = li.w < 260 ? 48 : 56;
@@ -1772,10 +1772,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
         const cw = Math.max(40, ri.w - 42);
         const ch = Math.max(28, ri.y + ri.h - cy - railBandH - 6);
 
-        const maxErr = Math.max(
-          0.5,
-          sc.rolloutCurve[sc.rolloutCurve.length - 1].autoregressiveErr * 1.1
-        );
+        const maxErr = 2.6;
 
         ctx.strokeStyle = PALETTE.soft;
         ctx.lineWidth = 1;
@@ -1793,6 +1790,15 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
         ctx.lineTo(cx, cy + ch);
         ctx.lineTo(cx + cw, cy + ch);
         ctx.stroke();
+
+        ctx.font = '500 8px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText("2.6", cx - 4, cy + 5);
+        if (ch >= 42) {
+          ctx.fillText("1.3", cx - 4, cy + ch * 0.5 + 3);
+        }
+        ctx.fillText("0", cx - 4, cy + ch + 2);
 
         const plotCurve = (
           getter: (pt: (typeof sc.rolloutCurve)[number]) => number,

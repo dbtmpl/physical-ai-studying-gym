@@ -203,8 +203,8 @@ function computeLayout(safe: SafeRect, layers: LayerFlags, topLegendRows = 1): L
     y: brInner.y + 4,
     w: Math.max(80, brInner.w - (onlyVane ? 20 : 8)),
     h: Math.max(48, brInner.h - (onlyVane ? 36 : 30)),
-    yMin: -0.45,
-    yMax: 0.45
+    yMin: -0.52,
+    yMax: 0.52
   };
 
   return {
@@ -232,7 +232,7 @@ function mapVaneX(p: Lab06Layout["vanePlot"], x: number): number {
 }
 
 function mapVaneY(p: Lab06Layout["vanePlot"], y: number): number {
-  const t = (clamp(y, p.yMin, p.yMax) - p.yMin) / (p.yMax - p.yMin);
+  const t = (y - p.yMin) / (p.yMax - p.yMin);
   return p.y + (1 - t) * p.h;
 }
 
@@ -297,15 +297,15 @@ const Lab06Inspector: React.FC<LabInspectorProps<Lab06Sim>> = ({ sim, params }) 
 
   const reluLogs = res.relu.mseHistory.map((m) => Math.log10(Math.max(1e-5, m)));
   const rffLogs = res.rff.mseHistory.map((m) => Math.log10(Math.max(1e-5, m)));
-  const lMax = Math.max(0.5, ...reluLogs, ...rffLogs);
-  const lMin = Math.min(-4.2, ...reluLogs, ...rffLogs);
+  const lMax = 0.5;
+  const lMin = -4.5;
 
   const toPath = (arr: number[]) => {
     const stride = Math.max(1, Math.floor(arr.length / 48));
     const pts: string[] = [];
     for (let i = 0; i < arr.length; i += stride) {
       const px = padL + (i / Math.max(1, arr.length - 1)) * pw;
-      const t = clamp((arr[i] - lMin) / (lMax - lMin), 0, 1);
+      const t = (arr[i] - lMin) / (lMax - lMin);
       const py = padT + (1 - t) * ph;
       pts.push(`${pts.length === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`);
     }
@@ -345,6 +345,15 @@ const Lab06Inspector: React.FC<LabInspectorProps<Lab06Sim>> = ({ sim, params }) 
     h(
       "svg",
       { viewBox: `0 0 ${svgW} ${svgH}`, width: "100%", style: { display: "block" } },
+      h(
+        "defs",
+        null,
+        h(
+          "clipPath",
+          { id: "lab06-mse-clip" },
+          h("rect", { x: padL, y: padT, width: pw, height: ph })
+        )
+      ),
       h("rect", {
         x: padL,
         y: padT,
@@ -354,9 +363,13 @@ const Lab06Inspector: React.FC<LabInspectorProps<Lab06Sim>> = ({ sim, params }) 
         fill: "#f8fafc",
         stroke: PALETTE.line
       }),
-      h("path", { d: toPath(reluLogs), fill: "none", stroke: PALETTE.orange, strokeWidth: 2 }),
-      h("path", { d: toPath(rffLogs), fill: "none", stroke: PALETTE.blue, strokeWidth: 2.2 }),
-      h("text", { x: padL - 4, y: padT + 8, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, lMax.toFixed(0)),
+      h(
+        "g",
+        { clipPath: "url(#lab06-mse-clip)" },
+        h("path", { d: toPath(reluLogs), fill: "none", stroke: PALETTE.orange, strokeWidth: 2 }),
+        h("path", { d: toPath(rffLogs), fill: "none", stroke: PALETTE.blue, strokeWidth: 2.2 })
+      ),
+      h("text", { x: padL - 4, y: padT + 8, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, lMax.toFixed(1)),
       h("text", { x: padL - 4, y: padT + ph, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, lMin.toFixed(1)),
       h(
         "text",
@@ -1320,7 +1333,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     // 2. FFT Wavenumber Error Spectrum + Sigma Rail
     if (layers.fft) {
       const testRatio = res.rff.testMse / Math.max(1e-6, res.rff.trainMse);
-      const ringing = cadJitter > 0.015 && state.sim.rffSigma > 11 && testRatio > 1.3;
+      const ringing = view !== "relu" && cadJitter > 0.015 && state.sim.rffSigma > 11 && testRatio > 1.5;
 
       drawPanelFrame(
         ctx,
@@ -1331,6 +1344,10 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         "FFT Error Spectrum |ê_k| (k = 1..16)",
         ringing
           ? `Jitter Ringing! ||∇e||=${res.rff.sobolevGradErr.toFixed(1)}`
+          : view === "relu"
+          ? "Plain ReLU (Orange)"
+          : view === "rff"
+          ? "RFF (Blue)"
           : "ReLU (Orange) vs RFF (Blue)",
         ringing ? PALETTE.red : PALETTE.orange
       );
@@ -1343,29 +1360,38 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       const nBars = 16;
       const gW = fp.w / nBars;
       const bW = Math.max(2.5, gW * 0.34);
-      const logBot = -4.2;
-      const logTop = -0.3;
+      const logBot = -4.0;
+      const logTop = 0.0;
       const barH = (v: number) => {
         const lv = Math.log10(Math.max(1e-4, v));
-        return clamp((lv - logBot) / (logTop - logBot), 0.03, 1) * (fp.h - 6);
+        return clamp((lv - logBot) / (logTop - logBot), 0.02, 1) * (fp.h - 4);
       };
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(fp.x, fp.y, fp.w, fp.h);
+      ctx.clip();
       for (let k = 0; k < nBars; k++) {
         const gx = fp.x + k * gW + gW * 0.14;
-        const hRelu = barH(res.relu.errSpectrum[k]);
-        const hRff = barH(res.rff.errSpectrum[k]);
-        ctx.fillStyle = PALETTE.orange;
-        ctx.fillRect(gx, fp.y + fp.h - hRelu, bW, hRelu);
-        ctx.fillStyle = PALETTE.blue;
-        ctx.fillRect(gx + bW + 1.2, fp.y + fp.h - hRff, bW, hRff);
+        if (view !== "rff") {
+          const hRelu = barH(res.relu.errSpectrum[k]);
+          ctx.fillStyle = PALETTE.orange;
+          ctx.fillRect(gx, fp.y + fp.h - hRelu, bW, hRelu);
+        }
+        if (view !== "relu") {
+          const hRff = barH(res.rff.errSpectrum[k]);
+          ctx.fillStyle = PALETTE.blue;
+          ctx.fillRect(gx + bW + 1.2, fp.y + fp.h - hRff, bW, hRff);
+        }
       }
+      ctx.restore();
 
       ctx.save();
       ctx.font = '500 8px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = PALETTE.mute;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText("10⁻¹", fp.x - 3, fp.y + 8);
+      ctx.fillText("10⁰", fp.x - 3, fp.y + 7);
       ctx.fillText("10⁻⁴", fp.x - 3, fp.y + fp.h - 3);
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
@@ -1471,8 +1497,16 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
         PALETTE.blue
       );
 
-      const pPlus = { x: mapVaneX(vp, vane.probeX), y: mapVaneY(vp, 0.1) };
-      const pMinus = { x: mapVaneX(vp, vane.probeX), y: mapVaneY(vp, -0.1) };
+      const sampleWallY = (pts: { x: number; y: number }[], qx: number) => {
+        const t = clamp(qx, 0, 1) * (pts.length - 1);
+        const i0 = Math.floor(t);
+        const i1 = Math.min(pts.length - 1, i0 + 1);
+        return pts[i0].y + (t - i0) * (pts[i1].y - pts[i0].y);
+      };
+      const yPlus = sampleWallY(vane.upperVaneLower, vane.probeX) - vane.sharedLocalSdf;
+      const yMinus = sampleWallY(vane.lowerVaneUpper, vane.probeX) + vane.sharedLocalSdf;
+      const pPlus = { x: mapVaneX(vp, vane.probeX), y: mapVaneY(vp, yPlus) };
+      const pMinus = { x: mapVaneX(vp, vane.probeX), y: mapVaneY(vp, yMinus) };
       ctx.strokeStyle = PALETTE.mute;
       ctx.lineWidth = 1.2;
       ctx.setLineDash([3, 3]);

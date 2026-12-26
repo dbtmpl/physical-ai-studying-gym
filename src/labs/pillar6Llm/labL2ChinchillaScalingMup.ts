@@ -941,7 +941,7 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       ctx.fillText("Validation Loss Comparison", rx, ry);
       ry += headerStep;
 
-      const maxLossVal = Math.max(result.optimalLoss, result.userLoss, result.kaplanLoss) * 1.1;
+      const maxLossVal = Math.max(4.5, result.kaplanLoss * 1.35);
       const bars = [
         { label: "Optimal Loss", short: "Opt", val: result.optimalLoss, color: PALETTE.green },
         { label: "Current Loss", short: "Cur", val: result.userLoss, color: PALETTE.orange },
@@ -949,24 +949,33 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       ];
 
       for (const b of bars) {
+        const isCapped = b.val > maxLossVal;
         ctx.fillStyle = PALETTE.sub;
         ctx.font = ultraCompact ? "8.5px sans-serif" : isRightCompact ? "9px sans-serif" : "10px sans-serif";
         if (inlineBars) {
           const labelW = clamp(Math.floor(rw * 0.36), 62, 92);
           const barWMax = Math.max(32, rw - labelW - 6);
-          const bw = clamp((b.val / maxLossVal) * barWMax, 4, barWMax);
-          ctx.fillText(`${b.short}: ${b.val.toFixed(3)}`, rx, ry);
+          const bw = b.val <= 1e-6 ? 0 : clamp((b.val / maxLossVal) * barWMax, 4, barWMax);
+          ctx.fillText(`${b.short}: ${b.val.toFixed(3)}${isCapped ? " ↑" : ""}`, rx, ry);
           ctx.fillStyle = PALETTE.soft;
           ctx.fillRect(rx + labelW + 4, ry - barH + 1, barWMax, barH);
           ctx.fillStyle = b.color;
           ctx.fillRect(rx + labelW + 4, ry - barH + 1, bw, barH);
+          if (isCapped) {
+            ctx.fillStyle = PALETTE.red;
+            ctx.fillRect(rx + labelW + 4 + barWMax - 3, ry - barH + 1, 3, barH);
+          }
         } else {
-          ctx.fillText(`${b.label}: ${b.val.toFixed(3)}`, rx, ry);
-          const bw = clamp((b.val / maxLossVal) * rw, 4, rw);
+          ctx.fillText(`${b.label}: ${b.val.toFixed(3)}${isCapped ? " ↑" : ""}`, rx, ry);
+          const bw = b.val <= 1e-6 ? 0 : clamp((b.val / maxLossVal) * rw, 4, rw);
           ctx.fillStyle = PALETTE.soft;
           ctx.fillRect(rx, ry + 3, rw, barH);
           ctx.fillStyle = b.color;
           ctx.fillRect(rx, ry + 3, bw, barH);
+          if (isCapped) {
+            ctx.fillStyle = PALETTE.red;
+            ctx.fillRect(rx + rw - 3, ry + 3, 3, barH);
+          }
         }
         ry += rowStep;
       }

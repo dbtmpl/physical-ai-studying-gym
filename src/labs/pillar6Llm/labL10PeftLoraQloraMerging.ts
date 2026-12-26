@@ -1058,7 +1058,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
         { label: "NF4 Quantile", val: res.nf4QuantMse, color: PALETTE.purple, active: !sim.useAwq && sim.method === "qlora" },
         { label: "AWQ Protected", val: res.awqQuantMse, color: PALETTE.green, active: sim.useAwq }
       ];
-      const maxMse = Math.max(0.22, res.naiveQuantMse * 1.15);
+      const maxMse = 0.40;
       const rowStep = Math.max(18, barAreaH / 3);
       const labelW = compactL ? 80 : 102;
       const valW = 46;
@@ -1079,7 +1079,7 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
 
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(bx + labelW, ry, trackW, barH);
-        const fillW = clamp(row.val / maxMse, 0.02, 1) * trackW;
+        const fillW = row.val <= 1e-6 ? 0 : clamp(row.val / maxMse, 0, 1) * trackW;
         ctx.fillStyle = row.color;
         ctx.fillRect(bx + labelW, ry, fillW, barH);
 
@@ -1422,7 +1422,10 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
 
       // Merged vector placed between A and B according to mergedToADeg
       const radM = (-res.deltaAngles.mergedToADeg * Math.PI) / 180;
-      const mergeLenScale = clamp(sim.mergeLambda, 0.25, 1.15);
+      const mergeLenScale =
+        sim.mergeMethod !== "sum" && sim.mergeMethod !== "slerp"
+          ? clamp(sim.mergeLambda, 0.25, 1.15)
+          : 1.0;
       const mx = cx + Math.cos(radM) * radius * mergeLenScale;
       const my = cy + Math.sin(radM) * radius * mergeLenScale;
       ctx.strokeStyle = PALETTE.green;
@@ -1464,14 +1467,30 @@ export const labL10PeftLoraQloraMerging: LabDefinition<LabL10Sim> = {
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const gx = right.x + (compactR ? 26 : 34);
+      const gx = right.x + (compactR ? 30 : 36);
       const gy = right.y + (compactR ? 18 : 22);
-      const gw = Math.max(60, right.w - (compactR ? 36 : 46));
+      const gw = Math.max(60, right.w - (compactR ? 40 : 48));
       const gh = Math.max(36, right.h - (compactR ? 56 : 74));
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const retTicks = gh >= 38 ? [0, 0.5, 1.0] : [0, 1.0];
+      for (const rv of retTicks) {
+        const ty = gy + gh - rv * gh;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+        ctx.beginPath();
+        ctx.moveTo(gx, ty);
+        ctx.lineTo(gx + gw, ty);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.sub;
+        ctx.fillText(`${Math.round(rv * 100)}%`, gx - 4, ty);
+      }
+      ctx.textBaseline = "alphabetic";
 
       const angles = [0, 30, 60, 90, 120, 150, 180];
       const sweep = angles.map((deg) =>

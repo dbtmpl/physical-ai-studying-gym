@@ -143,62 +143,70 @@ const LabL4Inspector: React.FC<LabInspectorProps<LabL4Sim>> = ({ params, setPara
         )
       )
     ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Selective Strength: ${p.selectiveStrength.toFixed(1)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 1.0,
-        step: 0.1,
-        value: p.selectiveStrength,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("selectiveStrength", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `State Dim N: ${p.stateDimN}`),
-      React.createElement("input", {
-        type: "range",
-        min: 4,
-        max: 64,
-        step: 4,
-        value: p.stateDimN,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("stateDimN", parseInt(e.target.value, 10)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Association Pairs: ${p.assocPairs}`),
-      React.createElement("input", {
-        type: "range",
-        min: 2,
-        max: 10,
-        step: 1,
-        value: p.assocPairs,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("assocPairs", parseInt(e.target.value, 10)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Inner Learning Rate: ${p.tttInnerLr.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 2.5,
-        step: 0.05,
-        value: p.tttInnerLr,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("tttInnerLr", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    )
+    p.view === "selective"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Selective Strength: ${p.selectiveStrength.toFixed(1)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.0,
+            max: 1.0,
+            step: 0.1,
+            value: p.selectiveStrength,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("selectiveStrength", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "complexity_delta"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `State Dim N: ${p.stateDimN}`),
+          React.createElement("input", {
+            type: "range",
+            min: 4,
+            max: 64,
+            step: 4,
+            value: p.stateDimN,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("stateDimN", parseInt(e.target.value, 10)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view !== "selective"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Association Pairs: ${p.assocPairs}`),
+          React.createElement("input", {
+            type: "range",
+            min: 2,
+            max: 10,
+            step: 1,
+            value: p.assocPairs,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("assocPairs", parseInt(e.target.value, 10)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "ttt"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Inner Learning Rate: ${p.tttInnerLr.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.0,
+            max: 2.5,
+            step: 0.05,
+            value: p.tttInnerLr,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("tttInnerLr", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null
   );
 };
 
@@ -888,7 +896,7 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       const colW = Math.max(2, colStep - 2);
       for (let t = 0; t < T; t++) {
         const gateVal = res.deltaGateTrace[t];
-        const barH = Math.max(2, gatePlotH * clamp(gateVal / 2.5, 0.05, 1.0));
+        const barH = gateVal <= 1e-6 ? 0 : Math.max(2, gatePlotH * clamp(gateVal / 2.5, 0, 1.0));
         const bx = rx + t * colStep;
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(bx, barTop, colW, gatePlotH);
@@ -935,15 +943,16 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.clip();
 
       const padX = isCompact ? 8 : 12;
+      const plotPadL = isCompact ? 26 : 32;
       const topLegendY = left.y + (isCompact ? 11 : 15);
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.red;
-      ctx.fillText("Attn O(L^2)", left.x + padX, topLegendY);
+      ctx.fillText("Attn O(L^2)", left.x + plotPadL, topLegendY);
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillText(`SSM O(L, N=${sim.stateDimN})`, left.x + padX + 76, topLegendY);
+      ctx.fillText(`SSM O(L, N=${sim.stateDimN})`, left.x + plotPadL + 76, topLegendY);
 
-      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 22 : 28;
-      const plotX = left.x + padX;
+      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 42 : 46;
+      const plotX = left.x + plotPadL;
       const plotY = left.y + (isCompact ? 16 : 22);
       const plotRight = trackGeom.sideMounted ? trackGeom.trackX - 16 : left.x + left.w - padX;
       const plotW = Math.max(60, plotRight - plotX);
@@ -955,6 +964,43 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillRect(plotX, plotY, plotW, plotH);
       ctx.strokeRect(plotX, plotY, plotW, plotH);
 
+      const logMin = 3.0;
+      const logMax = 9.6;
+      const logSpan = logMax - logMin;
+
+      const getPy = (val: number) => {
+        const lVal = clamp(Math.log10(Math.max(1, val)), logMin, logMax);
+        const norm = (lVal - logMin) / logSpan;
+        return plotY + plotH - 4 - norm * Math.max(10, plotH - 8);
+      };
+
+      const yTickDefs = plotH >= 46
+        ? [
+            { exp: 3, label: "10³" },
+            { exp: 6, label: "10⁶" },
+            { exp: 9, label: "10⁹" }
+          ]
+        : [
+            { exp: 3, label: "10³" },
+            { exp: 9, label: "10⁹" }
+          ];
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const tk of yTickDefs) {
+        const ty = getPy(Math.pow(10, tk.exp));
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(plotX, ty);
+        ctx.lineTo(plotX + plotW, ty);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.sub;
+        ctx.fillText(tk.label, plotX - 4, ty);
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+
       ctx.save();
       ctx.beginPath();
       ctx.rect(plotX, plotY, plotW, plotH);
@@ -963,19 +1009,6 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       const lens = res.seqLens;
       const numPts = lens.length;
       const dx = plotW / Math.max(1, numPts - 1);
-
-      const maxFlops = Math.max(...res.attnFlopsCurve);
-      const minFlops = Math.min(...res.ssmFlopsCurve.filter((f) => f > 0)) || 1e3;
-      const logMax = Math.log10(maxFlops);
-      const logMin = Math.log10(minFlops);
-      const logSpan = Math.max(1, logMax - logMin);
-
-      const getPy = (val: number) => {
-        const clampedVal = Math.max(minFlops, Math.min(maxFlops, val));
-        const lVal = Math.log10(clampedVal);
-        const norm = (lVal - logMin) / logSpan;
-        return plotY + plotH - 4 - norm * Math.max(10, plotH - 8);
-      };
 
       ctx.strokeStyle = PALETTE.red;
       ctx.lineWidth = 2;
@@ -1033,8 +1066,8 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillText(`Associative Recall (Pairs: ${sim.assocPairs})`, rx, titleY);
 
       const maxMse = Math.max(0.25, res.linearRecallMse, res.deltaNetRecallMse);
-      const linW = Math.max(3, barTrackW * clamp(res.linearRecallMse / maxMse, 0.04, 1.0));
-      const dnW = Math.max(3, barTrackW * clamp(res.deltaNetRecallMse / maxMse, 0.04, 1.0));
+      const linW = res.linearRecallMse <= 1e-6 ? 0 : Math.max(2, barTrackW * clamp(res.linearRecallMse / maxMse, 0, 1.0));
+      const dnW = res.deltaNetRecallMse <= 1e-6 ? 0 : Math.max(2, barTrackW * clamp(res.deltaNetRecallMse / maxMse, 0, 1.0));
 
       const barsTop = right.y + (rCompact ? 20 : 30);
       const showFooterNote = right.h >= 112;
@@ -1111,15 +1144,16 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.clip();
 
       const padX = isCompact ? 8 : 12;
+      const plotPadL = isCompact ? 24 : 28;
       const topLegendY = left.y + (isCompact ? 11 : 15);
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.orange;
-      ctx.fillText("Pre-Update Loss", left.x + padX, topLegendY);
+      ctx.fillText("Pre-Update Loss", left.x + plotPadL, topLegendY);
       ctx.fillStyle = PALETTE.green;
-      ctx.fillText("Post-Step Err", left.x + padX + (isCompact ? 88 : 102), topLegendY);
+      ctx.fillText("Post-Step Err", left.x + plotPadL + (isCompact ? 88 : 102), topLegendY);
 
-      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 22 : 28;
-      const plotX = left.x + padX;
+      const handleZoneH = trackGeom.sideMounted ? 4 : isCompact ? 42 : 46;
+      const plotX = left.x + plotPadL;
       const plotY = left.y + (isCompact ? 16 : 22);
       const plotRight = trackGeom.sideMounted ? trackGeom.trackX - 16 : left.x + left.w - padX;
       const plotW = Math.max(60, plotRight - plotX);
@@ -1131,15 +1165,27 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillRect(plotX, plotY, plotW, plotH);
       ctx.strokeRect(plotX, plotY, plotW, plotH);
 
+      const nSteps = Math.max(1, res.tttLossTrace.length);
+      const maxLoss = 1.0;
+      const stepDx = plotW / Math.max(1, nSteps - 1);
+      const mapY = (v: number) => plotY + plotH - 5 - clamp(v / maxLoss, 0, 1) * Math.max(10, plotH - 12);
+
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const lossTicks = plotH >= 46 ? [0, 0.5, 1.0] : [0, 1.0];
+      for (const lv of lossTicks) {
+        const ty = mapY(lv);
+        ctx.fillText(lv.toFixed(1), plotX - 4, ty);
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+
       ctx.save();
       ctx.beginPath();
       ctx.rect(plotX, plotY, plotW, plotH);
       ctx.clip();
-
-      const nSteps = Math.max(1, res.tttLossTrace.length);
-      const maxLoss = Math.max(0.25, ...res.tttLossTrace, ...res.tttStepErrors);
-      const stepDx = plotW / Math.max(1, nSteps - 1);
-      const mapY = (v: number) => plotY + plotH - 5 - clamp(v / maxLoss, 0, 1) * Math.max(10, plotH - 12);
 
       // Pre-update loss trace (orange dashed)
       ctx.strokeStyle = PALETTE.orange;
@@ -1196,8 +1242,8 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.clip();
 
       const rCompact = right.h < 145 || right.w < 260;
-      const rx = right.x + (rCompact ? 8 : 14);
-      const rw = Math.max(60, right.w - (rCompact ? 16 : 28));
+      const rx = right.x + (rCompact ? 28 : 34);
+      const rw = Math.max(60, right.w - (rCompact ? 36 : 48));
       const lrGrid = [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5];
       const errCurve = lrGrid.map((lr) =>
         computeSubquadraticSsmAndDeltanet({
@@ -1209,13 +1255,13 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
         }).tttRecallErr
       );
 
-      const maxCurveErr = Math.max(0.12, ...errCurve, res.tttRecallErr);
+      const maxCurveErr = 0.45;
       const headerY = right.y + (rCompact ? 11 : 15);
       ctx.fillStyle = PALETTE.ink;
       ctx.font = rCompact ? "bold 9px sans-serif" : "bold 10.5px sans-serif";
       ctx.fillText(
         `TTT Recall MSE: ${res.tttRecallErr.toFixed(4)} (Lin: ${res.linearRecallMse.toFixed(3)})`,
-        rx,
+        right.x + (rCompact ? 8 : 14),
         headerY
       );
 
@@ -1229,12 +1275,24 @@ export const labL4SubquadraticSsmMambaDeltanet: LabDefinition<LabL4Sim> = {
       ctx.fillRect(rx, cPlotY, rw, cPlotH);
       ctx.strokeRect(rx, cPlotY, rw, cPlotH);
 
+      const mapCurveY = (v: number) => cPlotY + cPlotH - 5 - clamp(v / maxCurveErr, 0, 1) * Math.max(8, cPlotH - 12);
+
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const errTicks = cPlotH >= 44 ? [0, 0.2, 0.45] : [0, 0.45];
+      for (const ev of errTicks) {
+        const ty = mapCurveY(ev);
+        ctx.fillText(ev === 0.45 ? "0.45" : ev.toFixed(1), rx - 4, ty);
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+
       ctx.save();
       ctx.beginPath();
       ctx.rect(rx, cPlotY, rw, cPlotH);
       ctx.clip();
-
-      const mapCurveY = (v: number) => cPlotY + cPlotH - 5 - clamp(v / maxCurveErr, 0, 1) * Math.max(8, cPlotH - 12);
 
       // 0.025 target threshold line
       const threshY = mapCurveY(0.025);

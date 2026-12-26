@@ -280,8 +280,8 @@ function phaseToPx(plot: Lab05Layout["phasePlot"], q: number, p: number): { x: n
   const tx = (q + plot.qLim) / (2 * plot.qLim);
   const ty = (p + plot.pLim) / (2 * plot.pLim);
   return {
-    x: plot.x + clamp(tx, 0, 1) * plot.w,
-    y: plot.y + (1 - clamp(ty, 0, 1)) * plot.h
+    x: plot.x + tx * plot.w,
+    y: plot.y + (1 - ty) * plot.h
   };
 }
 
@@ -375,13 +375,14 @@ const Lab05Inspector: React.FC<LabInspectorProps<Lab05Sim>> = ({ sim, params }) 
   const relErr = res.energyHistory.map((e) => (e - e0) / Math.max(0.1, e0));
   const verletRel = res.verletEnergyHistory.map((e) => (e - e0) / Math.max(0.1, e0));
   const maxAbsE = Math.max(0.12, ...relErr.map(Math.abs), ...verletRel.map(Math.abs));
-  const eLim = Math.min(2.5, maxAbsE * 1.15);
+  const eLim = 1.5;
+  const clippedOverflow = maxAbsE > eLim;
 
   const toPath = (arr: number[]) =>
     arr
       .map((v, i) => {
         const px = padL + (i / Math.max(1, arr.length - 1)) * pw;
-        const norm = clamp(v / eLim, -1, 1);
+        const norm = v / eLim;
         const py = padT + ph * 0.5 - norm * (ph * 0.45);
         return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
       })
@@ -413,6 +414,15 @@ const Lab05Inspector: React.FC<LabInspectorProps<Lab05Sim>> = ({ sim, params }) 
     h(
       "svg",
       { viewBox: `0 0 ${svgW} ${svgH}`, width: "100%", style: { display: "block" } },
+      h(
+        "defs",
+        null,
+        h(
+          "clipPath",
+          { id: "lab05-e-clip" },
+          h("rect", { x: padL, y: padT, width: pw, height: ph })
+        )
+      ),
       h("rect", {
         x: padL,
         y: padT,
@@ -430,19 +440,37 @@ const Lab05Inspector: React.FC<LabInspectorProps<Lab05Sim>> = ({ sim, params }) 
         stroke: PALETTE.line,
         strokeDasharray: "3 2"
       }),
-      h("path", {
-        d: toPath(verletRel),
-        fill: "none",
-        stroke: PALETTE.green,
-        strokeWidth: 1.4,
-        strokeDasharray: "3 2"
-      }),
-      h("path", {
-        d: toPath(relErr),
-        fill: "none",
-        stroke: accent,
-        strokeWidth: 2.2
-      }),
+      h(
+        "g",
+        { clipPath: "url(#lab05-e-clip)" },
+        h("path", {
+          d: toPath(verletRel),
+          fill: "none",
+          stroke: PALETTE.green,
+          strokeWidth: 1.4,
+          strokeDasharray: "3 2"
+        }),
+        h("path", {
+          d: toPath(relErr),
+          fill: "none",
+          stroke: accent,
+          strokeWidth: 2.2
+        })
+      ),
+      clippedOverflow
+        ? h(
+            "text",
+            {
+              x: padL + pw - 4,
+              y: padT + 9,
+              textAnchor: "end",
+              fontSize: 8,
+              fontFamily: "ui-monospace, monospace",
+              fill: PALETTE.red
+            },
+            `>${eLim.toFixed(1)} clip`
+          )
+        : null,
       h("text", { x: padL - 4, y: padT + 8, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, `+${eLim.toFixed(1)}`),
       h("text", { x: padL - 4, y: padT + ph, textAnchor: "end", fontSize: 8, fill: PALETTE.mute }, `-${eLim.toFixed(1)}`),
       h("text", { x: padL + pw * 0.5, y: svgH - 4, textAnchor: "middle", fontSize: 8, fill: PALETTE.mute }, "Integration Horizon (dashed = Verlet)")
@@ -1599,5 +1627,6 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         bounds: hBounds
       });
     }
-  }
+  },
+  Inspector: Lab05Inspector
 };

@@ -1462,6 +1462,14 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
       const tvHeaderOffset = 20;
       const tvBoxY = sl.tvY + tvHeaderOffset;
       const tvBoxH = Math.max(18, sl.tvH - tvHeaderOffset - 2);
+      const tvPadL = 26;
+      const tvPlotX = sl.tvX + tvPadL;
+      const tvPlotW = Math.max(16, sl.tvW - tvPadL - 4);
+      const tvYOf = (tv: number) =>
+        tvBoxY +
+        tvBoxH -
+        4 -
+        (clamp(tv, 0, maxTv) / maxTv) * Math.max(8, tvBoxH - 8);
 
       drawPillLabel(ctx, humanizeCanvasLabel(tvTitle), sl.tvX + sl.tvW * 0.5, sl.tvY + 9, {
         color: PALETTE.sub,
@@ -1474,16 +1482,35 @@ export const lab17UpwindingFluxLimiters: LabDefinition<HyperbolicSim> = {
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
-      ctx.strokeRect(sl.tvX, tvBoxY, sl.tvW, tvBoxH);
+      ctx.strokeRect(tvPlotX, tvBoxY, tvPlotW, tvBoxH);
+
+      // Baseline dashed reference line (TV_0)
+      const tvBaseY = tvYOf(tvBaseline);
+      ctx.strokeStyle = PALETTE.mute;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(tvPlotX, tvBaseY);
+      ctx.lineTo(tvPlotX + tvPlotW, tvBaseY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Y-ticks: 0 and maxTv.toFixed(1)
+      ctx.font = "500 8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const yMaxTv = tvYOf(maxTv);
+      const yZeroTv = tvYOf(0);
+      ctx.fillText(maxTv.toFixed(1), tvPlotX - 4, yMaxTv);
+      if (yZeroTv - yMaxTv >= 18) {
+        ctx.fillText("0", tvPlotX - 4, yZeroTv);
+      }
 
       ctx.beginPath();
       sim.tvHistory.forEach((tv, idx) => {
-        const px = sl.tvX + 6 + (idx / Math.max(1, sim.tvHistory.length - 1)) * Math.max(10, sl.tvW - 12);
-        const py =
-          tvBoxY +
-          tvBoxH -
-          4 -
-          (clamp(tv, 0, maxTv) / maxTv) * Math.max(8, tvBoxH - 8);
+        const px = tvPlotX + 4 + (idx / Math.max(1, sim.tvHistory.length - 1)) * Math.max(8, tvPlotW - 8);
+        const py = tvYOf(tv);
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });

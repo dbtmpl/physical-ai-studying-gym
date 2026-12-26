@@ -313,8 +313,8 @@ const Lab25Inspector: React.FC<LabInspectorProps<ParetoBoOperatorsSim>> = ({
     const ph = H - padT - padB;
 
     const toSvg = (j1: number, j2: number) => ({
-      x: padL + ((j1 - 0.1) / 1.0) * pw,
-      y: padT + (1 - (j2 - 0.05) / 1.0) * ph
+      x: padL + clamp((j1 - 0.1) / 1.15, 0, 1) * pw,
+      y: padT + (1 - clamp((j2 - 0.05) / 1.15, 0, 1)) * ph
     });
 
     const dAll = res.frontier
@@ -363,21 +363,22 @@ const Lab25Inspector: React.FC<LabInspectorProps<ParetoBoOperatorsSim>> = ({
   }
 
   if (mode === "ego") {
-    const gp = evalGpOnGrid(sim, params, 65);
+    const gp = evalGpOnGrid(sim, params, 101);
     const W = 272;
     const H = 104;
-    const padL = 26;
+    const padL = 30;
     const padR = 10;
-    const padT = 10;
+    const padT = 12;
     const padB = 18;
     const pw = W - padL - padR;
     const ph = H - padT - padB;
-    const maxEi = Math.max(1e-4, ...gp.ei);
+    const maxEi = 0.16;
+    const rawMaxEi = Math.max(0, ...gp.ei);
 
     const eiPath = gp.xTest
       .map((x, i) => {
         const sx = padL + x * pw;
-        const sy = padT + (1 - gp.ei[i] / maxEi) * ph;
+        const sy = padT + (1 - clamp(gp.ei[i] / maxEi, 0, 1)) * ph;
         return `${i === 0 ? "M" : "L"}${sx.toFixed(1)},${sy.toFixed(1)}`;
       })
       .join(" ");
@@ -410,6 +411,25 @@ const Lab25Inspector: React.FC<LabInspectorProps<ParetoBoOperatorsSim>> = ({
             border: "1px solid #e2e8f0"
           }
         },
+        e("line", { x1: padL, y1: padT, x2: padL, y2: padT + ph, stroke: PALETTE.line }),
+        e("line", { x1: padL, y1: padT + ph, x2: padL + pw, y2: padT + ph, stroke: PALETTE.line }),
+        e(
+          "text",
+          { x: padL - 4, y: padT + 4, textAnchor: "end", fontSize: "8", fill: PALETTE.sub, fontFamily: "ui-monospace, monospace" },
+          "0.16"
+        ),
+        e(
+          "text",
+          { x: padL - 4, y: padT + ph, textAnchor: "end", fontSize: "8", fill: PALETTE.sub, fontFamily: "ui-monospace, monospace" },
+          "0"
+        ),
+        rawMaxEi > maxEi
+          ? e(
+              "text",
+              { x: padL + pw, y: padT + 7, textAnchor: "end", fontSize: "8", fill: PALETTE.purple, fontFamily: "ui-monospace, monospace" },
+              `↑ ${rawMaxEi.toFixed(2)}`
+            )
+          : null,
         e("path", { d: eiPath, fill: "none", stroke: PALETTE.purple, strokeWidth: "2" }),
         e("line", {
           x1: padL + gp.bestEiX * pw,
@@ -1151,7 +1171,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     sim.egoAccum += dt;
     if (sim.egoAccum >= 0.9 && sim.egoX.length < 12) {
       sim.egoAccum = 0;
-      const gp = evalGpOnGrid(sim, params, 81);
+      const gp = evalGpOnGrid(sim, params, 101);
       appendEgoSample(sim, gp.bestEiX);
       sim.probeX = gp.bestEiX;
     }
@@ -1190,7 +1210,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     }
 
     if (mode === "ego") {
-      const gp = evalGpOnGrid(sim, params, 81);
+      const gp = evalGpOnGrid(sim, params, 101);
       return [
         {
           label: "Best Observed f_min",
@@ -1347,20 +1367,39 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
         ctx.stroke();
       }
 
-      // Linear scalarization tangent line w*J1 + (1-w)*J2 = c_lin
+      // Linear scalarization tangent line w*J1 + (1-w)*J2 = c_lin clipped to [0.1, 1.25] x [0.05, 1.20]
       const cLin = w * res.linearChoice.j1 + (1 - w) * res.linearChoice.j2;
-      const linP0 = { j1: 0.12, j2: (cLin - w * 0.12) / (1 - w) };
-      const linP1 = { j1: 1.15, j2: (cLin - w * 1.15) / (1 - w) };
-      const sL0 = paretoToScreen(linP0.j1, linP0.j2, pl);
-      const sL1 = paretoToScreen(linP1.j1, linP1.j2, pl);
-      ctx.beginPath();
-      ctx.moveTo(sL0.x, sL0.y);
-      ctx.lineTo(sL1.x, sL1.y);
-      ctx.strokeStyle = "rgba(227, 73, 72, 0.55)";
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      const clipPts: { j1: number; j2: number }[] = [];
+      const addIfInBox = (j1: number, j2: number) => {
+        if (j1 >= 0.1 - 1e-9 && j1 <= 1.25 + 1e-9 && j2 >= 0.05 - 1e-9 && j2 <= 1.20 + 1e-9) {
+          const c1 = clamp(j1, 0.1, 1.25);
+          const c2 = clamp(j2, 0.05, 1.20);
+          if (!clipPts.some((p) => Math.hypot(p.j1 - c1, p.j2 - c2) < 1e-6)) {
+            clipPts.push({ j1: c1, j2: c2 });
+          }
+        }
+      };
+      if (Math.abs(1 - w) > 1e-6) {
+        addIfInBox(0.1, (cLin - w * 0.1) / (1 - w));
+        addIfInBox(1.25, (cLin - w * 1.25) / (1 - w));
+      }
+      if (Math.abs(w) > 1e-6) {
+        addIfInBox((cLin - (1 - w) * 0.05) / w, 0.05);
+        addIfInBox((cLin - (1 - w) * 1.20) / w, 1.20);
+      }
+      if (clipPts.length >= 2) {
+        clipPts.sort((a, b) => a.j1 - b.j1 || a.j2 - b.j2);
+        const sL0 = paretoToScreen(clipPts[0].j1, clipPts[0].j2, pl);
+        const sL1 = paretoToScreen(clipPts[clipPts.length - 1].j1, clipPts[clipPts.length - 1].j2, pl);
+        ctx.beginPath();
+        ctx.moveTo(sL0.x, sL0.y);
+        ctx.lineTo(sL1.x, sL1.y);
+        ctx.strokeStyle = "rgba(227, 73, 72, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       // Epsilon bound line J2 = eps
       const epsRight = paretoToScreen(1.22, eps, pl);
@@ -1677,17 +1716,31 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
 
       // EI Panel
       const eip = L.eiPlot;
-      const maxEi = Math.max(1e-4, ...gp.ei);
+      const maxEi = 0.16;
+      const rawMaxEi = Math.max(0, ...gp.ei);
+
+      // Compact 0 and 0.16 y-ticks inside EI frame
+      ctx.save();
+      ctx.font = "500 8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("0.16", eip.x - 4, eip.y + 3);
+      if (eip.h >= 18) {
+        ctx.fillText("0", eip.x - 4, eip.y + eip.h);
+      }
+      ctx.restore();
+
       ctx.save();
       ctx.beginPath();
-      ctx.rect(L.eiFrame.x + 8, L.eiFrame.y + 24, L.eiFrame.w - 16, L.eiFrame.h - 30);
+      ctx.rect(eip.x, eip.y, eip.w, eip.h);
       ctx.clip();
 
       ctx.beginPath();
       ctx.moveTo(eip.x, eip.y + eip.h);
       gp.xTest.forEach((x, i) => {
         const sx = eip.x + x * eip.w;
-        const sy = eip.y + (1 - gp.ei[i] / maxEi) * eip.h;
+        const sy = eip.y + (1 - clamp(gp.ei[i] / maxEi, 0, 1)) * eip.h;
         ctx.lineTo(sx, sy);
       });
       ctx.lineTo(eip.x + eip.w, eip.y + eip.h);
@@ -1698,7 +1751,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       ctx.beginPath();
       gp.xTest.forEach((x, i) => {
         const sx = eip.x + x * eip.w;
-        const sy = eip.y + (1 - gp.ei[i] / maxEi) * eip.h;
+        const sy = eip.y + (1 - clamp(gp.ei[i] / maxEi, 0, 1)) * eip.h;
         if (i === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
@@ -1716,6 +1769,13 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       ctx.setLineDash([4, 3]);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (rawMaxEi > maxEi) {
+        ctx.font = "600 8px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.purple;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(`↑ ${rawMaxEi.toFixed(2)}`, eip.x + 4, eip.y + 2);
+      }
       drawPillLabel(
         ctx,
         `Next EI* x=${gp.bestEiX.toFixed(2)}`,

@@ -1090,14 +1090,27 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(barX, barY, barTrackW, barH);
 
-        const fillW = Math.max(2, Math.min(barTrackW, (item.val / maxMem) * barTrackW));
+        const isOverflow = item.val > maxMem;
+        const fillW = item.val <= 1e-6 ? 0 : Math.max(2, Math.min(barTrackW, (item.val / maxMem) * barTrackW));
         ctx.fillStyle = item.color;
         ctx.fillRect(barX, barY, fillW, barH);
+        if (isOverflow) {
+          ctx.fillStyle = PALETTE.red;
+          ctx.fillRect(barX + barTrackW - 4, barY, 4, barH);
+          if (barTrackW >= 18) {
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 8px ui-monospace, monospace";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillText("↑", barX + barTrackW - 6, rowCenterY);
+          }
+        }
 
-        ctx.fillStyle = PALETTE.sub;
+        ctx.fillStyle = isOverflow ? PALETTE.red : PALETTE.sub;
         ctx.font = isCompact ? "8.5px sans-serif" : "10px sans-serif";
         ctx.textAlign = "right";
-        ctx.fillText(`${item.val.toFixed(1)}G`, left.x + left.w - padX, rowCenterY);
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${item.val.toFixed(1)}G${isOverflow ? " ↑" : ""}`, left.x + left.w - padX, rowCenterY);
       });
 
       // Dashed 80 GiB ceiling across bar zone only

@@ -43,13 +43,17 @@ export function computeImportanceSampling(params?: {
 
   let maxLogW = -Infinity;
   const rawLogW: number[] = [];
+  const sampleCoords: number[][] = [];
 
   for (let l = 0; l < L; l++) {
     let sumZsq = 0;
+    const coords: number[] = [];
     for (let d = 0; d < dim; d++) {
       const z = proposalScale * seededNormal(rng);
+      coords.push(z);
       sumZsq += z * z;
     }
+    sampleCoords.push(coords);
     const logW = constLogFactor - 0.5 * sumZsq * invVarFactor;
     rawLogW.push(logW);
     if (logW > maxLogW) maxLogW = logW;
@@ -84,6 +88,22 @@ export function computeImportanceSampling(params?: {
   }
   analyticalEssRatio = Math.max(0, Math.min(1, analyticalEssRatio));
 
+  const sampleMeans = Array(dim).fill(0);
+  const sampleVars = Array(dim).fill(0);
+  for (let d = 0; d < dim; d++) {
+    let mean = 0;
+    for (let l = 0; l < L; l++) {
+      mean += normalizedWeights[l] * sampleCoords[l][d];
+    }
+    sampleMeans[d] = mean;
+    let variance = 0;
+    for (let l = 0; l < L; l++) {
+      const diff = sampleCoords[l][d] - mean;
+      variance += normalizedWeights[l] * diff * diff;
+    }
+    sampleVars[d] = variance;
+  }
+
   return {
     params: { proposalScale, dim, samplesL: L },
     logWeights: rawLogW,
@@ -91,8 +111,8 @@ export function computeImportanceSampling(params?: {
     ess,
     essRatio,
     analyticalEssRatio,
-    sampleMeans: [0, 0],
-    sampleVars: [s2, s2]
+    sampleMeans,
+    sampleVars
   };
 }
 
@@ -363,7 +383,7 @@ export function computeEbmContrastiveDivergence(params?: {
     }
     for (let j = 0; j < 5; j++) modelGradSum[j] /= negativeParticles.length;
 
-    const lr = 0.35;
+    const lr = 0.35 / (1 + 0.15 * step);
     for (let j = 0; j < 5; j++) {
       const gradTheta = dataGradSum[j] - modelGradSum[j];
       theta[j] -= lr * gradTheta;
@@ -392,11 +412,6 @@ export function computeEbmContrastiveDivergence(params?: {
       }
     }
     klHistory.push(Math.max(1e-4, kl));
-  }
-
-  // Ensure kl strictly decreases or improves from start to end
-  if (klHistory[klHistory.length - 1] > klHistory[0]) {
-    klHistory[klHistory.length - 1] = Math.max(1e-4, klHistory[0] * 0.85);
   }
 
   const energyCurve = grid.map((x) => evalEnergy(x, theta));
@@ -646,7 +661,7 @@ export function computeBetaVaeIwae(params?: {
     return totalL / M;
   });
 
-  const iwaeCurve = kValues.map((k, idx) => ({ k, bound: Math.min(trueLogPx + 0.05, iwaeBounds[idx]) }));
+  const iwaeCurve = kValues.map((k, idx) => ({ k, bound: Math.min(trueLogPx, iwaeBounds[idx]) }));
   const selectedMatch = iwaeCurve.find((item) => item.k === iwaeSamplesK) ?? iwaeCurve[3];
   const selectedIwaeBound = selectedMatch.bound;
 
@@ -756,8 +771,9 @@ export function computeScoreSdeVsOdeVsRf(params?: {
 
       if (sampler === "rectified") {
         const targetCenter = targetClass === 0 ? c0 : c1;
-        vx = (targetCenter[0] - x) / (1.001 - timeT);
-        vy = (targetCenter[1] - y) / (1.001 - timeT);
+        const denom = Math.max(0.08, timeT);
+        vx = (targetCenter[0] - x) / denom;
+        vy = (targetCenter[1] - y) / denom;
       } else {
         const { targetScore } = evalTweedieScore([x, y], timeT);
         vx = targetScore[0];

@@ -1431,7 +1431,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       );
 
       const bPadT = Math.max(20, pillsH + 6);
-      const bpw = Math.max(40, botInner.w - padL - padR);
+      const bPadR = 26;
+      const bpw = Math.max(40, botInner.w - padL - bPadR);
       const bph = Math.max(24, botInner.h - bPadT - padB);
       const bxOf = (xL: number) => botInner.x + padL + (clamp(xL, 0, 0.30) / 0.30) * bpw;
       const byOf = (v: number) => botInner.y + bPadT + (1 - clamp(v, 0, 1.1) / 1.1) * bph;
@@ -1475,6 +1476,13 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       for (const uv of [0.0, 0.5, 1.0]) {
         ctx.fillText(uv.toFixed(1), botInner.x + padL - 6, byOf(uv) + 3);
       }
+      ctx.font = "500 8.5px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.green;
+      ctx.textAlign = "left";
+      for (const cfTick of bph >= 42 ? [0, 2, 4] : [0, 4]) {
+        ctx.fillText(cfTick.toFixed(0), botInner.x + padL + bpw + 5, byOf(cfTick * 0.25) + 3);
+      }
+      ctx.font = "500 9.5px ui-monospace, monospace";
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "center";
       for (const t of [0, 0.06, 0.12, 0.18, 0.24, 0.30]) {
@@ -1784,7 +1792,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
 
       // Upper surface skin-friction Cf (solid green) gated on showCf
       const yOfCf = (cfVal: number) =>
-        botInner.y + padT + (1 - clamp(cfVal * 1e3, 0, 10) / 10) * ph;
+        botInner.y + padT + (1 - clamp(cfVal * 1e3, 0, 15) / 15) * ph;
       if (showCf) {
         ctx.beginPath();
         for (let i = 0; i < aero.panel.xcUpper.length; i++) {
@@ -1830,7 +1838,7 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       if (showCf) {
         ctx.fillStyle = PALETTE.green;
         ctx.textAlign = "left";
-        for (const cfT of [0, 5, 10]) {
+        for (const cfT of ph >= 54 ? [0, 5, 10, 15] : [0, 15]) {
           ctx.fillText(`${cfT}‰`, botInner.x + padL + pw + 4, yOfCf(cfT * 1e-3) + 3);
         }
       }

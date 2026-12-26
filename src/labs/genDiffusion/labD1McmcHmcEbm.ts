@@ -1002,23 +1002,35 @@ function renderImportanceSamplingView(
 
   // Right panel: Normalized Weights Degeneracy
   const isCompactR = right.h < 90;
-  const rPadX = isCompactR ? 8 : 16;
+  const rPadL = isCompactR ? 24 : 30;
+  const rPadR = isCompactR ? 8 : 14;
   const footerH = isCompactR ? 2 : 16;
-  const barX = right.x + rPadX;
+  const barX = right.x + rPadL;
   const barY = right.y + 4;
-  const barW = Math.max(40, right.w - rPadX * 2);
+  const barW = Math.max(40, right.w - rPadL - rPadR);
   const barH = Math.max(28, right.h - 4 - footerH);
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = PALETTE.white;
   ctx.fillRect(barX, barY, barW, barH);
   ctx.strokeStyle = PALETTE.line;
   ctx.lineWidth = 1;
   ctx.strokeRect(barX, barY, barW, barH);
 
+  // Fixed y-axis ticks (0, 0.5, 1.0)
+  ctx.fillStyle = PALETTE.mute;
+  ctx.font = "8.5px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText("1.0", barX - 4, barY + 5);
+  if (barH >= 36) {
+    ctx.fillText("0.5", barX - 4, barY + barH * 0.5);
+  }
+  ctx.fillText("0", barX - 4, barY + barH - 4);
+
   const weights = isRes.normalizedWeights.slice(0, 24);
   const nW = weights.length;
   const colW = barW / nW;
-  const maxW = Math.max(...weights, 0.05);
+  const maxW = 1.0;
 
   ctx.save();
   ctx.beginPath();
@@ -1028,7 +1040,7 @@ function renderImportanceSamplingView(
   for (let i = 0; i < nW; i++) {
     const wVal = weights[i];
     const hRatio = clamp(wVal / maxW, 0, 1);
-    const h = Math.max(1, hRatio * Math.max(4, barH - 4));
+    const h = wVal <= 0 ? 0 : Math.max(1, hRatio * Math.max(4, barH - 4));
     const x = barX + i * colW + 1.5;
     const y = barY + barH - h;
 
@@ -1063,7 +1075,7 @@ function renderMcmcHmcView(
   ctx.save();
   const simRes = computeMhGibbsHmc2D({
     method: sim.method,
-    steps: 150,
+    steps: 100,
     stepSize: sim.stepSize,
     leapfrogL: sim.leapfrogL,
     corrRho: sim.corrRho
@@ -1156,9 +1168,9 @@ function renderMcmcHmcView(
       fmt: simRes.lag1Autocorr.toFixed(2)
     },
     {
-      label: "Mean Ham Error",
-      short: "Ham Err",
-      val: clamp(simRes.meanHamiltonianError * 5, 0, 1),
+      label: "Mean Ham Error [0..0.25]",
+      short: "Ham [0..0.25]",
+      val: clamp(simRes.meanHamiltonianError * 4, 0, 1),
       col: PALETTE.purple,
       fmt: simRes.meanHamiltonianError.toFixed(3)
     }
@@ -1227,14 +1239,15 @@ function renderEbmView(
   });
 
   const isCompactL = left.h < 95;
-  const padX = isCompactL ? 8 : 14;
+  const padL = isCompactL ? 26 : 32;
+  const padR = isCompactL ? 8 : 14;
   const railReserveL = Math.max(12, left.y + left.h - (leftTrack.y - leftTrack.radius - 4));
-  const plotX = left.x + padX;
+  const plotX = left.x + padL;
   const plotY = left.y + 4;
-  const plotW = Math.max(40, left.w - padX * 2);
+  const plotW = Math.max(40, left.w - padL - padR);
   const plotH = Math.max(28, left.h - 4 - railReserveL);
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = PALETTE.white;
   ctx.fillRect(plotX, plotY, plotW, plotH);
   ctx.strokeStyle = PALETTE.line;
   ctx.lineWidth = 1;
@@ -1243,8 +1256,18 @@ function renderEbmView(
   const nGrid = ebmRes.trueDensity.length;
   const gridDx = 7.0 / Math.max(1, nGrid - 1);
   const boltzmannPdf = ebmRes.boltzmannDensity.map((m) => m / gridDx);
-  const maxDens = Math.max(...ebmRes.trueDensity, ...boltzmannPdf, 0.5);
+  const maxDens = 0.70;
   const dx = plotW / Math.max(1, nGrid - 1);
+
+  ctx.fillStyle = PALETTE.mute;
+  ctx.font = "8.5px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText("0.70", plotX - 4, plotY + 5);
+  if (plotH >= 36) {
+    ctx.fillText("0.35", plotX - 4, plotY + plotH * 0.5);
+  }
+  ctx.fillText("0", plotX - 4, plotY + plotH - 4);
 
   ctx.save();
   ctx.beginPath();

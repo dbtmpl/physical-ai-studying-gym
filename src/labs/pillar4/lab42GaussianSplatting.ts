@@ -219,7 +219,7 @@ const Lab42Inspector: React.FC<LabInspectorProps<Lab42Sim>> = ({ sim, params, bu
           React.createElement("rect", {
             x: padL,
             y: y + 4,
-            width: Math.max(2, wBar),
+            width: item.weight <= 1e-6 ? 0 : Math.max(2, wBar),
             height: 14,
             rx: 3,
             fill: item.hex
@@ -1297,7 +1297,6 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
         proxyRadius: state.sim.proxyRadius,
         physicsCoupled: coupled
       });
-      state.sim.lastContact = contact;
 
       ctx.save();
       ctx.beginPath();

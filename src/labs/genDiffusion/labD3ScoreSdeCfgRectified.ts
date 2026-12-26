@@ -862,7 +862,7 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
       ctx.strokeRect(lx0, ly0, lSize, lSize);
 
       const scaleL = (v: number) => lx0 + ((v + 3) / 6) * lSize;
-      const scaleLY = (v: number) => ly0 + ((v + 3) / 6) * lSize;
+      const scaleLY = (v: number) => ly0 + lSize - ((v + 3) / 6) * lSize;
 
       ctx.save();
       ctx.beginPath();
@@ -877,7 +877,7 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
         const cellSpacing = lSize / 15;
         const len = Math.min(cellSpacing * 0.8, mag * 3.5);
         const dx = (gv.vx / mag) * len;
-        const dy = (gv.vy / mag) * len;
+        const dy = -(gv.vy / mag) * len;
 
         ctx.strokeStyle = "rgba(100, 116, 139, 0.42)";
         ctx.lineWidth = 1;
@@ -1015,8 +1015,8 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
       const rowStep = Math.floor(gAvailH / 2);
       const trackH = rLayout.isCompact ? 7 : 10;
 
-      // Curvature normalized independently onto [0..1] using scale [0..4.0] so 1.00 sits cleanly at 25%
-      const curvNorm = clamp(res.meanCurvature / 4.0, 0.04, 1.0);
+      // Curvature normalized independently onto [0..1] using scale [0..7.0] so 1.00 sits cleanly at 1/7
+      const curvNorm = clamp(res.meanCurvature / 7.0, 0.04, 1.0);
       const hitNorm = clamp(res.targetModeHitRate, 0, 1);
 
       const drawGauge = (
@@ -1062,7 +1062,7 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
         }
       };
 
-      drawGauge(0, "Curvature (straight = 1.00, scale 0..4)", res.meanCurvature.toFixed(2), curvNorm, PALETTE.blue, 0.25);
+      drawGauge(0, "Curvature (straight = 1.00, scale 0..7)", res.meanCurvature.toFixed(2), curvNorm, PALETTE.blue, 1 / 7);
       drawGauge(1, "Target Hit Rate (0..100%)", `${Math.round(res.targetModeHitRate * 100)}%`, hitNorm, PALETTE.orange);
     } else {
       // DiT Patch Scaling View
@@ -1145,25 +1145,55 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
       ctx.fillText(rLayout.isCompact ? "Patch vs GFLOPs" : "Patch Size vs Total Compute (GFLOPs)", topBox.x + 8, topBox.y + 12);
 
       const sweep = dit.paretoSweep;
-      const maxLogFlops = Math.max(...sweep.map((s) => Math.log10(Math.max(1, s.totalFlops / 1e9))));
-      const minLogFlops = Math.min(...sweep.map((s) => Math.log10(Math.max(1, s.totalFlops / 1e9))));
-      const plotPadX = 12;
-      const barAreaW = Math.max(40, topBox.w - plotPadX * 2);
+      const minLogFlops = -0.3;
+      const maxLogFlops = 4.3;
+      const plotPadL = rLayout.isCompact ? 30 : 36;
+      const plotPadR = 10;
+      const barAreaW = Math.max(40, topBox.w - plotPadL - plotPadR);
       const colW = barAreaW / Math.max(1, sweep.length);
       const barW = Math.min(34, colW * 0.56);
       const baseBarY = topBox.y + topBox.h - (rLayout.isCompact ? 14 : 18);
       const maxBarH = Math.max(10, topBox.h - (rLayout.isCompact ? 32 : 42));
 
+      // Fixed log10 GFLOPs y-ticks (1G, 100G, 10kG)
+      const flopTicks = maxBarH >= 38
+        ? [
+            { log: 0, label: "1G" },
+            { log: 2, label: "100G" },
+            { log: 4, label: "10kG" }
+          ]
+        : [
+            { log: 0, label: "1G" },
+            { log: 4, label: "10kG" }
+          ];
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const tk of flopTicks) {
+        const ty = baseBarY - ((tk.log - minLogFlops) / (maxLogFlops - minLogFlops)) * maxBarH;
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(topBox.x + plotPadL, ty);
+        ctx.lineTo(topBox.x + plotPadL + barAreaW, ty);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.mute;
+        ctx.fillText(tk.label, topBox.x + plotPadL - 4, ty);
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+
       ctx.save();
       ctx.beginPath();
-      ctx.rect(topBox.x + 2, topBox.y + 18, topBox.w - 4, topBox.h - 20);
+      ctx.rect(topBox.x + plotPadL - 2, topBox.y + 18, barAreaW + 4, topBox.h - 20);
       ctx.clip();
 
       sweep.forEach((pt, idx) => {
         const gflops = pt.totalFlops / 1e9;
-        const norm = 0.18 + 0.82 * ((Math.log10(Math.max(1, gflops)) - minLogFlops) / Math.max(0.2, maxLogFlops - minLogFlops));
-        const bh = clamp(norm * maxBarH, 4, maxBarH);
-        const bx = topBox.x + plotPadX + idx * colW + (colW - barW) * 0.5;
+        const logVal = Math.log10(Math.max(0.5, gflops));
+        const norm = clamp((logVal - minLogFlops) / (maxLogFlops - minLogFlops), 0, 1);
+        const bh = clamp(norm * maxBarH, 2, maxBarH);
+        const bx = topBox.x + plotPadL + idx * colW + (colW - barW) * 0.5;
         const isSel = pt.patchSize === p.patchSize;
 
         ctx.fillStyle = isSel ? PALETTE.orange : "rgba(42, 120, 214, 0.45)";
@@ -1172,6 +1202,7 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
         ctx.fillStyle = PALETTE.ink;
         ctx.font = rLayout.isCompact ? "8.5px monospace" : "9.5px monospace";
         ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
         ctx.fillText(`p=${pt.patchSize}`, bx + barW * 0.5, topBox.y + topBox.h - 4);
         ctx.fillText(`${gflops >= 100 ? gflops.toFixed(0) : gflops.toFixed(1)}G`, bx + barW * 0.5, Math.max(topBox.y + 25, baseBarY - bh - 3));
       });
@@ -1187,6 +1218,8 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
       ctx.strokeRect(botBox.x, botBox.y, botBox.w, botBox.h);
 
       ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
       ctx.font = rLayout.isCompact ? "600 9.5px sans-serif" : "600 11px sans-serif";
       ctx.fillText(rLayout.isCompact ? "Quality vs NFE" : "DiT Quality Score vs NFE Budget", botBox.x + 8, botBox.y + 12);
 
@@ -1201,7 +1234,7 @@ export const labD3ScoreSdeCfgRectified: LabDefinition<LabD3Sim> = {
         bounds: botBox
       });
 
-      const curve = dit.qualityCurveByNfe.filter((pt) => pt.nfe <= 50);
+      const curve = dit.qualityCurveByNfe.filter((pt) => pt.nfe <= 40);
       if (curve.length > 1) {
         const toX = (nfe: number) => np.x0 + ((clamp(nfe, 2, 40) - 2) / 38) * Math.max(10, np.x1 - np.x0);
         const toY = (q: number) => np.y1 - clamp((q - 0.25) / 0.7, 0, 1) * Math.max(8, np.y1 - np.y0);

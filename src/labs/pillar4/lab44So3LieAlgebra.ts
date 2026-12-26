@@ -1321,7 +1321,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
 
         // Compact 2D cross-section of S³ showing q₀, q₁, −q₁, short vs long arcs
         const a0 = -Math.PI * 0.78;
-        const aShort = -Math.PI * 0.22;
+        const aShort = -Math.PI * 0.44;
         const aLong = aShort + Math.PI;
         const p0x = g.arcCx + Math.cos(a0) * g.arcR;
         const p0y = g.arcCy + Math.sin(a0) * g.arcR;

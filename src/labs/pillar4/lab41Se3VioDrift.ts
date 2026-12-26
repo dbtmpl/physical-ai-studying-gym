@@ -156,7 +156,7 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
-  const maxY = Math.max(1.2, vio.peakDriftM * 1.15);
+  const maxY = 4.5;
   const xOfT = (t: number) => padL + (t / 10.0) * plotW;
   const yOfErr = (e: number) => padT + plotH - clamp(e / maxY, 0, 1) * plotH;
 
@@ -189,6 +189,15 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         viewBox: `0 0 ${w} ${h}`,
         style: { width: "100%", height: "auto", display: "block" }
       },
+      React.createElement(
+        "defs",
+        null,
+        React.createElement(
+          "clipPath",
+          { id: "lab41-drift-clip" },
+          React.createElement("rect", { x: padL, y: padT, width: plotW, height: plotH })
+        )
+      ),
       React.createElement("rect", {
         x: padL,
         y: padT,
@@ -198,73 +207,82 @@ const Lab41Inspector: React.FC<LabInspectorProps<Lab41Sim>> = ({ sim, params }) 
         fill: "#f8fafc",
         stroke: PALETTE.line
       }),
-      React.createElement("rect", {
-        x: bx1,
-        y: padT,
-        width: Math.max(2, bx2 - bx1),
-        height: plotH,
-        fill: "rgba(227, 73, 72, 0.12)"
-      }),
-      React.createElement("line", {
-        x1: padL,
-        y1: padT + plotH * 0.5,
-        x2: padL + plotW,
-        y2: padT + plotH * 0.5,
-        stroke: PALETTE.line,
-        strokeDasharray: "3 3"
-      }),
-      React.createElement("polyline", {
-        points: linPts,
-        fill: "none",
-        stroke: PALETTE.mute,
-        strokeWidth: 1.3,
-        strokeDasharray: "4 3"
-      }),
-      React.createElement("polyline", {
-        points: accelPts,
-        fill: "none",
-        stroke: PALETTE.amber,
-        strokeWidth: 1.3,
-        strokeDasharray: "2 2"
-      }),
-      React.createElement("polyline", {
-        points: covPts,
-        fill: "none",
-        stroke: vio.inconsistentSteps > 0 ? PALETTE.red : PALETTE.blue,
-        strokeWidth: 1.5,
-        strokeDasharray: "5 2"
-      }),
-      React.createElement("polyline", {
-        points: quadPts,
-        fill: "none",
-        stroke: PALETTE.orange,
-        strokeWidth: 2.2
-      }),
-      React.createElement("line", {
-        x1: cx,
-        y1: padT,
-        x2: cx,
-        y2: padT + plotH,
-        stroke: PALETTE.blue,
-        strokeWidth: 1.1,
-        strokeDasharray: "2 2"
-      }),
-      React.createElement("circle", {
-        cx,
-        cy,
-        r: 3.5,
-        fill: PALETTE.red,
-        stroke: "#ffffff",
-        strokeWidth: 1.2
-      }),
       React.createElement(
-        "text",
-        { x: padL - 4, y: padT + 6, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end" },
-        `${maxY.toFixed(1)}m`
+        "g",
+        { clipPath: "url(#lab41-drift-clip)" },
+        React.createElement("rect", {
+          x: bx1,
+          y: padT,
+          width: Math.max(2, bx2 - bx1),
+          height: plotH,
+          fill: "rgba(227, 73, 72, 0.12)"
+        }),
+        React.createElement("line", {
+          x1: padL,
+          y1: yOfErr(2.2),
+          x2: padL + plotW,
+          y2: yOfErr(2.2),
+          stroke: PALETTE.line,
+          strokeDasharray: "3 3"
+        }),
+        React.createElement("polyline", {
+          points: linPts,
+          fill: "none",
+          stroke: PALETTE.mute,
+          strokeWidth: 1.3,
+          strokeDasharray: "4 3"
+        }),
+        React.createElement("polyline", {
+          points: accelPts,
+          fill: "none",
+          stroke: PALETTE.amber,
+          strokeWidth: 1.3,
+          strokeDasharray: "2 2"
+        }),
+        React.createElement("polyline", {
+          points: covPts,
+          fill: "none",
+          stroke: vio.inconsistentSteps > 0 ? PALETTE.red : PALETTE.blue,
+          strokeWidth: 1.5,
+          strokeDasharray: "5 2"
+        }),
+        React.createElement("polyline", {
+          points: quadPts,
+          fill: "none",
+          stroke: PALETTE.orange,
+          strokeWidth: 2.2
+        }),
+        React.createElement("line", {
+          x1: cx,
+          y1: padT,
+          x2: cx,
+          y2: padT + plotH,
+          stroke: PALETTE.blue,
+          strokeWidth: 1.1,
+          strokeDasharray: "2 2"
+        }),
+        React.createElement("circle", {
+          cx,
+          cy,
+          r: 3.5,
+          fill: PALETTE.red,
+          stroke: "#ffffff",
+          strokeWidth: 1.2
+        })
       ),
       React.createElement(
         "text",
-        { x: padL - 4, y: padT + plotH, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end" },
+        { x: padL - 4, y: padT + 6, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end", fontFamily: "ui-monospace, monospace" },
+        "4.5"
+      ),
+      React.createElement(
+        "text",
+        { x: padL - 4, y: yOfErr(2.2) + 3, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end", fontFamily: "ui-monospace, monospace" },
+        "2.2"
+      ),
+      React.createElement(
+        "text",
+        { x: padL - 4, y: padT + plotH, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end", fontFamily: "ui-monospace, monospace" },
         "0"
       ),
       React.createElement(

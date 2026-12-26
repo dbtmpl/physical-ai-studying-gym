@@ -117,8 +117,10 @@ const Lab56Inspector: React.FC<LabInspectorProps<Lab56Sim>> = ({ sim, params }) 
     const svgW = 276;
     const svgH = 104;
     const nW = act.weights.length;
-    const barW = (svgW - 36) / Math.max(1, nW);
-    const maxW = Math.max(0.01, ...act.weights);
+    const padL = 30;
+    const plotW = svgW - padL - 12;
+    const barW = plotW / Math.max(1, nW);
+    const maxW = 0.60;
 
     return h(
       "div",
@@ -145,9 +147,26 @@ const Lab56Inspector: React.FC<LabInspectorProps<Lab56Sim>> = ({ sim, params }) 
             border: `1px solid ${PALETTE.line}`
           }
         },
+        h("line", { x1: padL, y1: 18, x2: padL, y2: 80, stroke: PALETTE.line }),
+        h("line", { x1: padL, y1: 80, x2: padL + plotW, y2: 80, stroke: PALETTE.line }),
+        h(
+          "text",
+          { x: padL - 4, y: 22, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          "60%"
+        ),
+        h(
+          "text",
+          { x: padL - 4, y: 52, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          "30%"
+        ),
+        h(
+          "text",
+          { x: padL - 4, y: 81, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          "0%"
+        ),
         ...act.weights.map((w, j) => {
-          const bh = (w / maxW) * 62;
-          const bx = 18 + j * barW;
+          const bh = w <= 0 ? 0 : clamp(w / maxW, 0, 1) * 62;
+          const bx = padL + j * barW;
           const by = 80 - bh;
           return h("rect", {
             key: `w-${j}`,
@@ -162,7 +181,7 @@ const Lab56Inspector: React.FC<LabInspectorProps<Lab56Sim>> = ({ sim, params }) 
         }),
         h(
           "text",
-          { x: 18, y: 96, fontSize: 9.5, fontFamily: "monospace", fill: PALETTE.sub },
+          { x: padL, y: 96, fontSize: 9.5, fontFamily: "monospace", fill: PALETTE.sub },
           `m=${sim.ensembleM.toFixed(3)} · Σw=${act.weightsSum.toFixed(3)} · z_eff=${act.zEffective.toFixed(2)}`
         )
       ),
@@ -187,7 +206,7 @@ const Lab56Inspector: React.FC<LabInspectorProps<Lab56Sim>> = ({ sim, params }) 
     const padB = 22;
     const pW = svgW - padL - padR;
     const pH = svgH - padT - padB;
-    const maxRmse = Math.max(0.5, diff.initialRmse * 1.05);
+    const maxRmse = 1.2;
     const pts = diff.rmseHistory.map((r, i) => {
       const px = padL + (i / Math.max(1, diff.rmseHistory.length - 1)) * pW;
       const py = padT + pH - clamp(r / maxRmse, 0, 1) * pH;
@@ -222,7 +241,23 @@ const Lab56Inspector: React.FC<LabInspectorProps<Lab56Sim>> = ({ sim, params }) 
             border: `1px solid ${PALETTE.line}`
           }
         },
+        h("line", { x1: padL, y1: padT, x2: padL, y2: padT + pH, stroke: PALETTE.line }),
         h("line", { x1: padL, y1: padT + pH, x2: padL + pW, y2: padT + pH, stroke: PALETTE.line }),
+        h(
+          "text",
+          { x: padL - 4, y: padT + 6, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          "1.2"
+        ),
+        h(
+          "text",
+          { x: padL - 4, y: padT + pH * 0.5 + 3, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          "0.6"
+        ),
+        h(
+          "text",
+          { x: padL - 4, y: padT + pH + 2, textAnchor: "end", fontSize: 8, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          "0"
+        ),
         h("path", { d: pts.join(" "), fill: "none", stroke: PALETTE.purple, strokeWidth: 2.2 }),
         h(
           "text",
@@ -1425,8 +1460,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           Math.max(80, botBox.w - 20)
         );
 
-        const mBarW = Math.max(60, Math.min(safe.w - 24, botBox.w - 28));
-        const mBarX = botBox.x + (botBox.w - mBarW) * 0.5;
+        const mBarW = Math.max(60, Math.min(safe.w - 48, botBox.w - 52));
+        const mBarX = botBox.x + 32 + (botBox.w - 32 - mBarW) * 0.5;
         const trackY = botBox.y + botBox.h - 16;
         ctx.beginPath();
         ctx.moveTo(mBarX, trackY);
@@ -1436,15 +1471,26 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         ctx.lineCap = "round";
         ctx.stroke();
 
-        // Mini weight bars above track
-        const maxW = Math.max(0.01, ...act.weights);
+        // Mini weight bars above track on fixed [0, 0.60] scale
+        const maxW = 0.60;
         const slotW = mBarW / act.weights.length;
         const maxBarH = Math.max(10, botBox.h - 46);
+        const barBaseY = trackY - 7;
+        ctx.font = '500 8px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText("60%", mBarX - 4, barBaseY - maxBarH + 6);
+        if (maxBarH >= 36) {
+          ctx.fillText("30%", mBarX - 4, barBaseY - maxBarH * 0.5 + 3);
+        }
+        ctx.fillText("0%", mBarX - 4, barBaseY + 2);
         act.weights.forEach((w, j) => {
-          const bh = clamp((w / maxW) * maxBarH, 2, maxBarH);
-          drawRoundedBox(ctx, mBarX + j * slotW + 1.5, trackY - 7 - bh, Math.max(3, slotW - 3), bh, 2, {
-            fill: j === 0 ? PALETTE.purple : PALETTE.blue
-          });
+          const bh = w <= 0 ? 0 : clamp(w / maxW, 0, 1) * maxBarH;
+          if (bh > 0) {
+            drawRoundedBox(ctx, mBarX + j * slotW + 1.5, barBaseY - bh, Math.max(3, slotW - 3), bh, 2, {
+              fill: j === 0 ? PALETTE.purple : PALETTE.blue
+            });
+          }
         });
       }
     } else if (mode === "diffusion") {
@@ -1569,8 +1615,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           Math.max(80, botBox.w - 20)
         );
 
-        const dW = Math.max(60, Math.min(safe.w - 24, botBox.w - 28));
-        const dX = botBox.x + (botBox.w - dW) * 0.5;
+        const dW = Math.max(60, Math.min(safe.w - 48, botBox.w - 52));
+        const dX = botBox.x + 30 + (botBox.w - 30 - dW) * 0.5;
         const trackY = botBox.y + botBox.h - 16;
         ctx.beginPath();
         ctx.moveTo(dX, trackY);
@@ -1580,16 +1626,27 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         ctx.lineCap = "round";
         ctx.stroke();
 
-        // Plot RMSE bars across DDIM steps within dW and botBox.h
-        const maxR = Math.max(0.4, diff.initialRmse);
+        // Plot RMSE bars across DDIM steps on fixed [0, 1.2] scale
+        const maxR = 1.2;
         const bW = dW / diff.rmseHistory.length;
         const maxBarH = Math.max(10, botBox.h - 46);
+        const rBaseY = trackY - 8;
+        ctx.font = '500 8px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText("1.2", dX - 4, rBaseY - maxBarH + 6);
+        if (maxBarH >= 36) {
+          ctx.fillText("0.6", dX - 4, rBaseY - maxBarH * 0.5 + 3);
+        }
+        ctx.fillText("0", dX - 4, rBaseY + 2);
         diff.rmseHistory.forEach((r, idx) => {
-          const bh = clamp(r / maxR, 0.04, 1) * maxBarH;
-          drawRoundedBox(ctx, dX + idx * bW + 1.5, trackY - 8 - bh, Math.max(3, bW - 3), bh, 2, {
-            fill: idx === diff.rmseHistory.length - 1 ? PALETTE.green : PALETTE.purple,
-            stroke: "none"
-          });
+          const bh = r <= 1e-6 ? 0 : clamp(r / maxR, 0, 1) * maxBarH;
+          if (bh > 0) {
+            drawRoundedBox(ctx, dX + idx * bW + 1.5, rBaseY - bh, Math.max(3, bW - 3), bh, 2, {
+              fill: idx === diff.rmseHistory.length - 1 ? PALETTE.green : PALETTE.purple,
+              stroke: "none"
+            });
+          }
         });
       }
     } else {

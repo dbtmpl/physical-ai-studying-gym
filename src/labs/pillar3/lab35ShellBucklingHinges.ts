@@ -169,7 +169,7 @@ const Lab35Inspector: React.FC<LabInspectorProps<Lab35Sim>> = ({ params }) => {
       h("rect", {
         x: barX,
         y: 39,
-        width: clamp((cScale / 2.2) * barMax, 4, barMax),
+        width: clamp((cScale / 6.0) * barMax, 4, barMax),
         height: 11,
         rx: 5.5,
         fill: PALETTE.blue
@@ -191,7 +191,7 @@ const Lab35Inspector: React.FC<LabInspectorProps<Lab35Sim>> = ({ params }) => {
       h("rect", {
         x: barX,
         y: 74,
-        width: clamp((dScale / 2.2) * barMax, 3, barMax),
+        width: clamp((dScale / 6.0) * barMax, 3, barMax),
         height: 11,
         rx: 5.5,
         fill: PALETTE.orange
@@ -588,7 +588,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       const pw = Math.max(50, rightInner.w - 60);
       const py0 = rightInner.y + 18;
       const ph = Math.max(40, rightInner.h - 46);
-      const maxW = Math.max(12, e0 * 14);
+      const maxW = 85;
       const pX = px0 + clamp(loadFrac, 0.05, 0.95) * pw;
       const pY = py0 + ph * (1 - clamp(buck.southwellDeflectionMm / maxW, 0, 1));
 
@@ -648,7 +648,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     const pw = Math.max(50, rightInner.w - 60);
     const py0 = rightInner.y + 18;
     const ph = Math.max(40, rightInner.h - 46);
-    const maxF = Math.max(10, crush.meanCrushForceKn * 1.65);
+    const maxF = 55;
 
     const tubeCx =
       !showRight && leftInner.w > 460
@@ -839,7 +839,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       const pw = Math.max(50, rightInner.w - 60);
       const py0 = rightInner.y + 18;
       const ph = Math.max(40, rightInner.h - 46);
-      const maxW = Math.max(12, e0 * 14);
+      const maxW = 85;
 
       ctx.strokeStyle = PALETTE.slate;
       ctx.lineWidth = 1.2;
@@ -875,8 +875,12 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
       ctx.fillText("w(P) mm", px0 + 4, py0 + 8);
+      ctx.font = '500 8px ui-monospace, monospace';
       ctx.textAlign = "right";
       ctx.fillText(maxW.toFixed(0), px0 - 5, py0 + 8);
+      if (ph >= 44) {
+        ctx.fillText((maxW * 0.5).toFixed(0), px0 - 5, py0 + ph * 0.5 + 3);
+      }
       ctx.fillText("0", px0 - 5, py0 + ph + 3);
       ctx.textAlign = "center";
       ctx.fillText("0", px0 + 6, py0 + ph + 13);
@@ -1069,14 +1073,14 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.fillStyle = PALETTE.blue;
       ctx.fillText(`Membrane C ~ t : ${cScale.toFixed(2)}x`, cardX + 12, cardY + (stackScalingCard ? 36 : 48), mw);
       drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 42 : 56), barW, stackScalingCard ? 10 : 12, 5, { fill: PALETTE.soft, stroke: PALETTE.line });
-      drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 42 : 56), clamp((cScale / 2.0) * barW, 4, barW), stackScalingCard ? 10 : 12, 5, {
+      drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 42 : 56), clamp((cScale / 6.0) * barW, 4, barW), stackScalingCard ? 10 : 12, 5, {
         fill: PALETTE.blue
       });
 
       ctx.fillStyle = PALETTE.orange;
       ctx.fillText(`Bending D ~ t³ : ${dScale.toFixed(3)}x`, cardX + 12, cardY + (stackScalingCard ? 66 : 90), mw);
       drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 72 : 98), barW, stackScalingCard ? 10 : 12, 5, { fill: PALETTE.soft, stroke: PALETTE.line });
-      drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 72 : 98), clamp((dScale / 2.0) * barW, 4, barW), stackScalingCard ? 10 : 12, 5, {
+      drawRoundedBox(ctx, cardX + 12, cardY + (stackScalingCard ? 72 : 98), clamp((dScale / 6.0) * barW, 4, barW), stackScalingCard ? 10 : 12, 5, {
         fill: PALETTE.orange
       });
 
@@ -1128,7 +1132,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       const py0 = rightInner.y + 18;
       const ph = Math.max(40, rightInner.h - 46);
       const maxS = TUBE_LENGTH_MM * 0.72;
-      const maxF = Math.max(10, crush.meanCrushForceKn * 1.65);
+      const maxF = 55;
 
       ctx.strokeStyle = PALETTE.slate;
       ctx.lineWidth = 1.2;
@@ -1138,17 +1142,30 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.lineTo(px0 + pw, py0 + ph);
       ctx.stroke();
 
-      // Shaded absorbed energy area up to current stroke
+      // Shaded absorbed energy area up to current stroke (with interpolated cutoff at curS)
       const curS = strokeFrac * maxS;
       ctx.beginPath();
       ctx.moveTo(px0, py0 + ph);
-      for (const pt of crush.forceCurve) {
-        if (pt.strokeMm > curS) break;
+      let prevPt = crush.forceCurve[0];
+      let cutForce = prevPt ? prevPt.forceKn : 0;
+      for (let i = 0; i < crush.forceCurve.length; i++) {
+        const pt = crush.forceCurve[i];
+        if (pt.strokeMm > curS) {
+          const span = Math.max(1e-6, pt.strokeMm - prevPt.strokeMm);
+          const alpha = clamp((curS - prevPt.strokeMm) / span, 0, 1);
+          cutForce = prevPt.forceKn + alpha * (pt.forceKn - prevPt.forceKn);
+          break;
+        }
         const x = px0 + (pt.strokeMm / maxS) * pw;
         const y = py0 + ph * (1 - clamp(pt.forceKn / maxF, 0, 1));
         ctx.lineTo(x, y);
+        prevPt = pt;
+        cutForce = pt.forceKn;
       }
-      ctx.lineTo(px0 + (curS / maxS) * pw, py0 + ph);
+      const curSX = px0 + (curS / maxS) * pw;
+      const curSY = py0 + ph * (1 - clamp(cutForce / maxF, 0, 1));
+      ctx.lineTo(curSX, curSY);
+      ctx.lineTo(curSX, py0 + ph);
       ctx.closePath();
       ctx.fillStyle = "rgba(27, 175, 122, 0.16)";
       ctx.fill();
@@ -1181,8 +1198,12 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       ctx.fillStyle = PALETTE.sub;
       ctx.textAlign = "left";
       ctx.fillText("F (kN)", px0 + 4, py0 + 8);
+      ctx.font = '500 8px ui-monospace, monospace';
       ctx.textAlign = "right";
-      ctx.fillText(crush.meanCrushForceKn.toFixed(0), px0 - 5, yPm + 3);
+      ctx.fillText(maxF.toFixed(0), px0 - 5, py0 + 6);
+      if (ph >= 44) {
+        ctx.fillText((maxF * 0.5).toFixed(0), px0 - 5, py0 + ph * 0.5 + 3);
+      }
       ctx.fillText("0", px0 - 5, py0 + ph + 3);
       ctx.textAlign = "center";
       ctx.fillText("0 mm", px0 + 12, py0 + ph + 13);

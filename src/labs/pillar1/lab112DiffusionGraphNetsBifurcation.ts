@@ -167,12 +167,12 @@ function drawW2AndPathPanel(ctx: CanvasRenderingContext2D, box: SafeRect, res: D
   const by = inner.y + (compact ? 4 : 14);
 
   // Top: Marginal vs Joint W_2 horizontal bars
-  const maxW = Math.max(0.4, res.marginalW2, res.jointW2) * 1.18;
+  const maxW = 1.2;
   const bars = [
     { label: "Marginal Node W₂", v: res.marginalW2, c: PALETTE.blue },
     { label: "Global Joint W₂", v: res.jointW2, c: res.jointW2 > 0.45 ? PALETTE.red : PALETTE.green }
   ];
-  const rowStep = showPaths ? (compact ? 22 : 34) : Math.min(48, Math.max(26, (inner.h - 24) * 0.44));
+  const rowStep = showPaths ? (compact ? 20 : 34) : Math.min(48, Math.max(26, (inner.h - 24) * 0.44));
   const barH = compact ? 7 : 12;
   bars.forEach((b, idx) => {
     const y = by + idx * rowStep;
@@ -182,19 +182,36 @@ function drawW2AndPathPanel(ctx: CanvasRenderingContext2D, box: SafeRect, res: D
     ctx.textBaseline = "alphabetic";
     ctx.fillText(b.label, bx, y + (compact ? 6 : 8));
     ctx.textAlign = "right";
-    ctx.fillText(b.v.toFixed(3), bx + pw, y + (compact ? 6 : 8));
+    ctx.fillText(`${b.v.toFixed(3)}${b.v > maxW ? " ↑" : ""}`, bx + pw, y + (compact ? 6 : 8));
     ctx.fillStyle = "#f1f5f9";
     ctx.fillRect(bx, y + (compact ? 9 : 13), pw, barH);
     ctx.fillStyle = b.c;
-    ctx.fillRect(bx, y + (compact ? 9 : 13), (b.v / maxW) * pw, barH);
+    const fillW = b.v <= 0 ? 0 : clamp(b.v / maxW, 0, 1) * pw;
+    ctx.fillRect(bx, y + (compact ? 9 : 13), fillW, barH);
   });
+
+  // Compact x-ticks (0, 0.6, 1.2) below W2 bars
+  const lastBarBottom = by + rowStep + (compact ? 9 : 13) + barH;
+  const tickY = lastBarBottom + 9;
+  ctx.font = "500 8px ui-monospace, monospace";
+  ctx.fillStyle = PALETTE.sub;
+  ctx.textBaseline = "middle";
+  for (const [xv, lbl] of [
+    [0, "0"],
+    [0.6, "0.6"],
+    [1.2, "1.2"]
+  ] as [number, string][]) {
+    const tx = bx + (xv / maxW) * pw;
+    ctx.textAlign = xv === 0 ? "left" : xv === 1.2 ? "right" : "center";
+    ctx.fillText(lbl, tx, tickY);
+  }
 
   if (!showPaths) return;
 
   // Bottom: DDPM curved path vs Flow Matching straight OT path (bounded strictly inside inner)
-  const barsEnd = by + rowStep * 2 + (compact ? 2 : 6);
+  const barsEnd = tickY + 6;
   const pillZoneH = 22;
-  const py = Math.max(barsEnd, by + (compact ? 46 : Math.max(80, (inner.h - 36) * 0.48)));
+  const py = Math.max(barsEnd, by + (compact ? 50 : Math.max(80, (inner.h - 36) * 0.48)));
   const ph = Math.max(24, inner.y + inner.h - pillZoneH - py);
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(bx, py, pw, ph);

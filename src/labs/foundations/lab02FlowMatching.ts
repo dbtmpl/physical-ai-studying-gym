@@ -64,7 +64,7 @@ function toFlowParams(sim: Lab02Sim, params: LabParams): FlowMatchingParams {
     mode,
     coupling,
     tau: clamp(Number(params.tau ?? 0.55), 0, 1),
-    nfe: Math.max(1, Math.round(Number(params.nfe ?? 12))),
+    nfe: mode === "meanflow" ? 1 : Math.max(1, Math.round(Number(params.nfe ?? 12))),
     modeSep: Math.abs(sim.modeAY - sim.modeBY),
     modeSigma: Number(params.modeSigma ?? 0.12),
     sdeNoise: Number(params.sdeNoise ?? 0.12),
@@ -194,12 +194,7 @@ const Lab02Inspector: React.FC<LabInspectorProps<Lab02Sim>> = ({ sim, params }) 
   const padB = 18;
   const pw = svgW - padL - padR;
   const ph = densH - padT - padB;
-  const maxD = Math.max(
-    0.8,
-    ...res.targetDensity,
-    ...res.mseDensity,
-    ...res.flowDensity
-  );
+  const maxD = 2.2;
 
   const toCurve = (arr: number[]) =>
     arr
@@ -269,7 +264,7 @@ const Lab02Inspector: React.FC<LabInspectorProps<Lab02Sim>> = ({ sim, params }) 
             "g",
             { key: d.nfe },
             ...vals.map((item, bIdx) => {
-              const bh = Math.max(1.5, (item.v / 100) * maxBarH);
+              const bh = item.v <= 0 ? 0 : Math.max(1.5, (item.v / 100) * maxBarH);
               return h("rect", {
                 key: bIdx,
                 x: gx + bIdx * 10,
@@ -338,6 +333,15 @@ const Lab02Inspector: React.FC<LabInspectorProps<Lab02Sim>> = ({ sim, params }) 
       h(
         "svg",
         { viewBox: `0 0 ${svgW} ${densH}`, width: "100%", style: { display: "block" } },
+        h(
+          "defs",
+          null,
+          h(
+            "clipPath",
+            { id: "lab02-dens-clip" },
+            h("rect", { x: padL, y: padT, width: pw, height: ph })
+          )
+        ),
         h("rect", {
           x: padL,
           y: padT,
@@ -347,19 +351,23 @@ const Lab02Inspector: React.FC<LabInspectorProps<Lab02Sim>> = ({ sim, params }) 
           fill: "#f8fafc",
           stroke: PALETTE.line
         }),
-        h("path", {
-          d: `${targetD} L${padL + pw},${padT + ph} L${padL},${padT + ph} Z`,
-          fill: "rgba(148, 163, 184, 0.22)"
-        }),
-        h("path", { d: targetD, fill: "none", stroke: PALETTE.mute, strokeWidth: 1.2 }),
-        h("path", {
-          d: mseD,
-          fill: "none",
-          stroke: PALETTE.red,
-          strokeWidth: 1.5,
-          strokeDasharray: "3 2"
-        }),
-        h("path", { d: flowD, fill: "none", stroke: PALETTE.blue, strokeWidth: 2 }),
+        h(
+          "g",
+          { clipPath: "url(#lab02-dens-clip)" },
+          h("path", {
+            d: `${targetD} L${padL + pw},${padT + ph} L${padL},${padT + ph} Z`,
+            fill: "rgba(148, 163, 184, 0.22)"
+          }),
+          h("path", { d: targetD, fill: "none", stroke: PALETTE.mute, strokeWidth: 1.2 }),
+          h("path", {
+            d: mseD,
+            fill: "none",
+            stroke: PALETTE.red,
+            strokeWidth: 1.5,
+            strokeDasharray: "3 2"
+          }),
+          h("path", { d: flowD, fill: "none", stroke: PALETTE.blue, strokeWidth: 2 })
+        ),
         h("text", { x: padL + 4, y: densH - 4, fontSize: 8.5, fill: PALETTE.mute }, "y = -1 (Branch A)"),
         h(
           "text",
@@ -581,7 +589,10 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       kind: "slider",
       key: "nfe",
       label: "NFEs (Steps)",
-      visibleWhen: (p) => String(p.mode ?? "flow") !== "mse",
+      visibleWhen: (p) => {
+        const m = String(p.mode ?? "flow");
+        return m !== "mse" && m !== "meanflow";
+      },
       min: 1,
       max: 32,
       step: 1
@@ -1421,5 +1432,6 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
         bounds: handleBounds
       });
     }
-  }
+  },
+  Inspector: Lab02Inspector
 };

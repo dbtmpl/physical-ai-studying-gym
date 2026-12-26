@@ -556,11 +556,46 @@ export function computeTopKSubsetSampling(params?: {
     }
   }
 
-  const sumInc = relaxedInclusion.reduce((a, b) => a + b, 0);
-  if (sumInc > 0) {
-    const scale = kSelect / sumInc;
+  const posCount = relaxedInclusion.filter((v) => v > 0).length;
+  if (kSelect >= N) {
+    for (let i = 0; i < N; i++) relaxedInclusion[i] = 1;
+  } else if (posCount === 0) {
+    for (let i = 0; i < N; i++) relaxedInclusion[i] = kSelect / N;
+  } else if (posCount <= kSelect) {
+    const rem = kSelect - posCount;
+    const zeroCount = N - posCount;
     for (let i = 0; i < N; i++) {
-      relaxedInclusion[i] = Math.max(0, Math.min(1, relaxedInclusion[i] * scale));
+      relaxedInclusion[i] = relaxedInclusion[i] > 0 ? 1 : zeroCount > 0 ? rem / zeroCount : 0;
+    }
+  } else {
+    let lo = 0;
+    let hi = 1;
+    const evalSum = (alpha: number) => {
+      let s = 0;
+      for (let i = 0; i < N; i++) {
+        const val = alpha * relaxedInclusion[i];
+        s += val >= 1 ? 1 : val <= 0 ? 0 : val;
+      }
+      return s;
+    };
+    while (evalSum(hi) < kSelect && hi < 1e300) {
+      lo = hi;
+      hi *= 2;
+    }
+    for (let iter = 0; iter < 50; iter++) {
+      const mid = 0.5 * (lo + hi);
+      const s = evalSum(mid);
+      if (Math.abs(s - kSelect) < 1e-12) {
+        lo = mid;
+        hi = mid;
+        break;
+      }
+      if (s < kSelect) lo = mid;
+      else hi = mid;
+    }
+    const alpha = 0.5 * (lo + hi);
+    for (let i = 0; i < N; i++) {
+      relaxedInclusion[i] = Math.max(0, Math.min(1, alpha * relaxedInclusion[i]));
     }
   }
 
@@ -708,10 +743,11 @@ export function computeSinkhornKnopp(params?: {
       [arr[m], arr[i]] = [arr[i], arr[m]];
     }
   };
-  permute([0, 1, 2, 3, 4], 0);
+  const baseIndices = Array.from({ length: N }, (_, i) => i);
+  permute([...baseIndices], 0);
 
   let optCost = Infinity;
-  let optPerm = [0, 1, 2, 3, 4];
+  let optPerm = [...baseIndices];
   for (const p of perms) {
     let cost = 0;
     for (let i = 0; i < N; i++) {

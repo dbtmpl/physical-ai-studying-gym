@@ -100,70 +100,78 @@ const LabL6Inspector: React.FC<LabInspectorProps<LabL6Sim>> = ({ params, setPara
         )
       )
     ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Decode Batch Size: ${p.batchSize}`),
-      React.createElement("input", {
-        type: "range",
-        min: 1,
-        max: 512,
-        step: 1,
-        value: p.batchSize,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("batchSize", parseInt(e.target.value, 10)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Paged KV-Cache: ${p.usePagedKv ? "Enabled" : "Disabled"}`),
-      React.createElement(
-        "button",
-        {
-          onClick: () => setParam("usePagedKv", !p.usePagedKv),
-          style: {
-            width: "100%",
-            padding: "6px",
-            borderRadius: "6px",
-            background: p.usePagedKv ? PALETTE.green : PALETTE.orange,
-            color: "#ffffff",
-            border: "none",
-            fontWeight: 600,
-            cursor: "pointer"
-          }
-        },
-        p.usePagedKv ? "Disable Paged KV (Contiguous Waste)" : "Enable Paged KV Blocks"
-      )
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Acceptance Alpha: ${p.acceptAlpha.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.3,
-        max: 0.95,
-        step: 0.05,
-        value: p.acceptAlpha,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("acceptAlpha", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Spec Lookahead K: ${p.specLookaheadK}`),
-      React.createElement("input", {
-        type: "range",
-        min: 1,
-        max: 10,
-        step: 1,
-        value: p.specLookaheadK,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("specLookaheadK", parseInt(e.target.value, 10)),
-        style: { width: "100%" }
-      })
-    )
+    p.view === "roofline"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Decode Batch Size: ${p.batchSize}`),
+          React.createElement("input", {
+            type: "range",
+            min: 1,
+            max: 512,
+            step: 1,
+            value: p.batchSize,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("batchSize", parseInt(e.target.value, 10)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "paged_spec"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Paged KV-Cache: ${p.usePagedKv ? "Enabled" : "Disabled"}`),
+          React.createElement(
+            "button",
+            {
+              onClick: () => setParam("usePagedKv", !p.usePagedKv),
+              style: {
+                width: "100%",
+                padding: "6px",
+                borderRadius: "6px",
+                background: p.usePagedKv ? PALETTE.green : PALETTE.orange,
+                color: "#ffffff",
+                border: "none",
+                fontWeight: 600,
+                cursor: "pointer"
+              }
+            },
+            p.usePagedKv ? "Disable Paged KV (Contiguous Waste)" : "Enable Paged KV Blocks"
+          )
+        )
+      : null,
+    p.view === "paged_spec"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Acceptance Alpha: ${p.acceptAlpha.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.3,
+            max: 0.95,
+            step: 0.05,
+            value: p.acceptAlpha,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("acceptAlpha", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "paged_spec"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Spec Lookahead K: ${p.specLookaheadK}`),
+          React.createElement("input", {
+            type: "range",
+            min: 1,
+            max: 10,
+            step: 1,
+            value: p.specLookaheadK,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("specLookaheadK", parseInt(e.target.value, 10)),
+            style: { width: "100%" }
+          })
+        )
+      : null
   );
 };
 
@@ -933,8 +941,8 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
         const activeW = Math.max(3, (reqLen / maxSeq) * totalW);
         const lastBlockTail = (sim.blockSize - (reqLen % sim.blockSize)) % sim.blockSize;
         const wasteW = sim.usePagedKv
-          ? Math.max(1.5, (lastBlockTail / maxSeq) * totalW)
-          : Math.max(3, totalW - activeW);
+          ? (lastBlockTail === 0 ? 0 : Math.max(1.5, (lastBlockTail / maxSeq) * totalW))
+          : (activeW >= totalW ? 0 : Math.max(3, totalW - activeW));
 
         ctx.fillStyle = PALETTE.sub;
         ctx.font = rowH < 10 ? "7.5px sans-serif" : "9px sans-serif";
@@ -948,13 +956,18 @@ export const labL6LlmServingPagedSpecPtq: LabDefinition<LabL6Sim> = {
         ctx.fillRect(bx, y, activeW, rowH);
 
         if (!sim.usePagedKv) {
-          ctx.fillStyle = "rgba(227, 73, 72, 0.45)";
-          ctx.fillRect(bx + activeW, y, wasteW, rowH);
+          if (wasteW > 0) {
+            ctx.fillStyle = "rgba(227, 73, 72, 0.45)";
+            ctx.fillRect(bx + activeW, y, wasteW, rowH);
+          }
         } else {
-          ctx.fillStyle = "rgba(27, 175, 122, 0.45)";
-          ctx.fillRect(bx + activeW, y, Math.min(wasteW, totalW - activeW), rowH);
-          // Subtle page block boundaries
-          const blockPx = (sim.blockSize * 4 / maxSeq) * totalW;
+          const drawWasteW = Math.min(wasteW, totalW - activeW);
+          if (drawWasteW > 0) {
+            ctx.fillStyle = "rgba(27, 175, 122, 0.45)";
+            ctx.fillRect(bx + activeW, y, drawWasteW, rowH);
+          }
+          // Subtle page block boundaries at sim.blockSize
+          const blockPx = (sim.blockSize / maxSeq) * totalW;
           if (blockPx >= 6) {
             ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
             ctx.lineWidth = 0.8;

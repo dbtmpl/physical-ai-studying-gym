@@ -169,19 +169,17 @@ export function computeNeuralOdeAndSindy(params: NeuralOdeAndSindyParams = {}): 
   ];
 
   for (let stepIdx = adjSteps - 1; stepIdx >= 0; stepIdx--) {
-    const z = refTrajectory[stepIdx];
-    const [z0, z1] = z;
-
-    // Jacobian df/dz:
-    // df0/dz0 = -alpha - 0.6 * z0^2, df0/dz1 = omega
-    // df1/dz0 = -omega, df1/dz1 = -alpha
-    const df0_dz0 = -alpha - 0.6 * z0 * z0;
-    const df0_dz1 = omega;
-    const df1_dz0 = -omega;
-    const df1_dz1 = -alpha;
+    const zNext = refTrajectory[stepIdx + 1];
+    const zCurr = refTrajectory[stepIdx];
+    const zMid: Vec2 = [0.5 * (zNext[0] + zCurr[0]), 0.5 * (zNext[1] + zCurr[1])];
 
     // Adjoint dynamics: da/dt = - (df/dz)^T a
-    const adjFunc = (a: Vec2): Vec2 => {
+    const adjFunc = (a: Vec2, z: Vec2): Vec2 => {
+      const [z0] = z;
+      const df0_dz0 = -alpha - 0.6 * z0 * z0;
+      const df0_dz1 = omega;
+      const df1_dz0 = -omega;
+      const df1_dz1 = -alpha;
       const [a0, a1] = a;
       const da0 = -(df0_dz0 * a0 + df1_dz0 * a1);
       const da1 = -(df0_dz1 * a0 + df1_dz1 * a1);
@@ -189,13 +187,13 @@ export function computeNeuralOdeAndSindy(params: NeuralOdeAndSindyParams = {}): 
     };
 
     // RK4 step backward (dtAdj is negative)
-    const k1 = adjFunc(aCurr);
+    const k1 = adjFunc(aCurr, zNext);
     const a2: Vec2 = [aCurr[0] + 0.5 * dtAdj * k1[0], aCurr[1] + 0.5 * dtAdj * k1[1]];
-    const k2 = adjFunc(a2);
+    const k2 = adjFunc(a2, zMid);
     const a3: Vec2 = [aCurr[0] + 0.5 * dtAdj * k2[0], aCurr[1] + 0.5 * dtAdj * k2[1]];
-    const k3 = adjFunc(a3);
+    const k3 = adjFunc(a3, zMid);
     const a4: Vec2 = [aCurr[0] + dtAdj * k3[0], aCurr[1] + dtAdj * k3[1]];
-    const k4 = adjFunc(a4);
+    const k4 = adjFunc(a4, zCurr);
 
     aCurr = [
       aCurr[0] + (dtAdj / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]),
@@ -493,14 +491,40 @@ export function computeCausalScmAndCitris(params: CausalScmAndCitrisParams = {})
     [corrX1X2, 1.0]
   ];
 
-  // Real empirical CITRIS assignment matrix from innovation variance shifts under I1 vs I2
-  // Test candidate latent factors z_hat_k = [z1_t - 0.72*z1_{t-1}, z2_t - 0.5*z1_{t-1} - 0.65*z2_{t-1}]
-  const resid1: number[] = [];
-  const resid2: number[] = [];
+  // Real empirical CITRIS assignment matrix from observed (x1Arr, x2Arr) using intervention contrast:
+  // Fit linear transition x_t ≈ A x_{t-1} on unintervened steps, then recover unmixing angle via innovation variance shifts
+  let s11 = 1e-4, s12 = 0, s22 = 1e-4;
+  let b10 = 0, b11 = 0, b20 = 0, b21 = 0;
+  let cleanSteps = 0;
   for (let t = 1; t <= T_steps; t++) {
-    resid1.push(z1Arr[t] - 0.72 * z1Arr[t - 1]);
-    resid2.push(z2Arr[t] - 0.5 * z1Arr[t - 1] - 0.65 * z2Arr[t - 1]);
+    if (i1Arr[t] === 0 && i2Arr[t] === 0) cleanSteps++;
   }
+  const useAllSteps = cleanSteps < 8;
+  for (let t = 1; t <= T_steps; t++) {
+    if (!useAllSteps && (i1Arr[t] === 1 || i2Arr[t] === 1)) continue;
+    const px1 = x1Arr[t - 1], px2 = x2Arr[t - 1];
+    const cx1 = x1Arr[t], cx2 = x2Arr[t];
+    s11 += px1 * px1;
+    s12 += px1 * px2;
+    s22 += px2 * px2;
+    b10 += px1 * cx1;
+    b11 += px2 * cx1;
+    b20 += px1 * cx2;
+    b21 += px2 * cx2;
+  }
+  const detA = Math.max(1e-12, s11 * s22 - s12 * s12);
+  const A00 = (s22 * b10 - s12 * b11) / detA;
+  const A01 = (-s12 * b10 + s11 * b11) / detA;
+  const A10 = (s22 * b20 - s12 * b21) / detA;
+  const A11 = (-s12 * b20 + s11 * b21) / detA;
+
+  const obsRes1: number[] = [];
+  const obsRes2: number[] = [];
+  for (let t = 1; t <= T_steps; t++) {
+    obsRes1.push(x1Arr[t] - (A00 * x1Arr[t - 1] + A01 * x2Arr[t - 1]));
+    obsRes2.push(x2Arr[t] - (A10 * x1Arr[t - 1] + A11 * x2Arr[t - 1]));
+  }
+
   function varianceShift(res: number[], mask: number[]): number {
     let s1 = 0, sq1 = 0, n1 = 0;
     let s0 = 0, sq0 = 0, n0 = 0;
@@ -514,6 +538,31 @@ export function computeCausalScmAndCitris(params: CausalScmAndCitrisParams = {})
     const v0 = Math.max(0, sq0 / n0 - (s0 / n0) ** 2);
     return Math.abs(v1 - v0);
   }
+
+  let bestTheta = 0;
+  let bestScore = -Infinity;
+  for (let k = 0; k < 180; k++) {
+    const th = (k / 180) * Math.PI;
+    const c = Math.cos(th);
+    const s = Math.sin(th);
+    const cand1 = obsRes1.map((v, idx) => c * v + s * obsRes2[idx]);
+    const cand2 = obsRes1.map((v, idx) => -s * v + c * obsRes2[idx]);
+    const sh11 = varianceShift(cand1, i1Arr);
+    const sh12 = varianceShift(cand1, i2Arr);
+    const sh21 = varianceShift(cand2, i1Arr);
+    const sh22 = varianceShift(cand2, i2Arr);
+    const score = (sh11 - sh12) + (sh22 - sh21);
+    if (score > bestScore) {
+      bestScore = score;
+      bestTheta = th;
+    }
+  }
+
+  const cosUnmix = Math.cos(bestTheta);
+  const sinUnmix = Math.sin(bestTheta);
+  const resid1 = obsRes1.map((v, idx) => cosUnmix * v + sinUnmix * obsRes2[idx]);
+  const resid2 = obsRes1.map((v, idx) => -sinUnmix * v + cosUnmix * obsRes2[idx]);
+
   const shift11 = varianceShift(resid1, i1Arr);
   const shift12 = varianceShift(resid1, i2Arr);
   const shift21 = varianceShift(resid2, i1Arr);
@@ -591,9 +640,11 @@ export function computeHmmAndKalmanRts(params: HmmAndKalmanRtsParams = {}): HmmA
     Array.from({ length: numStates }, (_, j) => (i === j ? 1 - hmmSwitchProb : hmmSwitchProb / 2))
   );
 
-  // Emission matrix E_mat[s][o]
+  // Emission matrix E_mat[s][o] parameterized by obsNoise
+  const pHit = Math.max(0.42, Math.min(0.92, 0.94 - 0.20 * obsNoise));
+  const pMiss = (1 - pHit) / 2;
   const E_mat: Matrix = Array.from({ length: numStates }, (_, s) =>
-    Array.from({ length: numStates }, (_, o) => (s === o ? 0.78 : 0.11))
+    Array.from({ length: numStates }, (_, o) => (s === o ? pHit : pMiss))
   );
 
   const pi = [0.6, 0.25, 0.15];

@@ -20,11 +20,16 @@ describe("ML Theory Core Kernels M.1..M.4", () => {
     expect(res.klPQ).toBeGreaterThanOrEqual(0);
     expect(res.klQP).toBeGreaterThanOrEqual(0);
     expect(res.klPQAtMomentMatch).toBeLessThan(res.klPQ);
-    expect(Math.abs(res.klPQ - (res.crossEntropy - res.entropyP))).toBeLessThan(1e-6);
+    expect(Math.abs(res.klPQ - (res.crossEntropy - res.entropyP))).toBeLessThan(1e-12);
 
-    // Exact unimodal w1 = 1 gives KL(p||p) < 1e-10
+    // Exact unimodal w1 = 1 gives KL(p||p) < 1e-12
     const selfKl = computeDecisionKl({ muQ: -1.5, sigmaQ: 0.8, w1: 1.0, mu1: -1.5, sigma1: 0.8 });
-    expect(selfKl.klPQ).toBeLessThan(1e-10);
+    expect(selfKl.klPQ).toBeLessThan(1e-12);
+
+    // Untruncated wide quadrature keeps entropyQ accurate at boundary muQ=3.0, sigmaQ=2.5
+    const wideQ = computeDecisionKl({ muQ: 3.0, sigmaQ: 2.5 });
+    const exactEntropyQ = 0.5 * Math.log(2 * Math.PI * Math.E * 6.25);
+    expect(Math.abs(wideQ.entropyQ - exactEntropyQ)).toBeLessThan(2e-3);
 
     // Reverse KL locks onto a single mode (tighter variance than moment-matching)
     expect(res.sigmaRevOpt).toBeLessThan(res.sigmaStar * 1.1);
@@ -35,12 +40,14 @@ describe("ML Theory Core Kernels M.1..M.4", () => {
     const c2CountSym = symNoReject.bayes.decision.filter((d) => d === 1).length;
     const c2CountAsym = asymNoReject.bayes.decision.filter((d) => d === 1).length;
     expect(c2CountAsym).toBeGreaterThan(c2CountSym);
+    expect(symNoReject.bayes.bayesRisk).toBeLessThan(0.1);
 
     // Lowering reject cost lambda opens a contiguous abstention band (~5.8% of [-6, 6])
     const highLambda = computeDecisionKl({ L12: 1.0, L21: 1.0, lambda: 0.6, pi1: 0.5 });
     const lowLambda = computeDecisionKl({ L12: 1.0, L21: 1.0, lambda: 0.2, pi1: 0.5 });
     expect(highLambda.bayes.abstentionFraction).toBe(0);
     expect(lowLambda.bayes.abstentionFraction).toBeGreaterThan(0.04);
+    expect(lowLambda.bayes.bayesRisk).toBeLessThanOrEqual(0.2);
   });
 
   it("M.2 GaussianExpFamSim: Schur complement precision identity, Student-t robust mean shift, Beta-Bernoulli update", () => {
@@ -59,7 +66,8 @@ describe("ML Theory Core Kernels M.1..M.4", () => {
   it("M.3 EvidenceLaplaceSim: noiselessMse matches bias2 + variance, gamma effective parameters, probit moderation", () => {
     const bv = computeBiasVariance({ capacityM: 4, noiseStd: 0.2 });
     const mseDiff = Math.abs(bv.noiselessMse - (bv.bias2 + bv.variance));
-    expect(mseDiff).toBeLessThan(0.01);
+    expect(mseDiff).toBeLessThan(1e-10);
+    expect(Math.abs(bv.totalMse - (bv.bias2 + bv.variance + bv.noiseFloor))).toBeLessThan(1e-10);
 
     const blr = computeBayesianLinearRegression({ alpha: 0.05, beta: 25.0 });
     expect(blr.gamma).toBeGreaterThan(0);

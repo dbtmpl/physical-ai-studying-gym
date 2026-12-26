@@ -177,16 +177,19 @@ function pxToDom(m: ViewportMap, px: number, py: number): Vec2 {
 
 const Lab01Inspector: React.FC<LabInspectorProps<Lab01Sim>> = ({ sim, params }) => {
   const field = ensureField(sim, params);
-  const maxDiv = Math.max(0.5, field.divNormBefore, 1e-4);
-  const beforePct = 100;
+  const maxDiv = 6.0;
+  const beforePct = clamp((field.divNormBefore / maxDiv) * 100, 0, 100);
   const afterPct = clamp((field.divNormAfter / maxDiv) * 100, 0, 100);
   const fluxMax = 1.6;
-  const fluxPct = clamp((Math.abs(field.loopFlux) / fluxMax) * 100, 0, 100);
+  const fluxHalfW = clamp(Math.abs(field.loopFlux) / fluxMax, 0, 1) * (264 * 0.5);
+  const fluxX = field.loopFlux >= 0 ? 264 * 0.5 : 264 * 0.5 - fluxHalfW;
+  const fluxBarColor = field.loopFlux >= 0 ? PALETTE.orange : PALETTE.blue;
   const eStar = Math.max(1e-9, field.energyStar);
   const solPct = clamp((field.energySol / eStar) * 100, 0, 100);
   const gradPct = clamp((field.energyGradP / eStar) * 100, 0, 100);
-  const macChkMax = Math.max(1e-4, field.macCheckerboardGradNorm);
-  const colChkPct = clamp((field.collocatedCheckerboardGradNorm / macChkMax) * 100, 0, 100);
+  const chkMax = 2.5;
+  const macChkPct = clamp((field.macCheckerboardGradNorm / chkMax) * 100, 0, 100);
+  const colChkPct = clamp((field.collocatedCheckerboardGradNorm / chkMax) * 100, 0, 100);
 
   // Pressure-Poisson residual decay curve in log10 space
   const resHist = field.residualHistory;
@@ -249,11 +252,28 @@ const Lab01Inspector: React.FC<LabInspectorProps<Lab01Sim>> = ({ sim, params }) 
       h("text", { x: 0, y: 40, fontSize: 10, fontWeight: 600, fill: PALETTE.sub }, "Loop Flux ∮(u·n) ds"),
       h(
         "text",
-        { x: svgW, y: 40, textAnchor: "end", fontSize: 10, fontFamily: "ui-monospace, monospace", fill: PALETTE.blue },
+        {
+          x: svgW,
+          y: 40,
+          textAnchor: "end",
+          fontSize: 10,
+          fontFamily: "ui-monospace, monospace",
+          fill: Math.abs(field.loopFlux) < 0.04 ? PALETTE.green : fluxBarColor
+        },
         `${field.loopFlux >= 0 ? "+" : ""}${field.loopFlux.toFixed(3)}`
       ),
       h("rect", { x: 0, y: 45, width: svgW, height: 6, rx: 3, fill: PALETTE.soft }),
-      h("rect", { x: 0, y: 45, width: (fluxPct / 100) * svgW, height: 6, rx: 3, fill: PALETTE.blue }),
+      fluxHalfW > 0
+        ? h("rect", { x: fluxX, y: 45, width: fluxHalfW, height: 6, rx: 3, fill: fluxBarColor })
+        : null,
+      h("line", {
+        x1: svgW * 0.5,
+        y1: 43,
+        x2: svgW * 0.5,
+        y2: 53,
+        stroke: PALETTE.mute,
+        strokeWidth: 1
+      }),
       h(
         "text",
         { x: 0, y: 69, fontSize: 10, fontWeight: 600, fill: PALETTE.sub },
@@ -290,9 +310,9 @@ const Lab01Inspector: React.FC<LabInspectorProps<Lab01Sim>> = ({ sim, params }) 
         `Col=${field.collocatedCheckerboardGradNorm.toFixed(1)} vs MAC=${field.macCheckerboardGradNorm.toFixed(1)}`
       ),
       h("rect", { x: 0, y: 118, width: svgW, height: 6, rx: 3, fill: PALETTE.soft }),
-      h("rect", { x: 0, y: 118, width: svgW, height: 6, rx: 3, fill: PALETTE.green }),
+      h("rect", { x: 0, y: 118, width: (macChkPct / 100) * svgW, height: 6, rx: 3, fill: PALETTE.green }),
       h("rect", { x: 0, y: 126, width: svgW, height: 5, rx: 2.5, fill: PALETTE.soft }),
-      h("rect", { x: 0, y: 126, width: Math.max(2, (colChkPct / 100) * svgW), height: 5, rx: 2.5, fill: PALETTE.red })
+      h("rect", { x: 0, y: 126, width: (colChkPct / 100) * svgW, height: 5, rx: 2.5, fill: PALETTE.red })
     ),
     h(
       "div",
@@ -1538,5 +1558,6 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
         bounds: handleBounds
       });
     }
-  }
+  },
+  Inspector: Lab01Inspector
 };

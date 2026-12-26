@@ -127,118 +127,138 @@ const LabL5Inspector: React.FC<LabInspectorProps<LabL5Sim>> = ({ params, setPara
         )
       )
     ),
-    React.createElement(
-      "div",
-      { style: { display: "flex", gap: "6px" } },
-      [
-        { key: 4, label: "4 Experts" },
-        { key: 8, label: "8 Experts" }
-      ].map((n) =>
-        React.createElement(
-          "button",
-          {
-            key: n.key,
-            onClick: () => setParam("numExperts", n.key),
-            style: {
-              flex: 1,
-              padding: "5px 8px",
-              borderRadius: "6px",
-              fontSize: "11px",
-              fontWeight: 600,
-              cursor: "pointer",
-              background: p.numExperts === n.key ? PALETTE.purple : PALETTE.soft,
-              color: p.numExperts === n.key ? "#ffffff" : PALETTE.ink,
-              border: `1px solid ${PALETTE.line}`
-            }
-          },
-          n.label
+    p.view !== "hybrid"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement(
+            "div",
+            { style: { display: "flex", gap: "6px" } },
+            [
+              { key: 4, label: "4 Experts" },
+              { key: 8, label: "8 Experts" }
+            ].map((n) =>
+              React.createElement(
+                "button",
+                {
+                  key: n.key,
+                  onClick: () => setParam("numExperts", n.key),
+                  style: {
+                    flex: 1,
+                    padding: "5px 8px",
+                    borderRadius: "6px",
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: p.numExperts === n.key ? PALETTE.purple : PALETTE.soft,
+                    color: p.numExperts === n.key ? "#ffffff" : PALETTE.ink,
+                    border: `1px solid ${PALETTE.line}`
+                  }
+                },
+                n.label
+              )
+            )
+          )
         )
-      )
-    ),
-    React.createElement(
-      "div",
-      { style: { display: "flex", gap: "6px" } },
-      [
-        { key: 1, label: "Top-1 (Switch)" },
-        { key: 2, label: "Top-2 MoE" }
-      ].map((k) =>
-        React.createElement(
-          "button",
-          {
-            key: k.key,
-            onClick: () => setParam("topK", k.key),
-            style: {
-              flex: 1,
-              padding: "5px 8px",
-              borderRadius: "6px",
-              fontSize: "11px",
-              fontWeight: 600,
-              cursor: "pointer",
-              background: p.topK === k.key ? PALETTE.orange : PALETTE.soft,
-              color: p.topK === k.key ? "#ffffff" : PALETTE.ink,
-              border: `1px solid ${PALETTE.line}`
-            }
-          },
-          k.label
+      : null,
+    p.view === "counts"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement(
+            "div",
+            { style: { display: "flex", gap: "6px" } },
+            [
+              { key: 1, label: "Top-1 (Switch)" },
+              { key: 2, label: "Top-2 MoE" }
+            ].map((k) =>
+              React.createElement(
+                "button",
+                {
+                  key: k.key,
+                  onClick: () => setParam("topK", k.key),
+                  style: {
+                    flex: 1,
+                    padding: "5px 8px",
+                    borderRadius: "6px",
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: p.topK === k.key ? PALETTE.orange : PALETTE.soft,
+                    color: p.topK === k.key ? "#ffffff" : PALETTE.ink,
+                    border: `1px solid ${PALETTE.line}`
+                  }
+                },
+                k.label
+              )
+            )
+          )
         )
-      )
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Load-Balance Alpha: ${p.auxAlpha.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 1.0,
-        step: 0.1,
-        value: p.auxAlpha,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("auxAlpha", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Capacity Factor: ${p.capacityFactor.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.75,
-        max: 2.0,
-        step: 0.25,
-        value: p.capacityFactor,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("capacityFactor", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Router Temperature: ${p.routerTemp.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.3,
-        max: 2.5,
-        step: 0.1,
-        value: p.routerTemp,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("routerTemp", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Attention Layer Share: ${Math.round(p.hybridAttnRatio * 100)}%`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 1.0,
-        step: 0.125,
-        value: p.hybridAttnRatio,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("hybridAttnRatio", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    )
+      : null,
+    p.view === "counts"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Load-Balance Alpha: ${p.auxAlpha.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.0,
+            max: 1.0,
+            step: 0.1,
+            value: p.auxAlpha,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("auxAlpha", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "counts"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Capacity Factor: ${p.capacityFactor.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.75,
+            max: 2.0,
+            step: 0.25,
+            value: p.capacityFactor,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("capacityFactor", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "heatmap"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Router Temperature: ${p.routerTemp.toFixed(2)}`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.3,
+            max: 2.5,
+            step: 0.1,
+            value: p.routerTemp,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("routerTemp", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null,
+    p.view === "hybrid"
+      ? React.createElement(
+          "div",
+          null,
+          React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Attention Layer Share: ${Math.round(p.hybridAttnRatio * 100)}%`),
+          React.createElement("input", {
+            type: "range",
+            min: 0.0,
+            max: 1.0,
+            step: 0.125,
+            value: p.hybridAttnRatio,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("hybridAttnRatio", parseFloat(e.target.value)),
+            style: { width: "100%" }
+          })
+        )
+      : null
   );
 };
 
@@ -840,18 +860,34 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
-      const padX = isCompact ? 10 : 16;
+      const padX = isCompact ? 24 : 30;
       const topPad = isCompact ? 14 : 22;
       const botPad = handleLayout.sideMounted ? 14 : isCompact ? 48 : 54;
-      const rightPad = handleLayout.sideMounted ? handleLayout.sideW + 8 : padX;
+      const rightPad = handleLayout.sideMounted ? handleLayout.sideW + 8 : (isCompact ? 10 : 16);
       const chartW = Math.max(60, left.w - padX - rightPad);
       const chartH = Math.max(32, left.h - topPad - botPad);
       const startX = left.x + padX;
       const startY = left.y + topPad;
 
-      const maxCount = Math.max(20, ...res.expertCounts);
+      const maxCount = 32;
       const slotW = chartW / sim.numExperts;
       const barW = Math.max(6, slotW - (isCompact ? 4 : 6));
+
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const countTicks = chartH >= 40 ? [0, 16, 32] : [0, 32];
+      for (const cv of countTicks) {
+        const ty = startY + chartH - (cv / maxCount) * chartH;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(startX, ty);
+        ctx.lineTo(startX + chartW, ty);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.sub;
+        ctx.fillText(String(cv), startX - 4, ty);
+      }
 
       const capacityLimit = ((32 * sim.topK) / sim.numExperts) * sim.capacityFactor;
       const capY = startY + chartH - clamp(capacityLimit / maxCount, 0, 1) * chartH;
@@ -873,7 +909,7 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
 
       for (let e = 0; e < sim.numExperts; e++) {
         const count = res.expertCounts[e];
-        const bH = (count / maxCount) * chartH;
+        const bH = count <= 0 ? 0 : clamp(count / maxCount, 0, 1) * chartH;
         const bx = startX + e * slotW + (slotW - barW) * 0.5;
         const by = startY + chartH - bH;
 
@@ -897,8 +933,8 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       const metrics = [
         { label: `Normalized Entropy: ${res.normalizedEntropy.toFixed(2)}`, val: res.normalizedEntropy, color: PALETTE.blue },
         { label: `Dropped Tokens: ${res.droppedPct.toFixed(1)}%`, val: res.droppedPct / 100, color: res.droppedPct > 5 ? PALETTE.red : PALETTE.green },
-        { label: `Active FLOP Ratio: ${res.activeFlopRatio.toFixed(3)}`, val: res.activeFlopRatio * 2, color: PALETTE.purple },
-        { label: `Aux Loss Value: ${res.auxLossValue.toFixed(3)}`, val: clamp(res.auxLossValue / 2.0, 0, 1), color: PALETTE.orange }
+        { label: `Active FLOP Ratio: ${res.activeFlopRatio.toFixed(3)}`, val: clamp(res.activeFlopRatio, 0, 1), color: PALETTE.purple },
+        { label: `Aux Loss Value: ${res.auxLossValue.toFixed(3)}`, val: clamp(res.auxLossValue / 4.0, 0, 1), color: PALETTE.orange }
       ];
       const rowPitch = clamp(Math.floor((right.h - 10) / metrics.length), 22, 46);
       const barH = rowPitch < 28 ? 7 : 10;
@@ -1157,8 +1193,8 @@ export const labL5SparseMoeRoutingHybrids: LabDefinition<LabL5Sim> = {
       for (let i = 0; i < totalLayers; i++) {
         const col = i % cols;
         const row = Math.floor(i / cols);
-        // Distribute attention layers evenly across the 32-layer stack
-        const isAttn = attnLayers > 0 && (attnLayers === totalLayers || (i % Math.max(1, Math.round(totalLayers / attnLayers)) === 0 && Math.floor(i / Math.max(1, Math.round(totalLayers / attnLayers))) < attnLayers));
+        // Distribute attention layers evenly across the 32-layer stack via Bresenham interleaving
+        const isAttn = Math.floor(((i + 1) * attnLayers) / totalLayers) > Math.floor((i * attnLayers) / totalLayers);
         ctx.fillStyle = isAttn ? PALETTE.blue : PALETTE.green;
         ctx.fillRect(rx + col * (tileW + tileGap), ry + row * (tileH + tileGap), tileW, tileH);
       }

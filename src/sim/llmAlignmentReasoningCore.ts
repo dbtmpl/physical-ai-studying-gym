@@ -81,6 +81,7 @@ export interface MultimodalRagAgentSaeParams {
   horizonH?: number;
   toolVerifyProb?: number;
   saeL1Lambda?: number;
+  dictExpansion?: number;
 }
 
 export interface RagChunk {
@@ -422,6 +423,7 @@ export function computeMultimodalRagAgentsAndSae(params: MultimodalRagAgentSaePa
   const horizonH = clamp(params.horizonH ?? 6, 1, 12);
   const toolVerifyProb = clamp(params.toolVerifyProb ?? 0.8, 0.0, 1.0);
   const saeL1Lambda = clamp(params.saeL1Lambda ?? 0.18, 0.0, 0.8);
+  const dictExpansion = clamp(params.dictExpansion ?? 2.5, 1.0, 4.0);
 
   const gridSide = Math.max(1, Math.floor(imageRes / patchSize));
   const visTokens = gridSide * gridSide;
@@ -541,6 +543,12 @@ export function computeMultimodalRagAgentsAndSae(params: MultimodalRagAgentSaePa
     saeSamples.push({ amplitudes, zx, zy });
   }
 
+  const isUndercomplete = dictExpansion < 2.0;
+  const bottleneckDirs: SuperpositionVector[] = [
+    { x: 1, y: 0, label: "S0" },
+    { x: 0, y: 1, label: "S1" },
+  ];
+
   const evalSaeAtLambda = (lam: number) => {
     let totalReconMse = 0;
     let totalL0 = 0;
@@ -551,18 +559,34 @@ export function computeMultimodalRagAgentsAndSae(params: MultimodalRagAgentSaePa
     const perFeatHit = [0, 0, 0, 0, 0];
 
     for (const s of saeSamples) {
-      // Exact L1 proximal operator for non-negative tied SAE: relu(W^T z - lam)
-      const fHat = superpositionVectors.map((v) =>
-        Math.max(0, v.x * s.zx + v.y * s.zy - lam)
-      );
       let zHatX = 0;
       let zHatY = 0;
-      for (let i = 0; i < 5; i++) {
-        zHatX += superpositionVectors[i].x * fHat[i];
-        zHatY += superpositionVectors[i].y * fHat[i];
+      let fHat: number[];
+
+      if (isUndercomplete) {
+        // 1x expansion (2 slots in D=2): bottlenecked non-negative basis cannot isolate 5 superposed features
+        const hSlots = bottleneckDirs.map((u) =>
+          Math.max(0, u.x * s.zx + u.y * s.zy - lam)
+        );
+        zHatX = bottleneckDirs[0].x * hSlots[0] + bottleneckDirs[1].x * hSlots[1];
+        zHatY = bottleneckDirs[0].y * hSlots[0] + bottleneckDirs[1].y * hSlots[1];
+        totalL0 += hSlots.filter((v) => v > 1e-4).length;
+        fHat = superpositionVectors.map((v) =>
+          Math.max(0, v.x * zHatX + v.y * zHatY - lam)
+        );
+      } else {
+        // Exact L1 proximal operator for non-negative tied SAE: relu(W^T z - lam)
+        fHat = superpositionVectors.map((v) =>
+          Math.max(0, v.x * s.zx + v.y * s.zy - lam)
+        );
+        for (let i = 0; i < 5; i++) {
+          zHatX += superpositionVectors[i].x * fHat[i];
+          zHatY += superpositionVectors[i].y * fHat[i];
+        }
+        totalL0 += fHat.filter((v) => v > 1e-4).length;
       }
+
       totalReconMse += (s.zx - zHatX) * (s.zx - zHatX) + (s.zy - zHatY) * (s.zy - zHatY);
-      totalL0 += fHat.filter((v) => v > 1e-4).length;
 
       for (let i = 0; i < 5; i++) {
         const isTrue = s.amplitudes[i] > 0;

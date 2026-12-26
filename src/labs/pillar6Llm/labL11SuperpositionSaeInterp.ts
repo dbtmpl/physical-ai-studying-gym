@@ -747,7 +747,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
       ];
     }
 
-    const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda });
+    const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda, dictExpansion: Number(sim.dictExpansion) });
     const px = clamp(gx + (res.saeMeanL0 / 2.2) * gw, gx + 8, gx + gw - 8);
     const py = clamp(gy + gh - clamp(res.saeReconMse / 0.36, 0, 1) * gh, gy + 14, gy + gh - 8);
     return [
@@ -801,7 +801,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
   draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabL11Sim>) => {
     syncSimWithParams(state.sim, state.params);
     const sim = state.sim;
-    const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda });
+    const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda, dictExpansion: Number(sim.dictExpansion) });
     const poly = computePolygonInterference(sim.featureCountM);
 
     const panels = computeResponsiveTwoPanels(safe, true, true);
@@ -973,8 +973,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         const ry = left.y + (twoCol ? 4 : 6) + rowIdx * rowStep;
         const barH = Math.max(6, rowStep - (twoCol ? 4 : 5));
         const recVec = res.recoveredVectors[i];
-        const rawRecall = Math.hypot(recVec.x, recVec.y);
-        const effectiveRecall = slotCount === 2 ? rawRecall * 0.42 : rawRecall;
+        const effectiveRecall = Math.hypot(recVec.x, recVec.y);
         const dead = effectiveRecall < 0.35;
 
         ctx.fillStyle = PALETTE.ink;
@@ -1208,7 +1207,7 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
 
   getHud: (sim: LabL11Sim, params: LabParams): HudMetric[] => {
     syncSimWithParams(sim, params);
-    const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda });
+    const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda, dictExpansion: Number(sim.dictExpansion) });
     const poly = computePolygonInterference(sim.featureCountM);
 
     if (sim.view === "superposition") {

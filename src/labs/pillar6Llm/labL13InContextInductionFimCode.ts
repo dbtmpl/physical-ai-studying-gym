@@ -998,7 +998,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       const plotH = Math.max(36, left.h - (isCompact ? 44 : 52));
       const baseY = plotY + plotH;
 
-      const maxMse = Math.max(1.2, res.iclMseCurve[0].ridgeMse * 1.1, res.iclMseCurve[0].gdMse * 1.1);
+      const maxMse = 2.5;
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
@@ -1106,7 +1106,8 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, barY, rw, barH);
         ctx.fillStyle = b.color;
-        ctx.fillRect(rx, barY, clamp(b.val / maxMse, 0.03, 1) * rw, barH);
+        const barW = b.val <= 1e-6 ? 0 : clamp(b.val / maxMse, 0, 1) * rw;
+        ctx.fillRect(rx, barY, barW, barH);
         ry += rowStep;
       }
 

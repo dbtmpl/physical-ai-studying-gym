@@ -1036,6 +1036,20 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       ctx.strokeStyle = PALETTE.line;
       ctx.strokeRect(gx, gy, gw, gh);
 
+      const mapTX = (tVal: number) => gx + ((tVal - 0.1) / 2.9) * gw;
+      const mapNormY = (val: number) => gy + gh - clamp(val, 0, 1) * (gh - 10) - 5;
+
+      // Numeric y-axis ticks in reserved yAxisW gutter
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("1.0", gx - 4, mapNormY(1));
+      if (gh >= 36) {
+        ctx.fillText("0.5", gx - 4, mapNormY(0.5));
+      }
+      ctx.fillText("0.0", gx - 4, mapNormY(0));
+
       const sweepTemps = [0.1, 0.2, 0.35, 0.5, 0.8, 1.2, 1.6, 2.0, 2.5, 3.0];
       const gapVals = sweepTemps.map((tVal) => {
         const sr = computeNriDiscreteGraphSampling({
@@ -1058,9 +1072,6 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       ctx.beginPath();
       ctx.rect(gx, gy, gw, gh);
       ctx.clip();
-
-      const mapTX = (tVal: number) => gx + ((tVal - 0.1) / 2.9) * gw;
-      const mapNormY = (val: number) => gy + gh - clamp(val, 0, 1) * (gh - 10) - 5;
 
       // Gap curve (orange)
       ctx.strokeStyle = PALETTE.orange;
@@ -1136,28 +1147,32 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       const rx = right.x + 10;
       const rw = Math.max(60, right.w - 20);
       let ry = right.y + (isRightCompact ? 11 : 14);
-      const maxMse = Math.max(0.05, res.rolloutMse, res.fullyConnectedMse);
+      const maxMse = 1.6;
       const barH = isRightCompact ? 9 : 12;
 
+      const nriOverflow = res.rolloutMse > maxMse;
+      const nriBarW = res.rolloutMse <= 0 ? 0 : rw * clamp(res.rolloutMse / maxMse, 0, 1);
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isRightCompact ? "8.5px sans-serif" : "9.5px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText(`NRI Sparse MSE: ${res.rolloutMse.toFixed(4)}`, rx, ry);
+      ctx.fillText(`NRI Sparse MSE: ${res.rolloutMse.toFixed(4)}${nriOverflow ? " \u2191" : ""}`, rx, ry);
       ry += 3;
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(rx, ry, rw, barH);
       ctx.fillStyle = res.rolloutMse < 0.04 ? PALETTE.green : PALETTE.blue;
-      ctx.fillRect(rx, ry, rw * clamp(res.rolloutMse / maxMse, 0.02, 1), barH);
+      ctx.fillRect(rx, ry, nriBarW, barH);
       ry += barH + (isRightCompact ? 12 : 15);
 
+      const denseOverflow = res.fullyConnectedMse > maxMse;
+      const denseBarW = res.fullyConnectedMse <= 0 ? 0 : rw * clamp(res.fullyConnectedMse / maxMse, 0, 1);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(`Dense Graph MSE: ${res.fullyConnectedMse.toFixed(4)}`, rx, ry);
+      ctx.fillText(`Dense Graph MSE: ${res.fullyConnectedMse.toFixed(4)}${denseOverflow ? " \u2191" : ""}`, rx, ry);
       ry += 3;
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(rx, ry, rw, barH);
       ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(rx, ry, rw * clamp(res.fullyConnectedMse / maxMse, 0.02, 1), barH);
+      ctx.fillRect(rx, ry, denseBarW, barH);
       ry += barH + (isRightCompact ? 12 : 16);
 
       // Per-step MSE progression curve
@@ -1168,10 +1183,14 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         ctx.fillText("NRI Stepwise Trajectory Drift", rx, ry);
         const cy = ry + 4;
         const ch = Math.max(18, curveH - 6);
+        const driftYAxisW = isRightCompact ? 26 : 32;
+        const cPlotX = rx + driftYAxisW;
+        const cPlotW = Math.max(40, rw - driftYAxisW);
+
         ctx.fillStyle = "#fafbfc";
-        ctx.fillRect(rx, cy, rw, ch);
+        ctx.fillRect(cPlotX, cy, cPlotW, ch);
         ctx.strokeStyle = PALETTE.line;
-        ctx.strokeRect(rx, cy, rw, ch);
+        ctx.strokeRect(cPlotX, cy, cPlotW, ch);
 
         const stepErrs: number[] = [];
         const T = res.trueTraj[0].length;
@@ -1186,15 +1205,25 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         }
         const maxStepErr = Math.max(0.02, res.fullyConnectedMse * 0.5, ...stepErrs);
 
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(maxStepErr.toFixed(2), cPlotX - 4, cy + 4);
+        if (ch >= 36) {
+          ctx.fillText((maxStepErr * 0.5).toFixed(2), cPlotX - 4, cy + ch * 0.5);
+        }
+        ctx.fillText("0", cPlotX - 4, cy + ch - 4);
+
         ctx.save();
         ctx.beginPath();
-        ctx.rect(rx, cy, rw, ch);
+        ctx.rect(cPlotX, cy, cPlotW, ch);
         ctx.clip();
         ctx.strokeStyle = PALETTE.blue;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         stepErrs.forEach((err, t) => {
-          const px = rx + 4 + (t / Math.max(1, T - 1)) * Math.max(8, rw - 8);
+          const px = cPlotX + 4 + (t / Math.max(1, T - 1)) * Math.max(8, cPlotW - 8);
           const py = cy + ch - clamp(err / maxStepErr, 0, 1) * Math.max(6, ch - 8) - 4;
           if (t === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);

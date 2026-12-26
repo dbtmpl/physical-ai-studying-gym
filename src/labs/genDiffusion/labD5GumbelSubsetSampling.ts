@@ -689,9 +689,12 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       );
       ry += isRightCompact ? 15 : 21;
 
-      const maxVar = Math.max(0.25, gumbelRes.reinforceGradVar, gumbelRes.gumbelGradVar);
-      const rW = Math.max(2, Math.min(rw, (gumbelRes.reinforceGradVar / maxVar) * rw));
-      const gW = Math.max(2, Math.min(rw, (gumbelRes.gumbelGradVar / maxVar) * rw));
+      const minLogVar = -3.0;
+      const maxLogVar = 1.2;
+      const varBarWidth = (v: number) =>
+        v <= 0 ? 0 : rw * clamp((Math.log10(v) - minLogVar) / (maxLogVar - minLogVar), 0, 1);
+      const rW = varBarWidth(gumbelRes.reinforceGradVar);
+      const gW = varBarWidth(gumbelRes.gumbelGradVar);
       const barH = isRightCompact ? 10 : 13;
 
       ctx.fillStyle = PALETTE.ink;
@@ -711,7 +714,34 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       ctx.fillRect(rx, ry, rw, barH);
       ctx.fillStyle = PALETTE.blue;
       ctx.fillRect(rx, ry, gW, barH);
-      ry += barH + (isRightCompact ? 14 : 18);
+
+      // Fixed log10 scale ticks (10^-2 .. 10^1)
+      const varTicks = rw >= 120
+        ? [
+            { log: -2, label: "10\u207b\u00b2" },
+            { log: -1, label: "10\u207b\u00b9" },
+            { log: 0, label: "10\u2070" },
+            { log: 1, label: "10\u00b9" }
+          ]
+        : [
+            { log: -2, label: "10\u207b\u00b2" },
+            { log: 0, label: "10\u2070" },
+            { log: 1, label: "10\u00b9" }
+          ];
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textBaseline = "top";
+      ctx.textAlign = "center";
+      let lastTickX = -Infinity;
+      for (const tk of varTicks) {
+        const tx = clamp(rx + ((tk.log - minLogVar) / (maxLogVar - minLogVar)) * rw, rx + 8, rx + rw - 8);
+        if (tx - lastTickX < 28) continue;
+        ctx.fillText(tk.label, tx, ry + barH + 2);
+        lastTickX = tx;
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ry += barH + (isRightCompact ? 18 : 22);
 
       const gMag = Math.hypot(
         gumbelRes.gumbelGradMean[0],

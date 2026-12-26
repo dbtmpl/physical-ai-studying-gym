@@ -170,7 +170,7 @@ function drawTankPanel(
   // Net phantom momentum drift arrow & cleanly separated bottom pill below tank bounds
   if (showRadius) {
     const res = sim.cconvRes;
-    if (res.netMomentumErr > 1e-4) {
+    if (res.netMomentumErr > 1e-6) {
       const ax = clamp(res.netFx * 42, -52, 52);
       const ay = clamp(-res.netFy * 42, -52, 52);
       drawArrow(ctx, x0 + side * 0.5, y0 + side * 0.28, x0 + side * 0.5 + ax, y0 + side * 0.28 + ay, {
@@ -705,7 +705,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       { label: "Density Err", value: `${(sim.tank.densityErr * 100).toFixed(1)}%`, tone: sim.tank.densityErr < 0.08 ? "green" : "orange" },
       { label: "Div Proxy", value: sim.tank.divErr.toFixed(2), tone: String(params.solver) === "dfsph" ? "green" : "amber" },
       { label: "Neighbors", value: res.avgNeighbors.toFixed(1), tone: "blue" },
-      { label: "||ΣF|| Drift", value: res.netMomentumErr < 1e-12 ? "0.00" : res.netMomentumErr.toFixed(2), tone: res.netMomentumErr < 1e-12 ? "green" : "red" }
+      { label: "||ΣF|| Drift", value: res.netMomentumErr <= 1e-6 ? "0.00" : res.netMomentumErr.toFixed(2), tone: res.netMomentumErr <= 1e-6 ? "green" : "red" }
     ];
   },
   getHandles(safe, state): DragHandle[] {

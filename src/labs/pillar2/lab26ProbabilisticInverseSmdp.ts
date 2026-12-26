@@ -58,7 +58,7 @@ function ensureSim26(sim: Lab26Sim, params: LabParams): void {
   const noiseSigma = clamp(Number(params.noiseSigma ?? 0.12), 0.02, 0.35);
   const queryX = clamp(Number(params.queryX ?? sim.queryX), -1.0, 1.0);
   sim.queryX = queryX;
-  const flowLayers = Math.round(clamp(Number(params.flowLayers ?? 2), 0, 4));
+  const flowLayers = Math.round(clamp(Number(params.flowLayers ?? 1), 0, 4));
   const smdpMode = String(params.smdpMode ?? "ode") === "sde" ? "sde" : "ode";
   const windowSteps = Math.round(clamp(Number(params.windowSteps ?? 4), 1, 10));
   const gammaPhys = clamp(Number(params.gammaPhys ?? 0.8), 0.0, 2.0);

@@ -626,7 +626,7 @@ export function stepJacobianOpt(
 ): void {
   const effSobolev =
     opts.mode === "sobolev"
-      ? Math.max(0.85, opts.sobolevWeight)
+      ? Math.max(0, Math.min(1, opts.sobolevWeight))
       : opts.mode === "naive"
         ? Math.min(0.25, opts.sobolevWeight * 0.25)
         : opts.sobolevWeight;

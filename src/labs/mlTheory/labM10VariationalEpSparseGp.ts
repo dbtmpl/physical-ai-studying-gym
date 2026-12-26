@@ -826,7 +826,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, by, rw, barH);
         ctx.fillStyle = row.color;
-        ctx.fillRect(rx, by, Math.max(3, clamp(row.frac, 0, 1) * rw), barH);
+        ctx.fillRect(rx, by, row.frac <= 1e-6 ? 0 : Math.max(3, clamp(row.frac, 0, 1) * rw), barH);
       });
       ctx.restore();
     } else if (sim.view === "sparse_gp") {
@@ -1042,7 +1042,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           ctx.fillStyle = PALETTE.soft;
           ctx.fillRect(barX, cy - 4, barW, 8);
           ctx.fillStyle = row.color;
-          ctx.fillRect(barX, cy - 4, Math.max(3, clamp(row.frac, 0, 1) * barW), 8);
+          ctx.fillRect(barX, cy - 4, row.frac <= 1e-6 ? 0 : Math.max(3, clamp(row.frac, 0, 1) * barW), 8);
         });
       } else {
         const botReserveR = 32;
@@ -1060,7 +1060,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           ctx.fillStyle = PALETTE.soft;
           ctx.fillRect(rx, by, rw, barH);
           ctx.fillStyle = row.color;
-          ctx.fillRect(rx, by, Math.max(3, clamp(row.frac, 0, 1) * rw), barH);
+          ctx.fillRect(rx, by, row.frac <= 1e-6 ? 0 : Math.max(3, clamp(row.frac, 0, 1) * rw), barH);
         });
       }
       ctx.restore();

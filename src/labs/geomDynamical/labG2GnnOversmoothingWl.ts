@@ -832,15 +832,25 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       ctx.rect(right.x, right.y, right.w, right.h);
       ctx.clip();
 
-      const rx = right.x + (isCompact ? 18 : 24);
+      const rx = right.x + (isCompact ? 28 : 36);
       const ry = right.y + (isCompact ? 20 : 26);
-      const rw = Math.max(80, right.w - (isCompact ? 32 : 44));
+      const rw = Math.max(80, right.w - (isCompact ? 40 : 52));
       const rh = Math.max(46, right.h - (isCompact ? 38 : 50));
 
       const maxEnergy = Math.max(10.0, ...res.dirichletHistory);
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(rx, ry, rw, rh);
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8.5px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(maxEnergy.toFixed(1), rx - 4, ry + 4);
+      if (rh >= 38) {
+        ctx.fillText((maxEnergy * 0.5).toFixed(1), rx - 4, ry + rh * 0.5);
+      }
+      ctx.fillText("0", rx - 4, ry + rh - 3);
 
       ctx.strokeStyle = PALETTE.purple;
       ctx.lineWidth = 2.5;

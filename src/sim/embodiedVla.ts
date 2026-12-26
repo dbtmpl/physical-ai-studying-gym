@@ -16,7 +16,7 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /* ============================================================================
- * LAB 5.1 — 2-Link Planar Arm Kinematics, Jacobian & Hogan (1985) Impedance
+ * LAB 5.1: 2-Link Planar Arm Kinematics, Jacobian & Hogan (1985) Impedance
  * ============================================================================ */
 
 export interface Arm2LinkPose {
@@ -352,8 +352,9 @@ export function simulatePegInHole(
   const idx = Math.min(curve.length - 1, Math.round(prog * (curve.length - 1)));
   const cur = curve[idx];
 
-  const fnN = cur.fxN * sinA + cur.fzN * cosA;
-  const ftN = Math.abs(cur.fzN * sinA - cur.fxN * cosA);
+  const inBore = cur.zMm > 4.5;
+  const fnN = inBore ? cur.fxN : cur.fxN * cosA + cur.fzN * sinA;
+  const ftN = inBore ? cur.fzN : Math.abs(cur.fzN * cosA - cur.fxN * sinA);
   const frictionMargin = fnN > 1e-3 ? ftN / (mu * fnN + 1e-3) : 0;
 
   const deltaMm = Math.max(0, offsetMm - clearanceM * 1000);
@@ -382,7 +383,7 @@ export function simulatePegInHole(
 }
 
 /* ============================================================================
- * LAB 5.2 — VLM -> Tokenized VLA -> Flow-Matching Expert, RTC & VLA-FAIL
+ * LAB 5.2: VLM -> Tokenized VLA -> Flow-Matching Expert, RTC & VLA-FAIL
  * ============================================================================ */
 
 export type VlaArchId = "vlm" | "llava" | "rt2" | "pi0";
@@ -854,7 +855,7 @@ export function evaluateVlaFail(
 }
 
 /* ============================================================================
- * LAB 5.3 — Combining VLMs, VLAs & World Models (Puck Friction Arena)
+ * LAB 5.3: Combining VLMs, VLAs & World Models (Puck Friction Arena)
  * ============================================================================ */
 
 export type WamPattern = "reactive" | "hierarchical" | "unified" | "arena";

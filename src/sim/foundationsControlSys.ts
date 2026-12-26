@@ -677,13 +677,14 @@ export function runLab07Comparison(opts: {
   const pidMargin = analyzePidDelayMargin(opts.kp, opts.ki, opts.kd, opts.tauMs);
 
   const cpSys = buildCartPoleSystem(dt);
+  const qScale = Math.max(0.05, opts.lqrQ) / 8.0;
   const cpQ = [
-    [2.0, 0, 0, 0],
-    [0, 0.4, 0, 0],
-    [0, 0, 12.0, 0],
-    [0, 0, 0, 1.0]
+    [2.0 * qScale, 0, 0, 0],
+    [0, 0.4 * qScale, 0, 0],
+    [0, 0, 12.0 * qScale, 0],
+    [0, 0, 0, 1.0 * qScale]
   ];
-  const cpR = [[0.2]];
+  const cpR = [[Math.max(0.02, opts.lqrR)]];
   const cartPoleDare = solveDare4x4(cpSys.A, cpSys.B, cpQ, cpR);
 
   const simLinearOrPid = (kind: "pid" | "lqr"): ControllerTrace => {

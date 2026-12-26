@@ -224,62 +224,66 @@ const LabG3Inspector: React.FC<LabInspectorProps<LabG3Sim>> = ({ params, setPara
         )
       )
     ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Curvature K: ${p.curvatureK.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: -3.5,
-        max: -0.05,
-        step: 0.05,
-        value: p.curvatureK,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("curvatureK", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Point p1 X: ${p.p1x.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: -0.8,
-        max: 0.8,
-        step: 0.05,
-        value: p.p1x,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("p1x", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Point p1 Y: ${p.p1y.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: -0.8,
-        max: 0.8,
-        step: 0.05,
-        value: p.p1y,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("p1y", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
-      React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Tree Spread: ${p.treeSpread.toFixed(2)}`),
-      React.createElement("input", {
-        type: "range",
-        min: 0.4,
-        max: 1.2,
-        step: 0.05,
-        value: p.treeSpread,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("treeSpread", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    )
+    p.view !== "lorentz" &&
+      React.createElement(
+        "div",
+        null,
+        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Curvature K: ${p.curvatureK.toFixed(2)}`),
+        React.createElement("input", {
+          type: "range",
+          min: -3.5,
+          max: -0.05,
+          step: 0.05,
+          value: p.curvatureK,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("curvatureK", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+    p.view !== "tree" &&
+      React.createElement(
+        "div",
+        null,
+        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Point p1 X: ${p.p1x.toFixed(2)}`),
+        React.createElement("input", {
+          type: "range",
+          min: -0.8,
+          max: 0.8,
+          step: 0.05,
+          value: p.p1x,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("p1x", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+    p.view !== "tree" &&
+      React.createElement(
+        "div",
+        null,
+        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Point p1 Y: ${p.p1y.toFixed(2)}`),
+        React.createElement("input", {
+          type: "range",
+          min: -0.8,
+          max: 0.8,
+          step: 0.05,
+          value: p.p1y,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("p1y", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      ),
+    p.view === "tree" &&
+      React.createElement(
+        "div",
+        null,
+        React.createElement("label", { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } }, `Tree Spread: ${p.treeSpread.toFixed(2)}`),
+        React.createElement("input", {
+          type: "range",
+          min: 0.4,
+          max: 1.2,
+          step: 0.05,
+          value: p.treeSpread,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setParam("treeSpread", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      )
   );
 };
 
@@ -743,11 +747,14 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     const isLorentz = state.sim.view === "lorentz";
     const diskPanel = estimatePanelInnerRect(isLorentz ? panels.right : panels.left);
     const { cx, cy, diskR } = getDiskGeom(diskPanel, isLorentz);
+    const r = Math.hypot(state.sim.p1x, state.sim.p1y);
+    const hx = r > 0.85 ? (state.sim.p1x / r) * 0.85 : state.sim.p1x;
+    const hy = r > 0.85 ? (state.sim.p1y / r) * 0.85 : state.sim.p1y;
     return [
       {
         id: "p1-handle",
-        x: cx + state.sim.p1x * diskR,
-        y: cy + state.sim.p1y * diskR,
+        x: cx + hx * diskR,
+        y: cy + hy * diskR,
         radius: 9,
         label: "p1"
       }
@@ -864,9 +871,9 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       ctx.fillText(`Curvature K = ${sim.curvatureK.toFixed(2)}`, rx, ry);
       ry += isCompact ? 19 : 24;
 
-      const maxDist = Math.max(2.0, res.hyperbolicDist, res.euclideanDist);
-      const hypW = Math.max(4, Math.min(rw, (res.hyperbolicDist / maxDist) * rw));
-      const eucW = Math.max(4, Math.min(rw, (res.euclideanDist / maxDist) * rw));
+      const maxDist = 5.5;
+      const hypW = res.hyperbolicDist < 1e-9 ? 0 : Math.min(rw, clamp(res.hyperbolicDist / maxDist, 0, 1) * rw);
+      const eucW = res.euclideanDist < 1e-9 ? 0 : Math.min(rw, clamp(res.euclideanDist / maxDist, 0, 1) * rw);
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = "9.5px sans-serif";
@@ -955,7 +962,7 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       ctx.rect(left.x, left.y, left.w, left.h);
       ctx.clip();
 
-      const maxX0 = Math.max(4.7, resL.lorentzP1[0], resL.lorentzP2[0]);
+      const maxX0 = 6.5;
       const maxRad = Math.sqrt(Math.max(1, maxX0 * maxX0 - 1));
       const padH = isCompact ? 16 : 22;
       const availH = Math.max(40, left.h - padH);
@@ -1217,9 +1224,9 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
 
       const hypDistortion = res.hypDistortion;
       const eucDistortion = res.eucDistortion;
-      const maxDist = Math.max(0.25, hypDistortion, eucDistortion);
-      const hypW = Math.max(4, Math.min(rw, (hypDistortion / maxDist) * rw));
-      const eucW = Math.max(4, Math.min(rw, (eucDistortion / maxDist) * rw));
+      const maxDist = 0.35;
+      const hypW = hypDistortion < 1e-9 ? 0 : Math.min(rw, clamp(hypDistortion / maxDist, 0, 1) * rw);
+      const eucW = eucDistortion < 1e-9 ? 0 : Math.min(rw, clamp(eucDistortion / maxDist, 0, 1) * rw);
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = "9.5px sans-serif";

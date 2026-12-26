@@ -162,9 +162,10 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
     const barX = 86;
     const rightMargin = 58;
     const barMaxW = W - barX - rightMargin;
-    const fvmLog = Math.log10(Math.max(1e-16, res.fvmGlobalConservationError));
-    const fdmLog = Math.log10(Math.max(1e-16, res.fdmGlobalConservationError));
-    const barW = (valLog: number) => clamp(((valLog + 16) / 16) * barMaxW, 3, barMaxW);
+    const barW = (val: number) =>
+      val <= 1e-15
+        ? 0
+        : clamp(((Math.log10(Math.max(1e-16, val)) + 16) / 16) * barMaxW, 3, barMaxW);
 
     return React.createElement(
       "div",
@@ -201,7 +202,7 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
         React.createElement("rect", {
           x: 86,
           y: 14,
-          width: barW(fvmLog),
+          width: barW(res.fvmGlobalConservationError),
           height: 14,
           rx: 4,
           fill: PALETTE.green
@@ -233,7 +234,7 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
         React.createElement("rect", {
           x: 86,
           y: 42,
-          width: barW(fdmLog),
+          width: barW(res.fdmGlobalConservationError),
           height: 14,
           rx: 4,
           fill: res.fdmGlobalConservationError < 1e-6 ? PALETTE.blue : PALETTE.red
@@ -278,9 +279,13 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
   if (mode === "lbm") {
     const probe = probeD2Q9Node(sim.lbm, sim.lbmProbeX, sim.lbmProbeY);
     const W = 264;
-    const H = 132;
-    const maxF = Math.max(0.5, ...probe.f, ...probe.fEq);
-    const bw = (W - 24) / 9;
+    const H = 134;
+    const padL = 26;
+    const padR = 8;
+    const maxF = 0.85;
+    const baseY = 98;
+    const plotH = 82;
+    const bw = (W - padL - padR) / 9;
 
     return React.createElement(
       "div",
@@ -302,21 +307,47 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
             border: `1px solid ${PALETTE.line}`
           }
         },
+        React.createElement("line", {
+          x1: padL,
+          y1: baseY,
+          x2: W - padR,
+          y2: baseY,
+          stroke: PALETTE.line,
+          strokeWidth: 1
+        }),
+        [0, 0.4, 0.8].map((tickVal) => {
+          const ty = baseY - (tickVal / maxF) * plotH;
+          return React.createElement(
+            "text",
+            {
+              key: tickVal,
+              x: padL - 4,
+              y: ty + 3,
+              textAnchor: "end",
+              fontSize: "8",
+              fill: PALETTE.sub,
+              fontFamily: "ui-monospace, monospace"
+            },
+            tickVal === 0 ? "0" : tickVal.toFixed(1)
+          );
+        }),
         probe.f.map((fq, q) => {
-          const x = 12 + q * bw;
-          const hF = (clamp(fq, 0, maxF) / maxF) * 82;
-          const hEq = (clamp(probe.fEq[q], 0, maxF) / maxF) * 82;
-          const baseY = 104;
+          const x = padL + q * bw;
+          const isNeg = fq < 0;
+          const hF = isNeg
+            ? clamp((-fq / maxF) * plotH, 2, 10)
+            : (clamp(fq, 0, maxF) / maxF) * plotH;
+          const hEq = (clamp(probe.fEq[q], 0, maxF) / maxF) * plotH;
           return React.createElement(
             "g",
             { key: q },
             React.createElement("rect", {
               x: x + 2,
-              y: baseY - hF,
+              y: isNeg ? baseY : baseY - hF,
               width: bw * 0.44,
               height: hF,
               rx: 2,
-              fill: PALETTE.blue
+              fill: isNeg ? PALETTE.red : PALETTE.blue
             }),
             React.createElement("rect", {
               x: x + bw * 0.5,
@@ -344,8 +375,8 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
         React.createElement(
           "text",
           {
-            x: 12,
-            y: 128,
+            x: padL,
+            y: 129,
             fontSize: "8.2",
             fill: PALETTE.blue,
             fontFamily: "ui-monospace, monospace"
@@ -355,8 +386,8 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
         React.createElement(
           "text",
           {
-            x: 132,
-            y: 128,
+            x: 136,
+            y: 129,
             fontSize: "8.2",
             fill: PALETTE.orange,
             fontFamily: "ui-monospace, monospace"
@@ -387,11 +418,15 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
   });
 
   const W = 264;
-  const H = 122;
-  const maxGb = Math.max(40, budget.vramGbFp32 * 1.1);
-  const capX = 20 + (24 / maxGb) * 224;
-  const lbmW = clamp((budget.vramGbFp32 / maxGb) * 224, 4, 228);
-  const fvmW = clamp((budget.fvmVramGb / maxGb) * 224, 4, 228);
+  const H = 134;
+  const logMin = Math.log10(0.5);
+  const logMax = Math.log10(200000);
+  const logFrac = (gb: number) =>
+    clamp((Math.log10(Math.max(0.5, gb)) - logMin) / (logMax - logMin), 0, 1);
+  const barSpan = 224;
+  const capX = 20 + logFrac(24) * barSpan;
+  const lbmW = clamp(logFrac(budget.vramGbFp32) * barSpan, 4, barSpan);
+  const fvmW = clamp(logFrac(budget.fvmVramGb) * barSpan, 4, barSpan);
 
   return React.createElement(
     "div",
@@ -457,7 +492,7 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
         "text",
         {
           x: 20,
-          y: 74,
+          y: 72,
           fontSize: "9",
           fill: PALETTE.ink,
           fontFamily: "ui-monospace, monospace"
@@ -466,17 +501,37 @@ const Lab16Inspector: React.FC<LabInspectorProps<FvmFdmLbmSim>> = ({
       ),
       React.createElement("rect", {
         x: 20,
-        y: 80,
+        y: 78,
         width: fvmW,
         height: 15,
         rx: 4,
         fill: PALETTE.green
       }),
+      [
+        [1, "1G"],
+        [24, "24G"],
+        [1000, "1kG"],
+        [100000, "100kG"]
+      ].map(([gbVal, lbl]) =>
+        React.createElement(
+          "text",
+          {
+            key: String(lbl),
+            x: 20 + logFrac(Number(gbVal)) * barSpan,
+            y: 108,
+            textAnchor: "middle",
+            fontSize: "8",
+            fill: PALETTE.sub,
+            fontFamily: "ui-monospace, monospace"
+          },
+          String(lbl)
+        )
+      ),
       React.createElement(
         "text",
         {
           x: 20,
-          y: 112,
+          y: 124,
           fontSize: "8.5",
           fill: PALETTE.sub,
           fontFamily: "ui-monospace, monospace"
@@ -2025,15 +2080,18 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
     ctx.rect(botInner.x, botInner.y, botInner.w, botInner.h);
     ctx.clip();
 
-    const barMax = Math.max(40, budget.vramGbFp32 * 1.12);
+    const logMin = Math.log10(0.5);
+    const logMax = Math.log10(200000);
+    const logFrac = (gb: number) =>
+      clamp((Math.log10(Math.max(0.5, gb)) - logMin) / (logMax - logMin), 0, 1);
     const barW = Math.max(40, botInner.w - 20);
-    const capPx = (24 / barMax) * barW;
-    const usedPx = clamp((budget.vramGbFp32 / barMax) * barW, 4, barW);
-    const fvmPx = clamp((budget.fvmVramGb / barMax) * barW, 4, barW);
+    const capPx = logFrac(24) * barW;
+    const usedPx = clamp(logFrac(budget.vramGbFp32) * barW, 4, barW);
+    const fvmPx = clamp(logFrac(budget.fvmVramGb) * barW, 4, barW);
 
-    const bar1Y = botInner.y + 16;
+    const bar1Y = botInner.y + 13;
     const bar1H = clamp(botInner.h * 0.22, 12, 18);
-    const bar2Y = bar1Y + bar1H + 8;
+    const bar2Y = bar1Y + bar1H + 5;
     const bar2H = clamp(botInner.h * 0.16, 10, 14);
 
     drawRoundedBox(ctx, botInner.x + 10, bar1Y, barW, bar1H, 6, {
@@ -2060,7 +2118,25 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       fill: PALETTE.green
     });
 
-    const summaryY = Math.min(botInner.y + botInner.h - 10, bar2Y + bar2H + 13);
+    const tickY = bar2Y + bar2H + 9;
+    ctx.font = "500 8px ui-monospace, monospace";
+    ctx.fillStyle = PALETTE.sub;
+    ctx.textBaseline = "middle";
+    let lastTickX = -1e9;
+    for (const [gbVal, lbl] of [
+      [1, "1G"],
+      [24, "24G"],
+      [1000, "1kG"],
+      [100000, "100kG"]
+    ] as [number, string][]) {
+      const tx = botInner.x + 10 + logFrac(gbVal) * barW;
+      if (tx - lastTickX < 28) continue;
+      ctx.textAlign = gbVal === 1 ? "left" : gbVal === 100000 ? "right" : "center";
+      ctx.fillText(lbl, tx, tickY);
+      lastTickX = tx;
+    }
+
+    const summaryY = Math.min(botInner.y + botInner.h - 7, tickY + 12);
     ctx.font = botInner.w < 420 ? "600 8.5px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = "left";

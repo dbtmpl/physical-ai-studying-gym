@@ -961,12 +961,14 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
 
         res.grpoAdvantages.forEach((adv, i) => {
           const ax = rx + i * advBarW;
-          const mag = clamp(Math.abs(adv) / 2.2, 0.08, 1) * (barAreaH * 0.46);
+          const mag = Math.abs(adv) < 1e-6 ? 0 : clamp(Math.abs(adv) / 2.7, 0, 1) * (barAreaH * 0.46);
           ctx.fillStyle = adv >= 0 ? PALETTE.green : PALETTE.orange;
-          if (adv >= 0) {
-            ctx.fillRect(ax + 1.5, midY - mag, Math.max(2, advBarW - 3), mag);
-          } else {
-            ctx.fillRect(ax + 1.5, midY, Math.max(2, advBarW - 3), mag);
+          if (mag > 0) {
+            if (adv >= 0) {
+              ctx.fillRect(ax + 1.5, midY - mag, Math.max(2, advBarW - 3), mag);
+            } else {
+              ctx.fillRect(ax + 1.5, midY, Math.max(2, advBarW - 3), mag);
+            }
           }
         });
 
@@ -1063,11 +1065,17 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       ctx.fillRect(chartX, chartY, chartW, chartH);
       ctx.strokeRect(chartX, chartY, chartW, chartH);
 
+      const maxRes = 1.4;
       ctx.fillStyle = PALETTE.sub;
-      ctx.font = "8.5px sans-serif";
+      ctx.font = "8px ui-monospace, monospace";
       ctx.textAlign = "right";
-      ctx.fillText("0.5", chartX - 3, chartY + 8);
-      ctx.fillText("0.0", chartX - 3, chartY + chartH);
+      ctx.textBaseline = "middle";
+      ctx.fillText("1.4", chartX - 3, chartY + 4);
+      if (chartH >= 38) {
+        ctx.fillText("0.7", chartX - 3, chartY + chartH * 0.5);
+      }
+      ctx.fillText("0", chartX - 3, chartY + chartH - 2);
+      ctx.textBaseline = "alphabetic";
 
       // Plot residuals
       ctx.strokeStyle = PALETTE.purple;
@@ -1076,7 +1084,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       res.loopTrajectory.forEach((pt, idx) => {
         if (idx === 0) return;
         const px = chartX + ((idx - 1) / (res.loopTrajectory.length - 2)) * chartW;
-        const normRes = clamp(pt.residual / 0.5, 0, 1);
+        const normRes = clamp(pt.residual / maxRes, 0, 1);
         const py = chartY + chartH - normRes * chartH;
         if (idx === 1) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
@@ -1084,7 +1092,7 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       ctx.stroke();
 
       // Draw haltThreshold line
-      const normEps = clamp(sim.haltThreshold / 0.5, 0, 1);
+      const normEps = clamp(sim.haltThreshold / maxRes, 0, 1);
       const epsY = chartY + chartH - normEps * chartH;
       ctx.strokeStyle = PALETTE.orange;
       ctx.lineWidth = 1.5;

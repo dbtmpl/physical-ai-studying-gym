@@ -207,6 +207,21 @@ const Lab18Inspector: React.FC<LabInspectorProps<TurbulenceClosureNutSim>> = ({
         React.createElement("polyline", { points: linePts((p) => p.wrles), fill: "none", stroke: PALETTE.orange, strokeWidth: 2 }),
         React.createElement("polyline", { points: linePts((p) => p.wmles), fill: "none", stroke: PALETTE.blue, strokeWidth: 2 }),
         React.createElement("polyline", { points: linePts((p) => p.rans), fill: "none", stroke: PALETTE.green, strokeWidth: 2 }),
+        [4, 11, 18].map((expCells) =>
+          React.createElement(
+            "text",
+            {
+              key: expCells,
+              x: padL - 4,
+              y: yOfCells(Math.pow(10, expCells)) + 3,
+              textAnchor: "end",
+              fontSize: "8",
+              fill: PALETTE.sub,
+              fontFamily: "ui-monospace, monospace"
+            },
+            `10^${expCells}`
+          )
+        ),
         [4, 5, 6, 7, 8].map((e) =>
           React.createElement(
             "text",
@@ -303,7 +318,7 @@ const Lab18Inspector: React.FC<LabInspectorProps<TurbulenceClosureNutSim>> = ({
       },
       bars.map(([lbl, val, col], idx) => {
         const y = 14 + idx * 28;
-        const barW = clamp(val / 1.05, 0.02, 1) * 145;
+        const barW = val <= 0 ? 0 : clamp(val / 1.05, 0.02, 1) * 145;
         return React.createElement(
           "g",
           { key: lbl },
@@ -1394,6 +1409,21 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
       ctx.lineTo(px, topInner.y + padT + ph);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Explicit top / mean / bottom y-ticks on u(x)
+      ctx.font = "500 8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const yTopU = yOfU(uMean + halfRange * 0.96);
+      const yBotU = yOfU(uMean - halfRange * 0.96);
+      ctx.fillText(uMean.toFixed(1), topInner.x + padL - 4, yMean);
+      if (yMean - yTopU >= 18) {
+        ctx.fillText((uMean + halfRange).toFixed(1), topInner.x + padL - 4, yTopU);
+      }
+      if (yBotU - yMean >= 18) {
+        ctx.fillText((uMean - halfRange).toFixed(1), topInner.x + padL - 4, yBotU);
+      }
       ctx.restore();
 
       // BOTTOM PANEL: 128-mode K41 spectrum E(k) with draggable kc
@@ -1575,9 +1605,10 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     const ph = Math.max(24, topInner.h - padT - padB);
     const xOfY = (yn: number) => topInner.x + padL + ((clamp(yn, -1, 1) + 1) * 0.5) * pw;
 
-    const maxNut = Math.max(40, ...sgd.sliceTrue, ...sgd.sliceSignedLogPred) * 1.12;
+    const maxNut = Math.max(40, ...sgd.sliceTrue, ...sgd.sliceLinearPred, ...sgd.sliceSignedLogPred) * 1.12;
+    const minNut = Math.min(-Math.max(12, maxNut * 0.22), ...sgd.sliceLinearPred, ...sgd.sliceSignedLogPred) * 1.05;
     const yOfVal = (v: number) =>
-      topInner.y + padT + (1 - clamp((v + 12) / (maxNut + 12), 0, 1)) * ph;
+      topInner.y + padT + (1 - clamp((v - minNut) / Math.max(1e-6, maxNut - minNut), 0, 1)) * ph;
 
     // Zero line (showing negative overshoots below)
     const yZero = yOfVal(0);
@@ -1621,11 +1652,21 @@ export const lab18TurbulenceClosureNut: LabDefinition<TurbulenceClosureNutSim> =
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Axis ticks for wake slice y in [-1, 1] and 0 baseline
+    // Axis ticks for wake slice y in [-1, 1] and top / zero / bottom νₜ ticks
     ctx.font = "500 8.5px ui-monospace, monospace";
     ctx.fillStyle = PALETTE.sub;
     ctx.textAlign = "right";
-    ctx.fillText("0", topInner.x + padL - 4, yZero + 3);
+    ctx.textBaseline = "middle";
+    const yTopNut = yOfVal(maxNut);
+    const yBotNut = yOfVal(minNut);
+    ctx.fillText(`${Math.round(maxNut)}`, topInner.x + padL - 4, yTopNut);
+    if (yZero - yTopNut >= 18 && yBotNut - yZero >= 18) {
+      ctx.fillText("0", topInner.x + padL - 4, yZero);
+    }
+    if (yBotNut - yTopNut >= 18) {
+      ctx.fillText(`${Math.round(minNut)}`, topInner.x + padL - 4, yBotNut);
+    }
+    ctx.textBaseline = "alphabetic";
     ctx.textAlign = "center";
     ctx.fillText("y=-1", xOfY(-1) + 8, topInner.y + topInner.h - 4);
     ctx.fillText("y=0 (wake)", xOfY(0), topInner.y + topInner.h - 4);

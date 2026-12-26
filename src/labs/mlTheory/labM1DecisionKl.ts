@@ -963,10 +963,13 @@ function renderKlView(
     const ry = rightInner.y + 4;
     const rw = Math.max(40, rightInner.w - padX * 2);
     const rh = Math.max(32, rightInner.h - 8);
+    const axisGutter = 24;
+    const plotX = rx + axisGutter;
+    const plotW = Math.max(40, rw - axisGutter);
 
     ctx.strokeStyle = PALETTE.line;
     ctx.lineWidth = 1;
-    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.strokeRect(plotX, ry, plotW, rh);
 
     const bars = [
       { label: "H[p]", val: res.entropyP, color: PALETTE.blue },
@@ -975,47 +978,131 @@ function renderKlView(
       { label: "KL(q||p)", val: res.klQP, color: PALETTE.green }
     ];
 
-    const sideMargin = Math.min(14, rw * 0.06);
-    const barGap = Math.min(10, Math.max(4, rw * 0.03));
-    const barW = Math.max(12, (rw - sideMargin * 2 - barGap * (bars.length - 1)) / bars.length);
+    const NICE_CEILINGS = [3, 4, 6, 8, 10, 12, 16, 20, 24, 30, 36, 45, 60];
+    const rawMaxVal = Math.max(2.6, ...bars.map((b) => Math.max(0, b.val) * 1.16));
+    const yAxisMax =
+      NICE_CEILINGS.find((c) => c >= rawMaxVal) ?? Math.ceil(rawMaxVal / 10) * 10;
+
+    const sideMargin = Math.min(12, plotW * 0.03);
+    const barGap = Math.min(10, Math.max(4, plotW * 0.03));
+    const barW = Math.max(12, (plotW - sideMargin * 2 - barGap * (bars.length - 1)) / bars.length);
+    const slotW = barW + barGap;
     const labelBand = rh < 80 ? 18 : 22;
     const topBand = rh < 80 ? 16 : 22;
     const maxBarH = Math.max(10, rh - labelBand - topBand);
-    const globalMax = Math.max(3.0, ...bars.map((b) => b.val * 1.15));
+    const baseY = ry + rh - labelBand;
+
+    let yTicks: number[];
+    if (rh < 95 || maxBarH < 72) {
+      yTicks =
+        maxBarH < 36
+          ? [0, yAxisMax]
+          : [0, Math.round((yAxisMax / 2) * 10) / 10, yAxisMax];
+    } else {
+      const step =
+        yAxisMax <= 4
+          ? 1
+          : yAxisMax <= 10
+          ? 2
+          : yAxisMax <= 16
+          ? 4
+          : yAxisMax <= 30
+          ? 5
+          : yAxisMax <= 45
+          ? 10
+          : 15;
+      yTicks = [];
+      for (let v = 0; v < yAxisMax; v += step) yTicks.push(v);
+      if (yTicks[yTicks.length - 1] !== yAxisMax) yTicks.push(yAxisMax);
+    }
+
+    // Left-side y-axis tick marks and numeric labels
+    ctx.fillStyle = PALETTE.mute;
+    ctx.strokeStyle = PALETTE.line;
+    ctx.lineWidth = 1;
+    ctx.font = "8px ui-monospace, monospace";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const tv of yTicks) {
+      const ty = baseY - (tv / yAxisMax) * maxBarH;
+      ctx.beginPath();
+      ctx.moveTo(plotX - 2.5, ty);
+      ctx.lineTo(plotX, ty);
+      ctx.stroke();
+      ctx.fillText(String(tv), plotX - 4, clamp(ty, ry + 5, baseY));
+    }
+
+    // Explicit unit label ("nats") on the y-axis scale
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.font = "8px ui-monospace, monospace";
+    ctx.fillStyle = PALETTE.mute;
+    ctx.fillText("nats", plotX + 4, ry + 3);
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(rx, ry, rw, rh);
+    ctx.rect(plotX, ry, plotW, rh);
     ctx.clip();
 
-    // Subtle horizontal gridlines for bar comparison
+    // Moving horizontal gridlines synced to dynamic yAxisMax
     ctx.strokeStyle = PALETTE.soft;
     ctx.lineWidth = 1;
-    for (const frac of [0.25, 0.5, 0.75]) {
-      const gy = ry + rh - labelBand - maxBarH * frac;
+    for (const tv of yTicks) {
+      if (tv === 0) continue;
+      const gy = baseY - (tv / yAxisMax) * maxBarH;
       ctx.beginPath();
-      ctx.moveTo(rx + sideMargin * 0.5, gy);
-      ctx.lineTo(rx + rw - sideMargin * 0.5, gy);
+      ctx.moveTo(plotX + 1, gy);
+      ctx.lineTo(plotX + plotW - 1, gy);
       ctx.stroke();
     }
 
-    bars.forEach((b, idx) => {
-      const bx = rx + sideMargin + idx * (barW + barGap);
-      const bH = clamp((b.val / globalMax) * maxBarH, 4, maxBarH);
-      const by = ry + rh - labelBand - bH;
+    // Subtle dashed blue baseline pinned at H[p] (1.88 nats)
+    const hpY = baseY - clamp(res.entropyP / yAxisMax, 0, 1) * maxBarH;
+    ctx.save();
+    ctx.strokeStyle = PALETTE.blue;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(plotX + 2, hpY);
+    ctx.lineTo(plotX + plotW - 2, hpY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
 
-      ctx.fillStyle = b.color;
-      ctx.fillRect(bx, by, barW, bH);
+    bars.forEach((b, idx) => {
+      const bx = plotX + sideMargin + idx * (barW + barGap);
+      const ratio = clamp(Math.max(0, b.val) / yAxisMax, 0, 1);
+      const bH = b.val <= 1e-6 ? 0 : Math.max(1.5, ratio * maxBarH);
+      const by = baseY - bH;
+
+      if (bH > 0) {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(bx, by, barW, bH);
+
+        if (b.label === "H(p,q)" && hpY > by + 1 && hpY < baseY - 1) {
+          ctx.strokeStyle = PALETTE.white;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(bx + 1, hpY);
+          ctx.lineTo(bx + barW - 1, hpY);
+          ctx.stroke();
+        }
+      }
 
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = rh < 80 ? "8.5px ui-monospace, monospace" : "9.5px ui-monospace, monospace";
+      const barFont =
+        slotW < 42 ? "7.5px ui-monospace, monospace" : rh < 80 || plotW < 230 ? "8.5px ui-monospace, monospace" : "9.5px ui-monospace, monospace";
+      ctx.font = barFont;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(b.label, bx + barW * 0.5, ry + rh - labelBand * 0.5);
-      ctx.fillText(b.val.toFixed(2), bx + barW * 0.5, Math.max(ry + 7, by - 7));
+      ctx.fillText(b.val.toFixed(2), bx + barW * 0.5, Math.max(ry + 11, by - 7));
     });
 
     ctx.restore();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
   }
 }
 
@@ -1164,11 +1251,11 @@ function renderMiView(
   ctx.stroke();
 
   ctx.translate(cx, cy);
-  const angle = (sim.rho >= 0 ? -Math.PI / 4 : Math.PI / 4) * Math.min(1, Math.abs(sim.rho) * 1.4);
+  const angle = Math.abs(sim.rho) < 1e-6 ? 0 : sim.rho > 0 ? -Math.PI / 4 : Math.PI / 4;
   ctx.rotate(angle);
 
-  const majorR = scaleR * (1.05 + Math.abs(sim.rho) * 0.65);
-  const minorR = scaleR * Math.max(0.18, 1.05 - Math.abs(sim.rho) * 0.82);
+  const majorR = scaleR * 1.15 * Math.sqrt(1 + Math.abs(sim.rho));
+  const minorR = scaleR * 1.15 * Math.sqrt(Math.max(0.04, 1 - Math.abs(sim.rho)));
 
   ctx.fillStyle = "rgba(98, 80, 214, 0.12)";
   ctx.strokeStyle = PALETTE.purple;

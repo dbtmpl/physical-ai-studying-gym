@@ -40,6 +40,7 @@ export interface VlaSimState {
   intruderYNorm: number; // [0..1] across workspace lane (0.5 = right on trajectory!)
   matrixBoxes: { x: number; y: number; w: number; h: number; row: number }[];
   pillBoxes: { x: number; y: number; w: number; h: number; idx: number }[];
+  cachedShowBottom: boolean;
 }
 
 function computeLab52Inner(safe: SafeRect): SafeRect {
@@ -74,19 +75,26 @@ const VlaInspector: React.FC<LabInspectorProps<VlaSimState>> = ({ sim, params })
   });
   const fail = evaluateVlaFail(computeIntruderNormDist(sim), chunkMode, delayMs);
 
+  const row3Name =
+    chunkMode === "rtc"
+      ? "RTC + AsyncVLA Split"
+      : chunkMode === "ensemble"
+      ? "Ensemble + AsyncVLA"
+      : "Naive + AsyncVLA";
+
   const latencyRows = [
     { name: "RT-2 Autoregressive", hz: 5, jerkNorm: 88, color: PALETTE.mute },
     { name: "π0 Flow Expert", hz: 50, jerkNorm: 42, color: PALETTE.blue },
     {
-      name: "RTC + AsyncVLA Split",
+      name: row3Name,
       hz: 100,
       jerkNorm: Math.round(clamp((rtc.boundaryJerk / Math.max(1, rtc.naiveBoundaryJerk)) * 85, 8, 95)),
-      color: PALETTE.green
+      color: chunkMode === "rtc" ? PALETTE.green : PALETTE.orange
     }
   ];
 
-  const llmdPct = clamp((fail.llmd / 5.5) * 100, 4, 100);
-  const accPct = clamp(fail.acc * 100, 4, 100);
+  const llmdPct = clamp((fail.llmd / 6.0) * 100, 0, 100);
+  const accPct = clamp(fail.acc * 100, 0, 100);
   const failColor = fail.stopAlert ? PALETTE.red : fail.llmd > 2.0 ? PALETTE.amber : PALETTE.green;
 
   return React.createElement(
@@ -169,16 +177,34 @@ const VlaInspector: React.FC<LabInspectorProps<VlaSimState>> = ({ sim, params })
         React.createElement("span", { style: { width: "68px", color: PALETTE.ink } }, "LLMD (OOD)"),
         React.createElement(
           "div",
-          { style: { flex: 1, height: "8px", background: PALETTE.soft, borderRadius: "4px", overflow: "hidden" } },
+          { style: { position: "relative", flex: 1, height: "8px", background: PALETTE.soft, borderRadius: "4px", overflow: "hidden" } },
           React.createElement("div", {
             style: { width: `${llmdPct}%`, height: "100%", background: failColor, borderRadius: "4px" }
+          }),
+          React.createElement("div", {
+            title: "OOD Threshold 3.0",
+            style: {
+              position: "absolute",
+              left: "50%",
+              top: 0,
+              bottom: 0,
+              width: "1.5px",
+              background: PALETTE.ink
+            }
           })
         ),
         React.createElement(
           "span",
           { style: { width: "56px", textAlign: "right", fontFamily: "monospace", fontWeight: 600 } },
-          `${fail.llmd.toFixed(2)} / 3.0`
+          `${fail.llmd.toFixed(2)} / 6.0`
         )
+      ),
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "space-between", fontSize: "8.5px", fontFamily: "ui-monospace, monospace", color: PALETTE.sub, paddingLeft: "76px", paddingRight: "64px" } },
+        React.createElement("span", null, "0"),
+        React.createElement("span", null, "3.0"),
+        React.createElement("span", null, "6.0")
       ),
       React.createElement(
         "div",
@@ -821,7 +847,8 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       intruderXNorm: 0.15,
       intruderYNorm: 0.32,
       matrixBoxes: [],
-      pillBoxes: []
+      pillBoxes: [],
+      cachedShowBottom: false
     };
   },
   resetSim(sim: VlaSimState) {
@@ -831,6 +858,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     sim.targetPeakY = 0.65;
     sim.intruderXNorm = 0.15;
     sim.intruderYNorm = 0.32;
+    sim.cachedShowBottom = false;
   },
   getHud(sim: VlaSimState, params: LabParams): HudMetric[] {
     const arch = String(params.arch ?? "pi0") as VlaArchId;
@@ -897,6 +925,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     const showVlafail = hasLayer(state, "vlafail");
     const showRecap = hasLayer(state, "recap");
     const showBottom = showVlafail || showRecap;
+    state.sim.cachedShowBottom = showBottom;
     const rtcPanels = computeResponsiveTwoPanels(inner, true, showBottom, {
       pad: 0,
       gap: 10,
@@ -949,7 +978,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       sim.waveFreq = clamp(sim.waveFreq + (ctx.dx / Math.max(40, rBox.w)) * 2.2, 0.8, 3.0);
       sim.waveAmp = clamp(sim.waveAmp - (ctx.dy / waveH) * 0.8, 0.4, 1.2);
     } else if (handleId === "targetPeak") {
-      const rtcPanels = computeResponsiveTwoPanels(inner, true, true, {
+      const rtcPanels = computeResponsiveTwoPanels(inner, true, sim.cachedShowBottom, {
         pad: 0,
         gap: 10,
         topFrac: 0.58,
@@ -958,7 +987,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       const topPlotH = Math.max(48, rtcPanels.left.h - (rtcPanels.left.h < 160 ? 40 : 52));
       sim.targetPeakY = clamp(sim.targetPeakY - ctx.dy / (topPlotH * 0.36), -0.82, 0.82);
     } else if (handleId === "intruder") {
-      const rtcPanels = computeResponsiveTwoPanels(inner, true, true, {
+      const rtcPanels = computeResponsiveTwoPanels(inner, true, sim.cachedShowBottom, {
         pad: 0,
         gap: 10,
         topFrac: 0.58,
@@ -1310,6 +1339,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       const fail = evaluateVlaFail(computeIntruderNormDist(state.sim), chunkMode, delayMs);
 
       const showBottom = showVlafail || showRecap;
+      state.sim.cachedShowBottom = showBottom;
       const rtcPanels = computeResponsiveTwoPanels(inner, true, showBottom, {
         pad: 0,
         gap: 10,

@@ -247,6 +247,10 @@ const Lab09Inspector: React.FC<LabInspectorProps<Lab09Sim>> = ({ sim, params }) 
   const flashMB = sim.flashAttn.flashHbmMB;
   const topKNaiveMB = sim.topK.hbmHeapMB;
   const topKRegMB = sim.topK.regThresholdMB;
+  const fitsSram = gpuId === "h100" ? sim.flashAttn.fitsH100Sram : sim.flashAttn.fitsL4Sram;
+  const flashLogFrac = (mb: number) => clamp(Math.log10(Math.max(1, mb)) / 4, 0.02, 1);
+  const topKLogMax = Math.log10(3000);
+  const topKLogFrac = (mb: number) => clamp(Math.log10(Math.max(1, mb)) / topKLogMax, 0.02, 1);
 
   const h = React.createElement;
   return h(
@@ -278,27 +282,48 @@ const Lab09Inspector: React.FC<LabInspectorProps<Lab09Sim>> = ({ sim, params }) 
       ),
       h(
         "svg",
-        { viewBox: `0 0 ${svgW} 68`, width: "100%", style: { display: "block" } },
+        { viewBox: `0 0 ${svgW} 82`, width: "100%", style: { display: "block" } },
         h("text", { x: 0, y: 10, fontSize: 9, fill: PALETTE.sub }, `Naive [N,K,C]: ${naiveMB.toFixed(1)} MB`),
-        h("rect", { x: 0, y: 14, width: svgW, height: 7, rx: 3, fill: PALETTE.red }),
+        h("rect", { x: 0, y: 14, width: svgW, height: 7, rx: 3, fill: PALETTE.soft }),
+        h("rect", { x: 0, y: 14, width: flashLogFrac(naiveMB) * svgW, height: 7, rx: 3, fill: PALETTE.red }),
         h("text", { x: 0, y: 34, fontSize: 9, fill: PALETTE.sub }, `Tiled SRAM: ${flashMB.toFixed(1)} MB`),
         h("rect", { x: 0, y: 38, width: svgW, height: 7, rx: 3, fill: PALETTE.soft }),
         h("rect", {
           x: 0,
           y: 38,
-          width: Math.max(4, (flashMB / Math.max(1e-3, naiveMB)) * svgW),
+          width: flashLogFrac(flashMB) * svgW,
           height: 7,
           rx: 3,
           fill: PALETTE.green
         }),
+        ...[
+          { exp: 1, label: "10M" },
+          { exp: 2, label: "100M" },
+          { exp: 3, label: "1G" },
+          { exp: 4, label: "10G" }
+        ].map((tk) =>
+          h(
+            "text",
+            {
+              key: tk.label,
+              x: tk.exp === 4 ? svgW : (tk.exp / 4) * svgW,
+              y: 56,
+              textAnchor: tk.exp === 4 ? "end" : "middle",
+              fontSize: 8,
+              fontFamily: "ui-monospace, monospace",
+              fill: PALETTE.mute
+            },
+            tk.label
+          )
+        ),
         h(
           "text",
           {
             x: 0,
-            y: 60,
+            y: 74,
             fontSize: 8.5,
             fontFamily: "ui-monospace, monospace",
-            fill: sim.flashAttn.fitsL4Sram ? PALETTE.blue : PALETTE.orange
+            fill: fitsSram ? PALETTE.blue : PALETTE.orange
           },
           `SRAM tile: ${sim.flashAttn.sramTileKB.toFixed(1)} KB / ${activeRoof.gpu.sramKB} KB (${gpuId.toUpperCase()})`
         )
@@ -330,24 +355,52 @@ const Lab09Inspector: React.FC<LabInspectorProps<Lab09Sim>> = ({ sim, params }) 
       ),
       h(
         "svg",
-        { viewBox: `0 0 ${svgW} 44`, width: "100%", style: { display: "block" } },
-        h("rect", { x: 0, y: 4, width: svgW, height: 7, rx: 3, fill: `${PALETTE.orange}66` }),
+        { viewBox: `0 0 ${svgW} 56`, width: "100%", style: { display: "block" } },
+        h("rect", { x: 0, y: 4, width: svgW, height: 7, rx: 3, fill: PALETTE.soft }),
         h("rect", {
           x: 0,
           y: 4,
-          width: Math.max(4, (topKRegMB / Math.max(1e-3, topKNaiveMB)) * svgW),
+          width: topKLogFrac(topKNaiveMB) * svgW,
+          height: 7,
+          rx: 3,
+          fill: `${PALETTE.orange}88`
+        }),
+        h("rect", {
+          x: 0,
+          y: 4,
+          width: topKLogFrac(topKRegMB) * svgW,
           height: 7,
           rx: 3,
           fill: PALETTE.purple
         }),
-        h(
-          "text",
-          { x: 0, y: 24, fontSize: 8.5, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
-          `HBM Heap: ${topKNaiveMB.toFixed(1)} MB  →  Reg Top-K: ${topKRegMB.toFixed(1)} MB`
+        ...[
+          { mb: 1, label: "1M" },
+          { mb: 10, label: "10M" },
+          { mb: 100, label: "100M" },
+          { mb: 1000, label: "1G" }
+        ].map((tk) =>
+          h(
+            "text",
+            {
+              key: tk.label,
+              x: tk.mb === 1 ? 0 : (Math.log10(tk.mb) / topKLogMax) * svgW,
+              y: 22,
+              textAnchor: tk.mb === 1 ? "start" : "middle",
+              fontSize: 8,
+              fontFamily: "ui-monospace, monospace",
+              fill: PALETTE.mute
+            },
+            tk.label
+          )
         ),
         h(
           "text",
-          { x: 0, y: 38, fontSize: 8.5, fontFamily: "ui-monospace, monospace", fill: PALETTE.blue },
+          { x: 0, y: 36, fontSize: 8.5, fontFamily: "ui-monospace, monospace", fill: PALETTE.sub },
+          `HBM Heap: ${topKNaiveMB.toFixed(1)} MB  ->  Reg Top-K: ${topKRegMB.toFixed(1)} MB`
+        ),
+        h(
+          "text",
+          { x: 0, y: 50, fontSize: 8.5, fontFamily: "ui-monospace, monospace", fill: PALETTE.blue },
           `Cube-Sphere 5³: ${(sim.cubeSphere.fine5FillFrac * 100).toFixed(1)}% vs 3³: ${(sim.cubeSphere.coarse3FillFrac * 100).toFixed(1)}% (${sim.cubeSphere.rejectionRatio.toFixed(2)}×)`
         )
       )
@@ -1397,7 +1450,8 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
 
       const hbmMB = state.sim.topK.hbmHeapMB;
       const regMB = state.sim.topK.regThresholdMB;
-      const maxMB = Math.max(1e-3, hbmMB);
+      const topKLogMax = Math.log10(3000);
+      const topKFrac = (mb: number) => clamp(Math.log10(Math.max(1, mb)) / topKLogMax, 0.02, 1);
       const nTokens = Number(state.params.nTokens ?? 65536);
       const kNeighbors = Number(state.params.kNeighbors ?? 64);
       const compactTopK = tInner.h < 130;
@@ -1415,6 +1469,10 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
 
       const barH = compactTopK ? 14 : 22;
       drawRoundedBox(ctx, tInner.x, y1 + 8, tInner.w, barH, 6, {
+        fill: PALETTE.soft,
+        stroke: PALETTE.line
+      });
+      drawRoundedBox(ctx, tInner.x, y1 + 8, topKFrac(hbmMB) * tInner.w, barH, 6, {
         fill: `${PALETTE.red}cc`
       });
 
@@ -1436,11 +1494,27 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ctx,
         tInner.x,
         y2 + 8,
-        Math.max(10, (regMB / maxMB) * tInner.w),
+        topKFrac(regMB) * tInner.w,
         barH,
         6,
         { fill: PALETTE.green }
       );
+
+      if (tInner.w >= 140) {
+        ctx.font = "500 8px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.mute;
+        const tickY = y2 + 8 + barH + 11;
+        for (const tk of [
+          { mb: 1, label: "1M", align: "left" as CanvasTextAlign },
+          { mb: 10, label: "10M", align: "center" as CanvasTextAlign },
+          { mb: 100, label: "100M", align: "center" as CanvasTextAlign },
+          { mb: 1000, label: "1G", align: "center" as CanvasTextAlign }
+        ]) {
+          const tx = tInner.x + (Math.log10(tk.mb) / topKLogMax) * tInner.w;
+          ctx.textAlign = tk.align;
+          ctx.fillText(tk.label, tx, tickY);
+        }
+      }
 
       drawPillLabel(
         ctx,
@@ -1470,6 +1544,7 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       const fa = state.sim.flashAttn;
       const naiveMB = fa.naiveHbmMB;
       const flashMB = fa.flashHbmMB;
+      const flashLogFrac = (mb: number) => clamp(Math.log10(Math.max(1, mb)) / 4, 0.02, 1);
       const tileSize = Number(state.params.tileSize ?? 64);
       const dimC = Number(state.params.dimC ?? 64);
       const l4Sram = GPU_SPECS.l4.sramKB;
@@ -1495,7 +1570,11 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       ctx.fillStyle = PALETTE.red;
       ctx.textAlign = "right";
       ctx.fillText(`${naiveMB.toFixed(1)} MB`, fInner.x + fInner.w, y1);
-      drawRoundedBox(ctx, fInner.x, y1 + 8, fInner.w, barH, 6, { fill: PALETTE.red });
+      drawRoundedBox(ctx, fInner.x, y1 + 8, fInner.w, barH, 6, {
+        fill: PALETTE.soft,
+        stroke: PALETTE.line
+      });
+      drawRoundedBox(ctx, fInner.x, y1 + 8, flashLogFrac(naiveMB) * fInner.w, barH, 6, { fill: PALETTE.red });
 
       const y2 = y1 + (compactFlash ? 38 : 56);
       ctx.font = compactFlash
@@ -1520,11 +1599,26 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ctx,
         fInner.x,
         y2 + 8,
-        Math.max(10, (flashMB / Math.max(1e-3, naiveMB)) * fInner.w),
+        flashLogFrac(flashMB) * fInner.w,
         barH,
         6,
         { fill: PALETTE.green }
       );
+      if (fInner.w >= 140) {
+        ctx.font = "500 8px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.mute;
+        const tickY = y2 + 8 + barH + 10;
+        for (const tk of [
+          { exp: 1, label: "10M", align: "center" as CanvasTextAlign },
+          { exp: 2, label: "100M", align: "center" as CanvasTextAlign },
+          { exp: 3, label: "1G", align: "center" as CanvasTextAlign },
+          { exp: 4, label: "10G", align: "right" as CanvasTextAlign }
+        ]) {
+          const tx = fInner.x + (tk.exp / 4) * fInner.w;
+          ctx.textAlign = tk.align;
+          ctx.fillText(tk.label, tx, tickY);
+        }
+      }
 
       // Bottom half: On-Chip SRAM Tile Budget Meter (L4 128 KB vs H100 228 KB)
       const ySram = y2 + (compactFlash ? 44 : 68);
@@ -1598,14 +1692,15 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
       );
 
       const rows = state.sim.aoti;
-      const maxTotal = Math.max(0.5, ...rows.map((r) => r.totalMs));
+      const maxTotal = 14.0;
       const spaciousAoti = aInner.h >= 180;
-      const legendReserve = aInner.h >= 85 ? 20 : 0;
+      const legendReserve = aInner.h >= 85 ? 28 : 12;
       const rowGap = Math.max(14, (aInner.h - legendReserve - 4) / Math.max(1, rows.length));
       ctx.save();
       ctx.beginPath();
       ctx.rect(aInner.x, aInner.y, aInner.w, aInner.h);
       ctx.clip();
+      let lastBarBottom = aInner.y;
       rows.forEach((r, idx) => {
         const y = aInner.y + (spaciousAoti ? 12 : 2) + idx * rowGap;
         ctx.font = spaciousAoti
@@ -1623,9 +1718,9 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
 
         const barY = y + (spaciousAoti ? 16 : 10);
         const barH = spaciousAoti ? 20 : Math.min(8, Math.max(4, rowGap - 11));
-        const wPy = (r.pythonDispatchMs / maxTotal) * aInner.w;
-        const wLaunch = (r.kernelLaunchMs / maxTotal) * aInner.w;
-        const wComp = (r.computeMemMs / maxTotal) * aInner.w;
+        const wPy = clamp((r.pythonDispatchMs / maxTotal) * aInner.w, 0, aInner.w);
+        const wLaunch = clamp((r.kernelLaunchMs / maxTotal) * aInner.w, 0, aInner.w - wPy);
+        const wComp = clamp((r.computeMemMs / maxTotal) * aInner.w, 0, aInner.w - wPy - wLaunch);
 
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(aInner.x, barY, aInner.w, barH);
@@ -1635,7 +1730,18 @@ export const lab09GpuRooflineAoti: LabDefinition<Lab09Sim> = {
         ctx.fillRect(aInner.x + wPy, barY, wLaunch, barH);
         ctx.fillStyle = PALETTE.blue;
         ctx.fillRect(aInner.x + wPy + wLaunch, barY, wComp, barH);
+        lastBarBottom = barY + barH;
       });
+      if (aInner.w >= 110 && lastBarBottom + 10 <= aInner.y + aInner.h - (aInner.h >= 85 ? 18 : 2)) {
+        ctx.font = "500 8px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "left";
+        ctx.fillText("0", aInner.x, lastBarBottom + 9);
+        ctx.textAlign = "center";
+        ctx.fillText("7", aInner.x + aInner.w * 0.5, lastBarBottom + 9);
+        ctx.textAlign = "right";
+        ctx.fillText("14 ms", aInner.x + aInner.w, lastBarBottom + 9);
+      }
 
       if (aInner.h >= 85) {
         if (aInner.w < 360) {

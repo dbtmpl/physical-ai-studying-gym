@@ -255,7 +255,7 @@ const Lab43Inspector: React.FC<LabInspectorProps<Lab43Sim>> = ({ params }) => {
           React.createElement("rect", {
             x: padL,
             y: y + 2,
-            width: Math.max(3, fillW),
+            width: r.val <= 0 ? 0 : Math.max(3, fillW),
             height: 11,
             rx: 4,
             fill: r.color
@@ -1267,7 +1267,7 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
         const metH = stackSub ? Math.max(28, subY + subH - metY - 6) : obsH;
         const metW = stackSub ? obsW : Math.max(80, subX + subW - metX - 12);
         const wastePct = clamp(metrics.aleatoricPixelWaste, 0, 100);
-        const sigPct = 100 - wastePct;
+        const sigPct = metrics.collapsed ? 0 : 100 - wastePct;
 
         ctx.save();
         ctx.font = '700 10px Inter, ui-sans-serif, system-ui, sans-serif';
@@ -1277,25 +1277,48 @@ export const lab43WorldModelsJepa: LabDefinition<Lab43Sim> = {
 
         const barY = metY + 17;
         const barH = stackSub ? 12 : 18;
-        const sigW = Math.max(4, (sigPct / 100) * metW);
-        const wasteW = Math.max(0, metW - sigW);
 
-        drawRoundedBox(ctx, metX, barY, metW, barH, 6, { fill: "#f1f5f9", stroke: PALETTE.line });
-        if (sigW > 2) {
+        if (metrics.collapsed) {
+          drawRoundedBox(ctx, metX, barY, metW, barH, 6, {
+            fill: PALETTE.soft,
+            stroke: PALETTE.red,
+            lineWidth: 1.4
+          });
+          ctx.fillStyle = "rgba(227, 73, 72, 0.22)";
+          ctx.fillRect(metX + 1, barY + 1, Math.max(0, metW - 2), barH - 2);
+          ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = PALETTE.red;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("COLLAPSED (0% usable signal)", metX + metW * 0.5, barY + barH * 0.5, Math.max(40, metW - 10));
+          ctx.textBaseline = "alphabetic";
+          ctx.textAlign = "left";
+          ctx.fillStyle = PALETTE.slate;
+          ctx.fillText("0% usable signal", metX, barY + barH + 11, metW * 0.65);
+          ctx.fillStyle = PALETTE.red;
+          ctx.textAlign = "right";
+          ctx.fillText("var(s) = 0", metX + metW, barY + barH + 11, metW * 0.35);
+        } else {
+          const sigW = sigPct <= 0 ? 0 : Math.max(4, (sigPct / 100) * metW);
+          const wasteW = Math.max(0, metW - sigW);
+
+          drawRoundedBox(ctx, metX, barY, metW, barH, 6, { fill: PALETTE.soft, stroke: PALETTE.line });
+          if (sigW > 2) {
+            ctx.fillStyle = PALETTE.blue;
+            ctx.fillRect(metX + 1, barY + 1, Math.max(0, sigW - 2), barH - 2);
+          }
+          if (wasteW > 2) {
+            ctx.fillStyle = PALETTE.orange;
+            ctx.fillRect(metX + sigW, barY + 1, Math.max(0, wasteW - 1), barH - 2);
+          }
+
+          ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.fillStyle = PALETTE.blue;
-          ctx.fillRect(metX + 1, barY + 1, Math.max(0, sigW - 2), barH - 2);
-        }
-        if (wasteW > 2) {
+          ctx.fillText(`Signal ${sigPct.toFixed(0)}%`, metX, barY + barH + 11, metW * 0.48);
           ctx.fillStyle = PALETTE.orange;
-          ctx.fillRect(metX + sigW, barY + 1, Math.max(0, wasteW - 1), barH - 2);
+          ctx.textAlign = "right";
+          ctx.fillText(`Waste ${wastePct.toFixed(0)}%`, metX + metW, barY + barH + 11, metW * 0.48);
         }
-
-        ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillStyle = PALETTE.blue;
-        ctx.fillText(`Signal ${sigPct.toFixed(0)}%`, metX, barY + barH + 11, metW * 0.48);
-        ctx.fillStyle = PALETTE.orange;
-        ctx.textAlign = "right";
-        ctx.fillText(`Waste ${wastePct.toFixed(0)}%`, metX + metW, barY + barH + 11, metW * 0.48);
 
         if (metH > 50) {
           ctx.textAlign = "left";

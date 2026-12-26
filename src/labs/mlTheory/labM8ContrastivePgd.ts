@@ -641,13 +641,20 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
     ctx.lineTo(rx, ry + rh);
     ctx.stroke();
 
-    // Plot tau sweep curve from real computeInfoNceRing solver
+    // Plot tau sweep curve from real computeInfoNceRing solver on fixed y-scale
     const collapseLoss = Math.log(sim.numNegatives + 1);
-    const sweepMax =
-      info.tauSweep && info.tauSweep.length > 0
-        ? Math.max(...info.tauSweep.map((s) => s.loss))
-        : 2.5;
-    const maxLoss = Math.max(sweepMax, collapseLoss * 1.08, 2.5);
+    const maxLoss = 12.0;
+
+    // Numeric y-axis ticks (0, 6, 12)
+    ctx.fillStyle = PALETTE.mute;
+    ctx.font = "8px ui-monospace, monospace";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const m8Ticks = rh < 40 ? [0, 12] : [0, 6, 12];
+    for (const tv of m8Ticks) {
+      const ty = ry + rh - (tv / maxLoss) * rh;
+      ctx.fillText(String(tv), rx - 4, ty);
+    }
 
     // Reference collapse baseline ln(K + 1)
     const collapseY = ry + rh - (collapseLoss / maxLoss) * rh;
@@ -668,9 +675,14 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
     ctx.fillText(`ln(K+1)=${collapseLoss.toFixed(2)}`, rx + rw - 2, Math.max(ry + 11, collapseY - 2));
 
     if (info.tauSweep && info.tauSweep.length > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx, ry, rw, rh);
+      ctx.clip();
+
       ctx.beginPath();
       info.tauSweep.forEach((pt, i) => {
-        const xPlot = rx + ((pt.tau - 0.01) / 1.49) * rw;
+        const xPlot = rx + ((pt.tau - 0.05) / 1.45) * rw;
         const yPlot = ry + rh - (pt.loss / maxLoss) * rh;
         if (i === 0) ctx.moveTo(xPlot, yPlot);
         else ctx.lineTo(xPlot, yPlot);
@@ -680,7 +692,7 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       ctx.stroke();
 
       // Current tau marker
-      const curX = clamp(rx + ((sim.tau - 0.01) / 1.49) * rw, rx, rx + rw);
+      const curX = clamp(rx + ((sim.tau - 0.05) / 1.45) * rw, rx, rx + rw);
       const curY = clamp(ry + rh - (info.infoNceLoss / maxLoss) * rh, ry, ry + rh);
       ctx.beginPath();
       ctx.arc(curX, curY, rCompact ? 4.5 : 5.5, 0, 2 * Math.PI);
@@ -689,20 +701,16 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 1.25;
       ctx.stroke();
+
+      ctx.restore();
     }
 
-    // Axis labels
+    // X-axis label
     ctx.fillStyle = PALETTE.sub;
     ctx.font = rCompact ? "9px sans-serif" : "10px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillText("Temperature tau", rx + rw * 0.5, ry + rh + 4);
-
-    ctx.textAlign = "right";
-    ctx.textBaseline = "top";
-    ctx.fillText("Loss", rx - 6, ry);
-    ctx.textBaseline = "bottom";
-    ctx.fillText("0", rx - 6, ry + rh);
 
     // Responsive readout box strictly inside remaining right panel height
     const boxY = ry + rh + (rCompact ? 20 : 28);

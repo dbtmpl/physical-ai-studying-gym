@@ -900,14 +900,26 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         ctx.fillText("Masked Fraction & Mean Confidence by Step", left.x + 14, chartTop + 13);
 
         const bars = res.maskFractionHistory.length;
-        const innerW = Math.max(40, left.w - 36);
+        const yAxisW = 24;
+        const plotX = left.x + 12 + yAxisW;
+        const innerW = Math.max(40, left.w - 24 - yAxisW);
         const colW = innerW / bars;
         const barW = Math.min(18, colW * 0.6);
         const baseY = chartTop + chartH - 14;
         const maxH = Math.max(12, chartH - 34);
 
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8.5px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText("1.0", plotX - 4, baseY - maxH);
+        if (maxH >= 36) {
+          ctx.fillText("0.5", plotX - 4, baseY - maxH * 0.5);
+        }
+        ctx.fillText("0.0", plotX - 4, baseY);
+
         res.maskFractionHistory.forEach((mf, idx) => {
-          const bx = left.x + 18 + idx * colW + (colW - barW) * 0.5;
+          const bx = plotX + idx * colW + (colW - barW) * 0.5;
           const bh = mf * maxH;
           ctx.fillStyle = "rgba(98, 80, 214, 0.35)";
           ctx.fillRect(bx, baseY - bh, barW, bh);
@@ -923,6 +935,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
             ctx.fillStyle = PALETTE.sub;
             ctx.font = "8.5px monospace";
             ctx.textAlign = "center";
+            ctx.textBaseline = "alphabetic";
             ctx.fillText(`S${idx}`, bx + barW * 0.5, chartTop + chartH - 4);
           }
         });

@@ -718,7 +718,7 @@ export function runToy3SpaceComparison(params: {
     return [c * u0 - s * u1, s * u0 + c * u1];
   };
 
-  const xStar = invPhys(yStar, -s * xStart[0] + c * xStart[1]);
+  const xStar = invPhys(yStar, 1);
   const dist = (x: [number, number]) => Math.hypot(x[0] - xStar[0], x[1] - xStar[1]);
 
   const gd: [number, number][] = [xStart.slice() as [number, number]];
@@ -1302,7 +1302,7 @@ export function evaluatePpoVsDpControl(params: {
 
   // Measure unclipped raw BPTT vs truncated SBPTT gradient norms across time
   const rawDpGradNorms = dpFinal.gradNormByStep.map((g, t) =>
-    convScale > 1.6 ? g * Math.pow(convScale * 0.88, tSteps - 1 - t) : g
+    g * Math.pow(Math.max(1.0, convScale * 0.88), tSteps - 1 - t)
   );
   const sbpttWindow = 4;
   const sbpttGradNorms = dpFinal.gradNormByStep.map((g, t) => {

@@ -549,6 +549,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
         { label: "1 (MQA)", value: "1" },
         { label: "4", value: "4" },
         { label: "8 (GQA)", value: "8" },
+        { label: "16", value: "16" },
         { label: "32 (MHA)", value: "32" }
       ],
       visibleWhen: (p: LabParams) => parseView(p.view) === "rope_gqa"
@@ -1233,7 +1234,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isRightCompact ? "bold 10px sans-serif" : "bold 11px sans-serif";
       ctx.fillText(`Logit Variance: ${res.logitVariance.toFixed(2)}`, rx, ry);
-      const varW = clamp((res.logitVariance / 128.0) * rw, 4, rw);
+      const varW = res.logitVariance <= 1e-6 ? 0 : clamp((res.logitVariance / 180.0) * rw, 4, rw);
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(rx, ry + 5, rw, barH);
       ctx.fillStyle = PALETTE.amber;
@@ -1515,7 +1516,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
         ctx.fillStyle = PALETTE.ink;
         ctx.font = isRightCompact ? "8.5px sans-serif" : "9.5px sans-serif";
         ctx.fillText(`${label}: ${(frac * 100).toFixed(1)}% dead`, rx, yPos);
-        const bw = clamp(frac * rw, 3, rw);
+        const bw = frac <= 1e-6 ? 0 : clamp(frac * rw, 3, rw);
         ctx.fillStyle = PALETTE.soft;
         ctx.fillRect(rx, yPos + 3, rw, barH);
         ctx.fillStyle = color;
@@ -1694,9 +1695,9 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       ctx.fillText(`KV Compression Ratio: ${res.kvCompressionRatio.toFixed(1)}x`, rx, ry);
       ry += isRightCompact ? 15 : 22;
 
-      const maxMiB = Math.max(1024, res.mhaBaselineMiB);
-      const mhaW = clamp((res.mhaBaselineMiB / maxMiB) * rw, 4, rw);
-      const gqaW = clamp((res.kvCacheMiB / maxMiB) * rw, 4, rw);
+      const maxMiB = 4096;
+      const mhaW = res.mhaBaselineMiB <= 1e-6 ? 0 : clamp((res.mhaBaselineMiB / maxMiB) * rw, 4, rw);
+      const gqaW = res.kvCacheMiB <= 1e-6 ? 0 : clamp((res.kvCacheMiB / maxMiB) * rw, 4, rw);
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";
@@ -1713,7 +1714,21 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       ctx.fillRect(rx, ry + 4, rw, barH);
       ctx.fillStyle = PALETTE.purple;
       ctx.fillRect(rx, ry + 4, gqaW, barH);
-      ry += rowStep;
+
+      const tickY = ry + 4 + barH + 10;
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("0", rx, tickY);
+      if (rw >= 72) {
+        ctx.textAlign = "center";
+        ctx.fillText("2G", rx + rw * 0.5, tickY);
+      }
+      ctx.textAlign = "right";
+      ctx.fillText("4G", rx + rw, tickY);
+      ctx.textAlign = "left";
+
+      ry = Math.max(tickY + 12, ry + rowStep);
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isRightCompact ? "9px sans-serif" : "10px sans-serif";

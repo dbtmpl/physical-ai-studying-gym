@@ -746,7 +746,10 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       const lw = track.isSideTrack ? Math.max(60, track.sideX - left.x - 14) : Math.max(80, left.w - 12);
       const barH = isCompact ? 11 : 16;
       let ly = left.y + (isCompact ? 12 : 18);
-      const maxMacs = Math.max(res.denseMacsM, 1);
+      const logMin = 0.5;
+      const logMax = 4.3;
+      const macsFrac = (m: number) =>
+        m <= 1e-6 ? 0 : clamp((Math.log10(m) - logMin) / (logMax - logMin), 0, 1);
 
       ctx.fillStyle = PALETTE.ink;
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
@@ -755,8 +758,9 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(lx, ly, lw, barH);
       ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(lx, ly, lw * clamp(res.denseMacsM / maxMacs, 0.02, 1), barH);
-      ly += isCompact ? 26 : 36;
+      const denseW = res.denseMacsM <= 1e-6 ? 0 : Math.max(2, lw * macsFrac(res.denseMacsM));
+      ctx.fillRect(lx, ly, denseW, barH);
+      ly += isCompact ? 24 : 32;
 
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`Sparse: ${res.sparseMacsM.toFixed(1)}M MACs`, lx, ly);
@@ -764,11 +768,32 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(lx, ly, lw, barH);
       ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(lx, ly, lw * clamp(res.sparseMacsM / maxMacs, 0.02, 1), barH);
+      const sparseW = res.sparseMacsM <= 1e-6 ? 0 : Math.max(2, lw * macsFrac(res.sparseMacsM));
+      ctx.fillRect(lx, ly, sparseW, barH);
+
+      const tickY = ly + barH + 10;
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8px ui-monospace, monospace";
+      const logTicks = lw >= 110
+        ? [
+            { log: 1.0, label: "10M" },
+            { log: 3.0, label: "1G" },
+            { log: 4.0, label: "10G" }
+          ]
+        : [
+            { log: 1.0, label: "10M" },
+            { log: 4.0, label: "10G" }
+          ];
+      for (const tk of logTicks) {
+        const tx = lx + clamp((tk.log - logMin) / (logMax - logMin), 0, 1) * lw;
+        ctx.textAlign = "center";
+        ctx.fillText(tk.label, clamp(tx, lx + 10, lx + lw - 10), tickY);
+      }
+      ctx.textAlign = "left";
 
       const speedY = track.isSideTrack
-        ? Math.min(left.y + left.h - 4, ly + barH + 16)
-        : Math.min(left.y + left.h - 68, ly + barH + 22);
+        ? Math.min(left.y + left.h - 4, Math.max(tickY + 13, ly + barH + 22))
+        : Math.min(left.y + left.h - 68, Math.max(tickY + 13, ly + barH + 24));
       ctx.fillStyle = PALETTE.green;
       ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 11px sans-serif";
       ctx.fillText(`Speedup: ${res.speedupRatio.toFixed(1)}x Faster`, lx, speedY);

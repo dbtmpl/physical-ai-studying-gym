@@ -151,8 +151,7 @@ const Lab46Inspector: React.FC<LabInspectorProps<Lab46Sim>> = ({ sim, params }) 
   const yOf = (v: number) => padT + plotH - clamp(v, 0, 1) * plotH;
 
   const tPts = nerf.samples.map((s, i) => `${xOf(i).toFixed(1)},${yOf(s.transmittance).toFixed(1)}`).join(" ");
-  const maxW = Math.max(0.1, nerf.peakWeight);
-  const wPts = nerf.samples.map((s, i) => `${xOf(i).toFixed(1)},${yOf(s.weight / maxW).toFixed(1)}`).join(" ");
+  const wPts = nerf.samples.map((s, i) => `${xOf(i).toFixed(1)},${yOf(s.weight).toFixed(1)}`).join(" ");
 
   return React.createElement(
     "div",

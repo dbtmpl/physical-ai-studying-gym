@@ -1094,7 +1094,11 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       ctx.lineWidth = 1;
       ctx.strokeRect(rx, ry, rw, rh);
 
-      const yMax = 1.6;
+      const yMax = 4.0;
+      const zMeanSq =
+        sim.matchNoisePx > 1e-9
+          ? (res.theoreticalSigmaZ * 600 * sim.baselineM) / sim.matchNoisePx
+          : 5.75 * 5.75;
       ctx.save();
       ctx.beginPath();
       ctx.rect(rx, ry, rw, rh);
@@ -1106,7 +1110,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       const steps = 40;
       for (let i = 0; i <= steps; i++) {
         const b = 0.05 + (i / steps) * 4.95;
-        const sig = (5.75 * 5.75 * Math.max(0.2, sim.matchNoisePx)) / (600 * b);
+        const sig = (zMeanSq * sim.matchNoisePx) / (600 * b);
         const px = rx + ((b - 0.05) / 4.95) * rw;
         const py = ry + rh - clamp(sig / yMax, 0, 1) * (rh - 4) - 2;
         if (i === 0) ctx.moveTo(px, py);
@@ -1123,9 +1127,12 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       ctx.restore();
 
       ctx.fillStyle = PALETTE.sub;
-      ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+      ctx.font = "8px ui-monospace, monospace";
       ctx.textAlign = "right";
       ctx.fillText(`${yMax.toFixed(1)}m`, rx - 3, ry + 8);
+      if (rh >= 38) {
+        ctx.fillText("2.0m", rx - 3, ry + rh * 0.5 + 3);
+      }
       ctx.fillText("0m", rx - 3, ry + rh);
       ctx.textAlign = "left";
       ctx.fillText("B=0.05m", rx, ry + rh + 12);
@@ -1206,7 +1213,7 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       const rx = right.x + 8;
       const rw = Math.max(60, right.w - 16);
       let ry = right.y + (isCompact ? 11 : 14);
-      const maxLam = Math.max(res.lambda1, 1);
+      const maxLam = 2.0;
 
       ctx.font = isCompact ? "bold 9px sans-serif" : "bold 10px sans-serif";
       ctx.fillStyle = res.apertureAmbiguous ? PALETTE.red : PALETTE.green;
@@ -1224,12 +1231,14 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(rx, ry, rw, 7);
       ctx.fillStyle = PALETTE.blue;
-      ctx.fillRect(rx, ry, rw * clamp(res.lambda1 / maxLam, 0.04, 1), 7);
+      const lam1W = res.lambda1 < 1e-6 ? 0 : rw * clamp(res.lambda1 / maxLam, 0, 1);
+      ctx.fillRect(rx, ry, lam1W, 7);
       ry += 10;
       ctx.fillStyle = PALETTE.soft;
       ctx.fillRect(rx, ry, rw, 7);
       ctx.fillStyle = res.apertureAmbiguous ? PALETTE.red : PALETTE.green;
-      ctx.fillRect(rx, ry, rw * clamp(res.lambda2 / maxLam, 0.02, 1), 7);
+      const lam2W = res.lambda2 < 1e-6 ? 0 : rw * clamp(res.lambda2 / maxLam, 0, 1);
+      ctx.fillRect(rx, ry, lam2W, 7);
       ry += isCompact ? 13 : 16;
 
       // Velocity space (u, v) constraint plot if height allows
@@ -1322,9 +1331,8 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       ctx.strokeStyle = PALETTE.line;
       ctx.strokeRect(gx, gy, gw, gh);
 
-      const allVals = [...res.dStar, ...res.dPred, ...res.dAligned];
-      const vMin = Math.min(0, ...allVals);
-      const vMax = Math.max(8, ...allVals);
+      const vMin = -5;
+      const vMax = 28;
       const toPt = (i: number, v: number): [number, number] => [
         gx + (i / (res.dStar.length - 1)) * gw,
         gy + gh - ((v - vMin) / Math.max(1e-6, vMax - vMin)) * (gh - 6) - 3
@@ -1370,26 +1378,42 @@ export const labV5EpipolarOpticalFlowDepthPointmaps: LabDefinition<LabV5Sim> = {
       const rx = right.x + 8;
       const rw = Math.max(60, right.w - 16);
       let ry = right.y + (isCompact ? 13 : 16);
-      const maxErr = Math.max(1.0, res.naiveL1Error);
+      const maxErr = 16.0;
+      const errBarH = isCompact ? 10 : 13;
 
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`Naive L1 Error: ${res.naiveL1Error.toFixed(2)} m`, rx, ry);
       ry += 7;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, isCompact ? 10 : 13);
+      ctx.fillRect(rx, ry, rw, errBarH);
       ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(rx, ry, rw * clamp(res.naiveL1Error / maxErr, 0.03, 1), isCompact ? 10 : 13);
+      const naiveW = res.naiveL1Error <= 1e-6 ? 0 : rw * clamp(res.naiveL1Error / maxErr, 0, 1);
+      ctx.fillRect(rx, ry, naiveW, errBarH);
       ry += isCompact ? 22 : 28;
 
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(`SSI-Aligned L1: ${res.ssiAlignedError.toFixed(3)} m`, rx, ry);
       ry += 7;
       ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rx, ry, rw, isCompact ? 10 : 13);
+      ctx.fillRect(rx, ry, rw, errBarH);
       ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(rx, ry, rw * clamp(res.ssiAlignedError / maxErr, 0.02, 1), isCompact ? 10 : 13);
-      ry += isCompact ? 22 : 28;
+      const ssiW = res.ssiAlignedError <= 1e-6 ? 0 : rw * clamp(res.ssiAlignedError / maxErr, 0, 1);
+      ctx.fillRect(rx, ry, ssiW, errBarH);
+
+      const errTickY = ry + errBarH + 10;
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("0", rx, errTickY);
+      if (rw >= 72) {
+        ctx.textAlign = "center";
+        ctx.fillText("8", rx + rw * 0.5, errTickY);
+      }
+      ctx.textAlign = "right";
+      ctx.fillText("16m", rx + rw, errTickY);
+      ctx.textAlign = "left";
+      ry = Math.max(errTickY + 13, ry + (isCompact ? 22 : 28));
 
       if (ry + 10 <= right.y + right.h - 2) {
         ctx.fillStyle = PALETTE.purple;

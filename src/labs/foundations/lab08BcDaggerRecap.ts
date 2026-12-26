@@ -1393,19 +1393,39 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         { label: narrowFlops ? "CFM (Sim-Free)" : "CFM (Simulation-Free)", val: fl.cfmFlops, color: PALETTE.green },
         { label: narrowFlops ? "MeanFlow (1-NFE)" : "MeanFlow (1-NFE Inference)", val: fl.meanFlowInferFlops, color: PALETTE.blue }
       ];
-      const maxLog = Math.log10(Math.max(10, fl.cnfExactFlops));
-      const minLog = Math.log10(Math.max(1, fl.meanFlowInferFlops * 0.4));
+      const minLog = 2.4;
+      const maxLog = 10.6;
       const compactFlops = fInner.h < 150;
       const barH = isFullFlops ? (compactFlops ? 12 : 20) : 8;
       const topPad = isFullFlops ? (compactFlops ? 6 : 16) : 4;
-      const botReserve = isFullFlops ? (compactFlops ? 26 : 56) : 10;
+      const botReserve = isFullFlops ? (compactFlops ? 30 : 58) : 14;
       const rowGap = Math.max(18, (fInner.h - topPad - botReserve) / items.length);
       ctx.save();
+      const tickDefs = [
+        { exp: 3, label: "10³" },
+        { exp: 6, label: "10⁶" },
+        { exp: 9, label: "10⁹" }
+      ];
+      const barsTopY = fInner.y + topPad + (isFullFlops && !compactFlops ? 17 : 12);
+      const barsBotY = fInner.y + topPad + (items.length - 1) * rowGap + (isFullFlops && !compactFlops ? 17 : 12) + barH;
+      if (fInner.w >= 120) {
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 2]);
+        for (const tk of tickDefs) {
+          const tx = fInner.x + ((tk.exp - minLog) / (maxLog - minLog)) * fInner.w;
+          ctx.beginPath();
+          ctx.moveTo(tx, barsTopY);
+          ctx.lineTo(tx, barsBotY + 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
       items.forEach((it, idx) => {
         const y = fInner.y + topPad + idx * rowGap;
         const t = clamp(
-          (Math.log10(Math.max(1, it.val)) - minLog) / Math.max(0.5, maxLog - minLog),
-          0.08,
+          (Math.log10(Math.max(1, it.val)) - minLog) / (maxLog - minLog),
+          0.02,
           1
         );
         ctx.font = isFullFlops && !narrowFlops
@@ -1427,6 +1447,15 @@ export const lab08BcDaggerRecap: LabDefinition<Lab08Sim> = {
         ctx.fillStyle = it.color;
         ctx.fillRect(fInner.x, barY, fInner.w * t, barH);
       });
+      if (fInner.w >= 120 && barsBotY + 12 <= fInner.y + fInner.h - (isFullFlops ? 22 : 2)) {
+        ctx.font = "500 8px ui-monospace, monospace";
+        ctx.fillStyle = PALETTE.mute;
+        ctx.textAlign = "center";
+        for (const tk of tickDefs) {
+          const tx = fInner.x + ((tk.exp - minLog) / (maxLog - minLog)) * fInner.w;
+          ctx.fillText(tk.label, tx, barsBotY + 11);
+        }
+      }
 
       if (isFullFlops) {
         drawPillLabel(

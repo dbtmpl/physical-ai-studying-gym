@@ -40,6 +40,12 @@ const CLOUD_Y_MAX = 0.88;
 const CLOUD_W = CLOUD_X_MAX - CLOUD_X_MIN;
 const CLOUD_H = CLOUD_Y_MAX - CLOUD_Y_MIN;
 
+const ADJOINT_MAX_BAR = 2.1;
+
+function loadBarHeight(scaleY: number, load: number): number {
+  return clamp((load / ADJOINT_MAX_BAR) * scaleY * 1.4, 4, scaleY * 1.6);
+}
+
 export interface Lab03Sim {
   targetNodeIdx: number;
   targetLoad: number;
@@ -52,6 +58,8 @@ export interface Lab03Sim {
   conformalRes: ConformalResult;
   lastAdjointKey: string;
   lastConformalKey: string;
+  activeShowBottom?: boolean;
+  activeStackCards?: boolean;
 }
 
 function syncTestShiftFromParams(sim: Lab03Sim, params: LabParams): void {
@@ -228,12 +236,14 @@ function buildHandles(safe: SafeRect, state: LabRenderState<Lab03Sim>): DragHand
   const showRevolve = hasLayer(state, "revolve");
   const showBottom = showFdCost || showRevolve;
   const stackCards = showFdCost && showRevolve && frame.w < 500;
+  state.sim.activeShowBottom = showBottom;
+  state.sim.activeStackCards = stackCards;
   const layout = getAdjointNodeLayout(frame, showBottom, stackCards);
   const node = layout.nodePositions[state.sim.targetNodeIdx];
   const handleY = clamp(
-    layout.baseY - state.sim.targetLoad * layout.scaleY,
+    layout.baseY - loadBarHeight(layout.scaleY, state.sim.targetLoad),
     frame.y + 30,
-    layout.baseY - 10
+    layout.baseY - 4
   );
   const sub = SUB_DIGITS[state.sim.targetNodeIdx] ?? String(state.sim.targetNodeIdx);
   const all: DragHandle[] = [
@@ -1284,10 +1294,12 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       sim.testY = c.y;
       ensureConformal(sim, ctx.params);
     } else if (handleId === "targetLoad") {
-      const stackCards = frame.w < 500;
-      const layout = getAdjointNodeLayout(frame, true, stackCards);
-      const rawLoad = (layout.baseY - ctx.y) / layout.scaleY;
-      sim.targetLoad = clamp(rawLoad, 0.2, 2.1);
+      const showBottom = sim.activeShowBottom ?? true;
+      const stackCards = sim.activeStackCards ?? (showBottom && frame.w < 500);
+      const layout = getAdjointNodeLayout(frame, showBottom, stackCards);
+      const rawLoad =
+        ((layout.baseY - ctx.y) / (layout.scaleY * 1.4)) * ADJOINT_MAX_BAR;
+      sim.targetLoad = clamp(rawLoad, 0.2, ADJOINT_MAX_BAR);
       ensureAdjoint(sim);
     }
   },
@@ -1318,6 +1330,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       const showRevolve = hasLayer(state, "revolve");
       const showBottomCards = showFdCost || showRevolve;
       const stackCards = showFdCost && showRevolve && frame.w < 500;
+      state.sim.activeShowBottom = showBottomCards;
+      state.sim.activeStackCards = stackCards;
       const layout = getAdjointNodeLayout(frame, showBottomCards, stackCards);
       const nodes = layout.nodePositions;
 
@@ -1378,17 +1392,12 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       }
 
       // Draw each node state bar u_i, target u*_i, and sensitivity dJ/dtheta_i
-      const maxBar = Math.max(2.0, state.sim.targetLoad);
       const uLabelOffset = layout.compactChain ? (showAdjoint ? 30 : 24) : 42;
       const lamStepY = layout.compactChain ? 10 : 12;
       for (let i = 0; i < 6; i++) {
         const pt = nodes[i];
-        const uH = clamp((adj.u[i] / maxBar) * layout.scaleY * 1.4, 4, layout.scaleY * 1.6);
-        const tH = clamp(
-          (adj.uTarget[i] / maxBar) * layout.scaleY * 1.4,
-          4,
-          layout.scaleY * 1.6
-        );
+        const uH = loadBarHeight(layout.scaleY, adj.u[i]);
+        const tH = loadBarHeight(layout.scaleY, adj.uTarget[i]);
 
         // State bar u_i
         drawRoundedBox(ctx, pt.x - 11, layout.baseY - uH, 22, uH, 5, {
@@ -1439,16 +1448,22 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           ctx.fillText(`Solve Cost (|θ| = ${paramDim})`, frame.x + 12, cardY + (cardH < 52 ? 14 : 18));
 
           const barW = Math.max(32, cardW - 132);
-          const adjBarW = Math.max(6, (2 / scaling.fdSolves) * barW);
+          const logMaxSolves = Math.log10(2050);
+          const fdBarW = clamp(
+            (Math.log10(Math.max(1, scaling.fdSolves)) / logMaxSolves) * barW,
+            6,
+            barW
+          );
+          const adjBarW = clamp((Math.log10(2) / logMaxSolves) * barW, 6, barW);
           const barY1 = cardY + (cardH < 52 ? 21 : 28);
           const barY2 = cardY + (cardH < 52 ? 32 : 42);
           ctx.fillStyle = PALETTE.red;
-          ctx.fillRect(frame.x + 12, barY1, barW, 7);
+          ctx.fillRect(frame.x + 12, barY1, fdBarW, 7);
           ctx.fillStyle = PALETTE.green;
           ctx.fillRect(frame.x + 12, barY2, adjBarW, 7);
           ctx.font = '600 9.5px ui-monospace, monospace';
           ctx.fillStyle = PALETTE.red;
-          ctx.fillText(`FD: ${scaling.fdSolves}`, frame.x + 18 + barW, barY1 + 7);
+          ctx.fillText(`FD: ${scaling.fdSolves}`, frame.x + 18 + fdBarW, barY1 + 7);
           ctx.fillStyle = PALETTE.green;
           ctx.fillText(`Adjoint: 2 (O(1))`, frame.x + 18 + adjBarW, barY2 + 7);
         }
@@ -1470,7 +1485,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
             revY + (cardH < 52 ? 14 : 18)
           );
 
-          const maxMem = Math.max(30, scaling.adTapeVramMB);
+          const maxMem = 260;
           const memBarW = Math.max(26, cardW - 160);
           const adMemW = clamp((scaling.adTapeVramMB / maxMem) * memBarW, 8, memBarW);
           const adjMemW = clamp((scaling.adjointVramMB / maxMem) * memBarW, 8, memBarW);
@@ -1603,11 +1618,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     // Bottom Split vs Weighted error band comparison bar inside cloudFrame
     const bandY = vp.y0 + vp.h + 8;
     const wqFinite = Number.isFinite(conf.weightedQuantile);
-    const maxQ = Math.max(
-      0.45,
-      conf.splitQuantile,
-      showWeighted && wqFinite ? conf.weightedQuantile : conf.splitQuantile * 1.4
-    );
+    const maxQ = 1.25;
     const barMaxW = Math.max(50, vp.w - 155);
     const splitW = clamp((conf.splitQuantile / maxQ) * barMaxW, 8, barMaxW);
     const weightW = wqFinite ? clamp((conf.weightedQuantile / maxQ) * barMaxW, 8, barMaxW) : barMaxW;
@@ -1622,11 +1633,11 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     ctx.fillText(conf.splitQuantile.toFixed(3), vp.x0 + 84 + splitW, bandY + 8);
 
     if (showWeighted) {
-      ctx.fillStyle = !wqFinite || conf.fallbackTriggered ? PALETTE.red : PALETTE.blue;
+      ctx.fillStyle = !wqFinite ? PALETTE.amber : conf.fallbackTriggered ? PALETTE.red : PALETTE.blue;
       ctx.fillText("Wtd τ̂_w:", vp.x0, bandY + 23);
       ctx.fillRect(vp.x0 + 78, bandY + 16, weightW, 8);
       ctx.fillText(
-        wqFinite ? conf.weightedQuantile.toFixed(3) : "+∞ ABSTAIN",
+        wqFinite ? conf.weightedQuantile.toFixed(3) : "ABSTAIN (+∞)",
         vp.x0 + 84 + weightW,
         bandY + 23
       );
@@ -1771,5 +1782,6 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         bounds: { x: cloudFrame.x, y: cloudFrame.y + 22, w: cloudFrame.w, h: Math.max(40, cloudFrame.h - 22) }
       });
     }
-  }
+  },
+  Inspector: Lab03Inspector
 };

@@ -82,7 +82,7 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const maxZ = 36;
-  const maxF = 240;
+  const maxF = 350;
 
   const toX = (z: number) => padL + (clamp(z, 0, maxZ) / maxZ) * plotW;
   const toY = (f: number) => padT + plotH - (clamp(f, 0, maxF) / maxF) * plotH;
@@ -96,9 +96,6 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
   const curX = toX(curZ);
   const curY = toY(peg.currentForceN);
   const strokeColor = peg.jammed ? PALETTE.red : PALETTE.green;
-
-  const t1Abs = Math.min(100, Math.abs(torques.tau1));
-  const t2Abs = Math.min(100, Math.abs(torques.tau2));
 
   return React.createElement(
     "div",
@@ -163,7 +160,7 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
       React.createElement(
         "text",
         { x: padL - 4, y: padT + 4, textAnchor: "end", fontSize: 8.5, fill: PALETTE.sub },
-        "240N"
+        "350N"
       ),
       React.createElement(
         "text",
@@ -209,10 +206,13 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
         "Joint Torques τ = Jᵀ(q) F_ext"
       ),
       ...[
-        { label: "Shoulder τ₁", val: torques.tau1, pct: (t1Abs / 120) * 100, color: PALETTE.blue },
-        { label: "Elbow τ₂", val: torques.tau2, pct: (t2Abs / 70) * 100, color: PALETTE.purple }
-      ].map((row, idx) =>
-        React.createElement(
+        { label: "Shoulder τ₁", val: torques.tau1, maxAbs: 120, color: PALETTE.blue },
+        { label: "Elbow τ₂", val: torques.tau2, maxAbs: 70, color: PALETTE.purple }
+      ].map((row, idx) => {
+        const isZero = Math.abs(row.val) < 1e-3;
+        const halfPct = isZero ? 0 : clamp((Math.abs(row.val) / row.maxAbs) * 50, 0, 50);
+        const leftPct = row.val >= 0 ? 50 : 50 - halfPct;
+        return React.createElement(
           "div",
           { key: idx, style: { display: "flex", alignItems: "center", gap: "8px", fontSize: "10.5px" } },
           React.createElement("span", { style: { width: "74px", color: PALETTE.ink, fontWeight: 600 } }, row.label),
@@ -220,6 +220,7 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
             "div",
             {
               style: {
+                position: "relative",
                 flex: 1,
                 height: "8px",
                 background: PALETTE.soft,
@@ -229,10 +230,23 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
             },
             React.createElement("div", {
               style: {
-                width: `${clamp(row.pct, 2, 100)}%`,
+                position: "absolute",
+                left: "50%",
+                top: 0,
+                bottom: 0,
+                width: "1px",
+                background: PALETTE.mute
+              }
+            }),
+            React.createElement("div", {
+              style: {
+                position: "absolute",
+                left: `${leftPct}%`,
+                top: 0,
+                width: `${halfPct}%`,
                 height: "100%",
                 background: row.color,
-                borderRadius: "4px"
+                borderRadius: "2px"
               }
             })
           ),
@@ -241,8 +255,8 @@ const PegInspector: React.FC<LabInspectorProps<PegSimState>> = ({ sim, params })
             { style: { width: "54px", textAlign: "right", fontFamily: "monospace", fontWeight: 600 } },
             `${row.val.toFixed(1)} N·m`
           )
-        )
-      )
+        );
+      })
     )
   );
 };
@@ -985,17 +999,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       label: string,
       labelDy: number
     ) => {
-      const mag = clamp(Math.abs(tau) / 70, 0.12, 1);
-      const dir = tau >= 0 ? 1 : -1;
-      const start = -Math.PI * 0.5;
-      const end = start + dir * mag * Math.PI * 1.45;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(jx, jy, r, start, end, dir < 0);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
+      if (Math.abs(tau) >= 1e-3) {
+        const mag = clamp(Math.abs(tau) / 70, 0.04, 1);
+        const dir = tau >= 0 ? 1 : -1;
+        const start = -Math.PI * 0.5;
+        const end = start + dir * mag * Math.PI * 1.45;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(jx, jy, r, start, end, dir < 0);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
 
       drawPillLabel(ctx, label, jx, jy + labelDy, {
         color,

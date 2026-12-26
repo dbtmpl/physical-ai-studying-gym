@@ -162,9 +162,9 @@ function getSchurLeftGeom(lp: SafeRect, sim: LabM2Sim) {
 function getStudentLeftPlotBox(lp: SafeRect) {
   const topBand = lp.h < 100 ? 20 : 24;
   const botBand = lp.h < 100 ? 12 : 16;
-  const plotX = lp.x + 10;
+  const plotX = lp.x + 28;
   const plotY = lp.y + topBand;
-  const plotW = Math.max(40, lp.w - 20);
+  const plotW = Math.max(40, lp.w - 36);
   const plotH = Math.max(26, lp.h - topBand - botBand);
   return { plotX, plotY, plotW, plotH };
 }
@@ -992,9 +992,9 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         { align: "right" }
       );
 
-      const plotX = rp.x + 10;
+      const plotX = rp.x + 28;
       const plotY = rp.y + pillsH + 6;
-      const plotW = Math.max(40, rp.w - 20);
+      const plotW = Math.max(40, rp.w - 36);
       const plotH = Math.max(26, rp.h - pillsH - 20);
       const baseY = plotY + plotH;
 
@@ -1002,12 +1002,22 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       const gMax = part.grid1[part.grid1.length - 1];
       const gSpan = Math.max(1e-6, gMax - gMin);
       const toPlotX = (x: number) => plotX + ((x - gMin) / gSpan) * plotW;
-      const maxPdf = Math.max(...part.marginalPdf, ...part.conditionalPdf, 0.45) * 1.1;
-      const toPlotY = (pdfVal: number) => baseY - clamp(pdfVal / maxPdf, 0, 1) * (plotH - 4);
+      const maxPdf = Math.max(1.05, (1 / (Math.max(0.3, sim.sigma1) * Math.sqrt(2 * Math.PI))) * 2.4);
+      const toPlotY = (pdfVal: number) => baseY - (pdfVal / maxPdf) * (plotH - 4);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const schurTicks = plotH < 38 ? [0, maxPdf] : [0, maxPdf * 0.5, maxPdf];
+      for (const tv of schurTicks) {
+        const label = tv === 0 ? "0" : tv.toFixed(2);
+        ctx.fillText(label, plotX - 4, toPlotY(tv));
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -1093,12 +1103,31 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       const gMin = stud.grid[0];
       const gMax = stud.grid[stud.grid.length - 1];
       const toPlotX = getStudentToPlotX(plotX, plotW, gMin, gMax);
-      const maxPdf = Math.max(...stud.gaussianPdf, ...stud.studentPdf, 0.4) * 1.1;
-      const toPlotY = (pdfVal: number) => baseY - clamp(pdfVal / maxPdf, 0, 1) * (plotH - 4);
+      const maxPdf = 0.55;
+      const toPlotY = (pdfVal: number) => baseY - (pdfVal / maxPdf) * (plotH - 4);
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const studTicks =
+        plotH < 40
+          ? [
+              { val: 0, label: "0" },
+              { val: 0.5, label: "0.50" }
+            ]
+          : [
+              { val: 0, label: "0" },
+              { val: 0.25, label: "0.25" },
+              { val: 0.5, label: "0.50" }
+            ];
+      for (const tk of studTicks) {
+        ctx.fillText(tk.label, plotX - 4, toPlotY(tk.val));
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -1315,9 +1344,9 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         { align: "right" }
       );
 
-      const rPlotX = rp.x + 10;
+      const rPlotX = rp.x + 28;
       const rPlotY = rp.y + rightPillsH + 6;
-      const rPlotW = Math.max(40, rp.w - 20);
+      const rPlotW = Math.max(40, rp.w - 36);
       const rPlotH = Math.max(26, rp.h - rightPillsH - 20);
       const rBaseY = rPlotY + rPlotH;
 
@@ -1325,7 +1354,29 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       ctx.lineWidth = 1;
       ctx.strokeRect(rPlotX, rPlotY, rPlotW, rPlotH);
 
-      const maxPost = Math.max(...betaRes.posteriorPdf, 1e-6) * 1.1;
+      const maxPost = 8.5;
+      const peakPost = Math.max(...betaRes.posteriorPdf);
+      const betaCapped = peakPost > maxPost;
+
+      ctx.fillStyle = PALETTE.mute;
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const betaTicks =
+        rPlotH < 38
+          ? [
+              { val: 0, label: "0" },
+              { val: 8.5, label: betaCapped ? "8.5↑" : "8.5" }
+            ]
+          : [
+              { val: 0, label: "0" },
+              { val: 4.25, label: "4.25" },
+              { val: 8.5, label: betaCapped ? "8.5↑" : "8.5" }
+            ];
+      for (const tk of betaTicks) {
+        const ty = rBaseY - (tk.val / maxPost) * (rPlotH - 4);
+        ctx.fillText(tk.label, rPlotX - 4, ty);
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -1349,7 +1400,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       ctx.beginPath();
       betaRes.grid.forEach((th, idx) => {
         const sx = rPlotX + th * rPlotW;
-        const sy = rBaseY - clamp(betaRes.posteriorPdf[idx] / maxPost, 0, 1) * (rPlotH - 4);
+        const sy = rBaseY - (betaRes.posteriorPdf[idx] / maxPost) * (rPlotH - 4);
         if (idx === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });

@@ -780,28 +780,50 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
       }
 
       // Error bars positioned with safe clearance above the bottom track
-      const maxErr = Math.max(0.1, res.planarEquivError, res.groupEquivError);
+      const maxErr = 2.2;
       const barAreaX = layout.sideBySide ? layout.rightColX : left.x + 12;
       const barAreaW = layout.sideBySide ? layout.rightColW - 4 : left.w - 24;
       const barStartY = layout.sideBySide
         ? left.y + 12
         : layout.gridY + layout.gridPx + 14;
       const barStep = layout.sideBySide ? 24 : 26;
-      const pW = Math.max(4, Math.min(barAreaW, (res.planarEquivError / maxErr) * barAreaW));
-      const gW = Math.max(4, Math.min(barAreaW, (res.groupEquivError / maxErr) * barAreaW));
+      const pW = res.planarEquivError < 1e-9 ? 0 : Math.min(barAreaW, Math.max(2, (res.planarEquivError / maxErr) * barAreaW));
+      const gW = res.groupEquivError < 1e-9 ? 0 : Math.min(barAreaW, Math.max(2, (res.groupEquivError / maxErr) * barAreaW));
 
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(`Planar Err: ${res.planarEquivError.toFixed(3)}`, barAreaX, barStartY);
-      ctx.fillStyle = PALETTE.red;
-      ctx.fillRect(barAreaX, barStartY + 3, pW, 8);
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(barAreaX, barStartY + 3, barAreaW, 8);
+      if (pW > 0) {
+        ctx.fillStyle = PALETTE.red;
+        ctx.fillRect(barAreaX, barStartY + 3, pW, 8);
+      }
 
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText(`Group Err: ${res.groupEquivError.toExponential(1)}`, barAreaX, barStartY + barStep);
-      ctx.fillStyle = PALETTE.green;
-      ctx.fillRect(barAreaX, barStartY + barStep + 3, gW, 8);
+      ctx.fillStyle = PALETTE.soft;
+      ctx.fillRect(barAreaX, barStartY + barStep + 3, barAreaW, 8);
+      if (gW > 0) {
+        ctx.fillStyle = PALETTE.green;
+        ctx.fillRect(barAreaX, barStartY + barStep + 3, gW, 8);
+      }
+
+      // [0, 1, 2] scale ticks
+      const tickY = barStartY + barStep + 13;
+      if (tickY + 9 <= layout.trackY - 4 && barAreaW >= 60) {
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textBaseline = "top";
+        for (const tv of [0, 1, 2]) {
+          const tx = barAreaX + (tv / maxErr) * barAreaW;
+          ctx.textAlign = tv === 0 ? "left" : "center";
+          ctx.fillText(String(tv), tx, tickY);
+        }
+        ctx.textBaseline = "alphabetic";
+      }
 
       // 4-stop rotation track below error bars
       ctx.strokeStyle = PALETTE.line;

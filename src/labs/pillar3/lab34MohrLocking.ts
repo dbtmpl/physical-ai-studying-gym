@@ -76,23 +76,17 @@ function getMohrGeometry(safe: SafeRect, showRight = true) {
 
 function getMohrCircleTransform(
   rightInner: SafeRect,
-  mohr: MohrCircleResult,
-  mohrBase: MohrCircleResult
+  _mohr: MohrCircleResult,
+  _mohrBase: MohrCircleResult
 ) {
-  const maxAbsSigma = Math.max(
-    140,
-    Math.abs(mohr.sigma1) + 20,
-    Math.abs(mohr.sigma2) + 20,
-    Math.abs(mohrBase.sigma1) + 20,
-    Math.abs(mohrBase.sigma2) + 20
-  );
-  const maxR = Math.max(40, mohr.radius + 20);
+  const maxAbsSigma = 280;
+  const maxR = 140;
   const scale = clamp(
     Math.min(
       (rightInner.w * 0.4) / maxAbsSigma,
       (rightInner.h * 0.36) / maxR
     ),
-    0.32,
+    0.24,
     2.4
   );
   const ox = rightInner.cx;
@@ -297,7 +291,9 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
   const W = 276;
   const H = 138;
   const midX = W * 0.5;
-  const sigScale = 0.65;
+  const sigScale = 0.55;
+  const meanBarW = Math.abs(m.sigmaMean) < 1e-3 ? 0 : Math.abs(clamp(m.sigmaMean * sigScale, -110, 110));
+  const vmBarW = m.vonMises < 1e-3 ? 0 : clamp(m.vonMises * 0.95, 0, W - 28);
 
   return h(
     "div",
@@ -339,7 +335,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
       h("rect", {
         x: m.sigmaMean >= 0 ? midX : midX + clamp(m.sigmaMean * sigScale, -110, 0),
         y: 42,
-        width: Math.max(3, Math.abs(clamp(m.sigmaMean * sigScale, -110, 110))),
+        width: meanBarW,
         height: 12,
         rx: 4,
         fill: PALETTE.purple
@@ -353,7 +349,7 @@ const Lab34Inspector: React.FC<LabInspectorProps<Lab34Sim>> = ({
       h("rect", {
         x: 14,
         y: 80,
-        width: clamp(m.vonMises * 1.15, 6, W - 28),
+        width: vmBarW,
         height: 12,
         rx: 4,
         fill: PALETTE.green
@@ -1458,6 +1454,39 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       ctx.fillText("+σ_n", rightInner.x + rightInner.w - 8, tr.oy - 8);
       ctx.fillText("-τ_n (up)", tr.ox - 6, rightInner.y + 14);
       ctx.fillText("+τ_n (down)", tr.ox - 6, rightInner.y + rightInner.h - 8);
+
+      // Compact MPa ticks on σ and τ axes
+      ctx.font = '500 8px ui-monospace, monospace';
+      ctx.fillStyle = PALETTE.sub;
+      const sigmaTick = 200 * tr.scale >= 28 ? 200 : 100;
+      for (const sgn of [-1, 1]) {
+        const val = sgn * sigmaTick;
+        const tx = tr.ox + val * tr.scale;
+        if (tx >= rightInner.x + 20 && tx <= rightInner.x + rightInner.w - 22 && Math.abs(tx - tr.ox) >= 28) {
+          ctx.beginPath();
+          ctx.moveTo(tx, tr.oy - 3);
+          ctx.lineTo(tx, tr.oy + 3);
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(`${val}`, tx, tr.oy + 4);
+        }
+      }
+      const tauTick = 100 * tr.scale >= 18 ? 100 : 50;
+      for (const sgn of [-1, 1]) {
+        const val = sgn * tauTick;
+        const ty = tr.oy + val * tr.scale;
+        if (ty >= rightInner.y + 22 && ty <= rightInner.y + rightInner.h - 22 && Math.abs(ty - tr.oy) >= 18) {
+          ctx.beginPath();
+          ctx.moveTo(tr.ox - 3, ty);
+          ctx.lineTo(tr.ox + 3, ty);
+          ctx.stroke();
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${val > 0 ? "+" : ""}${val}`, tr.ox + 5, ty);
+        }
+      }
+      ctx.textBaseline = "alphabetic";
 
       // Ghost baseline circle (p = 0) if hydrostatic pressure > 0
       if (p > 0.5) {

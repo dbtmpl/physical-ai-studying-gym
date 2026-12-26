@@ -322,57 +322,57 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
   const dx = (xMax - xMin) / (numPoints - 1);
   const grid: number[] = Array.from({ length: numPoints }, (_, i) => xMin + i * dx);
 
+  const qPoints = 561;
+  const qMin = -14;
+  const qMax = 14;
+  const qDx = (qMax - qMin) / (qPoints - 1);
+  const qGrid: number[] = Array.from({ length: qPoints }, (_, i) => qMin + i * qDx);
+
   const normPdf = (x: number, mu: number, sigma: number) => {
     const s = Math.max(1e-12, sigma);
     const diff = (x - mu) / s;
     return Math.exp(-0.5 * diff * diff) / (s * Math.sqrt(2 * Math.PI));
   };
 
-  const rawP = grid.map((x) => {
+  const evalRawP = (x: number) => {
     const g1 = normPdf(x, mu1, sigma1);
     const g2 = normPdf(x, mu2, sigma2);
-    return w1 * g1 + (1 - w1) * g2;
-  });
+    return Math.max(1e-15, w1 * g1 + (1 - w1) * g2);
+  };
 
-  const rawQ = grid.map((x) => normPdf(x, muQ, sigmaQ));
+  const evalRawQ = (x: number, m: number, s: number) => Math.max(1e-15, normPdf(x, m, s));
 
-  let intP = 0;
-  let intQ = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    intP += w * rawP[i] * dx;
-    intQ += w * rawQ[i] * dx;
+  const rawPWide = qGrid.map((x) => evalRawP(x));
+  const rawQWide = qGrid.map((x) => evalRawQ(x, muQ, sigmaQ));
+
+  let intPWide = 0;
+  let intQWide = 0;
+  for (let i = 0; i < qPoints; i++) {
+    const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+    intPWide += w * rawPWide[i] * qDx;
+    intQWide += w * rawQWide[i] * qDx;
   }
 
-  const p = rawP.map((val) => Math.max(1e-15, val / Math.max(1e-12, intP)));
-  const q = rawQ.map((val) => Math.max(1e-15, val / Math.max(1e-12, intQ)));
+  const scaleP = 1 / Math.max(1e-12, intPWide);
+  const scaleQ = 1 / Math.max(1e-12, intQWide);
 
-  let verifyP = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    verifyP += w * p[i] * dx;
-  }
-  const scaleP = 1 / verifyP;
-  for (let i = 0; i < numPoints; i++) p[i] *= scaleP;
+  const pWide = rawPWide.map((val) => val * scaleP);
+  const qWide = rawQWide.map((val) => val * scaleQ);
 
-  let verifyQ = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    verifyQ += w * q[i] * dx;
-  }
-  const scaleQ = 1 / verifyQ;
-  for (let i = 0; i < numPoints; i++) q[i] *= scaleQ;
+  // Evaluate visual grid [-6, 6] from exact untruncated PDFs normalized on [-14, 14]
+  const p = grid.map((x) => evalRawP(x) * scaleP);
+  const q = grid.map((x) => evalRawQ(x, muQ, sigmaQ) * scaleQ);
 
   let meanP = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    meanP += w * grid[i] * p[i] * dx;
+  for (let i = 0; i < qPoints; i++) {
+    const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+    meanP += w * qGrid[i] * pWide[i] * qDx;
   }
   let varP = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    const diff = grid[i] - meanP;
-    varP += w * diff * diff * p[i] * dx;
+  for (let i = 0; i < qPoints; i++) {
+    const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+    const diff = qGrid[i] - meanP;
+    varP += w * diff * diff * pWide[i] * qDx;
   }
   const stdP = Math.sqrt(Math.max(0.01, varP));
 
@@ -382,34 +382,52 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
   let klPQ = 0;
   let klQP = 0;
 
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    const pi = p[i];
-    const qi = Math.max(1e-15, q[i]);
+  for (let i = 0; i < qPoints; i++) {
+    const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+    const pi = pWide[i];
+    const qi = qWide[i];
 
-    entropyP -= w * pi * Math.log(pi) * dx;
-    entropyQ -= w * qi * Math.log(qi) * dx;
-    crossEntropy -= w * pi * Math.log(qi) * dx;
-    klPQ += w * pi * Math.log(pi / qi) * dx;
-    klQP += w * qi * Math.log(qi / pi) * dx;
+    entropyP -= w * pi * Math.log(pi) * qDx;
+    entropyQ -= w * qi * Math.log(qi) * qDx;
+    crossEntropy -= w * pi * Math.log(qi) * qDx;
+    klPQ += w * pi * Math.log(pi / qi) * qDx;
+    klQP += w * qi * Math.log(qi / pi) * qDx;
   }
 
-  const qStar = grid.map((x) => normPdf(x, meanP, stdP));
+  const qStarWide = qGrid.map((x) => evalRawQ(x, meanP, stdP));
   let intQStar = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    intQStar += w * qStar[i] * dx;
+  for (let i = 0; i < qPoints; i++) {
+    const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+    intQStar += w * qStarWide[i] * qDx;
   }
-  const normQStar = qStar.map((v) => Math.max(1e-15, v / Math.max(1e-12, intQStar)));
+  const scaleQStar = 1 / Math.max(1e-12, intQStar);
   let klPQAtMomentMatch = 0;
-  for (let i = 0; i < numPoints; i++) {
-    const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-    const pi = p[i];
-    const qsi = normQStar[i];
-    klPQAtMomentMatch += w * pi * Math.log(pi / qsi) * dx;
+  for (let i = 0; i < qPoints; i++) {
+    const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+    const pi = pWide[i];
+    const qsi = qStarWide[i] * scaleQStar;
+    klPQAtMomentMatch += w * pi * Math.log(pi / qsi) * qDx;
   }
 
   // Reverse KL mode-seeking optimization with fine coordinate descent refinement around peaks
+  const evalRevKlWide = (mCand: number, sCand: number): number => {
+    const qCand = qGrid.map((x) => evalRawQ(x, mCand, sCand));
+    let intC = 0;
+    for (let i = 0; i < qPoints; i++) {
+      const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+      intC += w * qCand[i] * qDx;
+    }
+    const scaleC = 1 / Math.max(1e-12, intC);
+    let klVal = 0;
+    for (let i = 0; i < qPoints; i++) {
+      const w = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+      const qi = qCand[i] * scaleC;
+      const pi = pWide[i];
+      klVal += w * qi * Math.log(qi / pi) * qDx;
+    }
+    return klVal;
+  };
+
   const tallerMu = w1 >= 0.5 ? mu1 : mu2;
   const tallerSigma = w1 >= 0.5 ? sigma1 : sigma2;
   let muRevOpt = tallerMu;
@@ -421,20 +439,7 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
   for (const mCand of testMus) {
     for (const sCand of testSigmas) {
       const sClamped = Math.max(0.1, sCand);
-      const qCand = grid.map((x) => normPdf(x, mCand, sClamped));
-      let intC = 0;
-      for (let i = 0; i < numPoints; i++) {
-        const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-        intC += w * qCand[i] * dx;
-      }
-      const qNorm = qCand.map((v) => Math.max(1e-15, v / Math.max(1e-12, intC)));
-      let klVal = 0;
-      for (let i = 0; i < numPoints; i++) {
-        const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-        const qi = qNorm[i];
-        const pi = Math.max(1e-15, p[i]);
-        klVal += w * qi * Math.log(qi / pi) * dx;
-      }
+      const klVal = evalRevKlWide(mCand, sClamped);
       if (klVal < minKlQP) {
         minKlQP = klVal;
         muRevOpt = mCand;
@@ -456,20 +461,7 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
         for (const ds of [-step, step]) {
           const mTry = curMu + dm;
           const sTry = Math.max(0.1, curSig + ds);
-          const qCand = grid.map((x) => normPdf(x, mTry, sTry));
-          let intC = 0;
-          for (let i = 0; i < numPoints; i++) {
-            const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-            intC += w * qCand[i] * dx;
-          }
-          const qNorm = qCand.map((v) => Math.max(1e-15, v / Math.max(1e-12, intC)));
-          let klVal = 0;
-          for (let i = 0; i < numPoints; i++) {
-            const w = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-            const qi = qNorm[i];
-            const pi = Math.max(1e-15, p[i]);
-            klVal += w * qi * Math.log(qi / pi) * dx;
-          }
+          const klVal = evalRevKlWide(mTry, sTry);
           if (klVal < curKl) {
             curKl = klVal;
             curMu = mTry;
@@ -491,8 +483,6 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
   const risk1Arr: number[] = [];
   const risk2Arr: number[] = [];
   const decisionArr: number[] = [];
-  let totalBayesRisk = 0;
-  let rejectCount = 0;
 
   for (let i = 0; i < numPoints; i++) {
     const x = grid[i];
@@ -511,22 +501,44 @@ export function computeDecisionKl(params: DecisionKlParams = {}): DecisionKlResu
     risk2Arr.push(r2);
 
     const minClassRisk = Math.min(r1, r2);
-    const wgt = i === 0 || i === numPoints - 1 ? 0.5 : 1.0;
-
     if (lambda < minClassRisk) {
       decisionArr.push(2);
-      rejectCount++;
-      totalBayesRisk += wgt * lambda * dx;
     } else if (r1 <= r2) {
       decisionArr.push(0);
-      totalBayesRisk += wgt * r1 * dx;
     } else {
       decisionArr.push(1);
-      totalBayesRisk += wgt * r2 * dx;
     }
   }
 
-  const abstentionFraction = rejectCount / numPoints;
+  let totalEvidenceMass = 0;
+  let rejectMass = 0;
+  let totalBayesRisk = 0;
+  for (let i = 0; i < qPoints; i++) {
+    const x = qGrid[i];
+    const likelihood1 = normPdf(x, mu1, sigma1);
+    const likelihood2 = normPdf(x, mu2, sigma2);
+    const evidence = pi1 * likelihood1 + (1 - pi1) * likelihood2;
+    const post1 = evidence > 1e-12 ? (pi1 * likelihood1) / evidence : 0.5;
+    const post2 = evidence > 1e-12 ? ((1 - pi1) * likelihood2) / evidence : 0.5;
+
+    const r1 = L12 * post2;
+    const r2 = L21 * post1;
+    const minClassRisk = Math.min(r1, r2);
+    const wgt = i === 0 || i === qPoints - 1 ? 0.5 : 1.0;
+
+    totalEvidenceMass += wgt * evidence * qDx;
+    if (lambda < minClassRisk) {
+      rejectMass += wgt * evidence * qDx;
+      totalBayesRisk += wgt * lambda * evidence * qDx;
+    } else if (r1 <= r2) {
+      totalBayesRisk += wgt * r1 * evidence * qDx;
+    } else {
+      totalBayesRisk += wgt * r2 * evidence * qDx;
+    }
+  }
+
+  totalBayesRisk /= Math.max(1e-12, totalEvidenceMass);
+  const abstentionFraction = rejectMass / Math.max(1e-12, totalEvidenceMass);
 
   return {
     grid,
@@ -647,9 +659,12 @@ export function computePartitionedGaussian(params: GaussianExpFamParams = {}): P
 
   const condMean = mu1 + rho * (sigma1 / sigma2) * (x2Val - mu2);
   const condVar = sigma1 * sigma1 * (1 - rho * rho);
+  const condStd = Math.sqrt(Math.max(1e-6, condVar));
 
-  const numGrid = 61;
-  const grid1: number[] = Array.from({ length: numGrid }, (_, i) => mu1 - 3 * sigma1 + (i * 6 * sigma1) / (numGrid - 1));
+  const numGrid = 161;
+  const gLo = Math.min(mu1 - 3.5 * sigma1, condMean - 3.5 * condStd, -5);
+  const gHi = Math.max(mu1 + 3.5 * sigma1, condMean + 3.5 * condStd, 5);
+  const grid1: number[] = Array.from({ length: numGrid }, (_, i) => gLo + (i * (gHi - gLo)) / (numGrid - 1));
 
   const normPdf = (x: number, m: number, s: number) => {
     const sd = Math.max(1e-12, s);
@@ -729,7 +744,7 @@ export function computeStudentTVsGaussian(params: GaussianExpFamParams = {}): St
       const w = weights[i];
       sumWResSq += w * (x - muT) ** 2;
     }
-    sigmaT = Math.sqrt(Math.max(1e-4, sumWResSq / Math.max(1e-12, sumW)));
+    sigmaT = Math.sqrt(Math.max(1e-4, sumWResSq / Math.max(1, allPoints.length)));
     wOutlier = weights[weights.length - 1];
   }
 
@@ -899,7 +914,6 @@ export function computeBiasVariance(params: EvidenceLaplaceParams = {}): BiasVar
 
   const individualCurves: number[][] = [];
   const allPredictions: number[][] = Array.from({ length: gridCount }, () => []);
-  let noiselessMseSum = 0;
 
   for (let k = 0; k < K; k++) {
     const xTrain = Array.from({ length: N }, (_, i) => (i + 0.5) / N + (rng() - 0.5) * 0.03);
@@ -921,21 +935,13 @@ export function computeBiasVariance(params: EvidenceLaplaceParams = {}): BiasVar
     for (let i = 0; i < gridCount; i++) {
       allPredictions[i].push(predK[i]);
     }
-
-    // Accumulate empirical noiseless MSE across training/grid points
-    const trueTrain = xTrain.map((x) => trueFunc(x));
-    const PhiTrainPred = buildPhi(xTrain, M);
-    for (let i = 0; i < N; i++) {
-      let pr = 0;
-      for (let j = 0; j < nCols; j++) pr += PhiTrainPred[i][j] * w[j];
-      noiselessMseSum += (pr - trueTrain[i]) ** 2;
-    }
   }
 
   const meanPred = allPredictions.map((preds) => preds.reduce((a, b) => a + b, 0) / K);
 
   let bias2Sum = 0;
   let varSum = 0;
+  let noiselessMseSum = 0;
   for (let i = 0; i < gridCount; i++) {
     const diffBias = meanPred[i] - trueEvaluated[i];
     bias2Sum += diffBias * diffBias;
@@ -944,6 +950,7 @@ export function computeBiasVariance(params: EvidenceLaplaceParams = {}): BiasVar
     const preds = allPredictions[i];
     for (const pVal of preds) {
       varI += (pVal - meanPred[i]) ** 2;
+      noiselessMseSum += (pVal - trueEvaluated[i]) ** 2;
     }
     varSum += varI / K;
   }
@@ -951,7 +958,7 @@ export function computeBiasVariance(params: EvidenceLaplaceParams = {}): BiasVar
   const bias2 = bias2Sum / gridCount;
   const variance = varSum / gridCount;
   const noiseFloor = noiseStd * noiseStd;
-  const noiselessMse = noiselessMseSum / (K * N);
+  const noiselessMse = noiselessMseSum / (K * gridCount);
   const totalMse = noiselessMse + noiseFloor;
 
   return {
@@ -1606,7 +1613,8 @@ export function computeRvmArd(params: KernelsSvmGpParams = {}): RvmArdResult {
 export function computeGpRegression(params: KernelsSvmGpParams = {}): GpRegressionResult {
   const ell = Math.max(0.1, params.ell ?? 1.0);
   const signalVar = Math.max(0.01, params.signalVar ?? 1.0);
-  const noiseVar = Math.max(1e-4, params.sigmaN ?? 0.1);
+  const sigmaN = Math.max(1e-3, params.sigmaN ?? 0.1);
+  const noiseVar = Math.max(1e-4, sigmaN * sigmaN);
   const kType = params.kernelType ?? "rbf";
 
   const trainPoints = params.trainPoints ?? [

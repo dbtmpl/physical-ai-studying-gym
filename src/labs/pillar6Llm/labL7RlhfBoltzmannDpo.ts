@@ -674,7 +674,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.fillStyle = PALETTE.sub;
       ctx.fillText("Boltzmann pi*", innerX + 55, legendY + 8);
 
-      const maxP = 0.85;
+      const maxP = 1.0;
 
       // Draw grid lines
       ctx.strokeStyle = PALETTE.line;
@@ -763,7 +763,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.beginPath();
       res.dpoCurve.forEach((pt, idx) => {
         const px = innerX + ((pt.delta + 4) / 8) * innerW;
-        const py = baselineY - clamp(pt.gradWeight / Math.max(0.25, sim.beta), 0, 1) * chartH;
+        const py = baselineY - clamp(pt.gradWeight / 2.0, 0, 1) * chartH;
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
@@ -836,14 +836,14 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       res.paretoCurve.forEach((pt, idx) => {
-        const px = innerX + clamp(pt.klDiv / 1.5, 0, 1.0) * innerW;
+        const px = innerX + clamp(pt.klDiv / 2.5, 0, 1.0) * innerW;
         const py = baselineY - clamp((pt.trueReward + 0.5) / 2.0, 0.05, 0.95) * chartH;
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
 
-      const currPx = innerX + clamp(res.klDiv / 1.5, 0, 1.0) * innerW;
+      const currPx = innerX + clamp(res.klDiv / 2.5, 0, 1.0) * innerW;
       const currPy = baselineY - clamp((res.expectedTrueReward + 0.5) / 2.0, 0.05, 0.95) * chartH;
 
       ctx.fillStyle = PALETTE.blue;
@@ -863,7 +863,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       ctx.textAlign = "left";
       ctx.fillText("KL -> 0", innerX, baselineY + 11);
       ctx.textAlign = "right";
-      ctx.fillText("KL=1.5", innerX + innerW, baselineY + 11);
+      ctx.fillText("KL=2.5", innerX + innerW, baselineY + 11);
       ctx.textAlign = "left";
     } else {
       const innerX = right.x + 12;

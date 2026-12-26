@@ -173,11 +173,17 @@ function draw3SpacePanel(ctx: CanvasRenderingContext2D, box: SafeRect, paths: To
     }
   );
 
-  // Subtle local loss contours aligned with rotDeg
+  // Subtle local loss contours centered on x* and aligned with rotDeg
+  const tx = toX(clamp(paths.xStar[0], -range, range));
+  const ty = toY(clamp(paths.xStar[1], -range, range));
   const phi = (rotDeg * Math.PI) / 180;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cx - side * 0.5, cy - side * 0.5, side, side);
+  ctx.clip();
   for (const r of [0.35, 0.75, 1.25, 1.9, 2.6]) {
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(tx, ty);
     ctx.rotate(-phi);
     ctx.strokeStyle = "rgba(100,116,139,0.22)";
     ctx.lineWidth = 1;
@@ -186,6 +192,7 @@ function draw3SpacePanel(ctx: CanvasRenderingContext2D, box: SafeRect, paths: To
     ctx.stroke();
     ctx.restore();
   }
+  ctx.restore();
 
   // Axes
   ctx.strokeStyle = PALETTE.line;
@@ -223,8 +230,6 @@ function draw3SpacePanel(ctx: CanvasRenderingContext2D, box: SafeRect, paths: To
   drawPath(paths.pg, PALETTE.green);
 
   // Target x* ring marker
-  const tx = toX(clamp(paths.xStar[0], -range, range));
-  const ty = toY(clamp(paths.xStar[1], -range, range));
   ctx.save();
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = PALETTE.ink;
@@ -249,16 +254,16 @@ function drawDistanceBars(ctx: CanvasRenderingContext2D, box: SafeRect, paths: T
     { label: "PG", val: paths.finalDist.pg, color: PALETTE.green }
   ];
   const narrow = inner.w < 320;
-  const maxV = Math.max(0.5, ...items.map((d) => d.val)) * 1.15;
+  const maxV = 3.5;
   const padL = narrow ? 42 : 56;
   const padR = narrow ? 42 : 54;
   const pw = Math.max(40, inner.w - padL - padR);
-  const rowH = Math.min(46, Math.max(14, (inner.h - 16) / items.length));
-  const y0 = inner.y + Math.max(6, (inner.h - rowH * items.length) * 0.5);
+  const rowH = Math.min(44, Math.max(14, (inner.h - 28) / items.length));
+  const y0 = inner.y + Math.max(4, (inner.h - 16 - rowH * items.length) * 0.5);
   items.forEach((it, idx) => {
     const y = y0 + idx * rowH;
-    const bw = (it.val / maxV) * pw;
-    ctx.fillStyle = "#f1f5f9";
+    const bw = clamp(it.val / maxV, 0, 1) * pw;
+    ctx.fillStyle = PALETTE.soft;
     ctx.fillRect(inner.x + padL, y, pw, rowH * 0.56);
     ctx.fillStyle = it.color;
     ctx.fillRect(inner.x + padL, y, bw, rowH * 0.56);
@@ -270,12 +275,24 @@ function drawDistanceBars(ctx: CanvasRenderingContext2D, box: SafeRect, paths: T
     ctx.textAlign = "left";
     ctx.fillText(it.val.toFixed(3), inner.x + padL + pw + 6, y + rowH * 0.28);
   });
+  if (pw >= 64) {
+    const tickY = y0 + items.length * rowH + 6;
+    ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = PALETTE.mute;
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillText("0", inner.x + padL, tickY);
+    ctx.textAlign = "center";
+    ctx.fillText("1.75", inner.x + padL + pw * 0.5, tickY);
+    ctx.textAlign = "right";
+    ctx.fillText("3.5", inner.x + padL + pw, tickY);
+  }
 }
 
 function drawHeatPanel(ctx: CanvasRenderingContext2D, box: SafeRect, heat: HeatSipResult, mode: string) {
   const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, "1D Inverse Heat Conduction", formatMode011(mode), PALETTE.blue);
   const narrow = inner.w < 340;
-  const padL = narrow ? 24 : 32;
+  const padL = narrow ? 28 : 34;
   const padR = 10;
   const padT = 22;
   const padB = 24;
@@ -286,12 +303,15 @@ function drawHeatPanel(ctx: CanvasRenderingContext2D, box: SafeRect, heat: HeatS
   const yMin = -0.35;
   const yMax = 1.35;
   const toX = (i: number) => px0 + (i / (heat.n - 1)) * pw;
-  const toY = (v: number) => py0 + ((yMax - clamp(v, yMin, yMax)) / (yMax - yMin)) * ph;
+  const toY = (v: number) => py0 + ((yMax - v) / (yMax - yMin)) * ph;
 
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
   const plot = (arr: number[], color: string, dash?: number[]) => {
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(px0, py0, pw, ph);
+    ctx.clip();
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.1;
     if (dash) ctx.setLineDash(dash);
@@ -303,6 +323,12 @@ function drawHeatPanel(ctx: CanvasRenderingContext2D, box: SafeRect, heat: HeatS
   plot(heat.xTrue, PALETTE.ink, [5, 4]);
   plot(heat.yObs, PALETTE.mute);
   plot(heat.recon, mode === "sip_bayes" ? PALETTE.green : mode === "naive_inv" ? PALETTE.red : PALETTE.orange);
+  ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.mute;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText("1.0", px0 - 4, toY(1.0));
+  ctx.fillText("0.0", px0 - 4, toY(0.0));
   drawPillLabel(
     ctx,
     narrow ? "True (dash) · Obs · Recon" : "True (dash) · Obs (gray) · Recon (color)",
@@ -387,7 +413,7 @@ function drawSpectrumAndHigLoss(
     hig.saturationFraction > 0.35 ? PALETTE.red : PALETTE.green
   );
   const narrow = inner.w < 340;
-  const padL = narrow ? 14 : 22;
+  const padL = narrow ? 26 : 32;
   const padR = narrow ? 12 : 16;
   const padT = 14;
   const padB = 24;
@@ -395,16 +421,25 @@ function drawSpectrumAndHigLoss(
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
   const py0 = inner.y + padT;
-  const maxB = Math.max(1, ...hig.activationBins);
+  const maxB = 60;
   const bw = pw / hig.activationBins.length;
   hig.activationBins.forEach((cnt, idx) => {
-    const bh = (cnt / maxB) * ph;
+    const bh = clamp(cnt / maxB, 0, 1) * ph;
     const isEdge = idx === 0 || idx === hig.activationBins.length - 1;
     ctx.fillStyle = isEdge ? PALETTE.red : PALETTE.blue;
     ctx.fillRect(px0 + idx * bw + 2, py0 + ph - bh, Math.max(2, bw - 4), bh);
   });
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
+  ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.mute;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const histTicks = ph >= 42 ? [0, 30, 60] : [0, 60];
+  for (const ht of histTicks) {
+    const ty = clamp(py0 + ph - (ht / maxB) * ph, py0 + 5, py0 + ph - 3);
+    ctx.fillText(`${ht}`, px0 - 4, ty);
+  }
   ctx.fillStyle = PALETTE.sub;
   ctx.font = narrow ? "600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
@@ -425,17 +460,20 @@ function drawHigLossPanel(ctx: CanvasRenderingContext2D, box: SafeRect, hig: Hig
   const px0 = inner.x + padL;
   const py0 = inner.y + padT;
   const logs = hig.lossHistory.map((v) => Math.log10(Math.max(1e-5, v)));
-  const maxL = Math.max(0.2, ...logs);
-  const minL = Math.min(-3.0, ...logs) - 0.1;
+  const maxL = 1;
+  const minL = -4;
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(px0, py0, pw, ph);
+  ctx.clip();
   ctx.strokeStyle = method === "hig_truncate" ? PALETTE.green : method === "hig_clamp" ? PALETTE.red : PALETTE.blue;
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   logs.forEach((lv, i) => {
     const px = px0 + (i / Math.max(1, logs.length - 1)) * pw;
-    const py = py0 + ((maxL - lv) / Math.max(0.5, maxL - minL)) * ph;
+    const py = py0 + ((maxL - lv) / (maxL - minL)) * ph;
     if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   });
@@ -445,9 +483,11 @@ function drawHigLossPanel(ctx: CanvasRenderingContext2D, box: SafeRect, hig: Hig
   ctx.font = narrow ? "600 9px ui-monospace, SFMono-Regular, Menlo, monospace" : "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.textAlign = "center";
   ctx.fillText("iteration step (0 → 23)", px0 + pw * 0.5, py0 + ph + 14);
+  ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.mute;
   ctx.textAlign = "right";
-  ctx.fillText(`1e${Math.round(maxL)}`, px0 - 4, py0 + 8);
-  ctx.fillText(`1e${Math.round(minL)}`, px0 - 4, py0 + ph);
+  ctx.fillText(`1e${maxL}`, px0 - 4, py0 + 8);
+  ctx.fillText(`1e${minL}`, px0 - 4, py0 + ph);
 }
 
 export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {

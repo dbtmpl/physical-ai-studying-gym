@@ -107,7 +107,7 @@ const ArenaInspector: React.FC<LabInspectorProps<ArenaSimState>> = ({ sim, param
       { style: { display: "flex", flexDirection: "column", gap: "6px" } },
       ...evals.map((item) => {
         const isSel = item.id === activePattern;
-        const errNorm = clamp((item.res.errorCm / 40) * 100, 4, 100);
+        const errNorm = item.res.errorCm <= 1e-4 ? 0 : clamp((item.res.errorCm / 60) * 100, 0, 100);
         return React.createElement(
           "div",
           {

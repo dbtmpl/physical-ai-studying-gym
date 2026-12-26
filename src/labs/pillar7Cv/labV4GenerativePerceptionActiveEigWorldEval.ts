@@ -766,13 +766,13 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       ctx.beginPath();
       for (let x = 0; x < 20; x++) {
         const px = gx + (x / 19) * gw;
-        const pyTop = gy + gh - clamp((res.depthMean[x] + res.depthStd[x]) / 9.0, 0, 1) * gh;
+        const pyTop = gy + gh - clamp((res.depthMean[x] + res.depthStd[x]) / 11.0, 0, 1) * gh;
         if (x === 0) ctx.moveTo(px, pyTop);
         else ctx.lineTo(px, pyTop);
       }
       for (let x = 19; x >= 0; x--) {
         const px = gx + (x / 19) * gw;
-        const pyBot = gy + gh - clamp((res.depthMean[x] - res.depthStd[x]) / 9.0, 0, 1) * gh;
+        const pyBot = gy + gh - clamp((res.depthMean[x] - res.depthStd[x]) / 11.0, 0, 1) * gh;
         ctx.lineTo(px, pyBot);
       }
       ctx.closePath();
@@ -784,7 +784,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
         ctx.beginPath();
         for (let x = 0; x < 20; x++) {
           const px = gx + (x / 19) * gw;
-          const py = gy + gh - clamp(res.depthSamples[s][x] / 9.0, 0, 1) * gh;
+          const py = gy + gh - clamp(res.depthSamples[s][x] / 11.0, 0, 1) * gh;
           if (x === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
@@ -796,7 +796,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       ctx.beginPath();
       for (let x = 0; x < 20; x++) {
         const px = gx + (x / 19) * gw;
-        const py = gy + gh - clamp(res.depthTrue[x] / 9.0, 0, 1) * gh;
+        const py = gy + gh - clamp(res.depthTrue[x] / 11.0, 0, 1) * gh;
         if (x === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -848,15 +848,27 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
     ctx.textBaseline = "alphabetic";
 
     if (sim.view === "eig") {
-      const gx = right.x + 6;
-      const gy = right.y + 4;
-      const gw = Math.max(60, right.w - 12);
-      const gh = Math.max(30, right.h - 24);
-      const maxBits = Math.max(1, ...res.eigCurve.map((pt) => pt.eigBits));
+      const gx = right.x + 24;
+      const gy = right.y + 6;
+      const gw = Math.max(60, right.w - 30);
+      const gh = Math.max(30, right.h - 26);
+      const maxBits = 28;
 
       ctx.strokeStyle = PALETTE.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.fillStyle = PALETTE.sub;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const bitTicks = gh >= 38 ? [0, 14, 28] : [0, 28];
+      for (const bv of bitTicks) {
+        const ty = gy + gh - (bv / maxBits) * (gh - 6) - 3;
+        ctx.fillText(String(bv), gx - 4, ty);
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
 
       ctx.save();
       ctx.beginPath();
@@ -868,14 +880,14 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
       ctx.beginPath();
       res.eigCurve.forEach((pt, i) => {
         const px = gx + (pt.angleDeg / 350) * gw;
-        const py = gy + gh - (pt.eigBits / maxBits) * (gh - 6) - 3;
+        const py = gy + gh - clamp(pt.eigBits / maxBits, 0, 1) * (gh - 6) - 3;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
 
       const curPx = gx + (sim.camAngleDeg / 350) * gw;
-      const curPy = gy + gh - (res.eigBits / maxBits) * (gh - 6) - 3;
+      const curPy = gy + gh - clamp(res.eigBits / maxBits, 0, 1) * (gh - 6) - 3;
       ctx.fillStyle = PALETTE.red;
       ctx.beginPath();
       ctx.arc(curPx, curPy, 4.5, 0, Math.PI * 2);
@@ -883,7 +895,7 @@ export const labV4GenerativePerceptionActiveEigWorldEval: LabDefinition<LabV4Sim
 
       const bestPt = res.eigCurve.find((pt) => pt.angleDeg === res.bestAngleDeg) ?? res.eigCurve[0];
       const bestPx = gx + (bestPt.angleDeg / 350) * gw;
-      const bestPy = gy + gh - (bestPt.eigBits / maxBits) * (gh - 6) - 3;
+      const bestPy = gy + gh - clamp(bestPt.eigBits / maxBits, 0, 1) * (gh - 6) - 3;
       ctx.fillStyle = PALETTE.green;
       ctx.beginPath();
       ctx.arc(bestPx, bestPy, 4.5, 0, Math.PI * 2);

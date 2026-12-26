@@ -255,6 +255,42 @@ const ManipulatorInspector: React.FC<LabInspectorProps<ManipulatorSimState>> = (
           stroke: PALETTE.mute,
           strokeWidth: 1
         }),
+        React.createElement(
+          "text",
+          {
+            x: padL - 4,
+            y: padT + 6,
+            textAnchor: "end",
+            fontSize: 8.5,
+            fill: PALETTE.sub,
+            fontFamily: "ui-monospace, monospace"
+          },
+          "12"
+        ),
+        React.createElement(
+          "text",
+          {
+            x: padL - 4,
+            y: padT + plotH * 0.5 + 3,
+            textAnchor: "end",
+            fontSize: 8.5,
+            fill: PALETTE.sub,
+            fontFamily: "ui-monospace, monospace"
+          },
+          "6"
+        ),
+        React.createElement(
+          "text",
+          {
+            x: padL - 4,
+            y: padT + plotH + 2,
+            textAnchor: "end",
+            fontSize: 8.5,
+            fill: PALETTE.sub,
+            fontFamily: "ui-monospace, monospace"
+          },
+          "0"
+        ),
         React.createElement("line", {
           x1: curX,
           y1: padT,
@@ -344,11 +380,11 @@ const ManipulatorInspector: React.FC<LabInspectorProps<ManipulatorSimState>> = (
     const qdNullNorm = Math.hypot(ns.qdNull[0], ns.qdNull[1], ns.qdNull[2]);
 
     const rows = [
-      { label: "Input ||q̇₀||", val: qd0Norm, max: 5, color: PALETTE.slate, unit: "rad/s" },
+      { label: "Input ||q̇₀||", val: qd0Norm, max: 14, color: PALETTE.slate, unit: "rad/s" },
       {
         label: "Null ||(I-J⁺J)q̇₀||",
         val: qdNullNorm,
-        max: 5,
+        max: 14,
         color: PALETTE.purple,
         unit: "rad/s"
       },
@@ -391,7 +427,7 @@ const ManipulatorInspector: React.FC<LabInspectorProps<ManipulatorSimState>> = (
             },
             React.createElement("div", {
               style: {
-                width: `${clamp((row.val / row.max) * 100, 1.5, 100)}%`,
+                width: `${row.val < 1e-6 ? 0 : clamp((row.val / row.max) * 100, 0, 100)}%`,
                 height: "100%",
                 background: row.color,
                 borderRadius: "4px"

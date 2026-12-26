@@ -103,13 +103,14 @@ function drawHeatmap(
   accent: string,
   probeTimeIdx: number
 ) {
-  let peak = 0.02;
+  let maxR = 0;
   for (const row of grid) {
     for (const v of row) {
-      if (v > peak) peak = v;
+      if (v > maxR) maxR = v;
     }
   }
-  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, title, `${subtitle} · max |R| = ${peak.toFixed(3)}`, accent);
+  const peak = 1.5;
+  const inner = drawPanelFrame(ctx, box.x, box.y, box.w, box.h, title, `${subtitle} · max |R| = ${maxR.toFixed(3)} · 0..1.5`, accent);
   const narrow = inner.w < 340;
   const padL = narrow ? 30 : 38;
   const padB = 24;
@@ -272,10 +273,10 @@ function drawErrorGrowthPlot(
   const ph = Math.max(40, inner.h - padT - padB);
   const px0 = inner.x + padL;
   const py0 = inner.y + padT;
-  const maxE = Math.max(0.18, ...coarseErr, ...predErr) * 1.12;
+  const maxE = 0.45;
   const n = coarseErr.length - 1;
   const toX = (t: number) => px0 + (t / Math.max(1, n)) * pw;
-  const toY = (e: number) => py0 + ph - (clamp(e, 0, maxE) / maxE) * ph;
+  const toY = (e: number) => py0 + ph - (e / maxE) * ph;
 
   ctx.strokeStyle = "#cbd5e1";
   ctx.strokeRect(px0, py0, pw, ph);
@@ -294,11 +295,14 @@ function drawErrorGrowthPlot(
     ctx.restore();
   };
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(px0, py0, pw, ph);
+  ctx.clip();
   plotLine(coarseErr, PALETTE.orange, [5, 4]);
   plotLine(predErr, solMode === "sol" ? PALETTE.green : PALETTE.red);
 
   const vx = toX(clamp(probeT, 0, n));
-  ctx.save();
   ctx.strokeStyle = PALETTE.blue;
   ctx.lineWidth = 1.3;
   ctx.setLineDash([4, 3]);
@@ -327,9 +331,14 @@ function drawErrorGrowthPlot(
   ctx.fillText("t = 0", px0 + 12, py0 + ph + 14);
   ctx.fillText("rollout step t", px0 + pw * 0.5, py0 + ph + 14);
   ctx.fillText(`t = ${n}`, px0 + pw - 14, py0 + ph + 14);
+  ctx.font = "500 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = PALETTE.mute;
   ctx.textAlign = "right";
-  ctx.fillText(maxE.toFixed(2), px0 - 5, py0 + 6);
-  ctx.fillText("0.00", px0 - 5, py0 + ph);
+  ctx.textBaseline = "middle";
+  const errTicks = ph >= 42 ? [0, 0.2, 0.4] : [0, 0.4];
+  for (const et of errTicks) {
+    ctx.fillText(et === 0 ? "0" : et.toFixed(1), px0 - 5, clamp(toY(et), py0 + 5, py0 + ph - 3));
+  }
 }
 
 export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {

@@ -169,7 +169,7 @@ const Lab45Inspector: React.FC<LabInspectorProps<Lab45Sim>> = ({ sim, params }) 
     const padB = 24;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
-    const maxY = Math.max(10, Math.min(80, ekf.maxNis * 1.15));
+    const maxY = 80;
     const n = ekf.steps.length - 1;
     const xOf = (k: number) => padL + (k / n) * plotW;
     const yOf = (v: number) => padT + plotH - clamp(v / maxY, 0, 1) * plotH;
@@ -179,9 +179,10 @@ const Lab45Inspector: React.FC<LabInspectorProps<Lab45Sim>> = ({ sim, params }) 
     const bars = ekf.steps
       .filter((s) => s.nis !== null)
       .map((s) => {
+        const nisVal = s.nis!;
         const bx = xOf(s.step) - 2.2;
-        const by = yOf(s.nis!);
-        const bh = Math.max(1.5, padT + plotH - by);
+        const by = yOf(nisVal);
+        const bh = nisVal <= 0 ? 0 : Math.max(1.5, padT + plotH - by);
         const col = s.rejectedOutlier
           ? PALETTE.red
           : s.injectedOutlier
@@ -207,6 +208,15 @@ const Lab45Inspector: React.FC<LabInspectorProps<Lab45Sim>> = ({ sim, params }) 
       React.createElement(
         "svg",
         { viewBox: `0 0 ${w} ${h}`, style: { width: "100%", height: "auto", display: "block" } },
+        React.createElement(
+          "defs",
+          null,
+          React.createElement(
+            "clipPath",
+            { id: "lab45-nis-clip" },
+            React.createElement("rect", { x: padL, y: padT, width: plotW, height: plotH })
+          )
+        ),
         React.createElement("rect", {
           x: padL,
           y: padT,
@@ -216,34 +226,38 @@ const Lab45Inspector: React.FC<LabInspectorProps<Lab45Sim>> = ({ sim, params }) 
           fill: "#f8fafc",
           stroke: PALETTE.line
         }),
-        React.createElement("line", {
-          x1: padL,
-          y1: chiY,
-          x2: padL + plotW,
-          y2: chiY,
-          stroke: PALETTE.red,
-          strokeWidth: 1.4,
-          strokeDasharray: "4 3"
-        }),
-        ...bars,
-        React.createElement("line", {
-          x1: xOf(curIdx),
-          y1: padT,
-          x2: xOf(curIdx),
-          y2: padT + plotH,
-          stroke: PALETTE.ink,
-          strokeWidth: 1.1,
-          strokeDasharray: "2 2"
-        }),
         React.createElement(
-          "text",
-          { x: padL - 4, y: padT + 7, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end" },
-          maxY.toFixed(0)
+          "g",
+          { clipPath: "url(#lab45-nis-clip)" },
+          React.createElement("line", {
+            x1: padL,
+            y1: chiY,
+            x2: padL + plotW,
+            y2: chiY,
+            stroke: PALETTE.red,
+            strokeWidth: 1.4,
+            strokeDasharray: "4 3"
+          }),
+          ...bars,
+          React.createElement("line", {
+            x1: xOf(curIdx),
+            y1: padT,
+            x2: xOf(curIdx),
+            y2: padT + plotH,
+            stroke: PALETTE.ink,
+            strokeWidth: 1.1,
+            strokeDasharray: "2 2"
+          })
         ),
         React.createElement(
           "text",
-          { x: padL - 4, y: chiY + 3, fontSize: 8, fill: PALETTE.red, textAnchor: "end", fontWeight: 600 },
-          "χ²"
+          { x: padL - 4, y: padT + 7, fontSize: 8.5, fill: PALETTE.sub, textAnchor: "end", fontFamily: "ui-monospace, monospace" },
+          "80"
+        ),
+        React.createElement(
+          "text",
+          { x: padL - 4, y: chiY + 3, fontSize: 8, fill: PALETTE.red, textAnchor: "end", fontWeight: 600, fontFamily: "ui-monospace, monospace" },
+          "5.99"
         ),
         React.createElement(
           "text",

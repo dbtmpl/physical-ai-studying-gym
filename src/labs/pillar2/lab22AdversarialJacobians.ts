@@ -869,12 +869,23 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     stepJacobianOpt(sim, { mode, rippleFreq, sobolevWeight });
   },
   getHud(sim, params) {
+    const mode = String(params.mode ?? "naive");
     const rippleFreq = Number(params.rippleFreq ?? 8);
     const effSob = getEffectiveSobolev(params);
     const r2 = computeSurrogateR2(rippleFreq, effSob);
     const cosG = gradientCosine(sim.theta.x, sim.theta.y, rippleFreq, effSob);
     const jTrue = trueObjective(sim.theta.x, sim.theta.y);
-    const jPred = surrogateObjective(sim.theta.x, sim.theta.y, rippleFreq, effSob);
+    const jPred =
+      mode === "trmm" && sim.rbfCorrections.length > 0
+        ? evalRbfCorrectedSurrogate(
+            sim.theta.x,
+            sim.theta.y,
+            rippleFreq,
+            effSob,
+            sim.rbfCorrections,
+            sim.rbfWeights
+          ).value
+        : surrogateObjective(sim.theta.x, sim.theta.y, rippleFreq, effSob);
 
     return [
       {

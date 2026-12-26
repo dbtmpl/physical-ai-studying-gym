@@ -102,101 +102,106 @@ const LabG5Inspector: React.FC<LabInspectorProps<LabG5Sim>> = ({ params, setPara
         )
       )
     ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "scm" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Causal Effect β: ${p.causalBeta.toFixed(2)}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Causal Effect β: ${p.causalBeta.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: -1.2,
+          max: 1.2,
+          step: 0.1,
+          value: p.causalBeta,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("causalBeta", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: -1.2,
-        max: 1.2,
-        step: 0.1,
-        value: p.causalBeta,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("causalBeta", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "scm" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Confounder Strength c: ${p.confounderStrength.toFixed(2)}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Confounder Strength c: ${p.confounderStrength.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.0,
+          max: 1.8,
+          step: 0.1,
+          value: p.confounderStrength,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("confounderStrength", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 1.8,
-        step: 0.1,
-        value: p.confounderStrength,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("confounderStrength", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "scm" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Intervention do(X = x): ${p.doX.toFixed(2)}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Intervention do(X = x): ${p.doX.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: -1.5,
+          max: 1.5,
+          step: 0.1,
+          value: p.doX,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("doX", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: -1.5,
-        max: 1.5,
-        step: 0.1,
-        value: p.doX,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("doX", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "citris" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Intervention Rate: ${p.interventionRate.toFixed(2)}`
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Intervention Rate: ${p.interventionRate.toFixed(2)}`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.0,
+          max: 0.8,
+          step: 0.05,
+          value: p.interventionRate,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("interventionRate", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
       ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.0,
-        max: 0.8,
-        step: 0.05,
-        value: p.interventionRate,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("interventionRate", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    ),
-    React.createElement(
-      "div",
-      null,
+    p.view === "citris" &&
       React.createElement(
-        "label",
-        { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
-        `Observation Mix Angle: ${p.mixAngle.toFixed(2)} rad`
-      ),
-      React.createElement("input", {
-        type: "range",
-        min: 0.1,
-        max: 1.4,
-        step: 0.05,
-        value: p.mixAngle,
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-          setParam("mixAngle", parseFloat(e.target.value)),
-        style: { width: "100%" }
-      })
-    )
+        "div",
+        null,
+        React.createElement(
+          "label",
+          { style: { color: PALETTE.sub, display: "block", marginBottom: "4px" } },
+          `Observation Mix Angle: ${p.mixAngle.toFixed(2)} rad`
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: 0.1,
+          max: 1.4,
+          step: 0.05,
+          value: p.mixAngle,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            setParam("mixAngle", parseFloat(e.target.value)),
+          style: { width: "100%" }
+        })
+      )
   );
 };
 
@@ -264,7 +269,8 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       label: "Causal Effect β",
       min: -1.2,
       max: 1.2,
-      step: 0.1
+      step: 0.1,
+      visibleWhen: (p: LabParams) => String(p.view ?? "scm") === "scm"
     },
     {
       kind: "slider",
@@ -290,6 +296,15 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       label: "Intervention Rate",
       min: 0.0,
       max: 0.8,
+      step: 0.05,
+      visibleWhen: (p: LabParams) => String(p.view ?? "scm") === "citris"
+    },
+    {
+      kind: "slider",
+      key: "mixAngle",
+      label: "Observation Mix Angle",
+      min: 0.1,
+      max: 1.4,
       step: 0.05,
       visibleWhen: (p: LabParams) => String(p.view ?? "scm") === "citris"
     }
@@ -955,37 +970,56 @@ export const labG5CausalScmCitris: LabDefinition<LabG5Sim> = {
       }
       ry += isCompact ? 10 : 14;
 
-      const maxSlope = Math.max(1.5, Math.abs(res.obsSlope), Math.abs(res.doSlope));
+      const maxSlope = 2.2;
+      const barX = rx + 32;
       const barMaxW = Math.max(40, rw - 76);
-      const obsW = Math.max(4, Math.min(barMaxW, (Math.abs(res.obsSlope) / maxSlope) * barMaxW));
-      const doW = Math.max(4, Math.min(barMaxW, (Math.abs(res.doSlope) / maxSlope) * barMaxW));
+      const halfBarW = barMaxW * 0.5;
+      const zeroX = barX + halfBarW;
       const barH = isCompact ? 9 : 11;
 
-      if (ry + barH < right.y + right.h) {
+      const drawDivergingSlopeRow = (label: string, val: number, col: string) => {
+        if (ry + barH >= right.y + right.h) return;
         ctx.fillStyle = PALETTE.sub;
         ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.fillText("Obs", rx, ry + barH - 1);
+        ctx.textAlign = "left";
+        ctx.fillText(label, rx, ry + barH - 1);
         ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(rx + 32, ry, barMaxW, barH);
-        ctx.fillStyle = PALETTE.blue;
-        ctx.fillRect(rx + 32, ry, obsW, barH);
+        ctx.fillRect(barX, ry, barMaxW, barH);
+        ctx.strokeStyle = PALETTE.line;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(zeroX, ry);
+        ctx.lineTo(zeroX, ry + barH);
+        ctx.stroke();
+        if (Math.abs(val) > 1e-6) {
+          const w = Math.min(halfBarW, Math.max(2, (Math.abs(val) / maxSlope) * halfBarW));
+          ctx.fillStyle = col;
+          ctx.fillRect(val >= 0 ? zeroX : zeroX - w, ry, w, barH);
+        }
         ctx.fillStyle = PALETTE.ink;
-        ctx.fillText(res.obsSlope.toFixed(2), rx + 36 + barMaxW, ry + barH - 1);
-      }
+        ctx.fillText(`${val >= 0 ? "+" : ""}${val.toFixed(2)}`, barX + barMaxW + 4, ry + barH - 1);
+      };
+
+      drawDivergingSlopeRow("Obs", res.obsSlope, PALETTE.blue);
       ry += isCompact ? 14 : 17;
 
-      if (ry + barH < right.y + right.h) {
-        ctx.fillStyle = PALETTE.sub;
-        ctx.font = isCompact ? "9px sans-serif" : "10px sans-serif";
-        ctx.fillText("Do", rx, ry + barH - 1);
-        ctx.fillStyle = PALETTE.soft;
-        ctx.fillRect(rx + 32, ry, barMaxW, barH);
-        ctx.fillStyle = PALETTE.orange;
-        ctx.fillRect(rx + 32, ry, doW, barH);
-        ctx.fillStyle = PALETTE.ink;
-        ctx.fillText(res.doSlope.toFixed(2), rx + 36 + barMaxW, ry + barH - 1);
+      drawDivergingSlopeRow("Do", res.doSlope, PALETTE.orange);
+      ry += isCompact ? 13 : 16;
+
+      if (barMaxW >= 56 && ry + 8 < right.y + right.h) {
+        ctx.fillStyle = PALETTE.mute;
+        ctx.font = "8px ui-monospace, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText("-2.2", barX, ry);
+        ctx.textAlign = "center";
+        ctx.fillText("0", zeroX, ry);
+        ctx.textAlign = "right";
+        ctx.fillText("+2.2", barX + barMaxW, ry);
+        ctx.textAlign = "left";
+        ry += isCompact ? 10 : 12;
+      } else {
+        ry += isCompact ? 5 : 6;
       }
-      ry += isCompact ? 18 : 22;
 
       ctx.fillStyle = PALETTE.sub;
       ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";

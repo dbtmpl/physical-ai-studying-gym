@@ -941,7 +941,7 @@ export function solveAirfoilAeroBL(opts: {
   // Separation wake penalty when upper separation moves forward of 75% chord
   const sepExtent = xSepUpper !== null ? clamp(0.88 - xSepUpper, 0, 0.85) : 0;
   const cdWakeSep = sepExtent > 0 ? 0.16 * Math.pow(sepExtent, 1.45) : 0;
-  const cdTotal = Math.max(cdFriction * 1.15, cdSquireYoung + cdWakeSep);
+  const cdTotal = Math.max(cdFriction + 0.001, cdSquireYoung + cdWakeSep);
   const cdPressure = Math.max(0.001, cdTotal - cdFriction);
 
   // Viscous lift attenuation when large separation collapses suction peak
@@ -1850,7 +1850,7 @@ export function trainNutSgdComparison(opts: {
   for (let i = 0; i < N; i++) {
     if (finalLinPreds[i] < 0) negCount++;
     const lt = Math.log10(Math.max(1e-6, data[i].nutTrue));
-    linLogErr += Math.abs(Math.log10(Math.max(1e-6, Math.abs(finalLinPreds[i]))) - lt);
+    linLogErr += Math.abs(Math.log10(Math.max(1e-6, finalLinPreds[i])) - lt);
     logLogErr += Math.abs(Math.log10(Math.max(1e-6, finalLogPreds[i])) - lt);
   }
 

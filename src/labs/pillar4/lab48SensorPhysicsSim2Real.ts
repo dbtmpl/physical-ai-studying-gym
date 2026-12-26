@@ -287,7 +287,7 @@ const Lab48Inspector: React.FC<LabInspectorProps<Lab48Sim>> = ({ sim, params }) 
           React.createElement("rect", {
             x: padL,
             y: y + 2,
-            width: Math.max(3, fillW),
+            width: r.val <= 0 ? 0 : Math.max(3, fillW),
             height: 11,
             rx: 4,
             fill: r.color
@@ -1626,9 +1626,9 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         );
 
         const railBandH = showForgetRail ? 28 : 6;
-        const gx = li.x + 24;
+        const gx = li.x + 34;
         const gy = li.y + pillsH + 8;
-        const gw = Math.max(40, li.w - 34);
+        const gw = Math.max(40, li.w - 44);
         const ch = Math.max(36, li.y + li.h - gy - railBandH - 4);
         const yRange = 2.2;
 
@@ -1647,6 +1647,15 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
         ctx.moveTo(gx, zeroY);
         ctx.lineTo(gx + gw, zeroY);
         ctx.stroke();
+
+        ctx.font = '500 8px ui-monospace, monospace';
+        ctx.fillStyle = PALETTE.sub;
+        ctx.textAlign = "right";
+        ctx.fillText("+2.2m", gx - 4, gy + 6);
+        if (ch >= 42) {
+          ctx.fillText("0", gx - 4, zeroY + 3);
+        }
+        ctx.fillText("-2.2m", gx - 4, gy + ch + 2);
 
         const plotSeries = (
           getter: (pt: (typeof cl.trace)[number]) => number,

@@ -149,6 +149,7 @@ const Lab36Inspector: React.FC<LabInspectorProps<Lab36Sim>> = ({ params }) => {
           const y = 30 + idx * 20;
           const gapMm = m.res.minGap * 1000;
           const pxOff = clamp(gapMm * 5.0, -48, 92);
+          const isZeroGap = Math.abs(gapMm) < 1e-4;
           return h(
             React.Fragment,
             { key: m.label },
@@ -164,14 +165,23 @@ const Lab36Inspector: React.FC<LabInspectorProps<Lab36Sim>> = ({ params }) => {
               },
               m.label
             ),
-            h("rect", {
-              x: pxOff >= 0 ? 120 : 120 + pxOff,
-              y: y + 2,
-              width: Math.max(3, Math.abs(pxOff)),
-              height: 10,
-              rx: 3,
-              fill: gapMm > 0 ? PALETTE.green : m.col
-            }),
+            isZeroGap
+              ? h("line", {
+                  x1: 120,
+                  y1: y + 1,
+                  x2: 120,
+                  y2: y + 13,
+                  stroke: m.col,
+                  strokeWidth: 1.5
+                })
+              : h("rect", {
+                  x: pxOff >= 0 ? 120 : 120 + pxOff,
+                  y: y + 2,
+                  width: Math.abs(pxOff),
+                  height: 10,
+                  rx: 3,
+                  fill: gapMm > 0 ? PALETTE.green : m.col
+                }),
             h(
               "text",
               {
@@ -252,11 +262,21 @@ const Lab36Inspector: React.FC<LabInspectorProps<Lab36Sim>> = ({ params }) => {
             h("rect", {
               x: 14,
               y: row.y + 13,
-              width: clamp((row.val / 120) * (W - 28), 3, W - 28),
+              width: row.val <= 1e-4 ? 0 : clamp((row.val / 120) * (W - 28), 3, W - 28),
               height: 10,
               rx: 5,
               fill: row.col
-            })
+            }),
+            row.val <= 1e-4
+              ? h("line", {
+                  x1: 14,
+                  y1: row.y + 12,
+                  x2: 14,
+                  y2: row.y + 24,
+                  stroke: row.col,
+                  strokeWidth: 1.5
+                })
+              : null
           )
         )
       )
@@ -1006,21 +1026,34 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
         cols.forEach((col, idx) => {
           const y = rightInner.y + 16 + idx * rowH;
           const gapMm = col.res.minGap * 1000;
-          const barW = clamp(gapMm * 9, -zeroX + rightInner.x + 64, rightInner.w - zeroX + rightInner.x - 56);
+          const minNegBar = Math.min(0, -zeroX + rightInner.x + 64);
+          const maxPosBar = Math.max(0, rightInner.x + rightInner.w - zeroX - 56);
+          const barW = clamp(gapMm * 9, minNegBar, maxPosBar);
           ctx.font = '700 10px ui-monospace, monospace';
           ctx.fillStyle = col.color;
           ctx.textAlign = "left";
           ctx.fillText(col.label, rightInner.x + 8, y + 10);
 
-          drawRoundedBox(
-            ctx,
-            barW >= 0 ? zeroX : zeroX + barW,
-            y + 1,
-            Math.max(4, Math.abs(barW)),
-            13,
-            4,
-            { fill: gapMm > 0 ? PALETTE.green : col.color }
-          );
+          if (Math.abs(gapMm) < 1e-4) {
+            ctx.save();
+            ctx.strokeStyle = col.color;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(zeroX, y);
+            ctx.lineTo(zeroX, y + 15);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            drawRoundedBox(
+              ctx,
+              barW >= 0 ? zeroX : zeroX + barW,
+              y + 1,
+              Math.abs(barW),
+              13,
+              4,
+              { fill: gapMm > 0 ? PALETTE.green : col.color }
+            );
+          }
 
           ctx.font = '600 9.5px ui-monospace, monospace';
           ctx.fillStyle = gapMm > 0 ? PALETTE.green : PALETTE.red;

@@ -721,22 +721,36 @@ function renderMdnView(
 
   const lik1 = Math.exp(-res1.nll);
   const lik3 = Math.exp(-res3.nll);
-  const maxLik = Math.max(lik1, lik3, 1.5) * 1.24;
+  const maxLik = 4.2;
 
   const plotTop = ry + (isCompactR ? 20 : 28);
   const plotBot = ry + rh - (isCompactR ? 18 : 24);
   const plotH = Math.max(16, plotBot - plotTop);
+  const plotLeft = rx + 22;
+  const plotRight = rx + rw - 10;
+  const plotW = Math.max(40, plotRight - plotLeft);
 
   ctx.strokeStyle = PALETTE.mute;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(rx + 12, plotBot);
-  ctx.lineTo(rx + rw - 12, plotBot);
+  ctx.moveTo(plotLeft, plotTop);
+  ctx.lineTo(plotLeft, plotBot);
+  ctx.lineTo(plotRight, plotBot);
   ctx.stroke();
 
-  const barGap = clamp(rw * 0.14, 14, 44);
-  const barW = clamp(Math.floor((rw - 28 - barGap) / 2), 28, 76);
-  const startX = rx + (rw - (barW * 2 + barGap)) * 0.5;
+  ctx.fillStyle = PALETTE.mute;
+  ctx.font = "8px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const mdnTicks = plotH < 38 ? [0, 4] : [0, 2, 4];
+  for (const tv of mdnTicks) {
+    const ty = plotBot - (tv / maxLik) * plotH;
+    ctx.fillText(String(tv), plotLeft - 4, ty);
+  }
+
+  const barGap = clamp(plotW * 0.14, 14, 44);
+  const barW = clamp(Math.floor((plotW - 8 - barGap) / 2), 28, 76);
+  const startX = plotLeft + (plotW - (barW * 2 + barGap)) * 0.5;
 
   const bars = [
     {
@@ -757,23 +771,37 @@ function renderMdnView(
 
   bars.forEach((b, idx) => {
     const bx = startX + idx * (barW + barGap);
-    const bH = clamp((b.val / maxLik) * plotH, 4, Math.max(6, plotH - 12));
+    const capped = b.val > maxLik;
+    const bH = b.val <= 1e-6 ? 0 : Math.min(Math.max(6, plotH - 12), Math.max(1.5, (b.val / maxLik) * plotH));
     const by = plotBot - bH;
     const isActive = sim.numComponents === b.k;
 
-    ctx.fillStyle = b.color;
-    ctx.globalAlpha = isActive ? 0.95 : 0.6;
-    ctx.fillRect(bx, by, barW, bH);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = isActive ? PALETTE.ink : PALETTE.sub;
-    ctx.lineWidth = isActive ? 1.8 : 1;
-    ctx.strokeRect(bx, by, barW, bH);
+    if (bH > 0) {
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = isActive ? 0.95 : 0.6;
+      ctx.fillRect(bx, by, barW, bH);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = isActive ? PALETTE.ink : PALETTE.sub;
+      ctx.lineWidth = isActive ? 1.8 : 1;
+      ctx.strokeRect(bx, by, barW, bH);
+
+      if (capped) {
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, by + 2);
+        ctx.lineTo(bx + barW * 0.5, by - 2);
+        ctx.lineTo(bx + barW, by + 2);
+        ctx.stroke();
+      }
+    }
 
     ctx.fillStyle = PALETTE.ink;
     ctx.font = isCompactR ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(b.val.toFixed(2), bx + barW * 0.5, by - 2);
+    const valText = capped ? `${b.val.toFixed(1)}↑` : b.val.toFixed(2);
+    ctx.fillText(valText, bx + barW * 0.5, Math.max(plotTop + 10, by - 2));
 
     ctx.font = isCompactR ? "9px sans-serif" : "10px sans-serif";
     ctx.textBaseline = "middle";
@@ -928,16 +956,16 @@ function renderOodView(
   const rw = Math.max(80, right.w - (isCompactR ? 8 : 16));
   const rh = Math.max(48, right.h - (isCompactR ? 4 : 12));
 
-  ctx.fillStyle = "#f8fafc";
+  ctx.fillStyle = PALETTE.soft;
   ctx.fillRect(rx, ry, rw, rh);
   ctx.strokeStyle = PALETTE.line;
   ctx.strokeRect(rx, ry, rw, rh);
 
   const legendH = isCompactR ? 17 : 22;
   const axisH = isCompactR ? 14 : 18;
-  const plotX = rx + 6;
+  const plotX = rx + 26;
   const plotY = ry + legendH;
-  const plotW = Math.max(40, rw - 12);
+  const plotW = Math.max(40, rw - 34);
   const plotH = Math.max(24, rh - legendH - axisH);
   const plotBot = plotY + plotH;
 
@@ -947,9 +975,9 @@ function renderOodView(
   const legendY = ry + legendH * 0.5;
   ctx.textAlign = "left";
   ctx.fillStyle = PALETTE.purple;
-  ctx.fillText("Ens. Ep.", rx + 8, legendY);
+  ctx.fillText("Ens. Var.", rx + 8, legendY);
   ctx.fillStyle = PALETTE.amber;
-  ctx.fillText("BNN Var.", rx + (isCompactR ? 54 : 64), legendY);
+  ctx.fillText("BNN Var.", rx + (isCompactR ? 58 : 68), legendY);
 
   ctx.textAlign = "right";
   ctx.fillStyle = PALETTE.ink;
@@ -959,12 +987,21 @@ function renderOodView(
     legendY
   );
 
-  // Dynamically scale vertical axis so ballooning epistemic peak inside OOD gap is never clamped flat
-  const peakVar = Math.max(0.4, ...res.epistemicVar, ...res.bnnPredictiveVar);
-  const yMaxR = peakVar * 1.15;
+  // Fixed vertical axis so klWeight and ensembleSize changes stay visually comparable
+  const yMaxR = 0.85;
 
   const toRightScreenX = (x: number) => plotX + ((x - xMin) / (xMax - xMin)) * plotW;
-  const toRightScreenY = (y: number) => plotBot - clamp(y / yMaxR, 0, 1) * plotH;
+  const toRightScreenY = (y: number) => plotBot - (y / yMaxR) * plotH;
+
+  // Left y-axis numeric ticks
+  ctx.fillStyle = PALETTE.mute;
+  ctx.font = "8px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  const oodTicks = plotH < 40 ? [0, 0.8] : [0, 0.4, 0.8];
+  for (const tv of oodTicks) {
+    ctx.fillText(tv === 0 ? "0" : tv.toFixed(1), plotX - 4, toRightScreenY(tv));
+  }
 
   ctx.save();
   ctx.beginPath();
@@ -985,13 +1022,31 @@ function renderOodView(
   ctx.lineTo(plotX + plotW, plotBot);
   ctx.stroke();
 
-  // Plot Epistemic Variance (solid purple)
+  // Flat aleatoric noise floor dashed line
+  const aleatoricVal = res.aleatoricVar[0] ?? 0.05;
+  const aleatoricY = toRightScreenY(aleatoricVal);
+  ctx.strokeStyle = PALETTE.mute;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(plotX, aleatoricY);
+  ctx.lineTo(plotX + plotW, aleatoricY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = PALETTE.mute;
+  ctx.font = "8px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(`floor ${aleatoricVal.toFixed(2)}`, plotX + plotW - 4, aleatoricY - 2);
+
+  // Plot Total Ensemble Variance (aleatoric + epistemic, solid purple)
   ctx.strokeStyle = PALETTE.purple;
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   for (let i = 0; i < res.gridX.length; i++) {
     const sx = toRightScreenX(res.gridX[i]);
-    const sy = toRightScreenY(res.epistemicVar[i]);
+    const sy = toRightScreenY(res.aleatoricVar[i] + res.epistemicVar[i]);
     if (i === 0) ctx.moveTo(sx, sy);
     else ctx.lineTo(sx, sy);
   }

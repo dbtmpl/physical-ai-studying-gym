@@ -89,6 +89,13 @@ describe("ML Theory Simulation Kernels Part B (M.5..M.8)", () => {
     expect(bnnRes.gapEpistemicMean).toBeGreaterThan(0.18);
     expect(Math.sqrt(bnnRes.gapEpistemicMean)).toBeGreaterThan(0.18);
     expect(bnnRes.gapEpistemicMean).toBeGreaterThan(bnnRes.inDataEpistemicMean);
+
+    const bnnLowKl = computeBnnVsEnsembleOod({ ensembleSize: 5, klWeight: 0.02 });
+    const bnnHighKl = computeBnnVsEnsembleOod({ ensembleSize: 5, klWeight: 0.5 });
+    const maxVarDiff = Math.max(
+      ...bnnLowKl.bnnPredictiveVar.map((v, i) => Math.abs(v - bnnHighKl.bnnPredictiveVar[i]))
+    );
+    expect(maxVarDiff).toBeGreaterThan(0.05);
   });
 
   it("M.8 ContrastiveAdversarialSim: InfoNCE temperature sensitivity & PGD constraints", () => {

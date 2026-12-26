@@ -178,6 +178,18 @@ function getNozzlePbTrackX(topInner: SafeRect): number {
   return topInner.x + topInner.w - 34;
 }
 
+function getRefMaxMdot(exitAreaRatio: number): number {
+  const refNozzle = solveQuasi1DNozzle({
+    pbRatio: 0.1,
+    exitAreaRatio,
+    p01Bar: 4.0,
+    t01K: 500,
+    throatAreaCm2: 20.0,
+    nStations: 21
+  });
+  return Math.max(1e-4, refNozzle.mDotChoked * 1.12);
+}
+
 const Lab15Inspector: React.FC<LabInspectorProps<TurbomachineryChokingSim>> = ({
   sim,
   params
@@ -185,6 +197,7 @@ const Lab15Inspector: React.FC<LabInspectorProps<TurbomachineryChokingSim>> = ({
   const { nozzle, kpis } = getThermoState(sim, params);
   const exitAR = nozzle.exitAreaRatio;
   const pb = nozzle.pbRatio;
+  const mDotRefMax = getRefMaxMdot(exitAR);
 
   // SVG Choked Mass-Flow Plateau Curve: mDot vs pb/p01
   const W = 264;
@@ -198,11 +211,11 @@ const Lab15Inspector: React.FC<LabInspectorProps<TurbomachineryChokingSim>> = ({
 
   const xOfPb = (r: number) => padL + ((1.0 - clamp(r, 0.05, 1.0)) / 0.95) * pw; // right = low pb (expansion)
   const yOfMdot = (m: number) =>
-    padT + ph - clamp(m / Math.max(1e-4, nozzle.mDotChoked * 1.12), 0, 1) * ph;
+    padT + ph - clamp(m / mDotRefMax, 0, 1) * ph;
 
   const pts: string[] = [];
   for (let i = 0; i <= 40; i++) {
-    const r = 0.98 - (i / 40) * 0.92;
+    const r = 0.98 - (i / 40) * 0.93;
     const simPt = solveQuasi1DNozzle({
       pbRatio: r,
       exitAreaRatio: exitAR,
@@ -262,6 +275,37 @@ const Lab15Inspector: React.FC<LabInspectorProps<TurbomachineryChokingSim>> = ({
         strokeDasharray: "3 3",
         strokeWidth: 1
       }),
+      React.createElement("line", {
+        x1: padL,
+        y1: padT,
+        x2: padL,
+        y2: padT + ph,
+        stroke: PALETTE.line,
+        strokeWidth: 1
+      }),
+      React.createElement("line", {
+        x1: padL,
+        y1: padT + ph,
+        x2: padL + pw,
+        y2: padT + ph,
+        stroke: PALETTE.line,
+        strokeWidth: 1
+      }),
+      [0, mDotRefMax * 0.5, mDotRefMax].map((mVal, idx) =>
+        React.createElement(
+          "text",
+          {
+            key: idx,
+            x: padL - 4,
+            y: yOfMdot(mVal) + 3,
+            textAnchor: "end",
+            fontSize: "8",
+            fill: PALETTE.sub,
+            fontFamily: "ui-monospace, monospace"
+          },
+          mVal === 0 ? "0" : mVal.toFixed(1)
+        )
+      ),
       React.createElement("polyline", {
         points: pts.join(" "),
         fill: "none",
@@ -385,9 +429,10 @@ function drawChokedPlateauPanel(
   const padB = 22;
   const pw = Math.max(40, botInner.w - padL - padR);
   const ph = Math.max(24, botInner.h - padT - padB);
+  const mDotRefMax = getRefMaxMdot(nozzle.exitAreaRatio);
   const xOfPb = (r: number) => botInner.x + padL + ((1.0 - clamp(r, 0.05, 1.0)) / 0.95) * pw;
   const yOfMdot = (m: number) =>
-    botInner.y + padT + ph - (m / Math.max(1e-4, nozzle.mDotChoked * 1.12)) * ph;
+    botInner.y + padT + ph - clamp(m / mDotRefMax, 0, 1) * ph;
 
   const critX = xOfPb(nozzle.pb1Critical);
   ctx.fillStyle = "rgba(235, 104, 52, 0.08)";
@@ -395,7 +440,7 @@ function drawChokedPlateauPanel(
 
   ctx.beginPath();
   for (let i = 0; i <= 50; i++) {
-    const r = 0.98 - (i / 50) * 0.92;
+    const r = 0.98 - (i / 50) * 0.93;
     const simPt = solveQuasi1DNozzle({
       pbRatio: r,
       exitAreaRatio: nozzle.exitAreaRatio,
@@ -1052,8 +1097,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       const padB = 22;
       const pw = Math.max(40, botInner.w - padL - padR);
       const ph = Math.max(24, botInner.h - padT - padB);
+      const mDotRefMax = getRefMaxMdot(nozzle.exitAreaRatio);
       const px = botInner.x + padL + ((1.0 - clamp(nozzle.pbRatio, 0.05, 1.0)) / 0.95) * pw;
-      const py = botInner.y + padT + ph - (nozzle.mDot / Math.max(1e-4, nozzle.mDotChoked * 1.12)) * ph;
+      const py = botInner.y + padT + ph - clamp(nozzle.mDot / mDotRefMax, 0, 1) * ph;
 
       const tri = kpis.inletTriangle;
       const cx = topInner.x + topInner.w * 0.28;
@@ -1098,7 +1144,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
     const halfH = (ar: number) => clamp((ar / 3.4) * maxScale, 12, topInner.h * 0.42);
 
     const pbX = getNozzlePbTrackX(topInner);
-    const pbY = lerp(topInner.y + topInner.h - 14, topInner.y + 14, (nozzle.pbRatio - 0.05) / 0.91);
+    const pbY = lerp(topInner.y + topInner.h - 14, topInner.y + 14, (nozzle.pbRatio - 0.05) / 0.93);
     const exitTopY = topInner.cy - halfH(exitAR);
     const probeX = nozX0 + clamp(state.sim.probeNx, 0.05, 0.95) * nozW;
 
@@ -1141,7 +1187,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         const padR = 16;
         const pw = Math.max(40, botInner.w - padL - padR);
         const frac = clamp((ctx.x - (botInner.x + padL)) / pw, 0, 1);
-        sim.pbOverride = clamp(1.0 - frac * 0.95, 0.05, 0.96);
+        sim.pbOverride = clamp(1.0 - frac * 0.95, 0.05, 0.98);
         return;
       }
       if (handleId === "bladeU") {
@@ -1165,7 +1211,7 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
 
     if (handleId === "pb") {
       const t = clamp((topInner.y + topInner.h - 14 - ctx.y) / Math.max(20, topInner.h - 28), 0, 1);
-      sim.pbOverride = clamp(0.05 + t * 0.91, 0.05, 0.96);
+      sim.pbOverride = clamp(0.05 + t * 0.93, 0.05, 0.98);
       return;
     }
     if (handleId === "area") {
@@ -1689,9 +1735,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         const rpw = Math.max(40, rightInner.w - rpL - rpR);
         const rph = Math.max(24, rightInner.h - rpT - rpB);
 
-        const sMax = Math.max(80, nozzle.deltaS * 1.35);
-        const hMin = nozzle.h0Jkg * 0.42;
-        const hMax = nozzle.h0Jkg * 1.05;
+        const sMax = 260;
+        const hMin = 150_000;
+        const hMax = 1_500_000;
         const rxOfS = (s: number) => rightInner.x + rpL + (clamp(s, -5, sMax) / sMax) * rpw;
         const ryOfH = (h: number) =>
           rightInner.y + rpT + (1 - (clamp(h, hMin, hMax) - hMin) / (hMax - hMin)) * rph;
@@ -1726,11 +1772,10 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         ctx.stroke();
 
         // Y-axis ticks for static enthalpy h (kJ/kg)
-        ctx.font = "500 9px ui-monospace, monospace";
+        ctx.font = "500 8.5px ui-monospace, monospace";
         ctx.fillStyle = PALETTE.sub;
         ctx.textAlign = "right";
-        for (const hf of [0.45, 0.72, 1.0]) {
-          const hVal = nozzle.h0Jkg * hf;
+        for (const hVal of rph >= 44 ? [200_000, 800_000, 1_400_000] : [200_000, 1_400_000]) {
           ctx.fillText(`${Math.round(hVal / 1000)}`, rightInner.x + rpL - 5, ryOfH(hVal) + 3);
         }
         ctx.fillStyle = PALETTE.purple;

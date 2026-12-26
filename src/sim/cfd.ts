@@ -424,6 +424,8 @@ export interface NutVsRoeProfile {
   logBins: number[]; // log10(nu_t [m^2/s]) bin centers in [-6, -2]
   roeHist: number[];
   nutHist: number[];
+  roeShare: number[];
+  nutShare: number[];
   nutMaxRatio: number;
 }
 
@@ -486,6 +488,8 @@ export function computeNutVsRoeProfile(reynolds: number): NutVsRoeProfile {
     logBins,
     roeHist: roeHist.map((v) => v / maxRoe),
     nutHist: nutHist.map((v) => v / maxNut),
+    roeShare: roeHist.map((v) => v / nSamples),
+    nutShare: nutHist.map((v) => v / nSamples),
     nutMaxRatio: maxRatio
   };
 }

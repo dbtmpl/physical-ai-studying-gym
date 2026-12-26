@@ -227,17 +227,18 @@ const Lab07Inspector: React.FC<LabInspectorProps<Lab07Sim>> = ({ sim, params }) 
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
 
+  const EFFORT_Y_MAX = 12.6;
   const toPath = (arr: number[]) =>
     arr
       .filter((_, i) => i % 2 === 0)
       .map((u, idx, sub) => {
         const px = padL + (idx / Math.max(1, sub.length - 1)) * plotW;
-        const py = padT + (1 - clamp(u / Math.max(1, uMax * 1.08), 0, 1)) * plotH;
+        const py = padT + (1 - clamp(u / EFFORT_Y_MAX, 0, 1)) * plotH;
         return `${idx === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
       })
       .join(" ");
 
-  const uMaxY = padT + (1 - clamp(uMax / Math.max(1, uMax * 1.08), 0, 1)) * plotH;
+  const uMaxY = padT + (1 - clamp(uMax / EFFORT_Y_MAX, 0, 1)) * plotH;
   const marginRatio = clamp(
     comp.pidMargin.delayPhaseRad / Math.max(1e-3, comp.pidMargin.phiMRad),
     0,
@@ -293,8 +294,19 @@ const Lab07Inspector: React.FC<LabInspectorProps<Lab07Sim>> = ({ sim, params }) 
         }),
         h(
           "text",
-          { x: padL - 3, y: uMaxY + 3, textAnchor: "end", fontSize: 8, fill: PALETTE.red },
-          uMax.toFixed(0)
+          { x: padL - 3, y: padT + 7, textAnchor: "end", fontSize: 8, fill: PALETTE.mute },
+          EFFORT_Y_MAX.toFixed(1)
+        ),
+        h(
+          "text",
+          {
+            x: padL + plotW - 3,
+            y: Math.max(padT + 9, uMaxY - 3),
+            textAnchor: "end",
+            fontSize: 8,
+            fill: PALETTE.red
+          },
+          `u_max=${uMax.toFixed(0)}`
         ),
         h(
           "text",
@@ -1272,6 +1284,25 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
   getHandles: buildLab07Handles,
   onDrag(handleId, ctx: PointerCtx, sim) {
     const lay = computeLayout(ctx.safe, sim.activeLayers);
+    const plantMode = String(ctx.params.plantMode ?? "thruster2d");
+    if (plantMode === "cartpole") {
+      const isCompact = lay.mainPanel.h < 148 || lay.mainPanel.w < 460;
+      const pad = isCompact ? 8 : 12;
+      const innerW = Math.max(20, lay.mainPanel.w - pad * 2);
+      const cx = lay.mainPanel.x + pad + innerW * 0.5;
+      const trackScale = Math.max(1e-6, innerW * 0.8 * 0.42);
+      if (handleId === "start") {
+        const cartX = clampVal((ctx.x - cx) / trackScale, -1.0, 1.0);
+        sim.cartState = [cartX, 0, sim.cartState[2], 0];
+        sim.startX = cartX;
+      } else if (handleId === "goal") {
+        const refX = clampVal((ctx.x - cx) / trackScale, -0.7, 0.7);
+        sim.goalX = refX / 0.6;
+      }
+      getComp(sim, ctx.params);
+      return;
+    }
+
     const dom = pxToDom(lay, ctx.x, ctx.y);
     if (handleId === "start") {
       sim.startX = dom.x;
@@ -1640,7 +1671,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
 
       drawPillLabel(
         ctx,
-        `max|λ| = ${activeDare.maxEigMag.toFixed(4)} < 1`,
+        activeDare.stable
+          ? `max|λ| = ${activeDare.maxEigMag.toFixed(4)} < 1`
+          : `max|λ| = ${activeDare.maxEigMag.toFixed(4)} ≥ 1`,
         cx,
         dInner.y + 10,
         { color: activeDare.stable ? PALETTE.green : PALETTE.red, bounds: dInner }
