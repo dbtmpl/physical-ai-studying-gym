@@ -398,8 +398,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-1-blur-problem",
       kicker: "Turbulent Cascades",
       title: "Why AI Turbulence Predictors Blur Fine Eddies",
-      body: "Weather fronts, airplane wakes, and ocean plumes are filled with swirling chaotic eddies across every scale. Standard deterministic AI models play it safe when eddies drift unpredictably, averaging sharp swirls into useless gray mush. On screen is a **Direct Numerical Simulation (DNS)** slice (exact Navier-Stokes reference) plotting fluid **vorticity** `ω = ∂v/∂x − ∂u/∂y` (local spin rate in `s⁻¹`: orange clockwise, blue counterclockwise) with black velocity arrows. Good generative turbulence models must preserve crisp multi-scale eddies *and* zero mass leak.",
-      callout: "Orange and blue patches show counter-rotating turbulent eddies; black arrows trace local velocity vectors.",
+      body: "Watch storm clouds churn, smoke curl behind a jet wing, or cream swirl into coffee, and you see chaotic spinning eddies spanning every size from wide billows down to tiny wisps. When engineers train a standard deterministic neural network to forecast chaotic turbulence, the model hedges its bets because small swirls drift unpredictably, averaging sharp vortices into useless gray blur. That blur is a **neural-model artifact**, not real fluid physics.\n\nOn screen right now is a **Direct Numerical Simulation (DNS)** reference slice, meaning a clean Navier-Stokes fluid snapshot with all scales resolved. Colors map local fluid **vorticity** $\\omega = \\partial v / \\partial x - \\partial u / \\partial y$, which measures local spin rate in inverse seconds ($\\text{s}^{-1}$): orange marks clockwise spin, blue marks counterclockwise spin, and thin black arrows trace the local velocity vector field. Any trustworthy generative turbulence surrogate must clear two hurdles at once: keep sharp multiscale eddies alive *and* preserve strict volume conservation without artificial mass leaks.",
+      callout: "Orange and blue patches map counter-rotating turbulent eddies in DNS truth while thin black arrows trace local velocity vectors.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity"],
       focusHandles: [],
@@ -411,8 +411,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-2-k41-spectrum",
       kicker: "Energy Spectra",
       title: "Reading E(k) Cascades and 2D vs. 3D Slopes",
-      body: "Now look at the log-log **energy spectrum `E(k)`** paired on the right (where power laws draw as straight lines against **wavenumber `k`**: small `k` = wide eddies, large `k` = tiny eddies). In 3D **Kolmogorov (K41)** turbulence, **vortex stretching** splits wide eddies across an **inertial subrange** at `E(k) ∝ k^(−5/3)`, while **Parseval's identity** guarantees spatial energy `∑|u|²/N²` equals `∑E(k)`. Real 2D turbulence conserves **enstrophy** and follows a steeper `k⁻³` slope because vortex stretching vanishes in 2D; here our 2D synthetic slice is tuned to the classic 3D `k⁻⁵/³` benchmark so you can practice reading K41 spectral collapse.",
-      callout: "Healthy cascades hug the dashed K41 line (slope −1.67) cleanly across wavenumbers k = 1 to 14.",
+      body: "Slide 1 showed swirling eddies by eye, yet visual inspection cannot prove whether a surrogate preserves tiny swirls accurately. Look at the **log-log energy spectrum** $E(k)$ on the right. The horizontal axis is **wavenumber** $k$: small $k$ on the left marks wide eddies, and large $k$ on the right marks tiny swirls. On log-log axes, power laws draw as straight lines, and **Parseval's identity** guarantees spatial kinetic energy ($\\sum |\\mathbf{u}|^2 / N^2$) equals total energy summed across Fourier shells ($\\sum E(k)$).\n\nIn 3D turbulence, **vortex stretching** pulls big eddies into smaller tubes across an **inertial subrange** obeying **Kolmogorov's K41 law**, $E(k) \\propto k^{-5/3}$ (the dashed line of slope `-1.67`). Real 2D turbulence lacks vortex stretching and conserves **enstrophy**, creating a steeper $k^{-3}$ slope; here our 2D synthetic slice is tuned to the 3D $k^{-5/3}$ benchmark so you can practice diagnosing K41 collapse. Next, we test deterministic MSE training.",
+      callout: "Healthy turbulence tracks the dashed K41 line (slope -1.67) cleanly from wide low-k eddies down to fine high-k swirls.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       focusHandles: [],
@@ -424,8 +424,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-3-mse-collapse",
       kicker: "Spectral Collapse",
       title: "Why Deterministic MSE Loss Blurs Small Eddies",
-      body: "Chaotic high-`k` eddies shift phase unpredictably. A deterministic network trained with **Mean-Squared Error (MSE)** predicts the **conditional mean `E[u_{t+Δt} | u_t]`**, averaging all plausible shifted swirl positions together into blurry gray mush! On the `E(k)` spectrum, that averaging artifact carves out the shaded red gap plunging far beneath the dashed `K41` line for `k > 4`.",
-      callout: "The plunging red tail at high k signals MSE spectral collapse: sharp small-scale eddies have been averaged away.",
+      body: "Slide 2 showed exact DNS turbulence tracking the dashed $k^{-5/3}$ line all the way out to $k = 14$. Now look at what happens when we switch to a deterministic neural network trained with **Mean-Squared Error (MSE)** loss, which minimizes the average squared pixel error between prediction and truth. Why does such a simple, popular loss fail so dramatically on turbulence?\n\nIn chaotic flow, large background currents remain predictable for a while, yet tiny high-$k$ eddies drift randomly out of phase. Suppose one plausible future puts a clockwise orange eddy ($+\\omega$) at a spot while an equally plausible future puts a counterclockwise blue eddy ($-\\omega$) there. Because MSE mathematically rewards predicting the **conditional mean** $\\mathbb{E}[u_{t+\\Delta t} \\mid u_t]$, the network averages $+\\omega$ and $-\\omega$ straight to zero! On the left, crisp tiny vortices dissolve into smooth gray paste; on the right, the red $E(k)$ curve plunges below the dashed K41 line for $k > 4$, carving out the shaded red **spectral collapse** gap. Next, we replace deterministic averaging with generative sampling.",
+      callout: "The shaded red gap plunging below the dashed K41 line at high k exposes MSE spectral collapse where fine eddies average away.",
       presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       focusHandles: [],
@@ -437,8 +437,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-4-fm-div",
       kicker: "Generative Transport",
       title: "Flow Matching Recovers Eddies but Leaks Divergence",
-      body: "Real incompressible fluids strictly conserve volume (`∇·u = ∂u/∂x + ∂v/∂y = 0`, zero outward leak). **Flow Matching (FM)** integrates a learned ODE velocity `dx/dt = v_θ(x, t)` from **Gaussian noise** to one sharp snapshot in just a few **NFE** (Neural Function Evaluations = solver steps). Even at `2 NFE`, crisp high-`k` eddies return! Yet coarse few-step ODE stepping leaves a numerical volume leak measured by RMS divergence `||∇·u||₂ > 0` (amber pill).",
-      callout: "Check the amber pill: unconstrained 2-NFE Flow Matching recovers sharp eddies yet violates ∇·u = 0.",
+      body: "Slide 3 showed that averaging uncertain futures under MSE kills small eddies. **Flow Matching (FM)** avoids averaging altogether by learning a generative velocity field $dx / dt = v_\\theta(x, t)$ that transports random **Gaussian noise** smoothly into one sharp, plausible turbulent snapshot in just a handful of **NFE** (**Neural Function Evaluations**, the number of ODE solver steps). Look at both panels right now at just `2` NFE: vivid orange and blue eddies snap back into focus, and the amber $E(k)$ curve climbs right back onto the dashed K41 line!\n\nYet look closely at the amber divergence readout $\\|\\nabla\\cdot\\mathbf{u}\\|_2$ at the bottom right. In real incompressible water or slow air, inflow always equals outflow at every point, so **divergence** $\\nabla\\cdot\\mathbf{u} = \\partial u / \\partial x + \\partial v / \\partial y = 0$ strictly. Taking only two unconstrained ODE steps introduces discretization drift off the divergence-free manifold, leaving a **numerical volume leak** ($\\|\\nabla\\cdot\\mathbf{u}\\|_2 > 0$) that secretly creates and destroys fluid mass and blows up multi-step rollouts. Next, we fix that leak without losing speed or sharpness.",
+      callout: "Unconstrained 2-NFE Flow Matching restores sharp high-k eddies along K41 yet leaks artificial divergence (||∇·u||2 > 0).",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       focusHandles: [],
@@ -450,8 +450,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "intro-5-pbfm",
       kicker: "Physics-Constrained Flows",
       title: "Helmholtz-Hodge, Leray Projection, PBFM, and CFO",
-      body: "By the **Helmholtz-Hodge** theorem, any velocity field splits into pure divergence-free swirls plus a curl-free leak. **Physics-Based Flow Matching (PBFM)** couples PDE residual guidance (`λ`) with **Leray projection `P u = u − ∇Δ⁻¹(∇·u)`**, using the inverse Laplacian `Δ⁻¹` (pressure Poisson solve) to strip out the fake divergence leak without blurring eddies, whereas **Continuous Flow Operators (CFO)** couple autoregressive PDE stepping directly with continuous probability-flow transport.",
-      callout: "Green PBFM achieves both goals simultaneously at 2 NFE: full −5/3 turbulent cascade and zero divergence leak.",
+      body: "Slide 4 revealed a tough dilemma: MSE blurs fine eddies, while `2`-NFE Flow Matching restores sharp eddies at the cost of a divergence leak. How can we get both sharpness and mass conservation in two steps? The **Helmholtz-Hodge decomposition** proves any velocity field splits orthogonally into pure divergence-free swirls plus a curl-free outward leak $\\nabla p$.\n\n**Physics-Based Flow Matching (PBFM)** pairs PDE residual guidance ($\\lambda$) with **Leray projection** $\\mathbb{P}\\mathbf{u} = \\mathbf{u} - \\nabla\\Delta^{-1}(\\nabla\\cdot\\mathbf{u})$. Here the inverse Laplacian $\\Delta^{-1}$ solves a fast pressure Poisson step to erase *only* the fake divergence leak without blurring eddies (while **Conservative Flux Operators (CFO)** enforce exact face-flux conservation on unstructured meshes). Look at the green spectrum and green pill on screen: PBFM nails K41 $-5/3$ and near-zero $\\|\\nabla\\cdot\\mathbf{u}\\|_2$ at `2` NFE. Next, you take the controls.",
+      callout: "Green PBFM delivers both targets at 2 NFE: a full K41 -5/3 turbulent cascade and near-zero divergence leak.",
       presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 1.4, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       focusHandles: [],
@@ -537,10 +537,9 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
     {
       id: "kolmogorov-cascade",
       title: "3D K41 (-5/3) vs 2D Kraichnan (-3) Cascades",
-      body:
-        "Start with the reference DNS vorticity field `ω(x, y)` paired with its `E(k)` spectrum (the `Spectral Slope` readout fits `k = 2..14`: `-1.67` marks a healthy K41 cascade, whereas `-2.8` signals blurred small eddies). Dragging the **Shear Eddy** handle injects a large low-`k` swirl into the field, raising **Parseval** energy identically in real space and Fourier shells. Raise **Shear Eddy Forcing** to `≥ 0.25` and watch both panels respond.",
+      body: "Start with our ground-truth **DNS** vorticity box $\\omega(x, y)$ paired with its log-log energy spectrum $E(k)$. Look at the **Spectral Slope** readout fitted across wavenumbers $k = 2$ to $12$: a value near `-1.67` confirms a healthy Kolmogorov K41 cascade, whereas a steeper drop toward `-2.8` warns that fine eddies have been blurred away. Notice also how the **Parseval** check compares mean squared velocity in physical space against total spectral energy across Fourier shells.\n\nIn real turbulent flows, energy enters at large scales (low $k$) from wind shear or moving wings and cascades down to tiny swirls. Right now large-scale shear forcing starts turned off. Energize the box by injecting a substantial large-scale shear eddy, and drag the **Shear Eddy** handle around the field to see how low-$k$ spectral energy rises while physical-space energy and Fourier-shell energy stay locked together by Parseval's identity.",
       tryPrompt:
-        "Raise **Shear Eddy Forcing** to ≥ 0.25 and drag the **Shear Eddy** handle to inject a large low-k swirl while watching `E(k)` and Parseval energy update.",
+        "Inject a noticeable large-scale shear eddy into the DNS flow and drag the Shear Eddy handle around the domain while watching E(k) and Parseval energy update together.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.0 },
       visibleControls: ["shearStrength"],
       visibleLayers: ["vorticity", "spectrum"],
@@ -550,24 +549,25 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       autoPlay: true,
       camera: { scale: 1.10, nx: 0.52, ny: 0.50 },
       goal: {
-        prompt: "Raise **Shear Eddy Forcing** to ≥ 0.25 to inject a large eddy and observe Parseval energy conserve across space and DFT shells.",
+        prompt: "Inject a clear large-scale shear eddy into the DNS field and verify that kinetic energy climbs identically in physical space and Fourier shells.",
+        hint: "Increase the Shear Eddy Forcing control above zero to energize the low-wavenumber vortex, then drag the Shear Eddy handle across the vorticity panel.",
         check: (_sim, params) => Number(params.shearStrength ?? 0) >= 0.25,
         progressText: (sim, params) => {
           const s = Number(params.shearStrength ?? 0);
           const f = getField(sim, params);
-          return `Shear=${s.toFixed(2)} (target ≥ 0.25) · Parseval ∑E(k)=${f.totalSpectralEnergy.toFixed(3)}`;
+          return `Shear forcing = ${s.toFixed(2)} · Parseval ∑E(k) = ${f.totalSpectralEnergy.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "Injecting a shear eddy raises total energy identically in real-space velocity and Fourier wavenumber shells (Parseval's theorem). Turbulence distributes energy across all scales, so generative surrogates must preserve the full multi-scale cascade rather than only smooth large eddies.",
+        "You just verified energy conservation between real space and Fourier wavenumber space directly on a turbulent field. Injecting a large vortex boosts low-wavenumber energy on the left side of the spectrum while raising physical-space mean squared speed by the exact same amount (Parseval's theorem). Because turbulence pumps energy from large forcing scales down into small eddies, evaluating any neural simulator requires checking the entire spectrum rather than only coarse visual shapes.",
       takeaway:
-        "Turbulent cascades distribute kinetic energy across wavenumbers while satisfying Parseval's energy identity identically in space and Fourier shells.",
+        "Turbulent cascades carry energy from large forcing scales down to tiny swirls while conserving total kinetic energy identically in real space and Fourier shells.",
       formalization: {
         label: "Formalize the Math",
         formula:
           "E(k) = C_K\\,\\varepsilon^{2/3}\\,k^{-5/3}, \\qquad \\frac{1}{N^2}\\sum_{i,j}|\\mathbf{u}_{ij}|^2 = \\sum_{\\mathbf{k}}|\\hat{\\mathbf{u}}(\\mathbf{k})|^2",
         note:
-          "3D vortex stretching drives a forward $k^{-5/3}$ cascade, whereas 2D enstrophy conservation yields Kraichnan's dual $k^{-5/3}$ / $k^{-3}$ cascade [@pope2000].",
+          "3D vortex stretching drives a forward $k^{-5/3}$ cascade, whereas 2D enstrophy conservation yields Kraichnan's dual $k^{-5/3}$ and $k^{-3}$ cascades.",
         citations: ["pope2000"]
       }
     },
@@ -579,8 +579,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
           id: "bridge-dns-to-mse",
           kicker: "Concept Bridge",
           title: "Why Averaging Uncertain Eddy Phases Cancels Small Swirls",
-          body: "Step 1 injected a single eddy into exact DNS. Now imagine predicting a chaotic vortex 10 steps ahead: two plausible future frames have the same sharp tiny eddy shifted half a swirl apart (+ω here, −ω there). A deterministic network trained with **MSE** outputs their **conditional mean `E[u_{t+Δt} | u_t]`**, canceling `+ω` and `−ω` to zero! Notice how MSE keeps large `k = 1..3` structure yet collapses high `k > 4` into gray mush.",
-          callout: "Drag the Vorticity Probe across the blurred MSE field to inspect local spin ω and divergence ∇·u.",
+          body: "Step 1 injected a clean eddy into exact DNS turbulence where every wavenumber carried its full K41 energy. Now imagine training a deterministic neural network to jump ten timesteps ahead inside this chaotic box. While the wide background current stays fairly predictable, tiny high-$k$ eddies drift unpredictably in space.\n\nSuppose two equally likely future snapshots place the exact same sharp eddy half a wavelength apart: one puts clockwise spin $+\\omega$ at a point, while the other puts counterclockwise spin $-\\omega$ there. Minimizing squared pixel error (**MSE**) forces the network to output the **conditional mean** $\\mathbb{E}[u_{t+\\Delta t} \\mid u_t]$, averaging $+\\omega$ and $-\\omega$ straight to zero. That averaging artifact leaves wide $k = 1$ to $3$ flow intact while wiping out fine $k > 4$ energy.",
+          callout: "MSE averages opposite plausible vortex phases together, preserving large background shapes while erasing small turbulent swirls.",
           presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
           visibleLayers: ["vorticity", "spectrum"],
           focusHandles: [],
@@ -589,10 +589,9 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body:
-        "Now inspect the deterministic **MSE** model: because chaotic small vortices drift out of phase, MSE outputs the conditional mean over plausible swirl positions, canceling high-`k` oscillations into gray blur! Drag **Vorticity Probe** across the smoothed eddies and watch the red `E(k)` tail plunge below the dashed `K41` line for `k > 4`, then answer the check.",
+      body: "On screen right now, the deterministic **MSE** model shows what happens when a neural simulator minimizes average squared error on chaotic turbulence. Compare the muted, smoothed colors on the left against the crisp DNS swirls from Step 1, and inspect the right-hand spectrum: the red $E(k)$ curve matches the dashed K41 line at wide scales ($k = 1$ to $3$) before diving sharply downward for $k > 4$.\n\nWhy is this failure so dangerous in real engineering? Even when low-$k$ flow looks calm and plausible, erasing high-$k$ eddies destroys turbulent mixing, heat transfer, and aerodynamic wake drag, and feeding blurry predictions back into an autoregressive rollout makes the field die out completely. Drag the **Vorticity Probe** across the smoothed eddies to measure muted local spin $\\omega$, inspect the collapsed red spectrum tail, and answer the check below.",
       tryPrompt:
-        "Drag **Vorticity Probe** across the blurred field, inspect the collapsed red `E(k)` tail, and answer the check.",
+        "Drag the Vorticity Probe across the smoothed MSE eddies, inspect the red high-k spectral drop below K41, and answer the conceptual check.",
       presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleControls: ["model"],
       visibleLayers: ["vorticity", "spectrum"],
@@ -603,28 +602,28 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "Why does training a deterministic surrogate with MSE loss attenuate high-wavenumber turbulence modes?",
+          "A deterministic neural PDE simulator trained with pixelwise MSE loss reproduces wide flow currents accurately, yet its energy spectrum $E(k)$ plunges far below the K41 reference at high wavenumbers ($k > 4$). What causes this spectral collapse?",
         options: [
-          "MSE predicts the conditional mean over uncertain eddy phases, canceling high-k oscillations",
-          "MSE enforces exact Leray divergence-free projection at every layer",
-          "MSE amplifies Kolmogorov energy at $k > 10$ exponentially",
-          "MSE deletes all low-wavenumber k = 1 background flow automatically"
+          "Minimizing MSE outputs the conditional mean over chaotic, phase-shifted small eddies, canceling opposite $+\\omega$ and $-\\omega$ swirls into smooth blur",
+          "MSE loss automatically applies an exact Leray divergence-free projection at every network layer",
+          "MSE loss amplifies Kolmogorov cascade energy exponentially for $k > 10$ until the solver clips it",
+          "MSE loss deletes the $k = 1$ large-scale background shear while preserving tiny vortices"
         ],
         correctIndex: 0,
-        hint: "Look at the red curve dropping steeply below the dashed K41 line at k > 4 as small eddies blur into gray.",
+        hint: "Think about what happens when you average two equally likely future fields whose tiny swirling vortices sit slightly out of phase.",
         explanation:
-          "Because chaotic small-scale eddy phases are unpredictable over long horizons, the conditional mean averages out positive and negative phases, killing high-k energy."
+          "Because chaotic small-scale eddy positions become unpredictable over multi-step horizons, the Bayes-optimal MSE prediction is the ensemble conditional mean. Averaging phase-shifted $+\\omega$ and $-\\omega$ eddies cancels them out, erasing fine-scale energy and collapsing the high-$k$ tail of $E(k)$."
       },
       whyExplanation:
-        "When exact small-eddy phases are chaotic, MSE regression minimizes error by averaging opposite swirls together, erasing fine-scale energy and collapsing the high-wavenumber spectrum. Generative models draw sharp individual realizations instead of blurry averages.",
+        "You just pinpointed the statistical root cause of blurry deterministic fluid surrogates. Whenever future small-eddy phases are uncertain, L2 regression hedges by averaging opposite swirls together, wiping out kinetic energy across the high-wavenumber tail. Replacing deterministic expectation with a generative sampler lets the model commit to one crisp, physically coherent turbulent realization instead of an impossible blurry average.",
       takeaway:
-        "Deterministic MSE surrogates average uncertain small-scale eddy phases, blurring fine vortices and collapsing the high-k energy spectrum.",
+        "Deterministic MSE surrogates hedge over uncertain small-eddy phases by outputting their average, erasing fine vortices and collapsing the high-k energy tail.",
       formalization: {
         label: "Formalize the Math",
         formula:
           "\\hat{u}_{\\text{MSE}} = \\mathbb{E}[u_{t+\\Delta t} \\mid u_t] \\implies E_{\\text{MSE}}(k) \\ll C_K\\,\\varepsilon^{2/3}\\,k^{-5/3}\\;\\;(k > 4)",
         note:
-          "Phase uncertainty grows with wavenumber $k$, causing ensemble-mean attenuation across the inertial subrange.",
+          "Phase uncertainty grows rapidly with wavenumber $k$, causing deterministic conditional-mean regression to attenuate the inertial subrange.",
         citations: ["pope2000"]
       }
     },
@@ -635,9 +634,9 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
         {
           id: "bridge-mse-to-fm",
           kicker: "Concept Bridge",
-          title: "Sampling Sharp Eddies With Flow Matching (and the ∇·u Leak)",
-          body: "Step 2 showed deterministic MSE blurs small eddies away. Generative **Flow Matching (FM)** solves that by integrating a learned ODE velocity field `dx/dt = v_θ(x, t)` over **NFE** (Neural Function Evaluations = solver steps) to map Gaussian noise into one crisp eddy snapshot. The catch: taking only 2 unconstrained ODE steps leaves discretization drift that violates incompressibility, leaking non-zero RMS divergence `||∇·u||₂ > 0` across cells.",
-          callout: "Raise NFE to shrink ODE step drift, though Step 4 solves the leak even at 2 NFE via Leray projection.",
+          title: "Sampling Sharp Eddies With Flow Matching (and the Divergence Leak)",
+          body: "Step 2 showed why deterministic MSE erases fine swirls. **Flow Matching (FM)** breaks out of that blurry average by treating turbulence forecasting as a generative transport problem: starting from random Gaussian noise $x_0$, it integrates a learned velocity ODE $dx_t / dt = v_\\theta(x_t, t)$ over a chosen budget of **NFE** (Neural Function Evaluations, or discrete solver steps) to land on one crisp eddy realization.\n\nWhy does an unconstrained flow still stumble when pushed to real-time speed? Because we want millisecond inference, we try taking only `2` coarse ODE steps. Those giant discrete steps overshoot the curved manifold of incompressible velocity fields, leaving an artificial **numerical volume leak** measured by root-mean-square divergence $\\|\\nabla\\cdot\\mathbf{u}\\|_2 > 0$. Next, you will see how refining the ODE step budget shrinks that discretization leak before Step 4 solves it cleanly at just `2` NFE.",
+          callout: "Few-step unconstrained Flow Matching brings sharp eddies back along K41 yet leaves an ODE discretization divergence leak.",
           presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
           visibleLayers: ["vorticity", "spectrum"],
           focusHandles: [],
@@ -646,10 +645,9 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body:
-        "In unconstrained **Flow Matching** at `2 NFE`, sharp vortices reappear along the `−5/3` cascade, yet check the amber pill: `||∇·u||₂ > 0` (root-mean-square divergence across all grid cells) flags a **numerical volume leak** from coarse ODE stepping. Increase **Flow Steps (NFE)** to `≥ 5` (or move **Vorticity Probe**) to watch finer ODE integration shrink `||∇·u||₂`.",
+      body: "On screen right now, unconstrained **Flow Matching** runs at just `2` NFE. Compare both panels against Step 2: vivid small-scale vortices return across the vorticity map and the amber spectrum recovers the $-5/3$ slope cleanly. Yet look at the bottom-right divergence badge: $\\|\\nabla\\cdot\\mathbf{u}\\|_2 > 0$ warns that coarse two-step ODE integration is leaking artificial volume across grid cells, violating incompressible mass conservation ($\\nabla\\cdot\\mathbf{u} = 0$).\n\nBefore introducing explicit physics projection in Step 4, test the brute-force numerical fix: refine the ODE integration by taking substantially more solver steps while dragging the **Vorticity Probe** across the field. Watch how smaller ODE step sizes shrink the divergence leak, while noting the real systems cost: every extra NFE multiplies inference latency linearly.",
       tryPrompt:
-        "Increase **Flow Steps (NFE)** to ≥ 5 (or move **Vorticity Probe**) to see how finer ODE integration shrinks divergence leakage.",
+        "Refine unconstrained Flow Matching by increasing its ODE solver step budget substantially, and watch the RMS divergence leak shrink as step drift fades.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
       visibleControls: ["nfe", "model"],
       visibleLayers: ["vorticity", "spectrum"],
@@ -659,24 +657,25 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Raise **Flow Steps (NFE)** to ≥ 5 to shrink raw unconstrained Flow Matching divergence error.",
+        prompt: "Shrink the unconstrained Flow Matching divergence leak by refining ODE integration with substantially more solver steps.",
+        hint: "Raise the Flow Steps (NFE) slider well above the coarse two-step starting point and watch the ||∇·u||2 readout drop.",
         check: (_sim, params) => Number(params.nfe ?? 2) >= 5,
         progressText: (sim, params) => {
           const nfe = clamp(Math.round(Number(params.nfe ?? 2)), 1, 8);
           const f = getField(sim, params);
-          return `NFE = ${nfe} (target ≥ 5) · ||∇·u||₂ = ${f.divL2.toFixed(3)}`;
+          return `Flow steps NFE = ${nfe} · ||∇·u||₂ = ${f.divL2.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "Flow Matching restores sharp turbulent eddies across the inertial subrange, yet few-step ODE integration drifts off the divergence-free manifold without physics projection. Raising NFE shrinks integration error at the cost of extra neural evaluations per timestep.",
+        "You just observed the classic accuracy-versus-latency tradeoff of unconstrained generative PDE samplers. Probability-flow transport completely solves MSE spectral collapse by sampling crisp turbulent realizations along the K41 slope, yet coarse ODE steps drift off the divergence-free physical manifold. Adding more NFE steps shrinks that numerical leak, but multiplying forward passes makes real-time fluid rollouts expensive unless physics constraints enter directly.",
       takeaway:
-        "Unconstrained generative flow recovers sharp eddies over MSE, yet low-step integration leaves non-zero divergence error.",
+        "Unconstrained generative Flow Matching recovers crisp turbulent cascades over MSE, yet low-NFE stepping leaks artificial divergence unless refined or projected.",
       formalization: {
         label: "Formalize the Math",
         formula:
           "\\frac{dx_t}{dt} = v_\\theta(x_t, t \\mid u_0), \\qquad \\|\\nabla\\cdot\\hat{\\mathbf{u}}_{\\text{raw}}\\|_2 > 0\\;\\;(\\text{low NFE})",
         note:
-          "**GenCFD** [@gencfd2024] samples sharp turbulent statistics via probability-flow transport, but discrete few-step ODE integration leaks compressible error without projection.",
+          "**GenCFD** samples sharp turbulent statistics via probability-flow transport, but discrete few-step ODE integration leaks compressible divergence error without projection.",
         citations: ["gencfd2024"]
       }
     },
@@ -688,8 +687,8 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
           id: "bridge-fm-to-pbfm",
           kicker: "Concept Bridge",
           title: "Helmholtz-Hodge Split and Inverse-Laplacian Leray Projection",
-          body: "Step 3 fixed leaks slowly by burning extra NFE steps. By the **Helmholtz-Hodge decomposition**, any discrete field splits orthogonally into pure divergence-free swirls plus a curl-free outward leak `∇p`. **Leray projection `P u = u − ∇Δ⁻¹(∇·u)`** runs a fast Poisson solve (`Δ⁻¹`, inverse Laplacian) on `∇·u` to erase ONLY the fake leak without smearing eddies. **PBFM** pairs that projection with PDE residual weight `λ` at 2 NFE, while **CFO** embeds continuous operator time-stepping directly inside the flow.",
-          callout: "Sweep λ ≥ 1.0 to drive ||∇·u||₂ to zero while holding the green E(k) curve right on K41 −5/3.",
+          body: "Step 3 reduced divergence leaks only by spending extra neural evaluations per timestep. Can we achieve exact volume conservation while keeping our fast `2`-NFE budget? The **Helmholtz-Hodge decomposition** proves that every vector field splits orthogonally into two parts: pure swirling incompressible eddies plus a curl-free pressure-gradient leak $\\nabla p$ that carries 100 percent of the divergence error.\n\n**Leray projection** $\\mathbb{P}\\mathbf{u} = \\mathbf{u} - \\nabla\\Delta^{-1}(\\nabla\\cdot\\mathbf{u})$ computes a fast Poisson solve (written with the inverse Laplacian $\\Delta^{-1}$) on the divergence $\\nabla\\cdot\\mathbf{u}$ and subtracts *only* that fake gradient leak, leaving every swirling eddy completely sharp. **Physics-Based Flow Matching (PBFM)** combines PDE residual alignment (controlled by weight $\\lambda$) with Leray projection during generation, while related **Conservative Flux Operators (CFO)** bake exact face-flux conservation straight into unstructured mesh operators.",
+          callout: "Leray projection removes only the curl-free divergence leak via a fast Poisson solve without blurring rotational eddies.",
           presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
           visibleLayers: ["vorticity", "spectrum"],
           focusHandles: [],
@@ -698,10 +697,9 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body:
-        "Now test **PBFM** at just `2 NFE`. At `λ = 0`, divergence leaks just like raw Flow Matching. Raising **PDE / Leray Guidance (λ)** activates the Helmholtz-Hodge `Δ⁻¹` pressure correction (`P u = u − ∇Δ⁻¹(∇·u)`) and PDE residual alignment (similar in spirit to continuous **CFO** operators). Sweep `λ ≥ 1.0` to drive `||∇·u||₂` to zero while preserving `−5/3`.",
+      body: "Now test **PBFM** locked at a lean `2`-NFE step budget. Right now PDE and Leray guidance starts completely disabled ($\\lambda = 0$), so the field behaves just like unconstrained raw Flow Matching with a red divergence-leak warning. Notice how this gives us an apples-to-apples test of physics guidance at identical neural compute.\n\nEngage **PDE / Leray Guidance** until the Helmholtz-Hodge correction drives the RMS divergence leak $\\|\\nabla\\cdot\\mathbf{u}\\|_2$ virtually to zero while keeping the green spectrum locked cleanly onto the dashed K41 $-5/3$ line. You can also drag the **Vorticity Probe** across the swirling cores to confirm local divergence stays near zero everywhere without softening a single fine vortex.",
       tryPrompt:
-        "Sweep **PDE / Leray Guidance (λ)** from `0.0` up to ≥ 1.0 to watch `||∇·u||₂` collapse to zero at 2 NFE.",
+        "Keep the lean two-step flow budget and strengthen PDE / Leray guidance until the divergence leak essentially vanishes while the green spectrum stays locked on K41.",
       presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
       visibleControls: ["lambdaPhys", "nfe"],
       visibleLayers: ["vorticity", "spectrum"],
@@ -711,25 +709,26 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Raise **PDE / Leray Guidance (λ)** to ≥ 1.0 to project out divergence and preserve the K41 -5/3 spectrum at 2 NFE.",
+        prompt: "Eliminate the divergence volume leak at two solver steps by engaging strong PDE residual guidance and Leray projection while preserving the turbulent cascade.",
+        hint: "Raise the PDE / Leray Guidance (λ) slider until the ||∇·u||2 readout drops close to zero and turns green at 2 NFE.",
         check: (sim, params) =>
           Number(params.lambdaPhys ?? 0) >= 1.0 && getField(sim, params).divL2 < 0.01,
         progressText: (sim, params) => {
           const lam = Number(params.lambdaPhys ?? 0);
           const f = getField(sim, params);
-          return `λ = ${lam.toFixed(1)} (target ≥ 1.0) · ||∇·u||₂ = ${f.divL2.toFixed(3)}`;
+          return `Guidance λ = ${lam.toFixed(1)} · ||∇·u||₂ = ${f.divL2.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "PBFM couples PDE residual guidance with Leray projection to strip out compressible divergence even at 2 NFE, keeping eddies razor-sharp across Kolmogorov scales while respecting ∇·u = 0 strictly.",
+        "You just resolved the speed-versus-conservation tradeoff of generative fluid modeling. Pairing PDE residual alignment with orthogonal Leray projection strips out the curl-free compressible leak without touching rotational vorticity, achieving both exact ∇·u = 0 mass conservation and a full Kolmogorov -5/3 energy cascade in only two neural evaluations instead of dozens.",
       takeaway:
-        "PBFM combines PDE residual guidance with Leray projection to enforce ∇·u = 0 and K41 -5/3 spectra in 2 NFE.",
+        "PBFM combines PDE residual guidance with orthogonal Leray projection to enforce ∇·u = 0 and preserve sharp K41 cascades in just 2 NFE.",
       formalization: {
         label: "Formalize the Math",
         formula:
           "\\mathcal{L}_{\\text{PBFM}} = \\mathbb{E}\\big[\\|v_\\theta(x_t, t) - (x_1 - x_0)\\|^2 + \\lambda\\,\\|\\mathcal{R}(\\hat{x}_1)\\|^2\\big], \\quad \\mathbb{P}\\mathbf{u} = \\mathbf{u} - \\nabla\\Delta^{-1}(\\nabla\\cdot\\mathbf{u})",
         note:
-          "**PBFM** [@pbfm2026] and **CFO** [@cfo2025] enforce divergence-free manifolds and continuous operator consistency in 2–4 NFE.",
+          "**PBFM** enforces divergence-free manifolds in `2` to `4` NFE via residual guidance and Leray projection, complementing **Conservative Flux Operators (CFO)** on unstructured meshes.",
         citations: ["pbfm2026", "cfo2025"]
       }
     }
@@ -739,17 +738,17 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "lab13-q1-k41-slope",
       title: "3D K41 vs 2D Kraichnan Energy Cascades",
       question:
-        "On the log-log turbulent energy spectrum E(k), what theoretical slope defines the 3D Kolmogorov K41 inertial subrange (and why does 2D differ)?",
+        "On a log-log turbulent energy spectrum $E(k)$, what slope characterizes the 3D Kolmogorov K41 inertial subrange, and how does real 2D turbulence differ?",
       options: [
-        "k^(+5/3) because tiny eddies carry more energy than large eddies",
-        "k^(−5/3) in 3D from forward energy cascade; 2D conserves enstrophy too, producing a steeper k^(−3) forward enstrophy range",
-        "Flat k⁰ white noise across all wavenumbers",
-        "Vertical drop to zero at wavenumber k = 2"
+        "Energy rises as $k^{+5/3}$ in 3D because microscopic eddies store more energy than large currents",
+        "3D turbulence follows $E(k) \\propto k^{-5/3}$ from forward vortex stretching, whereas 2D lacks vortex stretching and conserves enstrophy to yield a steeper $k^{-3}$ forward enstrophy range",
+        "Both 2D and 3D turbulence flatten to white noise $k^0$ across all wavenumbers",
+        "Energy drops vertically to zero at wavenumber $k = 2$ once viscosity turns on"
       ],
       correctIndex: 1,
-      hint: "Compare the slope of the dashed reference curve in the E(k) spectrum panel.",
+      hint: "Compare the slope of the dashed K41 reference line against what happens when 3D vortex stretching vanishes in 2D.",
       explanation:
-        "In 3D turbulence, vortex stretching transfers energy from large eddies down to tiny dissipative scales at E(k) ~ k^(−5/3). In 2D flows, vortex stretching vanishes and enstrophy conservation drives a steeper k^(−3) forward cascade alongside an inverse k^(−5/3) energy cascade.",
+        "In 3D turbulence, vortex stretching carries kinetic energy downward from large eddies to tiny dissipative scales along $E(k) \\propto k^{-5/3}$. In 2D flows, vortex stretching vanishes identically and enstrophy conservation drives a steeper $k^{-3}$ forward enstrophy cascade alongside an inverse $k^{-5/3}$ energy cascade.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       hudIndices: [0, 1]
@@ -758,17 +757,17 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "lab13-q2-parseval",
       title: "Verifying Turbulence Spectra With Parseval",
       question:
-        "What does Parseval's identity verify between the spatial velocity grid and the discrete Fourier energy spectrum E(k)?",
+        "An engineer computes a 2D discrete Fourier energy spectrum $E(k)$ from a simulated velocity field $\\mathbf{u}$. What exact identity does Parseval's theorem verify?",
       options: [
-        "That vorticity ω equals exactly zero everywhere inside the box",
-        "That 2-NFE Flow Matching runs faster than deterministic MSE",
-        "That mean squared velocity in real space (∑|u|²/N²) equals total energy summed across all Fourier shells (∑E(k))",
-        "That divergence ||∇·u||₂ equals the Kolmogorov constant C_K"
+        "That vorticity $\\omega$ equals zero everywhere inside the periodic box",
+        "That two-step Flow Matching runs with fewer GPU flops than deterministic MSE",
+        "That mean squared velocity in real space ($\\sum|\\mathbf{u}|^2 / N^2$) equals total kinetic energy summed across all Fourier wavenumber shells ($\\sum E(k)$)",
+        "That RMS divergence $\\|\\nabla\\cdot\\mathbf{u}\\|_2$ equals the Kolmogorov constant $C_K$"
       ],
       correctIndex: 2,
-      hint: "Read the Parseval pill readout inside the vorticity panel frame.",
+      hint: "Look at the Parseval check comparing the spatial velocity sum against the summed spectral shells.",
       explanation:
-        "Parseval's theorem guarantees the Fourier transform preserves inner products and total kinetic energy identically between real space and spectral shells, making it a rock-solid normalization sanity check for turbulence spectra.",
+        "Parseval's theorem proves that the unitary Fourier transform preserves inner products and total kinetic energy exactly between physical grid space and wavenumber shells, providing an airtight normalization check whenever plotting turbulence spectra.",
       presetPatch: { model: "dns", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity"],
       hudIndices: [0, 1]
@@ -777,17 +776,17 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "lab13-q3-mse-diagnostic",
       title: "Recognizing MSE Spectral Collapse on E(k)",
       question:
-        "Which visual signature on the log-log E(k) chart exposes a blurry deterministic MSE surrogate even when its large-scale flow looks reasonable?",
+        "A colleague presents a fast deterministic MSE turbulence surrogate whose large-scale weather pattern looks reasonable at first glance. Which signature on the log-log $E(k)$ chart exposes spectral collapse?",
       options: [
-        "A horizontal plateau above the K41 slope at k = 16",
-        "Identical match to DNS across every wavenumber from k = 1 to 16",
-        "A spike at k = 1 only while k > 4 climbs upward",
-        "Good match at low k (large eddies) paired with a plunging tail far below the dashed −5/3 line at high k (fine swirls erased)"
+        "A flat horizontal plateau hovering above the K41 line at high wavenumber $k = 14$",
+        "An exact overlap with the DNS spectrum across every wavenumber from $k = 1$ to $14$",
+        "A steep drop at $k = 1$ paired with an upward spike for $k > 4$",
+        "Close agreement at low $k$ (wide predictable currents) paired with a plunging tail far below the dashed $k^{-5/3}$ line at high $k$ where fine eddies averaged away"
       ],
       correctIndex: 3,
-      hint: "Compare left side (low k) versus right side (high k) of the red MSE curve.",
+      hint: "Compare the left side (low $k$) versus the right side (high $k$) of the red MSE spectrum curve.",
       explanation:
-        "Large background flow is predictable so MSE captures low k well. High-k swirling eddies shift phase chaotically, so taking the conditional mean cancels them out and collapses the right tail of E(k) beneath K41.",
+        "Large background currents stay predictable over short horizons, so MSE matches low $k$ well. Fine high-$k$ eddies shift phase chaotically, so predicting their conditional mean cancels them out and collapses the right tail of $E(k)$ beneath K41.",
       presetPatch: { model: "mse", nfe: 4, lambdaPhys: 1.2, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       hudIndices: [0, 1]
@@ -796,36 +795,36 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
       id: "lab13-q4-nfe-vs-leray",
       title: "Fixing Divergence Without Blowing Up NFE",
       question:
-        "Raw Flow Matching at 2 NFE draws sharp eddies yet leaks divergence (||∇·u||₂ > 0). How does PBFM eliminate that leak without using 50 slow ODE steps?",
+        "Unconstrained Flow Matching at 2 NFE draws crisp multi-scale eddies yet leaks artificial divergence ($\\|\\nabla\\cdot\\mathbf{u}\\|_2 > 0$). How does PBFM eliminate that leak without spending 50 slow ODE steps?",
       options: [
-        "By combining PDE residual guidance λ with Leray projection u − ∇Δ⁻¹(∇·u) to remove compressible error while keeping vortices sharp",
-        "By replacing Flow Matching with pixelwise MSE averaging",
-        "By blurring the output with a strong Gaussian filter after step 2",
-        "By setting vorticity ω equal to zero everywhere"
+        "By combining PDE residual guidance $\\lambda$ with orthogonal Leray projection $\\mathbb{P}\\mathbf{u} = \\mathbf{u} - \\nabla\\Delta^{-1}(\\nabla\\cdot\\mathbf{u})$ to remove only the curl-free leak while keeping eddies sharp",
+        "By switching the generative loss back to deterministic pixelwise MSE averaging",
+        "By smoothing the output with a heavy Gaussian blur kernel after step 2",
+        "By zeroing out vorticity $\\omega = 0$ everywhere inside the domain"
       ],
       correctIndex: 0,
-      hint: "Recall what operator P u = u − ∇Δ⁻¹(∇·u) removes versus what it leaves untouched.",
+      hint: "Recall what Helmholtz-Hodge component Leray projection subtracts and which rotational component it leaves completely untouched.",
       explanation:
-        "Leray projection is an orthogonal Helmholtz-Hodge filter that subtracts only the curl-free compressible leak (∇·u) while leaving rotational turbulent eddies completely unblurred, enabling exact conservation at just 2 to 4 NFE.",
+        "Leray projection is an orthogonal Helmholtz-Hodge operator that solves a fast Poisson equation to subtract solely the curl-free compressible leak ($\\nabla\\cdot\\mathbf{u}$) while leaving rotational turbulent swirls intact, enforcing strict conservation at just 2 to 4 NFE.",
       presetPatch: { model: "pbfm", nfe: 2, lambdaPhys: 1.4, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       hudIndices: [1, 2]
     },
     {
       id: "lab13-q5-divergence-risk",
-      title: "Why Non-Zero Divergence Matters in CFD",
+      title: "Why Non-Zero Divergence Ruins Multi-Step Rollouts",
       question:
-        "Why is a small non-zero divergence leak ||∇·u||₂ > 0 unacceptable when rolling out incompressible turbulent flows over many timesteps?",
+        "Suppose a fast neural fluid generator produces visually crisp vortices with a small non-zero divergence error $\\|\\nabla\\cdot\\mathbf{u}\\|_2 > 0$. Why is that tiny leak unacceptable during multi-step incompressible rollouts?",
       options: [
-        "Because ∇·u > 0 simply lowers GPU memory usage",
-        "Because ∇·u ≠ 0 secretly creates or deletes fluid mass locally, corrupting pressure coupling and destabilizing multi-step rollouts",
-        "Because incompressible air automatically turns into a rigid solid when ∇·u > 0",
-        "Because Leray projection adds artificial viscosity proportional to k³"
+        "Because positive divergence reduces GPU memory bandwidth during inference",
+        "Because $\\nabla\\cdot\\mathbf{u} \\neq 0$ artificially creates or destroys fluid mass inside grid cells, injecting spurious pressure sources that destabilize autoregressive rollouts",
+        "Because incompressible water freezes into a rigid solid whenever $\\nabla\\cdot\\mathbf{u}$ exceeds zero",
+        "Because Leray projection injects artificial viscosity proportional to $k^3$"
       ],
       correctIndex: 1,
-      hint: "By Gauss's divergence theorem, non-zero ∇·u means net fluid is artificially appearing or vanishing inside each grid cell.",
+      hint: "Remember Gauss's divergence theorem: non-zero $\\nabla\\cdot\\mathbf{u}$ means more fluid flows out of a cell than flows in.",
       explanation:
-        "In incompressible Navier-Stokes, ∇·u = 0 enforces local mass conservation at every point. Even minor divergence errors feed spurious sources into the pressure field and compound rapidly over autoregressive rollouts.",
+        "In incompressible Navier-Stokes flow, $\\nabla\\cdot\\mathbf{u} = 0$ enforces exact local mass conservation. Even modest divergence errors act as phantom fluid sources and sinks that corrupt the elliptic pressure field and compound exponentially across rollout steps.",
       presetPatch: { model: "fm_raw", nfe: 2, lambdaPhys: 0.0, shearStrength: 0.35 },
       visibleLayers: ["vorticity", "spectrum"],
       hudIndices: [0, 2]
@@ -833,32 +832,136 @@ export const lab13GenerativeTurbulence: LabDefinition<TurbulenceSim> = {
   ],
   diveDeeper: [
     {
-      id: "k41-subrange",
-      title: "3D Kolmogorov K41 (-5/3) vs 2D Kraichnan (-3 / -5/3)",
+      id: "dd-intro-1-blur-problem",
+      slideId: "intro-1-blur-problem",
+      title: "Vorticity-Streamfunction Formulation and DNS Resolution Cost",
       category: "theory",
-      formula: "E_{\\text{3D}}(k) = C_K\\,\\varepsilon^{2/3}\\,k^{-5/3}, \\qquad E_{\\text{2D}}(k) \\sim \\begin{cases} k^{-5/3} & \\text{(inverse energy)} \\\\ k^{-3} & \\text{(forward enstrophy)} \\end{cases}",
+      formula:
+        "\\omega = \\nabla \\times \\mathbf{u} = \\frac{\\partial v}{\\partial x} - \\frac{\\partial u}{\\partial y}, \\qquad N_{\\text{DNS,3D}} \\sim \\mathrm{Re}^{9/4}",
       markdown:
-        "In 3D Navier-Stokes, vortex stretching $\\boldsymbol{\\omega}\\cdot\\nabla\\mathbf{u}$ transfers kinetic energy forward from integral scales down to dissipation at $k^{-5/3}$ [@pope2000]. In 2D flows, enstrophy conservation blocks forward energy transfer, creating Kraichnan's $k^{-3}$ forward enstrophy cascade and $k^{-5/3}$ inverse energy cascade. Our 2D DFT spectrum satisfies Parseval's theorem identically against the spatial velocity field.",
+        "Vorticity $\\omega$ measures twice the local angular rotation rate of fluid parcels, isolating coherent spinning eddies cleanly from uniform translation [@pope2000]. Resolving every eddy from the largest integral length $L$ down to the Kolmogorov viscous cutoff $\\eta = (\\nu^3/\\varepsilon)^{1/4}$ scales 3D **Direct Numerical Simulation (DNS)** grid points as $(L/\\eta)^3 \\sim \\mathrm{Re}^{9/4}$ [@pope2000]. That explosive scaling motivates learned generative turbulence surrogates that sample unresolved fine scales cheaply [@thuerey2021pbdl].",
+      citations: ["pope2000", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-intro-2-k41-spectrum",
+      slideId: "intro-2-k41-spectrum",
+      title: "3D Kolmogorov K41 (-5/3) vs 2D Kraichnan (-3 / -5/3) Cascades",
+      category: "theory",
+      formula:
+        "E_{\\text{3D}}(k) = C_K\\,\\varepsilon^{2/3}\\,k^{-5/3}, \\qquad E_{\\text{2D}}(k) \\sim \\begin{cases} k^{-5/3} & \\text{(inverse energy)} \\\\ k^{-3} & \\text{(forward enstrophy)} \\end{cases}",
+      markdown:
+        "By dimensional analysis on energy dissipation rate $\\varepsilon$ (units $\\text{m}^2/\\text{s}^3$) and wavenumber $k$ ($\\text{m}^{-1}$), Kolmogorov's 1941 theory predicts the universal 3D inertial subrange $E(k) = C_K \\varepsilon^{2/3} k^{-5/3}$ driven by vortex stretching $\\boldsymbol{\\omega}\\cdot\\nabla\\mathbf{u}$ [@pope2000]. In strictly 2D Navier-Stokes, $\\boldsymbol{\\omega}\\cdot\\nabla\\mathbf{u} \\equiv 0$ conserves enstrophy $Z = \\frac{1}{2}\\int \\omega^2\\,dA$, producing Kraichnan's dual cascade: energy moves upscale at $k^{-5/3}$ while enstrophy cascades downscale at $k^{-3}$ [@pope2000].",
       citations: ["pope2000"]
     },
     {
-      id: "pbfm-leray",
-      title: "PBFM Objective & Leray Projection",
-      category: "architecture",
+      id: "dd-intro-3-mse-collapse",
+      slideId: "intro-3-mse-collapse",
+      title: "Bayes-Optimal Conditional Expectation and Spectral Variance Loss",
+      category: "theory",
       formula:
-        "\\mathcal{L}_{\\text{PBFM}} = \\mathbb{E}\\big[\\|v_\\theta(x_t, t) - (x_1 - x_0)\\|^2 + \\lambda\\,\\|\\mathcal{R}(\\hat{x}_1)\\|^2\\big], \\quad \\mathbb{P}\\mathbf{u} = \\mathbf{u} - \\nabla\\Delta^{-1}(\\nabla\\cdot\\mathbf{u})",
+        "\\hat{u}^*_{\\text{MSE}}(x) = \\arg\\min_f \\mathbb{E}\\!\\left[\\|u - f(u_0)\\|_2^2\\right] = \\mathbb{E}[u \\mid u_0], \\qquad \\mathbb{E}[|\\hat{u}|^2] = \\mathbb{E}[|u|^2] - \\operatorname{Var}(u \\mid u_0)",
       markdown:
-        "**Physics-Based Flow Matching (PBFM)** [@pbfm2026] avoids conflicting gradient competition between flow matching and PDE loss via temporal unrolling and orthogonal residual alignment, paired with **Leray projection** onto divergence-free vector fields so sharp turbulent samples respect conservation laws at few NFE.",
-      citations: ["pbfm2026"]
+        "For any random Fourier mode $\\hat{u}(k) = A_k e^{i\\phi_k}$ with uncertain phase $\\phi_k$, the conditional mean $\\mathbb{E}[\\hat{u}(k) \\mid u_0]$ shrinks in amplitude by the phase coherence factor $|\\mathbb{E}[e^{i\\phi_k}]| \\le 1$ [@thuerey2021pbdl]. By the law of total variance, the energy missing from the MSE prediction equals exactly the conditional variance $\\operatorname{Var}(\\hat{u}(k) \\mid u_0)$. Because chaotic phase decorrelation accelerates with wavenumber $k$, deterministic MSE acts as an unavoidable low-pass filter on turbulence [@kohl2023acdm; @gencfd2024].",
+      citations: ["thuerey2021pbdl", "kohl2023acdm", "gencfd2024"]
     },
     {
-      id: "gencfd-cfo",
-      title: "GenCFD & CFO Continuous Flow Operators",
+      id: "dd-intro-4-fm-div",
+      slideId: "intro-4-fm-div",
+      title: "Conditional Flow Matching Transport and Few-Step ODE Drift",
       category: "architecture",
-      formula: "\\frac{dx_t}{dt} = v_\\theta(x_t, t \\mid u_0), \\qquad t \\in [0, 1]",
+      formula:
+        "x_t = (1 - t)x_0 + t x_1, \\qquad \\mathcal{L}_{\\text{CFM}}(\\theta) = \\mathbb{E}_{t,x_0,x_1}\\!\\left[\\|v_\\theta(x_t, t) - (x_1 - x_0)\\|_2^2\\right]",
       markdown:
-        "**GenCFD** [@gencfd2024] pioneered conditional score-based diffusion for 3D turbulent statistics across multi-scale eddies, while **Continuous Flow Operators (CFO)** [@cfo2025] unify autoregressive neural PDE time-stepping with probability-flow ODE transport for fast, calibrated turbulent rollouts.",
-      citations: ["gencfd2024", "cfo2025"]
+        "**Flow Matching** trains a neural velocity field $v_\\theta(x_t, t)$ to follow straight optimal-transport paths from Gaussian noise $x_0 \\sim \\mathcal{N}(0, I)$ to sharp data fields $x_1$ [@lipman2023]. Unlike stochastic diffusion SDEs [@ho2020; @song2021], straighter probability-flow ODE paths need far fewer evaluations. Yet even if every training target $x_1$ satisfies $\\nabla\\cdot x_1 = 0$, finite Euler or Heun steps with step size $\\Delta t = 1 / \\text{NFE}$ accumulate local truncation error $O(\\Delta t^p)$ off the divergence-free subspace [@gencfd2024; @pbfm2026].",
+      citations: ["lipman2023", "ho2020", "song2021", "gencfd2024", "pbfm2026"]
+    },
+    {
+      id: "dd-intro-5-pbfm",
+      slideId: "intro-5-pbfm",
+      title: "Physics-Based Flow Matching (PBFM) and Conservative Flux Operators",
+      category: "architecture",
+      formula:
+        "\\mathcal{L}_{\\text{PBFM}} = \\mathbb{E}\\!\\left[\\|v_\\theta(x_t, t) - (x_1 - x_0)\\|^2 + \\lambda\\,\\|\\mathcal{R}(\\hat{x}_1)\\|^2\\right], \\qquad \\mathbb{P}\\mathbf{u} = \\mathbf{u} - \\nabla\\Delta^{-1}(\\nabla\\cdot\\mathbf{u})",
+      markdown:
+        "Naively adding a PDE residual penalty $\\|\\mathcal{R}(\\hat{x}_1)\\|^2$ to flow matching often causes gradient conflict because clean-data estimates $\\hat{x}_1$ are noisy at small $t$. **PBFM** resolves this conflict via temporal unrolling and orthogonal residual alignment, paired with **Leray projection** onto divergence-free fields [@pbfm2026]. On irregular engineering meshes, **Conservative Flux Operators (CFO)** complement this approach by predicting antisymmetric face fluxes so discrete mass and momentum telescope to machine precision [@cfo2025].",
+      citations: ["pbfm2026", "cfo2025"]
+    },
+    {
+      id: "dd-step-1-kolmogorov-cascade",
+      slideId: "kolmogorov-cascade",
+      title: "Parseval Energy Identity on Discrete 2D Periodic Grids",
+      category: "theory",
+      formula:
+        "\\frac{1}{N^2}\\sum_{i=0}^{N-1}\\sum_{j=0}^{N-1} |\\mathbf{u}_{i,j}|^2 = \\sum_{k_x, k_y} |\\hat{\\mathbf{u}}(k_x, k_y)|^2 = \\sum_{k} E(k)",
+      markdown:
+        "On an $N \\times N$ periodic box, the discrete Fourier transform is unitary up to the $1/N^2$ normalization factor. Summing spectral energy $|\\hat{\\mathbf{u}}(\\mathbf{k})|^2$ inside concentric radial shells $k - \\frac{1}{2} \\le |\\mathbf{k}| < k + \\frac{1}{2}$ gives the isotropic 1D shell spectrum $E(k)$ [@pope2000]. Checking that $\\sum E(k)$ equals spatial kinetic energy $\\frac{1}{N^2}\\sum |\\mathbf{u}|^2$ to machine precision catches FFT scaling bugs and windowing leaks immediately [@ferziger2020].",
+      citations: ["pope2000", "ferziger2020"]
+    },
+    {
+      id: "dd-bridge-dns-to-mse",
+      slideId: "bridge-dns-to-mse",
+      title: "Eddy Turnover Timescale and Chaotic Phase Decorrelation",
+      category: "theory",
+      formula:
+        "\\tau(k) \\sim \\varepsilon^{-1/3} k^{-2/3}, \\qquad \\tau(k_{\\text{small}}) \\ll \\tau(k_{\\text{large}})",
+      markdown:
+        "In Kolmogorov turbulence, the **eddy turnover time** $\\tau(k) \\sim \\varepsilon^{-1/3} k^{-2/3}$ shrinks rapidly as wavenumber $k$ increases [@pope2000]. Large eddies ($k = 1$) stay coherent for many solver steps, while tiny eddies ($k = 10$) overturn and randomize their spatial phases several times over the same horizon. This multiscale predictability gap explains why deterministic autoregressive rollouts stay accurate at low $k$ while collapsing rapidly at high $k$ [@kohl2023acdm].",
+      citations: ["pope2000", "kohl2023acdm"]
+    },
+    {
+      id: "dd-step-2-mse-spectral-collapse",
+      slideId: "mse-spectral-collapse",
+      title: "Autoregressive Rollout Instability From High-k Energy Drain",
+      category: "systems",
+      formula:
+        "E_{t+n\\Delta t}(k) \\approx \\alpha(k)^n E_t(k) \\xrightarrow{n\\to\\infty} 0 \\quad (\\alpha(k) < 1)",
+      markdown:
+        "When an MSE-trained neural operator slightly damps high-$k$ amplitude by a factor $\\alpha(k) < 1$ per step, rolling the model out autoregressively compounds the damping exponentially as $\\alpha(k)^n$ [@kohl2023acdm]. Worse, draining small-scale energy alters nonlinear triad interactions $\\mathbf{u}\\cdot\\nabla\\mathbf{u}$ that feed back into large scales, causing mean flow drift or spurious blowup. Conditional diffusion and flow-matching models break this decay by sampling from the full conditional distribution $p(u_{t+\\Delta t} \\mid u_t)$ [@gencfd2024; @thuerey2021pbdl].",
+      citations: ["kohl2023acdm", "gencfd2024", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-bridge-mse-to-fm",
+      slideId: "bridge-mse-to-fm",
+      title: "Score-Based GenCFD vs Optimal-Transport Flow Matching",
+      category: "architecture",
+      formula:
+        "d\\mathbf{x} = \\left[\\mathbf{f}(\\mathbf{x}, t) - \\frac{1}{2}g(t)^2\\nabla_{\\mathbf{x}}\\log p_t(\\mathbf{x} \\mid u_0)\\right]dt",
+      markdown:
+        "**GenCFD** demonstrated that conditional score-based diffusion models capture accurate 3D turbulent energy spectra, skewness, and spatial correlations where deterministic surrogates fail [@gencfd2024; @song2021]. Switching from curved variance-preserving diffusion trajectories to straight conditional **Flow Matching** paths lowers the required NFE from `20` to `50` steps down to `2` to `8` steps, making generative turbulence viable inside real-time engineering loops [@lipman2023; @pbfm2026].",
+      citations: ["gencfd2024", "song2021", "lipman2023", "pbfm2026"]
+    },
+    {
+      id: "dd-step-3-fm-divergence",
+      slideId: "fm-divergence",
+      title: "Why Linear Combinations of Divergence-Free Fields Still Leak Under Nonlinear Steps",
+      category: "theory",
+      formula:
+        "\\nabla\\cdot\\mathbf{u}_{n+1} = \\nabla\\cdot\\mathbf{u}_n + \\Delta t\\,\\nabla\\cdot v_\\theta(\\mathbf{u}_n, t_n) \\neq 0",
+      markdown:
+        "Although the divergence-free subspace $\\{\\mathbf{u} : \\nabla\\cdot\\mathbf{u} = 0\\}$ is a linear vector space, an unconstrained neural network $v_\\theta(\\mathbf{x}, t)$ trained solely with L2 velocity-matching loss does not guarantee $\\nabla\\cdot v_\\theta \\equiv 0$ pointwise [@pbfm2026]. Small residual divergence in $v_\\theta$ is magnified by large discrete step sizes $\\Delta t = 1/\\text{NFE}$. Raising NFE shrinks integration error on curved probability-flow paths yet still cannot drive $\\|\\nabla\\cdot\\mathbf{u}\\|_2$ strictly to zero without explicit projection [@chorin1968; @pbfm2026].",
+      citations: ["pbfm2026", "chorin1968"]
+    },
+    {
+      id: "dd-bridge-fm-to-pbfm",
+      slideId: "bridge-fm-to-pbfm",
+      title: "Chorin's Projection Method and Spectral Poisson Inversion",
+      category: "theory",
+      formula:
+        "\\Delta p = \\nabla\\cdot\\mathbf{u}^*, \\qquad \\widehat{\\mathbb{P}\\mathbf{u}}(\\mathbf{k}) = \\left(\\mathbf{I} - \\frac{\\mathbf{k}\\mathbf{k}^\\top}{|\\mathbf{k}|^2}\\right)\\hat{\\mathbf{u}}(\\mathbf{k})",
+      markdown:
+        "Chorin's projection method enforces incompressibility by solving the pressure Poisson equation $\\Delta p = \\nabla\\cdot\\mathbf{u}^*$ and subtracting $\\nabla p$ [@chorin1968]. In Fourier space on a periodic box, the Leray projector $\\mathbb{P}$ is simply the rank-deficient matrix $\\mathbf{I} - \\mathbf{k}\\mathbf{k}^\\top / |\\mathbf{k}|^2$ applied independently at each wavenumber $\\mathbf{k}$ in $O(N\\log N)$ time. Because $\\mathbf{k}\\times(\\mathbf{k}\\hat{p}) \\equiv \\mathbf{0}$, projection preserves vorticity $\\omega = \\nabla\\times\\mathbf{u}$ identically with zero numerical blurring [@chorin1968; @ferziger2020].",
+      citations: ["chorin1968", "ferziger2020"]
+    },
+    {
+      id: "dd-step-4-pbfm-cfo",
+      slideId: "pbfm-cfo",
+      title: "Coupling Training-Time PDE Guidance With Inference-Time Projection",
+      category: "systems",
+      formula:
+        "\\hat{x}_1(x_t, t) = x_t + (1 - t)\\,v_\\theta(x_t, t), \\qquad \\mathbf{u}_{\\text{final}} = \\mathbb{P}\\!\\left(\\hat{x}_1\\right)",
+      markdown:
+        "Applying Leray projection only as a post-processing hack to a poor raw sample can distort correlations between pressure, velocity, and boundary layers. **PBFM** aligns the learned velocity field itself with the PDE residual $\\mathcal{R}(\\hat{x}_1)$ during training (controlled by $\\lambda$), so the `2`-NFE ODE lands right next to the physical manifold where final Leray projection makes only a tiny, clean orthogonal correction [@pbfm2026]. Together with face-conservative architectures like **CFO** [@cfo2025], this delivers fast, stable, physically exact generative CFD.",
+      citations: ["pbfm2026", "cfo2025"]
     }
   ],
   initSim: () => ({

@@ -517,8 +517,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-1-slam-problem",
       kicker: "State Estimation & SLAM",
       title: "How Robots Map Buildings Without Losing Track of Reality",
-      body: "Walk through an unlit office hallway counting paces and turns, and tiny wheel slips bend your mental map until you bump a familiar doorway. **SLAM** (Simultaneous Localization and Mapping) builds a map while tracking the robot's 2D pose `(x, y, heading θ)` in **`SE(2)`** using wheel odometry plus **range-bearing** pings to known landmarks (blue diamonds). On screen right now, the dashed gray path is reality, the dashed orange path is slipping wheel odometry, and the solid green path with **`2σ` uncertainty ellipses** is the robot's onboard pose belief.",
-      callout: "Dashed gray shows the true corridor path; green ellipses show onboard SLAM belief tracking uncertainty.",
+      body: "Imagine walking down a dark office hallway while counting your paces and turns. Even tiny slips in each step slowly bend your mental map until you reach a doorway in the wrong spot. **SLAM** (Simultaneous Localization and Mapping) is the engineering problem of tracking a vehicle's position and heading while building a consistent map of its surroundings. Here we track a 2D pose $(x, y, \\theta)$ in the rigid-motion space $SE(2)$, where $(x, y)$ is position in meters and $\\theta$ is heading angle in radians. Notice the crucial separation between physical reality and estimator belief: the robot never teleports, yet its internal estimate can drift whenever wheels slip.\n\nOn screen right now, the dashed gray path marks the robot's true corridor trajectory. The dashed orange path shows raw wheel odometry bending away as tiny heading errors accumulate. The solid green path is the onboard estimator's pose belief, wrapped in shaded green $2\\sigma$ uncertainty ellipses that outline the 95 percent confidence zone around each estimate. Blue diamonds mark known landmarks that send range-and-bearing measurements back to the vehicle. Next, we zoom into the two-step prediction and correction rhythm that keeps that green belief anchored to reality.",
+      callout: "Dashed gray is physical ground truth, dashed orange is slipping wheel odometry, and solid green with $2\\sigma$ ellipses is the estimator's pose belief.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -539,8 +539,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-2-ekf-cycle",
       kicker: "Sequential Filtering",
       title: "Inside the EKF Predict, Measure, and Update Cycle",
-      body: "An **Extended Kalman Filter (`EKF`)** repeats a two-beat rhythm. During **predict**, wheel motion advances the pose through linearized dynamics `F` and adds process noise `Q`, swelling the green `2σ` ellipse as blind error grows. During **update**, a landmark ping yields an **innovation `ν`** (actual minus predicted reading), measurement model `H`, sensor noise `R`, and **Kalman gain `K`**, pulling the green path back toward reality and shrinking covariance `P`.",
-      callout: "Watch green 2σ ellipses expand between diamonds during wheel prediction and snap smaller on landmark updates.",
+      body: "Slide 1 showed wheel odometry drifting away from the true hallway whenever the robot moves blind. To fuse noisy wheel counts with occasional landmark pings, engineers use an **Extended Kalman Filter** (EKF), which maintains both a pose estimate and a $3\\times 3$ **covariance matrix** $P$ measuring uncertainty in $(x, y, \\theta)$. The filter repeats a simple two-beat rhythm at every step. First, during **prediction**, wheel commands advance the pose through a local linearized motion model $F$ and add **process noise** $Q$, which swells the green $2\\sigma$ uncertainty ellipses as blind error grows.\n\nSecond, whenever a blue diamond landmark sends a range-and-bearing ping, the **update** step compares the actual sensor reading against the filter's prediction. That mismatch is called the **innovation** $\\nu$. Using the measurement Jacobian $H$ (how readings change with pose) and sensor noise $R$, the filter computes the **Kalman gain** $K$, which balances trust between the wheels and the landmark. Applying $K$ pulls the green path back toward the dashed gray truth and snaps the uncertainty ellipse smaller. Next, we examine a subtle numerical bug that can break covariance updates on real onboard computers.",
+      callout: "Watch green $2\\sigma$ ellipses swell during blind wheel prediction and snap tighter each time a blue landmark ping arrives.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -561,8 +561,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-3-joseph",
       kicker: "Numerical Stability",
       title: "Why Joseph-Form Updates Keep Covariance Valid Forever",
-      body: "Under finite-precision computer math, the textbook shortcut `P⁺ = (I − KH)P` subtracts two nearly equal matrices. Over thousands of updates, rounding noise can make `P` slightly asymmetric or produce a negative variance eigenvalue (`λ_min(P) < 0`), crashing downstream math! The **Joseph-form** update `P⁺ = (I − KH)P(I − KH)ᵀ + KRKᵀ` sums two squared symmetric terms, guaranteeing `P⁺` stays symmetric and **positive-definite (`P ≻ 0`, `PSD`)** on every step.",
-      callout: "Summing symmetric quadratic terms guarantees covariance stays strictly positive-definite (min λ(P) > 0).",
+      body: "Slide 2 showed landmark updates shrinking the uncertainty covariance matrix $P$ at every measurement. For a covariance matrix to describe real physical uncertainty, it must be symmetric and **positive-definite** ($P \\succ 0$), meaning every variance direction has a strictly positive smallest eigenvalue $\\lambda_{\\min}(P) > 0$. A negative eigenvalue is not a real physical phenomenon; it is a floating-point computer artifact that breaks square roots, matrix inverses, and uncertainty ellipses.\n\nWhy does that artifact happen? Many textbooks write the short covariance update $P^+ = (I - KH)P$, which subtracts two nearly equal matrices whenever a sharp sensor shrinks uncertainty quickly. Over thousands of fast navigation ticks, tiny rounding errors accumulate until $P^+$ loses symmetry or produces $\\lambda_{\\min}(P) < 0$. Real flight and ground estimators therefore use the **Joseph form**, $P^+ = (I - KH)P(I - KH)^\\top + KRK^\\top$. Because it adds two symmetric quadratic terms, $P^+$ stays strictly positive-definite on every single step. Next, we see what happens when a real physical sensor reflection sends a completely bogus reading into that filter.",
+      callout: "Summing two symmetric quadratic terms in the Joseph update guarantees $\\lambda_{\\min}(P) > 0$ across thousands of floating-point updates.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -582,9 +582,9 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     {
       id: "intro-4-nis-gate",
       kicker: "Outlier Rejection",
-      title: "Blocking +2.8 m Multipath Glitches With Mahalanobis NIS",
-      body: "One `+2.8 m` **multipath glitch** (a radio or laser ping bouncing off glass or metal) can yank an unguarded filter off course. Rather than checking raw meters (`1 m` error is shocking when sure to `0.1 m`, yet normal when unsure to `2 m`), **Normalized Innovation Squared (`NIS`)** computes the **Mahalanobis distance `γ = νᵀ S⁻¹ ν`**, dividing surprise `ν` by expected innovation covariance `S = HPHᵀ + R`. Under 2D 95% confidence (`χ²_{2,0.95} = 5.99`), spikes above `5.99` are rejected before updating state.",
-      callout: "Red dashed rays flag measurements exceeding the 5.99 chi-squared bound so corrupted pings are skipped.",
+      title: "Blocking Multipath Glitches With Mahalanobis NIS",
+      body: "Slide 3 protected the EKF from internal floating-point arithmetic bugs. Real hallways also introduce hardware measurement anomalies called **multipath glitches**, where a laser or radio beam bounces off glass or metal before returning, adding meters of fake range error. A single unguarded $+2.8\\text{ m}$ spike at step 20 can yank the green belief path straight through a wall. Checking raw error in meters is unreliable because a $1\\text{ m}$ surprise is shocking when you know your pose within $0.1\\text{ m}$, yet completely normal when your uncertainty spans $2\\text{ m}$.\n\nTo measure surprise in units of expected uncertainty, estimators compute **Normalized Innovation Squared** (NIS), defined as the squared **Mahalanobis distance** $\\gamma = \\nu^\\top S^{-1} \\nu$. Here $\\nu$ is the 2D range-and-bearing innovation and $S = HPH^\\top + R$ is the predicted **innovation covariance** combining pose uncertainty and sensor noise. Under normal 2D Gaussian noise, $\\gamma$ follows a chi-squared distribution whose 95 percent ceiling is $\\chi^2_{2, 0.95} = 5.99$. Any ping scoring above $5.99$ is flagged in red and skipped before it can corrupt the state. Next, we ask what even a clean EKF cannot fix when a robot loops back to its starting door.",
+      callout: "Red dashed rays mark corrupted measurements exceeding the $5.99$ chi-squared gate so the filter skips them before updating.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -604,9 +604,9 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     {
       id: "intro-5-factor-graph",
       kicker: "Global Smoothing",
-      title: "48×48 Sparse Factor Graphs and Loop Closure",
-      body: "Because an EKF summarizes (marginalizes) past poses into one vector, returning to your starting door cannot retroactively unbend old hallway corners. A **factor graph** keeps all 16 poses (`16 × 3 (x, y, θ) = 48` variables) simultaneously as spring-like constraints! Look at the right **`48×48` spy plot**: blue **tridiagonal** blocks connect neighbor steps cleanly, while **loop closure (`15 -> 0`)** adds green corner blocks with minimal **fill-in**, solved fast by sparse **`LDLᵀ`** factorization to slash **ATE** (Average Trajectory Error) and **Loop Gap**.",
-      callout: "Keeping zeros empty inside the 48×48 Hessian lets sparse LDLᵀ correct the entire 16-pose corridor in one solve.",
+      title: "Sparse Factor Graphs and Full-Corridor Loop Closure",
+      body: "Slides 1 through 4 kept a sequential EKF accurate along the robot's current step. However, an EKF summarizes past poses into one compact current vector, a process called **marginalization**. If wheel drift slowly twists an entire hallway and the robot only recognizes its starting doorway at the very end, a filter cannot go back and unbend the earlier corners it already compressed away. To solve the full corridor consistently, modern SLAM uses a **factor graph**, which keeps all 16 poses active at once ($16 \\times 3 = 48$ variables in $x, y, \\theta$) and links them with spring-like relative motion constraints.\n\nLook at the two panels on screen now. On the left, recognizing pose 15 back at pose 0 adds a green **loop closure** arrow that pulls the drifted orange chain onto the dashed gray true corridor, slashing both **Loop Gap** and **ATE** (Average Trajectory Error in meters against ground truth). On the right, the $48\\times 48$ **Hessian spy plot** shows which poses talk directly to each other inside the solver matrix $H = J^\\top \\Omega J$. Consecutive odometry links form the narrow blue diagonal band, while loop closure adds only two green corner blocks so sparse $LDL^\\top$ factorization solves the entire map in milliseconds. Next, we see what happens when a robot mistakes two lookalike corners for a real loop.",
+      callout: "Keeping most entries of the $48\\times 48$ Hessian empty lets sparse $LDL^\\top$ optimization correct all 16 corridor poses together.",
       presetPatch: {
         mode: "graph",
         enableNisGate: true,
@@ -627,8 +627,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       id: "intro-6-huber",
       kicker: "Robust Kernels",
       title: "Surviving Perceptual Aliasing With Huber IRLS",
-      body: "In repetitive office buildings, two identical-looking corners (`4` and `12`) can trigger a false loop-closure match called **perceptual aliasing**. Under standard **`L₂`** squared error (`½ r²`), pulling force grows linearly without bound as mismatch `r` grows, tearing valid hallway geometry apart! Replacing `L₂` with a **Huber IRLS** **M-estimator** shrinks the outlier weight `w_false` (`w(r) << 1` past cutoff `δ`) on every step so the true corridor map survives.",
-      callout: "Red dashed false edges get down-weighted toward zero by Huber IRLS so valid odometry holds steady.",
+      body: "Slide 5 showed how one true loop closure heals an entire drifted hallway map. That global power creates a dangerous vulnerability in repetitive office buildings or warehouses where two different corners look identical to a camera or lidar. Linking distinct corners 4 and 12 by mistake is called **perceptual aliasing**, shown as the red dashed shortcut across the corridor. Under standard quadratic $L_2$ **least squares** (cost $\\frac{1}{2}r^2$ for mismatch $r$), the pulling force grows linearly without limit as error grows, allowing one bad red edge to tear every valid odometry constraint apart.\n\nTo make global optimization resilient, SLAM back-ends replace quadratic error with a **robust M-estimator** solved by **Iteratively Reweighted Least Squares** (IRLS). On each Gauss-Newton iteration, a **Huber kernel** checks every edge's current mismatch $r$. Small inlier errors stay at full weight $w = 1$, while huge conflicting residuals beyond cutoff $\\delta$ receive tiny weights $w(r) \\ll 1$, silencing the red alias edge so the true corridor topology survives. Next, you take direct control of both the EKF and the factor graph across four hands-on steps.",
+      callout: "Huber IRLS drives the false red edge weight near zero while preserving full weight on consistent odometry and true loop edges.",
       presetPatch: {
         mode: "graph",
         enableNisGate: true,
@@ -650,8 +650,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     {
       id: "ekf-joseph-nis",
       title: "SE(2) EKF & Joseph Covariance Breathing",
-      body: "We begin with sequential filtering via an `SE(2)` Extended Kalman Filter (`EKF`). Between blue diamond landmarks, wheel prediction swells the green `2σ` ellipses until a range-bearing ping snaps them tight again. Scrub **k >= 36** along the bottom rail to verify the symmetric Joseph-form update keeps every covariance eigenvalue strictly positive (`min λ(P) > 0`).",
-      tryPrompt: "Scrub the **k** handle along the bottom rail past `k ≥ 36` to watch covariance ellipses grow and shrink across the loop.",
+      body: "Let us test the EKF predict-and-update cycle from Slides 2 and 3 directly on a clean corridor run with zero sensor glitches. Right now, the filter sits early in the loop near step 8. Between blue diamond landmarks, wheel prediction adds process noise $Q$ and swells the shaded green $2\\sigma$ confidence ellipses. Whenever a blue dashed measurement ray connects to a landmark, the Kalman update pulls the green belief path closer to dashed gray ground truth and shrinks the ellipse.\n\nAs you advance the timeline handle along the bottom rail, monitor the smallest covariance eigenvalue $\\lambda_{\\min}(P)$ in the HUD and Inspector. Because the solver computes the symmetric Joseph form instead of naive subtraction, uncertainty can shrink sharply on every landmark ping without ever turning negative or breaking matrix symmetry. Carry the estimator deep into the final leg of the corridor to watch dozens of breathing cycles stay mathematically valid.",
+      tryPrompt: "Advance the EKF timeline scrubber along the bottom rail into the final leg of the corridor and watch the green $2\\sigma$ ellipses swell between landmarks, snap tighter on updates, and keep $\\lambda_{\\min}(P) > 0$.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: true,
@@ -672,7 +672,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
       goal: {
-        prompt: "Scrub EKF step `k` past `k ≥ 36` while keeping `min λ(P) > 0` across every landmark update.",
+        prompt: "Track the robot's EKF belief into the final leg of the trajectory while verifying strictly positive-definite Joseph covariance ($\\lambda_{\\min}(P) > 0$) across every landmark update.",
+        hint: "Drag the step scrubber handle along the bottom rail toward the right end of the trajectory timeline and check that min λ(P) stays positive.",
         check: (sim, params) => {
           const ekf = getEkf(sim, params);
           const idx = clamp(Math.round(sim.ekfStep), 0, ekf.steps.length - 1);
@@ -684,13 +685,13 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           return `Step k=${idx}/36 · min λ(P)=${ekf.steps[idx].covMinEig.toExponential(1)}`;
         }
       },
-      takeaway: "Joseph-form covariance updates shrink uncertainty at every landmark ping while guaranteeing symmetric positive-definite matrices.",
+      takeaway: "Joseph-form covariance updates shrink pose uncertainty at every landmark ping while guaranteeing symmetric positive-definite matrices.",
       whyExplanation:
-        "Scrubbing across the trajectory showed how uncertainty swells during blind dead reckoning and snaps smaller whenever a landmark measurement arrives. Using the symmetric Joseph-form update guarantees the covariance matrix never loses positive-definiteness from rounding errors across thousands of fast updates.",
+        "You just verified sequential Bayesian filtering with a numerically stable Joseph covariance update across nearly the entire trajectory. Blind dead-reckoning segments inflate $P$ via $FPF^\\top + Q$, while range-bearing updates contract it through $(I-KH)P(I-KH)^\\top + KRK^\\top$, preventing rounding noise from ever producing invalid negative eigenvalues.",
       formalization: {
         label: "Formalize: Joseph-Form SE(2) EKF Update",
         formula: "P_{k|k-1} = F P F^\\top + Q, \\qquad P^+ = (I - K H) P (I - K H)^\\top + K R K^\\top \\succ 0",
-        note: "Adding the quadratic $K R K^\\top \\succeq 0$ term guarantees symmetry and positive-definiteness under finite precision [@barfoot2017].",
+        note: "Adding the symmetric quadratic term $K R K^\\top \\succeq 0$ guarantees symmetry and positive-definiteness under finite floating-point precision.",
         citations: ["barfoot2017"]
       }
     },
@@ -702,8 +703,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           id: "bridge-ekf-to-nis",
           kicker: "Concept Bridge",
           title: "When a Single Corrupted Ping Hits the Filter",
-          body: "Step 1 tracked clean landmark pings with Joseph-form updates. Now suppose a specular reflection off glass injects a +2.8 m multipath range glitch right at step 20! Without an outlier check, the EKF swallows that corrupted ping and yanks the green path far off the hallway. Watch the Inspector bar chart flag NIS γ = νᵀ S⁻¹ ν shooting well past the 5.99 chi-squared line.",
-          callout: "Turn the χ²₀.₉₅ NIS gate ON next to reject the step-20 spike before it touches the pose state.",
+          body: "Step 1 proved that a Joseph-form EKF stays smooth and valid when every landmark measurement obeys normal Gaussian noise. Real indoor corridors break that assumption whenever a range beam reflects off glass or metal, injecting a sudden $+2.8\\text{ m}$ **multipath glitch** right at step 20. Look at the live path now: with outlier gating disabled, the EKF trusts that impossible ping blindly and drags the green belief path far off the true hallway.\n\nNotice how the Inspector bar chart diagnoses the failure automatically. Each blue bar shows the **Normalized Innovation Squared** score $\\gamma = \\nu^\\top S^{-1} \\nu$, measuring how many squared standard deviations the ping deviated from expectation. At step 20, the orange bar rockets far above the dashed red $95\\%$ chi-squared line at $5.99$. Next, you will activate statistical gating to reject that corrupted reading before it touches the pose state.",
+          callout: "Without statistical gating, a single reflected ping at step 20 yanks the EKF belief far off the hallway.",
           presetPatch: {
             mode: "ekf",
             enableNisGate: false,
@@ -722,8 +723,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.46 }
         }
       ],
-      body: "Step 1 updated pose cleanly with noise-free pings. Now a **`+2.8 m` multipath glitch** (a beam bouncing off glass or metal) hits at step `20` and drags the green path off course if unguarded. A filter computes the **innovation residual `ν`** (actual minus predicted reading) and its expected spread **innovation covariance `S = H P Hᵀ + R`** (combining pose covariance `P`, measurement model `H`, and sensor noise `R`). **Normalized Innovation Squared (`NIS`)** scores **Mahalanobis distance `γ = νᵀ S⁻¹ ν`**. Enable the **EKF χ²₀.₉₅ NIS Outlier Gate** to block spikes past the 95% chi-squared ceiling (`5.99`).",
-      tryPrompt: "Toggle **EKF χ²₀.₉₅ NIS Outlier Gate** to **Gate On** to reject the step-20 spike and snap the path back.",
+      body: "Right now, a $+2.8\\text{ m}$ multipath reflection strikes at step 20 while statistical gating is turned off, driving overall position error well above $0.20\\text{ m}$. Remember from Slide 4 why the filter does not use a fixed meter cutoff: it computes the **innovation residual** $\\nu$ (actual minus predicted range and bearing) and weights it by the inverse **innovation covariance** $S = HPH^\\top + R$, which combines current pose uncertainty $P$ and sensor noise $R$.\n\nThat Mahalanobis score $\\gamma = \\nu^\\top S^{-1} \\nu$ obeys a 2-degree-of-freedom chi-squared distribution for honest measurements, staying below $5.99$ in 95 percent of valid pings. Protect the estimator against the step-20 multipath spike so the impossible measurement is skipped before the Kalman update runs and trajectory accuracy recovers below $0.20\\text{ m}$ RMSE. You can also test smaller or larger spike sizes with the range-spike handle to find where the gate triggers.",
+      tryPrompt: "Protect the EKF from the step-20 multipath spike so the corrupted reading is gated out and position RMSE recovers cleanly below $0.20\\text{ m}$.",
       presetPatch: {
         mode: "ekf",
         enableNisGate: false,
@@ -744,7 +745,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
       goal: {
-        prompt: "Enable the χ²₀.₉₅ NIS Outlier Gate so the `+2.8 m` glitch is rejected (`Gated ≥ 1`) and Pos RMSE drops below `0.20 m`.",
+        prompt: "Defend the EKF against the step-20 multipath glitch so at least one outlier ping is rejected and overall position RMSE drops below $0.20\\text{ m}$.",
+        hint: "Turn on the chi-squared NIS outlier gate control so measurements whose Mahalanobis score exceeds 5.99 are skipped before updating the pose.",
         check: (sim, params) => {
           const ekf = getEkf(sim, params);
           return Boolean(params.enableNisGate) && ekf.rejectedCount >= 1 && ekf.rmsePosM < 0.2;
@@ -755,24 +757,24 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         }
       },
       microCheck: {
-        question: "Why does scaling the innovation ν by S⁻¹ detect the `+2.8 m` sensor glitch reliably?",
+        question: "A drone's laser rangefinder returns a reading $1.5\\text{ m}$ farther than predicted. Why does the EKF test $\\gamma = \\nu^\\top S^{-1} \\nu$ against $\\chi^2_{2,0.95} = 5.99$ instead of rejecting every ping with raw error above $1.0\\text{ m}$?",
         options: [
-          "Normalized Innovation Squared νᵀ S⁻¹ ν measures error in units of predicted uncertainty, flagging spikes above χ²₂,₀.₉₅ = 5.99",
-          "Multiplying by S⁻¹ forces the Kalman gain K to equal the identity matrix",
-          "It permanently deletes all wheel odometry readings prior to step 20",
-          "It rounds every range reading down to the nearest integer meter"
+          "Because scaling $\\nu$ by $S^{-1}$ measures surprise relative to current pose and sensor uncertainty, rejecting outliers when confident while still accepting valid corrections after long blind drift.",
+          "Because multiplying by $S^{-1}$ forces the Kalman gain $K$ to stay equal to the identity matrix on every step.",
+          "Because raw meter residuals cannot be computed in $SE(2)$ without deleting earlier wheel odometry.",
+          "Because dividing by $S$ guarantees that true multipath spikes always have $\\gamma = 0$."
         ],
         correctIndex: 0,
-        hint: "Compare a 2.8 m innovation against the predicted landmark covariance S = H P Hᵀ + R.",
-        explanation: "Under Gaussian inliers, $\\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\sim \\chi^2_2$, so rejecting measurements with $\\gamma > 5.99$ blocks outliers before state updates [@barfoot2017]."
+        hint: "Ask whether a $1.5\\text{ m}$ discrepancy means the same thing when your pose ellipse is $0.1\\text{ m}$ wide versus $2.5\\text{ m}$ wide.",
+        explanation: "Innovation covariance $S = HPH^\\top + R$ scales the residual by how uncertain the estimator currently is. A $1.5\\text{ m}$ residual triggers $\\gamma > 5.99$ when the robot is confident, yet passes safely after long blind motion when $P$ is large so the filter can recover instead of locking out every future landmark."
       },
-      takeaway: "Normalized Innovation Squared gates reject corrupt measurements exceeding the 95% chi-squared threshold before updating state.",
+      takeaway: "Normalized Innovation Squared gating rejects corrupted pings exceeding the 95 percent chi-squared bound before they can poison the state.",
       whyExplanation:
-        "Enabling the chi-squared outlier gate caught the sudden 2.8-meter range glitch because its error was far larger than the filter's predicted uncertainty. Rejecting impossible measurements before updating keeps a single faulty sensor ping from dragging the robot off course.",
+        "Activating the Mahalanobis chi-squared test stopped the filter from absorbing the bogus step-20 reflection. Because the outlier's squared innovation divided by predicted spread $S$ shot far past $5.99$, skipping that single measurement let dead reckoning bridge step 20 cleanly until normal landmarks resumed.",
       formalization: {
         label: "Formalize: χ² Mahalanobis NIS Test",
         formula: "\\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\le \\chi^2_{2, 0.95} = 5.99, \\qquad S = H P H^\\top + R",
-        note: "Measurements failing the $95\\%$ confidence ellipsoid are skipped so only prediction advances the state [@barfoot2017].",
+        note: "Measurements falling outside the $95\\%$ confidence ellipsoid are skipped so only wheel prediction advances the state on that tick.",
         citations: ["barfoot2017"]
       }
     },
@@ -784,8 +786,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           id: "bridge-ekf-to-graph",
           kicker: "Concept Bridge",
           title: "From Single-State Filtering to Full-Trajectory Factor Graphs",
-          body: "An EKF marginalizes past poses into one current vector, so returning to your starting door cannot re-bend earlier corners. Factor-Graph SLAM keeps all 16 poses active (16 × 3 = 48 variables), packing edge Jacobians J and inverse-covariance stiffness Ω into a 48×48 information matrix H = JᵀΩJ. Open corridors stay purely tridiagonal; adding a loop closure from pose 15 back to 0 drops green corner blocks into H so sparse LDLᵀ collapses Loop Gap and slashes Average Trajectory Error (ATE).",
-          callout: "Watch the 48×48 spy plot: open corridors are purely tridiagonal; loop closure adds green (0, 15) corner blocks.",
+          body: "Steps 1 and 2 showed how an EKF tracks the robot's current pose sequentially while blocking bad pings. Because an EKF marginalizes past states into a single current vector, recognizing your starting doorway at the end of a long loop cannot retroactively unbend the corners you already walked past. We now switch to a **16-pose factor graph**, which keeps all 16 corridor poses active simultaneously ($16 \\times 3 = 48$ variables).\n\nEvery odometry constraint acts like a spring linking consecutive poses, assembling local Jacobians $J$ and inverse-covariance stiffness weights $\\Omega$ into the $48\\times 48$ **information matrix** (or Hessian) $H = J^\\top \\Omega J$ drawn on the right spy plot. Right now, with the loop open, only neighbor blocks along the blue diagonal are nonzero, so wheel yaw drift leaves a wide gap between pose 15 and pose 0. Next, you will close the loop and watch sparse optimization correct the entire trajectory at once.",
+          callout: "An open corridor produces a purely tridiagonal Hessian; adding a loop closure inserts green $(0, 15)$ corner blocks.",
           presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: false, enableFalseLoopEdge: false, useHuber: true, odomDriftRad: 0.05 },
           visibleLayers: ["graph", "spy"],
           focusHandles: [],
@@ -794,8 +796,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Instead of marginalizing past poses into one `EKF` state, a factor graph optimizes all `16` corridor poses (`48` variables) jointly as constraints. While the path stays open, wheel drift bends the trajectory and the `48×48` Hessian spy plot remains purely tridiagonal. Close **True Loop Closure (15 → 0)** to add green corner blocks and snap the entire corridor shut.",
-      tryPrompt: "Toggle **True Loop Closure (15 → 0)** to **Closed** and watch the green `(0, 15)` corner blocks snap the loop shut.",
+      body: "On screen now, the robot has walked all 16 steps around the rectangular corridor using wheel odometry alone, accumulating angular drift at every corner. Because no loop constraint links the final pose back to the origin, the estimated chain sits right on top of the drifted orange odometry path with a large **Loop Gap**, and the $48\\times 48$ Hessian spy plot on the right remains strictly tridiagonal.\n\nIntroduce the real place-recognition link between the end of the corridor and the starting doorway so Gauss-Newton optimization can distribute the accumulated drift evenly across all 16 poses and shrink **Loop Gap** below $0.08\\text{ m}$. Watch the green corner blocks appear in the spy plot while the interior of the matrix stays empty, and optionally scrub the Gauss-Newton iteration handle to watch the map snap into alignment step by step.",
+      tryPrompt: "Close the corridor trajectory using global place recognition so sparse Gauss-Newton optimization pulls the Loop Gap below $0.08\\text{ m}$, and inspect how the $48\\times 48$ Hessian spy plot changes.",
       presetPatch: {
         mode: "graph",
         enableNisGate: true,
@@ -816,7 +818,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Close the true loop (`15 → 0`) so the corridor Loop Gap shrinks below `0.08 m`.",
+        prompt: "Reconcile the robot's return to its starting doorway via global factor-graph optimization so the corridor Loop Gap shrinks under $0.08\\text{ m}$.",
+        hint: "Activate the true loop-closure constraint linking pose 15 back to pose 0 so Gauss-Newton pulls both ends together across all 16 poses.",
         check: (sim, params) => {
           const g = getGraph(sim, params);
           return Boolean(params.enableLoopClosure) && g.loopGapM < 0.08;
@@ -826,13 +829,13 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           return `Loop ${params.enableLoopClosure ? "Closed" : "Open"} · Gap=${g.loopGapM.toFixed(3)} m (target < 0.08 m)`;
         }
       },
-      takeaway: "Loop closure adds sparse (0, 15) corner blocks to the 48×48 Hessian and removes accumulated corridor drift.",
+      takeaway: "Loop closure adds sparse $(0, 15)$ corner blocks to the $48\\times 48$ Hessian and distributes corridor drift smoothly across every pose.",
       whyExplanation:
-        "Closing the loop added corner constraint blocks to the sparse Hessian matrix, allowing Gauss-Newton to distribute accumulated corridor drift evenly across all 16 poses at once. Because most poses only connect to nearby steps, sparse factorization solves the full global map in real time.",
+        "Adding the loop-closure constraint coupled the final and initial poses directly inside the sparse normal equations $H\\,\\delta\\mathbf{x} = -\\mathbf{b}$. Solving those equations with sparse $LDL^\\top$ factorization spread the accumulated angular slip evenly backward through all 16 poses, collapsing both Loop Gap and global trajectory error without filling the matrix densely.",
       formalization: {
         label: "Formalize: 48×48 Sparse LDLᵀ Normal Equations",
         formula: "(J^\\top W \\Omega J + \\lambda I)\\,\\delta\\mathbf{x} = -J^\\top W \\Omega \\mathbf{e}, \\qquad \\mathbf{x} \\leftarrow \\mathbf{x} \\oplus \\delta\\mathbf{x}",
-        note: "Odometry chains give $O(N)$ tridiagonal blocks while loop closures add off-diagonal fill-in solved via exact $LDL^\\top$ [@dellaert2017fg; @forster2017imu].",
+        note: "Sequential odometry creates an $O(N)$ tridiagonal band while loop closures add sparse off-diagonal blocks solved cleanly via $LDL^\\top$.",
         citations: ["dellaert2017fg", "forster2017imu"]
       }
     },
@@ -844,8 +847,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           id: "bridge-loop-to-huber",
           kicker: "Concept Bridge",
           title: "Surviving Lookalike Hallways With Robust Huber Weights",
-          body: "In identical office corridors, a robot can mistakenly match corner 4 to corner 12 (perceptual aliasing). Under naive L₂ squared error (½ r²), pulling force grows linearly without bound as residual r grows, letting one wrong red edge yank all valid odometry out of shape! Iteratively Reweighted Least Squares (IRLS) recomputes edge weight w(r) from the current residual r on every Gauss-Newton step: a Huber M-estimator shrinks w(r) << 1 beyond cutoff δ so true corridor geometry stays intact.",
-          callout: "Switch from Naive L₂ to Huber IRLS next to watch false-edge weight collapse and map accuracy ATE recover.",
+          body: "Step 3 showed how a single true loop closure heals an entire drifted building map. Now we face the dark side of global optimization: what happens when two completely different corners look identical to a camera or lidar? That false match between corner 4 and corner 12 is called **perceptual aliasing**, drawn as the red dashed arrow cutting across the hallway and the red $(4, 12)$ blocks in the spy plot.\n\nRight now, the solver minimizes naive quadratic $L_2$ **error** ($\\frac{1}{2}r^2$). Because the derivative of $\\frac{1}{2}r^2$ grows linearly without bound, a single huge false residual pulls harder than a dozen honest odometry edges combined, folding the map into a pretzel. **Iteratively Reweighted Least Squares** (IRLS) with a **Huber M-estimator** recomputes each edge's weight $w(r)$ on every Gauss-Newton step, shrinking extreme outliers toward zero so valid corridor geometry stays intact.",
+          callout: "Naive $L_2$ lets one false $(4, 12)$ loop edge distort the entire map; robust Huber weighting neutralizes it automatically.",
           presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: true, useHuber: false, odomDriftRad: 0.045 },
           visibleLayers: ["graph", "spy"],
           focusHandles: [],
@@ -854,8 +857,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Global optimization enables loop closure, yet one misidentified corridor can wreck the map under standard `L₂` least squares. Notice how the red dashed false edge between lookalike corners `4` and `12` warps valid odometry as squared error grows unboundedly. Switch **Factor-Graph Robust Kernel** to **Huber IRLS** to drop `False Weight` near zero and restore `ATE`.",
-      tryPrompt: "Switch **Factor-Graph Robust Kernel** from **Naive L₂** to **Huber IRLS** and watch `False Weight` drop near zero.",
+      body: "Look at the distorted red trajectory on screen right now. Both the true loop closure $(15 \\to 0)$ and the bogus perceptual-aliasing edge $(4 \\to 12)$ are present in the graph, and standard quadratic $L_2$ optimization assigns full weight $w = 1.0$ to that impossible shortcut. As a result, Average Trajectory Error (ATE) balloons far above $0.25\\text{ m}$ and the red map tears away from dashed gray reality.\n\nKeep the false perceptual-aliasing edge active inside the graph, just as a real robot cannot always tell ahead of time which loop match is wrong, and defend the back-end solver so the conflicting shortcut automatically loses influence (false edge weight below $0.20$) and global corridor accuracy recovers below $0.25\\text{ m}$ ATE. Watch the red $(4, 12)$ blocks fade inside the spy plot as the map snaps back to green.",
+      tryPrompt: "Keep the false perceptual-aliasing edge in the graph and harden the factor-graph objective so the outlier weight collapses below $0.20$ and corridor ATE recovers below $0.25\\text{ m}$.",
       presetPatch: {
         mode: "graph",
         enableNisGate: true,
@@ -876,7 +879,8 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Enable **Huber IRLS** so the false alias edge weight drops below `0.20` and ATE recovers under `0.25 m`.",
+        prompt: "Neutralize the active false perceptual-aliasing edge using a robust optimization kernel so its weight falls below $0.20$ and trajectory ATE recovers below $0.25\\text{ m}$.",
+        hint: "Leave the false edge injected and switch the Factor-Graph Robust Kernel from Naive L2 to Huber IRLS.",
         check: (sim, params) => {
           const g = getGraph(sim, params);
           return Boolean(params.enableFalseLoopEdge) && Boolean(params.useHuber) && g.falseEdgeWeight < 0.2 && g.ateTrueM < 0.25;
@@ -887,24 +891,24 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
         }
       },
       microCheck: {
-        question: "Why does naive L₂ Gauss-Newton fail catastrophically when a false loop-closure edge is added to a pose graph?",
+        question: "An autonomous warehouse robot runs global pose-graph optimization and accidentally adds one false loop-closure edge between two lookalike aisles $8\\text{ m}$ apart. Why does naive $L_2$ Gauss-Newton collapse the entire map?",
         options: [
-          "L₂ makes the Hessian matrix skew-symmetric",
-          "The quadratic residual gradient grows linearly without bound, warping valid odometry edges to satisfy the outlier",
-          "Joseph covariance update cannot handle 48×48 matrices",
-          "Huber loss increases the number of poses from 16 to 48"
+          "Because $L_2$ least squares makes the information matrix $H$ skew-symmetric and uninvertible.",
+          "Because the gradient of $\\frac{1}{2}r^2$ grows linearly without bound as residual $r$ increases, letting one massive outlier overpower many small, consistent odometry edges.",
+          "Because adding any off-diagonal edge disables the Joseph covariance update across the corridor.",
+          "Because naive $L_2$ ignores the true loop-closure edge $(15 \\to 0)$ whenever another loop exists."
         ],
         correctIndex: 1,
-        hint: "Compare the derivative of ½ r² versus a bounded-slope Huber penalty when residual r is huge.",
-        explanation: "Under $L_2$, an outlier residual $\\mathbf{e}$ exerts a force proportional to $\\Omega\\mathbf{e}$, dominating local odometry constraints. Robust M-estimators (Huber IRLS) attenuate the outlier weight $w(r)$ [@dellaert2017fg]."
+        hint: "Compare how fast the restoring force $\\rho'(r)$ grows for $\\frac{1}{2}r^2$ versus a robust kernel when mismatch $r$ is huge.",
+        explanation: "Under quadratic $L_2$ cost, a discordant residual $\\mathbf{e}$ exerts a pulling force proportional to $\\Omega\\mathbf{e}$ with no upper cap. A single $8\\text{ m}$ false shortcut therefore overwhelms dozens of accurate $0.05\\text{ m}$ odometry links unless a robust M-estimator such as Huber IRLS caps its weight $w(r) \\ll 1$."
       },
-      takeaway: "Huber IRLS automatically down-weights discordant loop edges, rescuing the map from perceptual aliasing.",
+      takeaway: "Huber IRLS automatically down-weights discordant loop edges on every Gauss-Newton step, rescuing the map from perceptual aliasing.",
       whyExplanation:
-        "Switching from naive squared error to the Huber robust kernel prevented a single mismatched hallway corner from tearing the whole map apart. Robust estimators automatically down-weight conflicting loop closures, protecting autonomous robots from perceptual aliasing in repetitive buildings.",
+        "Switching from quadratic $L_2$ error to Huber IRLS solved the exact outlier-leverage failure of global bundle adjustment. Because the conflicting $(4, 12)$ edge produced a huge residual against consistent odometry, reweighting drove $w_{\\text{false}}$ down toward zero so the valid hallway constraints regained control of the 48-variable solve.",
       formalization: {
         label: "Formalize: Huber M-Estimator IRLS Weights",
         formula: "w(r) = \\begin{cases} 1, & r \\le \\delta \\\\ \\frac{\\delta}{r}\\min\\!\\left(1, \\frac{2.5\\delta}{r}\\right), & r > \\delta \\end{cases}",
-        note: "Iteratively reweighted least squares drives $w(r) \\ll 1$ on false alias edges while preserving unit weight on valid odometry [@dellaert2017fg; @barfoot2017].",
+        note: "Iteratively reweighted least squares drives $w(r) \\ll 1$ on false alias edges while keeping unit weight on honest odometry and true loop closures.",
         citations: ["dellaert2017fg", "barfoot2017"]
       }
     }
@@ -915,17 +919,17 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       kicker: "Concept Check",
       title: "Why EKFs Use the Joseph Covariance Update",
       question:
-        "Why is the Joseph form P⁺ = (I - KH)P(I - KH)ᵀ + KRKᵀ preferred over the shorter algebraic shortcut P⁺ = (I - KH)P?",
+        "An embedded navigation computer runs an $SE(2)$ EKF at $200\\text{ Hz}$ in 32-bit floating point. Why do engineers implement the Joseph form $P^+ = (I - KH)P(I - KH)^\\top + KRK^\\top$ instead of the algebraically equivalent shortcut $P^+ = (I - KH)P$?",
       options: [
-        "It cuts the number of landmarks in half automatically.",
-        "Adding symmetric KRKᵀ guarantees P⁺ stays symmetric and positive-definite even under floating-point rounding errors.",
-        "It eliminates the need to measure odometry noise Q.",
-        "It turns nonlinear range bearings into linear equations."
+        "Because the Joseph form cuts the dimension of the landmark map in half automatically.",
+        "Because subtracting nearly equal matrices in $(I - KH)P$ can lose symmetry or create negative variance eigenvalues from rounding noise, whereas summing two symmetric quadratic terms keeps $P^+ \\succ 0$.",
+        "Because the Joseph form eliminates process noise $Q$ during dead reckoning.",
+        "Because the Joseph form makes nonlinear range-and-bearing observations strictly linear."
       ],
       correctIndex: 1,
-      hint: "Look at the quadratic form of both terms in the Joseph formula.",
+      hint: "Look at the two terms summed in the Joseph form and test whether $v^\\top P^+ v$ can ever become negative for nonzero $v$.",
       explanation:
-        "Rounding errors in direct subtraction (I - KH)P can create negative eigenvalues; Joseph form sums two symmetric PSD terms to preserve P⁺ ≻ 0 reliably.",
+        "In exact arithmetic both formulas agree, but finite-precision subtraction in $(I - KH)P$ can introduce asymmetry and negative eigenvalues ($\\lambda_{\\min}(P) < 0$). Summing two symmetric positive-semidefinite quadratic forms guarantees $P^+ \\succ 0$ on every update.",
       presetPatch: { mode: "ekf", enableNisGate: true, outlierSpikeM: 0.0, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: false, useHuber: true, odomDriftRad: 0.045 },
       visibleLayers: ["ekf"],
       canvasStage: "ekf-cov",
@@ -936,17 +940,17 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       kicker: "Concept Check",
       title: "Effect of the Chi-Squared NIS Outlier Gate",
       question:
-        "When a sudden +2.8 m sensor glitch yields Normalized Innovation Squared γ = νᵀ S⁻¹ ν = 42.0 (far above χ²₂,0.95 = 5.99), what does the EKF do?",
+        "While navigating a glass-walled lobby, an EKF receives a reflected range-and-bearing ping whose Normalized Innovation Squared is $\\gamma = \\nu^\\top S^{-1} \\nu = 42.0$, far above the 2D $95\\%$ bound $\\chi^2_{2,0.95} = 5.99$. What is the right action for the filter?",
       options: [
-        "It trusts the glitch twice as strongly and halves covariance P.",
-        "It flips wheel odometry backward to match the glitch.",
-        "It rejects that measurement before the Kalman update so only prediction advances the state.",
-        "It closes a permanent false loop edge inside the factor graph."
+        "Trust the sensor twice as strongly and shrink covariance $P$ by half.",
+        "Reverse wheel odometry backward until the residual falls below $5.99$.",
+        "Reject the measurement before the Kalman update runs, advancing the pose via wheel prediction alone on that tick.",
+        "Switch off the Joseph form so covariance eigenvalues can go negative."
       ],
       correctIndex: 2,
-      hint: "Ask what happens to a measurement that fails the 95% confidence gate γ <= 5.99.",
+      hint: "Ask what happens to the pose belief if an outlier measurement is passed into $\\hat{x}^+ = \\hat{x}^- + K\\nu$.",
       explanation:
-        "Rejecting high-NIS innovations blocks gross sensor spikes from corrupting state estimates and covariance matrices.",
+        "Scoring $\\gamma = 42.0 \\gg 5.99$ means the reading is virtually impossible under the filter's Gaussian inlier model. Skipping the update keeps the bogus multipath reflection from yanking the pose belief off the hallway.",
       presetPatch: { mode: "ekf", enableNisGate: true, outlierSpikeM: 2.8, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: false, useHuber: true, odomDriftRad: 0.045 },
       visibleLayers: ["ekf"],
       canvasStage: "ekf-nis",
@@ -957,17 +961,17 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       kicker: "Concept Check",
       title: "Sparsity Structure of Factor-Graph Hessians",
       question:
-        "In the 16-pose corridor factor graph, what changes visually inside the 48×48 information matrix H when true loop closure (15 -> 0) turns ON?",
+        "In our 16-pose corridor factor graph ($48$ total state variables), how does the $48\\times 48$ Hessian matrix $H = J^\\top \\Omega J$ change when the robot closes a true loop between pose 15 and pose 0?",
       options: [
-        "Every entry of the 48×48 matrix turns dense nonzero.",
-        "The diagonal blocks disappear and only zeros remain.",
-        "The matrix shrinks from 48×48 down to 3×3.",
-        "Sparse off-diagonal corner blocks appear linking pose 0 and pose 15 while the rest of H stays mostly sparse."
+        "Every zero entry inside the $48\\times 48$ matrix becomes densely populated.",
+        "The blue tridiagonal odometry band disappears and only corner blocks remain.",
+        "The matrix shrinks from $48\\times 48$ down to a single $3\\times 3$ covariance matrix.",
+        "Only two sparse off-diagonal corner blocks linking pose 0 and pose 15 appear, while the vast majority of $H$ stays zero."
       ],
       correctIndex: 3,
-      hint: "Check which pair of poses shares the newly added loop-closure edge.",
+      hint: "Remember that an off-diagonal block $(i, j)$ in $H$ is nonzero only when a factor directly connects pose $i$ and pose $j$.",
       explanation:
-        "Odometry creates a narrow tridiagonal band; adding a loop closure introduces sparse off-diagonal (0, 15) blocks that sparse LDLᵀ factorization solves quickly.",
+        "Sequential odometry links only consecutive poses $(k, k+1)$, creating a narrow tridiagonal band. Adding loop edge $(15 \\to 0)$ populates only the $(0, 15)$ and $(15, 0)$ blocks, preserving sparsity so $LDL^\\top$ solves the full graph fast.",
       presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: false, useHuber: true, odomDriftRad: 0.05 },
       visibleLayers: ["graph", "spy"],
       canvasStage: "graph-loop",
@@ -976,19 +980,19 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
     {
       id: "lab45-q4",
       kicker: "Concept Check",
-      title: "Advantage of Factor Graphs Over Filtering",
+      title: "Why Factor Graphs Outperform Filtering on Loop Closure",
       question:
-        "Why can a 16-pose factor graph distribute drift cleanly around a whole corridor loop better than a standard EKF?",
+        "After walking 15 steps around a featureless corridor with steady wheel yaw drift, the robot finally sees its starting doorway again. Why does a factor graph heal the entire map more accurately than a standard EKF?",
       options: [
-        "It retains all past poses as active variables and optimizes every odometry and loop constraint jointly via Gauss-Newton.",
-        "It ignores wheel odometry completely once pose 15 is reached.",
-        "It disables Gaussian noise assumptions on every camera sensor.",
-        "It requires zero linear algebra solves."
+        "Because the factor graph retains all 16 poses as active variables and re-linearizes every odometry and loop constraint jointly, retroactively unbending earlier corners.",
+        "Because the factor graph throws away all wheel odometry measurements once pose 15 is reached.",
+        "Because an EKF cannot incorporate range-and-bearing measurements to landmarks.",
+        "Because a factor graph requires zero linear algebra solves at loop closure."
       ],
       correctIndex: 0,
-      hint: "Compare keeping only the latest marginalized state versus solving all 48 pose variables together.",
+      hint: "Contrast marginalizing past poses into one current vector against optimizing the full trajectory vector $\\mathbf{x} \\in \\mathbb{R}^{48}$ together.",
       explanation:
-        "Factor-graph smoothing keeps earlier poses adjustable so loop-closure constraints retroactively correct accumulated drift across the full trajectory.",
+        "An EKF marginalizes earlier poses out of its state vector and locks in past linearization points. Keeping all poses active in a factor graph allows Gauss-Newton to spread loop-closure corrections smoothly across every past corner.",
       presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: false, useHuber: true, odomDriftRad: 0.05 },
       visibleLayers: ["graph", "spy"],
       canvasStage: "graph-loop",
@@ -999,17 +1003,17 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
       kicker: "Concept Check",
       title: "How Huber IRLS Handles Perceptual Aliasing",
       question:
-        "When identical-looking corners 4 and 12 trigger a false loop-closure edge with a huge residual r, how does Huber IRLS protect the map?",
+        "Two visually identical office corners (poses 4 and 12) generate a false loop-closure edge with a huge residual $r \\gg \\delta$ inside a 16-pose factor graph. How does Huber IRLS protect the corridor map?",
       options: [
-        "It multiplies the false edge weight by r² so the graph snaps straight to corner 4.",
-        "It assigns a tiny weight w(r) ≪ 1 when r > δ, preventing the false edge from overpowering consistent odometry constraints.",
-        "It deletes all 16 poses except pose 0.",
-        "It forces every valid odometry edge weight to zero."
+        "It scales the false edge weight up by $r^2$ so corner 12 snaps onto corner 4 immediately.",
+        "On each Gauss-Newton iteration it assigns a tiny weight $w(r) \\ll 1$ to the discordant edge while keeping weight $1$ on consistent odometry, neutralizing the false shortcut.",
+        "It deletes all 16 poses except the anchored origin pose 0.",
+        "It raises the chi-squared threshold from $5.99$ to infinity so every edge is accepted equally."
       ],
       correctIndex: 1,
-      hint: "Check w(r) = (δ / r) * min(1, 2.5δ / r) for very large residual r.",
+      hint: "Evaluate the IRLS weight $w(r) = (\\delta / r)\\min(1, 2.5\\delta / r)$ when residual $r$ is much larger than cutoff $\\delta$.",
       explanation:
-        "Down-weighting outliers via IRLS limits the leverage of discordant loop edges so true hallway topology remains accurate (low ATE).",
+        "IRLS converts a robust M-estimator into weighted least squares where each factor's weight shrinks sharply once its residual exceeds $\\delta$. That limits the leverage of perceptual-aliasing outliers so the honest odometry chain and true loop closure dominate.",
       presetPatch: { mode: "graph", enableNisGate: true, outlierSpikeM: 2.6, updateStride: 2, enableLoopClosure: true, enableFalseLoopEdge: true, useHuber: true, odomDriftRad: 0.045 },
       visibleLayers: ["graph", "spy"],
       canvasStage: "graph-huber",
@@ -1018,26 +1022,132 @@ export const lab45EkfFactorGraphSlam: LabDefinition<Lab45Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-joseph-nis",
-      title: "Joseph-Form Covariance & χ² Mahalanobis Gating",
+      id: "dd-intro-1-slam-problem",
+      slideId: "intro-1-slam-problem",
+      title: "SE(2) Pose Composition and Odometry Drift Accumulation",
       category: "theory",
-      markdown: "Direct subtraction $P^+ = (I - KH)P$ can lose symmetry or positive-definiteness under finite precision. The Joseph form adds the symmetric $KRK^\\top \\succeq 0$ term and guarantees $P^+ \\succ 0$ [@barfoot2017]. Meanwhile, $\\gamma = \\boldsymbol{\\nu}^\\top (HPH^\\top + R)^{-1}\\boldsymbol{\\nu} \\sim \\chi^2_m$ under Gaussian inliers.",
-      formula: "P^+ = (I - KH)P(I - KH)^\\top + K R K^\\top, \\qquad \\gamma = \\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} \\le \\chi^2_{m, 0.95}",
+      markdown:
+        "In 2D planar robotics, each vehicle pose lives on the Lie group $SE(2)$, represented by a $3\\times 3$ homogeneous matrix combining rotation $R(\\theta) \\in SO(2)$ and translation $\\mathbf{t} = (x, y)^\\top$. Chaining noisy wheel increments $\\Delta\\mathbf{u}_k$ multiplies small heading errors $\\delta\\theta_k$ into transverse position errors that grow faster than linearly with path length because an early rotation error tilts the entire downstream corridor [@barfoot2017]. Crucially, the physical vehicle follows one smooth ground-truth path while only the onboard belief distribution drifts.",
+      formula: "T_k = \\begin{bmatrix} R(\\theta_k) & \\mathbf{t}_k \\\\ \\mathbf{0}^\\top & 1 \\end{bmatrix} \\in SE(2), \\qquad T_{k+1} = T_k\\,\\Delta T_k",
       citations: ["barfoot2017"]
     },
     {
-      id: "dd-pose-graph-gn",
-      title: "SE(2) Factor-Graph Gauss-Newton & Sparse Hessian",
+      id: "dd-intro-2-ekf-cycle",
+      slideId: "intro-2-ekf-cycle",
+      title: "Extended Kalman Filter Linearization and Gain Derivation",
+      category: "theory",
+      markdown:
+        "The EKF extends the linear Kalman filter [@kalman1960filter] to nonlinear motion $f(x, u)$ and range-bearing sensors $h(x)$ by taking first-order Taylor expansions around the current mean to obtain Jacobians $F_k = \\partial f / \\partial x$ and $H_k = \\partial h / \\partial x$. The Kalman gain $K_k = P_{k|k-1} H_k^\\top (H_k P_{k|k-1} H_k^\\top + R_k)^{-1}$ minimizes the trace of the posterior covariance $P_{k|k}$, automatically weighting the measurement heavily when prior uncertainty $P$ is large relative to sensor noise $R$ [@barfoot2017].",
+      formula: "K_k = P_{k|k-1} H_k^\\top S_k^{-1}, \\qquad S_k = H_k P_{k|k-1} H_k^\\top + R_k",
+      citations: ["kalman1960filter", "barfoot2017"]
+    },
+    {
+      id: "dd-intro-3-joseph",
+      slideId: "intro-3-joseph",
+      title: "Numerical Conditioning of the Joseph-Form Covariance Update",
+      category: "systems",
+      markdown:
+        "Although $(I - KH)P$ equals $(I - KH)P(I - KH)^\\top + KRK^\\top$ in exact real arithmetic when $K$ is the exact Kalman gain, floating-point cancellation in $(I - KH)P$ is only first-order accurate in gain perturbations $\\delta K$ and can break symmetry or yield $\\lambda_{\\min}(P^+) < 0$. The Joseph update is valid for any gain $K$ (even slightly suboptimal or rounded ones) and expresses $P^+$ as a sum of two congruent symmetric positive-semidefinite matrices, preserving $P^+ \\succ 0$ reliably over millions of steps [@barfoot2017].",
+      formula: "P^+ = (I - KH)P(I - KH)^\\top + K R K^\\top \\succ 0",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-intro-4-nis-gate",
+      slideId: "intro-4-nis-gate",
+      title: "Mahalanobis Distance and Chi-Squared Consistency Testing",
+      category: "theory",
+      markdown:
+        "If the filter is consistent and a measurement is an honest inlier, the $m$-dimensional innovation vector $\\boldsymbol{\\nu}_k = \\mathbf{z}_k - h(\\hat{\\mathbf{x}}_{k|k-1})$ is zero-mean Gaussian with covariance $S_k = H_k P_{k|k-1} H_k^\\top + R_k$. Whitening by $S_k^{-1/2}$ produces $m$ independent standard normals, so the quadratic form $\\gamma_k = \\boldsymbol{\\nu}_k^\\top S_k^{-1} \\boldsymbol{\\nu}_k$ follows a $\\chi^2_m$ distribution [@barfoot2017]. For 2D range-bearing pings ($m = 2$), $\\Pr(\\gamma \\le 5.991) = 0.95$, giving a scale-free statistical outlier gate.",
+      formula: "\\gamma_k = \\boldsymbol{\\nu}_k^\\top S_k^{-1} \\boldsymbol{\\nu}_k \\sim \\chi^2_m, \\qquad \\chi^2_{2, 0.95} \\approx 5.991",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-intro-5-factor-graph",
+      slideId: "intro-5-factor-graph",
+      title: "Maximum A Posteriori Estimation via Sparse Factor Graphs",
       category: "architecture",
-      markdown: "Each relative pose constraint $(i \\to j)$ defines residual $\\mathbf{e}_{ij} = (T_i^{-1} T_j) \\ominus \\mathbf{z}_{ij}$ with $3\\times 3$ analytical Jacobians $A_{ij}, B_{ij}$ contributing $A_{ij}^\\top \\Omega_{ij} A_{ij}$, $A_{ij}^\\top \\Omega_{ij} B_{ij}$, and $B_{ij}^\\top \\Omega_{ij} B_{ij}$ blocks to the $48\\times 48$ Hessian [@dellaert2017fg; @forster2017imu].",
+      markdown:
+        "A factor graph encodes the joint posterior over all $N$ poses $p(\\mathbf{x}_{0:N-1} \\mid \\mathbf{z}) \\propto \\prod_{(i,j)\\in\\mathcal{E}} \\exp(-\\tfrac{1}{2}\\|\\mathbf{e}_{ij}\\|^2_{\\Omega_{ij}})$ [@dellaert2017fg]. Taking the negative log converts inference into nonlinear least squares whose Gauss-Newton Hessian $H = J^\\top \\Omega J$ has a nonzero $3\\times 3$ block at $(i, j)$ if and only if an edge connects poses $i$ and $j$. Because each pose connects to only a handful of neighbors, sparse Cholesky or $LDL^\\top$ solves the system in near-linear time instead of dense $O(N^3)$.",
+      formula: "\\mathbf{x}^* = \\arg\\min_{\\mathbf{x}} \\sum_{(i,j)\\in\\mathcal{E}} \\mathbf{e}_{ij}(\\mathbf{x}_i, \\mathbf{x}_j)^\\top \\Omega_{ij}\\, \\mathbf{e}_{ij}(\\mathbf{x}_i, \\mathbf{x}_j)",
+      citations: ["dellaert2017fg"]
+    },
+    {
+      id: "dd-intro-6-huber",
+      slideId: "intro-6-huber",
+      title: "Influence Functions and Robustness to Perceptual Aliasing",
+      category: "theory",
+      markdown:
+        "An M-estimator replaces quadratic cost $\\tfrac{1}{2}r^2$ with a sub-quadratic loss $\\rho(r)$ whose derivative $\\psi(r) = \\rho'(r)$ is called its **influence function**. Under $L_2$, $\\psi(r) = r$ is unbounded, so a single perceptual-aliasing outlier can pull the entire pose graph arbitrarily far [@dellaert2017fg]. The Huber kernel caps influence beyond cutoff $\\delta$ (and redescending kernels such as Cauchy or Geman-McClure push influence toward zero), preventing conflicting loop edges from corrupting valid odometry.",
+      formula: "\\psi_{L_2}(r) = r \\quad\\text{(unbounded)}, \\qquad |\\psi_{\\text{Huber}}(r)| \\le \\delta",
+      citations: ["dellaert2017fg", "barfoot2017"]
+    },
+    {
+      id: "dd-step-ekf-joseph-nis",
+      slideId: "ekf-joseph-nis",
+      title: "Eigenvalue Geometry of 2σ Uncertainty Ellipses",
+      category: "systems",
+      markdown:
+        "The top-left $2\\times 2$ position block $P_{xy}$ of the $3\\times 3$ pose covariance defines the $2\\sigma$ confidence ellipse via its eigendecomposition $P_{xy} = V \\operatorname{diag}(\\lambda_1, \\lambda_2) V^\\top$. Semi-axis lengths equal $2\\sqrt{\\lambda_1}$ and $2\\sqrt{\\lambda_2}$ oriented along the eigenvectors in $V$. Watching $\\lambda_{\\min}(P)$ across steps verifies that Joseph-form updates contract uncertainty along observed range and bearing directions while keeping $P$ well-conditioned [@barfoot2017; @sola2017].",
+      formula: "r_1 = 2\\sqrt{\\lambda_1(P_{xy})}, \\qquad r_2 = 2\\sqrt{\\lambda_2(P_{xy})}, \\qquad \\lambda_{\\min}(P) > 0",
+      citations: ["barfoot2017", "sola2017"]
+    },
+    {
+      id: "dd-bridge-ekf-to-nis",
+      slideId: "bridge-ekf-to-nis",
+      title: "Why Unmodeled Multipath Breaks Gaussian Filtering",
+      category: "systems",
+      markdown:
+        "Kalman filters are minimum-variance linear estimators only when measurement errors follow zero-mean unimodal distributions with known covariance $R$. Specular multipath reflections off glass or metal walls produce heavy-tailed, positive-biased range errors that violate Gaussianity by tens of standard deviations. Without an outer gating layer or robust loss, the Kalman gain injects a macroscopic step jump into both pose mean and linearization point, degrading subsequent Jacobian accuracy [@barfoot2017].",
+      formula: "\\mathbf{z}_k = h(\\mathbf{x}_k) + \\mathbf{v}_k + \\mathbf{o}_k, \\qquad \\|\\mathbf{o}_k\\| \\gg \\sqrt{\\operatorname{tr}(R_k)}",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-step-ekf-nis-gate",
+      slideId: "ekf-nis-gate",
+      title: "False-Rejection Tradeoffs in Chi-Squared Gating",
+      category: "theory",
+      markdown:
+        "Choosing the chi-squared confidence level $\\alpha$ balances two opposite risks. Setting a very tight threshold (for instance $90\\%$, $\\chi^2_{2,0.90} = 4.61$) catches subtle glitches early but rejects $10\\%$ of honest landmark pings, slowing convergence. Setting $95\\%$ ($5.99$) or $99\\%$ ($9.21$) keeps almost all clean measurements while still blocking gross multipath spikes. If the filter's own covariance $P$ becomes overconfident (too small), honest pings can be mistakenly gated out, a failure known as filter divergence [@barfoot2017].",
+      formula: "\\Pr\\!\\left(\\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu} > \\chi^2_{2, 1-\\alpha}\\right) = \\alpha",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-bridge-ekf-to-graph",
+      slideId: "bridge-ekf-to-graph",
+      title: "Marginalization Fill-In vs Sparse Smoothing",
+      category: "architecture",
+      markdown:
+        "Eliminating past poses via EKF marginalization computes a Schur complement that connects every remaining landmark to every other landmark observed from those eliminated poses, turning the covariance matrix dense ($O(M^2)$ memory and update cost for $M$ landmarks). Full smoothing in a factor graph avoids premature marginalization, preserving the sparse block structure of $H = J^\\top \\Omega J$ and allowing re-linearization around improved pose estimates after loop closure [@dellaert2017fg; @forster2017imu].",
+      formula: "H_{\\text{marg}} = H_{bb} - H_{ba} H_{aa}^{-1} H_{ab} \\quad\\text{(dense Schur complement)}",
+      citations: ["dellaert2017fg", "forster2017imu"]
+    },
+    {
+      id: "dd-step-factor-graph-gn",
+      slideId: "factor-graph-gn",
+      title: "SE(2) Factor-Graph Gauss-Newton & Sparse LDLᵀ Factorization",
+      category: "architecture",
+      markdown:
+        "Each relative pose constraint $(i \\to j)$ defines a manifold residual $\\mathbf{e}_{ij} = (T_i^{-1} T_j) \\ominus \\mathbf{z}_{ij}$ with $3\\times 3$ analytical Jacobians $A_{ij} = \\partial \\mathbf{e}_{ij}/\\partial \\delta\\mathbf{x}_i$ and $B_{ij} = \\partial \\mathbf{e}_{ij}/\\partial \\delta\\mathbf{x}_j$. Assembling $A_{ij}^\\top \\Omega_{ij} A_{ij}$, $A_{ij}^\\top \\Omega_{ij} B_{ij}$, and $B_{ij}^\\top \\Omega_{ij} B_{ij}$ forms the $48\\times 48$ Hessian, damped with Levenberg-Marquardt $\\lambda I$ and solved via exact sparse $LDL^\\top$ before manifold retraction $\\mathbf{x} \\leftarrow \\mathbf{x} \\oplus \\delta\\mathbf{x}$ [@dellaert2017fg; @forster2017imu].",
       formula: "(J^\\top W \\Omega J + \\lambda I)\\,\\delta\\mathbf{x} = -J^\\top W \\Omega \\mathbf{e}, \\qquad \\mathbf{x} \\leftarrow \\mathbf{x} \\oplus \\delta\\mathbf{x}",
       citations: ["dellaert2017fg", "forster2017imu"]
     },
     {
-      id: "dd-huber-irls",
+      id: "dd-bridge-loop-to-huber",
+      slideId: "bridge-loop-to-huber",
+      title: "Local Minima and Switchable Constraints in SLAM Back-Ends",
+      category: "systems",
+      markdown:
+        "While Huber IRLS smoothly suppresses isolated false loop edges once the odometry chain provides a reasonable initial guess, extreme perceptual aliasing (such as multiple clustered false edges) can trap non-convex robust losses in bad local minima. Production SLAM back-ends combine IRLS with graduated non-convexity (GNC), pairwise consistency maximization (PCM), or switchable constraints that explicitly optimize a continuous confidence variable per loop edge [@dellaert2017fg].",
+      formula: "\\min_{\\mathbf{x}, \\mathbf{s}} \\sum_{(i,j)\\in\\mathcal{L}} s_{ij}^2 \\|\\mathbf{e}_{ij}(\\mathbf{x})\\|^2_{\\Omega_{ij}} + \\gamma (1 - s_{ij})^2",
+      citations: ["dellaert2017fg"]
+    },
+    {
+      id: "dd-step-perceptual-aliasing",
+      slideId: "perceptual-aliasing",
       title: "Iteratively Reweighted Least Squares (Huber M-Estimator)",
       category: "systems",
-      markdown: "Replacing $\\tfrac{1}{2} r^2$ with a robust kernel $\\rho(r)$ turns each Gauss-Newton step into weighted least squares with diagonal factor weight $w_k = \\rho'(r_k)/r_k$ updated from the previous residual [@dellaert2017fg]. False loop closures automatically drop to $w \\ll 1$.",
+      markdown:
+        "Replacing quadratic cost $\\tfrac{1}{2} r^2$ with a robust kernel $\\rho(r)$ transforms the first-order optimality condition $\\sum_k \\rho'(r_k) \\nabla r_k = 0$ into weighted normal equations with diagonal factor weight $w_k = \\rho'(r_k)/r_k$ recomputed from the current residual $r_k$ on every Gauss-Newton iteration [@dellaert2017fg; @barfoot2017]. Honest odometry edges satisfy $r_k \\le \\delta$ and keep $w_k = 1$, while discordant false loop closures automatically drop to $w_k \\ll 1$, preserving low global ATE.",
       formula: "w(r) = \\begin{cases} 1, & r \\le \\delta \\\\ \\frac{\\delta}{r}\\min\\!\\left(1, \\frac{2.5\\delta}{r}\\right), & r > \\delta \\end{cases}",
       citations: ["dellaert2017fg", "barfoot2017"]
     }

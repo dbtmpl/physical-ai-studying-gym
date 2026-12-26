@@ -297,40 +297,40 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
       id: "intro-1",
       kicker: "High Dimensions",
       title: "Why Darts Miss High-Dimensional Shells",
-      body: "**Importance Sampling** throws random darts from a Gaussian proposal $q(x)$ of width $s$ to estimate expectations under target $p(x)$, weighting each draw by $w_i \\propto p(x_i)/q(x_i)$. On the right/bottom, 24 bars show normalized weights for the first 24 of 120 draws (sample 0 amber, others blue). On the left/top, the blue curve plots **Effective Sample Size** $\\mathrm{ESS}/N$, where $\\mathrm{ESS} = 1 / \\sum_{i=1}^N w_i^2$ counts how many equal-weight samples those darts equal. In $d = 10$ with $s = 1.40$, shell volume grows as $r^d$, so rare spikes swallow the weight and drop $\\mathrm{ESS}/N$ to 25.4%.",
-      callout: "Drag Scale s below; see [Lab M.1](#lab=bayes-decision-kl-divergence) for KL divergence basics.",
+      body: "Imagine tossing darts blindfolded at a target whose bullseye shrinks into a paper-thin ring as you add more spatial axes. **Importance Sampling** tries to estimate averages under a target distribution $p(x)$ by throwing random darts from a simpler Gaussian proposal $q(x)$ of width $s$, then correcting each draw with a ratio weight $w_i \\propto p(x_i)/q(x_i)$. To judge whether those weighted darts are trustworthy, we compute **Effective Sample Size**, $\\mathrm{ESS} = 1 / \\sum_{i=1}^N w_i^2$, which tells you how many equal-weight samples your $N$ darts are actually worth.\n\nWhy does this simple trick fail in high dimensions? In $d$ dimensions, spherical shell volume grows like $r^d$, pulling Gaussian probability mass away from the origin into a thin shell near radius $\\sqrt{d}$. When proposal width $s$ mismatches the unit target width, almost every dart misses the target shell and gets near-zero weight, while one lucky dart swallows nearly everything. On the left (top on mobile), the blue curve traces the analytical $\\mathrm{ESS}/N$ ratio across $d = 1..20$, with a green dot at $d = 10, s = 1.40$ sitting at `25.4%` above a draggable `Scale s` handle. On the right (bottom on mobile), 24 vertical bars plot normalized weights for the first 24 of 120 draws (sample 0 amber, others blue), showing tall spikes dwarfing flat neighbors. Next, we replace global blind darts with a local walker that stays inside high-density regions.",
+      callout: "Drag the Scale s handle below to align shells, or visit [Lab M.1](#lab=bayes-decision-kl-divergence) for KL divergence intuition.",
       presetPatch: { view: "is", proposalScale: 1.4, dim: 10 }
     },
     {
       id: "intro-2",
       kicker: "Markov Chains",
       title: "From Importance Weights to Chains",
-      body: "When global darts miss thin shells, we switch to a **Markov chain**, a walker whose next step depends only on its current state. **Random-Walk Metropolis** proposes an isotropic Gaussian jump and accepts $x'$ with probability $\\min(1, p(x')/p(x))$. On the left/top, blue contours shade a curved 2D banana valley while the amber trail bounces slowly around the bend. On the right/bottom, bars track acceptance (green), **lag-1 autocorrelation** (blue, 0 independent to 1 frozen), and energy error (purple). Blind tiny steps push autocorrelation near 0.92.",
-      callout: "Rejections happen when blind proposals jump off the ridge into steep low-density walls.",
+      body: "Slide 1 showed why throwing independent global darts collapses in high dimensions: almost every dart misses the thin shell where probability lives. To stay inside high-density territory, we switch to a **Markov chain**, a random walker whose next step depends only on its current position rather than its entire history. **Random-Walk Metropolis** (`MH`) is the simplest version: from position $x$, it proposes a small isotropic Gaussian hop to $x'$ and accepts the move with probability $\\min(1, p(x')/p(x))$. Moving uphill in probability is always accepted, while moving downhill is accepted only occasionally so the walker visits regions in proportion to $p(x)$.\n\nWhat goes wrong when the target distribution is a narrow curved ridge? On the left (top on mobile), blue shading maps a curved 2D banana-shaped probability valley, and the amber trail tracks the walker's cramped path around the bend. On the right (bottom on mobile), three horizontal bars report **Acceptance** (green, share of proposed hops accepted), **lag-1 autocorrelation** (blue, measuring how strongly each draw copies the previous draw from `0` independent to `1` frozen), and **Mean Ham Error** (purple, zero for MH). Because blind proposals ignore the canyon's curve, large jumps slam into steep low-density walls while tiny hops creep forward with lag-1 autocorrelation stuck near `0.92`. Next, we borrow physics to glide smoothly along the ridge.",
+      callout: "Rejections happen when blind isotropic hops jump off the curved ridge into steep low-density walls.",
       presetPatch: { view: "mcmc", method: "mh", stepSize: 0.08, leapfrogL: 10, corrRho: 0.65 }
     },
     {
       id: "intro-3",
       kicker: "Symplectic HMC",
       title: "Hamiltonian Dynamics & Leapfrog",
-      body: "**Hamiltonian Monte Carlo (HMC)** turns negative log density into a potential bowl $U(x) = -\\ln p(x)$ and draws Gaussian momentum $v$ with kinetic energy $\\frac{1}{2}\\|v\\|^2$. Total Hamiltonian $H = U(x) + \\frac{1}{2}\\|v\\|^2$ lets the sampler coast like a frictionless bobsled along curved contours. Its **symplectic leapfrog integrator** runs $L$ hops of size $\\epsilon$, alternating momentum half-steps with position full-steps to keep volume and $H$ nearly conserved. The bright green arc sweeps smoothly across the valley with 99% acceptance and tiny purple energy error.",
-      callout: "Compare with [Lab 0.5](#lab=lagrangian-symplectic-equivariance) for symplectic integrator invariants.",
+      body: "Slide 2 showed that blind random walks waste most steps bouncing off the walls of a curved valley. Picture a frictionless bobsled gliding effortlessly along a banked ice track instead of staggering sideways. **Hamiltonian Monte Carlo (HMC)** brings that exact physics into sampling by turning negative log-density into a height bowl, called **potential energy** $U(x) = -\\ln p(x)$, and giving the walker a random velocity kick, called **momentum** $v$, with kinetic energy $\\frac{1}{2}\\|v\\|^2$. Total energy is the **Hamiltonian** $H = U(x) + \\frac{1}{2}\\|v\\|^2$, and following the slope gradient $\\nabla U(x)$ steers the bobsled cleanly around curved contours.\n\nBecause computers cannot simulate continuous motion with infinitely tiny steps, HMC uses a **symplectic leapfrog integrator** that takes $L$ discrete hops of step size $\\epsilon$, alternating momentum half-steps with position full-steps. This reversible scheme preserves phase-space volume exactly and keeps any numerical energy drift small (an integration artifact of finite $\\epsilon$, not a flaw in exact physics). On screen, the bright green leapfrog arc sweeps cleanly across the blue banana valley, lifting acceptance to `99%` while keeping purple energy error tiny. So far we assumed we already know the exact formula for $U(x)$; next, we ask what happens when we only have raw data samples.",
+      callout: "Compare with [Lab 0.5](#lab=lagrangian-symplectic-equivariance) to see why symplectic integrators preserve geometric invariants.",
       presetPatch: { view: "mcmc", method: "hmc", stepSize: 0.08, leapfrogL: 10, corrRho: 0.65 }
     },
     {
       id: "intro-4",
       kicker: "Energy-Based Models",
       title: "Unnormalized Boltzmann Densities",
-      body: "Steps 2 and 3 assume we know $U(x)$, yet datasets give only samples and no closed-form density. An **Energy-Based Model (EBM)** learns an energy $E_\\theta(x)$ and defines probabilities via the **Boltzmann density** $p_\\theta(x) = \\exp(-E_\\theta(x)) / Z_\\theta$. The **partition function** $Z_\\theta = \\int \\exp(-E_\\theta(x))\\,dx$ normalizes total area to 1, an intractable integral in high dimensions. On screen, blue marks target density (`Data`), purple marks the learned model (`Model`), and right/bottom plots green KL divergence dropping across updates.",
-      callout: "Low energy means high probability; raising energy carves out forbidden gaps between peaks.",
+      body: "Slides 2 and 3 assumed someone handed us a clean formula for the energy valley $U(x)$, yet real machine learning gives us raw datasets like images or robot poses with no density equation attached. An **Energy-Based Model (EBM)** flips the problem: a neural network with weights $\\theta$ assigns a scalar energy score $E_\\theta(x)$ to every point $x$, aiming to carve deep low-energy valleys where real data lives and tall hills everywhere else. To turn energies into probabilities, we form the **Boltzmann density** $p_\\theta(x) = \\exp(-E_\\theta(x)) / Z_\\theta$.\n\nHere $Z_\\theta = \\int \\exp(-E_\\theta(x))\\,dx$ is the **partition function**, a single normalizing number that forces total probability across all states to equal `1`. Why is this interesting yet notoriously hard? Any network architecture can define a valid energy $E_\\theta(x)$ without awkward constraints, but integrating $Z_\\theta$ over every possible high-dimensional input is computationally intractable. On the left (top on mobile), the blue curve (`Data`) shows a true two-peaked distribution while the purple curve (`Model`) shows the learned Boltzmann density. On the right (bottom on mobile), the green line tracks **KL divergence** in **nats** (natural-logarithm surprise units, where one nat equals about `1.44` bits) falling as the model improves. Next, we see how short MCMC runs train an EBM without ever computing $Z_\\theta$.",
+      callout: "Low energy means high probability; raising energy carves out forbidden gaps between real data peaks.",
       presetPatch: { view: "ebm", cdSteps: 8, lrSteps: 12 }
     },
     {
       id: "intro-5",
       kicker: "Contrastive Divergence",
       title: "Langevin Particles & CD Training",
-      body: "Since computing $Z_\\theta$ directly fails in high dimensions, **Contrastive Divergence** (CD-$k$) replaces the intractable model term with sampling. Each update runs short $k$-step **Langevin MCMC chains** (downhill energy gradient plus Gaussian noise) to drop **negative particles** at current model peaks, shown as amber `Neg` ticks below. Training pulls $E_\\theta(x)$ down on blue data peaks and pushes it up on amber ticks so spurious modes shrink. At 11 steps and 18 iterations, both purple humps align with data and KL drops to 0.383.",
-      callout: "Short-run Langevin dynamics supplies negative particles without ever integrating $Z_\\theta$ explicitly.",
+      body: "Slide 4 left us with an intractable partition function $Z_\\theta$ blocking direct maximum-likelihood training. Fortunately, differentiating $\\log p_\\theta(x)$ turns the intractable integral into an average over samples drawn from the current model. **Contrastive Divergence** (`CD-k`) approximates those model draws using short $k$-step **Langevin MCMC** chains, where particles slide downhill along the energy gradient while receiving tiny Gaussian thermal kicks. Those simulated points are called **negative particles** because they reveal where the current model mistakenly places too much probability.\n\nEach training update then acts like a sculptor using two opposing hands: it pulls $E_\\theta(x)$ downward on real blue `Data` points and pushes $E_\\theta(x)$ upward on the amber `Neg` ticks drawn along the bottom axis. That contrast erases false peaks without ever integrating $Z_\\theta$ explicitly. With `11` Langevin steps and `18` iterations on screen, both purple model humps align cleanly with the blue data peaks and green KL divergence drops to `0.383` nats. This gradient-plus-noise recipe also lays the foundation for score-based diffusion in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit). Next, you take the controls starting with high-dimensional shells.",
+      callout: "Short-run Langevin dynamics supplies negative particles so training sculpts energy valleys without integrating Z.",
       presetPatch: { view: "ebm", cdSteps: 11, lrSteps: 18 }
     }
   ],
@@ -339,25 +339,26 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
     {
       id: "step-1",
       title: "Importance Sampling Collapse",
-      body: "Watch how sensitive importance weights are to proposal width $s$ when drawing from $q(x)$ to estimate a standard Gaussian target $p(x)$. On the left, the blue curve traces the analytical **Effective Sample Size** ratio $\\mathrm{ESS}/N$ across $d = 1..20$, with a green dot at $d = 12, s = 1.60$ sitting at 6.2% (16 effective draws of 120). On the right, 24 bars plot the first 24 normalized weights $w_i$ (sample 0 amber, others blue), where rare spikes dwarf flat neighbors. Tightening $s$ toward 1.0 aligns the shells and lifts $\\mathrm{ESS}/N$ past 50%.",
-      tryPrompt: "Drag the Scale s handle left or adjust Proposal Scale s and Dimension d until ESS ratio exceeds 50%.",
+      body: "Let us test high-dimensional shell collapse from Slide 1 directly on the live plots. We want to estimate expectations under a standard Gaussian target $p(x)$ (width `1.0`) by throwing `120` darts from a proposal $q(x)$ of adjustable width $s$. On the left, the blue curve traces the analytical **Effective Sample Size** ratio $\\mathrm{ESS}/N$ across dimension $d = 1..20$, with a green marker sitting at `d = 12` and `s = 1.60` where efficiency has collapsed to `6.2%` (only `16` effective draws out of `120`). On the right, 24 vertical bars display normalized weights $w_i$ (sample 0 amber, others blue), and a handful of sharp spikes tower over flat near-zero neighbors.\n\nNotice that this weight degeneracy is a Monte Carlo estimator artifact caused by shell mismatch, not an irregularity in the smooth Gaussian target itself. Use the draggable `Scale s` handle or the sliders to align the proposal shell with the target (or explore how lower dimensionality eases the curse) until the analytical $\\mathrm{ESS}/N$ ratio exceeds `50%` and the 24 weight bars level out into healthy, balanced heights.",
+      tryPrompt: "Adjust the proposal width or dimensionality until the sampling shells align enough to push the analytical ESS ratio past 50% and flatten the weight spikes.",
       presetPatch: { view: "is", proposalScale: 1.6, dim: 12 },
       bridgePages: [
         {
           id: "bridge-1",
           kicker: "Curse of Dimensionality",
           title: "Thin Shells in High-Dimensional Space",
-          body: "In 1D or 2D, a Gaussian proposal that is slightly too wide still overlaps the target peak nicely, keeping most importance weights moderate. By 12 to 20 dimensions, spherical shell volume grows like $r^d$, pulling probability mass off the origin into a razor-thin shell around radius $\\sqrt{d}$. When proposal width $s$ mismatches target width 1.0, almost every dart lands in the wrong shell and receives near-zero weight. One rare dart that happens to graze the target shell swallows almost all probability mass, collapsing $\\mathrm{ESS}$ toward a single sample.",
-          callout: "Watch how tightening proposal scale $s$ toward 1.0 restores balanced heights across all 24 bars."
+          body: "In one or two dimensions, a bell curve that is slightly too wide still covers the target peak generously, so most importance weights stay moderate and well-behaved. Move up to 12 or 20 dimensions and geometry flips dramatically: because volume scales like $r^d$, almost all Gaussian probability mass evacuates the origin and packs into a razor-thin spherical shell near radius $\\sqrt{d}$.\n\nWhenever proposal width $s$ mismatches target width `1.0`, the two thin shells barely intersect. Nearly every dart lands in empty space with negligible weight, while one lucky dart grazing the target shell swallows almost all total weight. That weight degeneracy is purely an estimator variance collapse, and next you will repair it interactively before moving on to Markov chains.",
+          callout: "Watch how aligning the proposal shell restores balanced heights across all 24 normalized weight bars."
         }
       ],
       visibleControls: ["view", "proposalScale", "dim"],
       visibleLayers: ["is-curve", "weights-bar"],
       focusHandles: ["proposalScale"],
-      takeaway: "Effective sample size drops exponentially with dimension whenever proposal width mismatches the target shell.",
-      whyExplanation: "Because high-dimensional Gaussian mass lies on a thin shell at radius $\\sqrt{d}$, even a modest scale mismatch multiplies log-weight variance by $d$. Pulling $s$ closer to 1.0 overlaps the proposal and target shells, flattening the normalized weight spikes and lifting the analytical $\\mathrm{ESS}$ ratio above 50%.",
+      takeaway: "Effective sample size collapses exponentially with dimension whenever proposal width mismatches the target shell.",
+      whyExplanation: "You just reversed high-dimensional weight degeneracy directly. Because Gaussian probability concentrates onto a thin shell at radius $\\sqrt{d}$, any variance mismatch multiplies log-weight variance linearly in $d$, driving analytical $\\mathrm{ESS}/N$ down exponentially. Bringing the proposal width close to the unit target shell (or working in fewer dimensions) restores strong overlap so many draws share weight evenly above `50%`.",
       goal: {
-        prompt: "Reduce proposal scale or dimension until ESS ratio exceeds 50%",
+        prompt: "Eliminate severe importance weight degeneracy so the analytical ESS ratio exceeds 50%.",
+        hint: "Compare the proposal width against the standard Gaussian target's unit width of 1.0, or inspect how dimensionality scales the exponential decay curve.",
         check: (sim: LabD1Sim) => {
           const res = computeImportanceSampling({ proposalScale: sim.proposalScale, dim: sim.dim });
           return res.analyticalEssRatio > 0.5;
@@ -372,39 +373,41 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
         citations: ["bishop2006prml"]
       },
       microCheck: {
-        question: "What happens to the Effective Sample Size (ESS) ratio as dimension d increases from 1 to 20 with a mismatched proposal scale?",
+        question: "A robotics engineer uses an isotropic Gaussian proposal that is 25% wider than a 20-dimensional Gaussian posterior target. Why do 10,000 importance samples produce noisy, unreliable state estimates?",
         options: [
-          "It remains constant near 1.0",
-          "It collapses exponentially toward zero due to weight degeneracy",
-          "It increases linearly with dimension",
-          "It oscillates periodically with zero decay"
+          "The proposal generates too few samples to evaluate the mean in 20 dimensions.",
+          "Spherical shell volume grows as $r^d$, so the 25% width mismatch concentrates nearly all normalized weight onto a tiny handful of lucky draws.",
+          "Importance weights become negative whenever dimension exceeds 10.",
+          "The analytical target distribution loses its smooth Gaussian peak in high dimensions."
         ],
         correctIndex: 1,
-        explanation: "Weight variance grows exponentially with dimension whenever proposal and target variances differ, concentrating all mass on a single lucky draw."
+        hint: "Think about how radial shell mismatch compounds across all 20 coordinates when multiplying densities.",
+        explanation: "Each coordinate contributes a multiplicative density ratio factor, so log-weight variance grows proportionally to dimension $d$. Even a modest width mismatch collapses $\\mathrm{ESS}/N$ exponentially toward a single dominant draw."
       }
     },
     {
       id: "step-2",
       title: "MCMC & Symplectic HMC on Curved Valleys",
-      body: "Switching from independent darts to a local Markov chain solves shell-missing in high dimensions, yet blind proposals still stall on narrow curved ridges. The left panel shades a 2D banana density in blue with the sampled chain path in amber and, for HMC, the latest leapfrog momentum arc in green. Right now **Random-Walk Metropolis** (`MH`) takes blind steps of size 0.14 along curvature $\\rho = 0.78$: proposals either bounce off steep walls or shuffle tiny distances, pinning `Lag-1 Autocorr` near 0.94 with 89% acceptance. Switching to **HMC** lets energy gradients and random momentum $v$ glide around the bend, jumping cleanly across the valley while pushing acceptance past 90%.",
-      tryPrompt: "Switch Sampler Method to HMC so acceptance exceeds 90% and lag-1 autocorrelation drops below 0.75.",
+      body: "Step 1 showed that unguided global darts fail when high-dimensional shells misalign. Local Markov chains stay inside high-density regions, yet geometry still trips up naive random walks. On the left, blue contours shade a steep curved 2D banana valley ($\\rho = 0.78$), and the amber trail traces **Random-Walk Metropolis** (`MH`). Because blind Gaussian jumps do not know which way the valley bends, consecutive draws stay glued together with `Lag-1 Autocorr` stuck near `0.94` on the right bar chart.\n\nWhy does that matter in practice? High autocorrelation means a chain of 100 steps produces only a few truly independent samples, wasting compute. Use the sampler controls to replace blind isotropic proposals with gradient-guided Hamiltonian momentum dynamics so the bright green leapfrog arc glides smoothly around the bend, pushing `Acceptance` above `90%` while cutting `Lag-1 Autocorr` below `0.75`.",
+      tryPrompt: "Replace blind random-walk proposals with gradient-guided momentum sampling to achieve both high acceptance (above 90%) and fast mixing (lag-1 autocorrelation below 0.75).",
       presetPatch: { view: "mcmc", method: "mh", stepSize: 0.14, leapfrogL: 10, corrRho: 0.78 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Weights to Chains",
           title: "Replacing Global Darts with Gradient-Guided Dynamics",
-          body: "Importance sampling collapses because unguided global draws miss thin target regions, so Markov Chain Monte Carlo stays inside high-density regions via sequential updates. Yet isotropic Random-Walk Metropolis still fails geometrically on curved valleys: large blind jumps strike low-density walls and get rejected, while tiny jumps creep forward with high lag-1 autocorrelation. Hamiltonian Monte Carlo fixes this by pairing position with auxiliary momentum $v$ (often written $p$ in mechanics textbooks alongside position $q$, matching the formula card). Following the potential gradient $\\nabla U(x)$ turns random stumbling into long, curved arcs that conserve total energy.",
-          callout: "Compare the cramped amber trail in Metropolis against the sweeping green leapfrog arc in HMC."
+          body: "In Step 1, independent global darts missed thin high-dimensional shells, motivating **Markov Chain Monte Carlo (MCMC)** walkers that explore sequentially from valid states. However, isotropic Random-Walk Metropolis still struggles on curved banana valleys: large blind jumps hit steep low-density walls and get rejected, while tiny jumps creep slowly along the ridge with high lag-1 autocorrelation.\n\n**Hamiltonian Monte Carlo (HMC)** solves this geometric bottleneck by pairing position with auxiliary momentum $v$ (often written $p$ alongside position $q$ in physics textbooks, as on the formula card). Using the potential gradient $\\nabla U(x)$ turns blind stumbling into long, curved arcs that conserve total energy and deliver distant, nearly independent samples.",
+          callout: "Compare the cramped amber random-walk trail in Metropolis against the sweeping green leapfrog arc in HMC."
         }
       ],
       visibleControls: ["view", "method", "stepSize", "leapfrogL"],
       visibleLayers: ["density-grid", "mcmc-path", "leapfrog-arc"],
       focusHandles: ["stepSize", "leapfrogL"],
       takeaway: "HMC exploits energy gradients and momentum to traverse curved valleys with high acceptance and low autocorrelation.",
-      whyExplanation: "Blind Gaussian proposals have no map of the banana canyon, so big jumps hit steep walls and small jumps leave consecutive states tightly correlated. HMC uses analytical gradients of $U(x)$ to curve momentum trajectories along constant-energy contours, delivering distant accepted states that cut lag-1 autocorrelation below 0.75.",
+      whyExplanation: "You just saw why gradient information beats blind isotropic proposals on curved geometry. Random-Walk Metropolis has no knowledge of the banana ridge's local tangent, so small steps leave consecutive states tightly correlated (`0.94`). HMC evaluates $\\nabla U(x)$ at every leapfrog sub-step to steer momentum trajectories along constant-energy contours, jumping across the canyon with high acceptance and low lag-1 autocorrelation.",
       goal: {
-        prompt: "Switch to HMC with acceptance above 90% and lag-1 autocorrelation below 0.75",
+        prompt: "Achieve fast curved-valley mixing with acceptance above 90% and lag-1 autocorrelation below 0.75 using gradient-guided dynamics.",
+        hint: "Switch the sampler method away from blind Metropolis toward the momentum-based Hamiltonian sampler.",
         check: (sim: LabD1Sim) => {
           if (sim.method !== "hmc") return false;
           const res = computeMhGibbsHmc2D({
@@ -434,30 +437,32 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
         citations: ["neal2011hmc"]
       },
       microCheck: {
-        question: "Why does Symplectic HMC outperform random-walk Metropolis on curved valleys?",
+        question: "A Bayesian physicist switches from Random-Walk Metropolis to HMC on a strongly correlated 50-dimensional curved posterior. What is the main reason effective samples per gradient call jump dramatically?",
         options: [
-          "It replaces the target with a uniform box distribution",
-          "It avoids evaluating potential energy altogether",
-          "It uses energy gradients and momentum to propose distant states along contours with high acceptance",
-          "It requires zero tuning of step size or trajectory length"
+          "HMC approximates the curved valley with a flat uniform box so every jump succeeds.",
+          "HMC skips evaluating the potential energy $U(x)$ to save compute.",
+          "HMC couples potential gradients $\\nabla U(x)$ with auxiliary momentum to glide far along constant-energy contours with high acceptance.",
+          "HMC works identically for any step size without needing integrator tuning."
         ],
         correctIndex: 2,
-        explanation: "HMC uses analytical potential gradients to follow Hamiltonian trajectories along constant-energy contours rather than blind isotropic steps."
+        hint: "Ask how momentum changes the trajectory direction when the sampler encounters a curved canyon wall.",
+        explanation: "Analytical potential gradients bend the momentum vector along the valley's curved iso-density contours, producing distant proposals that conserve total energy $H$ and pass the Metropolis check."
       }
     },
     {
       id: "step-3",
       title: "Tuning Step Size and Trajectory Length",
-      body: "Even HMC needs a careful step size $\\epsilon$, because the symplectic leapfrog integrator takes finite hops of $L$ alternating momentum half-steps and position full-steps. Here valley curvature is steepened to $\\rho = 0.85$ and $\\epsilon$ starts at 0.18 with $L = 18$, causing visible energy drift: total Hamiltonian $H = U(x) + \\frac{1}{2}\\|v\\|^2$ fluctuates enough to push the purple `Mean Ham Error` bar to 0.065. Because leapfrog discretization error scales as $\\mathcal{O}(\\epsilon^2)$, cutting $\\epsilon$ in half shrinks energy error by roughly four times. Lower Step Size eps below 0.10 to keep the bobsled hugging the true energy shell with `Mean Ham Error` under 0.015.",
-      tryPrompt: "Lower Step Size eps below 0.10 so Mean Hamiltonian Error drops below 0.015.",
+      body: "Step 2 showed HMC gliding smoothly across a curved canyon, yet HMC is not magic: it still relies on a discrete numerical solver. Here the banana valley is curved even more sharply ($\\rho = 0.85$), and the leapfrog integrator starts with a coarse time hop and a long trajectory. Because finite hops overshoot tight canyon bends, total Hamiltonian energy $H = U(x) + \\frac{1}{2}\\|v\\|^2$ drifts along each arc, pushing the purple `Mean Ham Error` bar on the right up to `0.065`.\n\nRemember that this energy drift is a numerical discretization artifact, not a breakdown of continuous Hamiltonian physics. Symplectic leapfrog error scales quadratically with step size as $\\mathcal{O}(\\epsilon^2)$, meaning halving the time step shrinks energy drift by roughly four times. Refine the integrator's temporal resolution using the left handle or slider until the bobsled hugs the energy shell tightly and `Mean Ham Error` falls below `0.015`.",
+      tryPrompt: "Refine the leapfrog integrator's step resolution on this steep curved valley until numerical energy drift drops Mean Ham Error below 0.015.",
       presetPatch: { view: "mcmc", method: "hmc", stepSize: 0.18, leapfrogL: 18, corrRho: 0.85 },
       visibleControls: ["view", "method", "stepSize", "leapfrogL"],
       visibleLayers: ["mcmc-metrics"],
       focusHandles: ["stepSize", "leapfrogL"],
-      takeaway: "Symplectic leapfrog error scales quadratically with step size, requiring balanced tuning for accuracy and mixing.",
-      whyExplanation: "Each leapfrog step preserves phase-space volume exactly, yet finite discretization leaves an $\\mathcal{O}(\\epsilon^2)$ ripple in total energy $H$. Shrinking $\\epsilon$ from 0.18 below 0.10 suppresses those curvature overshoots sharply, pulling the purple error bar under 0.015 while keeping acceptance near 98%.",
+      takeaway: "Symplectic leapfrog discretization error scales quadratically with step size, trading accuracy against compute per trajectory.",
+      whyExplanation: "You just controlled the core accuracy-versus-compute tradeoff in symplectic HMC. Although leapfrog integration preserves phase-space volume exactly, finite step size $\\epsilon$ leaves an $\\mathcal{O}(\\epsilon^2)$ oscillation in the true Hamiltonian $H$. Refining $\\epsilon$ suppresses sharp-curvature overshoots quadratically, pulling `Mean Ham Error` below `0.015` and keeping Metropolis acceptance near `98%`.",
       goal: {
-        prompt: "Lower step size below 0.10 until mean Hamiltonian error drops below 0.015",
+        prompt: "Tighten leapfrog energy conservation on the steep valley so Mean Ham Error drops below 0.015.",
+        hint: "Shortening the leapfrog step count alone does not fix coarse per-step curvature overshoot; refine the integration step size itself and watch the purple energy error bar shrink quadratically.",
         check: (sim: LabD1Sim) => {
           if (sim.method !== "hmc") return false;
           const res = computeMhGibbsHmc2D({
@@ -480,6 +485,18 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
           return `eps: ${sim.stepSize.toFixed(2)} | Ham Err: ${res.meanHamiltonianError.toFixed(4)}`;
         }
       },
+      microCheck: {
+        question: "While running HMC on a steep curved valley, you notice Metropolis acceptance plunging because `Mean Ham Error` has grown large. If you cut the leapfrog step size $\\epsilon$ in half, roughly how does the discretization energy error $\\Delta H$ respond?",
+        options: [
+          "It shrinks by roughly a factor of four, because leapfrog is a second-order $\\mathcal{O}(\\epsilon^2)$ symplectic integrator.",
+          "It stays unchanged, because symplectic integrators never depend on step size.",
+          "It doubles, because taking smaller steps accumulates more rounding error immediately.",
+          "It drops identically to zero for any finite $\\epsilon > 0$."
+        ],
+        correctIndex: 0,
+        hint: "Check the exponent on $\\epsilon$ in the global leapfrog energy-error scaling law.",
+        explanation: "Because the leapfrog scheme is time-reversible and second-order accurate, its energy-conservation error scales as $\\mathcal{O}(\\epsilon^2)$, so halving $\\epsilon$ cuts $\\Delta H$ by roughly four times."
+      },
       formalization: {
         label: "Symplectic Energy Conservation",
         formula: "\\Delta H = H(q(T), p(T)) - H(q(0), p(0)) = \\mathcal{O}(\\epsilon^2)",
@@ -490,25 +507,26 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
     {
       id: "step-4",
       title: "Energy-Based Models & Contrastive Divergence",
-      body: "Now flip from sampling a known energy bowl to training an unknown energy function $E_\\theta(x)$ from observed data. On the left, the blue curve marks the true bimodal data density (`Data`), the purple curve shows the current Boltzmann model $p_\\theta(x) = \\exp(-E_\\theta(x)) / Z_\\theta$ (`Model`), and amber bottom ticks (`Neg`) show Langevin negative particles. With only 5 Langevin steps and 2 learning iterations, those negative particles barely reach the model peaks and green discrete KL on the right stalls near 0.553. Raise both sliders so Contrastive Divergence pulls energy down on data peaks and pushes energy up on negative particles until final KL falls below 0.46.",
-      tryPrompt: "Increase CD Langevin Steps and Learning Iterations until final KL drops below 0.46.",
+      body: "Now we shift from sampling a fixed, known potential bowl to learning an unknown energy landscape $E_\\theta(x)$ straight from observed data. On the left, the blue curve (`Data`) shows a true bimodal target distribution, the purple curve (`Model`) displays the current Boltzmann density $p_\\theta(x) = \\exp(-E_\\theta(x)) / Z_\\theta$, and the amber ticks (`Neg`) along the bottom mark Langevin negative particles. Right now, the model starts severely undertrained: short Langevin chains barely wander onto spurious model humps and only a couple of gradient steps have run, leaving discrete KL divergence on the right stalled near `0.553` nats.\n\nUse the two handles or sliders to give Contrastive Divergence better negative-particle mixing and enough optimization iterations so the purple model carves valleys under both blue data modes and lowers `Final KL` below `0.46` nats.",
+      tryPrompt: "Provide richer Langevin negative-particle mixing and enough optimization updates so both data modes emerge cleanly and Final KL falls below 0.46 nats.",
       presetPatch: { view: "ebm", cdSteps: 5, lrSteps: 2 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Sampling to Learning",
           title: "Using Short-Run MCMC to Train Unknown Energies",
-          body: "In Steps 2 and 3, the energy landscape $U(x)$ was fixed in advance and MCMC only collected samples from it. In Energy-Based Models, we flip that relationship: we observe samples and want to sculpt $E_\\theta(x)$ so its Boltzmann density matches the data. Differentiating the log-likelihood creates two competing forces: pull $E_\\theta(x)$ down at real data points, and push $E_\\theta(x)$ up at points sampled from the current model. Because $Z_\\theta$ is intractable, Contrastive Divergence approximates those model samples with short $k$-step Langevin MCMC chains producing amber negative particles.",
-          callout: "Watch both purple density humps rise onto the blue peaks while the green KL curve slopes downward."
+          body: "In Steps 2 and 3, the potential valley $U(x)$ was fixed ahead of time and MCMC only drew samples from it. In **Energy-Based Models (EBMs)**, we reverse that workflow: we observe raw data samples and want to shape a learnable energy $E_\\theta(x)$ so its Boltzmann density matches reality.\n\nTaking the gradient of log-likelihood creates a clear two-force tug-of-war: a positive force pushes energy $E_\\theta(x)$ downward on real data points, while a negative force lifts $E_\\theta(x)$ upward on samples drawn from the current model. Because exact normalization $Z_\\theta$ is intractable, **Contrastive Divergence** runs short $k$-step Langevin chains to supply amber negative particles cheaply. Next, watch how chain length and training iterations work together to erase spurious modes.",
+          callout: "Watch both purple density humps rise onto the blue peaks while the green KL divergence curve slopes downward."
         }
       ],
       visibleControls: ["view", "cdSteps", "lrSteps"],
       visibleLayers: ["ebm-density", "energy-curve", "negative-particles", "kl-history"],
       focusHandles: ["cdSteps", "lrSteps"],
       takeaway: "Contrastive divergence sculpts an unnormalized energy landscape by contrasting real data against Langevin negative particles.",
-      whyExplanation: "Very short chains with few gradient updates misplace the negative particles, leaving spurious probability mass in the valley between modes. Giving the Langevin chains more steps lets negative particles settle on current model peaks so gradient ascent raises their energy accurately, driving discrete KL below 0.46.",
+      whyExplanation: "You just trained an Energy-Based Model without ever integrating its partition function $Z_\\theta$. With too few gradient steps and very short chains, negative particles fail to populate false model valleys, leaving probability mass stranded between modes. Longer Langevin runs place amber negative ticks right on spurious humps so repeated gradient updates raise their energy accurately and push discrete KL below `0.46` nats.",
       goal: {
-        prompt: "Raise CD Langevin steps and learning iterations until final KL drops below 0.46",
+        prompt: "Train the Energy-Based Model out of underfitting so both data peaks align and Final KL drops below 0.46 nats.",
+        hint: "Both training duration and negative-particle quality matter: allow enough learning iterations for the energy to reshape and enough Langevin steps for negative particles to find false peaks.",
         check: (sim: LabD1Sim) => {
           const res = computeEbmContrastiveDivergence({ cdSteps: sim.cdSteps, lrSteps: sim.lrSteps });
           return sim.lrSteps >= 10 && res.finalKl < 0.46;
@@ -525,15 +543,16 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
         citations: ["lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What is the role of negative particles in Energy-Based Model Contrastive Divergence training?",
+        question: "Suppose you accidentally drop the negative-particle term from Contrastive Divergence and only minimize $E_\\theta(x)$ on real training data. What fails immediately?",
         options: [
-          "They act as random jitter added to training labels",
-          "They approximate samples from the current model distribution whose energy is raised by the gradient step",
-          "They replace the training dataset after epoch one",
-          "They evaluate the exact analytical partition function Z"
+          "The energy network learns exact normalized probabilities faster because it skips MCMC.",
+          "The model collapses by driving $E_\\theta(x)$ downward everywhere without pushing up energy on false regions, destroying contrast.",
+          "The partition function $Z_\\theta$ automatically equals `1.0` for all parameter values.",
+          "Langevin chains become deterministic and stop needing gradient evaluations."
         ],
         correctIndex: 1,
-        explanation: "Negative particles approximate expectations under the current model density so gradient ascent can raise energy on spurious modes."
+        hint: "Think about what happens to a landscape if you only dig holes without raising the surrounding hills.",
+        explanation: "Without negative particles pushing $E_\\theta(x)$ upward on current model samples, nothing penalizes spurious low-energy valleys outside the data manifold, so the energy function drifts downward globally."
       }
     }
   ],
@@ -543,102 +562,186 @@ export const labD1McmcHmcEbm: LabDefinition<LabD1Sim> = {
       id: "quiz-1",
       title: "Importance Sampling Collapse",
       kicker: "High Dimensions",
-      question: "Why does Importance Sampling suffer severe variance explosion in high dimensions (d > 10)?",
+      question: "A Monte Carlo engineer tests an importance sampler in 2D and gets an ESS ratio of 88%, then runs the exact same width mismatch in 18D and watches ESS collapse below 2%. What geometric cause explains this crash?",
       options: [
-        "Proposal distributions draw too few points overall",
-        "High-dimensional volume concentrates in thin radial shells where proposal and target densities mismatch exponentially",
-        "Floating-point arithmetic loses precision above 10 dimensions",
-        "Importance weights are always uniformly distributed"
+        "Random number generators lose precision above 10 spatial dimensions.",
+        "Spherical shell volume grows like $r^d$, pulling Gaussian mass onto a thin radial shell where small width mismatches multiply into extreme weight spikes.",
+        "Importance sampling becomes mathematically biased whenever $d > 10$.",
+        "All normalized importance weights converge to $1/N$ as dimension increases."
       ],
       correctIndex: 1,
-      hint: "Think about where spherical shell volume concentrates as dimension grows.",
-      explanation: "Exponential volume concentration in high dimensions causes importance weight ratios to spike on rare draws, collapsing ESS."
+      hint: "Consider where Gaussian probability mass concentrates in $d$-dimensional space and how density ratios compound across axes.",
+      explanation: "In high dimensions, Gaussian mass sits in a thin shell around radius $\\sqrt{d}$. Multiplying density ratios across $d$ axes causes log-weight variance to scale linearly with $d$, concentrating weight on a single lucky draw."
     },
     {
       id: "quiz-2",
       title: "Hamiltonian Dynamics",
       kicker: "Auxiliary Momentum",
-      question: "How does Hamiltonian Monte Carlo utilize auxiliary momentum variables?",
+      question: "Why does augmenting position $q$ with Gaussian momentum $p$ let Hamiltonian Monte Carlo explore narrow curved canyons far faster than Random-Walk Metropolis?",
       options: [
-        "To inject uncorrelated white noise into deterministic updates",
-        "To replace the target potential energy with a linear Taylor expansion",
-        "To turn position-space sampling into conservative phase-space trajectories guided by energy gradients",
-        "To eliminate the Metropolis acceptance step entirely"
+        "Auxiliary momentum injects extra random-walk diffusion to jump out of the canyon.",
+        "Momentum replaces the nonlinear potential energy $U(q)$ with a linear approximation.",
+        "Momentum pairs with potential gradients $\\nabla U(q)$ so trajectories coast smoothly along curved constant-energy contours to distant accepted states.",
+        "Momentum removes the Metropolis acceptance check completely so every proposal succeeds."
       ],
       correctIndex: 2,
-      hint: "Momentum turns gradient information into smooth trajectories across contours.",
-      explanation: "Augmenting position with momentum turns blind random walks into Hamiltonian phase-space motion along constant-energy contours."
+      hint: "Think of how a frictionless bobsled uses both velocity and the banked wall's slope to round a bend.",
+      explanation: "Hamiltonian dynamics converts local slope gradients into curved phase-space arcs that approximately conserve total energy $H$, delivering distant proposals with low autocorrelation and high acceptance."
     },
     {
       id: "quiz-3",
-      title: "Metropolis Acceptance",
-      kicker: "Proposal Scale",
-      question: "In Metropolis-Hastings sampling, what primarily causes proposals to be rejected?",
+      title: "Leapfrog Symplectic Scaling",
+      kicker: "Numerical Integration",
+      question: "On a sharply curved 2D banana valley, an HMC chain suffers high `Mean Ham Error` and frequent rejections. Why does shrinking the leapfrog step size $\\epsilon$ restore high acceptance so rapidly?",
       options: [
-        "Proposing steps that land in regions of much lower target probability density",
-        "Using a step size that is excessively small",
-        "Running the chain for too many iterations",
-        "Computing density ratios in logarithmic space"
+        "Leapfrog is a second-order symplectic scheme whose energy error scales as $\\mathcal{O}(\\epsilon^2)$, so moderate reductions in $\\epsilon$ shrink energy drift quadratically.",
+        "Shrinking $\\epsilon$ turns HMC into blind Random-Walk Metropolis, which has zero energy error.",
+        "Smaller $\\epsilon$ flattens the true target distribution's curvature $\\rho$ directly.",
+        "Smaller $\\epsilon$ forces the Metropolis ratio $\\exp(-\\Delta H)$ to ignore potential energy."
       ],
       correctIndex: 0,
-      hint: "Acceptance depends on the ratio of target density at the proposed state versus current state.",
-      explanation: "Proposals landing in steep low-density walls have small target ratios and are rejected by the Metropolis test."
+      hint: "Recall the power of $\\epsilon$ governing energy conservation in a reversible leapfrog integrator.",
+      explanation: "Because leapfrog alternates momentum half-steps and position full-steps symmetrically, its discretization energy error scales as $\\mathcal{O}(\\epsilon^2)$. Reducing $\\epsilon$ sharply cuts $\\Delta H$ and lifts $\\min(1, \\exp(-\\Delta H))$ back near `1`."
     },
     {
       id: "quiz-4",
-      title: "Partition Function",
+      title: "Partition Function Bottleneck",
       kicker: "Intractability",
-      question: "What is the main computational bottleneck in maximum likelihood training of Energy-Based Models?",
+      question: "An Energy-Based Model defines $p_\\theta(x) = \\exp(-E_\\theta(x))/Z_\\theta$ on 64x64 images. Why can we not train it by direct closed-form maximum likelihood?",
       options: [
-        "Evaluating the unnormalized energy E(x) at one point",
-        "Differentiating E(x) with respect to network parameters",
-        "Generating mini-batches from the training dataset",
-        "Computing the normalizing partition function Z over all possible states"
+        "Evaluating a neural network's scalar output $E_\\theta(x)$ on one image takes exponential time.",
+        "Backpropagation cannot differentiate $E_\\theta(x)$ with respect to network weights $\\theta$.",
+        "Mini-batch gradient descent requires discrete labels rather than continuous images.",
+        "Computing the normalizing partition function $Z_\\theta = \\int \\exp(-E_\\theta(x))\\,dx$ requires integrating over all possible high-dimensional images."
       ],
       correctIndex: 3,
-      hint: "Normalizing an arbitrary energy landscape requires integrating over the entire space.",
-      explanation: "Computing the partition function Z requires integrating exp(-E(x)) across the full domain, which is intractable in high dimensions."
+      hint: "Identify the one term in the Boltzmann density that sums over the entire input space.",
+      explanation: "While evaluating $E_\\theta(x)$ and its gradient at a single input is fast, computing $Z_\\theta$ integrates $\\exp(-E_\\theta(x))$ over the entire high-dimensional domain, which is computationally intractable."
     },
     {
       id: "quiz-5",
-      title: "Contrastive Divergence",
+      title: "Contrastive Divergence Mechanics",
       kicker: "CD-k Approximation",
-      question: "How does Contrastive Divergence (CD-k) approximate the intractable model expectation gradient?",
+      question: "During Contrastive Divergence (`CD-k`) training, why does increasing the number of Langevin steps $k$ from very tiny chains improve the learned energy landscape?",
       options: [
-        "By permanently fixing Z equal to 1.0",
-        "By running short-run Langevin MCMC chains to sample negative particles from the current model",
-        "By replacing the Boltzmann density with an isotropic Gaussian",
-        "By using uniform importance weights across a fixed grid"
+        "Larger $k$ evaluates the exact analytical partition function $Z_\\theta$ in closed form.",
+        "Longer Langevin chains let negative particles travel to spurious low-energy valleys of the current model so gradient ascent accurately raises those false peaks.",
+        "Larger $k$ forces the Boltzmann density to become a unimodal isotropic Gaussian.",
+        "Longer chains eliminate the positive data term so training runs unsupervised."
       ],
       correctIndex: 1,
-      hint: "Short Langevin chains supply negative samples without computing Z.",
-      explanation: "CD-k runs k steps of Langevin MCMC to obtain negative particles that estimate the model gradient term."
+      hint: "Ask where negative particles must sit so that raising their energy actually removes false probability peaks.",
+      explanation: "Short chains that barely move miss distant spurious modes of $p_\\theta$. Running more Langevin steps lets negative particles settle in false model valleys so the negative gradient term pushes their energy back up."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "Bishop PRML Chapter 11: Sampling Methods",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Analytical ESS Collapse for Isotropic Gaussian Proposals",
       category: "theory",
-      markdown: "Comprehensive treatment of basic sampling algorithms, importance sampling, Markov chain Monte Carlo, Metropolis-Hastings, Gibbs sampling, and simulated annealing.",
-      formula: "p(z) = \\frac{1}{Z_p} \\tilde{p}(z)",
+      markdown: "When target $p(x) = \\mathcal{N}(0, I_d)$ and proposal $q(x) = \\mathcal{N}(0, s^2 I_d)$ in $d$ dimensions, the unnormalized weight is $w(x) = s^d \\exp(-\\frac{1}{2}(1 - s^{-2})\\|x\\|^2)$. Computing the second moment $\\mathbb{E}_q[w^2]$ yields a finite integral only when $2s^2 > 1$, where the asymptotic ratio obeys $\\mathrm{ESS}/N = (s^4/(2s^2 - 1))^{-d/2}$. For $s = 1.40$ and $d = 10$, the base factor is $3.8416 / 2.92 \\approx 1.3156$, giving $1.3156^{-5} \\approx 0.254$, matching the `25.4%` readout on screen.",
+      formula: "\\frac{\\mathrm{ESS}}{N} = \\left(\\frac{s^4}{2s^2 - 1}\\right)^{-d/2} \\quad \\text{for } s^2 > \\frac{1}{2}",
       citations: ["bishop2006prml"]
     },
     {
-      id: "dd-2",
-      title: "Neal (2011): MCMC Using Hamiltonian Dynamics",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Detailed Balance and Random-Walk Scaling in Metropolis-Hastings",
       category: "theory",
-      markdown: "The definitive reference on Hamiltonian Monte Carlo and leapfrog symplectic integrators for exploring complex curved probability landscapes.",
-      formula: "H(q, p) = U(q) + K(p)",
+      markdown: "Metropolis-Hastings guarantees that the target $p(x)$ is stationary by enforcing **detailed balance**: $p(x)T(x \\to x') = p(x')T(x' \\to x)$. For a symmetric Gaussian proposal $q(x' \\mid x) = q(x \\mid x')$, the acceptance probability simplifies to $\\alpha(x, x') = \\min(1, p(x')/p(x))$. Because random walks have no directional persistence, traveling distance $L$ along a narrow corridor requires $\\mathcal{O}((L/\\sigma_{\\min})^2)$ steps, explaining why lag-1 autocorrelation approaches `1` on curved valleys.",
+      formula: "\\alpha(x, x') = \\min\\!\\left(1, \\frac{p(x')\\,q(x \\mid x')}{p(x)\\,q(x' \\mid x)}\\right)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Liouville's Theorem, Reversibility, and Symplectic HMC",
+      category: "theory",
+      markdown: "Hamilton's equations define an incompressible phase-space flow: $\\nabla_q \\cdot \\dot{q} + \\nabla_p \\cdot \\dot{p} = 0$, so **Liouville's theorem** guarantees unit Jacobian determinant for any trajectory length. Each discrete leapfrog sub-step is a shear map in $q$ or $p$ alone, so its Jacobian determinant is identically `1` and reversing momentum $p \\mapsto -p$ retraces the path exactly. Together, volume preservation and time-reversibility make the simple energy-difference check $\\min(1, \\exp(-\\Delta H))$ exact without any Jacobian correction factor.",
+      formula: "\\det\\!\\left(\\frac{\\partial(q_L, p_L)}{\\partial(q_0, p_0)}\\right) = 1, \\quad \\alpha = \\min\\!\\left(1, e^{-(H_L - H_0)}\\right)",
+      citations: ["neal2011hmc", "hairer2006"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Gibbs-Boltzmann Parameterization and Partition Function Intractability",
+      category: "architecture",
+      markdown: "Parameterizing a density via $p_\\theta(x) = \\exp(-E_\\theta(x))/Z_\\theta$ frees the neural network $E_\\theta(x)$ from positivity and normalization constraints, making EBMs natural for structured physics and compositional constraints (adding energies multiplies densities). However, evaluating $Z_\\theta = \\int_{\\mathbb{R}^D} \\exp(-E_\\theta(x))\\,dx$ requires quadrature over $D$ dimensions, which scales exponentially with $D$ unless replaced by sampling or score-matching objectives that cancel $Z_\\theta$.",
+      formula: "p_\\theta(x) = \\frac{e^{-E_\\theta(x)}}{Z_\\theta}, \\quad Z_\\theta = \\int_{\\mathbb{R}^D} e^{-E_\\theta(x)}\\,dx",
+      citations: ["lippe2025uvadlc", "bishop2006prml"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "Overdamped Langevin Dynamics and Score-Based Connection",
+      category: "architecture",
+      markdown: "Because $\\nabla_x \\log p_\\theta(x) = -\\nabla_x E_\\theta(x)$, the normalizing constant $Z_\\theta$ drops out completely from the spatial gradient (the **score**). Discretizing the overdamped Langevin SDE gives $x_{t+1} = x_t - \\frac{\\eta}{2}\\nabla_x E_\\theta(x_t) + \\sqrt{\\eta}\\,\\xi_t$ with $\\xi_t \\sim \\mathcal{N}(0, I)$, whose stationary distribution approaches $p_\\theta(x)$ as $\\eta \\to 0$. In practice, Persistent Contrastive Divergence (PCD) maintains a replay buffer of negative particles across updates so short chains explore separated modes.",
+      formula: "x_{t+1} = x_t - \\frac{\\eta}{2}\\nabla_x E_\\theta(x_t) + \\sqrt{\\eta}\\,\\xi_t, \\quad \\xi_t \\sim \\mathcal{N}(0, I)",
+      citations: ["lippe2025uvadlc", "song2021"]
+    },
+    {
+      id: "dd-bridge-1",
+      slideId: "bridge-1",
+      title: "Concentration of Measure and the Gaussian Typical Set",
+      category: "theory",
+      markdown: "For $X \\sim \\mathcal{N}(0, I_d)$, the squared norm $\\|X\\|^2$ follows a $\\chi^2_d$ distribution with mean $d$ and standard deviation $\\sqrt{2d}$. Dividing by $d$ shows that radius $\\|X\\|/\\sqrt{d}$ concentrates tightly around `1` with relative width $\\mathcal{O}(d^{-1/2})$: the **typical set** is a thin spherical shell of radius $\\sqrt{d}$ and constant thickness $\\mathcal{O}(1)$ even though peak density sits at the origin. Importance sampling fails whenever the proposal's typical shell at $s\\sqrt{d}$ separates from the target shell at $\\sqrt{d}$.",
+      formula: "\\mathbb{E}[\\|X\\|^2] = d, \\quad \\mathrm{Std}(\\|X\\|) \\approx \\frac{1}{\\sqrt{2}} \\text{ as } d \\to \\infty",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Self-Normalized Importance Sampling and LogSumExp Stability",
+      category: "systems",
+      markdown: "When target density is known only up to a normalizing constant $\\tilde{p}(x) = Z_p p(x)$, self-normalized importance sampling computes weights $w_i = \\tilde{w}_i / \\sum_j \\tilde{w}_j$ with $\\tilde{w}_i = \\tilde{p}(x_i)/q(x_i)$. In floating-point code, exponentiating raw log-weights directly overflows or underflows in high dimensions, so production implementations subtract $m = \\max_j \\log \\tilde{w}_j$ before exponentiating via the **LogSumExp** trick, preserving exact normalized ratios even when $\\mathrm{ESS} \\approx 1$.",
+      formula: "w_i = \\frac{\\exp(\\log \\tilde{w}_i - m)}{\\sum_{j=1}^N \\exp(\\log \\tilde{w}_j - m)}, \\quad m = \\max_j \\log \\tilde{w}_j",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Dimension Scaling: Random-Walk Metropolis vs HMC",
+      category: "theory",
+      markdown: "Optimal scaling theory shows that isotropic Random-Walk Metropolis must shrink proposal variance as $\\mathcal{O}(d^{-1})$ to keep acceptance nonzero, requiring $\\mathcal{O}(d^2)$ target evaluations per independent draw (or $\\mathcal{O}(d)$ if only evaluating scalar shifts). By contrast, HMC maintains high acceptance with step size $\\epsilon = \\mathcal{O}(d^{-1/4})$, needing only $\\mathcal{O}(d^{5/4})$ gradient evaluations per independent draw. That asymptotic advantage is why HMC and NUTS power modern probabilistic programming systems like Stan and NumPyro.",
+      formula: "\\text{Cost}_{\\mathrm{MH}} = \\mathcal{O}(d^2) \\quad \\text{vs} \\quad \\text{Cost}_{\\mathrm{HMC}} = \\mathcal{O}(d^{5/4})",
       citations: ["neal2011hmc"]
     },
     {
-      id: "dd-3",
-      title: "UvA Deep Learning Course: Energy-Based Models & Diffusion",
-      category: "architecture",
-      markdown: "Modern deep learning perspective connecting energy-based models, score matching, Langevin dynamics, and continuous diffusion generative models.",
-      formula: "p_\\theta(x) = \\frac{1}{Z_\\theta} e^{-E_\\theta(x)}",
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Rosenbrock Banana Geometry and Mass-Matrix Preconditioning",
+      category: "systems",
+      markdown: "The 2D curved valley here sets $U(x_1, x_2) = \\frac{1}{2}(x_1/1.6)^2 + \\frac{1}{2}((x_2 - b(x_1^2 - 1.5))/0.55)^2$, coupling $x_1$ and $x_2$ nonlinearly along a parabola whose sharpness grows with curvature parameter $\\rho$. Because the local Hessian rotates along the bend, a fixed diagonal mass matrix $M$ cannot align everywhere; Riemannian Manifold HMC adapts $M(q)$ locally, while standard HMC tunes $\\epsilon$ and $L$ to balance path length against avoiding U-turns back to the starting point.",
+      formula: "U(x_1, x_2) = \\frac{1}{2}\\left(\\frac{x_1}{1.6}\\right)^2 + \\frac{1}{2}\\left(\\frac{x_2 - b(x_1^2 - 1.5)}{0.55}\\right)^2",
+      citations: ["neal2011hmc"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Shadow Hamiltonians and Bounded Long-Horizon Drift",
+      category: "theory",
+      markdown: "Unlike explicit Euler integration, whose energy drifts monotonically outward until trajectories blow up, the symplectic leapfrog integrator follows an exact modified **shadow Hamiltonian** $\\tilde{H}(q, p) = H(q, p) + \\epsilon^2 H_2(q, p) + \\mathcal{O}(\\epsilon^4)$. Consequently, energy error $|H(q_L, p_L) - H(q_0, p_0)|$ oscillates inside a bounded $\\mathcal{O}(\\epsilon^2)$ band even over long trajectories, provided $\\epsilon$ stays below the linear stability limit $\\epsilon < 2/\\omega_{\\max}$ set by the steepest local curvature.",
+      formula: "\\tilde{H}(q, p) = H(q, p) + \\mathcal{O}(\\epsilon^2), \\quad \\epsilon_{\\text{stab}} < \\frac{2}{\\sqrt{\\lambda_{\\max}(\\nabla^2 U)}}",
+      citations: ["neal2011hmc", "hairer2006"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Deriving the EBM Log-Likelihood Gradient Identity",
+      category: "theory",
+      markdown: "Differentiating $\\log p_\\theta(x) = -E_\\theta(x) - \\log Z_\\theta$ with respect to $\\theta$ gives $-\\nabla_\\theta E_\\theta(x) - Z_\\theta^{-1}\\nabla_\\theta Z_\\theta$. Pushing the gradient inside $Z_\\theta = \\int e^{-E_\\theta(x')}\\,dx'$ produces $-\\int p_\\theta(x')\\nabla_\\theta E_\\theta(x')\\,dx' = -\\mathbb{E}_{p_\\theta}[\\nabla_\\theta E_\\theta]$. Averaging over training data yields the exact contrastive identity: decrease expected energy on data and increase expected energy on samples from the current model.",
+      formula: "\\nabla_\\theta \\log Z_\\theta = -\\mathbb{E}_{x' \\sim p_\\theta}\\!\\left[\\nabla_\\theta E_\\theta(x')\\right]",
+      citations: ["lippe2025uvadlc", "bishop2006prml"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Short-Run CD Bias, Spectral Regularization, and Stability",
+      category: "systems",
+      markdown: "When Langevin chains run for only $k$ steps without reaching equilibrium, Contrastive Divergence introduces a subtle bias: the learned energy matches short-run MCMC trajectories well yet can still hide deep unvisited basins far from the data. Production EBMs stabilize training with L2 energy regularization ($\\alpha \\mathbb{E}[E_\\theta(x)^2]$ to stop raw energy values from drifting to $\\pm\\infty$), gradient clipping on $\\nabla_x E_\\theta(x)$, and persistent particle replay buffers.",
+      formula: "\\mathcal{L}_{\\mathrm{reg}} = \\mathbb{E}_{p_{\\mathrm{data}}}[E_\\theta] - \\mathbb{E}_{q_k}[E_\\theta] + \\alpha\\!\\left(\\mathbb{E}_{p_{\\mathrm{data}}}[E_\\theta^2] + \\mathbb{E}_{q_k}[E_\\theta^2]\\right)",
       citations: ["lippe2025uvadlc"]
     }
   ],

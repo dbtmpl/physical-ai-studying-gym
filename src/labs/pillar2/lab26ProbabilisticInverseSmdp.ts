@@ -450,8 +450,8 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "intro-1-inverse-hook",
       kicker: "Inverse Ambiguity",
       title: "Why Inverse Physics Demands Honest Uncertainty and Distributions",
-      body: "Forward physics takes known initial conditions and computes one future state. **Inverse physics** flips the arrow: given sparse noisy measurements (blue dots on a beam), infer missing loads, multiple valid designs, or uncertain starting states. Because measurements can be incomplete or two different causes can produce the exact same observation, predicting one deterministic curve either hides blind spots or averages distinct answers into nonsense. We walk through three tools: Bayesian error bars, invertible RealNVP density maps, and physical time-reversal via SMDP.",
-      callout: "Drag query handle x_q along the beam to probe where sparse sensor readings stop informing predictions.",
+      body: "Imagine seeing a blurred photo of ripples in a pond and trying to guess which pebble dropped in, or reading a handful of noisy strain gauges along an airplane wing to infer the hidden load bending it. Forward physics runs cleanly from known causes to one future state. **Inverse physics** flips that arrow backward: given sparse, noisy measurements, recover the unknown causes, forces, or starting states.\n\nWhy does a single deterministic prediction fail here? Because incomplete sensor coverage leaves blind spots, and two completely different starting states can sometimes fade into the exact same measurement! Look at the live plot on screen right now: blue dots mark sparse noisy readings gathered only on the left half of a beam (`[-0.8, 0.35]`), the dashed black curve is true physics, the solid blue line is the model's predicted mean $\\mu(x)$, and the purple handle marks your query position $x_q$ out in the empty right-hand gap. Next, we split that shaded error fan into two fundamentally different kinds of uncertainty.",
+      callout: "Drag query handle $x_q$ along the beam to see where sparse sensor readings stop constraining predictions.",
       presetPatch: { nData: 8, noiseSigma: 0.12, queryX: 0.72 },
       visibleLayers: [],
       canvasStage: "bayes",
@@ -462,8 +462,8 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "intro-2-bayesian-uq",
       kicker: "Uncertainty Decomposition",
       title: "Separating Model Ignorance From Sensor Noise",
-      body: "Suppose sensors sit only on `[−0.8, 0.35]` and we query **out-of-distribution (`OOD`)** past `x = 0.35` where no data exists. **Aleatoric uncertainty** (orange ribbon) is inherent sensor jitter that extra samples never erase. **Epistemic uncertainty** (tall purple fan in the OOD gap) reflects parameter spread (`q(w)` vs prior `p(w)` via the variational **ELBO** objective, approximated cheaply by **MC Dropout** or **deep ensembles**) and shrinks only where new observations arrive.",
-      callout: "Solid blue shows predicted mean μ(x); purple epistemic fans widen sharply inside the empty OOD gap.",
+      body: "Slide 1 placed our query probe $x_q$ in the empty right-hand gap past $x = 0.35$, an **out-of-distribution (OOD)** zone with zero sensor readings. Bayesian inference teaches us to split total prediction error into two distinct layers drawn in orange and purple on screen.\n\nThe inner orange ribbon measures **aleatoric uncertainty**, the irreducible physical jitter built into the sensor hardware itself; collecting a million extra readings never erases it. The outer purple fan measures **epistemic uncertainty**, which is the model's own ignorance caused by scarce data. Formally, Bayesian neural networks learn a distribution $q(w)$ over weights balanced against prior $p(w)$ via the variational **ELBO** objective (approximated cheaply in practice by **MC Dropout** or **deep ensembles**). Gathering more samples inside `[-0.8, 0.35]` shrinks purple epistemic uncertainty there, yet the empty OOD gap stays honestly wide. Next, we move beyond symmetric Gaussian error bars to complex warped distributions.",
+      callout: "Solid blue shows predicted mean $\\mu(x)$; orange marks fixed sensor jitter while purple epistemic fans widen sharply in the empty OOD gap.",
       presetPatch: { nData: 12, noiseSigma: 0.12, queryX: 0.72 },
       visibleLayers: ["uq"],
       canvasStage: "bayes",
@@ -474,8 +474,8 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "intro-3-realnvp-idea",
       kicker: "Invertible Density Maps",
       title: "RealNVP Normalizing Flows Warp Gaussians Without Folding",
-      body: "Simple Gaussian error bars cannot capture twisted, multi-peaked inverse solutions. **RealNVP (`Real-valued Non-Volume-Preserving`)** stacks smooth one-to-one invertible maps (**bijections / diffeomorphisms**) that stretch a simple Gaussian rubber sheet into complex shapes without ever folding over itself. Because total probability area stays `1`, stretching space locally divides density by volume factor `|det J|`, yielding exact log-densities `log p_X(x) = log p_Z(f(x)) + log |det J|`.",
-      callout: "Watch blue (z₀ ≥ 0) and orange (z₀ < 0) particles plus the purple coordinate grid deform with zero self-intersections.",
+      body: "Slide 2 wrapped symmetric Gaussian error bars around a single mean curve $\\mu(x)$. Real inverse physics posteriors, however, are often bent, banana-shaped, or multi-peaked, so a single bell curve cannot describe them accurately. **Normalizing flows** such as **RealNVP (Real-valued Non-Volume-Preserving)** solve this by warping a simple 2D Gaussian cloud like an elastic rubber sheet into a complex distribution using smooth one-to-one invertible maps (**bijections**) that never fold over themselves.\n\nLook at the canvas now: blue ($z_0 \\ge 0$) and orange ($z_0 < 0$) particles sit on a purple coordinate grid that bends smoothly with zero self-intersections. Because total probability must stay `1` everywhere, stretching a patch of rubber sheet locally by volume factor $|\\det J|$ lowers its density by that exact same factor, giving the exact **change-of-variables** log-density $\\log p_X(x) = \\log p_Z(f(x)) + \\log |\\det J|$. Next, we see the clever trick that makes computing $|\\det J|$ fast even in high dimensions.",
+      callout: "Watch blue ($z_0 \\ge 0$) and orange ($z_0 < 0$) particles plus the purple coordinate grid bend smoothly with zero self-intersections.",
       presetPatch: { flowLayers: 1 },
       canvasStage: "flow",
       hudIndices: [2],
@@ -484,9 +484,9 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
     {
       id: "intro-4-realnvp-coupling",
       kicker: "Triangular Coupling Math",
-      title: "Why Affine Coupling Makes Exact Likelihoods O(D)",
-      body: "How does `RealNVP` invert cleanly in one step? Each **affine coupling layer** leaves half the coordinates unchanged (`x₀`) and shifts/scales the rest via `x₁ = x₁' · exp(s(x₀)) + t(x₀)`. Because `x₀` is identical before and after, the exact inverse is immediate: `x₁' = (x₁ − t(x₀)) · exp(−s(x₀))`. Alternating which half stays frozen yields a strictly triangular Jacobian `[[1, 0], [*, exp(s)]]`, cutting determinant cost from `O(D³)` down to a cheap diagonal sum `log |det J| = Σ s_l` (`O(D)`).",
-      callout: "Stacking 4 alternating layers warps both axes smoothly while keeping exact inverse and log|det J| analytic.",
+      title: "Why Affine Coupling Makes Exact Likelihoods Fast",
+      body: "Slide 3 explained that normalizing flows need both an exact inverse map and the Jacobian determinant $|\\det J|$ to score exact likelihoods. For a general dense neural layer over $D$ variables, computing a $D \\times D$ determinant costs $O(D^3)$ operations, which becomes far too slow for physics fields. RealNVP breaks that bottleneck with **affine coupling layers**.\n\nEach coupling layer freezes half of the coordinates unchanged ($x_0$) and uses $x_0$ to compute scale $s(x_0)$ and shift $t(x_0)$ that transform the other half: $x_1 = x_1' \\exp(s(x_0)) + t(x_0)$. Because $x_0$ never changes, inverting the layer takes one elementary algebraic line: $x_1' = (x_1 - t(x_0))\\exp(-s(x_0))$. Even better, the Jacobian matrix is strictly triangular, so its log-determinant is simply the diagonal sum $\\log |\\det J| = \\sum s_l$ at $O(D)$ cost! On screen, stacking all `4` alternating layers swaps which axis stays frozen so the whole grid curves cleanly in both directions. Next, we tackle inverse dynamics where forward physics erases information over time.",
+      callout: "Stacking 4 alternating affine layers curves both axes smoothly while keeping exact inversion and $\\log|\\det J|$ analytic in $O(D)$.",
       presetPatch: { flowLayers: 4 },
       canvasStage: "flow",
       hudIndices: [2],
@@ -496,8 +496,8 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "intro-5-smdp-problem",
       kicker: "Ill-Posed Decay",
       title: "Why Inverting Physical Decay Collapses Under MSE",
-      body: "Look at the faint gray tracks from **Thuerey et al. (2021)**: trajectories start **bimodally** at `x = +1` or `x = −1` and shrink rapidly toward `x = 0` under a **Stochastic Differential Equation (`SDE`)** `dx = −λ₁ sign(x) x² dt + λ₂ dw`, where `λ₁ = 7` drives fast decay and `λ₂ = 0.03` scales tiny random Brownian kicks `dw`. Observing only `x ≈ 0` at `t = 1` is **ill-posed** because forward decay forgets which branch started it; deterministic **MSE** averages `+1` and `−1` onto the wrong red dashed line `x = 0`.",
-      callout: "Forward physics erases origin sign, so deterministic MSE predicts x = 0 instead of either valid ±1 root.",
+      body: "Slides 3 and 4 warped static 2D densities with RealNVP. Now look at a time-dependent inverse physics puzzle: faint gray **forward paths** start **bimodally** at either $x(0) = +1$ or $x(0) = -1$ and shrink rapidly toward $x(1) \\approx 0$ under a noisy **Stochastic Differential Equation (SDE)** $dx = -\\lambda_1 \\operatorname{sign}(x) x^2\\,dt + \\lambda_2\\,dw$, where $\\lambda_1 = 7$ drives fast nonlinear decay and $\\lambda_2 = 0.03$ scales tiny random Brownian kicks $dw$.\n\nBy time $t = 1$ on the right edge, both branches have collapsed near zero, making the inverse problem **ill-posed**: observing $x(1) \\approx 0$ alone cannot uniquely tell whether the system began at $+1$ or $-1$. If you train a standard deterministic neural network with **Mean Squared Error (MSE)** loss, it compromises by predicting the red dashed average $x = 0$, a **loss-averaging artifact** that matches neither valid physical origin! Next, we reverse physical time probabilistically to recover both valid roots.",
+      callout: "Forward decay erases which branch began the motion, so deterministic MSE averages $+1$ and $-1$ onto the invalid red dashed line $x = 0$.",
       presetPatch: { smdpMode: "ode", windowSteps: 4, gammaPhys: 0.0 },
       canvasStage: "smdp",
       hudIndices: [3],
@@ -507,8 +507,8 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "intro-6-smdp-fix",
       kicker: "SMDP & Physics Guidance",
       title: "Merging Diffusion Time With Physical Time",
-      body: "**Score Matching with Differentiable Physics (`SMDP`, Holzschuh et al. 2023)** treats the decaying physical `SDE` *itself* as the forward noising process and learns the **score `∇_x log p_t(x)`** (vector pointing uphill toward denser valid origins) to run time backward (`←`) toward `±1`. **Sliding Window Steps** unroll multiple timesteps through differentiable physics when training the score, **Physics Guidance `γ`** nudges trajectories onto exact `±1` roots, and the deterministic **Probability Flow Ordinary Differential Equation (`ODE`)** matches the `SDE`'s **marginal density** at every `t` without jitter.",
-      callout: "Green arrow shows time reversing from t = 1 back to t = 0 so trajectories split cleanly onto +1 and −1.",
+      body: "Slide 5 showed deterministic MSE collapsing onto $x = 0$. **Score Matching with Differentiable Physics (SMDP)** resolves this cleanly by merging generative diffusion time with real physical process time: instead of inventing a separate artificial noise schedule, SMDP treats the decaying physical SDE *itself* as the forward process and learns the **score** $\\nabla_x \\log p_t(x)$, a vector field pointing uphill toward denser valid histories.\n\nFollow the green reverse-time arrow on screen running backward from $t = 1$ to $t = 0$: the learned score splits blue ($+1$) and orange ($-1$) trajectories cleanly onto both true physical roots! Two mechanisms sharpen that reversal: **Sliding Window Steps** unroll multiple steps through differentiable physics during training, while **Physics Guidance** $\\gamma$ nudges drifted paths onto exact roots. Even more remarkably, removing the random kicks and halving the score coefficient creates a deterministic **Probability Flow ODE** with smooth streamlines sharing the exact same time-evolving marginals as the noisy SDE. Next, you will take the controls across all three inverse frameworks.",
+      callout: "Follow the green reverse-time arrow from $t = 1$ back to $t = 0$ as trajectories split cleanly onto the true $+1$ and $-1$ roots.",
       presetPatch: { smdpMode: "sde", windowSteps: 8, gammaPhys: 1.2 },
       canvasStage: "smdp",
       hudIndices: [3],
@@ -561,25 +561,26 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
     {
       id: "step-1-epistemic-shrink",
       title: "Shrink Epistemic Uncertainty With More Data",
-      body: "On screen, the solid blue predicted mean `μ(x)` tracks the dashed true curve inside `[−0.8, 0.35]`, while orange **aleatoric** jitter stays uniform and purple **epistemic** uncertainty fans out in empty gaps. Increase **Training Samples (`N`)** up to **`>= 28`** (keeping sensor noise low at `0.10`) and watch epistemic uncertainty shrink inside the sampled zone while the empty right-hand out-of-distribution (OOD) gap stays wide!",
-      tryPrompt: "Increase Training Samples N >= 28 to shrink epistemic uncertainty in-distribution.",
+      body: "Let us test the uncertainty split from Slide 2 directly on the Bayesian regression plot. Right now, only six noisy readings exist across the left interval `[-0.8, 0.35]`, and the purple query line sits inside that supported zone at $x_q = -0.20$. Notice how the inner orange band represents irreducible **aleatoric** sensor jitter, while the outer purple fan reflects reducible **epistemic** model ignorance.\n\nGather substantially more training samples while keeping sensor noise low until epistemic uncertainty at the queried point shrinks cleanly below `0.15`. After you see the supported zone tighten, try dragging the purple handle rightward past $0.35$ to confirm that the empty out-of-distribution gap stays wide no matter how many left-side sensors you add.",
+      tryPrompt: "Collect dense training readings inside the supported interval until epistemic model uncertainty shrinks below 0.15, while checking how aleatoric noise and the OOD gap behave.",
       presetPatch: { nData: 6, noiseSigma: 0.1, queryX: -0.2 },
       canvasStage: "bayes",
       hudIndices: [0, 1],
       visibleControls: ["nData", "noiseSigma"],
       goal: {
-        prompt: "Raise N >= 28 so query epistemic σ < 0.15",
+        prompt: "Add enough training data to drive in-distribution epistemic uncertainty below 0.15",
+        hint: "Raise the Training Samples slider steadily toward the upper end of its range while keeping Sensor Noise modest, and watch the purple band tighten inside [-0.8, 0.35].",
         check: (sim, p) => {
           ensureSim26(sim, p);
           return Number(p.nData) >= 28 && sim.bayes.queryEpistemic < 0.15;
         },
         progressText: (sim, p) => {
           ensureSim26(sim, p);
-          return `N=${Math.round(Number(p.nData))}, Epistemic=${sim.bayes.queryEpistemic.toFixed(3)}`;
+          return `Samples N = ${Math.round(Number(p.nData))} · Epistemic σ = ${sim.bayes.queryEpistemic.toFixed(3)} · Aleatoric σ = ${sim.bayes.queryAleatoric.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "Raising the sample count inside [−0.8, 0.35] pins down the model weights across that supported interval, shrinking the purple epistemic uncertainty fan sharply. Because irreducible sensor jitter sets a physical noise floor, the orange aleatoric band stays flat and empty out-of-distribution gaps stay wide.",
+        "You just separated reducible model ignorance from irreducible hardware noise. Collecting dense samples across `[-0.8, 0.35]` pins down the posterior weights $q(w)$ there, collapsing purple epistemic spread below `0.15`, while the orange aleatoric jitter stays fixed at the sensor noise floor and empty OOD gaps remain wide.",
       takeaway: "More data shrinks epistemic uncertainty inside the support, never irreducible aleatoric noise or blind OOD gaps.",
       formalization: {
         label: "Bayesian Variational ELBO",
@@ -596,40 +597,41 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
           id: "bridge-26-flow",
           kicker: "Concept Bridge",
           title: "From Gaussian Error Bars to Non-Gaussian Posteriors",
-          body: "Step 1 wrapped Gaussian error bars around a single mean curve `μ(x)`, which misses multi-peaked or skewed posteriors. **RealNVP** builds invertible **affine coupling layers** that freeze one coordinate (`x₀`) while scaling and shifting the other (`x₁ = x₁' exp(s(x₀)) + t(x₀)`). Because `x₀` stays identical before and after, inversion is exact in one step and the Jacobian matrix is strictly triangular (`[[1, 0], [*, exp(s)]]`). Taking the log determinant collapses an expensive `O(D³)` matrix calculation into the simple diagonal sum `log |det J| = Σ s_l` (`O(D)`).",
-          callout: "Notice blue and orange particle halves plus purple grid lines bend continuously without folding over themselves.",
+          body: "Step 1 wrapped symmetric Gaussian error bars around a single mean curve $\\mu(x)$. Whenever an inverse problem yields curved or skewed solutions, Gaussian error bars smear across invalid space. **RealNVP** builds flexible non-Gaussian densities by stacking invertible **affine coupling layers**: each layer freezes one coordinate ($x_0$) and stretches/shifts the other via $x_1 = x_1' \\exp(s(x_0)) + t(x_0)$.\n\nBecause $x_0$ stays unchanged, inversion is immediate in one line, and the Jacobian matrix is strictly triangular. That collapses an $O(D^3)$ determinant into the fast diagonal sum $\\log |\\det J| = \\sum s_l$ ($O(D)$). Next, stack alternating coupling masks to warp both axes smoothly without folding the coordinate grid.",
+          callout: "Watch blue and orange particle halves plus the purple coordinate grid bend continuously without folding over themselves.",
           presetPatch: { flowLayers: 1 },
           canvasStage: "flow",
           hudIndices: [2],
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "With only **`1` RealNVP coupling layer** active, the mask freezes the horizontal axis `x₀` and shears particles solely along the vertical axis, leaving blue (`z₀ ≥ 0`) and orange (`z₀ < 0`) halves straight along `x₀`. Stacking **`4 / 4` alternating layers** swaps which axis stays frozen at each step so both coordinates twist smoothly into a curved non-Gaussian density with zero grid folding while tracking exact mean **`log |det J|`**. Slide **RealNVP Layers** to `4 / 4`, then answer the Concept Check.",
-      tryPrompt: "Slide RealNVP Layers to 4 / 4, then answer the Concept Check.",
+      body: "Right now, only a single RealNVP coupling layer is active. Look closely at the purple grid lines: because this one layer freezes the horizontal coordinate $x_0$, particles can only shear vertically while the vertical grid lines stay completely straight.\n\nTo warp a simple Gaussian rubber sheet into a rich curved 2D distribution, RealNVP alternates which coordinate stays frozen across consecutive layers. Build up the full alternating coupling stack so both axes curve smoothly with zero self-intersections, inspect the exact mean $\\log|\\det J|$ volume stretch in the HUD, and then answer the Concept Check.",
+      tryPrompt: "Compose the full alternating RealNVP coupling stack so both axes warp smoothly with zero grid folding, then answer the Concept Check.",
       presetPatch: { flowLayers: 1 },
       canvasStage: "flow",
       hudIndices: [2],
       visibleControls: ["flowLayers"],
       goal: {
-        prompt: "Stack all 4 RealNVP coupling layers",
+        prompt: "Compose the complete alternating RealNVP layer stack to warp both coordinates smoothly",
+        hint: "Move the RealNVP Layers slider up to its maximum depth so alternating triangular masks deform both axes.",
         check: (_sim, p) => Math.round(Number(p.flowLayers)) === 4,
-        progressText: (_sim, p) => `Layers = ${Math.round(Number(p.flowLayers))} / 4`
+        progressText: (_sim, p) => `Active coupling depth: ${Math.round(Number(p.flowLayers))} / 4 layers`
       },
       microCheck: {
-        question: "Why does RealNVP make exact log-likelihood evaluation cheap compared to an arbitrary dense neural network?",
+        question: "Why can RealNVP compute exact log-likelihoods in $O(D)$ operations per layer instead of the $O(D^3)$ cost of an unconstrained dense invertible network?",
         options: [
-          "RealNVP enforces triangular affine coupling layers whose Jacobian log-determinant is just the sum of diagonal scale terms Σ s_l.",
-          "RealNVP discards the Jacobian determinant term completely during training.",
-          "RealNVP only works on 1D scalar distributions.",
-          "RealNVP replaces invertible layers with random Gaussian dropout."
+          "RealNVP uses triangular affine coupling layers whose Jacobian determinant is simply the product of diagonal scales, making $\\log|\\det J| = \\sum s_l$.",
+          "RealNVP drops the Jacobian volume-change term completely during training.",
+          "RealNVP restricts every inverse physics problem to a single 1D scalar variable.",
+          "RealNVP replaces invertible maps with random MC Dropout masks at every step."
         ],
         correctIndex: 0,
-        hint: "What is the determinant of a triangular matrix with diagonal entries [1, exp(s)]?",
+        hint: "Ask how you compute the determinant of a lower-triangular matrix whose diagonal holds $1$s and $\\exp(s)$ entries.",
         explanation:
-          "An arbitrary D×D Jacobian costs O(D³) to invert and compute a determinant. Triangular affine coupling yields a diagonal determinant exp(Σ s_l), reducing exact log-likelihood scoring to O(D)."
+          "Computing the determinant of a general $D \\times D$ matrix costs $O(D^3)$. Freezing half the coordinates in each affine coupling makes the Jacobian strictly triangular with diagonal entries $1$ and $\\exp(s_j)$, reducing exact $\\log|\\det J|$ scoring to a simple sum $\\sum s_j$ in $O(D)$ time."
       },
       whyExplanation:
-        "One affine coupling leaves half the coordinates untouched. Alternating masks across layers lets every coordinate deform smoothly while keeping the forward and inverse maps exact to machine precision.",
+        "You just saw why alternating masks are essential in normalizing flows. A single affine coupling leaves its frozen half untouched along straight lines; alternating which coordinates stay frozen across all four layers bends both axes smoothly into a curved bijection while preserving exact one-step inversion and $O(D)$ log-determinants.",
       takeaway: "RealNVP affine couplings guarantee exact invertibility and O(D) log-determinant Jacobians via alternating triangular masks.",
       formalization: {
         label: "Change-of-Variables Formula",
@@ -646,33 +648,34 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
           id: "bridge-26-smdp",
           kicker: "Concept Bridge",
           title: "Reversing Physics Time Directly",
-          body: "In the quadratic-decay SDE from Thuerey et al. (2021), faint gray **forward paths** start at two distinct valid origins `x(0) = ±1` and decay tightly toward `x(1) ≈ 0`, erasing which branch began the motion. Training a deterministic network with **MSE** averages both branches onto the invalid red dashed mean `x = 0`. **SMDP** reverses that physical clock directly from `t = 1` back to `t = 0` (green arrow), using a learned score field to split blue (`+1`) and orange (`−1`) trajectories cleanly onto the true bimodal roots.",
-          callout: "Follow the reverse-time arrow from t = 1 (obs ≈ 0) back to the bimodal ±1 roots at t = 0.",
+          body: "Step 2 warped static distributions with RealNVP. Now we enter the dynamic quadratic-decay inverse puzzle from Slide 5: faint gray forward paths start equally at two valid physical origins $x(0) = +1$ and $x(0) = -1$ and decay tightly toward $x(1) \\approx 0$, hiding which branch began the motion.\n\nRemember why deterministic MSE fails here: averaging $+1$ and $-1$ outputs the invalid red dashed mean $x = 0$. **SMDP** reverses physical time directly from $t = 1$ back to $t = 0$ (green arrow), combining a learned score field with differentiable physics guidance so blue ($+1$) and orange ($-1$) paths split cleanly back onto both true bimodal roots. Next, tune the reverse-time SDE sampler to reach those roots accurately.",
+          callout: "Follow the reverse-time arrow from $t = 1$ (obs $\\approx 0$) back to the bimodal $\\pm 1$ roots at $t = 0$.",
           presetPatch: { smdpMode: "ode", windowSteps: 4, gammaPhys: 0.2 },
           canvasStage: "smdp",
           hudIndices: [3],
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Two knobs govern how faithfully SMDP reverses the decaying trajectory: **Sliding Window Steps** sets how many consecutive timesteps are unrolled through differentiable physics to sharpen the learned score near the `x = 0` split, while **Physics Guidance `γ`** scales the residual pull snapping drifted points onto valid `±1` roots. At `2` steps and `γ = 0.2`, paths stop well short of `±1`. Switch **SMDP Reverse Sampler** to **Reverse SDE**, raise **Sliding Window Steps** to `≥ 6`, and set **`γ ≥ 0.8`** so trajectories converge cleanly onto `|x(0)| ≥ 0.88`.",
-      tryPrompt: "Select Reverse SDE with Window >= 6 and Guidance γ >= 0.8.",
+      body: "Look at the weak baseline currently drawn on screen: with a shallow unrolling window and faint physics guidance, reversed paths stall far short of the true $\\pm 1$ origins at $t = 0$. Two mechanisms govern accuracy here: **Sliding Window Steps** sets how many consecutive timesteps are unrolled through differentiable physics to sharpen the bimodal score near the $x = 0$ split, while **Physics Guidance** $\\gamma$ pulls drifted paths back onto valid physical roots.\n\nConfigure stochastic **Reverse SDE** sampling with deeper sliding-window unrolling and stronger physics guidance until the reversed blue and orange branches converge cleanly onto the true bimodal roots (`|x(0)|` approaching `1.0`).",
+      tryPrompt: "Enable stochastic Reverse SDE sampling and strengthen sliding-window unrolling and physics guidance until reversed trajectories converge cleanly onto the ±1 roots.",
       presetPatch: { smdpMode: "ode", windowSteps: 2, gammaPhys: 0.2 },
       canvasStage: "smdp",
       hudIndices: [3],
       visibleControls: ["smdpMode", "windowSteps", "gammaPhys"],
       goal: {
-        prompt: "Enable Reverse SDE with window >= 6, γ >= 0.8 (|x(0)| >= 0.88)",
+        prompt: "Recover clean bimodal ±1 roots using stochastic Reverse SDE with strong unrolling and physics guidance",
+        hint: "Switch SMDP Reverse Sampler to Reverse SDE, then raise Sliding Window Steps and Physics Guidance until mean |x(0)| climbs past 0.88 near the ±1 roots.",
         check: (sim, p) => {
           ensureSim26(sim, p);
           return String(p.smdpMode) === "sde" && Number(p.windowSteps) >= 6 && Number(p.gammaPhys) >= 0.8 && sim.smdp.meanAbsEndpoint >= 0.88;
         },
         progressText: (sim, p) => {
           ensureSim26(sim, p);
-          return `|x(0)| = ${sim.smdp.meanAbsEndpoint.toFixed(3)}, Res = ${sim.smdp.physicsResidual.toFixed(3)}`;
+          return `Sampler: ${String(p.smdpMode).toUpperCase()} · Mean |x(0)| = ${sim.smdp.meanAbsEndpoint.toFixed(3)} · Root residual = ${sim.smdp.physicsResidual.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "Longer sliding-window unrolling improves the learned bimodal score near the split point, while differentiable residual guidance steers off-manifold points straight onto exact physical roots ±1.",
+        "You just reversed an ill-posed physical decay SDE back onto both valid starting branches without collapsing to zero. Unrolling deeper sliding windows sharpens the learned bimodal score near the ambiguous $x = 0$ neck, while differentiable physics guidance $\\gamma$ drives residual error down so trajectories land cleanly on $\\pm 1$.",
       takeaway: "SMDP combines learned score functions with differentiable forward physics to reverse ill-posed bimodal trajectories accurately.",
       formalization: {
         label: "SMDP Reverse-Time SDE",
@@ -684,25 +687,26 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
     {
       id: "step-4-smdp-ode",
       title: "Compare Deterministic Probability Flow ODE",
-      body: "In Step 3, random Brownian kicks (`λ₂ dw`) drove jittery **Reverse SDE** trajectories stochastically onto both `+1` and `−1` branches. Every reverse SDE has a paired deterministic **Probability Flow ODE** that removes the Brownian noise term and halves the score drift coefficient (`1/2` instead of `1`), trading jagged random walks for smooth, repeatable streamlines that share identical marginal densities `p_t(x)` at every time `t`. Switch **SMDP Reverse Sampler** to **Prob. Flow ODE** (keeping `|x(0)| ≥ 0.88`), then answer the Concept Check.",
-      tryPrompt: "Switch SMDP Reverse Sampler to Prob. Flow ODE to compare smooth streamlines against noisy SDE paths, then answer the Concept Check.",
+      body: "In Step 3, random Brownian kicks ($\\lambda_2\\,dw$) drove noisy **Reverse SDE** trajectories stochastically onto both the $+1$ and $-1$ roots. Remarkably, Fokker-Planck theory guarantees that every reverse-time SDE has a paired deterministic **Probability Flow ODE**: it deletes the random Brownian term completely and halves the score coefficient (using $\\tfrac{1}{2}$ instead of $1$).\n\nWhy is that deterministic twin so useful? It trades jagged stochastic walks for smooth, repeatable streamlines that preserve the exact same marginal density $p_t(x)$ at every instant $t$, enabling exact likelihood calculation and fast deterministic solvers. Switch to the deterministic probability-flow sampler while preserving sharp convergence onto the $\\pm 1$ roots, then answer the Concept Check.",
+      tryPrompt: "Switch from noisy Reverse SDE to deterministic Probability Flow ODE while preserving sharp bimodal root recovery, then answer the Concept Check.",
       presetPatch: { smdpMode: "sde", windowSteps: 8, gammaPhys: 1.0 },
       canvasStage: "smdp",
       hudIndices: [3],
       visibleControls: ["smdpMode", "gammaPhys"],
       goal: {
-        prompt: "Switch to Prob. Flow ODE while keeping |x(0)| >= 0.88",
+        prompt: "Switch to smooth deterministic Probability Flow ODE streamlines while maintaining accurate ±1 root recovery",
+        hint: "Set SMDP Reverse Sampler to Prob. Flow ODE and keep Physics Guidance strong enough that trajectories still reach near ±1 at t = 0.",
         check: (sim, p) => {
           ensureSim26(sim, p);
           return String(p.smdpMode) === "ode" && sim.smdp.meanAbsEndpoint >= 0.88;
         },
         progressText: (sim, p) => {
           ensureSim26(sim, p);
-          return `Mode=${String(p.smdpMode)}, |x(0)|=${sim.smdp.meanAbsEndpoint.toFixed(3)}`;
+          return `Sampler: ${String(p.smdpMode).toUpperCase()} · Mean |x(0)| = ${sim.smdp.meanAbsEndpoint.toFixed(3)}`;
         }
       },
       whyExplanation:
-        "The Probability Flow ODE reproduces the exact same marginal density evolution as the reverse SDE without Brownian noise, giving smooth, repeatable trajectories ideal for likelihood evaluation.",
+        "You just compared stochastic reverse-time paths against smooth deterministic Probability Flow streamlines. Dropping the Brownian diffusion noise and halving the score drift coefficient leaves the Fokker-Planck density evolution unchanged, so smooth deterministic trajectories reproduce the exact same bimodal $+1$ and $-1$ marginals with zero sampling jitter.",
       takeaway: "Every reverse SDE has a deterministic Probability Flow ODE sharing the same marginals with zero sampling jitter.",
       formalization: {
         label: "Probability Flow ODE",
@@ -711,17 +715,17 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
         citations: ["holzschuh2023smdp"]
       },
       microCheck: {
-        question: "Why does the Probability Flow ODE halve the score coefficient (1/2 instead of 1) compared to the Reverse-Time SDE?",
+        question: "Why does the deterministic Probability Flow ODE halve the score coefficient ($\\tfrac{1}{2}$ instead of $1$) relative to its paired Reverse-Time SDE?",
         options: [
-          "To force both +1 and -1 branches to merge back onto x = 0.",
-          "Halving the score drift compensates exactly for removing the Brownian diffusion noise λ₂ dw, preserving the exact same marginal density at every time t.",
-          "Because Ordinary Differential Equations double the physical decay constant λ₁ automatically.",
-          "To disable physics guidance γ during reverse-time integration."
+          "To force both $+1$ and $-1$ branches to collapse back onto the MSE average $x = 0$.",
+          "Halving the score drift compensates exactly for deleting the Brownian diffusion noise $\\lambda_2\\,dw$, preserving identical marginal densities $p_t(x)$ at every time $t$.",
+          "Because Ordinary Differential Equations automatically double the quadratic decay constant $\\lambda_1$.",
+          "To disable differentiable physics guidance $\\gamma$ during reverse-time integration."
         ],
         correctIndex: 1,
-        hint: "Compare the score term in the SDE vs the ODE: what did removing λ₂ dw eliminate?",
+        hint: "Compare the Fokker-Planck diffusion term $\\tfrac{1}{2}\\lambda_2^2 \\partial_{xx} p_t$ against a score-driven continuity drift.",
         explanation:
-          "By the Fokker-Planck equation, dropping the Brownian diffusion term requires halving the score drift coefficient so the deterministic trajectories match the stochastic SDE's marginal densities p_t(x)."
+          "In the Fokker-Planck equation, stochastic diffusion adds a second-order spreading term proportional to $\\tfrac{1}{2}\\lambda_2^2 \\nabla\\cdot(p_t \\nabla\\log p_t)$. Removing the Brownian noise $\\lambda_2\\,dw$ requires halving the score drift coefficient so deterministic streamlines evolve the exact same marginal density $p_t(x)$."
       }
     }
   ],
@@ -730,17 +734,17 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "lab26-q1",
       kicker: "Concept Check",
       title: "Epistemic vs. Aleatoric",
-      question: "What happens to epistemic and aleatoric uncertainty inside the training region when you collect 5× more sensor readings?",
+      question: "Inside the sensor-covered interval `[-0.8, 0.35]`, an engineer installs five times as many identical strain gauges. What happens to epistemic and aleatoric uncertainty inside that region?",
       options: [
-        "Both grow larger proportionally to √N.",
-        "Epistemic uncertainty shrinks because weights are better pinned down, while aleatoric measurement noise stays fixed.",
-        "Aleatoric noise disappears completely while epistemic stays constant.",
-        "Both drop identically to zero."
+        "Both uncertainties grow proportionally to $\\sqrt{N}$ because more noisy dots enter the dataset.",
+        "Epistemic uncertainty shrinks because model parameters are better pinned down, while aleatoric sensor jitter stays fixed at its hardware noise floor.",
+        "Aleatoric sensor jitter drops to zero while epistemic ignorance remains unchanged.",
+        "Both uncertainties vanish identically everywhere, including inside empty OOD gaps."
       ],
       correctIndex: 1,
-      hint: "One uncertainty belongs to the model's ignorance; the other belongs to sensor jitter.",
+      hint: "Separate uncertainty caused by limited training data from inherent random measurement noise in the sensors.",
       explanation:
-        "Gathering more data reduces model/parameter ignorance (epistemic), but cannot eliminate inherent randomness or sensor noise (aleatoric).",
+        "Additional measurements reduce parameter ignorance (epistemic uncertainty) inside the observed region, but cannot eliminate intrinsic sensor randomness (aleatoric uncertainty) or untested OOD blind spots.",
       presetPatch: { nData: 28, noiseSigma: 0.12, queryX: 0.72 },
       canvasStage: "bayes",
       hudIndices: [0, 1],
@@ -750,17 +754,17 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "lab26-q2",
       kicker: "Concept Check",
       title: "RealNVP Exact Invertibility",
-      question: "How does a RealNVP affine coupling layer invert x₁ = x₁' · exp(s(x₀)) + t(x₀) back to x₁'?",
+      question: "How does a RealNVP affine coupling layer invert $x_1 = x_1' \\cdot \\exp(s(x_0)) + t(x_0)$ back to $x_1'$ without running iterative optimization?",
       options: [
-        "By running 100 steps of Adam optimization.",
-        "By taking an SVD of the entire batch.",
-        "Directly via x₁' = (x₁ − t(x₀)) · exp(−s(x₀)), because x₀ passed through unchanged.",
-        "It cannot be inverted exactly."
+        "By running 100 steps of Adam gradient descent to approximate the inverse map.",
+        "By computing an $O(D^3)$ Singular Value Decomposition of the full network Jacobian.",
+        "Directly in closed form via $x_1' = (x_1 - t(x_0)) \\cdot \\exp(-s(x_0))$, because $x_0$ passed through untouched.",
+        "It cannot be inverted exactly and relies on MC Dropout sampling instead."
       ],
       correctIndex: 2,
-      hint: "Remember x₀ is identical before and after the layer.",
+      hint: "Notice which coordinate stays identical on both the input and output sides of the coupling layer.",
       explanation:
-        "Keeping x₀ unmodified lets both s(x₀) and t(x₀) be evaluated identically during the inverse pass, yielding exact algebraic inversion in one call.",
+        "Because $x_0$ passes through unchanged, the scale $s(x_0)$ and shift $t(x_0)$ networks evaluate to the exact same values in the reverse pass, allowing exact closed-form algebraic inversion in one step.",
       presetPatch: { flowLayers: 4 },
       canvasStage: "flow",
       hudIndices: [2],
@@ -770,17 +774,17 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "lab26-q3",
       kicker: "Concept Check",
       title: "Why MSE Collapses on Quadratic Decay",
-      question: "Given x(1) ≈ 0 from trajectories starting equally at +1 and −1, what does deterministic MSE output at t = 0?",
+      question: "Forward quadratic-decay trajectories start with equal probability at $+1$ and $-1$, decaying near $x(1) \\approx 0$. What does a deterministic neural network trained with MSE predict for $x(0)$?",
       options: [
-        "x = +1 on half the runs and x = −1 on the other half.",
-        "The unphysical average x = 0, which matches neither valid physical origin.",
-        "A Gaussian mixture over ±1.",
-        "A smooth Probability Flow ODE."
+        "It predicts $+1$ on half of the runs and $-1$ on the remaining half.",
+        "It collapses onto the invalid conditional average $x = 0$, matching neither physical origin.",
+        "It outputs a bimodal RealNVP density with exact $\\log|\\det J|$ weights.",
+        "It automatically recovers the deterministic Probability Flow ODE."
       ],
       correctIndex: 1,
-      hint: "What minimizes E[(x̂ − x)²] when x is +1 or −1 with equal chance?",
+      hint: "Ask which single number $\\hat{x}$ minimizes expected squared error $\\mathbb{E}[(\\hat{x} - x)^2]$ when $x$ equals $+1$ or $-1$ equally often.",
       explanation:
-        "MSE always predicts the conditional mean E[x | y], collapsing symmetric bimodal origins +1 and −1 onto 0.",
+        "Minimizing squared error always targets the conditional expectation $\\mathbb{E}[x \\mid y]$. For symmetric bimodal origins $\\pm 1$, that average is $0$, an unphysical point lying halfway between the two valid roots.",
       presetPatch: { smdpMode: "ode", windowSteps: 4, gammaPhys: 0.0 },
       canvasStage: "smdp",
       hudIndices: [3],
@@ -790,17 +794,17 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "lab26-q4",
       kicker: "Concept Check",
       title: "What Makes SMDP Unique",
-      question: "How does Score Matching with Differentiable Physics (SMDP) differ from standard black-box image diffusion?",
+      question: "How does Score Matching with Differentiable Physics (SMDP) differ from standard black-box image diffusion models?",
       options: [
-        "SMDP merges diffusion time with physical process time, pairing a learned score correction with the reverse physics operator.",
-        "SMDP removes all PDE equations completely.",
-        "SMDP uses only classification cross-entropy loss.",
-        "SMDP forces variance to zero at every reverse step."
+        "SMDP merges diffusion time directly with physical process time, pairing a learned score field with the differentiable forward physics operator.",
+        "SMDP discards all governing PDE and SDE equations in favor of pure pixel noise.",
+        "SMDP trains strictly with categorical cross-entropy on fixed discrete grids.",
+        "SMDP forces variance to zero at every reverse step so only one mode survives."
       ],
       correctIndex: 0,
-      hint: "Recall what plays the role of the forward noising process in SMDP.",
+      hint: "Recall what serves as the forward corrupting process in SMDP instead of adding artificial orthogonal Gaussian noise.",
       explanation:
-        "Instead of adding artificial orthogonal diffusion time, SMDP embeds the physical forward evolution (such as quadratic decay or heat diffusion) directly into the score-matching timeline.",
+        "Rather than introducing an artificial orthogonal diffusion clock, SMDP uses the physical decaying process itself as the forward timeline and combines score matching with differentiable physics unrolling and guidance.",
       presetPatch: { smdpMode: "sde", windowSteps: 8, gammaPhys: 1.2 },
       canvasStage: "smdp",
       hudIndices: [3],
@@ -810,17 +814,17 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
       id: "lab26-q5",
       kicker: "Concept Check",
       title: "SDE vs. Probability Flow ODE",
-      question: "How does the deterministic Probability Flow ODE differ from its matching Reverse-Time SDE?",
+      question: "How does the deterministic Probability Flow ODE relate mathematically to its paired Reverse-Time SDE?",
       options: [
-        "It ignores the score function completely.",
-        "It explodes at t = 0 for all window sizes.",
-        "It averages ±1 modes straight to 0.",
-        "It drops the Brownian noise term and halves the score drift coefficient while matching the same marginal densities."
+        "It drops the learned score function completely and runs only the forward decay term.",
+        "It diverges toward infinity at $t = 0$ unless sliding window steps equal $1$.",
+        "It merges the $+1$ and $-1$ modes back onto the red dashed line $x = 0$.",
+        "It removes the Brownian noise term and halves the score drift coefficient while matching the exact same marginal densities $p_t(x)$."
       ],
       correctIndex: 3,
-      hint: "Compare the score coefficients (1 vs. 1/2) in the two equations.",
+      hint: "Compare the Brownian diffusion term and score factor ($1$ vs. $\\tfrac{1}{2}$) between the Reverse SDE and Probability Flow ODE.",
       explanation:
-        "Setting noise to zero and scaling the score term by 1/2 yields deterministic smooth trajectories whose time-evolving marginals match the stochastic SDE.",
+        "Setting Brownian diffusion to zero and halving the score coefficient preserves the Fokker-Planck density evolution identically, producing smooth deterministic trajectories with the exact same marginals as the stochastic SDE.",
       presetPatch: { smdpMode: "ode", windowSteps: 8, gammaPhys: 1.0 },
       canvasStage: "smdp",
       hudIndices: [3],
@@ -829,21 +833,124 @@ export const lab26ProbabilisticInverseSmdp: LabDefinition<Lab26Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-26-smdp",
-      title: "SMDP on 1D SDEs & 2D Stochastic Heat",
+      id: "dd-26-intro-1",
+      slideId: "intro-1-inverse-hook",
+      title: "Well-Posed Forward Physics vs Ill-Posed Inverse Problems",
       category: "theory",
+      formula: "p(x \\mid y) = \\frac{p(y \\mid x)\\,p(x)}{\\int p(y \\mid x')\\,p(x')\\,dx'}",
       markdown:
-        "Holzschuh, Vegetti, and Thuerey [@holzschuh2023smdp] merge diffusion time with physical process time in `SMDP`. Beyond the 1D quadratic-decay SDE shown here (`λ₁ = 7, λ₂ = 0.03`), the same sliding-window framework reverses the 2D stochastic heat equation (`∂u/∂t = α Δu + g(t) ξ`) back from blurred noise to sharp Gaussian random fields.",
-      formula: "dx = -\\lambda_1 \\operatorname{sign}(x)x^2\\,dt + \\lambda_2\\,dw",
+        "Hadamard defined a problem as well-posed if a unique solution exists and depends continuously on data. While forward PDEs are typically well-posed, inverse physics problems routinely violate uniqueness (multiple causes map to the same sensor reading) and stability (tiny sensor noise amplifies wildly during inversion). Framing inversion through Bayes' theorem recovers the full posterior $p(x \\mid y)$ instead of a misleading single guess [@thuerey2021pbdl; @bishop2006prml].",
+      citations: ["thuerey2021pbdl", "bishop2006prml"]
+    },
+    {
+      id: "dd-26-intro-2",
+      slideId: "intro-2-bayesian-uq",
+      title: "Law of Total Variance: Epistemic vs Aleatoric Decomposition",
+      category: "theory",
+      formula: "\\operatorname{Var}(y \\mid x) = \\underbrace{\\operatorname{Var}_{w \\sim q}\\!\\big(\\mathbb{E}[y \\mid x, w]\\big)}_{\\text{Epistemic}} + \\underbrace{\\mathbb{E}_{w \\sim q}\\!\\big(\\operatorname{Var}(y \\mid x, w)\\big)}_{\\text{Aleatoric}}",
+      markdown:
+        "By the law of total variance, predictive variance splits cleanly into parameter disagreement across posterior weight draws (epistemic) plus expected observation noise variance (aleatoric). Variational inference maximizes the ELBO to approximate $p(w \\mid \\mathcal{D})$, and MC Dropout [@gal2016mcdropout] shows that running stochastic dropout at test time performs approximate variational Bayesian inference cheaply inside standard neural architectures [@thuerey2021pbdl].",
+      citations: ["gal2016mcdropout", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-26-intro-3",
+      slideId: "intro-3-realnvp-idea",
+      title: "Change-of-Variables Density Tracking in Diffeomorphic Flows",
+      category: "theory",
+      formula: "p_X(x) = p_Z\\big(f(x)\\big)\\,\\left|\\det \\frac{\\partial f(x)}{\\partial x}\\right|, \\qquad f = f_L \\circ \\dots \\circ f_1",
+      markdown:
+        "When a smooth, invertible diffeomorphism $f$ maps a simple Gaussian base $z \\sim \\mathcal{N}(0, I)$ to complex target space $x = f^{-1}(z)$, probability conservation $p_X(x)\\,dx = p_Z(z)\\,dz$ requires multiplying by the Jacobian determinant $|\\det(\\partial f / \\partial x)|$. Because determinants multiply under composition, stacking $L$ invertible layers simply sums their individual log-determinants [@dinh2017realnvp].",
+      citations: ["dinh2017realnvp"]
+    },
+    {
+      id: "dd-26-intro-4",
+      slideId: "intro-4-realnvp-coupling",
+      title: "Triangular Jacobian Structure of RealNVP Affine Couplings",
+      category: "architecture",
+      formula: "J = \\begin{pmatrix} I_d & 0 \\\\ \\frac{\\partial x_{d+1:D}}{\\partial x_{1:d}} & \\operatorname{diag}\\!\\big(\\exp(s(x_{1:d}))\\big) \\end{pmatrix} \\implies \\log|\\det J| = \\sum_{j=d+1}^D s_j(x_{1:d})",
+      markdown:
+        "In RealNVP [@dinh2017realnvp], the scale network $s(\\cdot)$ and translation network $t(\\cdot)$ can be arbitrarily complex neural nets because their derivatives appear strictly in the lower-left off-diagonal block of the triangular Jacobian $J$ and never enter $\\det J$. Alternating binary masks across layers ensures every coordinate interacts nonlinearly while keeping both forward likelihood evaluation and inverse sampling exact in $O(D)$ time.",
+      citations: ["dinh2017realnvp"]
+    },
+    {
+      id: "dd-26-intro-5",
+      slideId: "intro-5-smdp-problem",
+      title: "Conditional Expectation Collapse of MSE on Multimodal Dynamics",
+      category: "theory",
+      formula: "\\hat{x}_{\\text{MSE}}(y) = \\arg\\min_g \\mathbb{E}\\!\\left[\\|g(y) - x\\|_2^2\\right] = \\mathbb{E}[x \\mid y] = \\frac{1}{2}(+1) + \\frac{1}{2}(-1) = 0",
+      markdown:
+        "In dissipative physical processes such as the quadratic-decay SDE $dx = -\\lambda_1\\operatorname{sign}(x)x^2\\,dt + \\lambda_2\\,dw$ [@thuerey2021pbdl; @holzschuh2023smdp], distinct initial modes contract into overlapping observations. Because $L^2$ regression always converges to the conditional mean $\\mathbb{E}[x \\mid y]$, any deterministic MSE predictor blurs symmetric branches into unphysical zero-density averages.",
+      citations: ["thuerey2021pbdl", "holzschuh2023smdp"]
+    },
+    {
+      id: "dd-26-intro-6",
+      slideId: "intro-6-smdp-fix",
+      title: "Score Matching With Differentiable Physics (SMDP) Timeline",
+      category: "architecture",
+      formula: "dx = \\big[f_{\\text{phys}}(x, t) - g(t)^2 \\nabla_x \\log p_t(x)\\big]\\,dt + g(t)\\,d\\bar{w}",
+      markdown:
+        "Anderson's reverse-time SDE theorem [@song2021] proves that any forward diffusion SDE can be inverted using the time-dependent score $\\nabla_x \\log p_t(x)$. SMDP [@holzschuh2023smdp] replaces artificial image noising with the true physical drift $f_{\\text{phys}}(x, t)$ (from 1D quadratic decay up to 2D stochastic heat equations), unifying generative sampling with differentiable physics simulation.",
+      citations: ["song2021", "holzschuh2023smdp"]
+    },
+    {
+      id: "dd-26-step-1",
+      slideId: "step-1-epistemic-shrink",
+      title: "Variational ELBO, Deep Ensembles & OOD Epistemic Calibration",
+      category: "systems",
+      formula: "\\mathcal{L}_{\\text{ELBO}}(q) = \\mathbb{E}_{q(w)}[\\log p(\\mathcal{D} \\mid w)] - D_{\\text{KL}}(q(w) \\| p(w))",
+      markdown:
+        "Maximizing the Evidence Lower Bound balances data log-likelihood against staying close to weight prior $p(w)$ [@bishop2006prml]. As $N \\to \\infty$ inside the data support, the likelihood dominates and posterior weight variance contracts as $O(1/N)$, shrinking epistemic $\\sigma$ while leaving aleatoric noise untouched. Outside the data support, prior diversity keeps epistemic variance honestly wide across MC Dropout [@gal2016mcdropout] and deep ensembles.",
+      citations: ["bishop2006prml", "gal2016mcdropout"]
+    },
+    {
+      id: "dd-26-bridge-2",
+      slideId: "bridge-26-flow",
+      title: "Expressiveness Tradeoffs: Normalizing Flows vs Variational Posteriors",
+      category: "architecture",
+      formula: "D_{\\text{KL}}\\big(q_\\phi(x) \\parallel p(x \\mid y)\\big) = \\mathbb{E}_{q_\\phi}[\\log q_\\phi(x) - \\log p(y \\mid x) - \\log p(x)] + \\text{const}",
+      markdown:
+        "Mean-field Gaussian variational inference struggles on curved or multi-peaked inverse posteriors because a factorized bell curve cannot capture nonlinear correlations. Replacing the Gaussian family with a RealNVP normalizing flow [@dinh2017realnvp] keeps exact tractable densities $\\log q_\\phi(x)$ while warping simple base draws into skewed, multimodal posterior manifolds [@thuerey2021pbdl].",
+      citations: ["dinh2017realnvp", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-26-step-2",
+      slideId: "step-2-realnvp-layers",
+      title: "Why Alternating Binary Masks Are Required for Full Coupling",
+      category: "theory",
+      formula: "y^{(1)} = (x_0,\\; x_1 e^{s_1(x_0)} + t_1(x_0)), \\qquad y^{(2)} = (y^{(1)}_0 e^{s_2(y^{(1)}_1)} + t_2(y^{(1)}_1),\\; y^{(1)}_1)",
+      markdown:
+        "If two consecutive RealNVP layers freeze the exact same coordinate mask, their composition collapses into a single affine shear along the unfrozen axis, leaving the frozen axis strictly linear [@dinh2017realnvp]. Swapping the mask at every layer couples every coordinate to every other coordinate within two layers, and stacking four or more layers produces rich, fold-free diffeomorphisms with exact machine-precision round-trip inversion.",
+      citations: ["dinh2017realnvp"]
+    },
+    {
+      id: "dd-26-bridge-3",
+      slideId: "bridge-26-smdp",
+      title: "Denoising Score Matching & Bifurcation Near x = 0",
+      category: "theory",
+      formula: "s_\\theta(x_t, t) \\approx \\nabla_{x_t} \\log p_t(x_t) = \\mathbb{E}_{x_0 \\mid x_t}\\!\\left[\\nabla_{x_t} \\log p(x_t \\mid x_0)\\right]",
+      markdown:
+        "Near $t = 1$ in the quadratic-decay SDE, trajectories from $+1$ and $-1$ overlap around $x = 0$, creating a delicate bifurcation where the true score $\\nabla_x \\log p_t(x)$ points sharply outward away from the empty middle toward both modes [@holzschuh2023smdp; @song2021]. Accurate score estimation in this neck region determines whether reverse paths split cleanly `50/50` onto $+1$ and $-1$.",
+      citations: ["holzschuh2023smdp", "song2021"]
+    },
+    {
+      id: "dd-26-step-3",
+      slideId: "step-3-smdp-sde",
+      title: "Sliding-Window Differentiable Physics Unrolling & Residual Guidance",
+      category: "systems",
+      formula: "\\tilde{s}_\\theta(x_t, t) = s_\\theta(x_t, t) - \\gamma \\nabla_{x_t} \\left\\|\\mathcal{P}_{t \\to 1}(x_t) - y_{\\text{obs}}\\right\\|_2^2",
+      markdown:
+        "Single-step score matching can accumulate discretization drift over long physical rollouts. SMDP [@holzschuh2023smdp] unrolls multi-step sliding windows through the differentiable forward simulator during training so the score network corrects compounding solver errors, and pairs it at inference with differentiable physics guidance $\\gamma$ to steer trajectories onto exact physical roots [@thuerey2021pbdl].",
       citations: ["holzschuh2023smdp", "thuerey2021pbdl"]
     },
     {
-      id: "dd-26-flows",
-      title: "RealNVP vs. MC Dropout & Deep Ensembles",
-      category: "architecture",
+      id: "dd-26-step-4",
+      slideId: "step-4-smdp-ode",
+      title: "Fokker-Planck Equivalence of Reverse SDE & Probability Flow ODE",
+      category: "theory",
+      formula: "\\frac{\\partial p_t}{\\partial t} = -\\nabla \\cdot \\left[\\left(f - \\frac{1}{2}g^2 \\nabla \\log p_t\\right) p_t\\right]",
       markdown:
-        "MC Dropout [@gal2016mcdropout] estimates epistemic spread cheaply inside existing architectures, while RealNVP [@dinh2017realnvp] models exact invertible non-Gaussian densities via stacked affine couplings with `O(D)` Jacobian log-determinants.",
-      citations: ["gal2016mcdropout", "dinh2017realnvp"]
+        "Writing the Fokker-Planck PDE of a forward diffusion SDE as a pure continuity equation moves the second-order diffusion term $\\frac{1}{2}g^2 \\Delta p_t$ inside the divergence as $-\\nabla\\cdot(\\frac{1}{2}g^2 \\nabla\\log p_t \\cdot p_t)$ [@song2021]. The resulting deterministic velocity field defines the Probability Flow ODE, which halves the score factor relative to the Reverse SDE while generating smooth trajectories with exact instantaneous change-of-variables likelihoods [@holzschuh2023smdp].",
+      citations: ["song2021", "holzschuh2023smdp"]
     }
   ],
   initSim(params): Lab26Sim {

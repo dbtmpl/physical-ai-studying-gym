@@ -393,8 +393,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-1-scene-problem",
       kicker: "3D Scene Reconstruction",
       title: "Turning Casual Photos Into Fast Interactive 3D Worlds",
-      body: "Instead of spending weeks hand-modeling triangle meshes, **3D Gaussian Splatting (`3DGS`)** turns casual phone or robot camera photos into live 3D scenes running past 100 frames per second. Look at the four colored ellipses on screen right now: each **Gaussian splat** is a soft, semi-transparent cloud thickest at its center `μ` and fading smoothly outward. Four splats already mimic a colorful tabletop object ready to project onto a camera sensor.",
-      callout: "Each Gaussian splat is a fuzzy 3D ellipsoid centered at μ, shaded thickest at its core and soft at the edges.",
+      body: "Building a realistic 3D tabletop scene by hand with triangle meshes and lighting artists can take days, while slow neural ray marchers like vanilla NeRF struggle to hit interactive frame rates. **3D Gaussian Splatting**, or `3DGS`, solves this bottleneck by turning casual phone or robot camera photos into crisp 3D scenes running past `100` frames per second.\n\nLook at the four colored ovals on screen right now, drawn in a top-down 2D slice measured in meters. Each **Gaussian splat** is a soft, semi-transparent ellipsoid centered at position $\\boldsymbol{\\mu}$, thickest at its core and fading smoothly outward like a puff of colored paint. The crossed axes inside the selected Blue oval show its major and minor stretch directions. Why is this cloud of soft ellipsoids so useful? Because millions of tiny stretchable splats can wrap around intricate tabletop clutter cleanly without brittle triangle topology. Next, we see how `3DGS` keeps every ellipsoid mathematically valid while gradient descent reshapes it.",
+      callout: "Each Gaussian splat is a soft ellipsoid centered at its mean μ, thickest at its core and fading smoothly along its stretch axes.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.75,
@@ -412,8 +412,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-2-covariance",
       kicker: "Ellipsoid Geometry",
       title: "Keeping Every Splat Shape Valid With Σ = R S Sᵀ Rᵀ",
-      body: "Each splat's stretch and tilt live inside its **covariance matrix `Σ`**. During training, gradient descent nudges shapes to match photos. If an optimizer edits `Σ` entries directly, a step can flatten an ellipse inside out into negative variance (`det Σ <= 0`). Factoring **`Σ = R S Sᵀ Rᵀ`** (orthogonal rotation `R` times positive scales `s₁, s₂, s₃ > 0`) keeps every ellipsoid strictly **positive-definite** (`det Σ > 0`, positive thickness along all axes) automatically.",
-      callout: "Rotating R and scaling S > 0 keeps det(Σ) strictly positive without constrained matrix projection.",
+      body: "Slide 1 introduced soft colored ellipsoids centered at $\\boldsymbol{\\mu}$, and now we look at what controls each oval's length, width, and tilt. Those shape details live inside a symmetric **covariance matrix** $\\Sigma$. For a real 3D ellipsoid, $\\Sigma$ must be **positive-definite**, meaning its thickness along every possible direction stays strictly greater than zero so its determinant satisfies $\\det(\\Sigma) > 0$.\n\nWhy does that requirement cause trouble during training? If gradient descent nudges the raw entries of $\\Sigma$ directly to match photos, a single step can collapse an axis to zero or invert the ellipsoid into negative variance, crashing rendering. To prevent that mathematical artifact permanently, `3DGS` factors covariance as $\\Sigma = R S S^\\top R^\\top$, where $R$ is a pure rigid rotation matrix and $S = \\operatorname{diag}(s_1, s_2, s_3)$ holds strictly positive scales $s_i > 0$. Because every scale is squared in $\\det(\\Sigma) = (s_1 s_2 s_3)^2 > 0$, unconstrained gradient descent can stretch and tilt the splat on screen freely without ever breaking its shape. Next, we project these 3D ellipsoids onto camera pixels.",
+      callout: "Factoring covariance into rotation R and positive scales S keeps det(Σ) strictly positive on every unconstrained gradient step.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.90,
@@ -431,8 +431,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-3-ewa",
       kicker: "EWA Projection",
       title: "Flattening 3D Ellipsoids Onto Pixels With EWA Splatting",
-      body: "Now add the blue camera viewing cone and the bottom 32-pixel scanline strip. To draw a scene fast without tracing millions of rays, **Elliptical Weighted Average (`EWA`)** projection computes screen covariance `Σ' = J W Σ Wᵀ Jᵀ`. First, rigid transform **`W`** shifts each 3D ellipsoid from world coordinates into camera axes; then **perspective Jacobian `J`** (a local linear slope approximating curved lens perspective) flattens it into a 2D ellipse on screen.",
-      callout: "W moves splats into camera space; perspective Jacobian J flattens them onto the bottom pixel scanline.",
+      body: "Slide 2 kept every 3D ellipsoid valid in world coordinates, and now we add the blue camera viewing cone on the left and the 32-pixel scanline strip along the bottom. Traditional neural radiance fields render pixels slowly by stepping along every ray and querying a neural network dozens of times per pixel. `3DGS` avoids that cost by projecting each 3D ellipsoid directly onto the image plane in one analytical formula.\n\nThis technique is called **Elliptical Weighted Average**, or `EWA` splatting. First, a rigid camera transform $W$ rotates each ellipsoid's covariance $\\Sigma$ from world coordinates into the camera's viewing frame (just like the rigid $SE(3)$ camera frames in [Lab 4.1](#lab=se3-vio-drift)). Second, a **perspective Jacobian** $J$, meaning a local linear slope that approximates how a curved pinhole lens foreshortens objects at depth $z$, flattens the 3D ellipsoid into a 2D screen ellipse $\\Sigma' = J W \\Sigma W^\\top J^\\top$. That closed-form projection lets GPUs stamp millions of splats onto pixels in milliseconds. Next, we see how overlapping splats blend their colors in depth order.",
+      callout: "Camera transform W aligns splats with the lens, and perspective Jacobian J flattens them into 2D ellipses on the bottom pixel strip.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.85,
@@ -450,8 +450,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-4-alpha-transmittance",
       kicker: "Alpha Compositing",
       title: "Stacked Tinted Glass: Depth Sorting and Transmittance T(u)",
-      body: "To blend overlapping splats cleanly, 3DGS sorts them front-to-back (`#1..#4`) using fast **GPU radix sort** and marches rays across stacked tinted glass. A pixel's effective opacity `α'` equals peak opacity `α` dimmed by distance from the splat center. Each closer splat absorbs fraction `α'ᵢ` of surviving light **transmittance `Tᵢ`** (`wᵢ = α'ᵢ · Tᵢ`) and passes `(1 − α'ᵢ)` onward. Watch the dark `T(u)` curve below the color strip drop behind opaque foreground splats.",
-      callout: "Remaining transmittance T_rem drops toward zero behind opaque front splats, hiding colors parked behind them.",
+      body: "Slide 3 flattened each 3D ellipsoid onto the 32-pixel scanline, where several colored splats overlap along the same sightlines. To blend overlapping splats accurately, picture looking through a stack of tinted glass panes labeled `#1` through `#4` from closest to farthest. Because closer glass blocks light before it reaches deeper glass, `3DGS` must sort splats front-to-back for every camera view using a blazing-fast **GPU radix sort**.\n\nAt each pixel, a splat's effective opacity $\\alpha'_i$ equals its peak opacity $\\alpha$ dimmed smoothly by distance from the splat center. **Transmittance** $T_i$ measures the fraction of light still surviving when the ray arrives at splat $i$. Splat $i$ contributes color weight $w_i = \\alpha'_i T_i$ and lets only $(1 - \\alpha'_i)$ of the remaining light continue onward. Look at the dark curve $T(u)$ drawn directly beneath the colored scanline pixels: wherever the opaque foreground Blue splat blocks the ray, $T(u)$ plunges toward zero and hides colors parked behind it. Next, we discover what is still missing when a robot tries to touch this photorealistic scene.",
+      callout: "Watch the dark transmittance curve T(u) plunge behind opaque foreground splats, dimming every deeper layer along that ray.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.90,
@@ -469,8 +469,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-5-ghost-town",
       kicker: "Appearance vs Physics",
       title: "Why Photorealistic 3DGS Still Behaves Like a Ghost Town",
-      body: "Standard 3DGS trains purely on **photometric loss (`L1 + D-SSIM`)**, comparing pixel brightness differences (`L1`) and local patch textures (`D-SSIM`) against training photos. It never learns mass, inside/outside solid boundaries, or contact forces! Look at the gray **Gripper** disc beside the dashed red boundary ring: in vanilla 3DGS (`0 N`), the gripper slices straight through realistic-looking objects like a weightless hologram.",
-      callout: "With physics coupling off, photometric splats offer 0 N resistance and behave like a visual ghost town.",
+      body: "Slides 1 through 4 built a fast, photorealistic 3D renderer from casual photos. Yet moving from passive viewing to embodied robotics immediately exposes a major limitation: appearance is not physics. Standard `3DGS` trains purely on **photometric loss**, combining pixel-by-pixel brightness error ($L_1$) with local patch texture mismatch ($\\text{D-SSIM}$, structural dissimilarity) against training photos.\n\nBecause photometric optimization only cares about matching camera pixels, the reconstructed cloud stores zero mass, zero friction, and no solid inside-versus-outside surface boundary. Look at the gray circular **Gripper** beside the dashed red outline on screen right now: with physics coupling turned off, contact force stays locked at `0 N`. A robot hand trying to pick up a coffee mug inside vanilla `3DGS` slices straight through the realistic-looking splats like a weightless hologram, earning this failure mode the nickname **the Ghost Town problem**. Next, we see how Simulation 2.0 turns visual captures into solid, touchable worlds.",
+      callout: "Photometric training captures color and shine without mass or collision geometry, so vanilla 3DGS offers 0 N resistance to a robot gripper.",
       presetPatch: {
         mode: "sim2",
         scaleMajor: 0.70,
@@ -488,8 +488,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       id: "intro-6-sim2",
       kicker: "Simulation 2.0",
       title: "Binding Splats to Newton Contact Forces in Lockstep",
-      body: "**Simulation 2.0** closes that gap by wrapping the splat cluster inside the solid green **collision proxy** ring integrated by a damped **Velocity-Verlet** time-stepper and **Newton** contact impulses. Whenever the gray gripper presses that ring, real normal forces push the rigid body `(R_t, t_t)` forward, transforming every bound Gaussian center and covariance synchronously (`μ_t = R_t μ_0 + t_t`, `Σ_t = R_t Σ_0 R_tᵀ`) so visuals and physics never drift apart.",
-      callout: "Enable Newton coupling so physical pushes displace both the collision ring and rendered camera view together.",
+      body: "Slide 5 showed why pure visual reconstructions behave like weightless holograms when robots touch them. **Simulation 2.0** bridges this real-to-sim gap by pairing photorealistic `3DGS` rendering with a differentiable physics engine such as **Newton** or NVIDIA Warp. On screen right now, the solid green circle wrapping the four colored splats is a **rigid collision proxy** integrated forward by a damped **Velocity-Verlet** stepper.\n\nWhenever the gray robot gripper presses against that green boundary, the physics engine computes a real repulsive normal force in Newtons and updates the object's rigid pose $(R_t, \\mathbf{t}_t)$. Crucially, every bound Gaussian splat transforms in exact lockstep via $\\boldsymbol{\\mu}_t = R_t \\boldsymbol{\\mu}_0 + \\mathbf{t}_t$ and $\\Sigma_t = R_t \\Sigma_0 R_t^\\top$. That synchronous link ensures the camera view and the collision geometry never drift apart during contact-rich manipulation. Now you will test every piece of this pipeline hands-on.",
+      callout: "Coupling the splat cloud to a Newton rigid-body proxy keeps physical contact impulses and rendered camera pixels synchronized.",
       presetPatch: {
         mode: "sim2",
         scaleMajor: 0.70,
@@ -508,9 +508,9 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
     {
       id: "cov-factorization",
       title: "Positive-Definite Covariance Σ = R S Sᵀ Rᵀ",
-      body: "Before rendering or physics, every Gaussian primitive must stay valid during optimization. Factoring covariance as rotation `R` times positive scales `S` (`Σ = R S Sᵀ Rᵀ`) keeps `det(Σ) > 0` unconditionally. Click any of the 4 splats to select it, then stretch **Major Scale (s₁)** past `1.15 m` and rotate **Orientation (θ)** to verify `det(Σ)` stays positive.",
+      body: "We start with the building block from Slide 2: keeping every 3D Gaussian valid during unconstrained optimization. Each splat's stretch and tilt live in its covariance matrix $\\Sigma$, which must stay symmetric and positive-definite ($\\det(\\Sigma) > 0$) so the ellipsoid never collapses flat or turns inside out.\n\nFactoring covariance into rotation $R$ and positive diagonal scales $S$ via $\\Sigma = R S S^\\top R^\\top$ guarantees $\\det(\\Sigma) = (s_1 s_2)^2 > 0$ automatically in this 2D slice. Click any of the four splats to select it, then dramatically elongate its major axis and spin its heading angle while watching the HUD confirm that $\\det(\\Sigma)$ remains strictly positive across every stretch and turn.",
       tryPrompt:
-        "Stretch **Major Scale (s₁)** to `≥ 1.15 m` (or drag the **s₁ / θ** tip handle) and rotate **Orientation (θ)**.",
+        "Select a Gaussian splat, stretch its major axis into a long anisotropic ellipsoid (using the slider or the **s₁ / θ** tip handle), and rotate its heading while checking that $\\det(\\Sigma)$ stays strictly positive.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.65,
@@ -527,25 +527,26 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.16, nx: 0.54, ny: 0.48 },
       goal: {
-        prompt: "Stretch Major Scale (s₁) to ≥ 1.15 m while verifying det(Σ) remains strictly positive",
+        prompt: "Stretch the selected splat into a strongly elongated anisotropic ellipsoid while confirming that det(Σ) stays strictly positive.",
+        hint: "Pull the outer tip handle outward or lengthen the major-axis scale toward the upper end of its range, and tilt the orientation angle to observe how det(Σ) behaves.",
         check: (sim, params) => Math.max(Number(params.scaleMajor ?? 0.65), sim.scaleMajor) >= 1.15,
         progressText: (sim, params) => {
           const s1 = Math.max(Number(params.scaleMajor ?? 0.65), sim.scaleMajor);
           const cov = buildCovariance2D(s1, 0.28, (sim.rotationDeg * Math.PI) / 180);
-          return `s₁ = ${s1.toFixed(2)} / 1.15 m · det(Σ) = ${mat2Determinant(cov).toFixed(4)} > 0`;
+          return `s₁ = ${s1.toFixed(2)} m · det(Σ) = ${mat2Determinant(cov).toFixed(4)} > 0 · ${s1 >= 1.15 ? "Strongly stretched" : "Stretch further"}`;
         },
         insight:
-          "Factoring Σ via orthogonal rotation R and positive scales S guarantees positive-definite ellipsoids at every optimization step."
+          "Factoring Σ via orthogonal rotation R and positive scales S guarantees strictly positive-definite ellipsoids at every optimization step."
       },
       takeaway:
-        "Factoring Σ = R S Sᵀ Rᵀ guarantees positive-definite Gaussian splats without constrained matrix optimization.",
+        "Factoring Σ = R S Sᵀ Rᵀ keeps every Gaussian splat strictly positive-definite during unconstrained gradient descent.",
       whyExplanation:
-        "Stretching and rotating the ellipse showed that building covariance from rotation and positive scales keeps its determinant strictly positive. In 3D Gaussian Splatting, this trick prevents gradient descent from flattening or inverting splats into invalid shapes during scene optimization.",
+        "You just verified why `3DGS` optimizes orientation and positive axis scales rather than raw matrix numbers. Rotating $R$ leaves the determinant unchanged because $\\det(R) = 1$, while multiplying positive scales gives $\\det(\\Sigma) = (s_1 s_2)^2 > 0$ even for extreme needle-like splats. That guarantee lets optimizers fit sharp table edges and thin wires without ever producing invalid negative-variance shapes.",
       formalization: {
         label: "Factorized 3DGS Covariance",
         formula:
           "\\Sigma = R\\,S\\,S^\\top R^\\top, \\qquad S = \\operatorname{diag}(s_1, s_2, s_3), \\; s_i > 0",
-        note: "Because $R \\in SO(3)$ is orthogonal and $s_i > 0$, $\\det(\\Sigma) = (s_1 s_2 s_3)^2 > 0$ unconditionally [@kerbl2023].",
+        note: "Because rotation $R \\in SO(3)$ is orthogonal and scales $s_i > 0$ (parameterized via $\\exp$), $\\det(\\Sigma) = (s_1 s_2 s_3)^2 > 0$ unconditionally.",
         citations: ["kerbl2023"]
       }
     },
@@ -557,8 +558,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           id: "bridge-cov-to-ewa",
           kicker: "Concept Bridge",
           title: "Projecting 3D Ellipsoids Onto Ordered 2D Pixels",
-          body: "Step 1 kept each ellipsoid valid in 3D space. Next, to draw an image at 100+ FPS, Elliptical Weighted Average (EWA) splatting shifts Σ into camera coordinates via W and flattens it with perspective Jacobian J to get screen ellipse Σ' = J W Σ Wᵀ Jᵀ. Because closer splats block deeper light, GPUs sort splats front-to-back using fast radix sort and multiply remaining transmittance Tᵢ = ∏(1 − α'ⱼ) (tracked in the Inspector as wᵢ = α'ᵢ · Tᵢ and Center T_rem).",
-          callout: "Raise foreground opacity α and watch T(u) drop toward zero, dimming everything behind the front splat.",
+          body: "Step 1 guaranteed that every 3D ellipsoid stays valid in world coordinates. Now we connect that 3D geometry to the bottom 32-pixel camera scanline. Using **Elliptical Weighted Average**, or `EWA` splatting, the renderer first rotates $\\Sigma$ into camera space via $W$ and then applies the local perspective slope matrix $J$ to produce a 2D elliptical footprint $\\Sigma' = J W \\Sigma W^\\top J^\\top$ on screen.\n\nOnce splats sit on the image plane, overlapping colors must be blended in exact depth order (`#1` closest to `#4` farthest). Each closer splat absorbs fraction $\\alpha'_i$ of the incoming light **transmittance** $T_i$, adding color weight $w_i = \\alpha'_i T_i$ and multiplying surviving light by $(1 - \\alpha'_i)$. Check the dark curve $T(u)$ under the scanline and the Inspector bar weights to see how foreground opacity controls visibility of deeper layers.",
+          callout: "Watch remaining transmittance T(u) drop toward zero behind an opaque foreground splat, dimming everything parked behind it.",
           presetPatch: { mode: "ewa", scaleMajor: 0.75, rotationDeg: -28, opacity: 0.65, physicsCoupled: true },
           visibleLayers: ["splats", "scanline"],
           focusHandles: [],
@@ -567,9 +568,9 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           camera: { scale: 1.10, nx: 0.50, ny: 0.55 }
         }
       ],
-      body: "Step 1 guaranteed every 3D Gaussian stays valid via `Σ = R S Sᵀ Rᵀ`. Next, **Elliptical Weighted Average (`EWA`)** projection shifts each 3D ellipsoid into camera axes and flattens it with a perspective slope matrix into a 2D screen ellipse. Marching a camera ray front to back across depth-sorted splats (`#1..#4`), each closer splat absorbs opacity `α'ᵢ` (peak opacity `α` dimmed by distance from its center) and lowers remaining ray **transmittance `T_rem`** (`T(u) = ∏(1 − α'ⱼ)`). Raise the front Blue splat's **Opacity (α)** past `0.90` and watch the dark `T(u)` curve drop on the bottom scanline.",
+      body: "On screen right now, the closest `#1 Blue` splat starts fairly translucent, so a large share of light passes straight through it to reveal the deeper Orange, Green, and Purple splats along the bottom 32-pixel scanline. Notice that the dark transmittance curve $T(u)$ stays well above zero across the middle of the strip.\n\nTest how front-to-back alpha compositing causes occlusion: make the foreground Blue splat nearly solid so it absorbs almost all incoming light along the center sightlines and drives remaining transmittance sharply downward on the scanline, then answer the Concept Check on depth ordering.",
       tryPrompt:
-        "Raise **Opacity (α)** to `≥ 0.90` (or drag the **Camera** handle), watch `T_rem` drop on the scanline, and answer the Concept Check.",
+        "Make the foreground Blue splat nearly opaque (and optionally move the **Camera** handle to inspect view-dependent sorting), watch `Center T_rem` drop on the scanline, then answer the Concept Check.",
       presetPatch: {
         mode: "ewa",
         scaleMajor: 0.75,
@@ -586,38 +587,39 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.10, nx: 0.50, ny: 0.55 },
       goal: {
-        prompt: "Raise foreground Opacity (α) to ≥ 0.90 to occlude deeper splats on the scanline",
+        prompt: "Make the foreground Blue splat nearly solid so it strongly occludes deeper background splats along the scanline.",
+        hint: "Raise the Opacity control near the top of its range and watch the dark T(u) transmittance curve plunge behind the closest splat.",
         check: (sim, params) => Math.max(Number(params.opacity ?? 0.45), sim.opacity) >= 0.9,
         progressText: (sim, params) => {
           const a = Math.max(Number(params.opacity ?? 0.45), sim.opacity);
-          return `α = ${a.toFixed(2)} / 0.90`;
+          return `Foreground α = ${a.toFixed(2)} · ${a >= 0.9 ? "Strong occlusion achieved" : "Increase opacity to block deeper rays"}`;
         },
         insight:
-          "High foreground α'₁ drives remaining transmittance Tᵢ = ∏(1 − α'ⱼ) toward zero, dimming deeper background splats."
+          "High foreground opacity α'₁ shrinks remaining transmittance T_i = ∏(1 − α'ⱼ) toward zero, preventing background splats from coloring the pixel."
       },
       microCheck: {
         question:
-          "Why must 3DGS sort Gaussians front-to-back (using GPU radix sort) before computing pixel color?",
+          "Suppose a GPU skips front-to-back radix sorting and composites splat `#4 Purple` (far) before `#1 Blue` (near) along the same ray. Why does the rendered pixel turn the wrong color?",
         options: [
-          "Because covariance matrices Σ are always asymmetric.",
-          "Because alpha blending is order-dependent: closer splats attenuate transmittance Tᵢ for background splats.",
-          "Because the perspective Jacobian J depends on RGB pixel color.",
-          "Because GPU shaders can only draw one splat per frame without sorting."
+          "Because skipping the sort makes covariance matrices $\\Sigma$ asymmetric and negative-definite.",
+          "Because alpha compositing is non-commutative: whichever splat is blended first attenuates transmittance $T_i$ for every splat blended after it.",
+          "Because the perspective Jacobian $J$ changes value whenever RGB colors are swapped.",
+          "Because GPU tile shaders can only project one ellipsoid per frame unless sorted."
         ],
         correctIndex: 1,
-        hint: "Look at the transmittance curve T(u) below the 32-px scanline strip: each closer splat multiplies remaining light by (1 − α'ⱼ).",
+        hint: "Check which splats multiply the surviving transmittance factor $T_i = \\prod_{j < i}(1 - \\alpha'_j)$.",
         explanation:
-          "Transmittance $T_i = \\prod_{j<i}(1 - \\alpha'_j)$ depends strictly on all closer ($j < i$) splats, so depth order changes the final rendered color."
+          "In front-to-back compositing, splat $i$ receives only the light $T_i = \\prod_{j < i}(1 - \\alpha'_j)$ that survived all earlier splats. Swapping depth order lets a distant splat absorb light before a closer opaque splat ever sees the ray, painting background objects on top of foreground ones."
       },
       takeaway:
-        "EWA projection maps 3D ellipsoids onto image space, where depth-sorted front-to-back blending attenuates background transmittance.",
+        "EWA projection maps 3D ellipsoids onto image space, where depth-sorted front-to-back compositing attenuates deeper transmittance.",
       whyExplanation:
-        "Raising foreground opacity blocked light from reaching deeper splats, driving remaining transmittance toward zero on the scanline curve. Because closer splats dim everything behind them, real-time 3DGS renderers must sort primitives front-to-back for every camera viewpoint.",
+        "You just demonstrated optical occlusion inside a differentiable Gaussian rasterizer. Pushing foreground opacity near `1.0` multiplied $(1 - \\alpha'_1)$ close to zero, starving deeper splats of transmittance $T_i$ and allowing GPU kernels to terminate rays early for `100+` FPS speed. Because later splats see only leftover light, strict depth sorting per camera viewpoint is non-negotiable.",
       formalization: {
         label: "EWA Projection & Alpha Compositing",
         formula:
           "\\Sigma' = J W \\Sigma W^\\top J^\\top, \\qquad C = \\sum_i c_i \\alpha'_i \\prod_{j < i}(1 - \\alpha'_j)",
-        note: "First-order perspective Jacobian $J$ maps $\\Sigma$ into screen space before tile-sorted front-to-back alpha blending [@kerbl2023].",
+        note: "Local perspective Jacobian $J$ maps camera-space covariance $W \\Sigma W^\\top$ onto screen space before tile-sorted front-to-back blending.",
         citations: ["kerbl2023"]
       }
     },
@@ -629,8 +631,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           id: "bridge-render-to-ghost",
           kicker: "Concept Bridge",
           title: "Why Photorealistic Scenes Still Feel Like Weightless Holograms",
-          body: "EWA rendering makes Gaussian splats look sharp from any angle. However, photometric training loss mixes pixel brightness error (L1) and local patch texture error (D-SSIM): it never enforces mass, solid interiors, or contact friction. So when a robot gripper enters vanilla 3DGS, it feels 0 N resistance and slices straight through objects. Simulation 2.0 attaches rigid or deformable physics proxies to splats so contact feels solid.",
-          callout: "First test the uncoupled 'Ghost Town' pass-through, then turn on rigid proxy coupling in Step 4.",
+          body: "Steps 1 and 2 showed how `3DGS` turns calibrated photos into fast, clean images using positive-definite ellipsoids and sorted `EWA` blending. Now we switch from passive visual rendering to active robotic interaction. When a robot arm reaches toward a reconstructed scene, looking right from every camera angle is no longer enough: the object must actually resist being pushed.\n\nStandard `3DGS` minimizes **photometric loss** ($L_1$ pixel color error plus $\\text{D-SSIM}$ local texture error) and nothing else. Because images alone do not create rigid boundaries, mass, or contact normals, vanilla splats offer `0 N` resistance. Next, you will probe this uncoupled **Ghost Town** directly before enabling solid Newton physics coupling in Step 4.",
+          callout: "Test the uncoupled Ghost Town pass-through first, then bind the cloud to a solid Newton collision proxy in Step 4.",
           presetPatch: { mode: "sim2", scaleMajor: 0.7, rotationDeg: -20, opacity: 0.85, physicsCoupled: false },
           visibleLayers: ["splats", "physics"],
           focusHandles: [],
@@ -639,9 +641,9 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           camera: { scale: 1.12, nx: 0.52, ny: 0.48 }
         }
       ],
-      body: "EWA projection renders sharp views fast, yet moving from passive viewing to robot contact exposes a physical flaw. Vanilla `3DGS` trains purely on **photometric loss (`L1 + D-SSIM`)**, minimizing raw pixel brightness error (`L1`) plus local patch texture mismatch (`D-SSIM`, structural dissimilarity) against photos. Because view synthesis stores no mass, solid interior boundaries, or collision geometry, reconstructed objects behave like weightless ghost towns. Drag the gray **Gripper** disc into the dashed red ring to watch it clip straight through with `0 N` contact force.",
+      body: "On screen right now, the scene runs in uncoupled vanilla `3DGS` mode, marked by the dashed red outline around the four colored splats. Even though the splats form a vivid visual object, no rigid collision solver is attached to them because photometric training ($L_1 + \\text{D-SSIM}$) learns only radiance and opacity, never mass or solid contact boundaries.\n\nExperience the **Ghost Town problem** firsthand: move the gray **Gripper** disc directly inside the splat cluster and verify on the HUD and canvas badge that contact force remains `0 N` while the gripper slices smoothly through the unmoved cloud.",
       tryPrompt:
-        "Drag the **Gripper** handle into the dashed circle around the splat cloud and observe `0 N (Ghost)` clipping.",
+        "Move the gray **Gripper** handle directly into the dashed red boundary around the splat cloud and verify that vanilla `3DGS` allows zero-force clipping.",
       presetPatch: {
         mode: "sim2",
         scaleMajor: 0.7,
@@ -658,36 +660,37 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.52, ny: 0.48 },
       goal: {
-        prompt: "Drag the Gripper probe inside the splat cloud to observe Ghost Town pass-through (0 N)",
+        prompt: "Probe the uncoupled vanilla 3DGS cloud with the robot gripper to verify zero-force Ghost Town pass-through.",
+        hint: "Keep physics coupling turned off and drag the gray Gripper handle on the canvas across the dashed red ring into the colored splats.",
         check: (sim, params) =>
           String(params.mode ?? "sim2") === "sim2" &&
           !Boolean(params.physicsCoupled) &&
           sim.lastContact.inContact,
         progressText: (sim) =>
           sim.lastContact.inContact
-            ? "Clipping inside cloud · F = 0 N (Ghost Town ✓)"
-            : "Drag Gripper into the splat cluster",
+            ? "Clipping inside cloud · F = 0 N (Ghost Town confirmed)"
+            : "Move Gripper inside the dashed red splat boundary",
         insight:
-          "Pure photometric loss learns appearance without inside/outside surface geometry, mass, or contact normal forces."
+          "Pure photometric loss fits pixel appearance without encoding inside-outside surface geometry, mass, or contact normal forces."
       },
       takeaway:
-        "Unconstrained 3DGS scenes are visual ghost towns because photometric loss encodes no collision geometry or contact forces.",
+        "Vanilla 3DGS captures behave like visual ghost towns because photometric loss encodes appearance without collision physics.",
       whyExplanation:
-        "Pushing the gripper straight through the cluster with zero contact force exposed why standard 3DGS scenes behave like visual ghost towns. Photometric training teaches a model how objects look from camera angles, not that they have mass, solid boundaries, or collision responses.",
+        "You just exposed the core limitation of pure view-synthesis models for robotics. Minimizing $L_1$ and $\\text{D-SSIM}$ aligns colors and silhouettes across photos, yet leaves the simulator completely blind to impenetrability, inertia, and friction. Any manipulation policy trained inside an uncoupled radiance field would learn impossible ghost grasps that immediately fail on real hardware.",
       formalization: {
         label: "Photometric-Only Radiance Field",
         formula:
           "\\mathcal{L}_{\\text{3DGS}} = (1 - \\lambda)\\mathcal{L}_1 + \\lambda\\mathcal{L}_{\\text{D-SSIM}}, \\qquad \\mathbf{F}_{\\text{contact}} = \\mathbf{0}",
-        note: "Without rigid or continuum collision proxies, simulated robot end-effectors experience zero normal impulse on overlap [@kerbl2023; @robot3dgs2026].",
+        note: "Without rigid or continuum collision proxies, simulated robot end-effectors receive zero normal impulse when overlapping splats.",
         citations: ["kerbl2023", "robot3dgs2026"]
       }
     },
     {
       id: "sim2-newton",
       title: "Simulation 2.0: Velocity-Verlet + Newton Coupling",
-      body: "To close the Simulation 2.0 loop, we bind the splat cluster to a rigid collision proxy driven by a damped **Velocity-Verlet** integrator (updating position and velocity from Newton contact forces). Pushing that green boundary advances `(R_t, t_t)` and shifts every Gaussian mean, covariance, and the bottom scanline live. Enable **Physics Coupling** and shove the cluster.",
+      body: "Step 3 showed why uncoupled splats let a robot hand clip straight through objects with zero force. To close the **Simulation 2.0** loop, we wrap the Gaussian cluster inside a rigid collision proxy driven by a damped **Velocity-Verlet** integrator and **Newton** contact impulses. The bottom camera scanline is also back on screen so you can watch rendered pixels react live to physical contact.\n\nUpgrade the scene from a passive visual capture into a coupled physical object, then push the cluster with the gray **Gripper** handle. Watch the green force arrow appear, the rigid collision ring accelerate away, every bound splat center and covariance shift synchronously via $(R_t, \\mathbf{t}_t)$, and the 32-pixel camera view update in real time. Next in [Lab 4.3](#lab=world-models-jepa-mpc) and [Lab 4.6](#lab=scene-reps-tsdf-nerf-4dgs), you will compare explicit 3D scenes against learned latent world models and 4D dynamic splats.",
       tryPrompt:
-        "Toggle **Physics Coupling** to **Robot-Aligned + Newton** and push the splat cluster with the **Gripper** handle.",
+        "Activate rigid physics coupling so the splat cloud gains a solid green collision boundary, then shove the object with the **Gripper** handle and watch both geometry and rendered pixels move in lockstep.",
       presetPatch: {
         mode: "sim2",
         scaleMajor: 0.7,
@@ -704,7 +707,8 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.06, nx: 0.50, ny: 0.52 },
       goal: {
-        prompt: "Enable Robot-Aligned + Newton coupling and push the splat cloud with the Gripper",
+        prompt: "Couple the Gaussian cloud to the Newton rigid proxy and physically displace the object with the Gripper.",
+        hint: "Turn on Robot-Aligned + Newton coupling so the dashed red ring turns solid green, then drag the Gripper against that ring to push the splats.",
         check: (sim, params) =>
           String(params.mode ?? "sim2") === "sim2" &&
           Boolean(params.physicsCoupled) &&
@@ -715,17 +719,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
           return `Coupling: ${coupled ? "Newton" : "Ghost"} · F = ${sim.lastContact.contactForceN.toFixed(0)} N · Δx = ${disp.toFixed(2)} m`;
         },
         insight:
-          "Rigid-body contact impulses displace the proxy and transform every bound Gaussian mean and covariance synchronously."
+          "Rigid-body contact impulses push the collision proxy and transform every bound Gaussian mean and covariance together."
       },
       takeaway:
-        "Simulation 2.0 binds Gaussian splats to Newton/Warp collision proxies so physical contact drives visual updates synchronously.",
+        "Simulation 2.0 binds Gaussian splats to Newton/Warp collision proxies so physical contact drives rendered pixels synchronously.",
       whyExplanation:
-        "Enabling Newton coupling linked the splat cluster to a rigid-body proxy so physical contact pushes both the geometry and the rendered camera scanline together. This closed-loop coupling turns static visual captures into interactive Simulation 2.0 environments where robots can safely practice contact-rich manipulation.",
+        "You just closed the real-to-sim-to-real manipulation loop. Attaching a Velocity-Verlet collision proxy gave the radiance field nonzero contact impulses, while transforming every bound splat via $\\boldsymbol{\\mu}_t = R_t \\boldsymbol{\\mu}_0 + \\mathbf{t}_t$ and $\\Sigma_t = R_t \\Sigma_0 R_t^\\top$ kept the camera scanline perfectly aligned with the displaced solid body. Robots can now practice pushing, grasping, and reorienting real-world captures safely in simulation.",
       formalization: {
         label: "Robot-Aligned 3DGS Rigid Coupling",
         formula:
           "\\boldsymbol{\\mu}_t = R_t\\boldsymbol{\\mu}_0 + \\mathbf{t}_t, \\qquad \\Sigma_t = R_t\\Sigma_0 R_t^\\top",
-        note: "Damped Velocity-Verlet contact impulses advance $(R_t, \\mathbf{t}_t)$ so the radiance field and collision proxy never drift apart [@robot3dgs2026].",
+        note: "Damped Velocity-Verlet contact impulses advance rigid pose $(R_t, \\mathbf{t}_t)$ so visual splats and collision geometry stay synchronized.",
         citations: ["robot3dgs2026"]
       }
     }
@@ -736,17 +740,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       kicker: "Concept Check",
       title: "Guaranteeing Valid Gaussian Covariances",
       question:
-        "Why does 3D Gaussian Splatting optimize Σ = R S Sᵀ Rᵀ (rotation matrix R and positive diagonal scales s_i > 0) instead of updating all 9 entries of Σ directly?",
+        "During 3D Gaussian Splatting training, an engineer proposes editing all 9 raw numbers of each covariance matrix $\\Sigma$ directly with Adam instead of parameterizing $\\Sigma = R S S^\\top R^\\top$. What geometric failure does the factorization prevent?",
       options: [
-        "Direct updates only work for perfectly spherical splats.",
-        "The factorization guarantees Σ stays symmetric and positive-definite (det Σ > 0) on every unconstrained gradient step.",
-        "It eliminates the need to sort splats by depth during rendering.",
-        "It forces opacity α = 1.0 for every background pixel."
+        "Direct updates can only represent round spheres and cannot stretch ellipsoids.",
+        "Unconstrained steps on raw entries can violate symmetry or positive-definiteness ($\\det(\\Sigma) \\le 0$), whereas orthogonal $R$ and positive scales $s_i > 0$ keep $\\det(\\Sigma) > 0$ automatically.",
+        "The factorization removes the need to sort overlapping splats by depth during rendering.",
+        "Direct updates force opacity $\\alpha = 1.0$ across every background pixel."
       ],
       correctIndex: 1,
-      hint: "Compute det(R S Sᵀ Rᵀ) when R is orthogonal and every diagonal entry s_i > 0.",
+      hint: "Compute $\\det(R S S^\\top R^\\top)$ when $R$ is an orthogonal rotation matrix and each $s_i > 0$.",
       explanation:
-        "Because orthogonal R has det(R) = 1 and positive scales give det(S) > 0, det(Σ) = (s₁ s₂ s₃)² stays strictly positive without projection constraints.",
+        "Any unconstrained gradient step on raw matrix entries can push an eigenvalue negative, producing an invalid inverted covariance. Because $\\det(R) = 1$ and $s_i > 0$, factoring $\\Sigma = R S S^\\top R^\\top$ guarantees symmetry and $\\det(\\Sigma) = (s_1 s_2 s_3)^2 > 0$ at every step.",
       presetPatch: { mode: "ewa", scaleMajor: 0.9, rotationDeg: -22, opacity: 0.8, physicsCoupled: true },
       visibleLayers: ["splats"],
       camera: { scale: 1.14, nx: 0.52, ny: 0.48 }
@@ -756,17 +760,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       kicker: "Concept Check",
       title: "Front-to-Back Transmittance Attenuation",
       question:
-        "Suppose two aligned splats sit in front of a ray with projected opacities α'₁ = 0.80 (closer) and α'₂ = 0.50 (farther). How much transmittance T₂ reaches the second splat?",
+        "Two aligned Gaussian splats lie along one camera pixel ray with effective opacities $\\alpha'_1 = 0.80$ (closer) and $\\alpha'_2 = 0.50$ (farther). How much surviving light transmittance $T_2$ reaches the second splat, and what final weight $w_2$ does it contribute?",
       options: [
-        "T₂ = 0.80, equal to the front splat's opacity.",
-        "T₂ = 0.50, independent of any closer splats.",
-        "T₂ = 0.20, because the closer splat blocks 80% of incoming light via (1 - 0.80).",
-        "T₂ = 1.00, because splats add light without blocking background color."
+        "$T_2 = 0.80$ and $w_2 = 0.40$, because transmittance equals the closer splat's opacity.",
+        "$T_2 = 0.50$ and $w_2 = 0.25$, independent of closer splats.",
+        "$T_2 = 0.20$ and $w_2 = 0.10$, because the closer splat blocks `80%` of light via $(1 - 0.80)$ before the second splat absorbs half of what remains.",
+        "$T_2 = 1.00$ and $w_2 = 0.50$, because splats add colors without blocking background rays."
       ],
       correctIndex: 2,
-      hint: "Evaluate T₂ = ∏_{j<2} (1 - α'ⱼ) = (1 - α'₁).",
+      hint: "Compute remaining light $T_2 = 1 - \\alpha'_1$ first, then multiply by $\\alpha'_2$ to find weight $w_2 = \\alpha'_2 T_2$.",
       explanation:
-        "Only 1 - 0.80 = 0.20 (20%) of remaining light passes behind the front splat, which is why alpha compositing requires strict front-to-back depth sorting.",
+        "The closer splat absorbs `80%` of incoming light, leaving only $T_2 = 1 - 0.80 = 0.20$ for the deeper splat. That deeper splat then contributes weight $w_2 = \\alpha'_2 T_2 = 0.50 \\times 0.20 = 0.10$ to the pixel color.",
       presetPatch: { mode: "ewa", scaleMajor: 0.75, rotationDeg: -28, opacity: 0.8, physicsCoupled: true },
       visibleLayers: ["splats", "scanline"],
       camera: { scale: 1.1, nx: 0.5, ny: 0.55 }
@@ -776,17 +780,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       kicker: "Concept Check",
       title: "Why Vanilla 3DGS Is a Ghost Town",
       question:
-        "Why does a robot gripper slice straight through an object inside a vanilla 3DGS capture with zero contact force?",
+        "A photorealistic tabletop scan built with vanilla `3DGS` looks indistinguishable from real camera frames, yet a simulated robot gripper slices straight through a ceramic cup with `0 N` force. Why does this happen?",
       options: [
-        "EWA projection multiplies object mass by zero when opacity drops below 1.0.",
-        "Velocity-Verlet integration cancels all gravity forces on RGB images.",
-        "Quaternions prevent solid objects from having flat faces.",
-        "Photometric loss (L1 + D-SSIM) trains only visual appearance and stores no physical mass, solid surface boundary, or collision proxy."
+        "EWA projection sets object mass to zero whenever opacity drops below `1.0`.",
+        "Velocity-Verlet integration cancels contact forces whenever RGB textures are present.",
+        "Unit quaternion rotations prevent reconstructed objects from having solid interiors.",
+        "Photometric training loss ($L_1 + \\text{D-SSIM}$) optimizes visual appearance alone and encodes no mass, solid collision boundary, or contact physics."
       ],
       correctIndex: 3,
-      hint: "Ask what quantities appear inside the vanilla 3DGS training loss formula.",
+      hint: "Ask which physical quantities appear inside the vanilla 3DGS training objective.",
       explanation:
-        "Standard 3DGS reconstructs radiance fields from pixel error alone; without coupling to a collision proxy and physics solver, F_contact is identically zero.",
+        "Standard `3DGS` fits radiance and opacity strictly to match camera images. Without binding the splats to a rigid or deformable collision proxy inside a physics solver, contact normal forces are identically zero.",
       presetPatch: { mode: "sim2", scaleMajor: 0.7, rotationDeg: -20, opacity: 0.85, physicsCoupled: false },
       visibleLayers: ["splats", "physics"],
       camera: { scale: 1.12, nx: 0.52, ny: 0.48 }
@@ -796,17 +800,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       kicker: "Concept Check",
       title: "Transforming Coupled Splats During Rigid Motion",
       question:
-        "When a Newton/Warp rigid collision proxy rotates by R_t and translates by t_t after a robot push, how must each bound Gaussian splat update so visuals stay aligned?",
+        "Inside Simulation 2.0, a robot push rotates and slides an object's rigid collision proxy by $(R_t, \\mathbf{t}_t)$. If a developer updates only each splat's center $\\boldsymbol{\\mu}_t = R_t \\boldsymbol{\\mu}_0 + \\mathbf{t}_t$ and forgets to update $\\Sigma_t$, what visual artifact appears?",
       options: [
-        "Update mean μ_t = R_t μ_0 + t_t and covariance Σ_t = R_t Σ_0 R_tᵀ synchronously.",
-        "Translate mean μ_t only while leaving covariance Σ_0 frozen in world axes.",
-        "Re-train 3DGS from scratch after every millisecond contact step.",
-        "Invert opacity α to zero while contact force exceeds 10 N."
+        "Elongated splats stay frozen at their old world tilt angles instead of spinning with the object, because covariance must also transform as $\\Sigma_t = R_t \\Sigma_0 R_t^\\top$.",
+        "All splats vanish instantly because $\\det(\\Sigma_0)$ turns negative under translation.",
+        "The camera focal length changes automatically to compensate for the missing rotation.",
+        "Nothing looks wrong, because ellipsoids are invariant to 3D rotation."
       ],
       correctIndex: 0,
-      hint: "Recall how a rotated ellipsoid's covariance transforms under orthogonal matrix R_t.",
+      hint: "Picture an elongated rectangular edge painted with stretched ellipsoids when the box rotates by 90 degrees.",
       explanation:
-        "Applying the rigid transform to both the splat center and covariance keeps elongated ellipsoids aligned cleanly with the pushed object body.",
+        "Anisotropic splats carry directional stretch aligned with object surfaces. Updating centers without rotating covariances via $\\Sigma_t = R_t \\Sigma_0 R_t^\\top$ leaves every elongated splat pointing in its old world direction, tearing the object's visual surface apart as it turns.",
       presetPatch: { mode: "sim2", scaleMajor: 0.7, rotationDeg: -20, opacity: 0.85, physicsCoupled: true },
       visibleLayers: ["splats", "physics", "scanline"],
       camera: { scale: 1.08, nx: 0.5, ny: 0.52 }
@@ -816,17 +820,17 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
       kicker: "Concept Check",
       title: "Role of the EWA Perspective Jacobian J",
       question:
-        "In Σ' = J W Σ Wᵀ Jᵀ, what role does the matrix J perform?",
+        "In the EWA screen-space covariance projection $\\Sigma' = J W \\Sigma W^\\top J^\\top$, what distinct geometric job does the matrix $J$ perform after camera transform $W$?",
       options: [
-        "It stores spherical harmonics color coefficients per splat.",
-        "It linearizes perspective camera projection locally so a 3D ellipsoid maps onto a 2D elliptical Gaussian footprint on screen.",
-        "It prevents robot grippers from penetrating solid objects.",
-        "It enforces unit determinant on the rigid collision proxy."
+        "It stores view-dependent spherical harmonics color weights for glossy highlights.",
+        "It locally linearizes perspective pinhole projection around the splat center so a 3D camera-space ellipsoid flattens into a 2D screen ellipse.",
+        "It computes repulsive normal impulses when a gripper touches the collision proxy.",
+        "It enforces front-to-back depth sorting across GPU screen tiles."
       ],
       correctIndex: 1,
-      hint: "Compare W (world-to-camera rigid transform) with J (projection onto 2D image coordinates).",
+      hint: "Separate rigid world-to-camera motion ($W$) from nonlinear pinhole division by depth $z$ ($J$).",
       explanation:
-        "W transforms a 3D splat into camera space, and the first-order affine Jacobian J projects that 3D covariance into a 2D screen ellipse for fast tile rasterization.",
+        "Transform $W$ moves each 3D ellipsoid into camera axes without changing its 3D shape. The first-order affine Jacobian $J$ then approximates perspective division $(x/z, y/z)$ near the splat center, mapping the 3D covariance cleanly into a 2D image-plane ellipse for fast rasterization.",
       presetPatch: { mode: "ewa", scaleMajor: 0.85, rotationDeg: -30, opacity: 0.85, physicsCoupled: true },
       visibleLayers: ["splats", "scanline"],
       camera: { scale: 1.12, nx: 0.5, ny: 0.54 }
@@ -834,27 +838,112 @@ export const lab42GaussianSplatting: LabDefinition<Lab42Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-kerbl-3dgs",
-      title: "Kerbl et al. (2023) 3DGS Math & Rasterization",
+      id: "dd-intro-1-scene-problem",
+      slideId: "intro-1-scene-problem",
+      title: "Explicit 3D Gaussian Primitives vs Implicit Neural Radiance Fields",
+      category: "architecture",
+      markdown: "Vanilla NeRF represents a scene inside the weights of a coordinate MLP, forcing rendering to evaluate dozens of heavy network forward passes along every camera ray. **3D Gaussian Splatting** replaces that implicit network with millions of explicit 3D anisotropic Gaussians carrying position $\\boldsymbol{\\mu}$, covariance $\\Sigma$, opacity $\\alpha$, and spherical harmonics color coefficients. Because splats rasterize directly onto GPU screen tiles without per-sample MLP queries, rendering accelerates from sub-`1` FPS to `100+` FPS at `1080p` [@kerbl2023; @mildenhall2020nerf].",
+      formula: "G(\\mathbf{x}) = \\exp\\!\\left(-\\frac{1}{2}(\\mathbf{x} - \\boldsymbol{\\mu})^\\top \\Sigma^{-1}(\\mathbf{x} - \\boldsymbol{\\mu})\\right)",
+      citations: ["kerbl2023", "mildenhall2020nerf"]
+    },
+    {
+      id: "dd-intro-2-covariance",
+      slideId: "intro-2-covariance",
+      title: "Quaternion-Scale Parameterization of Positive-Definite Covariances",
       category: "theory",
-      markdown: "Each primitive stores mean $\\boldsymbol{\\mu}$, quaternion $q \\mapsto R$, scale $\\mathbf{s}$, opacity $\\alpha$, and spherical harmonics color (angular color coefficients for view-dependent shine). Tile-based GPU rasterization sorts $(tile, depth)$ keys via radix sort and blends front-to-back with early termination once $T < 10^{-4}$.",
-      formula: "\\Sigma = R S S^\\top R^\\top, \\qquad \\Sigma' = J W \\Sigma W^\\top J^\\top",
+      markdown: "In `3DGS`, each splat stores an unnormalized 4D quaternion $\\mathbf{q}$ (normalized to unit length and converted to rotation matrix $R(\\mathbf{q}) \\in SO(3)$) plus log-scales $\\tilde{\\mathbf{s}} \\in \\mathbb{R}^3$ mapped via $s_i = \\exp(\\tilde{s}_i) > 0$. Constructing $\\Sigma = R S S^\\top R^\\top$ ensures every eigenvalue equals $s_i^2 > 0$, making $\\Sigma$ strictly symmetric positive-definite for all $\\mathbf{q}, \\tilde{\\mathbf{s}}$ without projecting onto the PSD cone after gradient updates [@kerbl2023].",
+      formula: "\\Sigma = R(\\mathbf{q})\\,\\operatorname{diag}(e^{2\\tilde{s}_1}, e^{2\\tilde{s}_2}, e^{2\\tilde{s}_3})\\,R(\\mathbf{q})^\\top \\succ 0",
       citations: ["kerbl2023"]
     },
     {
-      id: "dd-ghost-town",
-      title: "Why Static 3DGS Is a Ghost Town",
-      category: "architecture",
-      markdown: "Photometric reconstruction loss $\\mathcal{L}_1 + \\text{D-SSIM}$ optimizes appearance without mass, friction, or signed-distance (inside/outside surface) geometry. Without rigid or continuum MPM (Material Point Method) proxies, simulated robot grippers experience zero contact normal force and pass straight through objects.",
-      formula: "\\mathbf{F}_{\\text{vanilla}} = \\mathbf{0} \\quad \\text{(unconstrained radiance field)}"
+      id: "dd-intro-3-ewa",
+      slideId: "intro-3-ewa",
+      title: "First-Order Affine Jacobian in EWA Splatting",
+      category: "theory",
+      markdown: "Exact perspective projection maps a 3D Gaussian onto a non-Gaussian curved footprint on the image plane. Zwicker's **Elliptical Weighted Average (EWA)** approximation takes the first-order Taylor Jacobian $J$ of pinhole projection $(f_x x/z, f_y y/z)$ evaluated at the splat center $\\mathbf{t} = (t_x, t_y, t_z)$ in camera coordinates. Transforming $\\Sigma' = J W \\Sigma W^\\top J^\\top$ and dropping the third row and column yields an analytical 2D covariance ellipse, though extreme wide-angle fringes suffer slight affine distortion [@kerbl2023].",
+      formula: "J = \\begin{bmatrix} f_x / t_z & 0 & -f_x t_x / t_z^2 \\\\ 0 & f_y / t_z & -f_y t_y / t_z^2 \\end{bmatrix}, \\qquad \\Sigma' = J W \\Sigma W^\\top J^\\top",
+      citations: ["kerbl2023"]
     },
     {
-      id: "dd-robot3dgs",
-      title: "Robot-Aligned 3DGS + Newton",
+      id: "dd-intro-4-alpha-transmittance",
+      slideId: "intro-4-alpha-transmittance",
+      title: "Tile-Based GPU Radix Sorting and Early Ray Termination",
       category: "systems",
-      markdown: "Robot3DGS aligns Gaussian clusters with articulated URDF (Unified Robot Description Format) kinematics and Newton/Warp contact solvers, propagating rigid transforms $(R_t, \\mathbf{t}_t)$ or deformation gradients $F_t$ to each Gaussian mean and covariance $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ for closed-loop real-to-sim-to-real policy training.",
-      formula: "\\boldsymbol{\\mu}_t = R_t\\boldsymbol{\\mu}_0 + \\mathbf{t}_t, \\qquad \\Sigma_t = R_t\\Sigma_0 R_t^\\top",
+      markdown: "To rasterize millions of splats in real time, Kerbl et al. split the image into `16x16` pixel tiles and emit one `(tile_id, view_depth)` key per splat-tile overlap. A single parallel **GPU radix sort** orders all keys front-to-back per tile, letting thread blocks load splats cooperatively into shared memory. Each pixel accumulates $C = \\sum_i c_i \\alpha'_i T_i$ and exits early the instant remaining transmittance drops below $T < 10^{-4}$, skipping hidden background splats completely [@kerbl2023].",
+      formula: "T_i = \\prod_{j=1}^{i-1}(1 - \\alpha'_j), \\qquad C = \\sum_{i=1}^{N} c_i \\alpha'_i T_i \\quad (\\text{stop if } T_i < 10^{-4})",
+      citations: ["kerbl2023"]
+    },
+    {
+      id: "dd-intro-5-ghost-town",
+      slideId: "intro-5-ghost-town",
+      title: "Photometric Supervision vs Physical Geometry and Contact",
+      category: "architecture",
+      markdown: "Vanilla `3DGS` trains with $\\mathcal{L} = (1 - \\lambda)\\mathcal{L}_1 + \\lambda \\mathcal{L}_{\\text{D-SSIM}}$ (typically $\\lambda = 0.2$) plus adaptive density control (splitting large over-reconstructed splats and cloning small under-reconstructed ones). Because floating semi-transparent splats can mimic view-dependent lighting from camera angles without forming a watertight surface or carrying mass, unconstrained radiance fields produce zero contact forces and brittle depth holes under novel robot viewpoints [@kerbl2023; @robot3dgs2026].",
+      formula: "\\mathcal{L}_{\\text{3DGS}} = 0.8\\,\\mathcal{L}_1(I, \\hat{I}) + 0.2\\,\\mathcal{L}_{\\text{D-SSIM}}(I, \\hat{I}), \\qquad \\mathbf{F}_{\\text{contact}} = \\mathbf{0}",
+      citations: ["kerbl2023", "robot3dgs2026"]
+    },
+    {
+      id: "dd-intro-6-sim2",
+      slideId: "intro-6-sim2",
+      title: "Rigid and Continuum Deformation Gradients in Simulation 2.0",
+      category: "systems",
+      markdown: "Simulation 2.0 couples visual Gaussian primitives to GPU physics kernels such as Newton and NVIDIA Warp. For rigid bodies, each physics step yields an exact $SE(3)$ pose $(R_t, \\mathbf{t}_t)$ transforming bound splat means and covariances. For soft cloth, gels, or elastomers simulated with Material Point Method (MPM) or XPBD, local deformation gradients $F_t$ stretch and shear each splat via $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ so visual deformation matches continuum mechanics frame by frame [@robot3dgs2026; @warp2022; @macklin2016xpbd].",
+      formula: "\\boldsymbol{\\mu}_t = R_t\\boldsymbol{\\mu}_0 + \\mathbf{t}_t, \\qquad \\Sigma_t^{\\text{deform}} = F_t \\Sigma_0 F_t^\\top",
+      citations: ["robot3dgs2026", "warp2022", "macklin2016xpbd"]
+    },
+    {
+      id: "dd-cov-factorization",
+      slideId: "cov-factorization",
+      title: "Conditioning, Anisotropy, and Splitting Rules in 3DGS",
+      category: "theory",
+      markdown: "While $\\Sigma = R S S^\\top R^\\top$ guarantees $\\det(\\Sigma) > 0$, extremely stretched needle-like splats ($s_1 \\gg s_2$) can still create aliasing or popping artifacts when viewed edge-on. During optimization, `3DGS` periodically monitors positional gradient magnitudes and scale norms: splats with high view-space gradients and large scales are split into two smaller Gaussians (dividing scale by `1.6`), while overly transparent floaters below an opacity floor are pruned [@kerbl2023].",
+      formula: "\\det(\\Sigma) = \\prod_{k=1}^{3} s_k^2 > 0, \\qquad \\kappa(\\Sigma) = \\left(\\frac{s_{\\max}}{s_{\\min}}\\right)^2",
+      citations: ["kerbl2023"]
+    },
+    {
+      id: "dd-bridge-cov-to-ewa",
+      slideId: "bridge-cov-to-ewa",
+      title: "Low-Pass Filtering in EWA Splatting to Prevent Sub-Pixel Aliasing",
+      category: "systems",
+      markdown: "If a distant Gaussian projects smaller than one pixel on screen, sampling its continuous density at pixel centers causes severe shimmering or missed hits. EWA splatting adds a small isotropic pixel reconstruction variance (typically $+0.3 I_2$ in pixel units) to the projected 2D covariance $\\Sigma'_{2\\times 2}$, acting as a built-in Gaussian low-pass filter that guarantees every visible splat covers a smooth, anti-aliased footprint on screen [@kerbl2023].",
+      formula: "\\Sigma'_{\\text{filter}} = (J W \\Sigma W^\\top J^\\top)_{2\\times 2} + 0.3\\,I_2",
+      citations: ["kerbl2023"]
+    },
+    {
+      id: "dd-ewa-alpha-scanline",
+      slideId: "ewa-alpha-scanline",
+      title: "Exact Backpropagation Through Front-to-Back Alpha Compositing",
+      category: "theory",
+      markdown: "Training `3DGS` requires gradients of pixel color $C$ with respect to every splat's color $c_i$, opacity $\\alpha'_i$, and 2D covariance $\\Sigma'$. Rather than caching per-splat transmittance arrays for millions of rays in GPU VRAM, the backward pass walks each tile's sorted list in **reverse** (back-to-front), reconstructing $T_i = T_{i+1} / (1 - \\alpha'_i)$ on the fly in registers and accumulating suffix color $\\sum_{k>i} c_k \\alpha'_k T_k$ in $O(1)$ memory per pixel [@kerbl2023].",
+      formula: "\\frac{\\partial C}{\\partial \\alpha'_i} = T_i c_i - \\frac{1}{1 - \\alpha'_i}\\sum_{k > i} c_k \\alpha'_k T_k",
+      citations: ["kerbl2023"]
+    },
+    {
+      id: "dd-bridge-render-to-ghost",
+      slideId: "bridge-render-to-ghost",
+      title: "Extracting Collision Proxies From Multi-View Gaussian Clouds",
+      category: "architecture",
+      markdown: "Converting a raw `3DGS` cloud into a contact-capable physics asset requires lifting sparse fuzzy ellipsoids into solid geometry. Modern real-to-sim pipelines segment individual movable objects with foundation vision masks, flatten boundary splats onto surfaces (as in 2DGS or depth-regularized 3DGS), and fit watertight meshes, signed-distance fields, or convex decomposition hulls that serve as fast collision proxies inside Newton or MuJoCo [@robot3dgs2026; @warp2022].",
+      formula: "\\mathcal{M}_{\\text{proxy}} = \\operatorname{ConvexDecomp}\\!\\big(\\operatorname{TSDF}(\\{\\boldsymbol{\\mu}_k, \\Sigma_k, \\alpha_k\\})\\big)",
+      citations: ["robot3dgs2026", "warp2022"]
+    },
+    {
+      id: "dd-ghost-town",
+      slideId: "ghost-town",
+      title: "Why Visuomotor Policies Fail When Trained in Uncoupled Radiance Fields",
+      category: "architecture",
+      markdown: "Closed-loop robotic manipulation relies on tight coupling between visual state and contact mechanics: pushing a mug must slide it, grasping a handle must apply friction, and bumping a table must halt the arm. Training or evaluating policies inside a static vanilla `3DGS` scan breaks that causal loop because visual frames never reflect contact impulses, causing severe sim-to-real failure whenever real fingers encounter unexpected resistance [@robot3dgs2026].",
+      formula: "\\mathbf{x}_{t+1}^{\\text{real}} = f_{\\text{phys}}(\\mathbf{x}_t, \\mathbf{u}_t, \\mathbf{F}_{\\text{contact}}) \\neq \\mathbf{x}_{t+1}^{\\text{ghost}}",
       citations: ["robot3dgs2026"]
+    },
+    {
+      id: "dd-sim2-newton",
+      slideId: "sim2-newton",
+      title: "Velocity-Verlet Contact Integration and Synchronized Real-to-Sim Rollouts",
+      category: "systems",
+      markdown: "In Robot-Aligned 3DGS with Newton/Warp, articulated URDF robot links and object collision proxies step forward at sub-millisecond physics substeps using symplectic Velocity-Verlet or XPBD contact solvers. Only when a camera frame is requested does the renderer transform bound splats by the latest rigid poses $(R_t, \\mathbf{t}_t)$ and rasterize photorealistic RGB-D observations in GPU memory with zero CPU round-trips, enabling thousands of parallel sim-to-real RL environments [@robot3dgs2026; @warp2022; @macklin2016xpbd].",
+      formula: "\\mathbf{v}_{t+\\Delta t/2} = \\mathbf{v}_t + \\frac{\\Delta t}{2m}\\mathbf{F}_t, \\qquad \\mathbf{x}_{t+\\Delta t} = \\mathbf{x}_t + \\Delta t\\,\\mathbf{v}_{t+\\Delta t/2}",
+      citations: ["robot3dgs2026", "warp2022", "macklin2016xpbd"]
     }
   ],
   initSim: (params): Lab42Sim => {

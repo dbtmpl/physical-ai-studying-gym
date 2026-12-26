@@ -529,8 +529,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "intro-1-jet-flow",
       kicker: "Turbomachinery Physics",
       title: "How Nozzles Squeeze Flow and Why Shocks Waste Fuel",
-      body: "Inside a jet engine or rocket nozzle, pressurized hot gas (reservoir **stagnation pressure `p₀₁`** and **total temperature `T₀₁`**, the values reached if gas slows gently to rest) rushes through a narrow waist (**throat `A*`**) toward wider exit **`Ae`**. Engineers must answer two physical questions: what maximum mass flow `ṁ` can squeeze through that fixed throat, and how standing shock waves waste pressure before the gas hits spinning rotor blades. On screen right now is a clean cut through the nozzle duct (blue = subsonic flow).",
-      callout: "Gas accelerates toward the dashed narrow throat A* and then expands into the widening exit cone Ae.",
+      body: "Pinching the tip of a garden hose speeds up water, and a jet engine or rocket nozzle uses that same squeeze on hot, compressible gas. Inside this duct, pressurized gas starts in a high-pressure chamber defined by its **stagnation pressure** $p_{01}$ and **total temperature** $T_{01}$, which are the pressure and temperature the gas would reach if slowed gently to rest with zero loss. From that chamber, gas accelerates through a narrow waist called the **throat** $A^*$ and then enters a widening cone ending at the **exit** $A_e$.\n\nOn screen right now is a clean lengthwise cut through this converging-diverging nozzle, with blue shading marking **subsonic** gas moving slower than the local speed of sound. Engineers designing propulsion ducts must answer two urgent physical questions: what maximum **mass flow rate** $\\dot{m}$ (in kilograms per second) can pass through a fixed throat, and how sudden shock waves waste usable pressure before the gas reaches spinning turbine blades. Next, we lower the outside exhaust pressure to see how fast the throat can pull gas through.",
+      callout: "Gas accelerates toward the dashed narrow throat A* and then enters the widening exit cone Ae; blue shading indicates subsonic speed.",
       presetPatch: { mode: "nozzle", pbRatio: 0.97, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle"],
       focusHandles: [],
@@ -542,8 +542,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "intro-2-choked-plateau",
       kicker: "Sonic Choking",
       title: "Why Lowering Back-Pressure Hits a Choked Plateau",
-      body: "Below the nozzle, the curve plots mass flow `ṁ` (kg/s) against outside **back-pressure ratio `pb/p₀₁`** (note the **reversed horizontal axis**: `pb/p₀₁` drops rightward from `1.0` to `0.05` as suction increases!). Lowering `pb/p₀₁` pulls more gas only until the throat hits `Ma = 1` at critical pressure **`pb₁`** (vertical orange dashed line). Past `pb₁`, pressure drops cannot swim upstream against sonic gas, locking flow flat on the orange **choked plateau `ṁ_max`**.",
-      callout: "Watch the reversed axis (1.0 → 0.05 rightward): past pb₁, lowering back-pressure adds zero extra mass flow.",
+      body: "Slide 1 showed slow subsonic gas flowing gently through the nozzle when outside pressure sits close to the reservoir. To pull more gas through the duct, we reduce the **back-pressure ratio** $p_b / p_{01}$, which compares outside exhaust pressure $p_b$ to upstream stagnation pressure $p_{01}$. On screen now, the bottom chart plots mass flow $\\dot{m}$ (in `kg/s`) against $p_b / p_{01}$. Read the **reversed horizontal axis** carefully: $p_b / p_{01}$ drops from `1.0` on the left down to `0.05` on the right so stronger downstream suction moves rightward.\n\nAt first, lowering $p_b / p_{01}$ pulls more gas through the throat and raises its **Mach number** $Ma$, the ratio of flow speed to local sound speed. Surprisingly, the climb stops dead at the critical pressure $p_{b1}$ (vertical orange dashed line), where the throat hits $Ma = 1$. Because pressure signals travel only at the speed of sound, downstream suction can no longer swim upstream against sonic gas. This real physical barrier locks mass flow permanently onto the flat orange **choked plateau** $\\dot{m}_{\\max}$, and next we inspect what happens inside the widening cone once choking begins.",
+      callout: "Watch the reversed axis (1.0 down to 0.05 rightward): past critical pressure pb1, extra suction adds zero mass flow.",
       presetPatch: { mode: "nozzle", pbRatio: 0.72, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "plateau"],
       focusHandles: [],
@@ -555,8 +555,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "intro-3-axial-regimes",
       kicker: "Shock Placement",
       title: "Axial Mach Jumps, Shocks, and Nozzle Exit Regimes",
-      body: "High `pb` keeps flow subsonic (**Subsonic Venturi**). Once choked, orange supersonic gas (`Ma > 1`) expands past the throat. If `pb` stays above the smooth exit pressure `p_e`, a standing **normal shock** forms inside the duct so subsonic recovery matches `p_e = pb`; the bottom chart shows orange **`Ma(x)`** (`0..2.8`) plunge across `Ma = 1` while green **`p/p₀₁`** (`0..1.0`) jumps up. Lower `pb` gives external **Over-Expanded** oblique shocks, exact **Design Isentropic** (`p_e = pb`), or flaring **Under-Expanded** fans.",
-      callout: "Orange Ma(x) plunges from supersonic Ma₁ to subsonic Ma₂ right at the glowing normal shock bar x/L.",
+      body: "Slide 2 showed that once the throat hits $Ma = 1$, mass flow locks flat no matter how low outside pressure drops. Inside the widening cone downstream of a sonic throat, compressible gas flips everyday intuition upside down: density falls faster than area expands, so **supersonic** gas ($Ma > 1$, orange shading) accelerates even faster as the duct widens. If outside pressure $p_b$ is still too high for smooth supersonic exhaust, nature inserts a **standing normal shock** inside the cone. That real physical compression wall abruptly slams supersonic flow back to subsonic speed so the exit pressure rises smoothly to match $p_b$.\n\nOn the new bottom chart, read two curves from inlet to exit: orange $Ma(x)$ (left axis, `0` to `2.8`) plunges across $Ma = 1$ right at the glowing shock bar, while green $p / p_{01}$ (right axis, `0` to `1.0`) jumps sharply upward. Across back-pressures, the nozzle transitions through five physical regimes: **Subsonic Venturi**, **In-Nozzle Normal Shock**, external **Over-Expanded** oblique shocks, shock-free **Design Isentropic** ($p_e = p_b$), and flaring **Under-Expanded** fans. Next, we measure the exact energy cost of that shock.",
+      callout: "Orange Ma(x) drops abruptly from supersonic Ma1 to subsonic Ma2 at the glowing shock bar while green pressure jumps up.",
       presetPatch: { mode: "nozzle", pbRatio: 0.64, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "axial"],
       focusHandles: [],
@@ -568,8 +568,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "intro-4-mollier",
       kicker: "Second Law",
       title: "Measuring Shock Waste on the Mollier (h, s) Diagram",
-      body: "An **adiabatic** (insulated, zero heat added) nozzle keeps total enthalpy `h₀ = c_p T₀` constant, with specific heat `c_p ≈ 1005 J/(kg·K)` and gas constant `R ≈ 287 J/(kg·K)`. On the bottom-right **Mollier diagram**, static **enthalpy `h = c_p T`** (internal heat energy dropping into speed) plots vertically against **entropy `s`** (`J/(kg·K)`, wasted pressure work), with the **purple dot** tracking axial **Probe `x/L`**. Smooth **isentropic** (reversible) flow drops straight down (`Δs = 0`); a real shock kicks right by `Δs = −R ln(p₀₂/p₀₁) > 0`.",
-      callout: "Follow the purple dot along Probe x/L: vertical drop is ideal isentropic expansion; rightward shift is shock waste Δs.",
+      body: "Slide 3 revealed a sharp pressure jump across a standing normal shock, which raises a subtle puzzle: if the nozzle walls are insulated (**adiabatic**, meaning zero heat enters or leaves), why do shocks hurt jet-engine fuel efficiency? In an insulated duct, total thermal energy per kilogram, called **total enthalpy** $h_0 = c_p T_0$ (with air specific heat $c_p \\approx 1005\\text{ J/(kg}\\cdot\\text{K)}$), stays completely conserved. What a real shock destroys is usable **stagnation pressure** ($p_{02} < p_{01}$), permanently degrading ordered energy into disorderly heat.\n\nWe track that irreversible waste using **specific entropy** $s$ (in `J/(kg·K)`), linked to the gas constant $R \\approx 287\\text{ J/(kg}\\cdot\\text{K)}$. On the new bottom-right **Mollier diagram**, static **enthalpy** $h = c_p T$ (thermal energy still unconverted into speed) plots vertically against entropy $s$ horizontally, while the purple dot tracks the axial **Probe** $x/L$. Ideal **isentropic** (reversible, zero-loss) expansion drops straight down ($\\Delta s = 0$), whereas a normal shock kicks rightward by $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$. Next, we connect this nozzle to spinning turbine blades.",
+      callout: "Follow the purple dot along Probe x/L: straight downward motion is ideal reversible expansion, while rightward drift is shock loss.",
       presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "axial", "mollier"],
       focusHandles: [],
@@ -581,8 +581,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "intro-5-euler-triangles",
       kicker: "Turbine Stage",
       title: "Euler Velocity Triangles: Stator to Spinning Rotor",
-      body: "Just as falling rain looks slanted from a moving train, gas exiting stationary **stator** vanes (station `1`, angle `α₁`) with absolute velocity **`V`** meets **rotor** blades spinning sideways at **`U`** (`U` arrow right) with relative velocity **`W = V − U`** (**velocity triangle `V = W + U`**), then leaves at station `2` (`α₂`). Reference arrows show downward axial flow **`V_x`** (through the row) and sideways tangential swirl **`V_θ`** (around the wheel).",
-      callout: "Riding on the spinning rotor turns absolute gas vector V into blade-relative vector W via V = W + U.",
+      body: "Slides 1 through 4 analyzed a stationary nozzle duct, which acts like the **stator** row of fixed guide vanes inside a jet turbine. Next, hot high-speed gas leaves those stator vanes (station `1`, angle $\\alpha_1$) and strikes a spinning wheel of **rotor** blades moving sideways at wheel speed $U$, before exiting at station `2` (angle $\\alpha_2$). To understand how the gas strikes moving metal, picture rain falling straight down past a moving train window: from inside the train, the raindrops appear slanted backward.\n\nEngineers capture this frame change with the **Euler velocity triangle** $\\mathbf{V} = \\mathbf{W} + \\mathbf{U}$ drawn in the top panel. Blue $\\mathbf{V}$ is the **absolute velocity** seen from the stationary engine casing, green $\\mathbf{U}$ is the sideways rotor speed, and orange $\\mathbf{W} = \\mathbf{V} - \\mathbf{U}$ is the **relative velocity** seen riding on a blade. Notice the dashed reference guide on the left: downward **axial velocity** $V_x$ carries mass straight through the stage, while sideways **tangential swirl** $V_\\theta$ pushes the wheel around. Next, we convert that swirl change into shaft power.",
+      callout: "Riding on the spinning rotor transforms absolute gas velocity V into blade-relative velocity W via the triangle V = W + U.",
       presetPatch: { mode: "euler", pbRatio: 0.52, exitAreaRatio: 1.9, t01K: 950, bladeSpeedU: 280 },
       visibleLayers: ["euler"],
       focusHandles: [],
@@ -594,8 +594,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "intro-6-vki-kpis",
       kicker: "Stage Performance",
       title: "Euler Shaft Power and the 6 VKI-LS59 KPIs",
-      body: "By Euler's turbomachinery equation, shaft power comes directly from turning tangential swirl across the rotor: `Power = ṁ U (V_θ1 − V_θ2)`. Comparing real work `(h₀₁ − h₀₂)` to ideal constant-entropy drop `(h₀₁ − h₀₂,is)` gives **isentropic efficiency `η_is`**. On this **VKI-LS59** turbine cascade, engineers audit all **6 KPIs** together: mass flow `Q`, `Power`, pressure/temperature ratios `Pr`/`Tr`, efficiency `η_is`, and exit angle `α₂`.",
-      callout: "Changing rotor speed U or back-pressure reshapes the triangles and shifts all six VKI-LS59 KPIs simultaneously.",
+      body: "Slide 5 showed how stationary guide vanes and spinning rotor blades turn gas velocity from inlet swirl $V_{\\theta 1}$ to exit swirl $V_{\\theta 2}$. By **Euler's turbomachinery equation**, torque on the shaft comes directly from changing tangential momentum across the rotor, giving shaft power $\\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2})$. To judge how cleanly the stage converts thermal drop into mechanical work, engineers compute **isentropic efficiency** $\\eta_{\\text{is}}$, the ratio of real total-enthalpy drop $(h_{01} - h_{02})$ to the ideal zero-entropy-loss drop $(h_{01} - h_{02,\\text{is}})$ across the same pressure ratio.\n\nOn screen now, the velocity triangles sit above the choked mass-flow plateau for the classic **VKI-LS59** turbine cascade benchmark. Because small angle errors near a blade trailing edge can badly distort torque or mass balance, engineers audit all **6 VKI-LS59 KPIs** together: mass flow $Q$, shaft `Power`, pressure ratio $Pr = p_{01}/p_e$, temperature ratio $Tr = T_{01}/T_e$, efficiency $\\eta_{\\text{is}}$, and exit angle $\\alpha_2$. Next, you take the controls to trigger sonic choking yourself.",
+      callout: "Shifting blade speed U or back-pressure reshapes the velocity triangles and moves all six VKI-LS59 performance metrics together.",
       presetPatch: { mode: "euler", pbRatio: 0.52, exitAreaRatio: 1.9, t01K: 950, bladeSpeedU: 280 },
       visibleLayers: ["euler", "plateau"],
       focusHandles: [],
@@ -691,9 +691,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "area-mach-choking",
       title: "Why Lowering Pressure Stops Increasing Flow",
       body:
-        "In our intro, we defined stagnation conditions `(p₀₁, T₀₁)`, throat area `A*`, gas heat-capacity ratio `γ = 1.4` (for air), and exit back-pressure `pb/p₀₁`. Watch the reversed x-axis (`1.0 → 0.05` rightward) and vertical dashed `pb₁` line: lowering `pb/p₀₁` raises `ṁ` only until the throat hits `Ma = 1`. Past `pb₁`, pressure drops cannot travel upstream, locking mass flow onto `ṁ_max`. Drag **Back-Pressure** on the right nozzle track down to `≤ 0.72`.",
+        "Now let us test the sonic choking ceiling from Slide 2 directly on the live nozzle. Right now, exhaust pressure sits nearly equal to reservoir stagnation pressure $p_{01}$, so air (with heat-capacity ratio $\\gamma = 1.4$) drifts gently through the duct in the blue **Subsonic Venturi** regime. On the bottom chart, the operating dot starts on the steep left ramp of the reversed $p_b / p_{01}$ axis.\n\nUse the **Back-Pressure Handle** on the right edge of the nozzle (or the slider) to increase downstream suction until the throat hits $Ma = 1$ and the dot travels firmly onto the shaded orange **choked plateau** $\\dot{m}_{\\max}$. Watch how mass flow climbs rapidly at first, then freezes completely even as you pull harder.",
       tryPrompt:
-        "Drag the **Back-Pressure Handle** (or slider) down to `≤ 0.72` and watch the dot lock onto the flat choked plateau.",
+        "Increase downstream suction with the Back-Pressure handle or slider until the throat chokes at Mach 1 and the operating dot sits firmly on the flat orange plateau.",
       presetPatch: { mode: "nozzle", pbRatio: 0.97, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["pbRatio"],
       visibleLayers: ["nozzle", "plateau"],
@@ -703,7 +703,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Lower `Back-Pressure Ratio` to `≤ 0.72` until mass flow locks onto the flat choked plateau.",
+        prompt: "Drive the nozzle well past its sonic throat knee so mass flow locks firmly onto the flat orange choked plateau.",
+        hint: "Pull the Back-Pressure handle downward (lowering back-pressure ratio) so the operating dot moves rightward past the vertical dashed critical pressure line and well into the shaded choked zone.",
         check: (sim, params) => {
           const pb = getEffectivePb(sim as TurbomachineryChokingSim, params);
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
@@ -711,19 +712,19 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         },
         progressText: (sim, params) => {
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
-          return `pb/p₀₁ = ${nozzle.pbRatio.toFixed(2)} (target ≤ 0.72) · ṁ = ${nozzle.mDot.toFixed(3)} / ${nozzle.mDotChoked.toFixed(3)} kg/s`;
+          return `pb/p₀₁ = ${nozzle.pbRatio.toFixed(2)} · ṁ = ${nozzle.mDot.toFixed(3)} / ${nozzle.mDotChoked.toFixed(3)} kg/s (${nozzle.choked ? "Choked" : "Subsonic"})`;
         }
       },
       whyExplanation:
-        "Lowering downstream exit pressure pulls more gas through the nozzle only until the narrowest throat hits Mach 1. Beyond that sonic cliff, downstream pressure drops cannot race upstream against sonic flow, locking mass flow onto a flat plateau ṁ_max set purely by p₀₁, T₀₁, and throat area A*.",
+        "You just hit the acoustic speed limit of compressible gas dynamics. Downstream suction communicates upstream via pressure waves moving at local sound speed $a$. Once throat velocity reaches $u = a$ ($Ma = 1$), upstream pressure waves stand frozen at the throat and can never reach the reservoir, locking $\\dot{m}_{\\max}$ strictly to $p_{01}$, $T_{01}$, and throat area $A^*$.",
       takeaway:
-        "Once the nozzle throat hits Mach 1, downstream pressure changes cannot propagate upstream, locking mass flow at its choked maximum.",
+        "Once a nozzle throat hits Mach 1, downstream pressure signals cannot travel upstream, capping mass flow at its choked ceiling.",
       formalization: {
         label: "Area-Mach Relation & Choked Mass Flow",
         formula:
           "\\left(\\frac{A}{A^*}\\right)^2 = \\frac{1}{M^2}\\left[\\frac{2}{\\gamma+1}\\left(1+\\frac{\\gamma-1}{2}M^2\\right)\\right]^{\\frac{\\gamma+1}{\\gamma-1}}, \\qquad \\dot{m}_{\\max} = \\frac{p_{01}A^*}{\\sqrt{T_{01}}}\\sqrt{\\frac{\\gamma}{R}}\\left(\\frac{2}{\\gamma+1}\\right)^{\\frac{\\gamma+1}{2(\\gamma-1)}}",
         note:
-          "For $p_b/p_{01} \\le p_{b,1}/p_{01}$, the throat locks at $M = 1$ and $\\dot{m} = \\dot{m}_{\\max}$ regardless of further back-pressure drops [@anderson2010].",
+          "Whenever $p_b/p_{01}$ drops at or below the critical sonic knee $p_{b1}/p_{01}$, the throat stays pinned at $M = 1$ and $\\dot{m} = \\dot{m}_{\\max}$ regardless of further exhaust suction.",
         citations: ["anderson2010"]
       }
     },
@@ -734,9 +735,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         {
           id: "bridge-plateau-to-axial",
           kicker: "Concept Bridge",
-          title: "Switching From Mass-Flow Plateau to Axial Ma(x) & p/p₀₁",
-          body: "Step 1 proved mass flow locks flat once `pb/p₀₁` drops past `pb₁`. To see what happens inside the widening diverger next, the bottom chart swaps the plateau curve for **Axial Mach `Ma(x)`** (orange curve, left axis `0..2.8`) and **pressure ratio `p/p₀₁`** (green curve, right axis `0..1.0`) from inlet to exit. Adjusting `Ae/A*` widens the exit so supersonic gas speeds up further before snapping through a stronger shock (`pb₂` marks when the shock reaches the exit lip).",
-          callout: "Drag the right-side vertical pb track downward (or widen Ae/A*) to sweep the glowing shock bar downstream.",
+          title: "Switching From Mass-Flow Plateau to Axial Ma(x) & p/p01",
+          body: "Step 1 proved that mass flow locks completely flat once back-pressure drops past the sonic knee $p_{b1}$. Yet lowering outside pressure even further still changes the flow dramatically inside the widening diverger downstream of the throat. To watch that internal motion directly, the bottom panel swaps the mass-flow plateau for two curves plotted along the duct axis $x/L$: orange **Mach number** $Ma(x)$ (left axis, `0` to `2.8`) and green **static pressure ratio** $p / p_{01}$ (right axis, `0` to `1.0`).\n\nNotice the glowing vertical shock bar where orange $Ma(x)$ plunges from supersonic to subsonic speed and green pressure jumps up. Lowering back-pressure or reshaping the **exit area ratio** $A_e / A^*$ moves that shock toward the exit lip (critical pressure $p_{b2}$), which we control next.",
+          callout: "Orange Ma(x) and green p/p01 show exactly where supersonic expansion snaps through a standing normal shock inside the cone.",
           presetPatch: { mode: "nozzle", pbRatio: 0.74, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
           visibleLayers: ["nozzle", "axial"],
           focusHandles: [],
@@ -746,9 +747,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         }
       ],
       body:
-        "Step 1 locked mass flow at the sonic throat. Inside the widening diverger, supersonic gas speeds past `Ma = 1` (orange shading). When `pb/p₀₁` stays above `pb₂`, a standing normal shock jumps `Ma(x)` (orange) down across `Ma = 1` and `p/p₀₁` (green) up so exit pressure reaches `p_e = pb`. Lower `pb/p₀₁` on the right vertical track to `≤ 0.52` (or adjust `Ae/A*`) to march the shock past `x/L ≥ 0.85` or out the exit.",
+        "In Step 1, you choked the throat so supersonic gas (orange shading) expands into the widening cone. Right now, downstream pressure sits high enough that a standing **normal shock** forms partway down the diverger: orange $Ma(x)$ drops below `1` and green $p / p_{01}$ jumps up so the remaining subsonic duct can diffuse pressure up to match $p_e = p_b$.\n\nRemember that the shock moves automatically to whatever duct cross-section balances exit pressure. Adjust downstream back-pressure or the exit cone width until you push the standing shock nearly to the nozzle exit rim (or expel it out of the duct entirely), watching how the pre-shock Mach number $Ma_1$ strengthens as the shock marches into wider area.",
       tryPrompt:
-        "Lower `pb/p₀₁` to `≤ 0.52` (or adjust `Ae/A*`) to march the orange normal shock past `x/L ≥ 0.85` or out the exit.",
+        "Use the Back-Pressure handle or exit area control to push the glowing normal shock almost to the nozzle exit lip or clear it out of the duct completely.",
       presetPatch: { mode: "nozzle", pbRatio: 0.74, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["pbRatio", "exitAreaRatio"],
       visibleLayers: ["nozzle", "axial"],
@@ -758,7 +759,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Lower `pb/p₀₁` to `≤ 0.52` (or adjust `Ae/A*`) to march the shock past `x/L ≥ 0.85` or out of the nozzle.",
+        prompt: "Sweep the standing normal shock near the exit rim or clear it completely out of the diverging cone.",
+        hint: "Lowering outside back-pressure reduces the pressure rise needed after the shock, letting supersonic gas expand farther down the cone before snapping through the shock.",
         check: (sim, params) => {
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
           return (nozzle.xShock !== null && nozzle.xShock >= 0.85) || (nozzle.choked && nozzle.xShock === null);
@@ -766,20 +768,20 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         progressText: (sim, params) => {
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
           return nozzle.xShock !== null
-            ? `Shock at x/L = ${nozzle.xShock.toFixed(2)} (target ≥ 0.85 or exit)`
-            : `Shock exited nozzle! (${regimeLabel(nozzle.regime).text})`;
+            ? `Shock at x/L = ${nozzle.xShock.toFixed(2)} · Pre-shock Ma₁ = ${(nozzle.shockMach1 ?? nozzle.exitMach).toFixed(2)}`
+            : `Shock cleared exit! (${regimeLabel(nozzle.regime).text})`;
         }
       },
       whyExplanation:
-        "When exit back pressure sits too high for shock-free supersonic exhaust, a standing normal shock forms inside the diverger to match p_e = p_b. Lowering back pressure reduces the needed subsonic pressure rise, marching the shock downstream into wider area ratios with stronger pre-shock Ma₁ until it clears the exit.",
+        "You just controlled the exact Rankine-Hugoniot shock balance inside a compressible duct. Lowering exhaust pressure shrinks the pressure boost that subsonic diffusion must supply after the shock. That lets supersonic expansion continue into wider cross-sections with higher pre-shock Mach number $Ma_1$, marching the shock steadily downstream until it clears the exit plane.",
       takeaway:
-        "Lower exit back pressure demands less post-shock subsonic recovery, marching the normal shock downstream to larger area ratios and stronger pre-shock Mach numbers.",
+        "Lower exit back-pressure requires less post-shock subsonic pressure rise, marching the normal shock into wider area ratios until it exits the duct.",
       formalization: {
         label: "Exact Normal-Shock Placement via Effective Throat",
         formula:
           "\\frac{A^*_2}{A^*_1} = \\frac{p_{01}}{p_{02}}(M_1), \\qquad p_e = p_b",
         note:
-          "Between critical pressures $p_{b,2} \\le p_b < p_{b,1}$, a Rankine-Hugoniot shock stands at the unique area $A_s$ whose downstream subsonic diffusion reaches $p_e = p_b$ [@anderson2010; @dixon2014turbo].",
+          "Between upper and lower critical pressures $p_{b2} \\le p_b < p_{b1}$, a standing shock locates at the unique area $A_s$ whose downstream subsonic recovery satisfies $p_e = p_b$.",
         citations: ["anderson2010", "dixon2014turbo"]
       }
     },
@@ -791,8 +793,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
           id: "bridge-shock-to-mollier",
           kicker: "Concept Bridge",
           title: "Measuring Shock Waste With the Mollier (h, s) Diagram",
-          body: "Step 2 moved the normal shock out of the nozzle. Why do turbine designers care so much where that shock stands? Even though an insulated shock keeps total enthalpy h₀ = c_p T₀ unchanged, irreversible compression destroys usable stagnation pressure (p₀₂ < p₀₁). The Mollier diagram plots static enthalpy h = c_p T vertically against specific entropy s horizontally. Ideal reversible expansion drops straight down (Δs = 0), whereas a shock kicks the purple line rightward by Δs = −R ln(p₀₂ / p₀₁) > 0.",
-          callout: "Notice how rightward drift on the bottom-right (h, s) chart directly measures wasted mechanical work potential.",
+          body: "Step 2 pushed a standing normal shock out of the nozzle cone, but why do propulsion engineers spend years eliminating shocks inside turbine passages? Even though an insulated (**adiabatic**) shock preserves total enthalpy $h_0 = c_p T_0$, violent compression across the thin shock wall is thermodynamically irreversible and destroys usable stagnation pressure ($p_{02} < p_{01}$).\n\nTo make that hidden loss visible, we now add the **Mollier diagram** on the bottom right, plotting static **enthalpy** $h = c_p T$ vertically against **specific entropy** $s$ horizontally. Ideal reversible expansion drops straight down ($\\Delta s = 0$), whereas a real normal shock kicks the purple path sharply rightward by $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$. Next, you will probe across the shock and then eliminate its entropy tax.",
+          callout: "Rightward motion on the bottom-right Mollier (h, s) chart directly measures irreversible work lost to the shock.",
           presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
           visibleLayers: ["nozzle", "axial", "mollier"],
           focusHandles: [],
@@ -802,9 +804,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         }
       ],
       body:
-        "Turbine designers care where shocks stand because every irreversible shock destroys usable pressure work while insulated total enthalpy stays constant. Start at **back-pressure ratio `pb/p₀₁ = 0.60`** (exit pressure over inlet stagnation pressure), where a standing normal shock drives an irreversible entropy jump **`Δs > 100 J/(kg·K)`** rightward along the purple **Mollier `(h, s)` enthalpy-entropy curve** (static enthalpy `h` vertical vs specific entropy `s` horizontal). Drag purple **Probe `x/L`** across the shock bar, then lower **`pb/p₀₁`** below `0.46` to sweep the shock out the exit (`Δs = 0.0`).",
+        "Right now, a strong standing normal shock sits inside the diverging cone and imposes an irreversible entropy tax $\\Delta s$ exceeding `100 J/(kg·K)`. Notice the purple path on the bottom-right **Mollier diagram**: it falls vertically during smooth supersonic expansion, then leaps horizontally rightward right at the shock front.\n\nFirst, slide the purple axial **Probe** $x/L$ across the glowing shock bar to see static enthalpy $h$ jump upward while entropy $s$ shifts right. Then adjust downstream back-pressure until the choked nozzle switches to shock-free supersonic expansion and the Mollier curve collapses into a pure vertical isentropic drop with near-zero entropy jump.",
       tryPrompt:
-        "Drag **Probe `x/L`** across the shock bar, then lower `pb/p₀₁` below `0.46` to collapse `Δs` to `0.0 J/kgK` on the Mollier plot.",
+        "Slide the axial Probe across the shock to inspect the Mollier jump, then transition the choked nozzle into shock-free expansion so the entropy tax collapses to zero.",
       presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["pbRatio", "t01K"],
       visibleLayers: ["nozzle", "axial", "mollier"],
@@ -814,40 +816,41 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Compare shock loss (`Δs > 0`) vs shock-free expansion (`Δs = 0`) by lowering `pb/p₀₁` until `Δs < 1 J/kgK`.",
+        prompt: "Eliminate the internal shock so the choked nozzle expands vertically along the Mollier chart with negligible entropy jump.",
+        hint: "Keep lowering downstream back-pressure until the glowing shock bar clears the exit lip, collapsing the rightward entropy jump into a vertical constant-entropy line.",
         check: (sim, params) => {
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
           return nozzle.choked && nozzle.deltaS < 1.0;
         },
         progressText: (sim, params) => {
           const { nozzle } = getThermoState(sim as TurbomachineryChokingSim, params);
-          return `Entropy jump Δs = ${nozzle.deltaS.toFixed(1)} J/kgK (target 0.0)`;
+          return `Entropy jump Δs = ${nozzle.deltaS.toFixed(1)} J/kgK · Regime: ${regimeLabel(nozzle.regime).text}`;
         }
       },
       whyExplanation:
-        "Total enthalpy h₀ stays conserved across an adiabatic shock, yet irreversible compression destroys usable stagnation pressure p₀ and jumps entropy rightward on the Mollier chart. Clearing the shock restores a vertical constant-entropy expansion (Δs = 0) with maximum usable exit kinetic energy.",
+        "You just verified the Second Law of Thermodynamics directly on a supersonic duct. An insulated normal shock conserves total enthalpy $h_0$, so static temperature and enthalpy rebound upward after the shock, yet irreversible compression permanently destroys stagnation pressure $p_0$. Sweeping the shock out of the duct restores a vertical $\\Delta s = 0$ expansion that converts the maximum possible heat into exit kinetic energy.",
       microCheck: {
         question:
-          "On the Mollier $(h, s)$ diagram, why does a normal shock appear as a rightward jump while an ideal expansion is vertical?",
+          "A jet-engine designer checks the Mollier $(h, s)$ trace of an insulated supersonic diffuser containing a standing normal shock. Why does the curve jump sharply rightward instead of dropping straight down?",
         options: [
-          "Stagnation pressure drops ($p_{02} < p_{01}$), generating irreversible entropy $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$",
-          "The nozzle adds heat to the flow across the shock front",
-          "Enthalpy $h_0$ drops to zero inside the shock",
-          "Static pressure drops below zero across the standing shock"
+          "Irreversible compression lowers stagnation pressure ($p_{02} < p_{01}$), creating a positive entropy jump $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$ even though total enthalpy $h_0$ is conserved",
+          "The thin shock front absorbs external heat through the insulated nozzle walls, raising total temperature $T_0$",
+          "Total enthalpy $h_0$ drops by half across the shock while stagnation pressure stays constant",
+          "Static pressure becomes negative behind the shock, reversing the horizontal entropy axis"
         ],
         correctIndex: 0,
-        hint: "Watch the purple `(h, s)` curve at `pb/p₀₁ = 0.60` vs `0.40`: vertical means constant entropy `s`, rightward means entropy increase.",
+        hint: "Remember that an adiabatic shock adds zero heat (so $h_0$ is unchanged), while irreversible losses reduce $p_{02}/p_{01}$ below `1`.",
         explanation:
-          "An adiabatic shock conserves $h_0 = c_p T_0$, but irreversible compression destroys $p_0$, shifting entropy right by $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$."
+          "With no heat transfer or shaft work across a stationary normal shock, First-Law energy keeps $h_0 = c_p T_0$ constant. Second-Law irreversibility destroys stagnation pressure ($p_{02} < p_{01}$), making $\\Delta s = -R\\ln(p_{02}/p_{01})$ strictly positive and kicking the Mollier trace rightward."
       },
       takeaway:
-        "Normal shocks preserve stagnation enthalpy h₀ while destroying stagnation pressure p₀, paying an irreversible entropy tax Δs = −R ln(p₀₂/p₀₁).",
+        "Normal shocks preserve total enthalpy while destroying stagnation pressure, imposing an irreversible entropy tax $\\Delta s = -R\\ln(p_{02}/p_{01})$.",
       formalization: {
         label: "Mollier (h, s) Second-Law Shock Loss",
         formula:
           "h = c_p T, \\qquad \\Delta s = s_2 - s_1 = -R\\ln\\!\\left(\\frac{p_{02}}{p_{01}}\\right) \\ge 0",
         note:
-          "Reversible aerodynamic expansion drops vertically on the Mollier chart ($\\Delta s = 0$), whereas shock irreversibility shifts right and penalizes stage efficiency [@dixon2014turbo; @ferziger2020].",
+          "Reversible aerodynamic expansion drops vertically on the Mollier chart ($\\Delta s = 0$), whereas shock irreversibility shifts right and directly reduces turbine stage efficiency.",
         citations: ["dixon2014turbo", "ferziger2020"]
       }
     },
@@ -859,8 +862,8 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
           id: "bridge-nozzle-to-euler",
           kicker: "Concept Bridge",
           title: "Turning Swirling Gas Into Shaft Power (Velocity Triangles)",
-          body: "Steps 1 to 3 analyzed a stationary nozzle duct. A real jet turbine follows that stator nozzle with a spinning wheel of rotor blades moving sideways at speed U. To track flow angles entering and leaving the moving blades, engineers draw velocity triangles satisfying V = W + U: absolute gas velocity V (blue), blade speed U (green), and gas velocity relative to the moving blade W (orange). By Euler's turbomachinery equation, shaft power equals ṁ U (V_θ1 − V_θ2), linking tangential swirl turning straight to torque, pressure ratio Pr, temperature ratio Tr, isentropic efficiency η_is, and exit angle α₂.",
-          callout: "Drag the green U vector tip to see how matching blade speed to gas swirl reshapes all 6 VKI-LS59 KPIs at once.",
+          body: "Steps 1 through 3 studied a stationary nozzle duct, where gas accelerates but produces zero shaft work. Inside a real jet turbine, that stationary stator nozzle feeds hot, swirling gas directly into a spinning rotor wheel moving sideways at blade speed $U$. Because the blades move, engineers connect absolute gas velocity $\\mathbf{V}$ (blue), blade motion $\\mathbf{U}$ (green), and blade-relative gas velocity $\\mathbf{W}$ (orange) with the vector triangle $\\mathbf{V} = \\mathbf{W} + \\mathbf{U}$.\n\nBy **Euler's turbomachinery equation**, shaft power equals $\\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2})$, tying tangential swirl turning directly to torque, pressure ratio $Pr$, temperature ratio $Tr$, isentropic efficiency $\\eta_{\\text{is}}$, and exit angle $\\alpha_2$. Next, you will drive the rotor off-design to see all six **VKI-LS59** metrics respond together.",
+          callout: "Drag the green blade-speed handle U to watch relative angles W and all six VKI-LS59 turbine metrics shift simultaneously.",
           presetPatch: { mode: "euler", pbRatio: 0.50, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
           visibleLayers: ["euler", "plateau"],
           focusHandles: [],
@@ -870,9 +873,9 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
         }
       ],
       body:
-        "Moving past the stationary duct, a real turbine extracts shaft work by turning swirling gas through spinning rotor blades. Compare **stator exit (`α₁`)** and **rotor exit (`α₂`)** **velocity triangles** (`V = W + U`: absolute speed `V`, relative speed `W`, and sideways **rotor blade speed `U`**) beside the choked plateau. Sweep **Rotor Blade Speed (U)** by `≥ 60 m/s` from `260 m/s` to see all six VKI-LS59 metrics shift together: mass flow `Q`, shaft power (`kW`), **pressure ratio `Pr` (`p₀₁/pₑ`)**, **temperature ratio `Tr` (`T₀₁/Tₑ`)**, **isentropic efficiency `η_is`**, and exit angle `α₂`.",
+        "We are now in the **VKI-LS59** turbine stage view, showing the stator-exit (inlet, angle $\\alpha_1$) and rotor-exit (angle $\\alpha_2$) velocity triangles above the choked mass-flow plateau. Notice how changing the wheel speed $U$ tilts the orange blade-relative velocity vector $\\mathbf{W}$, changing how cleanly the flow enters the spinning blades and how much tangential swirl $V_\\theta$ is extracted.\n\nDrive this turbine stage substantially off its starting operating speed by spinning the rotor much faster or much slower using the green blade-speed handle or slider. Watch how shaft power (`kW`), pressure ratio $Pr$, temperature ratio $Tr$, isentropic efficiency $\\eta_{\\text{is}}$, and exit flow angle $\\alpha_2$ all shift together in the Inspector and header.",
       tryPrompt:
-        "Sweep **Rotor Blade Speed (U)** by `≥ 60 m/s` from `260 m/s` (slider or green `U` handle) to inspect power, pressure ratio, and efficiency.",
+        "Drive the rotor wheel substantially faster or slower than its starting speed using the green U handle or slider, then watch the velocity triangles and all six VKI-LS59 KPIs shift.",
       presetPatch: { mode: "euler", pbRatio: 0.50, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleControls: ["bladeSpeedU", "t01K"],
       visibleLayers: ["euler", "plateau"],
@@ -882,24 +885,25 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Tune `Rotor Blade Speed (U)` away from `260 m/s` by `≥ 60 m/s` (`≤ 200` or `≥ 320 m/s`).",
+        prompt: "Push the turbine stage into an off-design operating regime by shifting rotor blade speed substantially faster or slower than its starting speed.",
+        hint: "Drag the green U vector handle left or right (or slide Rotor Blade Speed well away from its mid-range starting value) until the triangles tilt noticeably and shaft power shifts.",
         check: (sim, params) => Math.abs(getEffectiveBladeSpeed(sim as TurbomachineryChokingSim, params) - 260) >= 60,
         progressText: (sim, params) => {
           const u = getEffectiveBladeSpeed(sim as TurbomachineryChokingSim, params);
           const { kpis } = getThermoState(sim as TurbomachineryChokingSim, params);
-          return `U = ${Math.round(u)} m/s (Δ = ${Math.round(Math.abs(u - 260))}/60) · Power = ${kpis.power.toFixed(1)} kW`;
+          return `Blade U = ${Math.round(u)} m/s · Shift = ${Math.round(Math.abs(u - 260))} m/s · Power = ${kpis.power.toFixed(1)} kW`;
         }
       },
       whyExplanation:
-        "In a spinning turbine stage, rotor blade speed U reshapes relative velocity W and controls how much tangential swirl V_θ converts into shaft work. Shifting U alters mass flow Q, power, Pr, Tr, efficiency η_is, and exit angle α₂ simultaneously, which is why turbomachinery designs are always judged across all six integrated KPIs.",
+        "You just observed why turbine stages operate best near a narrow design wheel speed. Changing rotor speed $U$ alters both the direct torque lever $U$ and the relative incidence vector $\\mathbf{W} = \\mathbf{V} - \\mathbf{U}$, which reshapes exit swirl $V_{\\theta 2}$, exit angle $\\alpha_2$, and shock or incidence losses. Auditing all six integrated VKI-LS59 metrics together ensures any solver or surrogate respects global work and conservation.",
       takeaway:
-        "Turbine shaft power depends on Euler whirl turning U(Vθ1 − Vθ2), so engineering models must preserve all 6 VKI-LS59 KPIs alongside local field accuracy.",
+        "Turbine shaft power depends on Euler swirl turning $\\dot{m} U (V_{\\theta 1} - V_{\\theta 2})$, coupling rotor speed directly to all six VKI-LS59 stage metrics.",
       formalization: {
         label: "Euler Turbomachinery Work & VKI-LS59 KPIs",
         formula:
           "\\mathbf{V} = \\mathbf{W} + \\mathbf{U}, \\qquad \\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2}), \\qquad \\eta_{is} = \\frac{h_{01} - h_{02}}{h_{01} - h_{02,is}}",
         note:
-          "VKI-LS59 turbine cascades are audited on 6 integrated KPIs: `Q`, `power`, `Pr`, `Tr`, `η_is` (field `eth_is`), and `α₂` (`angle_out`) [@dixon2014turbo; @geotransolver2025].",
+          "VKI-LS59 turbine cascades are audited across six integrated engineering metrics: mass flow $Q$, shaft power, pressure ratio $Pr$, temperature ratio $Tr$, isentropic efficiency $\\eta_{\\text{is}}$, and exit angle $\\alpha_2$.",
         citations: ["dixon2014turbo", "geotransolver2025"]
       }
     }
@@ -909,17 +913,17 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "lab15-q1-choked-plateau",
       title: "Why Mass Flow Stops Climbing Once Choked",
       question:
-        "Once a converging-diverging nozzle throat reaches Ma = 1, why does lowering exit back-pressure pb/p₀₁ from 0.70 down to 0.20 NOT increase mass flow ṁ?",
+        "During a rocket nozzle test, engineers lower exhaust back-pressure $p_b/p_{01}$ from `0.68` down to `0.18` while holding chamber pressure $p_{01}$ and temperature $T_{01}$ fixed, yet the mass-flow gauge stays completely frozen. Why?",
       options: [
-        "Because air density drops to zero instantaneously at pb/p₀₁ = 0.70",
-        "Because sonic throat speed blocks downstream pressure drops from traveling upstream to pull extra mass through A*",
-        "Because static enthalpy h becomes negative inside the diverging cone",
-        "Because rotor blade speed U automatically brakes mass flow"
+        "Air density inside the diverging cone drops instantly to zero once $p_b/p_{01}$ falls below `0.70`.",
+        "Once the throat reaches $Ma = 1$, pressure waves cannot travel upstream against sonic gas, locking mass flow at $\\dot{m}_{\\max}$ set by $p_{01}$, $T_{01}$, and $A^*$.",
+        "Static enthalpy $h$ turns negative inside the widening cone and cancels incoming momentum.",
+        "Wall friction automatically doubles whenever exhaust pressure drops below half of reservoir pressure."
       ],
       correctIndex: 1,
-      hint: "Think about how fast pressure warnings can travel against gas already moving at Mach 1 inside the throat.",
+      hint: "Ask how fast a downstream pressure drop can send a signal upstream through gas already moving at the speed of sound.",
       explanation:
-        "Pressure disturbances propagate at the speed of sound a. When throat gas speed reaches u = a (Ma = 1), exit pressure drops cannot travel upstream past the throat, so inlet flow and mass flow lock onto ṁ_max determined solely by p₀₁, T₀₁, and A*.",
+        "Pressure disturbances travel at local sound speed $a$. Once throat velocity reaches $u = a$ ($Ma = 1$), downstream suction cannot propagate upstream past the throat, so the reservoir never feels lower exhaust pressures and mass flow stays pinned at $\\dot{m}_{\\max}$.",
       presetPatch: { mode: "nozzle", pbRatio: 0.50, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "plateau"],
       hudIndices: [0, 1]
@@ -928,17 +932,17 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "lab15-q2-shock-motion",
       title: "Moving the Normal Shock With Back-Pressure",
       question:
-        "A standing normal shock sits halfway down the diverging section at x/L = 0.65. What happens when you slowly lower exit back-pressure pb/p₀₁?",
+        "A standing normal shock sits partway down a choked nozzle diverger at $x/L = 0.65$. As an operator slowly lowers the outside back-pressure $p_b/p_{01}$, how does the shock respond?",
       options: [
-        "The shock marches upstream into the converging inlet",
-        "The shock disappears and mass flow reverses backward",
-        "The shock marches downstream into a wider area ratio (stronger pre-shock Ma₁) until it exits the nozzle",
-        "The shock stays frozen at x/L = 0.65 for all back-pressures"
+        "It marches upstream into the converging inlet and unchokes the throat immediately.",
+        "It vanishes immediately while reversing the flow direction inside the exit cone.",
+        "It marches downstream into wider area ratios with higher pre-shock $Ma_1$ until it exits the nozzle lip.",
+        "It remains pinned at $x/L = 0.65$ because the throat is already choked."
       ],
       correctIndex: 2,
-      hint: "Lower exit pressure requires less post-shock subsonic pressure rise, allowing supersonic expansion to continue farther down the duct.",
+      hint: "Lower outside pressure requires less subsonic pressure rise after the shock, allowing supersonic flow to expand farther down the cone.",
       explanation:
-        "Between the upper and lower critical exit pressures, lowering pb lets the flow expand to a wider area ratio (higher Ma₁) before snapping through a stronger shock so downstream subsonic recovery still lands at p_e = p_b.",
+        "Even though throat mass flow is frozen, the diverging cone still adjusts to match exit pressure $p_e = p_b$. Lowering $p_b$ lets supersonic gas expand to a wider area and higher $Ma_1$ before snapping through a stronger shock until the shock clears the exit plane.",
       presetPatch: { mode: "nozzle", pbRatio: 0.64, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "axial"],
       hudIndices: [0, 2]
@@ -947,17 +951,17 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "lab15-q3-entropy-sign",
       title: "Adiabatic Shock Enthalpy vs Entropy",
       question:
-        "Across an insulated normal shock wave, which thermodynamic pair accurately describes total enthalpy h₀ and specific entropy s?",
+        "Hot gas crosses a stationary normal shock inside an insulated nozzle duct. Which statement correctly pairs what happens to total enthalpy $h_0$ and specific entropy $s$?",
       options: [
-        "h₀ drops sharply while s stays exactly zero",
-        "Both h₀ and s decrease by half",
-        "h₀ rises above inlet h₀₁ while s decreases",
-        "h₀ stays conserved (constant) while s jumps strictly upward (Δs = −R ln(p₀₂/p₀₁) > 0)"
+        "Total enthalpy $h_0$ drops steeply across the shock while specific entropy $s$ stays unchanged.",
+        "Both total enthalpy $h_0$ and specific entropy $s$ drop because kinetic energy converts back into heat.",
+        "Total enthalpy $h_0$ increases above inlet $h_{01}$ while entropy drops below zero.",
+        "Total enthalpy $h_0$ remains strictly conserved while entropy jumps upward by $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$."
       ],
       correctIndex: 3,
-      hint: "No heat crosses the thin shock front (adiabatic), yet p₀₂ < p₀₁ is strictly less than 1.",
+      hint: "Separate First-Law energy conservation in an insulated duct from Second-Law irreversibility when stagnation pressure drops.",
       explanation:
-        "With zero heat transfer or shaft work across a stationary normal shock, First-Law energy keeps h₀ = c_p T₀ unchanged. Meanwhile, Second-Law irreversibility destroys stagnation pressure (p₀₂/p₀₁ < 1), making Δs = −R ln(p₀₂/p₀₁) strictly positive.",
+        "Because no heat or shaft work crosses a stationary insulated shock, First-Law energy keeps $h_0 = c_p T_0$ constant. Meanwhile, irreversible viscous dissipation inside the thin shock destroys stagnation pressure ($p_{02} < p_{01}$), producing a strictly positive entropy jump $\\Delta s > 0$.",
       presetPatch: { mode: "nozzle", pbRatio: 0.60, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["nozzle", "axial", "mollier"],
       hudIndices: [3]
@@ -966,17 +970,17 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "lab15-q4-velocity-triangle",
       title: "Reading the Euler Velocity Triangle",
       question:
-        "In a VKI-LS59 rotor blade row moving sideways at speed U, which vector sum connects absolute gas velocity V and blade-relative gas velocity W?",
+        "Gas leaves a stationary stator vane at absolute velocity $\\mathbf{V}$ and enters a turbine rotor moving sideways at velocity $\\mathbf{U}$. Which vector relation defines the blade-relative velocity $\\mathbf{W}$ felt by the spinning metal?",
       options: [
-        "V = W + U (absolute velocity equals relative velocity plus blade motion)",
-        "V = W × U (cross product sets exit angle α₂)",
-        "W = V + U (relative velocity adds blade speed forward)",
-        "U = V + W (blade speed equals the sum of gas velocities)"
+        "$\\mathbf{V} = \\mathbf{W} + \\mathbf{U}$, so riding on the moving rotor gives $\\mathbf{W} = \\mathbf{V} - \\mathbf{U}$.",
+        "$\\mathbf{W} = \\mathbf{V} + \\mathbf{U}$, because spinning faster pushes relative velocity further forward in the wheel direction.",
+        "$\\mathbf{V} = \\mathbf{W} \\times \\mathbf{U}$, because rotational torque acts perpendicular to the axial plane.",
+        "$\\mathbf{U} = \\mathbf{V} + \\mathbf{W}$, so blade speed always exceeds absolute gas speed."
       ],
       correctIndex: 0,
-      hint: "Imagine walking at velocity W inside a moving train traveling at velocity U: what is your speed seen from the ground?",
+      hint: "Use the train analogy: absolute speed seen from the ground equals your velocity inside the train plus the train's own velocity.",
       explanation:
-        "Just like walking inside a moving train, the gas velocity seen by the stationary ground frame (V) equals the gas velocity seen riding on the blade (W) plus the blade's own velocity (U): V = W + U.",
+        "Transforming between the stationary casing frame and the spinning rotor frame adds the frame's motion: $\\mathbf{V} = \\mathbf{W} + \\mathbf{U}$. Rearranging gives the relative velocity $\\mathbf{W} = \\mathbf{V} - \\mathbf{U}$ that determines blade incidence angle and shock losses.",
       presetPatch: { mode: "euler", pbRatio: 0.52, exitAreaRatio: 1.9, t01K: 950, bladeSpeedU: 280 },
       visibleLayers: ["euler", "plateau"],
       hudIndices: [1, 4]
@@ -985,17 +989,17 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
       id: "lab15-q5-euler-work",
       title: "Why Six KPIs Matter Beyond Local Field Accuracy",
       question:
-        "According to Euler's turbomachinery equation Power = ṁ U (V_θ1 − V_θ2), why can a turbine-blade simulation with small local surface pressure error still mispredict shaft power badly?",
+        "A fast CFD surrogate achieves low average surface-pressure error on the VKI-LS59 turbine blade, yet predicts shaft power off by `18%`. Using Euler's equation $\\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2})$, why does that happen?",
       options: [
-        "Because shaft power depends only on inlet temperature T₀₁ and ignores flow speed",
-        "Because tiny errors in exit flow angle α₂ or mass flow Q shift tangential whirl turning (V_θ1 − V_θ2) and integrated power directly",
-        "Because surface pressure error always equals zero inside choked nozzles",
-        "Because Euler's equation only applies to stationary wind-tunnel plates"
+        "Euler's shaft power depends solely on inlet temperature $T_{01}$ and ignores gas velocity completely.",
+        "Small systematic errors in predicted exit flow angle $\\alpha_2$ or choked mass flow $Q$ distort tangential swirl turning $(V_{\\theta 1} - V_{\\theta 2})$ and integrated shaft work directly.",
+        "Surface pressure errors always vanish automatically once a turbine throat becomes choked.",
+        "Euler's equation applies only to incompressible water pumps and breaks down in air."
       ],
       correctIndex: 1,
-      hint: "Notice which quantities multiply together inside Power = ṁ U (V_θ1 − V_θ2).",
+      hint: "Look at which integrated quantities multiply together inside $\\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2})$.",
       explanation:
-        "Integrated engineering quantities like shaft power and efficiency η_is depend delicately on mass flow balance Q and exit turning angle α₂ across the blade trailing edge. Even small systematic biases in predicted wake angles compound into big errors in turbine power and efficiency.",
+        "Shaft power and isentropic efficiency $\\eta_{\\text{is}}$ depend sensitively on integrated mass flow $Q$ and net tangential swirl turning $(V_{\\theta 1} - V_{\\theta 2})$ set by exit angle $\\alpha_2$. Even tiny local wake-angle biases compound into large errors in global stage power.",
       presetPatch: { mode: "euler", pbRatio: 0.50, exitAreaRatio: 2.2, t01K: 900, bladeSpeedU: 260 },
       visibleLayers: ["euler", "plateau"],
       hudIndices: [1, 4]
@@ -1003,33 +1007,146 @@ export const lab15TurbomachineryChoking: LabDefinition<TurbomachineryChokingSim>
   ],
   diveDeeper: [
     {
-      id: "area-mach-shock-math",
-      title: "Quasi-1D Area-Mach & Rankine-Hugoniot Matching",
+      id: "dd-lab15-intro-1",
+      slideId: "intro-1-jet-flow",
+      title: "Quasi-1D Compressible Conservation & Stagnation Relations",
       category: "theory",
       formula:
-        "\\dot{m}_{\\max} = \\frac{p_{01} A^*}{\\sqrt{T_{01}}}\\sqrt{\\frac{\\gamma}{R}}\\left(\\frac{2}{\\gamma+1}\\right)^{\\frac{\\gamma+1}{2(\\gamma-1)}}, \\qquad \\frac{A^*_2}{A^*_1} = \\frac{p_{01}}{p_{02}}",
+        "\\frac{T_0}{T} = 1 + \\frac{\\gamma - 1}{2}M^2, \\qquad \\frac{p_0}{p} = \\left(1 + \\frac{\\gamma - 1}{2}M^2\\right)^{\\frac{\\gamma}{\\gamma - 1}}",
       markdown:
-        "Because mass flow and stagnation temperature are conserved across an adiabatic normal shock, the effective sonic throat shifts from $A^*_1$ to $A^*_2 = A^*_1 (p_{01}/p_{02})$ [@anderson2010]. Root-finding $A_s$ so that downstream isentropic subsonic diffusion at $A_e / A^*_2$ equals $p_b/p_{01}$ yields the exact shock position $x_{\\text{shock}}$.",
-      citations: ["anderson2010", "ferziger2020"]
+        "Quasi-1D nozzle theory assumes properties vary primarily along the axial coordinate $x$ with smoothly changing cross-section $A(x)$ [@anderson2010]. Combining steady mass conservation $\\rho u A = \\dot{m}$, isentropic gas relations, and adiabatic energy conservation $h + \\frac{1}{2}u^2 = h_0$ maps every local static state $(p, T)$ uniquely from reservoir stagnation values $(p_{01}, T_{01})$ and local Mach number $M$.",
+      citations: ["anderson2010"]
     },
     {
-      id: "mollier-second-law",
-      title: "Mollier (h, s) Thermodynamics & Shock Loss",
+      id: "dd-lab15-intro-2",
+      slideId: "intro-2-choked-plateau",
+      title: "Characteristic Speeds & Why Sonic Throats Block Upstream Signals",
       category: "theory",
       formula:
-        "h = c_p T, \\qquad \\Delta s = s_2 - s_1 = -R\\ln\\!\\left(\\frac{p_{02}}{p_{01}}\\right) \\ge 0",
+        "\\lambda_{\\pm} = u \\pm a, \\qquad u = a \\implies \\lambda_- = u - a = 0",
       markdown:
-        "In turbomachinery design, the **Mollier enthalpy-entropy chart** separates reversible aerodynamic expansion (vertical lines) from irreversible shock and profile losses (rightward shifts $\\Delta s > 0$) [@dixon2014turbo]. Higher pre-shock Mach numbers cause cubic entropy growth, severely penalizing stage isentropic efficiency $\\eta_{is}$.",
+        "In compressible gas dynamics, small pressure waves travel along two acoustic characteristics moving at $u + a$ (downstream) and $u - a$ (upstream) [@anderson2010]. In subsonic flow ($u < a$), $\\lambda_- < 0$ allows downstream exhaust pressure to signal the reservoir. Exactly at a sonic throat ($u = a$), the upstream characteristic stalls ($\\lambda_- = 0$), acoustically isolating the converging inlet and capping mass flow at $\\dot{m}_{\\max}$.",
+      citations: ["anderson2010"]
+    },
+    {
+      id: "dd-lab15-intro-3",
+      slideId: "intro-3-axial-regimes",
+      title: "Area-Velocity Sign Flip Across Mach 1",
+      category: "theory",
+      formula:
+        "\\frac{dA}{A} = (M^2 - 1)\\frac{du}{u}",
+      markdown:
+        "Differentiating steady continuity $\\rho u A = \\text{const}$ alongside Euler momentum $dp = -\\rho u\\,du$ and isentropic sound speed $a^2 = dp/d\\rho$ produces the area-velocity equation [@anderson2010]. For $M < 1$, $(M^2 - 1) < 0$ so shrinking area accelerates flow. For $M > 1$, $(M^2 - 1) > 0$ so widening area accelerates supersonic gas, explaining why rocket nozzles must converge to a sonic throat before diverging.",
+      citations: ["anderson2010"]
+    },
+    {
+      id: "dd-lab15-intro-4",
+      slideId: "intro-4-mollier",
+      title: "Gibbs Relation & Entropy Generation Across Shocks",
+      category: "theory",
+      formula:
+        "T\\,ds = dh - \\frac{dp}{\\rho} \\implies s_2 - s_1 = c_p\\ln\\frac{T_{02}}{T_{01}} - R\\ln\\frac{p_{02}}{p_{01}} = -R\\ln\\frac{p_{02}}{p_{01}}",
+      markdown:
+        "Integrating the Gibbs thermodynamic identity between upstream and downstream stagnation states gives $\\Delta s$ directly in terms of total temperature and total pressure ratios [@dixon2014turbo]. Across an adiabatic shock, $T_{02} = T_{01}$ cancels the temperature log term, leaving $\\Delta s = -R\\ln(p_{02}/p_{01}) > 0$. Because entropy cannot decrease in an isolated system, only compression shocks ($M_1 > 1 \\to M_2 < 1$) exist in nature.",
+      citations: ["dixon2014turbo", "anderson2010"]
+    },
+    {
+      id: "dd-lab15-intro-5",
+      slideId: "intro-5-euler-triangles",
+      title: "Rotating Reference Frames & Rothalpy Conservation",
+      category: "theory",
+      formula:
+        "\\mathbf{V} = \\mathbf{W} + \\mathbf{U}, \\qquad I = h + \\frac{1}{2}W^2 - \\frac{1}{2}U^2 = h_0 - U V_\\theta",
+      markdown:
+        "Inside a spinning turbine rotor, absolute stagnation enthalpy $h_0$ drops as shaft work is extracted, so $h_0$ is no longer conserved along blade streamlines [@dixon2014turbo]. Instead, the relative-frame invariant **rothalpy** $I = h_0 - U V_\\theta$ stays constant across an adiabatic rotor blade row, connecting velocity-triangle turning directly to static enthalpy and pressure changes.",
       citations: ["dixon2014turbo"]
     },
     {
-      id: "vki-ls59-surrogates",
-      title: "VKI-LS59 Turbomachinery KPIs for CFD & Surrogates",
+      id: "dd-lab15-intro-6",
+      slideId: "intro-6-vki-kpis",
+      title: "VKI-LS59 Cascade Benchmark & Integrated KPI Audits",
       category: "systems",
       formula:
         "\\text{Power} = \\dot{m}\\,U\\,(V_{\\theta 1} - V_{\\theta 2}), \\qquad \\eta_{is} = \\frac{h_{01} - h_{02}}{h_{01} - h_{02,is}}",
       markdown:
-        "Evaluating CFD solvers or surrogates like `GeoTransolver` [@geotransolver2025] on local pressure error alone can mask big errors in integrated engineering quantities. Tracking all 6 **VKI-LS59** KPIs (`Q`, `power`, `Pr`, `Tr`, `η_is` stored as `eth_is`, and `α₂` stored as `angle_out`) ensures conservation of mass, Euler work, and exit turning.",
+        "The von Karman Institute LS59 transonic turbine guide vane is a classic benchmark for validating compressible CFD solvers and neural surrogates such as `GeoTransolver` [@geotransolver2025]. Auditing local wall pressure alone hides trailing-edge wake errors that distort mass flow $Q$, shaft power, pressure ratio $Pr$, temperature ratio $Tr$, efficiency $\\eta_{is}$ (stored as `eth_is`), and exit angle $\\alpha_2$ (`angle_out`) [@dixon2014turbo].",
+      citations: ["dixon2014turbo", "geotransolver2025"]
+    },
+    {
+      id: "dd-lab15-step-1",
+      slideId: "area-mach-choking",
+      title: "Choked Mass Flow Scaling With Reservoir Conditions",
+      category: "theory",
+      formula:
+        "\\dot{m}_{\\max} = \\frac{p_{01} A^*}{\\sqrt{T_{01}}}\\sqrt{\\frac{\\gamma}{R}}\\left(\\frac{2}{\\gamma+1}\\right)^{\\frac{\\gamma+1}{2(\\gamma-1)}}",
+      markdown:
+        "Once choked, mass flow cannot be raised by lowering exhaust pressure, leaving only three physical levers: raising reservoir pressure $p_{01}$, enlarging throat area $A^*$, or lowering stagnation temperature $T_{01}$ [@anderson2010]. Note the counterintuitive $1/\\sqrt{T_{01}}$ factor: hotter gas raises sound speed like $\\sqrt{T_{01}}$ but drops density like $1/T_{01}$, reducing choked mass flux overall.",
+      citations: ["anderson2010", "ferziger2020"]
+    },
+    {
+      id: "dd-lab15-bridge-2",
+      slideId: "bridge-plateau-to-axial",
+      title: "Dual Subsonic & Supersonic Branches of Area-Mach",
+      category: "theory",
+      formula:
+        "\\frac{A}{A^*} = \\frac{1}{M}\\left[\\frac{2}{\\gamma+1}\\left(1+\\frac{\\gamma-1}{2}M^2\\right)\\right]^{\\frac{\\gamma+1}{2(\\gamma-1)}}",
+      markdown:
+        "For every area ratio $A/A^* > 1$ downstream of a sonic throat, the Area-Mach relation has exactly two positive real roots: one subsonic root ($M < 1$) and one supersonic root ($M > 1$) [@anderson2010]. Which branch the flow follows depends on the exit back-pressure $p_b$: subsonic diffusion traces the upper pressure curve down to $p_{b1}$, while shock-free expansion traces the lower supersonic branch down to $p_{b3}$.",
+      citations: ["anderson2010"]
+    },
+    {
+      id: "dd-lab15-step-2",
+      slideId: "normal-shock-location",
+      title: "Rankine-Hugoniot Matching via Effective Sonic Throat",
+      category: "systems",
+      formula:
+        "\\frac{A^*_2}{A^*_1} = \\frac{p_{01}}{p_{02}}(M_1), \\qquad M_2^2 = \\frac{1 + \\frac{\\gamma-1}{2}M_1^2}{\\gamma M_1^2 - \\frac{\\gamma-1}{2}}",
+      markdown:
+        "Because mass flow $\\dot{m}$ and stagnation temperature $T_0$ stay constant across an adiabatic normal shock while stagnation pressure drops from $p_{01}$ to $p_{02}$, the effective downstream sonic area grows to $A^*_2 = A^*_1 (p_{01}/p_{02})$ [@anderson2010]. Quasi-1D solvers locate the unique shock station $x_{\\text{shock}}$ by root-finding the area $A_s$ whose downstream subsonic diffusion at $A_e / A^*_2$ lands exactly on $p_e = p_b$ [@ferziger2020].",
+      citations: ["anderson2010", "ferziger2020"]
+    },
+    {
+      id: "dd-lab15-bridge-3",
+      slideId: "bridge-shock-to-mollier",
+      title: "Cubic Growth of Weak-Shock Entropy Loss",
+      category: "theory",
+      formula:
+        "\\frac{\\Delta s}{R} \\approx \\frac{2\\gamma}{3(\\gamma + 1)^2}(M_1^2 - 1)^3 \\quad (M_1 \\to 1^+)",
+      markdown:
+        "Expanding the exact Rankine-Hugoniot total-pressure loss for weak shocks just above Mach 1 shows that entropy generation scales with $(M_1^2 - 1)^3$ [@anderson2010]. That cubic scaling explains why transonic compressor and turbine blades tolerate weak shocks near $M_1 \\approx 1.15$ with minor loss, whereas pushing $M_1$ above `1.4` causes shock losses to skyrocket on the Mollier diagram [@dixon2014turbo].",
+      citations: ["anderson2010", "dixon2014turbo"]
+    },
+    {
+      id: "dd-lab15-step-3",
+      slideId: "mollier-entropy",
+      title: "Mollier (h, s) Thermodynamics & Total-to-Static Efficiency",
+      category: "theory",
+      formula:
+        "h = c_p T, \\qquad \\Delta s = s_2 - s_1 = -R\\ln\\!\\left(\\frac{p_{02}}{p_{01}}\\right) \\ge 0",
+      markdown:
+        "On the Mollier enthalpy-entropy chart, constant-pressure isobars fan upward and rightward as $s$ increases [@dixon2014turbo]. Because any rightward entropy jump $\\Delta s > 0$ intersects the target exhaust pressure isobar $p_e$ at a higher static enthalpy $h_2 > h_{2,\\text{is}}$, less thermal energy converts into exit kinetic energy $\\frac{1}{2}u_e^2 = h_0 - h_2$, directly penalizing nozzle thrust and stage efficiency.",
+      citations: ["dixon2014turbo"]
+    },
+    {
+      id: "dd-lab15-bridge-4",
+      slideId: "bridge-nozzle-to-euler",
+      title: "Degree of Reaction & Stator-Rotor Energy Split",
+      category: "theory",
+      formula:
+        "R_{\\text{deg}} = \\frac{h_1 - h_2}{h_{01} - h_{02}}, \\qquad \\Delta h_0 = U(V_{\\theta 1} - V_{\\theta 2})",
+      markdown:
+        "Turbine designers partition static enthalpy drop between the stationary stator and spinning rotor via the **degree of reaction** $R_{\\text{deg}}$ [@dixon2014turbo]. Impulse stages ($R_{\\text{deg}} = 0$) perform all expansion in the stator and only deflect swirl in the rotor, while `50%`-reaction stages split expansion evenly so both rows accelerate flow smoothly and suppress boundary-layer separation.",
+      citations: ["dixon2014turbo"]
+    },
+    {
+      id: "dd-lab15-step-4",
+      slideId: "euler-vki-kpis",
+      title: "Off-Design Incidence Losses & Neural Surrogate Audits",
+      category: "systems",
+      formula:
+        "\\psi = \\frac{\\Delta h_0}{U^2} = \\frac{V_{\\theta 1} - V_{\\theta 2}}{U}, \\qquad \\phi = \\frac{V_x}{U}",
+      markdown:
+        "Non-dimensionalizing Euler work by $U^2$ yields the stage loading coefficient $\\psi$ and flow coefficient $\\phi$ [@dixon2014turbo]. Moving blade speed $U$ far off design tilts the relative velocity angle $\\beta_1$ away from the rotor leading edge, raising incidence loss and shifting all six VKI-LS59 metrics simultaneously. Modern physics transformers like `GeoTransolver` [@geotransolver2025] therefore evaluate both local field residuals and integrated stage KPIs.",
       citations: ["dixon2014turbo", "geotransolver2025"]
     }
   ],

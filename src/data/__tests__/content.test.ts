@@ -1064,4 +1064,80 @@ describe("Physical AI Studying Gym content integrity", () => {
       `Wave 5 prose-depth / backtick-$ lint failures (${errors.length}):\n${errors.join("\n")}`
     ).toEqual([]);
   });
+
+  it("enforces 100% per-slide diveDeeper coverage and strict KaTeX across all 96 labs", () => {
+    const errors: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      const coveredSlideIds = new Set<string>();
+
+      for (const dd of lab.diveDeeper) {
+        if (dd.slideId) coveredSlideIds.add(dd.slideId);
+        for (const sid of dd.slideIds ?? []) coveredSlideIds.add(sid);
+
+        const md = dd.markdown.trim();
+        if (md.length < 180) {
+          errors.push(`${lab.code} diveDeeper(${dd.id}).markdown too short (${md.length} < 180 chars)`);
+        }
+        if (dd.formula) {
+          try {
+            const html = katex.renderToString(dd.formula, {
+              displayMode: true,
+              throwOnError: true,
+              strict: "ignore"
+            });
+            if (html.includes("katex-error")) {
+              errors.push(`${lab.code} diveDeeper(${dd.id}).formula produced katex-error`);
+            }
+          } catch (err) {
+            errors.push(`${lab.code} diveDeeper(${dd.id}).formula failed KaTeX: ${String(err)}`);
+          }
+        }
+      }
+
+      const requiredSlideIds: { kind: string; id: string }[] = [
+        ...(lab.introPages ?? []).map((p) => ({ kind: "intro", id: p.id })),
+        ...lab.steps.flatMap((s) => [
+          ...(s.bridgePages ?? []).map((bp) => ({ kind: "bridge", id: bp.id })),
+          { kind: "step", id: s.id }
+        ])
+      ];
+
+      for (const s of requiredSlideIds) {
+        if (!coveredSlideIds.has(s.id)) {
+          errors.push(`${lab.code} missing diveDeeper entry mapped via slideId/slideIds for ${s.kind}(${s.id})`);
+        }
+      }
+    }
+
+    expect(
+      errors,
+      `Per-slide diveDeeper coverage failures (${errors.length}):\n${errors.join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("forbids spoiler slider-threshold recipes in tryPrompt and goal.prompt across all 96 labs", () => {
+    const SPOILER_RE =
+      /\b(set|adjust|slide|drag|move|raise|lower|increase|decrease|push|pull|turn|dial|reduce)\b[^.!?\n]{0,55}(>=|<=|\\ge\b|\\le\b|\\geq\b|\\leq\b|[<>]\s*-?\d|\bto at least\s+-?\d|\bto at most\s+-?\d|\bbelow\s+-?\d|\babove\s+-?\d|=\s*-?\d+\.\d+)/i;
+    const errors: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      for (const step of lab.steps) {
+        for (const [field, text] of [
+          ["tryPrompt", step.tryPrompt ?? ""],
+          ["goal.prompt", step.goal?.prompt ?? ""]
+        ] as const) {
+          const match = text.match(SPOILER_RE);
+          if (match) {
+            errors.push(`${lab.code} step(${step.id}).${field} spoils answer: "${match[0]}"`);
+          }
+        }
+      }
+    }
+
+    expect(
+      errors,
+      `Non-spoiling exercise prompt failures (${errors.length}):\n${errors.join("\n")}`
+    ).toEqual([]);
+  });
 });

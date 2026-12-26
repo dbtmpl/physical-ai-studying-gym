@@ -553,8 +553,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-1-edge-challenge",
       kicker: "Edge Deployment",
       title: "Why Running a 3B VLA Onboard Hits the DRAM Bandwidth Wall",
-      body: "To run a 3-billion-parameter Vision-Language-Action (`VLA`) policy at `50+ Hz` directly on an onboard Jetson computer (**Xavier NX**, **Orin Nano Super**, or **Thor**) without fragile cloud Wi-Fi round-trips, every control tick must stream all weights through memory. At **batch size 1** (one robot, one live frame), the GPU spends far more time hauling model weights from `LPDDR5` **DRAM** (`GB/s`) than multiplying them (`TFLOPS`).",
-      callout: "Single-batch robot inference is memory-bandwidth bound: DRAM GB/s limits control rate before math speed does.",
+      body: "Running a 3-billion-parameter Vision-Language-Action (**VLA**) policy at `50+ Hz` directly onboard a mobile robot eliminates fragile cloud Wi-Fi round-trips. Every single control tick, however, must haul billions of neural weights out of onboard **DRAM** (measured in gigabytes per second, `GB/s`) into the GPU cores (**Jetson Xavier NX**, **Orin Nano Super**, or **Jetson Thor**).\n\nBecause one live robot processes **batch size 1** (one camera observation at a time), each loaded weight byte gets multiplied only a handful of times before the next layer arrives. On screen right now, that single-batch workload sits on the sloped left side of the hardware chart, proving that memory bandwidth (`GB/s`) bottlenecks edge speed long before raw compute math (`TFLOPS`) ever saturates. Next, we learn how to read the Roofline chart quantitatively.",
+      callout:
+        "Single-batch robot inference is DRAM bandwidth-bound: memory GB/s limits control rate long before peak math speed.",
       presetPatch: {
         view: "roofline",
         hardwareId: "xavier_nx",
@@ -575,8 +576,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-2-roofline-axes",
       kicker: "Hardware Roofline",
       title: "Reading Arithmetic Intensity I, Ridge Point I*, and OOM",
-      body: "On this **log-log Roofline** chart, horizontal axis **arithmetic intensity `I`** (`OP/B`) measures math operations performed per byte fetched from DRAM, and vertical axis `P_att = min(P_peak, I · BW_mem)` shows attainable speed. The sloped left wall is the memory limit, the flat roof is peak compute, and their corner is **ridge point `I* = P_peak / BW_mem`**. **`OOM`** means weights exceed onboard RAM; on Xavier NX (`Volta SM72`), **`10.5 FP16 TFLOPS = 21 INT8 TOPS`** because 8-bit integer ops run at double rate.",
-      callout: "Stay below ridge point I* and only wider DRAM bandwidth or smaller weights lift control Hz.",
+      body: "Slide 1 showed single-batch robot policies stalling on memory fetches. On this **log-log Roofline** chart, the horizontal axis is **arithmetic intensity** $I$ (operations performed per byte loaded from DRAM, `OP/B`), and the vertical axis is attainable throughput $P_{\\text{att}} = \\min(P_{\\text{peak}},\\; I \\cdot BW_{\\text{mem}})$. The sloped left ceiling is the DRAM bandwidth wall, the flat upper ceiling is peak compute, and their corner is the **ridge point** $I^* = P_{\\text{peak}} / BW_{\\text{mem}}$.\n\nTwo hardware details stand out on screen. First, **OOM** (Out of Memory) occurs whenever model weights exceed available onboard RAM. Second, switching **Xavier NX** (`Volta SM72`) from `16`-bit floats (`10.5 FP16 TFLOPS`) to `8`-bit integers doubles throughput (`21 INT8 TOPS`) because narrower integer units pack twice as many ops per cycle. Whenever your workload sits left of ridge point $I^*$, shrinking memory traffic is the fastest path to higher Hz. Next, we apply software compression to break that wall.",
+      callout:
+        "Left of ridge point I*, only wider DRAM bandwidth or fewer weight bytes per tick can raise attainable control Hz.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -597,8 +599,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-3-bitvla-cache",
       kicker: "Compression Tools",
       title: "BitVLA 1.58-Bit Ternary Weights and VLA-Cache Token Reuse",
-      body: "Software compression shrinks memory traffic without swapping boards. Standard weights cost `FP16 = 2 bytes`, `INT8 = 1 byte`, and `FP4 = 0.5 bytes`; **`BitVLA`** packs ternary weights `{-1, 0, +1}` into **`log₂(3) ≈ 1.58 bits ≈ 0.2 bytes`** (~5× smaller than `INT8`!). Meanwhile, **`VLA-Cache`** reuses static background image patches (`r` fraction), trimming **prefill FLOPs** (encoding visual tokens `N_vis` alongside action tokens `N_act` and KV-cache bytes `B_KV`).",
-      callout: "BitVLA shrinks weight bytes ~5× while VLA-Cache trims prefill FLOPs to push Orin past 50 Hz.",
+      body: "Slide 2 showed that bandwidth-bound inference stalls on moving weight bytes across DRAM. You do not always need a heavier GPU board to run faster: software compression shrinks both memory traffic and redundant compute. Standard formats cost `FP16 = 2` bytes, `INT8 = 1` byte, and `FP4 = 0.5` bytes per weight. **BitVLA** restricts weights to three ternary states $\\{-1, 0, +1\\}$, requiring only $\\log_2(3) \\approx 1.58$ bits (`~0.2` bytes), slashing DRAM weight traffic by roughly `5x` over `INT8`!\n\nOn the compute side, **VLA-Cache** notices that most background pixels stay static from one `50 Hz` frame to the next. Reusing a fraction $r$ of unchanged visual tokens ($N_{\\text{vis}}(1-r)$ active tokens alongside action tokens $N_{\\text{act}}$ and `KV-cache` traffic $B_{\\text{KV}}$) cuts prefill FLOPs dramatically, pushing **Orin Nano Super** cleanly past `50 Hz`. Next, we inspect why careless `INT8` activation quantization breaks motor precision.",
+      callout:
+        "BitVLA slashes DRAM weight bytes ~5x while VLA-Cache skips static background visual tokens to accelerate Orin past 50 Hz.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -619,8 +622,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-4-int8-outliers",
       kicker: "INT8 Quantization",
       title: "How 6 Rare Outliers Ruin Min-Max INT8 Scaling",
-      body: "Now inspect the 512-sample activation histogram (`sqrt` bar height scaling keeps tiny rare bars visible beside the peak). **`INT8` quantization** maps continuous floats onto 255 integer buckets spaced by step **`Δ = (α_max - α_min) / 255`**. Because 506 values (`98.8%` dense core) sit near zero while 6 extreme red outliers spike far right, naive Min-Max stretches `Δ` across empty space and coarsens motor precision.",
-      callout: "Six rare outlier channels stretch the Min-Max INT8 step Δ wide across empty space.",
+      body: "Slide 3 compressed weights to slash DRAM reads. Quantizing transformer **activations** to `INT8` (`255` integer buckets spaced by step size $\\Delta = (\\alpha_{\\max} - \\alpha_{\\min})/255$) introduces a classic numerical trap. Look at the `512`-sample activation histogram on screen (bar heights use square-root scaling so tiny outlier bars stay visible beside the tall dense center).\n\nNotice how `506` of the `512` values (`98.8%` dense core) huddle tightly near zero, while just `6` extreme red outlier channels spike far out to the right. Naive **Min-Max** calibration stretches the `255` integer buckets all the way across empty space just to cover those `6` rare spikes. That bloats step size $\\Delta$ and injects severe rounding jitter into the dense core that controls fine robot joints. Next, we fix this using KL-entropy clipping.",
+      callout:
+        "Just six rare outlier channels stretch naive Min-Max INT8 buckets across empty space, coarsening precision on 98.8% of values.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -641,8 +645,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-5-kl-sqnr",
       kicker: "Entropy Calibration",
       title: "KL-Entropy Calibration (IInt8EntropyCalibrator2) and Core SQNR",
-      body: "Compilers like TensorRT (`IInt8EntropyCalibrator2`) solve outliers via **KL-Entropy calibration**: slide clip threshold `α` inward to minimize `D_KL(P_α || Q_α)` (matching the true float distribution shape best). Clipping just 6 rare bars shrinks step `Δ` over `3×` and lifts dense-core **`SQNR`** (Signal-to-Quantization-Noise Ratio in `dB`, where every `+6 dB` halves rounding error) by over `5 dB`!",
-      callout: "KL-Entropy clipping packs 255 integer buckets around the 98.8% core for >5 dB cleaner motor precision.",
+      body: "Slide 4 showed `6` extreme outlier bars wrecking Min-Max `INT8` resolution across `506` dense core activations. Edge compilers such as TensorRT (`IInt8EntropyCalibrator2`) solve this with **KL-Entropy calibration**: instead of matching the extreme max, they search for a tighter clipping threshold $\\alpha^*$ that minimizes Kullback-Leibler divergence $D_{\\text{KL}}(P_\\alpha \\parallel Q_\\alpha)$ between the true floating-point histogram and its quantized approximation.\n\nLook at what happens on screen once the purple clip bar slides inward: clipping just those `6` rare outliers shrinks quantization step $\\Delta$ by more than `3x`. We measure fidelity via **Signal-to-Quantization-Noise Ratio (SQNR)** in decibels (`dB`, where every `+6 dB` cuts rounding error in half), gaining over `5 dB` across the `98.8%` core. Next, we turn from average throughput to hard real-time timing determinism.",
+      callout:
+        "KL-Entropy clipping sacrifices six rare outliers to pack 255 integer levels tightly around the dense core, boosting SQNR by over 5 dB.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -663,8 +668,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       id: "intro-6-asyncvla-reflex",
       kicker: "Real-Time Determinism",
       title: "Broomstick Over Wi-Fi: 4 Pendulums and AsyncVLA Watchdogs",
-      body: "Imagine balancing a broomstick over a `200 ms` Wi-Fi blackout: **Python GC** (unpredictable garbage-collection pauses) and **Unbuffered Remote** loops freeze and topple! Compare all **four side-by-side pendulums** (`Py GC`, `Remote`, `AsyncVLA`, `Active`): **AsyncVLA split-compute** sends slow targets `θ_VLM` asynchronously to a **zero-allocation `100 Hz`** (strict `10 ms` tick, pre-allocated C++20/Rust buffers) onboard reflex `u = -K_p(θ - θ_VLM) - K_d θ̇`, backed by a **hardware watchdog** that safely damps/holds if remote updates time out.",
-      callout: "Split-compute AsyncVLA keeps local 100 Hz balance upright right across 200 ms wireless dropouts.",
+      body: "Imagine balancing a broomstick upright on your palm while closing your eyes for `200 ms` whenever Wi-Fi blinks. Even a `50 Hz` average policy topples an unstable balancing robot if a single **Python garbage-collection (GC)** pause or wireless dropout stalls motor updates. Compare all **four side-by-side pendulums** now on screen (`Py GC`, `Remote`, `AsyncVLA`, and your `Active` loop): tilt error grows exponentially ($\\sim e^{\\omega_0 \\tau_{\\text{stall}}}$) during stalls, causing both Python GC and unbuffered remote loops to fall.\n\n**AsyncVLA split-compute** prevents that crash cleanly: slow semantic targets $\\theta_{\\text{VLM}}$ stream asynchronously to a **zero-allocation `100 Hz`** onboard reflex written in C++20 or Rust (`10 ms` deterministic ticks with pre-allocated memory), computing $u = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}$ backed by a **hardware watchdog** timeout that safely holds stability across wireless blackouts. Next, you will engineer every layer interactively.",
+      callout:
+        "AsyncVLA pairs slow offboard semantics with a zero-allocation 100 Hz local reflex so unstable robots stay upright across 200 ms dropouts.",
       presetPatch: {
         view: "control",
         hardwareId: "orin_nano_super",
@@ -686,9 +692,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
     {
       id: "edge-roofline-bounds",
       title: "Edge Roofline: Jetson DRAM Bandwidth Wall",
-      body: "Choosing a fast policy architecture on paper is only half the battle; next we test what runs on real embedded robot GPUs. On a Roofline chart, the sloped left wall marks the DRAM bandwidth limit where single-batch VLA inference spends its time streaming weights (`I * BW_mem`). Switch **Jetson Target** from **Xavier NX** to **Orin Nano Super** or **Jetson Thor** to raise the wall and control Hz.",
+      body: "Designing a sleek VLA architecture on paper is only half the story; now let us test what actually runs on embedded robot silicon. On screen right now, a `3B FP16` VLA runs on legacy **Xavier NX** (`51.2 GB/s` DRAM bandwidth), sitting squarely on the sloped left memory wall with sluggish single-batch control Hz.\n\nBecause single-robot inference processes one frame at a time, memory bandwidth (`GB/s`) governs attainable speed $I \\cdot BW_{\\text{mem}}$. Upgrade the **Jetson Target** hardware to a higher-bandwidth embedded board to lift the sloped DRAM wall and multiply attainable control frequency (and drag **VLA Parameters** along the log-log Roofline to check where `OOM` occurs).",
       tryPrompt:
-        "Switch **Jetson Target** from **Xavier NX** to **Orin Nano Super** or **Jetson Thor**, and drag **VLA Parameters** along the log-log Roofline.",
+        "Upgrade the embedded **Jetson Target** to a higher-bandwidth board to lift the DRAM memory ceiling and multiply control Hz, and test how parameter scale moves along the Roofline.",
       presetPatch: {
         view: "roofline",
         hardwareId: "xavier_nx",
@@ -708,7 +714,8 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Switch Jetson Target to Orin Nano Super or Jetson Thor to lift the DRAM bandwidth ceiling",
+        prompt: "Lift the DRAM memory ceiling and multiply single-batch VLA control Hz by upgrading to a higher-bandwidth Jetson board.",
+        hint: "Select a newer Jetson target with higher GB/s memory bandwidth (such as Orin Nano Super or Jetson Thor) and watch the sloped Roofline wall rise.",
         check: (_sim, params) => {
           const hw = String(params.hardwareId ?? "xavier_nx");
           return hw === "orin_nano_super" || hw === "thor";
@@ -727,14 +734,14 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           "Single-batch inference spends most of its time reading weights from DRAM; higher GB/s directly raises memory-bound control Hz."
       },
       whyExplanation:
-        "Upgrading to higher-bandwidth Jetson hardware lifted the sloped memory wall and immediately multiplied attainable control frequency. Because single-robot inference processes one observation at a time, memory bandwidth in GB/s (not peak FLOPS) governs real-world edge speed.",
+        "You just demonstrated the hardware memory wall governing single-batch embodied AI. Moving from `51.2 GB/s` Xavier NX to `102 GB/s` Orin Nano Super or `273 GB/s` Jetson Thor raised the sloped bandwidth ceiling $I \\cdot BW_{\\text{mem}}$, immediately multiplying attainable control Hz even though raw compute FLOPS sat far above the active operating dot.",
       takeaway:
         "Single-batch VLA control is DRAM bandwidth-bound on Xavier NX and Orin, making memory bandwidth GB/s the primary hardware limit.",
       formalization: {
         label: "Roofline Attainable Throughput & Ridge Point",
         formula:
           "P_{\\text{att}} = \\min\\!\\left(P_{\\text{peak}},\\; I \\cdot BW_{\\text{mem}}\\right), \\qquad I^* = \\frac{P_{\\text{peak}}}{BW_{\\text{mem}}}",
-        note: "Xavier NX (Volta SM72, legacy JetPack 5.1.8 EOL; $10.5\\,\\text{FP16 TFLOPS} = 21\\,\\text{INT8 TOPS}$, $51.2\\,\\text{GB/s}$) hits its compute cap at $I^*=205$, whereas Orin ($102\\,\\text{GB/s}$) and Thor ($273\\,\\text{GB/s}$) remain DRAM bandwidth-bound [@williams2009roofline].",
+        note: "Xavier NX (Volta SM72, legacy JetPack 5.1.8 EOL; $10.5\\,\\text{FP16 TFLOPS} = 21\\,\\text{INT8 TOPS}$, $51.2\\,\\text{GB/s}$) hits its compute cap at $I^*=205$, whereas Orin ($102\\,\\text{GB/s}$) and Thor ($273\\,\\text{GB/s}$) remain DRAM bandwidth-bound.",
         citations: ["williams2009roofline"]
       }
     },
@@ -746,8 +753,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           id: "bridge-roofline-to-compress",
           kicker: "Concept Bridge",
           title: "Breaking the Memory Wall With Software Compression",
-          body: "Step 1 lifted speed by swapping silicon. What if your board is already fixed on the robot? Shrinking weight bitwidth from INT8 down to 1.58-bit ternary BitVLA packs ~5× fewer bytes per parameter across DRAM. Reusing static background visual tokens (VLA-Cache fraction r) skips redundant prefill FLOPs so both the memory wall and compute work move in your favor.",
-          callout: "Enable BitVLA 1.58b or raise VLA-Cache Reuse >= 50% next to watch Orin Nano Super accelerate past 50 Hz.",
+          body: "Step 1 lifted control rate by swapping to faster Jetson hardware. Often, however, the edge computer is already bolted onto your robot arm and cannot be replaced. Software compression attacks the exact same memory wall without changing silicon.\n\nCompressing weights from `INT8` down to `1.58`-bit ternary **BitVLA** moves roughly `5x` fewer bytes across DRAM per tick, while **VLA-Cache** reuses static background visual tokens across frames to slash redundant prefill compute. Next, apply those software levers to accelerate a `3B` VLA on Orin Nano Super.",
+          callout:
+            "Ternary BitVLA weights and VLA-Cache visual token reuse accelerate fixed edge boards by cutting both DRAM traffic and prefill work.",
           presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 0, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
           visibleLayers: ["roofline"],
           focusHandles: [],
@@ -756,9 +764,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Upgrading Jetson silicon helps, yet a `3B INT8` model still stalls on memory reads unless we shrink the bytes moved per tick. **BitVLA** packs weights into `1.58-bit` ternary values to slash DRAM traffic, while **VLA-Cache** reuses static background tokens to trim prefill work. Enable **BitVLA 1.58b** or raise **VLA-Cache Reuse >= 50%** to climb past the bandwidth wall.",
+      body: "On screen right now, **Orin Nano Super** runs a `3B` VLA in standard `INT8` with zero visual token caching, still stalling on memory bandwidth and heavy frame-by-frame prefill. Remember that shrinking weight bitwidth cuts total weight bytes streamed per tick, while reusing unchanging background patches trims prefill FLOPs.\n\nAccelerate this fixed Orin Nano Super board past the bandwidth bottleneck by adopting ternary weight compression or strong static-background visual token caching.",
       tryPrompt:
-        "Switch **Weight Precision** to **BitVLA 1.58b** or raise **VLA-Cache Reuse** to $\\ge 50\\%$ to climb past the bandwidth wall.",
+        "Break past Orin Nano Super's memory and prefill wall using ternary weight compression or high visual token reuse, and watch attainable control Hz climb.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -778,7 +786,8 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Enable BitVLA 1.58b weights or raise VLA-Cache Reuse ≥ 50% to accelerate Orin Nano Super",
+        prompt: "Accelerate the `3B` VLA on Orin Nano Super using ultra-low-bit ternary weights or heavy visual token reuse.",
+        hint: "Switch Weight Precision to BitVLA 1.58b or raise the VLA-Cache Reuse slider into the upper half of its range while watching control Hz jump.",
         check: (sim, params) =>
           String(params.precision ?? "INT8") === "BitVLA" || sim.vlaCacheReuse >= 0.5,
         progressText: (sim, params) => {
@@ -795,14 +804,14 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           "BitVLA slashes DRAM weight bytes by ~5× over INT8, while VLA-Cache trims prefill FLOPs so both ceilings rise together."
       },
       whyExplanation:
-        "Compressing weights to ternary precision and reusing static background tokens drastically reduced both memory traffic and prefill work per control tick. These 2025-2026 edge techniques turn affordable embedded boards into 50 Hz+ VLA controllers without cloud round-trips.",
+        "You just unlocked fast onboard control on affordable embedded hardware without touching the silicon. Ternary BitVLA weights slashed the bytes streamed over the `102 GB/s` bus by ~`5x`, while VLA-Cache eliminated redundant attention work across unchanging background camera patches, lifting effective frame rates cleanly into real-time robotics territory.",
       takeaway:
         "Combining 1.58-bit ternary BitVLA weights with VLA-Cache token reuse breaks both DRAM bandwidth and prefill compute limits.",
       formalization: {
         label: "Effective Intensity with BitVLA & VLA-Cache",
         formula:
           "I = \\frac{2 N_{\\text{params}}\\big(N_{\\text{vis}}(1-r) + N_{\\text{act}}\\big)}{N_{\\text{params}}\\cdot\\frac{b}{8} + B_{\\text{KV}}}",
-        note: "VLA-Cache [@vlacache2025] reuses static visual tokens $N_{\\text{vis}}$ by fraction $r$ (alongside $N_{\\text{act}}$ action tokens and KV-cache traffic $B_{\\text{KV}}$), while BitVLA [@bitvla2025] compresses ternary weights down to $b = \\log_2(3) \\approx 1.58\\,\\text{bits}$.",
+        note: "VLA-Cache reuses static visual tokens $N_{\\text{vis}}$ by fraction $r$ (alongside $N_{\\text{act}}$ action tokens and KV-cache traffic $B_{\\text{KV}}$), while BitVLA compresses ternary weights down to $b = \\log_2(3) \\approx 1.58\\,\\text{bits}$.",
         citations: ["vlacache2025", "bitvla2025"]
       }
     },
@@ -814,8 +823,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           id: "bridge-compress-to-quant",
           kicker: "Concept Bridge",
           title: "Calibrating INT8 Activations Around Heavy-Tailed Outliers",
-          body: "Step 2 shrank memory bytes per weight. Careless INT8 activation quantization, however, can ruin fine motor actions: 6 extreme outlier channels out of 512 stretch Min-Max step size Δ = (max - min) / 255 wide across empty space (note the histogram uses square-root height scaling so tiny outlier bars remain visible). KL-Entropy calibration, implemented in TensorRT's IInt8EntropyCalibrator2, chooses a tighter clip threshold α* minimizing D_KL(P_α || Q_α) so 255 levels pack densely across the 98.8% core.",
-          callout: "Drag Clip α down into [3.2, 7.0] next to recover over 5 dB of dense-core signal-to-quantization-noise ratio.",
+          body: "Step 2 shrank memory traffic using low-bit weights. Now we inspect the `512`-sample activation histogram to solve the next numerical hurdle: quantizing heavy-tailed neural activations to `INT8` without destroying fine motor precision.\n\nNotice the `6` extreme red outlier channels sticking far right (displayed with square-root bar height so tiny bars stay readable). Naive Min-Max scaling stretches step size $\\Delta = (\\alpha_{\\max} - \\alpha_{\\min})/255$ across empty gaps to include them. TensorRT's **KL-Entropy calibration** (`IInt8EntropyCalibrator2`) slides clip threshold $\\alpha$ inward to minimize $D_{\\text{KL}}(P_\\alpha \\parallel Q_\\alpha)$, packing all `255` integer levels densely across the `98.8%` core.",
+          callout:
+            "Sacrificing six rare outlier channels tightens INT8 step size by over 3x, recovering more than 5 dB of dense-core SQNR.",
           presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: 14.0, controlMode: "async_vla", dropoutMs: 200 },
           visibleLayers: ["quant"],
           focusHandles: [],
@@ -824,9 +834,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           camera: { scale: 1.06, nx: 0.50, ny: 0.52 }
         }
       ],
-      body: "Compressing weights accelerates memory bandwidth, yet quantizing transformer activations carelessly can wreck fine motor precision. Heavy-tailed activations pack `98.8%` of values near zero while six rare outlier bars stretch Min-Max range and coarsen step size `Δ`. Drag purple **Clip α** inward (`3.2 <= α <= 7.0`, matching TensorRT `IInt8EntropyCalibrator2`) to clip those red outliers and boost core `SQNR`.",
+      body: "On screen right now, the purple clipping threshold starts all the way out at naive Min-Max scaling (`18.0`), wasting most of the `255` integer buckets on empty space between the dense activation core and `6` rare outlier bars. Check the inspector readout showing how low dense-core **SQNR** sits under Min-Max scaling.\n\nFind the **KL-optimal clipping zone** by sliding the purple clip threshold inward to clip those rare red outlier channels without chopping into the dense core, boosting core **SQNR** by more than `5 dB`, then complete the Concept Check.",
       tryPrompt:
-        "Drag **Clip α** down from $18.0$ into the KL-optimal zone ($3.2 \\le \\alpha \\le 7.0$) to boost core SQNR, then answer the Concept Check.",
+        "Slide the purple **Clip Threshold** $\\alpha$ inward out of the naive Min-Max tail into the KL-optimal zone that clips rare outliers and boosts dense-core **SQNR** by over `5 dB`, then complete the Concept Check.",
       presetPatch: {
         view: "roofline",
         hardwareId: "orin_nano_super",
@@ -846,30 +856,31 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.06, nx: 0.50, ny: 0.52 },
       goal: {
-        prompt: "Lower Clip Threshold α into the KL-optimal band (3.2 ≤ α ≤ 7.0) to recover > 5 dB core SQNR",
+        prompt: "Place the INT8 clip threshold inside the KL-optimal band so rare outliers are clipped and dense-core SQNR rises by more than `5 dB` over Min-Max.",
+        hint: "Pull the purple Clip α handle leftward past the six isolated red outlier bars, stopping outside the tall dense bell near zero where core SQNR peaks.",
         check: (sim) => sim.clipAlpha >= 3.2 && sim.clipAlpha <= 7.0,
         progressText: (sim) => {
           const q = evaluateActivationQuantizationSweep(sim.clipAlpha);
-          return `α = ${sim.clipAlpha.toFixed(1)} (target 3.2–7.0) · Core SQNR = ${q.userCoreSqnrDb.toFixed(1)} dB (MinMax ${q.minMaxCoreSqnrDb.toFixed(1)} dB)`;
+          return `Clip α = ${sim.clipAlpha.toFixed(1)} · Core SQNR = ${q.userCoreSqnrDb.toFixed(1)} dB (MinMax ${q.minMaxCoreSqnrDb.toFixed(1)} dB)`;
         },
         insight:
           "Clipping six extreme outlier channels shrinks the INT8 quantization step Δ by >3×, cutting rounding noise across 98.8% of activations."
       },
       whyExplanation:
-        "Bringing the clipping threshold inward sacrificed six rare outlier bars so the 255 integer levels could cover the dense 98.8% activation core at three times finer resolution. Real edge compilers like TensorRT use this exact KL-entropy calibration to deploy fast INT8 VLAs without corrupting fine motor precision.",
+        "You just reproduced TensorRT's entropy calibration tradeoff visually. Clipping just `6` extreme tail values shrank the `INT8` bucket width $\\Delta$ more than threefold, slashing rounding error across the `506` activations (`98.8%` core) that carry almost all motor control information and lifting core SQNR by over `5 dB`.",
       microCheck: {
         question:
-          "Why does KL-Entropy (IInt8EntropyCalibrator2) outperform Min-Max scaling on heavy-tailed VLA activation tensors?",
+          "A heavy-tailed VLA activation tensor has `506` values packed near zero and `6` extreme outlier values far out in the tail. Why does KL-Entropy calibration (`IInt8EntropyCalibrator2`) preserve motor accuracy far better than Min-Max scaling?",
         options: [
-          "By clipping rare extreme outliers to a tighter threshold α*, it shrinks the INT8 quantization step Δ and sharply reduces rounding MSE on the dense core",
-          "It converts INT8 tensors back into FP32 inside tensor cores",
-          "It discards all negative activations before computing the scale factor",
-          "It doubles DRAM bandwidth on Jetson Xavier NX automatically"
+          "By clipping the rare extreme outliers at a tighter threshold $\\alpha^*$, it shrinks step size $\\Delta$ across all `255` bins and slashes rounding MSE across the `98.8%` dense core.",
+          "It secretly runs all activations in `FP32` inside integer tensor cores.",
+          "It drops all negative activation values so only positive numbers need quantization.",
+          "It doubles onboard LPDDR5 memory bandwidth automatically during inference."
         ],
         correctIndex: 0,
-        hint: "Watch the red clipped bars in the 512-sample histogram: how does sacrificing 6 outliers affect the step size Δ for the other 506 values?",
+        hint: "Compare how finely `255` uniform integer buckets divide the dense central bell when $\\alpha = 18$ versus when $\\alpha$ hugs the core.",
         explanation:
-          "Min-Max allocates most of its 255 levels to empty space between the dense core and a few extreme outliers; KL-Entropy trades tiny tail clipping for much finer core resolution."
+          "Min-Max wastes over two-thirds of its `255` discrete levels spanning empty space between the dense core and a few rare outliers; KL-Entropy trades tiny saturation error on `6` samples for `> 3x` finer precision everywhere else."
       },
       takeaway:
         "KL-Entropy calibration clips rare activation outliers to tighten the INT8 step Δ, boosting dense-core SQNR by over 5 dB.",
@@ -877,7 +888,7 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
         label: "Affine INT8 Quantization & KL-Entropy Calibration",
         formula:
           "\\Delta = \\frac{\\alpha_{\\max} - \\alpha_{\\min}}{255}, \\qquad \\alpha^* = \\arg\\min_\\alpha D_{\\text{KL}}(P_\\alpha \\,\\|\\, Q_\\alpha), \\qquad \\text{SQNR}_{\\text{dB}} = 10\\log_{10}\\!\\left(\\frac{\\sum x_i^2}{\\sum (x_i - \\hat{x}_i)^2}\\right)",
-        note: "Minimizing $D_{\\text{KL}}(P_\\alpha \\,\\|\\, Q_\\alpha)$ trades negligible tail clipping for far finer resolution across $98.8\\%$ of dense activations [@bitvla2025].",
+        note: "Minimizing $D_{\\text{KL}}(P_\\alpha \\,\\|\\, Q_\\alpha)$ trades negligible tail clipping for far finer resolution across $98.8\\%$ of dense activations.",
         citations: ["bitvla2025"]
       }
     },
@@ -889,8 +900,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           id: "bridge-quant-to-async",
           kicker: "Concept Bridge",
           title: "Decoupling Semantic Latency From Deterministic Real-Time Reflexes",
-          body: "Fast average throughput is not enough when controlling an unstable robot like a balancing inverted pendulum: tilt angle grows exponentially (~ e^(ω₀ τ_stall)) during a single 200 ms Python garbage-collection pause or Wi-Fi dropout! Watch all four side-by-side pendulums (Python GC, Unbuffered Remote, AsyncVLA, and your Active Loop): AsyncVLA runs a zero-allocation deterministic 100 Hz onboard reflex alongside a hardware watchdog timeout so θ stays upright across wireless blackouts.",
-          callout: "Switch Python GC -> AsyncVLA Split next to keep the Active pendulum upright across the amber dropout band.",
+          body: "Steps 1 through 3 maximized average control Hz and INT8 numerical fidelity. On an unstable system like a balancing inverted pendulum, however, *average* speed is meaningless if **tail latency** spikes: during a single `200 ms` Python garbage-collection pause or Wi-Fi dropout, tilt angle grows exponentially ($\\sim e^{\\omega_0 \\tau_{\\text{stall}}}$) while stale commands $u_{\\text{held}}(t - \\delta)$ stay frozen.\n\nLook at all four side-by-side pendulums now on screen (`Python GC`, `Unbuffered Remote`, `AsyncVLA`, and your `Active` loop). **AsyncVLA** bridges wireless blackouts by running a zero-allocation `100 Hz` onboard C++20/Rust reflex plus a hardware watchdog timeout. Next, stabilize your Active pendulum across the dropout.",
+          callout:
+            "On unstable dynamics, tail latency kills: split-compute AsyncVLA keeps a deterministic 100 Hz onboard reflex upright across 200 ms blackouts.",
           presetPatch: { view: "control", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "python_gc", dropoutMs: 200 },
           visibleLayers: ["control"],
           focusHandles: [],
@@ -899,9 +911,9 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Even a fast quantized model topples a balancing robot if garbage-collection pauses or Wi-Fi blackouts hold stale commands `u_held(t - δ)`. Compare all four side-by-side pendulums (`Py GC`, `Remote`, `AsyncVLA`, and `Active`): **AsyncVLA** decouples slow semantic targets from a zero-allocation `100 Hz` onboard reflex and hardware watchdog. Switch **100 Hz Runtime** to **AsyncVLA Split** to stabilize the purple Active pendulum.",
+      body: "Watch the four side-by-side balancing pendulums on screen right now: your purple **Active** loop is running under synchronous **Python GC**, so unpredictable garbage-collection stalls and the `200 ms` amber Wi-Fi dropout band let tilt diverge exponentially until the pendulum falls.\n\nSwitch the **100 Hz Runtime** architecture to the split-compute design that decouples slow offboard semantics from a deterministic zero-allocation onboard reflex so the Active pendulum stays cleanly upright right through the wireless dropout (and test wider **Wi-Fi Dropout** durations to see its resilience).",
       tryPrompt:
-        "Switch **100 Hz Runtime** from **Python GC** to **AsyncVLA Split** and test **Wi-Fi Dropout** width up to $300\\text{ ms}$.",
+        "Stabilize the purple **Active** pendulum across the `200 ms` amber dropout band by selecting the split-compute runtime architecture, then stress-test wider **Wi-Fi Dropout** durations.",
       presetPatch: {
         view: "control",
         hardwareId: "orin_nano_super",
@@ -921,7 +933,8 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Switch 100 Hz Runtime to AsyncVLA Split so the pendulum stays stable across the Wi-Fi dropout",
+        prompt: "Keep the Active inverted pendulum upright across the wireless dropout using split-compute asynchronous control.",
+        hint: "Change the 100 Hz Runtime selector from Python GC to AsyncVLA Split so a deterministic onboard reflex stabilizes the pendulum during remote blackouts.",
         check: (sim, params) => {
           const mode = String(params.controlMode ?? "python_gc") as ControlLoopMode;
           const ctrl = simulatePendulumControlLoop({
@@ -938,20 +951,20 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
             dropoutMs: sim.dropoutMs,
             theta0: sim.theta0
           });
-          return `Mode: ${mode} · Max Latency ${ctrl.active.maxLatencyMs.toFixed(1)} ms · ${ctrl.active.stabilized ? "STABLE ✓" : "FALLEN"}`;
+          return `Runtime: ${mode} · Max Latency ${ctrl.active.maxLatencyMs.toFixed(1)} ms · ${ctrl.active.stabilized ? "STABLE ✓" : "FALLEN"}`;
         },
         insight:
           "AsyncVLA decouples slow offboard semantics from a deterministic 100 Hz onboard reflex, holding stability even when Wi-Fi drops out."
       },
       whyExplanation:
-        "Switching to AsyncVLA handed fast stabilization to a deterministic onboard 100 Hz loop while treating slow semantic guidance as asynchronous targets. That split-compute architecture guarantees unstable robots never topple during garbage-collection pauses or wireless dropouts.",
+        "You just experienced why real-time robotics separates semantic inference from hard real-time stabilization. Handing stabilization to a zero-allocation `100 Hz` onboard reflex kept worst-case loop latency strictly bounded at `10 ms`, preventing the inverted pendulum's exponential divergence mode $e^{\\omega_0 \\tau_{\\text{stall}}}$ from ever blowing up during wireless dropouts or interpreter stalls.",
       takeaway:
         "Decoupling offboard semantic VLAs from a zero-alloc 100 Hz onboard reflex prevents GC pauses and Wi-Fi dropouts from toppling unstable systems.",
       formalization: {
         label: "Split-Compute 100 Hz Reflex Stabilization",
         formula:
           "\\ddot{\\theta} = \\frac{g}{L}\\sin\\theta - \\zeta\\omega_0\\dot{\\theta} + u_{\\text{held}}(t - \\delta), \\qquad u_{\\text{AsyncVLA}} = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}",
-        note: "Unstable inverted-pendulum modes grow exponentially ($e^{\\omega_0 \\tau_{\\text{stall}}}$) when stale held control $u_{\\text{held}}(t - \\delta)$ outlasts natural damping $\\zeta\\omega_0$; AsyncVLA [@asyncvla2026] holds a zero-alloc $100\\,\\text{Hz}$ local reflex across $200\\,\\text{ms}$ dropouts, backed by a hardware watchdog timeout.",
+        note: "Unstable inverted-pendulum modes grow exponentially ($e^{\\omega_0 \\tau_{\\text{stall}}}$) when stale held control $u_{\\text{held}}(t - \\delta)$ outlasts natural damping $\\zeta\\omega_0$; AsyncVLA holds a zero-alloc $100\\,\\text{Hz}$ local reflex across $200\\,\\text{ms}$ dropouts, backed by a hardware watchdog timeout.",
         citations: ["asyncvla2026"]
       }
     }
@@ -962,17 +975,17 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       kicker: "Concept Check",
       title: "Why Edge Single-Batch VLAs Hit the Memory Wall",
       question:
-        "On Jetson Orin Nano Super running batch-size-1 VLA inference, why does upgrading DRAM bandwidth (GB/s) raise control frequency far more than adding raw peak TFLOPS?",
+        "An embedded robot runs batch-size-1 VLA inference on Jetson Orin Nano Super. Why does doubling DRAM memory bandwidth (`GB/s`) boost control Hz far more than doubling peak `TFLOPS`?",
       options: [
-        "Because single-batch inference runs zero matrix multiplications.",
-        "Because arithmetic intensity I sits on the sloped left Roofline wall where streaming weights from DRAM bounds latency (I * BW_mem < P_peak).",
-        "Because peak TFLOPS apply only to INT8 audio models.",
-        "Because Wi-Fi dropouts scale inversely with GPU clock frequency."
+        "Because batch-size-1 transformers execute zero floating-point multiplications.",
+        "Because arithmetic intensity $I$ lies left of ridge point $I^*$ on the sloped memory wall, where streaming weights from DRAM bounds speed ($I \\cdot BW_{\\text{mem}} < P_{\\text{peak}}$).",
+        "Because peak `TFLOPS` specifications only apply to audio models.",
+        "Because wireless dropouts scale inversely with GPU clock frequency."
       ],
       correctIndex: 1,
-      hint: "Compare I against the Roofline ridge point I* = P_peak / BW_mem.",
+      hint: "Compare single-batch arithmetic intensity $I$ against the Roofline ridge point $I^* = P_{\\text{peak}} / BW_{\\text{mem}}$.",
       explanation:
-        "With batch size 1, every weight byte loaded from memory does minimal arithmetic reuse, placing VLA decoding firmly in the memory-bandwidth-bound regime.",
+        "At batch size `1`, every weight byte fetched from DRAM performs very few multiply-adds, placing VLA decoding firmly on the sloped memory-bandwidth wall rather than the flat compute ceiling.",
       presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "FP16", modelParamsB: 3.0, vlaCacheReuse: 0, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
       visibleLayers: ["roofline"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -982,17 +995,17 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       kicker: "Concept Check",
       title: "How BitVLA Breaks the DRAM Bandwidth Wall",
       question:
-        "How does compressing a 3B VLA from INT8 (8 bits/weight) to BitVLA (1.58-bit ternary weights) accelerate control speed on a bandwidth-bound edge GPU?",
+        "How does compressing a `3B` VLA from `INT8` (`8` bits per weight) to ternary **BitVLA** (`1.58` bits per weight) speed up control on a memory-bound Jetson board?",
       options: [
-        "It replaces the GPU with a CPU interpreter.",
-        "It eliminates all visual tokens from the prompt.",
-        "It slashes DRAM weight bytes loaded per forward pass by roughly 5×, directly lifting attainable memory-bound control Hz.",
-        "It doubles the robot's physical pendulum length."
+        "It moves neural matrix multiplication off the GPU onto a single CPU thread.",
+        "It deletes all camera tokens from the VLM input sequence.",
+        "It cuts DRAM weight bytes transferred per forward pass by roughly `5x`, lifting attainable memory-bound control Hz directly.",
+        "It doubles the physical length of the balancing pendulum."
       ],
       correctIndex: 2,
-      hint: "Compute 8 / 1.58 to estimate the DRAM weight-traffic reduction.",
+      hint: "Divide `8` bits by `1.58` bits to see how much less memory traffic crosses the LPDDR5 bus each tick.",
       explanation:
-        "Fewer bits per parameter directly cut bytes moved per control tick across the LPDDR5 bus, boosting Hz on Jetson Orin.",
+        "Packing weights into ternary $\\{-1, 0, +1\\}$ states slashes weight bytes read from DRAM by ~`5x`, directly multiplying single-batch control rate on bandwidth-bound boards.",
       presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "BitVLA", modelParamsB: 3.0, vlaCacheReuse: 0, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
       visibleLayers: ["roofline"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1002,17 +1015,17 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       kicker: "Concept Check",
       title: "Effect of VLA-Cache Token Reuse",
       question:
-        "When VLA-Cache reuses static background visual tokens by fraction r = 50% across consecutive camera frames, what term inside the Roofline intensity formula changes?",
+        "When **VLA-Cache** reuses static background camera patches by fraction $r = 50\\%$ across consecutive frames, what term changes inside the Roofline workload?",
       options: [
-        "Weight bitwidth b jumps automatically to FP32.",
-        "DRAM bandwidth BW_mem doubles physically on the motherboard.",
-        "Pendulum gravity g drops to half its value.",
-        "Active visual tokens N_vis * (1 - r) drop by half, cutting redundant prefill FLOPs and lowering total per-tick latency."
+        "Weight bitwidth $b$ increases automatically to `FP32`.",
+        "Physical DRAM bus bandwidth $BW_{\\text{mem}}$ doubles on the circuit board.",
+        "Gravitational acceleration $g$ drops by half during wireless dropouts.",
+        "Active visual tokens $N_{\\text{vis}}(1 - r)$ drop by half, cutting redundant prefill FLOPs and lowering per-tick latency."
       ],
       correctIndex: 3,
-      hint: "Check where (1 - r) enters the numerator of arithmetic intensity I.",
+      hint: "Inspect how $(1 - r)$ scales active visual tokens in the Roofline arithmetic intensity numerator.",
       explanation:
-        "Skipping recomputation of unchanging background patches reduces prefill work cleanly while keeping attention live on moving objects.",
+        "Reusing unchanged background visual tokens skips half of the redundant vision-encoder and prefill work while keeping fresh attention focused on moving hands and objects.",
       presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
       visibleLayers: ["roofline"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1022,17 +1035,17 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       kicker: "Concept Check",
       title: "Why Clipping Rare Outliers Improves Core SQNR",
       question:
-        "In a 512-sample heavy-tailed activation histogram where 506 values sit near zero and 6 outliers spike far right, why does reducing clip threshold α boost dense-core SQNR by >5 dB?",
+        "In a `512`-sample activation tensor where `506` values sit near zero and `6` extreme outliers spike far right, why does pulling clip threshold $\\alpha$ inward raise dense-core **SQNR** by over `5 dB`?",
       options: [
-        "Clipping the 6 rare outliers shrinks INT8 step size Δ = (α_max - α_min)/255 by >3×, drastically reducing rounding MSE on the 98.8% dense core.",
-        "Clipping deletes negative activations so sign bits are unused.",
-        "It increases quantization step size Δ to cover bigger empty gaps.",
-        "It eliminates all wireless latency jitter automatically."
+        "Clipping those `6` rare outliers shrinks the `INT8` step size $\\Delta = (\\alpha_{\\max} - \\alpha_{\\min})/255$ by more than `3x`, sharply cutting rounding MSE on the `98.8%` core.",
+        "Clipping removes all negative activations so sign bits are no longer needed.",
+        "Lowering $\\alpha$ widens quantization step $\\Delta$ to span empty histogram gaps.",
+        "Tightening $\\alpha$ eliminates Wi-Fi packet loss during remote control."
       ],
       correctIndex: 0,
-      hint: "Notice how 255 uniform integer buckets distribute under α = 18 versus α = 5.",
+      hint: "Compare the bucket spacing of `255` integer levels under $\\alpha = 18.0$ versus $\\alpha = 5.0$.",
       explanation:
-        "Trading small saturation error on 6 extreme bars concentrates quantization precision where almost every activation actually lives.",
+        "Trading tiny saturation error on `6` extreme outlier bars concentrates all `255` integer levels across the `98.8%` core, slashing rounding noise and lifting SQNR by over `5 dB`.",
       presetPatch: { view: "roofline", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: 5.0, controlMode: "async_vla", dropoutMs: 200 },
       visibleLayers: ["quant"],
       camera: { scale: 1.06, nx: 0.5, ny: 0.52 }
@@ -1042,17 +1055,17 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
       kicker: "Concept Check",
       title: "Why Average Hz Fails Without Real-Time Determinism",
       question:
-        "Why does an AsyncVLA split-compute architecture stay upright during a 200 ms Wi-Fi blackout while a synchronous Python GC loop topples the pendulum?",
+        "Why does **AsyncVLA** split-compute keep an inverted pendulum upright across a `200 ms` Wi-Fi blackout while a synchronous **Python GC** loop crashes even if its average Hz looks fast?",
       options: [
-        "AsyncVLA turns off gravity during wireless dropouts.",
-        "Unstable pendulum modes grow exponentially during stalls; AsyncVLA holds a zero-allocation 100 Hz onboard reflex locally independent of cloud latency or GC pauses.",
-        "Python GC automatically increases motor voltage during blackouts.",
-        "Synchronous cloud VLAs run strictly faster than local C++ loops."
+        "AsyncVLA disables gravity electronically whenever wireless packets drop.",
+        "Unstable tilt grows exponentially ($e^{\\omega_0 \\tau_{\\text{stall}}}$) during stalls; AsyncVLA runs a zero-allocation `100 Hz` onboard reflex independently of cloud latency or GC pauses.",
+        "Python garbage collection automatically doubles motor voltage during dropouts.",
+        "Cloud Wi-Fi round-trips always have lower tail latency than local C++ loops."
       ],
       correctIndex: 1,
-      hint: "Compare max tail latency during a 200 ms stall against the inverted pendulum's growth time constant.",
+      hint: "Compare worst-case stall duration against the exponential divergence rate of an inverted pendulum.",
       explanation:
-        "Tail latency (not mean Hz) determines stability on unstable systems; running a deterministic 100 Hz onboard reflex bridges slow semantic updates safely.",
+        "Hard real-time stability depends on worst-case tail latency rather than mean Hz. Keeping a zero-allocation `100 Hz` reflex loop locally on the robot bridges slow or interrupted semantic updates cleanly.",
       presetPatch: { view: "control", hardwareId: "orin_nano_super", precision: "INT8", modelParamsB: 3.0, vlaCacheReuse: 50, clipAlpha: DEFAULT_KL_ALPHA, controlMode: "async_vla", dropoutMs: 200 },
       visibleLayers: ["control"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1060,34 +1073,134 @@ export const lab57EdgeSplitCompute: LabDefinition<Lab57Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-edge-roofline",
-      title: "Edge Roofline Model, VLA-Cache & BitVLA",
+      id: "dd-57-intro-1",
+      slideId: "intro-1-edge-challenge",
+      title: "Single-Batch GEMV Memory Bottleneck in Embedded VLA Decoding",
       category: "systems",
       markdown:
-        "The Roofline bound [@williams2009roofline] states that kernel performance cannot exceed peak compute or arithmetic intensity times DRAM bandwidth. For single-batch robot control, **BitVLA** [@bitvla2025] reduces $b$ to $1.58\\,\\text{bits}$ while **VLA-Cache** [@vlacache2025] lowers active visual tokens $N_{\\text{vis}}(1-r)$.",
-      formula:
-        "P_{\\text{att}} = \\min\\!\\left(P_{\\text{peak}},\\; I \\cdot BW_{\\text{mem}}\\right), \\qquad I = \\frac{2 N_{\\text{params}}\\left(N_{\\text{vis}}(1-r) + N_{\\text{act}}\\right)}{N_{\\text{params}}\\cdot\\frac{b}{8} + B_{\\text{KV}}}",
-      citations: ["williams2009roofline", "vlacache2025", "bitvla2025"]
+        "In matrix-vector multiplication $y = W x$ at batch size $B = 1$, a weight matrix $W \\in \\mathbb{R}^{d \\times d}$ requires reading $b\\,d^2 / 8$ bytes from DRAM to execute only $2 d^2$ floating-point operations. Arithmetic intensity collapses to $I = 16 / b$ (`8 OP/B` in `FP16`, `16 OP/B` in `INT8`), sitting far left of every modern GPU's Roofline ridge point ($I^* > 200$) and making LPDDR5 bandwidth the hard speed ceiling [@williams2009roofline].",
+      formula: "I_{\\text{GEMV}}(B=1) = \\frac{2 d^2}{d^2 \\cdot (b/8)} = \\frac{16}{b} \\ll I^* = \\frac{P_{\\text{peak}}}{BW_{\\text{mem}}}",
+      citations: ["williams2009roofline"]
     },
     {
-      id: "dd-int8-kl-sqnr",
-      title: "Affine INT8 Quantization & KL-Entropy Calibration",
+      id: "dd-57-intro-2",
+      slideId: "intro-2-roofline-axes",
+      title: "Log-Log Roofline Model and Ridge Point Scaling Across Jetson Generations",
+      category: "systems",
+      markdown:
+        "The **Roofline model** [@williams2009roofline] plots $\\log P_{\\text{att}} = \\min(\\log P_{\\text{peak}},\\; \\log I + \\log BW_{\\text{mem}})$. Across NVIDIA Jetson generations, compute (`TFLOPS`) scaled much faster than DRAM bandwidth (`GB/s`), pushing ridge point $I^*$ steadily rightward from Xavier NX (`51.2 GB/s`) through Orin Nano Super (`102 GB/s`) to Blackwell Jetson Thor (`273 GB/s`, `2070 FP4 TFLOPS`).",
+      formula: "P_{\\text{att}}(I) = \\min\\!\\left(P_{\\text{peak}},\\; I \\cdot BW_{\\text{mem}}\\right), \\qquad I^* = \\frac{P_{\\text{peak}}}{BW_{\\text{mem}}}",
+      citations: ["williams2009roofline", "dao2022flashattn"]
+    },
+    {
+      id: "dd-57-intro-3",
+      slideId: "intro-3-bitvla-cache",
+      title: "Ternary BitVLA Information Density and Static Patch Reuse",
+      category: "architecture",
+      markdown:
+        "Packing weights into ternary values $\\{-1, 0, +1\\}$ (**BitVLA** [@bitvla2025]) achieves theoretical entropy $\\log_2(3) \\approx 1.585\\,\\text{bits/weight}$ (packed as `5` trits per `8`-bit byte at `1.6` bits), slashing DRAM reads ~`5x` below `INT8` while replacing floating multiplies with signed additions. Simultaneously, **VLA-Cache** [@vlacache2025] measures cosine similarity between consecutive patch embeddings and reuses cached KV pairs for unchanged background regions.",
+      formula: "b_{\\text{ternary}} = \\log_2(3) \\approx 1.585\\,\\text{bits}, \\qquad N_{\\text{vis}}^{\\text{active}} = (1 - r)\\,N_{\\text{vis}}",
+      citations: ["bitvla2025", "vlacache2025"]
+    },
+    {
+      id: "dd-57-intro-4",
+      slideId: "intro-4-int8-outliers",
+      title: "Emergent Outlier Channels and Uniform Quantization Noise Scaling",
       category: "theory",
       markdown:
-        "Affine quantization maps real values to $[-128, 127]$ via scale $\\Delta = (\\alpha_{\\max} - \\alpha_{\\min})/255$ and zero-point $z_0$. Minimizing $D_{\\text{KL}}(P_\\alpha \\,\\|\\, Q_\\alpha)$ finds the optimal clipping threshold $\\alpha^*$ maximizing Signal-to-Quantization-Noise Ratio ($\\text{SQNR}$).",
-      formula:
-        "q = \\operatorname{clip}\\!\\left(\\operatorname{round}\\!\\left(\\frac{x}{\\Delta}\\right) + z_0, -128, 127\\right), \\qquad \\alpha^* = \\arg\\min_\\alpha D_{\\text{KL}}(P_\\alpha \\,\\|\\, Q_\\alpha), \\qquad \\text{SQNR}_{\\text{dB}} = 10\\log_{10}\\!\\left(\\frac{\\sum x_i^2}{\\sum (x_i - \\hat{x}_i)^2}\\right)",
+        "In transformer MLPs and attention projections, a handful of channels (`~1%`) exhibit systematic high-magnitude spikes (`5x` to `20x` larger than the dense core). Uniform quantization noise variance scales as $\\Delta^2 / 12$, where $\\Delta = (\\alpha_{\\max} - \\alpha_{\\min}) / 255$. Allowing `6` rare outliers to triple $\\alpha_{\\max}$ multiplies rounding noise variance across all `506` core activations by $9\\times$ (`-9.5 dB` SQNR loss) [@bitvla2025].",
+      formula: "\\mathbb{E}\\!\\left[(x - \\hat{x})^2\\right] \\approx \\frac{\\Delta^2}{12}, \\qquad \\Delta = \\frac{\\alpha_{\\max} - \\alpha_{\\min}}{255}",
+      citations: ["bitvla2025", "bishop2006prml"]
+    },
+    {
+      id: "dd-57-intro-5",
+      slideId: "intro-5-kl-sqnr",
+      title: "KL-Divergence Optimal Clipping (TensorRT IInt8EntropyCalibrator2)",
+      category: "theory",
+      markdown:
+        "Choosing clipping threshold $\\alpha$ balances two competing errors: **clipping error** on values $|x| > \\alpha$ and **rounding error** $\\Delta^2/12$ on values $|x| \\le \\alpha$. TensorRT's `IInt8EntropyCalibrator2` histograms floating activations $P$ into `2048` fine bins, folds clipped tails into the boundary bin, merges into `128` symmetric quantized buckets $Q_\\alpha$, and picks $\\alpha^* = \\arg\\min_\\alpha D_{\\text{KL}}(P_\\alpha \\parallel Q_\\alpha)$ [@bishop2006prml; @bitvla2025].",
+      formula: "\\alpha^* = \\arg\\min_{\\alpha} \\sum_i P_\\alpha(i)\\ln\\frac{P_\\alpha(i)}{Q_\\alpha(i)}, \\qquad \\text{SQNR}_{\\text{dB}} = 10\\log_{10}\\!\\left(\\frac{\\sum x_i^2}{\\sum (x_i - \\hat{x}_i)^2}\\right)",
+      citations: ["bishop2006prml", "bitvla2025"]
+    },
+    {
+      id: "dd-57-intro-6",
+      slideId: "intro-6-asyncvla-reflex",
+      title: "Exponential Divergence of Unstable Plants Under Control Stalls",
+      category: "theory",
+      markdown:
+        "Linearizing an inverted pendulum around upright equilibrium $\\theta = 0$ gives $\\ddot{\\theta} = \\omega_0^2 \\theta$ with natural instability rate $\\omega_0 = \\sqrt{g/L}$. During a pause $\\tau_{\\text{stall}}$ (from Python GC or Wi-Fi dropout) where feedback freezes at stale $u_{\\text{held}}$, tilt error amplifies by $\\cosh(\\omega_0 \\tau_{\\text{stall}}) \\approx \\frac{1}{2}e^{\\omega_0 \\tau_{\\text{stall}}}$. Once $\\theta$ crosses actuator saturation, no delayed cloud update can recover it [@asyncvla2026].",
+      formula: "\\theta(t + \\tau_{\\text{stall}}) \\approx \\theta(t)\\cosh(\\omega_0 \\tau_{\\text{stall}}) + \\frac{\\dot{\\theta}(t)}{\\omega_0}\\sinh(\\omega_0 \\tau_{\\text{stall}}), \\qquad \\omega_0 = \\sqrt{\\frac{g}{L}}",
+      citations: ["asyncvla2026"]
+    },
+    {
+      id: "dd-57-step-1",
+      slideId: "edge-roofline-bounds",
+      title: "Calculating Maximum Control Rate From Memory Footprint and Bandwidth",
+      category: "systems",
+      markdown:
+        "In the memory-bound regime ($I < I^*$), minimum forward-pass latency is lower-bounded strictly by total bytes moved divided by effective DRAM bandwidth: $T_{\\min} = (N_{\\text{params}} \\cdot b/8 + B_{\\text{KV}}) / BW_{\\text{mem}}$. For a `3B FP16` model (`6 GB` weights) on Xavier NX (`51.2 GB/s`), simply reading weights once already consumes `117 ms` (`< 8.5 Hz`), independent of peak TFLOPS [@williams2009roofline].",
+      formula: "T_{\\text{mem}} = \\frac{N_{\\text{params}} \\cdot (b/8) + B_{\\text{KV}}}{BW_{\\text{mem}}}, \\qquad f_{\\max} \\le \\frac{1}{T_{\\text{mem}}}",
+      citations: ["williams2009roofline", "smolvla2025"]
+    },
+    {
+      id: "dd-57-bridge-2",
+      slideId: "bridge-roofline-to-compress",
+      title: "Co-Designing Quantization and Token Caching Along the Roofline",
+      category: "systems",
+      markdown:
+        "Reducing weight bitwidth $b$ lowers the denominator of arithmetic intensity $I$, moving the workload *rightward* toward higher compute utilization while shrinking DRAM latency. Reusing visual tokens (**VLA-Cache** [@vlacache2025]) shrinks total FLOPs and KV-cache bytes simultaneously. Combining both (**BitVLA** [@bitvla2025] + **VLA-Cache**) reduces both memory time $T_{\\text{mem}}$ and compute time $T_{\\text{comp}}$ together.",
+      formula: "T_{\\text{tick}} = \\max\\!\\left(\\frac{\\text{Bytes}(b, r)}{BW_{\\text{mem}}},\\; \\frac{\\text{FLOPs}(r)}{P_{\\text{peak}}}\\right)",
+      citations: ["bitvla2025", "vlacache2025", "williams2009roofline"]
+    },
+    {
+      id: "dd-57-step-2",
+      slideId: "vlacache-bitvla-compression",
+      title: "IO-Aware Attention Kernels and On-Chip SRAM Fusion",
+      category: "systems",
+      markdown:
+        "Even after shrinking weight bytes with BitVLA, naive attention materializes large $N \\times N$ score matrices in slow DRAM. **FlashAttention** [@dao2022flashattn] tiles queries, keys, and values inside fast on-chip SRAM so intermediate attention scores never touch DRAM, complementing **VLA-Cache** [@vlacache2025] and **BitVLA** [@bitvla2025] to sustain high real-world utilization on Jetson Orin and Thor.",
+      formula: "I = \\frac{2 N_{\\text{params}}\\big(N_{\\text{vis}}(1-r) + N_{\\text{act}}\\big)}{N_{\\text{params}}\\cdot\\frac{b}{8} + B_{\\text{KV}}}",
+      citations: ["dao2022flashattn", "vlacache2025", "bitvla2025"]
+    },
+    {
+      id: "dd-57-bridge-3",
+      slideId: "bridge-compress-to-quant",
+      title: "Symmetric vs Asymmetric Affine Quantization and Zero-Point Offset",
+      category: "theory",
+      markdown:
+        "Affine quantization maps floating value $x$ into signed `INT8` $[-128, 127]$ via $q = \\operatorname{clip}(\\operatorname{round}(x/\\Delta) + z_0, -128, 127)$ with scale $\\Delta$ and integer zero-point $z_0$. Symmetric quantization ($z_0 = 0$, $\\alpha_{\\min} = -\\alpha_{\\max}$) eliminates zero-point cross-terms inside tensor-core GEMMs for peak throughput, whereas asymmetric offsets preserve precision on skewed ReLU/SiLU activations [@bitvla2025].",
+      formula: "q = \\operatorname{clip}\\!\\left(\\operatorname{round}\\!\\left(\\frac{x}{\\Delta}\\right) + z_0,\\; -128,\\; 127\\right), \\qquad \\hat{x} = \\Delta(q - z_0)",
       citations: ["bitvla2025"]
     },
     {
-      id: "dd-asyncvla-rt",
-      title: "Zero-Alloc 100 Hz Loops & AsyncVLA Split-Compute",
+      id: "dd-57-step-3",
+      slideId: "kl-entropy-int8",
+      title: "SmoothQuant and Channel-Wise Scaling for Persistent Transformer Outliers",
       category: "architecture",
       markdown:
-        "Unstable inverted-pendulum modes grow as $e^{\\omega_0 \\tau_{\\text{stall}}}$ during Python GC pauses or Wi-Fi blackouts. **AsyncVLA** [@asyncvla2026] decouples slow semantic VLM inference from a deterministic zero-allocation onboard $100\\,\\text{Hz}$ reflex loop (e.g. C++20 or deterministic Rust robotics runtimes like `copper-rs`).",
-      formula:
-        "\\ddot{\\theta} = \\frac{g}{L}\\sin\\theta - \\zeta\\omega_0\\dot{\\theta} + u_{\\text{held}}(t - \\delta_{\\text{jitter}}), \\qquad u_{\\text{AsyncVLA}} = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}",
+        "Beyond scalar KL clipping, production compilers handle persistent outlier channels by migrating scaling factors $s_j$ from activations $X$ into the much smoother static weight matrix $W$: $Y = (X\\operatorname{diag}(s)^{-1})(\\operatorname{diag}(s) W)$. That exact algebraic equivalence flattens activation spikes before `INT8` calibration, preserving fine continuous action precision on `3B` to `7B` VLAs [@bitvla2025; @pi0_2024].",
+      formula: "Y = X W = \\underbrace{\\big(X\\,\\operatorname{diag}(s)^{-1}\\big)}_{\\hat{X}\\text{ (smooth)}} \\underbrace{\\big(\\operatorname{diag}(s)\\,W\\big)}_{\\hat{W}}",
+      citations: ["bitvla2025", "pi0_2024"]
+    },
+    {
+      id: "dd-57-bridge-4",
+      slideId: "bridge-quant-to-async",
+      title: "Zero-Allocation Real-Time Threads and Lock-Free Ring Buffers",
+      category: "systems",
+      markdown:
+        "Python's garbage collector and dynamic heap allocations (`malloc`) introduce unpredictable `20` to `200 ms` stop-the-world pauses incompatible with `100 Hz` (`10 ms`) control. Deterministic C++20 and Rust robotics runtimes pre-allocate all memory arenas at startup, pin real-time threads with `SCHED_FIFO`, and exchange semantic targets $\\theta_{\\text{VLM}}$ across **lock-free single-producer single-consumer ring buffers** [@asyncvla2026].",
+      formula: "T_{\\text{p99.9}} < T_{\\text{deadline}} = 10\\,\\text{ms} \\quad (100\\,\\text{Hz deterministic tick})",
       citations: ["asyncvla2026"]
+    },
+    {
+      id: "dd-57-step-4",
+      slideId: "determinism-asyncvla",
+      title: "AsyncVLA Split-Compute Paired With RTC and Hardware Watchdogs",
+      category: "architecture",
+      markdown:
+        "Full production embodied stacks combine **AsyncVLA** [@asyncvla2026] split-compute with **RTC** [@rtc2025] chunk inpainting. Offboard or onboard GPUs stream updated reference trajectories asynchronously whenever frames complete; the deterministic `100 Hz` onboard controller tracks the active target locally via $u = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}$, and a hardware watchdog smoothly damps to safe hold if remote silence exceeds the timeout budget.",
+      formula: "\\ddot{\\theta} = \\frac{g}{L}\\sin\\theta - \\zeta\\omega_0\\dot{\\theta} + u_{\\text{AsyncVLA}}, \\qquad u_{\\text{AsyncVLA}} = -K_p(\\theta - \\theta_{\\text{VLM}}) - K_d\\dot{\\theta}",
+      citations: ["asyncvla2026", "rtc2025"]
     }
   ],
   initSim(params): Lab57Sim {

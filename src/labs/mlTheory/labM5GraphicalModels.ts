@@ -850,41 +850,41 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     {
       id: "intro-1",
       kicker: "Sprinkler and Rain Puzzle",
-      title: "Probabilistic Reasoning under Uncertainty",
-      body: "Imagine a rover spotting wet pavement ($Z$) and wondering whether a sprinkler ($X$) or rain ($Y$) caused it. A **Directed Acyclic Graph (DAG)** draws uncertain variables as circles connected by direct cause-to-effect arrows with zero closed loops (acyclic). On the left panel, each node displays `X`, `Z`, or `Y` with its probability `p=...`; observing `Z` adds a green-and-orange double ring. On the right, **Mutual Information** $I(X; Y)$ measures how strongly learning `X` reduces uncertainty about `Y`, comparing the blue `Uncond` bar against orange `Cond Z` (shown as `Unobs` while `Z` is free).",
-      callout: "On the left, observing middle node `Z` adds a green-and-orange double ring; on the right, orange `Cond Z` tracks $I(X; Y \\mid Z)$.",
+      title: "1. The Wet Pavement Puzzle and Directed Acyclic Graphs",
+      body: "Imagine an outdoor delivery rover rolling onto wet pavement ($Z$) and trying to figure out whether an automatic lawn sprinkler ($X$) or a passing rain shower ($Y$) caused the puddle. When many uncertain events interact, writing out a giant table of every possible combination quickly becomes unreadable. A **Directed Acyclic Graph (DAG)** fixes this by drawing each variable as a circle connected by one-way cause-to-effect arrows with zero closed feedback loops (**acyclic** means no arrow path ever circles back to its start).\n\nOn the left panel right now, you see the three binary nodes `X`, `Z`, and `Y` along with each node's probability `p=...`, and observing wet pavement `Z` wraps it in a green-and-orange double ring. On the right panel, two bars display **Mutual Information** $I(X; Y)$, introduced in [Lab M.1](#lab=bayes-decision-kl-divergence) as the amount of uncertainty about `Y` that disappears once you learn `X`. Blue `Uncond` shows shared information before checking `Z`, while orange `Cond Z` (labeled `Unobs` when `Z` is unobserved) shows shared information after observing `Z`. Notice how observing wet pavement suddenly lifts the orange bar above zero even though rain and sprinklers start out unrelated. Next, we classify all three basic 3-node graph shapes.",
+      callout: "On the left, observing middle node `Z` adds a green-and-orange double ring; on the right, orange `Cond Z` tracks conditional mutual information $I(X; Y \\mid Z)$.",
       presetPatch: { view: "dsep", motif: "collider", observeMid: true }
     },
     {
       id: "intro-2",
       kicker: "Directed Acyclic Graphs",
-      title: "Chains, Forks, and Colliders",
-      body: "A DAG compresses a full joint probability into local terms, $\\prod_i p(x_i \\mid \\mathrm{pa}(x_i))$, where **parents** $\\mathrm{pa}(x_i)$ are nodes with arrows pointing directly into $x_i$. The graphical rule **d-separation** (directional separation) predicts when influence flows between `X` and `Y` across three motifs. In a **Chain** ($X \\to Z \\to Y$) or **Fork** ($X \\leftarrow Z \\to Y$), observing `Z` blocks the path so $I(X; Y \\mid Z) = 0$. In a **Collider** ($X \\to Z \\leftarrow Y$), the opposite happens: unobserved `Z` keeps causes independent, while observing `Z` opens the path via **explaining away** ([Lab G.5](#lab=causal-scm-interventions-citris)).",
-      callout: "Observing `Z` blocks Chains and Forks ($I(X; Y \\mid Z) = 0$) but opens Colliders by coupling competing causes (**explaining away**).",
+      title: "2. Chains, Forks, Colliders, and d-Separation",
+      body: "Slide 1 showed that a DAG turns messy joint probability tables into a clean product of local pieces, $\\prod_i p(x_i \\mid \\mathrm{pa}(x_i))$, where the **parents** $\\mathrm{pa}(x_i)$ are simply the nodes whose arrows point directly into $x_i$. Remarkably, you can tell whether learning `X` changes your belief about `Y` just by reading the arrow pattern, using a graphical rule called **d-separation** (short for directional separation).\n\nEvery complex DAG breaks down into three 3-node motifs. In a **Chain** ($X \\to Z \\to Y$, shown on screen now) or a **Fork** ($X \\leftarrow Z \\to Y$, a common cause driving two effects), influence flows freely while `Z` is unknown, so blue `Uncond` is positive; once you observe `Z`, the path snaps shut and $I(X; Y \\mid Z) = 0$. A **Collider** ($X \\to Z \\leftarrow Y$, two independent causes converging on one effect) behaves in the exact opposite way: an unobserved `Z` keeps `X` and `Y` independent, whereas observing `Z` unlocks the path through **explaining away** ([Lab G.5](#lab=causal-scm-interventions-citris)), because confirming the sprinkler ran makes rain less needed to explain wet pavement. Next, we move from 3-node structure to exact inference on larger loop-free networks.",
+      callout: "Observing `Z` blocks Chains and Forks ($I(X; Y \\mid Z) = 0$) yet opens Colliders by coupling competing causes through explaining away.",
       presetPatch: { view: "dsep", motif: "chain", observeMid: false }
     },
     {
       id: "intro-3",
       kicker: "Exact Inference in Trees",
-      title: "Factor Graphs and Message Passing",
-      body: "Listing all states for 5 binary variables takes $2^5 = 32$ terms, while 100 robot poses explode to $2^{100} \\approx 10^{30}$ worlds. An undirected **tree factor graph** (zero closed loops) assigns binary spins $s_i \\in \\{-1, +1\\}$ local **node potentials** $\\phi_i(s_i)$ and pairwise **edge potentials** $\\psi_{ij}(s_i, s_j) = \\exp(J s_i s_j)$. Positive **coupling strength** $J$ rewards agreement, negative $J$ rewards opposite signs, and the **partition function** $Z$ (`Log Z` in HUD) normalizes the sum. Two **sum-product message passing** passes (leaves-to-root, root-to-leaves) make blue `BP` bars match orange `Exact` brute-force bars.",
-      callout: "Trees have no loops, so two passes of local sum-product messages reproduce exact brute-force marginals (`Max Err` near zero).",
+      title: "3. Tree Factor Graphs and Sum-Product Message Passing",
+      body: "Slides 1 and 2 checked whether influence flows between two variables. Now imagine asking a larger question: given local sensor cues and pairwise preferences across a network of variables, what is the exact probability of each node? Checking every global state for `5` binary variables takes $2^5 = 32$ terms, yet scaling to `100` robot states explodes to $2^{100} \\approx 10^{30}$ worlds, far beyond any computer on Earth.\n\nWe escape that exponential wall by modeling the network as an undirected **tree factor graph**, meaning a network with zero closed loops. On the left, five binary spins $s_i \\in \\{-1, +1\\}$ (`N0` through `N4`) combine local **node potentials** $\\phi_i(s_i)$ with pairwise **edge potentials** $\\psi_{ij}(s_i, s_j) = \\exp(J s_i s_j)$. Positive **coupling strength** $J$ rewards neighboring nodes for agreeing, negative $J$ rewards opposite signs, and the **partition function** $Z$ (reported as `Log Z` in the HUD) is the normalizing sum over all worlds. Because a tree has no cycles, two local sweeps of **sum-product message passing** (leaves up to root, then root back down to leaves) make every blue `BP` bar match its paired orange `Exact` brute-force bar on the right with near-zero `Max Err`. Next, we contrast per-node marginals against finding one single best global state.",
+      callout: "Because a tree contains zero closed loops, two sweeps of local sum-product messages reproduce exact brute-force marginals (`Max Err` near zero).",
       presetPatch: { view: "bp", couplingJ: 0.5, clampNode3: -1 }
     },
     {
       id: "intro-4",
       kicker: "Sum-Product vs Max-Product",
-      title: "Marginals and Maximum A Posteriori",
-      body: "Graphical inference answers two distinct questions about uncertain states. **Sum-Product** message passing averages over all possible neighbor configurations to report each node's **marginal probability** `p(+1)`, which is ideal for gauging per-node risk. By contrast, **Max-Product** replaces sums with maximizations in log-potential space, recovering the single best joint configuration across the entire network, known as the **Maximum A Posteriori (MAP)** assignment. On the left tree, node labels flip from `p+:...` probabilities to `MAP:+1` or `MAP:-1` states showing the highest-scoring global world.",
-      callout: "Sum-Product averages over neighbors to give per-node marginals `p(+1)`; Max-Product maximizes to find one global MAP assignment (`MAP:+1` / `MAP:-1`).",
+      title: "4. Sum-Product Marginals vs. Max-Product MAP",
+      body: "Slide 3 computed each node's probability `p(+1)` by summing over every possible combination of its neighbors. That **Sum-Product** marginal answers one vital question: how risky is node `N2` on its own when we average over all plausible worlds? Yet sometimes a robot needs a different answer: not five separate averages, but one single, mutually consistent global assignment across the entire network.\n\nWhy does that difference matter? Combining each node's individually most likely state can occasionally produce a globally impossible or low-scoring configuration when strong couplings link neighbors. **Max-Product** message passing solves this cleanly by replacing every sum over neighbor states with a maximization in log-potential space. That simple swap recovers the single highest-scoring global state, called the **Maximum A Posteriori (MAP)** assignment. On the left tree right now, node labels have flipped from `p+:...` probabilities to `MAP:+1` or `MAP:-1`, showing the winning global configuration directly. Next, we see how hard sensor readings clamp individual nodes inside a factor graph.",
+      callout: "Sum-Product sums over neighbors to report per-node marginals `p(+1)`; Max-Product maximizes to recover one coherent global MAP state (`MAP:+1` or `MAP:-1`).",
       presetPatch: { view: "bp", couplingJ: 0.8, showMaxProduct: true }
     },
     {
       id: "intro-5",
       kicker: "Physical AI Applications",
-      title: "Factor Graphs in Robotics and SLAM",
-      body: "Real robots constantly receive hard sensor readings that pin down specific variables. **Clamping** evidence at node `N3` attaches a hard delta potential that assigns weight zero to incompatible states, turning `N3`'s ring green and filtering every message flowing past it. This exact local-update principle scales from chain filtering and smoothing in [Lab R.1](#lab=hmm-forward-backward-kalman-rts) to full **Simultaneous Localization and Mapping (SLAM)** pose graphs in [Lab 4.5](#lab=ekf-factor-graph-slam). Information-theoretic scores like KL divergence and mutual information in [Lab M.1](#lab=bayes-decision-kl-divergence) complete the toolkit.",
-      callout: "Clamping `N3` applies a hard delta potential (green border) that zeroes incompatible states and propagates sensor evidence across the tree.",
+      title: "5. Clamping Hard Evidence in Robotics and SLAM",
+      body: "Slides 3 and 4 solved tree inference when every variable was free to fluctuate. Real robots constantly receive direct sensor readings, such as a bump switch tripping or a camera locking onto a known landmark, that pin specific nodes to exact observed values. **Clamping** evidence at node `N3` attaches a hard delta potential that assigns weight zero to every incompatible state, highlighting `N3` with a green border and filtering every message that passes through it.\n\nWhy is this message-passing framework one of the most influential algorithms in robotics and AI? In a 1D time chain, sum-product becomes the forward-backward smoother and max-product becomes the Viterbi decoder in [Lab R.1](#lab=hmm-forward-backward-kalman-rts). In continuous 2D and 3D mapping, Gaussian factor graphs turn sparse precision blocks from [Lab M.2](#lab=gaussian-precision-exponential-family) into full **Simultaneous Localization and Mapping (SLAM)** pose graphs in [Lab 4.5](#lab=ekf-factor-graph-slam). In the four steps ahead, you will trigger explaining away, block a Markov chain, run exact tree belief propagation, and clamp evidence under Max-Product MAP.",
+      callout: "Clamping `N3` applies a hard delta potential (green border) that eliminates incompatible worlds and propagates observed evidence across the entire tree.",
       presetPatch: { view: "bp", couplingJ: 0.2, clampNode3: 0 }
     }
   ],
@@ -893,10 +893,10 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
     {
       id: "step-1",
       title: "Explore 3-Node d-Separation Motifs",
-      body: "Start with the unobserved chain ($X \\to Z \\to Y$) on the left and notice that active links are drawn in blue while `Uncond` shows positive mutual information on the right. Switch the DAG Motif selector to **Collider** ($X \\to Z \\leftarrow Y$) to model sprinkler (`X`) and rain (`Y`) feeding wet pavement (`Z`), then set Observe Mid to **Observed**. Watch `Z` gain a green-and-orange double ring while the edges turn active blue and the orange `Cond Z` bar rises above zero. Two independent causes suddenly become coupled once their shared effect is observed, echoing causal conditioning in [Lab G.5](#lab=causal-scm-interventions-citris).",
-      tryPrompt: "Select the collider motif and observe the middle node.",
+      body: "Start in the **d-Separation** view on an unobserved Chain ($X \\to Z \\to Y$), where active blue arrows link `X` to `Y` through `Z` and the blue `Uncond` mutual information bar sits clearly above zero. Now recreate the wet-pavement puzzle from Slide 1: two independent causes (`X` for sprinkler, `Y` for rain) both pointing into one shared effect (`Z` for wet pavement).\n\nConfigure the 3-node graph into the explaining-away regime where `X` and `Y` are marginally independent before seeing `Z` (`Uncond` drops to `0.000`), yet become strongly coupled once the shared effect `Z` is observed. Watch `Z` gain its green-and-orange double ring, the arrows flip to active blue, and the orange `Cond Z` bar climb strictly above zero, echoing causal collider conditioning in [Lab G.5](#lab=causal-scm-interventions-citris).",
+      tryPrompt: "Configure the 3-node graph into the explaining-away regime where two independent causes start with zero unconditional mutual information yet become coupled once their shared effect is observed.",
       takeaway: "Observing a collider opens active paths between independent causes, inducing strong correlations.",
-      whyExplanation: "Unobserved, `X` and `Y` multiply as independent priors inside $p(X, Z, Y) = p(X)p(Y)p(Z \\mid X, Y)$, so $I(X; Y) = 0$. Conditioning on wet pavement `Z` applies Bayes' rule across competing explanations: learning the sprinkler ran lowers the probability of rain, producing a strictly positive conditional mutual information bar (`Cond Z`).",
+      whyExplanation: "You just triggered **explaining away** inside a collider DAG. When shared effect `Z` is unobserved, `X` and `Y` factor cleanly as independent priors inside $p(X, Z, Y) = p(X)p(Y)p(Z \\mid X, Y)$, forcing unconditional $I(X; Y) = 0$. Conditioning on wet pavement `Z` couples the two competing causes via Bayes' rule: learning the sprinkler ran lowers the probability that rain caused the puddle, raising the orange `Cond Z` bar strictly above zero.",
       presetPatch: { view: "dsep", motif: "chain", observeMid: false },
       visibleControls: ["view", "motif", "observeMid"],
       visibleLayers: ["dag", "mi-chart"],
@@ -908,29 +908,31 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         citations: ["bishop2006prml"]
       },
       microCheck: {
-        question: "What happens to the path between two independent parents in a collider when the common child is observed?",
+        question: "A home robot knows that battery failure (`X`) and a tripped wall breaker (`Y`) occur independently, and either one can shut off the charging dock (`Z`). When the robot notices the dock is dead (`Z` observed), what happens to the statistical relationship between `X` and `Y`?",
         options: [
-          "The path remains blocked",
-          "The path becomes active, inducing dependence (explaining away)",
-          "The graph becomes cyclic",
-          "All nodes become independent"
+          "The path between `X` and `Y` stays blocked because `Z` sits between them.",
+          "Observing the common effect `Z` opens the collider path, making `X` and `Y` conditionally dependent via explaining away.",
+          "Observing `Z` turns the DAG into an undirected cyclic loop.",
+          "Both `X` and `Y` drop to probability zero simultaneously."
         ],
         correctIndex: 1,
-        hint: "Observe the common child node Z in the collider motif.",
-        explanation: "Observing a collider opens the path between its parents, creating explaining away."
+        hint: "Ask how learning the wall breaker tripped changes your suspicion that the battery also failed, given that the dock is dead.",
+        explanation:
+          "Because both causes point into the shared effect ($X \\to Z \\leftarrow Y$), observing `Z` activates the collider path. Confirming one cause explains away the dead dock and lowers the posterior probability of the other cause."
       },
       goal: {
-        prompt: "Select the collider motif and observe the middle node.",
+        prompt: "Build the explaining-away collider state where two independent causes become conditionally coupled (`Cond Z` > `0`) once their shared effect is observed.",
+        hint: "Choose the converging-arrows DAG Motif (Collider) where both X and Y point into Z, then switch Observe Mid to Observed.",
         check: (sim: LabM5Sim) => sim.view === "dsep" && sim.motif === "collider" && sim.observeMid
       }
     },
     {
       id: "step-2",
       title: "Compare Unconditional vs Conditional Independence",
-      body: "You now start on an unobserved **Fork** ($X \\leftarrow Z \\to Y$), where common cause `Z` drives both `X` and `Y` so `Uncond` is positive. Switch DAG Motif to **Chain** ($X \\to Z \\to Y$), then flip Observe Mid to **Observed** to fix the middle variable `Z`. Watch both directed arrows fade to muted gray while the orange `Cond Z` bar collapses to `0.000`, proving that endpoints are screened off. Drag the Edge Strength handle left and right to verify that stronger links raise `Uncond` while `Cond Z` stays locked at zero, connecting to KL mutual information in [Lab M.1](#lab=bayes-decision-kl-divergence).",
-      tryPrompt: "Switch to the chain motif and observe the middle node.",
+      body: "Step 1 showed how observing a middle node can *open* a path in a collider. Now test the opposite behavior, where observing the middle node acts like a wall that *blocks* all information flow. Right now the canvas starts on an unobserved **Fork** ($X \\leftarrow Z \\to Y$), where common cause `Z` drives both `X` and `Y` and keeps blue `Uncond` positive.\n\nReconfigure the graph into a sequential past-present-future topology and condition on the intermediate state `Z` so endpoints `X` and `Y` become completely screened off. Watch both arrows fade to muted gray and the orange `Cond Z` bar collapse cleanly to `0.000`. Try dragging the **Edge Strength** handle left and right afterward to verify that stronger links lift `Uncond` while `Cond Z` stays locked at zero, connecting directly back to KL mutual information in [Lab M.1](#lab=bayes-decision-kl-divergence).",
+      tryPrompt: "Configure a sequential past-present-future motif and screen off its two endpoints by observing the intermediate node so conditional mutual information drops identically to zero.",
       takeaway: "Conditioning on an intermediate node in a Markov chain blocks all information transmission between endpoints.",
-      whyExplanation: "In a Markov chain, every influence from past state `X` must flow through present state `Z` before reaching future state `Y`. Factorizing $p(X, Y \\mid Z) = p(X \\mid Z)p(Y \\mid Z)$ forces exact conditional independence, canceling the log-ratio inside $I(X; Y \\mid Z)$ so the conditional metric remains identically zero for any edge strength.",
+      whyExplanation: "You just verified the Markov property visually via d-separation. In a sequential chain $X \\to Z \\to Y$, every bit of causal influence from past state `X` must travel through present state `Z` to reach future state `Y`. Once `Z` is known, the joint density factorizes as $p(X, Y \\mid Z) = p(X \\mid Z)p(Y \\mid Z)$, forcing $I(X; Y \\mid Z) = 0$ regardless of how strong the edge links are.",
       presetPatch: { view: "dsep", motif: "fork", observeMid: false },
       visibleControls: ["view", "motif", "observeMid", "strength"],
       visibleLayers: ["dag", "mi-chart"],
@@ -942,45 +944,47 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         citations: ["bishop2006prml"]
       },
       microCheck: {
-        question: "Why does observing the middle node in a Markov chain block mutual information between endpoints?",
+        question: "In a robot tracking problem modeled as a Markov chain ($X_{\\text{past}} \\to Z_{\\text{now}} \\to Y_{\\text{future}}$), why does conditioning on the exact current state $Z_{\\text{now}}$ drive conditional mutual information $I(X_{\\text{past}}; Y_{\\text{future}} \\mid Z_{\\text{now}})$ to zero?",
         options: [
-          "Because the graph disconnects physically",
-          "Because all information from the past must pass through the present state to reach the future",
-          "Because variance becomes infinite",
-          "Because priors cancel out exactly"
+          "Because observing $Z_{\\text{now}}$ deletes the physical transition arrow from $Z_{\\text{now}}$ to $Y_{\\text{future}}$.",
+          "Because all causal influence from the past must flow through the present state, so knowing $Z_{\\text{now}}$ makes the future conditionally independent of the past.",
+          "Because conditional mutual information is always zero whenever edge strength exceeds `0.5`.",
+          "Because conditioning turns the prior probability of $X_{\\text{past}}$ into a uniform distribution."
         ],
         correctIndex: 1,
-        hint: "Present state intercepts past and future.",
-        explanation: "In a Markov chain, the present state fully intercepts causal influence between past and future."
+        hint: "Check how $p(X, Y \\mid Z)$ factorizes when `Y` depends only on its direct parent `Z`.",
+        explanation:
+          "Under the Markov property, the future depends on the past solely through the present state $Z_{\\text{now}}$. Conditioning on $Z_{\\text{now}}$ screens off `X` from `Y`, yielding $p(X, Y \\mid Z) = p(X \\mid Z)p(Y \\mid Z)$ and $I(X; Y \\mid Z) = 0$."
       },
       goal: {
-        prompt: "Select the chain motif and observe the middle node.",
+        prompt: "Create a sequential Markov chain and block all information between endpoints by conditioning on the middle node so `Cond Z` collapses to zero.",
+        hint: "Switch DAG Motif to Chain (X -> Z -> Y), then change Observe Mid to Observed.",
         check: (sim: LabM5Sim) => sim.view === "dsep" && sim.motif === "chain" && sim.observeMid
       }
     },
     {
       id: "step-3",
       title: "Run Tree Belief Propagation (Sum-Product)",
-      body: "Look at the left **5-Node Ising Tree** panel (`N0` to `N4`, currently starting at weak coupling $J = 0.20$) and the right `p(+1) Marginals` chart comparing blue `BP` bars against orange `Exact` brute-force bars. Each node shows its marginal probability `p+:...` of taking spin $+1$ under local biases plus neighbor coupling. Drag the Coupling J handle (or move the slider) upward near $0.80$ to reward agreement strongly across all four tree edges. Watch `Log Z` rise in the HUD and notice that every blue `BP` bar tracks its paired orange `Exact` bar with `Max Err` near zero, just like the chain recursions in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
-      tryPrompt: "Switch to Belief Prop view and set coupling J near 0.80.",
+      body: "Now put tree message passing to work on the **5-Node Ising Tree** (`N0` through `N4`) on the left panel alongside the `p(+1) Marginals` comparison chart on the right. Right now coupling is weak, so neighboring spins barely pull on each other and `Log Z` stays modest while every blue `BP` bar matches its paired orange `Exact` brute-force bar.\n\nDrive the network into a strongly aligned ferromagnetic regime where neighboring spins strongly prefer matching signs. Drag the Coupling J handle rightward (or increase the Coupling J slider) and watch the tree edges highlight in blue, `Log Z` climb substantially in the HUD, and every blue `BP` marginal stay locked identically onto its orange `Exact` brute-force benchmark with `Max Err` near zero, mirroring the exact chain recursions in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
+      tryPrompt: "In the Belief Prop view, strengthen positive neighbor coupling into a strongly aligned ferromagnetic regime and verify that blue `BP` marginals stay locked onto orange `Exact` bars as `Log Z` climbs.",
       takeaway: "Exact marginal beliefs on trees are computed efficiently via recursive sum-product message passing.",
-      whyExplanation: "Raising $J$ amplifies the Boltzmann agreement factor $\\exp(J s_i s_j)$ on every edge, concentrating probability mass onto aligned global assignments and pushing normalizing `Log Z` upward. Because a tree contains zero closed cycles, incoming messages from disjoint subtrees never double-count evidence, guaranteeing exact equality between two-pass recursions and $2^5$-state enumeration.",
+      whyExplanation: "You just verified exact two-pass belief propagation under strong pairwise coupling. Increasing positive coupling $J$ amplifies the Boltzmann agreement factor $\\exp(J s_i s_j)$ on every edge, concentrating probability mass onto aligned spin configurations and raising the log partition function `Log Z`. Because a tree has zero closed cycles, messages arriving from disjoint branches never double-count evidence, guaranteeing exact agreement with $2^5$-state brute-force enumeration.",
       presetPatch: { view: "bp", couplingJ: 0.2, clampNode3: -1, showMaxProduct: false },
       bridgePages: [
         {
           id: "bridge-factor-graphs",
           kicker: "From DAGs to Factor Graphs",
-          title: "Unifying Directed and Undirected Interactions",
-          body: "In the first two steps, d-separation answered a structural yes-or-no question: does observing `Z` allow influence to flow between `X` and `Y` in a 3-node DAG? Now we move to quantitative inference: given a larger network with local biases and pairwise preferences, how do we compute exact posterior probabilities without checking every world? We represent the model as an undirected **Ising tree** factor graph (a loop-free pairwise spin model from statistical physics) with binary spins $s_i \\in \\{-1, +1\\}$, node potentials $\\phi_i(s_i)$, and edge potentials $\\psi_{ij}(s_i, s_j) = \\exp(J s_i s_j)$. Here we start at coupling $J = 0.00$, so all five nodes act independently.",
-          callout: "Factor graphs express joint probabilities as products of local node and edge potentials.",
+          title: "From 3-Node DAGs to Undirected Ising Factor Graphs",
+          body: "In Steps 1 and 2, d-separation answered a structural yes-or-no question about whether observing `Z` opens or blocks influence between `X` and `Y`. Now we tackle quantitative inference across larger networks: given local preferences and pairwise couplings, how do we compute exact posterior probabilities without checking every global world?\n\nWe represent the system as an undirected **Ising tree** factor graph borrowed from statistical physics. Each of the five nodes holds a binary spin $s_i \\in \\{-1, +1\\}$ with local **node potential** $\\phi_i(s_i)$, while each edge carries a pairwise **edge potential** $\\psi_{ij}(s_i, s_j) = \\exp(J s_i s_j)$. Starting here at zero coupling ($J = 0.00$), all five nodes act independently before we turn interactions on.",
+          callout: "Factor graphs express complex joint distributions as products of simple local node and edge potentials.",
           presetPatch: { view: "bp", couplingJ: 0.0, clampNode3: -1, showMaxProduct: false }
         },
         {
           id: "bridge-tree-messages",
           kicker: "Local Message Passing",
-          title: "Replacing Exponential Search with Tree Recursions",
-          body: "With coupling raised to $J = 0.50$, neighbors now pull one another toward matching signs whenever `J > 0`. Checking all $2^5 = 32$ states by brute force is still feasible for five nodes, yet adding just 95 more variables makes exhaustive enumeration physically impossible ($2^{100}$ states). Instead, **sum-product message passing** exploits the tree's lack of loops: leaves send compact two-number summaries upward to the root, then the root sends summaries back downward to every leaf. This two-pass schedule directly generalizes the forward-backward chain smoother in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
-          callout: "Two passes of local edge messages recover exact marginals on any tree.",
+          title: "Replacing Exponential Enumeration with Two-Pass Messages",
+          body: "With coupling turned up to $J = 0.50$, neighbors now pull one another toward matching signs whenever $J > 0$. Checking all $2^5 = 32$ worlds by brute force is still easy for five nodes, yet adding just `95` more binary states creates $2^{100}$ worlds, making exhaustive summation physically impossible.\n\n**Sum-product message passing** eliminates that exponential explosion by exploiting the tree's loop-free geometry. In pass one, leaves compress their subtrees into tiny two-number messages sent upward to the root; in pass two, the root sends summaries back downward to every leaf. This exact two-pass schedule directly generalizes the forward-backward chain smoother in [Lab R.1](#lab=hmm-forward-backward-kalman-rts).",
+          callout: "Two sweeps of local edge messages compute exact marginals on any tree in linear time.",
           presetPatch: { view: "bp", couplingJ: 0.5, clampNode3: -1, showMaxProduct: false }
         }
       ],
@@ -994,17 +998,18 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         citations: ["bishop2006prml"]
       },
       goal: {
-        prompt: "Switch to Belief Prop view and set coupling J near 0.80.",
-        check: (sim: LabM5Sim) => sim.view === "bp" && Math.abs(sim.couplingJ - 0.8) < 0.15
+        prompt: "Drive the Ising tree into a strongly aligned positive-coupling regime in Belief Prop view so edges highlight blue and `Log Z` rises while `BP` stays exact.",
+        hint: "Stay in the Belief Prop view and drag the Coupling J handle well to the right into strong positive alignment.",
+        check: (sim: LabM5Sim) => sim.view === "bp" && sim.couplingJ >= 0.65
       }
     },
     {
       id: "step-4",
       title: "Evaluate Max-Product MAP and Clamping",
-      body: "You now have exact sum-product marginals at strong coupling ($J = 0.80$), where nodes display `p+:...` averages over all 32 worlds. Now switch **Algorithm** from Sum-Product to **Max-Product** to search for the single highest-scoring global state, and set **Clamp Node 3** to **Plus** (`+1`). Notice `N3` turn green on the left tree as the hard sensor reading pins its state, while every node label switches from probabilities to **MAP** spins (`MAP:+1` or `MAP:-1`). Compare how clamping `N3` pulls neighboring nodes in the joint MAP assignment into consensus with the observed evidence.",
-      tryPrompt: "Enable Max-Product mode and clamp Node 3 to Plus (+1).",
+      body: "Step 3 computed exact per-node marginal averages (`p+:...`) at strong positive coupling across all `32` free worlds. Now suppose a robot needs the single highest-scoring global state consistent with a hard sensor reading at node `N3`.\n\nSwitch the inference algorithm from marginal averaging to global maximum-score decoding, and pin node `N3` to a hard positive reading. Watch `N3`'s ring turn green as incompatible negative worlds vanish, while every node switches from `p+:...` probabilities to coherent `MAP:+1` or `MAP:-1` states pulled into consensus with the clamped sensor reading.",
+      tryPrompt: "Switch the tree algorithm to global MAP decoding and pin Node 3 to a positive hard sensor reading so consensus propagates across the tree.",
       takeaway: "Max-product message passing identifies the global MAP configuration by replacing summations with maximizations.",
-      whyExplanation: "Replacing summations with maximizations in log-potential space transforms marginalization into dynamic programming over total log-score (`MAP Score`). Clamping `N3` imposes a hard delta potential that eliminates all worlds with $s_3 = -1$, so Max-Product discards incompatible branches and propagates the highest-scoring aligned assignment across the remaining tree.",
+      whyExplanation: "You just combined Max-Product dynamic programming with hard evidence clamping. Swapping summations for maximizations in log-potential space changes the solver's objective from averaging all worlds to finding the single joint configuration that maximizes total log-score (`MAP Score`). Clamping `N3` to `+1` attaches a hard delta potential that eliminates every world with $s_3 = -1$, forcing strong positive coupling to propagate `+1` consensus outward through the tree.",
       presetPatch: { view: "bp", couplingJ: 0.8, clampNode3: -1, showMaxProduct: false },
       visibleControls: ["view", "couplingJ", "clampNode3", "showMaxProduct"],
       visibleLayers: ["tree", "map-states"],
@@ -1016,7 +1021,8 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
         citations: ["bishop2006prml"]
       },
       goal: {
-        prompt: "Enable Max-Product mode and clamp Node 3 to Plus (+1).",
+        prompt: "Decode the global MAP configuration under a hard positive sensor observation pinned at Node 3.",
+        hint: "Switch Algorithm to Max-Product and set Clamp Node 3 to Plus so N3 turns green and node labels switch to MAP states.",
         check: (sim: LabM5Sim) => sim.view === "bp" && sim.showMaxProduct && sim.clampNode3 === 1
       }
     }
@@ -1025,95 +1031,191 @@ export const labM5GraphicalModels: LabDefinition<LabM5Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "d-Separation",
-      question: "In a directed acyclic graph, what does d-separation determine?",
+      title: "What d-Separation Guarantees",
+      question: "In a Directed Acyclic Graph (DAG) representing a robot's sensors and physical states, what does the graphical rule of d-separation tell you without running numerical integrals?",
       options: [
-        "Whether two variables are conditionally independent given observed evidence",
-        "The exact runtime complexity of matrix inversion",
-        "The number of latent dimensions required in PCA",
-        "The gradient descent learning rate"
+        "Whether two subsets of variables are guaranteed to be conditionally independent given a set of observed evidence nodes.",
+        "The exact floating-point determinant of the Hessian matrix.",
+        "How many gradient descent epochs are needed to train a neural network.",
+        "The number of principal components required to compress sensor frames."
       ],
       correctIndex: 0,
-      hint: "Think about conditional independence paths across graph topologies.",
-      explanation: "d-Separation provides a graphical criterion to determine conditional independence in DAGs."
+      hint: "Think about how checking chains, forks, and colliders along paths predicts conditional independence.",
+      explanation:
+        "d-Separation inspects every path between two node sets across chain, fork, and collider motifs. If every path is blocked given the observed evidence nodes, the variables are guaranteed to be conditionally independent."
     },
     {
       id: "q2",
-      title: "Explaining Away",
-      question: "What is explaining away in a collider structure ($X \\to Z \\leftarrow Y$)?",
+      title: "Explaining Away in a Collider",
+      question: "Two independent causes (sprinkler `X` and rain `Y`) both point into wet pavement (`Z`), forming the collider $X \\to Z \\leftarrow Y$. Why does observing `Z` lift conditional mutual information $I(X; Y \\mid Z)$ above zero?",
       options: [
-        "Dropping features that have zero variance",
-        "Eliminating redundant nodes via message pruning",
-        "Observing a common effect Z makes alternative unobserved causes X and Y conditionally dependent",
-        "Converting a directed graph into an undirected tree"
+        "Because observing `Z` physically connects the sprinkler valve to the weather.",
+        "Because observing `Z` deletes the prior probabilities $p(X)$ and $p(Y)$.",
+        "Because conditioning on the shared effect couples competing causes via explaining away: confirming one cause reduces the posterior probability of the other.",
+        "Because colliders always turn directed graphs into undirected trees."
       ],
       correctIndex: 2,
-      hint: "Observe the common child node to couple parents.",
-      explanation: "Observing a common effect activates the path between competing causes."
+      hint: "Ask how learning the sprinkler ran changes your belief about rain once you already know the pavement is wet.",
+      explanation:
+        "Unobserved, `X` and `Y` are independent ($I(X; Y) = 0$). Once wet pavement `Z` is observed, Bayes' rule forces the two causes to compete to explain `Z`, creating negative conditional dependence and positive $I(X; Y \\mid Z)$."
     },
     {
       id: "q3",
-      title: "Tree Efficiency",
-      question: "Why is exact belief propagation efficient on tree-structured graphs?",
+      title: "Why Tree Belief Propagation Is Exact",
+      question: "In the 5-node Ising tree, blue `BP` marginals match orange `Exact` brute-force marginals with near-zero error in only two message passes. Why does this guarantee break if we add an extra edge creating a closed cycle?",
       options: [
-        "Because cycles allow infinite message recirculation",
-        "Because trees lack loops, preventing loopy propagation artifacts and enabling exact two-pass updates",
-        "Because unary potentials become zero",
-        "Because partition functions are always equal to 1"
+        "Because adding a cycle forces all node potentials $\\phi_i$ to equal zero.",
+        "Because trees have zero loops so messages from disjoint subtrees never double-count evidence, whereas cycles recirculate beliefs around loops.",
+        "Because the partition function $Z$ always equals `1` on trees and infinity on cycles.",
+        "Because Max-Product only works on directed graphs."
       ],
       correctIndex: 1,
-      hint: "Absence of loops in tree topologies.",
-      explanation: "Trees have no loops, so local message passing computes exact marginals without global search."
+      hint: "Trace what happens to a message sent from node `A` if another path loops back around into `A`.",
+      explanation:
+        "In a loop-free tree, deleting any edge splits the graph into two completely disjoint subtrees, so incoming messages summarize strictly independent evidence. Cycles let a node's own belief loop back as false corroboration (loopy BP)."
     },
     {
       id: "q4",
-      title: "Sum-Product vs Max-Product",
-      question: "What is the primary difference between sum-product and max-product message passing?",
+      title: "Sum-Product Marginals vs. Max-Product MAP",
+      question: "A robotic perception pipeline needs the single most probable joint configuration of all five coupled binary states rather than separate per-node averages. Which message-passing algorithm should it run and why?",
       options: [
-        "Sum-product only works on continuous Gaussian variables",
-        "Max-product requires brute force search over all exponential states",
-        "There is no mathematical difference",
-        "Sum-product computes marginal probabilities, whereas max-product computes the global MAP configuration"
+        "Sum-Product, because summing over neighbors always finds the exact global maximum.",
+        "Brute-force enumeration, because Max-Product cannot handle binary variables.",
+        "Either algorithm, because Sum-Product and Max-Product always return identical answers on Ising trees.",
+        "Max-Product, because replacing summations with maximizations in log-potential space decodes the exact global MAP assignment."
       ],
       correctIndex: 3,
-      hint: "Compare summing out hidden states versus maximizing over them.",
-      explanation: "Sum-product evaluates marginals by summing out variables, while max-product maximizes to find MAP."
+      hint: "Contrast averaging over hidden neighbor states against maximizing total joint log-score.",
+      explanation:
+        "Sum-Product sums out neighboring states to compute per-node marginal probabilities `p(+1)`, whereas Max-Product replaces sums with max operations in log space to recover the highest-scoring global MAP state."
     },
     {
       id: "q5",
-      title: "Clamping Evidence",
-      question: "How does clamping an evidence node affect belief propagation?",
+      title: "Clamping Hard Sensor Evidence",
+      question: "In an Ising factor graph with strong positive coupling ($J > 0$), what happens mathematically when a sensor clamps node `N3` to state `+1`?",
       options: [
-        "It fixes the node's state via a delta potential, filtering incoming and outgoing messages",
-        "It deletes all incoming edges from the graph",
-        "It resets the partition function Z to zero",
-        "It converts the factor graph into a directed neural network"
+        "A hard delta potential assigns weight zero to $s_3 = -1$, filtering outgoing messages from `N3` so aligned `+1` states gain support across neighboring nodes.",
+        "Node `N3` is deleted along with all incident edges so neighbors ignore the reading.",
+        "The partition function $Z$ collapses strictly to zero for every coupling $J$.",
+        "All pairwise edge potentials flip sign from $+J$ to $-J$."
       ],
       correctIndex: 0,
-      hint: "Hard state constraint fixing potential.",
-      explanation: "Clamping fixes a node's state, acting as a hard delta potential that filters incoming messages."
+      hint: "Consider how multiplying `N3`'s local potential by an indicator $\\mathbb{I}[s_3 = +1]$ restricts sums and maximizations over $s_3$.",
+      explanation:
+        "Clamping attaches a hard delta indicator $\\delta(s_3, +1)$ that zeroes out every global world with $s_3 = -1$. Every message leaving `N3` now evaluates only at $s_3 = +1$, propagating the positive sensor reading across the tree."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dive-1",
-      title: "Bishop PRML Chapter 8: Graphical Models",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "DAG Factorization and Local Conditional Probability Tables",
       category: "theory",
-      markdown: "Bishop's Chapter 8 establishes the equivalence between probabilistic factorization and conditional independence graphs. The factor graph formulation unifies directed and undirected models under a common message-passing framework, connecting information flow to KL divergence in [Lab M.1](#lab=bayes-decision-kl-divergence) and causal interventions in [Lab G.5](#lab=causal-scm-interventions-citris).",
+      markdown:
+        "A general joint distribution over $K$ binary variables requires $2^K - 1$ independent parameters. A Directed Acyclic Graph compresses that exponential table into $\\prod_{i=1}^K p(x_i \\mid \\mathrm{pa}(x_i))$, where each node needs only $2^{|\\mathrm{pa}(x_i)|}$ entries. Acyclicity guarantees a valid topological ordering so normalizing constants multiply cleanly to `1` without needing a global partition function $Z$.",
+      formula: "p(x_1, \\dots, x_K) = \\prod_{i=1}^K p\\!\\left(x_i \\mid \\mathrm{pa}(x_i)\\right)",
       citations: ["bishop2006prml"]
     },
     {
-      id: "dive-2",
-      title: "Loopy Belief Propagation and Junction Trees",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Complete d-Separation Criterion and Descendants of Colliders",
       category: "theory",
-      markdown: "When graphs contain loops, direct sum-product passing is no longer exact but often yields accurate empirical approximations (loopy belief propagation). For guaranteed exactness on arbitrary graphs, the junction tree algorithm clusters cycles into cliques before running tree message passing."
+      markdown:
+        "A path between $X$ and $Y$ is blocked by observed evidence set $\\mathcal{E}$ if it contains either (a) a chain or fork node $Z \\in \\mathcal{E}$, or (b) a collider node $Z$ such that neither $Z$ nor any of its descendants lies in $\\mathcal{E}$. Observing a *child* of a collider (such as muddy footprints caused by wet pavement) still provides partial evidence about the collider and therefore still opens the explaining-away path between its parents.",
+      formula: "X \\perp\\!\\!\\!\\perp Y \\mid \\mathcal{E} \\iff \\text{every path from } X \\text{ to } Y \\text{ is blocked by } \\mathcal{E}",
+      citations: ["bishop2006prml", "lippe2022citris"]
     },
     {
-      id: "dive-3",
-      title: "Factor Graphs in Robotics SLAM",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Hammersley-Clifford Theorem and Pairwise Ising Gibbs Distributions",
+      category: "theory",
+      markdown:
+        "The Hammersley-Clifford theorem proves that any strictly positive distribution obeying the Markov properties of an undirected graph factorizes over its maximal cliques as $p(s) = Z^{-1}\\prod_c \\psi_c(s_c)$. On a tree, the maximal cliques are just individual nodes and edges, yielding the pairwise Ising Boltzmann form $p(s) = Z^{-1}\\prod_i \\phi_i(s_i)\\prod_{(i,j)\\in E} \\exp(J s_i s_j)$ whose normalizing constant $Z$ can be computed exactly in linear time.",
+      formula: "p(s) = \\frac{1}{Z}\\prod_{i} \\phi_i(s_i)\\prod_{(i,j)\\in E} \\exp\\!\\left(J s_i s_j\\right), \\quad Z = \\sum_{s \\in \\{-1,+1\\}^N} \\tilde{p}(s)",
+      citations: ["bishop2006prml", "boykov2001graphcuts"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Why Marginal Modes Can Disagree With the Joint MAP Configuration",
+      category: "theory",
+      markdown:
+        "Selecting the individually most probable state $\\hat{s}_i = \\arg\\max_{s_i} p(s_i)$ from Sum-Product marginals minimizes expected Hamming error (wrong nodes), whereas Max-Product finds $\\arg\\max_s p(s)$, minimizing 0-1 whole-configuration error. When strong couplings or asymmetric local biases create skewed joint mass, the stitched marginal modes can occasionally land on a lower-probability (or even zero-probability) joint state, making Max-Product essential for coherent global decoding.",
+      formula: "\\hat{s}_{\\text{MAP}} = \\arg\\max_{s} \\left[\\sum_i \\ln \\phi_i(s_i) + \\sum_{(i,j)\\in E} J s_i s_j\\right]",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "Gaussian Factor Graphs, Sparse Cholesky, and Robot SLAM",
       category: "systems",
-      markdown: "Robotics mapping and state estimation frame trajectory optimization as nonlinear least squares over factor graphs, extending the sequential filtering and smoothing recursions of [Lab R.1](#lab=hmm-forward-backward-kalman-rts) to full pose-graph SLAM solved via sparse Cholesky factorization."
+      markdown:
+        "In continuous robotics estimation, factor graphs replace discrete binary spins with continuous pose and landmark vectors linked by Gaussian nonlinear least-squares factors $\\exp(-\\frac{1}{2}\\|h_k(x) - z_k\\|_{\\Sigma_k}^2)$. Linearizing around the current trajectory produces a sparse precision matrix $\\Lambda = J^\\top \\Sigma^{-1} J$ ([Lab M.2](#lab=gaussian-precision-exponential-family)), where variable elimination along a Bayes tree performs exact Gaussian belief propagation in real-time SLAM ([Lab 4.5](#lab=ekf-factor-graph-slam)).",
+      formula: "x^* = \\arg\\min_x \\sum_k \\left\\|h_k(x) - z_k\\right\\|_{\\Sigma_k}^2",
+      citations: ["dellaert2017fg", "barfoot2017"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Collider Selection Bias (Berkson's Paradox) in ML Datasets",
+      category: "architecture",
+      markdown:
+        "Explaining away is not merely a toy probability puzzle: it is the root cause of **collider selection bias** (Berkson's paradox) in real datasets. Whenever you filter training logs by a common downstream outcome $Z$ (for instance, keeping only episodes where a robot triggered a safety stop caused by either slick floors $X$ or sensor glare $Y$), you condition on a collider and create a spurious negative correlation between $X$ and $Y$ that does not exist in deployment.",
+      formula: "p(X, Y \\mid Z = 1) = \\frac{p(X)p(Y)p(Z=1 \\mid X, Y)}{\\sum_{x,y} p(x)p(y)p(Z=1 \\mid x, y)} \\neq p(X)p(Y)",
+      citations: ["bishop2006prml", "lippe2022citris"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Markov Blankets and Minimal Screening Sets in Arbitrary DAGs",
+      category: "theory",
+      markdown:
+        "In a chain or fork, observing the single middle node $Z$ screens off $X$ from $Y$. In a general DAG with many layers, the minimal set of nodes that d-separates a target node $X$ from the rest of the entire graph is its **Markov blanket**: its parents, its children, and the other parents of its children (**co-parents**). Including co-parents is strictly necessary because observing a child opens collider paths to those co-parents via explaining away.",
+      formula: "X \\perp\\!\\!\\!\\perp \\mathcal{V} \\setminus (\\{X\\} \\cup \\mathrm{MB}(X)) \\mid \\mathrm{MB}(X)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-factor-graphs",
+      slideId: "bridge-factor-graphs",
+      title: "Bipartite Factor Graphs Unify Directed DAGs and Undirected MRFs",
+      category: "architecture",
+      markdown:
+        "Directed graphs (DAGs) represent causal factorizations cleanly, whereas undirected Markov Random Fields (MRFs) represent symmetric physical couplings cleanly, yet neither representation alone shows every local factor explicitly. A **bipartite factor graph** places variable nodes on one side and explicit factor nodes $f_a(x_a)$ on the other, allowing one single sum-product or max-product message-passing engine to run unchanged on Bayesian networks, Ising grids, HMMs, and SLAM pose graphs.",
+      formula: "p(x) = \\frac{1}{Z}\\prod_{a} f_a(x_a), \\quad \\mu_{x \\to f}(x) = \\prod_{h \\in \\mathcal{N}(x)\\setminus f} \\mu_{h \\to x}(x)",
+      citations: ["bishop2006prml", "dellaert2017fg"]
+    },
+    {
+      id: "dd-bridge-tree-messages",
+      slideId: "bridge-tree-messages",
+      title: "Distributive Law: Turning Exponential Sums Into Linear Tree Sweeps",
+      category: "theory",
+      markdown:
+        "The mathematical engine behind tree belief propagation is the elementary distributive law $ab + ac = a(b + c)$. Instead of summing $\\sum_{s_1, \\dots, s_N}$ across all $K^N$ states, tree message passing pushes each local sum inside as far as possible along the leaves-to-root order, reducing complexity from $\\mathcal{O}(K^N)$ to $\\mathcal{O}(N K^2)$ for $N$ nodes with $K$ states each. Storing both upward and downward messages computes all $N$ node marginals simultaneously in just two linear sweeps.",
+      formula: "b_i(s_i) \\propto \\phi_i(s_i) \\prod_{j \\in \\mathcal{N}(i)} m_{j \\to i}(s_i), \\quad \\text{cost} = \\mathcal{O}(N K^2)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Loopy Belief Propagation, Bethe Free Energy, and Junction Trees",
+      category: "systems",
+      markdown:
+        "On graphs with closed loops (such as 2D image segmentation grids in [Lab V.2](#lab=potts-mask-sam-temporal-memory)), exact inference requires clustering cycles into cliques via the **Junction Tree** algorithm, whose cost grows exponentially in graph treewidth. Alternatively, running local sum-product updates anyway (**loopy belief propagation**) often converges accurately in practice and corresponds to finding stationary points of the variational **Bethe free energy** approximation.",
+      formula: "F_{\\text{Bethe}} = \\sum_a \\mathbb{E}_{b_a}[-\\ln f_a] - \\sum_a H[b_a] + \\sum_i (d_i - 1) H[b_i]",
+      citations: ["bishop2006prml", "boykov2001graphcuts"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Log-Domain Stability, Backtracking, and Viterbi Equivalence",
+      category: "systems",
+      markdown:
+        "Multiplying hundreds of probabilities along long trees or chains quickly underflows IEEE-754 floating-point numbers to zero. Implementing Max-Product in **log-potential space** converts products into additions and turns message updates into max-sum dynamic programming, completely preventing underflow while directly tracking `MAP Score`. Recording the maximizing argmax pointer at every edge during the root sweep enables exact backtracking of the global MAP state, specializing to the Viterbi algorithm on HMM chains ([Lab R.1](#lab=hmm-forward-backward-kalman-rts)).",
+      formula: "\\mu_{j \\to i}^{\\max}(s_i) = \\max_{s_j}\\!\\left[J s_i s_j + \\ln\\phi_j(s_j) + \\sum_{k \\in \\mathcal{N}(j)\\setminus i} \\mu_{k \\to j}^{\\max}(s_j)\\right]",
+      citations: ["bishop2006prml"]
     }
   ],
 

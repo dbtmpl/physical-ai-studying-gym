@@ -339,40 +339,40 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
       id: "intro-1",
       kicker: "Symmetry Breaking",
       title: "Why Planar CNNs Fail Under Rotation",
-      body: "Imagine inspecting an assembly-belt L-bracket with a robot camera: a **rotation-equivariant** detector turns its feature map by $90^\\circ$ when the part turns by $90^\\circ$, preserving orientation. By contrast, **invariance** discards orientation completely and outputs the same answer at every angle. Standard planar CNN filters stay locked to fixed pixel axes, so rotating the part breaks alignment. On the canvas, the left panel shows the `9x9` L-bracket rotated by $90^\\circ$ in blue above a tall red **Planar Err** bar (`1.280`), while the four right-hand maps turn together so **Group Err** stays at zero.",
-      callout: "Equivariance rotates outputs with the input; fixed planar stencils break that contract.",
+      body: "Imagine a factory camera inspecting metal L-brackets tumbling down a conveyor belt. When a real bracket turns by $90^\\circ$, a trustworthy perception layer should turn its detected feature map by the exact same $90^\\circ$ instead of losing track of the edges. That property is called **rotation equivariance**, meaning rotating the input rotates the output to match. By contrast, **rotation invariance** throws away pose altogether and gives the same label at every angle, which hurts robotic grasping because the gripper still needs to know which way the bracket points.\n\nWhy do standard planar Convolutional Neural Networks (CNNs) break equivariance? Each planar filter is locked to fixed horizontal and vertical pixel axes, so turning the part scrambles how its edges line up with the kernel weights. On the left panel right now, the blue `9x9` L-bracket is rotated by $90^\\circ$ above two error bars measuring mismatch against an ideally rotated feature map: red **Planar Err** spikes to `1.280`, while green **Group Err** stays at `0.0e+0`. On the right, four lifted orientation maps turn cleanly together, and next we see how those four sheets are built.",
+      callout: "Equivariance turns feature maps along with the object; fixed pixel-grid filters break that contract whenever the input rotates.",
       presetPatch: { view: "c4", rotIdx: 1, irrepM: 1, steerTheta: 1.05 }
     },
     {
       id: "intro-2",
       kicker: "Lifting Convolutions",
       title: "Lifting Planar Signals to the C4 Group",
-      body: "In mathematics, a **group** is a closed set of reversible symmetry actions where combining any two actions stays inside the set. Here the discrete symmetry is the **cyclic group** $C_4 = \\{0^\\circ, 90^\\circ, 180^\\circ, 270^\\circ\\}$ of quarter-turn rotations in the plane. Rather than running one fixed edge filter for a single output map, **lifting convolution** applies four rotated copies of a `3x3` edge stencil. Each copy fills its own orientation sheet on the right: `Ch 0 (0°)`, `Ch 1 (90°)`, `Ch 2 (180°)`, and `Ch 3 (270°)` (blue positive, red negative). Together, those four sheets lift the `2D` image onto $C_4$.",
-      callout: "Lifting applies four rotated filter copies to create four orientation sheets on the right.",
+      body: "Slide 1 showed that a single axis-locked filter breaks when an object turns, so we need a mathematical language for symmetries that never leave the system. In algebra, a **group** is a closed collection of reversible actions where combining any two actions produces another action inside the same collection. Here our discrete symmetry is the **cyclic group** $C_4 = \\{0^\\circ, 90^\\circ, 180^\\circ, 270^\\circ\\}$, the four quarter-turn rotations of a flat pixel grid.\n\nHow do we give a CNN access to all four turns without training four unrelated filters from scratch? A **lifting convolution** takes one base `3x3` edge stencil, rotates copies of those exact shared weights to $0^\\circ$, $90^\\circ$, $180^\\circ$, and $270^\\circ$, and runs all four across the image. Look at the right panel: those four responses fill four `7x7` orientation sheets labeled `Ch 0 (0°)`, `Ch 1 (90°)`, `Ch 2 (180°)`, and `Ch 3 (270°)`, where blue marks positive edge responses and red marks negative responses. Together they lift a flat `2D` image onto the group $C_4$, setting up the exact channel shift we track next.",
+      callout: "Lifting shares one base kernel across four rotated copies to produce four paired orientation sheets on the right.",
       presetPatch: { view: "c4", rotIdx: 0, irrepM: 1, steerTheta: 1.05 }
     },
     {
       id: "intro-3",
       kicker: "Equivariant Mapping",
       title: "Cyclic Channel Permutation",
-      body: "When the L-bracket turns by $90^\\circ$ or $180^\\circ$, each orientation sheet on the right panel rotates spatially in place. At the same time, the channel slots undergo a **cyclic channel permutation**: a $90^\\circ$ turn shifts `Ch 0` to `Ch 1`, `Ch 1` to `Ch 2`, `Ch 2` to `Ch 3`, and `Ch 3` back to `Ch 0`. Downstream layers therefore see the exact same shifted stack of relative responses regardless of pose, keeping the green **Group Equivariance Error** below $10^{-10}$ (here `0.0e+0`). This discrete symmetry mirrors the continuous conservation laws in [Lab 0.5](#lab=lagrangian-symplectic-equivariance).",
-      callout: "Each quarter-turn rotates every sheet spatially and shifts channel slots cyclically by one.",
+      body: "Slide 2 lifted the upright L-bracket into four orientation sheets by applying four rotated copies of the same edge filter. Now watch what happens when the bracket turns by $180^\\circ$ on the left panel. Each individual sheet on the right rotates spatially in place, AND the four sheets trade slots in a **cyclic channel permutation**. Under a single $90^\\circ$ turn, `Ch 0` shifts into `Ch 1`, `Ch 1` into `Ch 2`, `Ch 2` into `Ch 3`, and `Ch 3` wraps back around to `Ch 0`; under this $180^\\circ$ half-turn, every sheet shifts by exactly two slots.\n\nWhy is that channel wrap-around so valuable? Downstream layers always see the exact same stack of relative edge responses, just rotated and shifted predictably, so the network never needs to waste data augmentation re-learning the same bracket at four angles. Check the green **Group Err** bar on the left: it holds at `0.0e+0` (well below $10^{-10}$), whereas red **Planar Err** hits `2.000`. This discrete symmetry mirrors the continuous physical symmetries explored in [Lab 0.5](#lab=lagrangian-symplectic-equivariance), and next we break free from $90^\\circ$ steps altogether.",
+      callout: "Every quarter-turn rotates each sheet in space and shifts its slot cyclically by one, keeping group error at machine zero.",
       presetPatch: { view: "c4", rotIdx: 2, irrepM: 1, steerTheta: 1.05 }
     },
     {
       id: "intro-4",
       kicker: "Continuous Steerability",
-      title: "Continuous Circular Harmonics & Irreps",
-      body: "Real parts rarely stop neatly at multiples of $90^\\circ$, so we need **continuous in-plane rotations** $SO(2)$ covering every angle $\\theta \\in [0, 2\\pi)$. Storing infinitely many filter copies is impossible, and rotating pixel grids blurs features via resampling. Steerable CNNs expand filters in polar coordinates using a radial envelope times **circular harmonics** $\\psi_m$: angular Fourier waves $\\exp(i m \\phi) = \\cos(m\\phi) + i\\sin(m\\phi)$ of **harmonic order** $m$ (`0` isotropic ring, `1` dipole, `2` quadrupole cloverleaf). Each cosine/sine pair rotates via a `2x2` **irreducible representation (irrep)** matrix $\\rho_m(\\theta)$.",
-      callout: "Circular harmonics and 2x2 irrep matrices steer filters continuously without resampling blur.",
+      title: "Continuous Circular Harmonics and Irreps",
+      body: "Slides 1 through 3 solved $90^\\circ$ grid turns with four filter copies, yet real objects on a table stop at arbitrary angles like $37^\\circ$ or $60^\\circ$. That full circle of **continuous in-plane rotations** forms the group $SO(2)$, covering every angle $\\theta \\in [0, 2\\pi)$ measured in **radians** (where $2\\pi \\approx 6.28$ rad is one full turn). Storing infinitely many rotated filter copies is impossible, and rotating a discrete pixel stencil directly introduces numerical resampling blur, a computer-grid artifact rather than real physics.\n\n**Steerable CNNs** eliminate both problems by writing filters in polar coordinates $(r, \\phi)$ as a smooth radial bell curve times **circular harmonics** $\\psi_m$. A circular harmonic of **harmonic order** $m$ is simply an angular cosine/sine wave oscillating $m$ times around a circle: order $m = 0$ is a uniform ring, order $m = 1$ (drawn on the left `15x15` grid now) is a two-lobe dipole, and order $m = 2$ is a four-lobe cloverleaf. Because rotating angle $\\phi$ by $\\theta$ mixes only that wave's cosine and sine pair via a `2x2` **irreducible representation (irrep)** matrix $\\rho_m(\\theta)$ (shown in blue on the right), we can steer filters to any angle algebraically with zero blur.",
+      callout: "Circular harmonics and 2x2 irrep matrices steer filters continuously across every angle without pixel-grid resampling blur.",
       presetPatch: { view: "steerable", rotIdx: 1, irrepM: 1, steerTheta: 1.05 }
     },
     {
       id: "intro-5",
       kicker: "Higher Dimensions",
       title: "Scaling to 3D Rotations and Lie Groups",
-      body: "Why does this harmonic decomposition scale so cleanly beyond flat camera images? In `3D` robotic perception and molecular force fields, objects turn freely under the `3D` rotation group $SO(3)$, a continuous symmetry family known as a **Lie group**. Storing a dense grid of `3D` rotated filter copies is far too costly, whereas generalizing circular harmonics to `3D` **spherical harmonics** keeps filter banks compact and exact. That same irrep framework powers the `3D` rotations, quaternions, and Lie algebras studied in [Lab 4.4](#lab=so3-quaternions-lie-algebra).",
-      callout: "Irreducible representations scale symmetry-preserving networks from 2D images to 3D space.",
+      body: "Slide 4 turned continuous `2D` rotations into clean `2x2` matrix multiplications on circular harmonics. Look at the left `15x15` grid now: raising harmonic order to $m = 2$ creates a four-lobe quadrupole cloverleaf that repeats after every $180^\\circ$ half-turn, so its irrep matrix $\\rho_2(\\theta)$ spins twice as fast as the physical angle $\\theta$. Stacking several orders ($m = 0, 1, 2, \\dots$) gives a rich, compact filter bank that captures corners, edges, and textures while staying exactly equivariant at every angle.\n\nWhy is this harmonic idea foundational across modern Physical AI? In `3D` robotics, point-cloud perception, and molecular force prediction, objects rotate freely under the continuous `3D` rotation group $SO(3)$, an example of a smooth **Lie group**. Copying a `3D` filter across thousands of discrete viewing angles would explode memory and compute, whereas replacing `2D` circular harmonics with `3D` **spherical harmonics** keeps filters compact and exact. That same symmetry machinery connects straight to the `3D` rotations, quaternions, and Lie algebras in [Lab 4.4](#lab=so3-quaternions-lie-algebra), and next you will test both discrete lifting and continuous steering yourself.",
+      callout: "Higher harmonic orders build expressive equivariant filter banks that generalize cleanly from 2D images to 3D Lie groups.",
       presetPatch: { view: "steerable", rotIdx: 1, irrepM: 2, steerTheta: 0.78 }
     }
   ],
@@ -381,23 +381,24 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
     {
       id: "step-1",
       title: "Exposing Planar Equivariance Failure",
-      body: "On the left panel, the asymmetric `9x9` L-bracket starts upright at $0^\\circ$, so both the red **Planar Err** (Planar Equivariance Error) bar and the green **Group Err** bar read zero. Drag the bottom rotation handle (or move the Rotation Angle slider) from $0^\\circ$ to $90^\\circ$ or higher. Notice how the red planar bar spikes to `1.280` at $90^\\circ$ and `2.000` at $180^\\circ$ because an axis-locked edge filter misses the turned bracket edges. Meanwhile, the four lifted orientation sheets on the right turn in lockstep, holding the green group error below $10^{-10}$.",
-      tryPrompt: "Set Rotation Angle to 90 deg or higher to expose nonzero planar equivariance error.",
+      body: "Let us test the symmetry break from Slide 1 directly on the live `9x9` L-bracket. Right now the bracket sits upright at $0^\\circ$, so the unrotated and rotated feature maps are identical; both the red **Planar Err** bar (normalized difference between filtering the turned image and turning the original output) and the green **Group Err** bar read zero. Because a `0°` pose hides every rotational flaw, an axis-locked CNN looks deceptively safe until the object actually turns.\n\nUse the **Rotation Angle** control or drag the bottom canvas track to rotate the L-bracket away from its upright pose. Compare how quickly the red **Planar Err** bar shoots upward against how steadily the green **Group Err** bar stays pinned at machine zero while all four orientation sheets on the right track the rotated part.",
+      tryPrompt: "Rotate the L-bracket away from its upright pose in C4 Lifting view to expose planar equivariance failure while group error stays at zero.",
       presetPatch: { view: "c4", rotIdx: 0, irrepM: 1, steerTheta: 1.05 },
       visibleControls: ["rotIdx"],
       visibleLayers: ["c4"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Standard `3x3` edge kernels sit on rigid Cartesian pixel axes, so horizontal and vertical weights respond unequally once an asymmetric bracket turns. Comparing the actual rotated output against a turned copy of the original response therefore exposes a large mismatch rather than clean covariance.",
-      takeaway: "Planar CNNs break rotation equivariance, whereas C4 group convolutions preserve it to machine precision.",
+      whyExplanation: "You just exposed the exact equivariance failure of standard `2D` convolution. A single `3x3` vertical-edge stencil is anchored to rigid Cartesian pixel axes, so turning an asymmetric L-bracket changes which edges align with its positive and negative weights. Comparing the filtered rotated bracket against a rotated copy of the original feature map therefore yields a large mismatch, whereas sharing rotated filter copies across $C_4$ preserves covariance to machine precision.",
+      takeaway: "Planar CNNs fail rotation equivariance as soon as an asymmetric object turns, whereas C4 group convolutions keep equivariance exact.",
       goal: {
-        prompt: "Rotate the L-bracket to 90 deg or higher in C4 Lifting view to see planar error rise while group error stays near zero.",
+        prompt: "Turn the L-bracket out of its upright pose so planar equivariance error becomes nonzero while group equivariance error stays near zero.",
+        hint: "Use the Rotation Angle slider or drag the handle on the 4-stop track at the bottom of the left panel to rotate the L-bracket.",
         check: (sim: LabG1Sim) => {
           const r = computeGroupSteerableConv({ rotIdx: sim.rotIdx, irrepM: sim.irrepM, steerTheta: sim.steerTheta });
           return sim.view === "c4" && sim.rotIdx >= 1 && r.planarEquivError > 0.01 && r.groupEquivError < 1e-10;
         },
         progressText: (sim: LabG1Sim) => {
           const r = computeGroupSteerableConv({ rotIdx: sim.rotIdx, irrepM: sim.irrepM, steerTheta: sim.steerTheta });
-          return `Angle = ${sim.rotIdx * 90} deg, Planar Err = ${r.planarEquivError.toFixed(3)}, Group Err = ${r.groupEquivError.toExponential(1)}`;
+          return `Pose = ${sim.rotIdx * 90}°, Planar Err = ${r.planarEquivError.toFixed(3)}, Group Err = ${r.groupEquivError.toExponential(1)}`;
         }
       },
       formalization: {
@@ -406,41 +407,43 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
         citations: ["cohen2016group", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Why do standard planar CNN feature maps fail to commute with 90-degree rotations?",
+        question: "A warehouse robot uses a standard planar CNN with a horizontal-edge filter to inspect upright brackets. When a bracket arrives rotated by 90 degrees, why does the feature map fail to match a rotated version of the upright output?",
         options: [
-          "Convolution kernels use floating-point precision",
-          "Fixed Cartesian grid filter weights do not transform covariantly with spatial rotations",
-          "Input images must be normalized to unit variance first",
-          "The activation function is non-linear"
+          "Floating-point rounding flips the sign of every pixel when the image rotates.",
+          "The convolution kernel stays locked to fixed pixel axes, so its weights react differently to vertical versus horizontal bracket edges.",
+          "Standard CNNs cannot process binary images without batch normalization first.",
+          "Nonlinear activations erase all spatial positions whenever an object rotates."
         ],
         correctIndex: 1,
-        explanation: "Planar filters are anchored to rigid pixel axes, so rotating the input breaks alignment between the L-bracket edges and the fixed stencil."
+        hint: "Compare how a fixed horizontal-difference stencil aligns with a vertical edge before and after a quarter-turn.",
+        explanation: "Because a planar kernel never rotates with the input, turning the L-bracket moves vertical edges into horizontal positions where the fixed stencil produces a completely different response rather than a rotated copy."
       }
     },
     {
       id: "step-2",
       title: "Cyclic C4 Channel Permutation",
-      body: "Still in `C4 Lifting` view, the blue L-bracket starts rotated by one quarter-turn at $90^\\circ$, with `Ch 1 (90°)` outlined in blue on the right panel. Move the Rotation Angle slider (or drag the bottom handle) one more stop to $180^\\circ$, representing two $90^\\circ$ turns in the cyclic group $C_4$. Compare the four orientation heatmaps before and after the turn, tracking where the blue positive and red negative edge stripes land. Every sheet both turns spatially and shifts cyclically by exactly two channel slots while **Group Err** stays at `0.0e+0`.",
-      tryPrompt: "Set Rotation Angle to 180 deg to observe exact cyclic channel permutation.",
+      body: "In Step 1, you saw the red planar error spike whenever the bracket left its upright pose while the green group error stayed at zero. Now look closely at how the four lifted sheets on the right pull off that exact equivariance. Right now the bracket sits at a single quarter-turn ($90^\\circ$), with `Ch 1 (90°)` outlined in blue on the right panel.\n\nTurn the L-bracket into its upside-down half-turn orientation so the stack shifts by two full cyclic steps around the $C_4$ ring. Follow the blue positive and red negative edge stripes across the four heatmaps before and after the move, and confirm that every sheet rotates in place while wrapping cyclically by two channel slots with zero group error.",
+      tryPrompt: "Rotate the L-bracket to its upside-down half-turn pose and track how the four lifted orientation channels shift cyclically by two slots.",
       presetPatch: { view: "c4", rotIdx: 1, irrepM: 1, steerTheta: 1.05 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Group Lift",
           title: "Cyclic Channel Shifts Across Orientations",
-          body: "Unlike an invariant detector that discards orientation, a **lifting convolution** preserves pose by lifting the `2D` image onto the **cyclic group** $C_4 = \\{0^\\circ, 90^\\circ, 180^\\circ, 270^\\circ\\}$. Four rotated copies of the edge filter populate the four orientation sheets on the right panel. Rotating the L-bracket by $90^\\circ$ rotates each sheet spatially and shifts channel slots cyclically by one step. Turning twice ($180^\\circ$) shifts every slot by two steps, keeping green **Group Equivariance Error** below $10^{-10}$.",
-          callout: "Watch the four orientation heatmaps shift by two slots as you turn to 180 degrees."
+          body: "Step 1 showed that a `C4` lifting layer keeps equivariance error at zero while a planar CNN breaks. How does it store pose without discarding orientation like an invariant pooling layer? Lifting applies four rotated copies of the same base edge filter to fill four orientation sheets (`0°`, `90°`, `180°`, `270°`) on the right panel.\n\nWhen the input turns by one quarter-turn in space, two synchronized motions happen at once: every `7x7` sheet rotates by $90^\\circ$ in place, and the entire stack shifts cyclically by one channel slot (`Ch 0` to `Ch 1`, wrapping `Ch 3` back to `Ch 0`). Turning through a half-turn shifts every slot by two steps, giving downstream group-convolution layers an exact, lossless record of object pose.",
+          callout: "Watch which channel slot gets highlighted in blue as the orientation sheets wrap around the 4-channel ring."
         }
       ],
       visibleControls: ["rotIdx"],
       visibleLayers: ["c4-channels"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Weight-sharing across rotated kernel copies maps group symmetry straight onto the channel axis. Applying two quarter-turns adds two modulo four to each filter's orientation index, turning a spatial half-turn into an exact, lossless wrap-around permutation of the feature stack.",
-      takeaway: "C4 group convolutions convert spatial rotations into exact cyclic permutations of orientation channels.",
+      whyExplanation: "You just observed the regular representation of the cyclic group $C_4$ in action. Sharing one filter across all four quarter-turns binds spatial rotation directly to the orientation channel axis. Applying a half-turn adds two modulo four to every filter index, transforming a spatial flip into an exact spatial rotation plus a two-step wrap-around permutation of the four sheets.",
+      takeaway: "C4 group convolutions convert discrete spatial rotations into exact spatial turns paired with cyclic channel permutations.",
       goal: {
-        prompt: "Set Rotation Angle to 180 deg in C4 Lifting view.",
+        prompt: "Place the L-bracket in the upside-down half-turn orientation so the C4 orientation stack undergoes a two-step cyclic shift.",
+        hint: "Move the Rotation Angle control one quarter-turn further past 90 degrees so the bracket points upside down and highlights Ch 2.",
         check: (sim: LabG1Sim) => sim.view === "c4" && sim.rotIdx === 2,
-        progressText: (sim: LabG1Sim) => `Angle = ${sim.rotIdx * 90} deg (target: 180 deg)`
+        progressText: (sim: LabG1Sim) => `Pose = ${sim.rotIdx * 90}° (cyclic shift = ${sim.rotIdx} steps)`
       },
       formalization: {
         label: "C4 Group Action",
@@ -448,41 +451,43 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
         citations: ["cohen2016group", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What happens to the four C4 orientation channels when the input image is rotated by 90 degrees?",
+        question: "In a C4-lifted feature map with four orientation channels (0°, 90°, 180°, 270°), you rotate the input image counterclockwise by 90 degrees. Where does the rotated content of the 270-degree channel move?",
         options: [
-          "All channels become zero",
-          "Channels undergo a cyclic shift of 1 step",
-          "Channels are inverted in sign",
-          "Channels remain completely unchanged"
+          "It vanishes because 270 + 90 exceeds the four-channel range.",
+          "It wraps cyclically back into the 0-degree channel while rotating spatially by 90 degrees.",
+          "It flips sign and stays permanently in the 270-degree channel.",
+          "It averages evenly across all four channels so orientation is discarded."
         ],
         correctIndex: 1,
-        explanation: "A 90-degree spatial rotation corresponds to one step in the cyclic group $C_4$, shifting the four orientation channels cyclically by 1 slot."
+        hint: "Addition in the cyclic group C4 wraps around modulo 4 (so 3 + 1 becomes 0).",
+        explanation: "A 90-degree rotation adds 1 modulo 4 to every orientation index, sending Ch 3 (270°) back to Ch 0 (0°) while rotating the spatial grid of each sheet by 90 degrees."
       }
     },
     {
       id: "step-3",
       title: "Continuous Steerable Harmonics (m=1)",
-      body: "In `Steerable Irreps` view, the left `15x15` heatmap starts at **harmonic order** $m = 0$, an isotropic ring that looks identical at every angle. Raise **Harmonic Order** $m$ from $0$ to $1$ to produce a two-lobe dipole wave whose positive and negative halves point along one axis. Sweep the **Steering Angle** $\\theta$ slider (or drag the bottom handle) to watch the dipole turn smoothly with zero pixel-grid blur. On the right panel, the blue `2x2` **irrep matrix** $\\rho_1(\\theta)$ updates its cosine and sine entries to rotate the basis by angle $\\theta$.",
-      tryPrompt: "Set Harmonic Order m to 1 or higher in Steerable Irreps view.",
+      body: "Now we leave discrete $90^\\circ$ turns behind and enter the **Steerable Irreps** view. On the left, the `15x15` heatmap currently shows **harmonic order** $m = 0$, a smooth circularly symmetric ring that looks identical no matter how you spin it. On the right, notice that its `2x2` irrep matrix $\\rho_0(\\theta)$ stays frozen at the identity matrix because an order-0 scalar carries zero directional information.\n\nSwitch the filter from an isotropic ring to a directional circular harmonic with distinct positive and negative angular lobes, and sweep the **Steering Angle** to watch the wave turn smoothly across continuous angles. Observe how the blue `2x2` matrix $\\rho_m(\\theta)$ on the right comes alive with cosine and sine entries that steer the filter algebraically.",
+      tryPrompt: "Move from the isotropic ring to a directional circular harmonic and sweep the steering angle to watch the 2x2 irrep matrix rotate the filter smoothly.",
       presetPatch: { view: "steerable", rotIdx: 1, irrepM: 0, steerTheta: 0.6 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Harmonic Basis",
           title: "From Discrete Angles to Circular Harmonics",
-          body: "Discrete $C_4$ lifting handles $90^\\circ$ turns cleanly, yet real camera frames spin continuously through every angle in **continuous rotation group** $SO(2)$, where $\\theta \\in [0, 2\\pi)$. Storing infinitely many filter copies is impossible, and rotating a discrete pixel grid introduces resampling blur. Steerable CNNs solve this by pairing a smooth radial envelope in polar coordinates with **circular harmonics** $\\psi_m$ (angular Fourier waves of **harmonic order** $m$). Order $m = 0$ forms an isotropic ring, $m = 1$ forms a two-lobe dipole, and $m = 2$ forms a four-lobe quadrupole cloverleaf.",
-          callout: "Watch the 2x2 irrep matrix update smoothly as you steer the harmonic angle."
+          body: "Steps 1 and 2 handled $90^\\circ$ rotations cleanly on a pixel grid, yet robotic cameras and aerial drones rotate smoothly through every angle in the **continuous rotation group** $SO(2)$, where $\\theta \\in [0, 2\\pi)$ radians. Copying a filter at every real angle is impossible, and interpolating a small discrete stencil at arbitrary angles creates numerical blur.\n\nSteerable CNNs solve this by building filters in polar coordinates from a radial envelope times **circular harmonics** $\\psi_m$, which are angular Fourier waves of **harmonic order** $m$. Order $m = 0$ is an angle-free scalar ring, order $m = 1$ is a two-lobe dipole that repeats every full turn, and order $m = 2$ is a four-lobe cloverleaf. Next, you will activate a directional harmonic and watch its `2x2` irrep matrix rotate it continuously.",
+          callout: "Unlike an order-0 scalar ring, higher-order harmonics carry orientation and transform via a 2x2 rotation matrix."
         }
       ],
       visibleControls: ["view", "irrepM", "steerTheta"],
       visibleLayers: ["steerable"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "In polar coordinates, turning an image shifts the angle coordinate $\\phi$ by $-\\theta$, multiplying an order-$m$ Fourier wave by a phase of $m\\theta$. Angle-addition identities convert that phase shift into a linear `2x2` orthogonal rotation mixing only the fixed cosine and sine responses.",
-      takeaway: "Steerable CNNs achieve exact continuous rotation equivariance using circular harmonic irreps.",
+      whyExplanation: "You just activated a non-trivial irreducible representation of $SO(2)$. Because an order-0 harmonic has no angular oscillation, rotating coordinates leaves it invariant and freezes $\\rho_0(\\theta) = I$. Raising $m$ introduces angular cosine and sine waves whose phase shifts by $m\\theta$ under spatial rotation, so basic angle-addition identities turn any continuous rotation into an exact `2x2` matrix multiplication.",
+      takeaway: "Steerable CNNs represent directional features using circular harmonics that rotate continuously via exact 2x2 irrep matrices.",
       goal: {
-        prompt: "In Steerable Irreps view, set Harmonic Order m to 1 or higher.",
+        prompt: "Activate a directional circular harmonic in Steerable Irreps view so the filter develops angular lobes and transforms nontrivially under rotation.",
+        hint: "Order m = 0 produces an isotropic ring that ignores rotation; raise the Harmonic Order control to create a directional dipole or cloverleaf.",
         check: (sim: LabG1Sim) => sim.view === "steerable" && sim.irrepM >= 1,
-        progressText: (sim: LabG1Sim) => `View: ${sim.view}, Harmonic m = ${sim.irrepM} (target >= 1)`
+        progressText: (sim: LabG1Sim) => `View: ${sim.view === "steerable" ? "Steerable" : "C4"}, Harmonic order m = ${sim.irrepM}`
       },
       formalization: {
         label: "SO(2) Irreducible Representation",
@@ -490,41 +495,46 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
         citations: ["weiler2019e2cnn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "How does a circular harmonic feature of order m transform under an in-plane rotation by angle theta?",
+        question: "Why does an order m = 0 circular harmonic stay unchanged as you sweep the steering angle, whereas an order m = 1 harmonic rotates smoothly?",
         options: [
-          "It scales uniformly by the angle",
-          "It rotates by m times the angle via the 2x2 irrep matrix",
-          "It vanishes completely",
-          "It converts into a scalar invariant"
+          "Order m = 0 multiplies the angle by zero, leaving a rotationally invariant scalar ring with identity irrep matrix.",
+          "Order m = 0 filters are disabled on 15x15 pixel grids to save memory.",
+          "Order m = 1 uses discrete C4 channel permutation rather than a 2x2 matrix.",
+          "Steering angle only affects the radial envelope when m is nonzero."
         ],
-        correctIndex: 1,
-        explanation: "Harmonic order $m$ couples spatial rotation $\\theta$ into an $m\\theta$ phase rotation via the $2 \\times 2$ orthogonal matrix $\\rho_m(\\theta)$."
+        correctIndex: 0,
+        hint: "Plug m = 0 into cos(m*theta) and sin(m*theta) inside the 2x2 irrep matrix.",
+        explanation: "When $m = 0$, $\\cos(0) = 1$ and $\\sin(0) = 0$ for every $\\theta$, so the filter is radially symmetric and invariant. For $m = 1$, $\\rho_1(\\theta)$ rotates the cosine and sine dipole components smoothly by angle $\\theta$."
       }
     },
     {
       id: "step-4",
       title: "Higher-Order Steering and Zero Error",
-      body: "Now set to **harmonic order** $m = 2$ in `Steerable Irreps` view, the left panel renders a four-lobe quadrupole cloverleaf wave that repeats after every $180^\\circ$ turn. Drag the **Steering Angle** $\\theta$ slider (or bottom handle) from $0.50$ rad up to $1.50$ rad or higher. Watch the `2x2` **irrep matrix** $\\rho_2(\\theta)$ on the right rotate by double angle $2\\theta$ (about $3.00$ rad at $\\theta = 1.50$). Check the green **Steer Error** readout to confirm that algebraic steering matches direct coordinate rotation below $10^{-10}$ (near `2.8e-16`).",
-      tryPrompt: "Set Harmonic Order m to 2 and Steering Angle to 1.5 rad or higher.",
+      body: "In Step 3, you moved from an invariant ring to a directional harmonic. Now the left panel shows **harmonic order** $m = 2$, a four-lobe quadrupole cloverleaf that repeats after every $180^\\circ$ half-turn. Notice how its `2x2` irrep matrix $\\rho_2(\\theta)$ spins at double angular frequency $2\\theta$: every physical turn of the object rotates the feature vector twice as far inside its two-channel subspace.\n\nKeep this four-lobe quadrupole harmonic active and steer it far enough past a quarter-turn (roughly $\\pi/2 \\approx 1.57$ rad) that the double-speed irrep phase sweeps past a full half-turn. Watch the green **Steer Error** readout on the right to verify that algebraic matrix steering matches direct coordinate rotation to machine floating-point precision.",
+      tryPrompt: "Keep the four-lobe quadrupole harmonic active and steer it past a quarter-turn so its double-speed irrep phase sweeps beyond a half-turn with near-zero error.",
       presetPatch: { view: "steerable", rotIdx: 1, irrepM: 2, steerTheta: 0.5 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Exact Equivariance",
           title: "Verifying Continuous Steerable Equivariance",
-          body: "Why does a steerable filter avoid resampling blur at arbitrary angles like $37^\\circ$ or $1.50$ rad? Instead of re-sampling a rotated pixel grid for every new pose, the layer evaluates just two fixed basis filters (cosine and sine) once and combines them algebraically with the `2x2` **irrep** matrix $\\rho_m(\\theta)$. That linear combination matches direct rotation of the continuous filter field at every pixel location. The green **Steer Error** readout on the right tracks the worst pixel gap, verifying exact $SO(2)$ equivariance to machine precision.",
-          callout: "Confirm the steering error readout stays below 1e-10."
+          body: "Why do steerable filters avoid resampling blur even at awkward angles like $37^\\circ$ or $1.50$ radians? Instead of rotating a pixel stencil on a square grid for each new orientation, the network evaluates just two fixed basis filters (the cosine and sine harmonics) once and mixes their outputs algebraically with the `2x2` **irrep matrix** $\\rho_m(\\theta)$.\n\nBecause $\\cos(m(\\phi - \\theta)) = \\cos(m\\theta)\\cos(m\\phi) + \\sin(m\\theta)\\sin(m\\phi)$ is an exact trigonometric identity, that linear combination reproduces the directly rotated continuous field at every pixel. On the right panel, green **Steer Error** measures the largest pixelwise discrepancy between the two methods, verifying exact $SO(2)$ equivariance to machine epsilon.",
+          callout: "Check that algebraic irrep steering matches direct continuous coordinate rotation to near machine precision."
         }
       ],
       visibleControls: ["irrepM", "steerTheta"],
       visibleLayers: ["steerable-error"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Doubling the angular frequency to $m = 2$ doubles the rotational speed of the feature vector, so $\\rho_2(\\theta)$ spins by $2\\theta$ rather than $\\theta$. Because sine and cosine form a closed two-dimensional subspace, matrix multiplication reproduces the rotated field with machine-epsilon accuracy.",
-      takeaway: "Steerable filter banks guarantee continuous rotation equivariance with zero approximation error.",
+      whyExplanation: "You just verified exact higher-order steerability for $SO(2)$. Setting harmonic frequency to $m = 2$ doubles the rotational speed of the feature pair so $\\rho_2(\\theta)$ sweeps through angle $2\\theta$ (crossing $\\pi$ once $\\theta$ passes $\\pi/2$). Because the cosine and sine harmonics span a closed two-dimensional invariant subspace, multiplying by $\\rho_2(\\theta)$ reproduces the rotated continuous kernel with floating-point accuracy near $10^{-16}$.",
+      takeaway: "Steerable filter banks achieve exact continuous rotation equivariance across arbitrary angles with zero resampling blur.",
       goal: {
-        prompt: "Set Harmonic Order m to 2 and Steering Angle to 1.5 rad or higher in Steerable Irreps view.",
+        prompt: "With the four-lobe quadrupole harmonic active, steer past a quarter-turn so the double-speed irrep matrix sweeps beyond a half-turn at machine precision.",
+        hint: "Keep Harmonic Order on the four-lobe quadrupole (m = 2) and sweep the Steering Angle control past roughly 1.5 radians (near a quarter-turn).",
         check: (sim: LabG1Sim) => sim.view === "steerable" && sim.irrepM === 2 && sim.steerTheta >= 1.5,
-        progressText: (sim: LabG1Sim) => `m = ${sim.irrepM}, angle = ${sim.steerTheta.toFixed(2)} rad (target >= 1.50)`
+        progressText: (sim: LabG1Sim) => {
+          const r = computeGroupSteerableConv({ rotIdx: sim.rotIdx, irrepM: sim.irrepM, steerTheta: sim.steerTheta });
+          return `m = ${sim.irrepM}, phase mθ = ${(sim.irrepM * sim.steerTheta).toFixed(2)} rad, Steer Err = ${r.steerError.toExponential(1)}`;
+        }
       },
       formalization: {
         label: "Equivariant Feature Transformation",
@@ -532,15 +542,16 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
         citations: ["weiler2019e2cnn", "cohen2016group"]
       },
       microCheck: {
-        question: "What does a near-zero steering error (< 1e-10) confirm in steerable feature spaces?",
+        question: "A robotic vision head rotates a quadrupole (m = 2) steerable feature by 90 degrees (pi/2 radians). How much does its 2D feature vector rotate inside the irrep subspace?",
         options: [
-          "The neural network has converged to zero loss",
-          "Direct spatial coordinate rotation matches the linear irrep matrix transformation exactly",
-          "The input image contains no noise",
-          "The group order is infinite"
+          "By 45 degrees, because higher frequencies divide the rotation angle in half.",
+          "By 180 degrees (pi radians), flipping the feature vector to its negative via the 2*theta irrep phase.",
+          "By 90 degrees, because every harmonic order rotates at the exact same angular speed.",
+          "By 0 degrees, because a four-lobe filter is completely invariant to every angle."
         ],
         correctIndex: 1,
-        explanation: "Steerable equivariance means rotating the input coordinates gives the exact same result as multiplying the feature vector by the irrep matrix $\\rho_m(\\theta)$."
+        hint: "Multiply the physical rotation angle by the harmonic order m = 2 inside rho_m(theta).",
+        explanation: "An order-$m$ irrep matrix rotates features by $m\\theta$. For $m = 2$ and $\\theta = 90^\\circ$, the feature vector turns by $2 \\times 90^\\circ = 180^\\circ$, matching the half-turn symmetry of the four-lobe cloverleaf."
       }
     }
   ],
@@ -548,105 +559,189 @@ export const labG1GroupSteerable: LabDefinition<LabG1Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Planar CNN Limitation",
-      kicker: "Equivariance",
-      question: "Why do standard planar CNNs fail to maintain equivariance under 90-degree image rotations?",
+      title: "Equivariance vs Invariance for Grasping",
+      kicker: "Symmetry Design",
+      question: "A warehouse robot must both recognize an asymmetric bracket and orient its parallel-jaw gripper to pick it up at any 90-degree angle. Why is rotation equivariance better than early rotation invariance in the feature backbone?",
       options: [
-        "Planar filters have too many parameters",
-        "Cartesian grid convolution kernels are anchored to fixed spatial axes and do not transform covariantly",
-        "Activation functions remove directional information",
-        "Pooling layers discard all spatial structure"
+        "Rotation invariance cannot be computed on discrete pixel grids.",
+        "Rotation equivariance turns the feature map along with the bracket so downstream layers still know its pose, whereas invariance discards orientation.",
+        "Planar CNNs are already rotation equivariant without changing their architecture.",
+        "Rotation equivariance eliminates the need for any convolution weights."
       ],
       correctIndex: 1,
-      hint: "Consider how a 3x3 pixel stencil aligns with rotated edges of a mechanical bracket.",
-      explanation: "Standard convolutions use rigid Cartesian grid stencils that mismatch rotated spatial features instead of rotating with the object."
+      hint: "Ask what geometric information a gripper loses if an early layer collapses all orientations into one identical number.",
+      explanation: "Equivariance preserves pose by rotating outputs covariantly with inputs, allowing grasp heads to predict oriented jaws. Early invariance discards orientation information that manipulation tasks require."
     },
     {
       id: "quiz-2",
-      title: "C4 Lifting Convolutions",
+      title: "Role of C4 Lifting Convolutions",
       kicker: "Group Convolutions",
-      question: "What is the primary role of lifting convolutions in C4 group CNNs?",
+      question: "How does a C4 lifting convolution turn a standard 2D planar image into a group-equivariant feature representation without learning four independent filters?",
       options: [
-        "To reduce the number of feature channels",
-        "To convert color images into grayscale",
-        "To map planar signals onto the symmetry group by generating orientation channels",
-        "To compute fully connected classification logits"
+        "It crops the image into four quadrants and discards three of them.",
+        "It averages the image across four random Gaussian blurs to erase edges.",
+        "It convolves the image with four 90-degree rotated copies of one shared filter, creating four linked orientation sheets.",
+        "It replaces all convolution kernels with a single global fully connected layer."
       ],
       correctIndex: 2,
-      hint: "Think about lifting functions from the 2D plane into a 4-orientation group space.",
-      explanation: "Lifting convolutions apply rotated copies of filters to lift planar features into distinct orientation channels."
+      hint: "Recall how weight sharing across the four elements of C4 populates Ch 0 through Ch 3 on the right panel.",
+      explanation: "Lifting shares one base kernel across the four quarter-turn rotations of $C_4$, mapping a planar signal onto four coupled orientation channels while keeping parameter count compact."
     },
     {
       id: "quiz-3",
-      title: "Cyclic Channel Permutation",
+      title: "Cyclic Channel Permutation Under Rotation",
       kicker: "C4 Group Action",
-      question: "How do the C4 orientation channels respond when the input image is rotated by 90 degrees?",
+      question: "An input L-bracket is rotated by 180 degrees (two quarter-turns) before entering a C4 lifting layer. How does the resulting 4-channel stack relate to the upright feature stack?",
       options: [
-        "They undergo an exact cyclic permutation of channels",
-        "They are multiplied by a random noise matrix",
-        "They remain completely static",
-        "They collapse into a single scalar channel"
+        "Each orientation sheet rotates spatially by 180 degrees AND shifts cyclically by two channel slots (Ch 0 swaps with Ch 2, Ch 1 with Ch 3).",
+        "Each orientation sheet stays spatially fixed while only its pixel intensities double.",
+        "The four channels collapse into one scalar average with zero spatial layout.",
+        "All positive blue responses swap randomly into negative red responses."
       ],
       correctIndex: 0,
-      hint: "Rotation in spatial base coordinates corresponds to a cyclic shift along the orientation axis.",
-      explanation: "Group convolutions translate spatial rotation into cyclic permutation of the orientation feature channels."
+      hint: "Track both the spatial rotation inside each 7x7 map and the modulo-4 shift along the orientation channel index.",
+      explanation: "Under $g \\in C_4$, group equivariance acts simultaneously on space and on the orientation axis: a $180^\\circ$ turn rotates every sheet by $180^\\circ$ and shifts channel indices by $+2 \\pmod 4$."
     },
     {
       id: "quiz-4",
-      title: "Continuous Steerability",
-      kicker: "Circular Harmonics",
-      question: "How are steerable filter bases constructed for continuous rotation groups like SO(2)?",
+      title: "Avoiding Grid Blur With Continuous Harmonics",
+      kicker: "Steerable CNNs",
+      question: "Why do steerable CNNs expand filters using radial profiles times circular harmonics instead of storing rotated copies of a discrete 3x3 pixel grid at every angle?",
       options: [
-        "Using random polynomial coefficients",
-        "Using fully connected dense layers",
-        "Using boxcar threshold filters",
-        "Using radial profiles multiplied by circular harmonics exp(i·m·φ)"
+        "Because discrete pixel grids cannot represent 90-degree rotations accurately.",
+        "Because circular harmonics remove all nonlinearities from deep networks.",
+        "Because steerable networks only accept 1D audio signals rather than 2D images.",
+        "Because continuous rotations SO(2) have infinitely many angles and rotating pixel grids causes resampling blur, whereas harmonic pairs steer algebraically with zero error."
       ],
       correctIndex: 3,
-      hint: "Think of Fourier angular decomposition in polar coordinates.",
-      explanation: "Steerable filters decompose into radial envelope functions and angular circular harmonic basis functions $\\exp(i m \\phi)$."
+      hint: "Compare storing infinitely many resampled pixel stencils against combining two analytic basis filters with a 2x2 matrix.",
+      explanation: "Circular harmonics $\\exp(i m \\phi)$ form a closed continuous basis under $SO(2)$, letting any angle be synthesized cleanly by a `2x2` matrix multiplication on two fixed cosine/sine basis responses with no resampling blur."
     },
     {
       id: "quiz-5",
-      title: "Irreducible Representations",
+      title: "Higher-Order Irrep Phase Speed",
       kicker: "Irreps",
-      question: "What does the $2 \\times 2$ matrix $\\rho_m(\\theta)$ represent in steerable CNN feature spaces?",
+      question: "Suppose a steerable layer stores an order m = 2 quadrupole feature vector (cosine and sine channels) and the camera rotates by angle $\\theta$. Which transformation governs the feature vector?",
       options: [
-        "A spatial translation matrix",
-        "An irreducible representation governing how order-m harmonic features transform under rotation by theta",
-        "A loss function scaling factor",
-        "A covariance matrix of pixel intensities"
+        "The identity matrix, because m = 2 features are strictly scalar invariants.",
+        "The 2x2 orthogonal irrep matrix $\\rho_2(\\theta)$, which rotates the 2D feature vector by double angle $2\\theta$.",
+        "A spatial translation matrix shifting every pixel by $2\\theta$ columns.",
+        "A diagonal scaling matrix multiplying both channels by $\\theta^2$."
       ],
       correctIndex: 1,
-      hint: "Irreps describe linear transformations of feature subspaces under symmetry group actions.",
-      explanation: "$\\rho_m(\\theta)$ is the $2 \\times 2$ orthogonal irrep matrix that rotates harmonic order-$m$ features by angle $m\\theta$ under in-plane rotation $\\theta$."
+      hint: "Check how the harmonic order m enters the trigonometric arguments of the 2x2 irrep matrix.",
+      explanation: "An order-$m$ circular harmonic oscillates $m$ times per full turn, so rotating space by $\\theta$ shifts its phase by $m\\theta$, corresponding to multiplication by the orthogonal irrep matrix $\\rho_m(\\theta)$."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "Group Equivariant Convolutional Networks",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Formal Equivariance vs Invariance on Feature Spaces",
       category: "theory",
-      markdown: "Cohen and Welling (2016) introduced Group Equivariant CNNs (G-CNNs), proving that equivariance under symmetry groups such as $C_4$ or $p4m$ can be built directly into convolutional layers by sharing weights across group elements.",
-      formula: "[f \\star \\psi](g) = \\sum_{x} f(x) \\psi(g^{-1} x)",
+      markdown: "A mapping $\\Phi$ between feature spaces is **equivariant** under a symmetry group $G$ if transforming the input by $g \\in G$ before applying $\\Phi$ equals applying $\\Phi$ first and then transforming the output via a group representation $T'_g$: $\\Phi(T_g x) = T'_g \\Phi(x)$. **Invariance** is the special case where $T'_g = I$ (the trivial representation). Standard planar CNNs are equivariant to translations $(\\mathbb{Z}^2, +)$ because weight sharing slides the same kernel everywhere, yet they fail rotational equivariance because a rigid stencil does not rotate with $g \\in C_4$.",
+      formula: "\\Phi(T_g x) = T'_g \\Phi(x) \\quad \\text{(equivariance)}, \\qquad \\Phi(T_g x) = \\Phi(x) \\quad \\text{(invariance)}",
+      citations: ["cohen2016group", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Group Lifting Convolutions on Semidirect Products",
+      category: "architecture",
+      markdown: "Combining discrete translations $\\mathbb{Z}^2$ with quarter-turn rotations $C_4$ forms the wallpaper symmetry group $p4 = \\mathbb{Z}^2 \\rtimes C_4$. The first layer of a Group-Equivariant CNN performs a **lifting correlation** that maps a planar signal $f: \\mathbb{Z}^2 \\to \\mathbb{R}^K$ to a function on $p4$ by correlating $f$ with transformed copies $\\psi(g^{-1}x)$ for every $g = (t, r) \\in p4$. Because the four rotated kernels share identical underlying parameters, lifting increases representational symmetry without quadrupling learnable weights.",
+      formula: "[f \\star \\psi](t, r) = \\sum_{x \\in \\mathbb{Z}^2} \\sum_{k=1}^K f_k(x)\\, \\psi_k\\!\\left(r^{-1}(x - t)\\right)",
       citations: ["cohen2016group"]
     },
     {
-      id: "dd-2",
-      title: "General E(2)-Equivariant Steerable CNNs",
-      category: "architecture",
-      markdown: "Weiler and Cesa (2019) generalized steerable CNNs to arbitrary compact groups and Euclidean spaces $E(2)$, constructing complete steerable filter bases using spherical and circular harmonics coupled with irrep matrix actions.",
-      formula: "f(R_{-\\theta} x) = \\rho_j(\\theta) f(x)",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Regular Representation and Group-to-Group Layers",
+      category: "theory",
+      markdown: "After lifting, every hidden activation lives on $\\mathbb{Z}^2 \\times C_4$ and transforms under the **regular representation**: a rotation $r \\in C_4$ rotates each spatial slice and cyclically permutes the four orientation channels. Subsequent group-convolution layers correlate over both space and $C_4$ using `4`-channel kernels rotated and shifted together. Crucially, pointwise activations like ReLU commute with channel permutations, so deep stacks preserve exact $p4$ equivariance end to end, and a final max-pool over $C_4$ yields an invariant descriptor when needed.",
+      formula: "[f \\star \\psi](g) = \\sum_{h \\in p4} f(h)\\, \\psi(g^{-1} h), \\qquad [L_u f](h) = f(u^{-1} h)",
+      citations: ["cohen2016group", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Steerability Constraint and Fourier Decomposition on SO(2)",
+      category: "theory",
+      markdown: "Weiler and Cesa (2019) proved that a continuous `2D` convolution kernel $K: \\mathbb{R}^2 \\to \\mathbb{R}^{c_{\\text{out}} \\times c_{\\text{in}}}$ maps $\\rho_{\\text{in}}$-fields to $\\rho_{\\text{out}}$-fields equivariantly under $SO(2)$ if and only if it satisfies the linear **steerability constraint** $K(gx) = \\rho_{\\text{out}}(g) K(x) \\rho_{\\text{in}}(g^{-1})$. Because every compact representation of $SO(2)$ splits into `1D` trivial ($m = 0$) and `2D` circular-harmonic irreps ($m \\ge 1$), the solution space of valid kernels reduces cleanly to radial basis functions times circular harmonics $\\cos(m\\phi)$ and $\\sin(m\\phi)$.",
+      formula: "K(R_\\theta x) = \\rho_{\\text{out}}(\\theta)\\, K(x)\\, \\rho_{\\text{in}}(-\\theta)",
       citations: ["weiler2019e2cnn"]
     },
     {
-      id: "dd-3",
-      title: "UvA Deep Learning II: Group & Steerable Equivariance",
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "From Circular Harmonics to 3D Spherical Harmonics on SO(3)",
+      category: "architecture",
+      markdown: "In `3D` robotics and atomistic force fields, the rotation group $SO(3)$ is non-abelian (rotations about different axes do not commute), so its irreducible representations have dimension $2\\ell + 1$ for angular degree $\\ell = 0, 1, 2, \\dots$, given by the **Wigner D-matrices** $D^{(\\ell)}(R)$. Replacing `2D` circular harmonics with **spherical harmonics** $Y_\\ell^m(\\hat{r})$ and combining features via Clebsch-Gordan tensor products lets architectures like SE(3)-Transformers and NequIP achieve exact `3D` rotational equivariance on irregular point clouds.",
+      formula: "Y_\\ell(R^{-1} \\hat{r}) = D^{(\\ell)}(R)\\, Y_\\ell(\\hat{r}), \\qquad \\dim(D^{(\\ell)}) = 2\\ell + 1",
+      citations: ["weiler2019e2cnn", "sola2017"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Quantifying Planar vs Group Equivariance Discrepancy",
       category: "systems",
-      markdown: "The UvA Deep Learning course notes (Lippe 2025) formalize lifting convolutions, group action properties, steerable feature spaces, and their applications to molecular modeling and physical simulation.",
-      formula: "h_{l+1} = \\rho_{\\text{out}}(g) (h_l \\star \\psi)",
-      citations: ["lippe2025uvadlc"]
+      markdown: "To measure equivariance numerically on the `9x9` L-bracket, the simulator compares two paths through the commutative diagram: filtering the rotated input $\\Phi(R_g I)$ versus rotating the filtered upright input $R_g \\Phi(I)$, normalized by the $L_2$ norm of the expected map. On the Sobel-like `3x3` edge stencil, a $90^\\circ$ turn yields a normalized planar error of `1.280` and a $180^\\circ$ turn yields `2.000` (exact sign inversion on an antisymmetric stencil). By contrast, comparing $C_4$-lifted channels after the cyclic shift yields exact zero discrepancy.",
+      formula: "\\varepsilon_{\\text{equiv}}(g) = \\frac{\\| \\Phi(T_g I) - T'_g \\Phi(I) \\|_2}{\\| T'_g \\Phi(I) \\|_2}",
+      citations: ["cohen2016group", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Why C4 Lifting Preserves Pose Without Data Augmentation",
+      category: "systems",
+      markdown: "Standard CNNs trained with `90°` data augmentation must dedicate separate filters to horizontal, vertical, and inverted versions of every motif, multiplying sample complexity and still leaving small equivariance gaps between copies. A $C_4$ lifting layer bakes the symmetry directly into weight tying: during backpropagation, gradients from all four rotated kernel instances are rotated back to $0^\\circ$ and summed into a single shared parameter tensor, giving `4x` statistical efficiency per filter.",
+      formula: "\\frac{\\partial \\mathcal{L}}{\\partial W_0} = \\sum_{r \\in C_4} R_r^{-1} \\frac{\\partial \\mathcal{L}}{\\partial (R_r W_0)}",
+      citations: ["cohen2016group"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Induced Group Action and Semidirect Composition",
+      category: "theory",
+      markdown: "In `step-2`, rotating the input by $180^\\circ$ shifts orientation index $c$ according to `srcIdx = (c - rotIdx + 4) % 4` while rotating each `7x7` spatial map by $180^\\circ$. Notice the minus sign (`c - rotIdx`): the inverse group element $g^{-1}$ appears because shifting a function's argument forward ($x \\mapsto g^{-1}x$) moves its graph forward by $g$. Checking `groupRotChannels[c] === rot90(groupBaseChannels[(c - k + 4) % 4], k)` verifies the induced regular action across all four sheets.",
+      formula: "[L_r F](x, c) = F\\!\\left(R_r^{-1} x,\\; (c - r) \\bmod 4\\right)",
+      citations: ["cohen2016group", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Why Naive Pixel-Grid Rotation Introduces Resampling Aliasing",
+      category: "systems",
+      markdown: "Rotating a small `3x3` or `5x5` discrete filter by an off-axis angle such as $37^\\circ$ requires bilinear or bicubic interpolation onto integer pixel coordinates. That resampling attenuates high spatial frequencies differently at $45^\\circ$ versus $0^\\circ$, breaking exact equivariance and adding orientation-dependent blur. Evaluating analytic circular-harmonic basis functions directly on the pixel sampling lattice guarantees that the continuous underlying kernel rotates smoothly without repeated grid interpolation.",
+      formula: "\\psi_m^{\\cos}(r,\\phi) = R(r)\\cos(m\\phi), \\qquad \\psi_m^{\\sin}(r,\\phi) = R(r)\\sin(m\\phi)",
+      citations: ["weiler2019e2cnn"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Irreducible Representations and Schur's Lemma on SO(2)",
+      category: "theory",
+      markdown: "An **irreducible representation (irrep)** is a group action on a vector space that cannot be broken into smaller invariant subspaces over the reals. For $SO(2)$, every real irrep is either `1D` trivial ($m = 0$, scalar fields) or `2D` orthogonal ($m \\ge 1$, rotating by $m\\theta$). By **Schur's lemma**, any equivariant linear map between two distinct irreps $m \\neq m'$ must be identically zero, which block-diagonalizes steerable layers and slashes parameter count compared to unconstrained convolutions.",
+      formula: "\\rho_m(\\theta)\\, W = W\\, \\rho_{m'}(\\theta) \\;\\forall \\theta \\implies W = 0 \\text{ whenever } m \\neq m'",
+      citations: ["weiler2019e2cnn", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Exact Algebraic Steering via Angle-Addition Identities",
+      category: "theory",
+      markdown: "Because the radial envelope $R(r) = r^m \\exp(-r^2/1.2)$ depends solely on radius $r = \\sqrt{x^2 + y^2}$, rotating coordinates by $-\\theta$ leaves $R(r)$ untouched and shifts only the polar angle $\\phi \\mapsto \\phi - \\theta$. Applying the cosine difference identity gives $\\psi_m^{\\cos}(R_{-\\theta} x) = \\cos(m\\theta)\\psi_m^{\\cos}(x) + \\sin(m\\theta)\\psi_m^{\\sin}(x)$. Consequently, convolving an image with just two fixed basis kernels suffices to synthesize the filter response at every angle $\\theta \\in [0, 2\\pi)$.",
+      formula: "\\psi_m^{\\cos}(R_{-\\theta} x) = \\cos(m\\theta)\\,\\psi_m^{\\cos}(x) + \\sin(m\\theta)\\,\\psi_m^{\\sin}(x)",
+      citations: ["weiler2019e2cnn"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Bandwidth Limits, Aliasing, and Norm Nonlinearities",
+      category: "systems",
+      markdown: "While analytic steering of $m = 2$ holds to machine epsilon ($\\sim 10^{-16}$) on the sampled grid, practical steerable CNNs must cap maximum harmonic order $m_{\\max}$ according to kernel radius to respect the **Nyquist sampling limit** on discrete pixels. Furthermore, standard elementwise ReLU would break $SO(2)$ equivariance on `2D` irrep fibers because it privileges coordinate axes; steerable networks instead apply **norm nonlinearities** $\\sigma(\\|v\\|)\\, v / \\|v\\|$ or gated nonlinearities driven by invariant $m = 0$ scalar channels.",
+      formula: "\\eta(v) = \\operatorname{ReLU}(\\|v\\|_2 - b)\\, \\frac{v}{\\|v\\|_2 + \\epsilon}, \\qquad \\eta(\\rho_m(\\theta) v) = \\rho_m(\\theta)\\,\\eta(v)",
+      citations: ["weiler2019e2cnn", "lippe2025uvadlc"]
     }
   ],
 

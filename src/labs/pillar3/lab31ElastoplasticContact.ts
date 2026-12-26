@@ -533,8 +533,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-1-hook",
       kicker: "Continuum Mechanics",
       title: "Separating Rigid Spin, True Stretch, and Permanent Denting",
-      body: "Imagine turning a square rubber eraser 45° on a desk without squeezing it, then bending a steel bracket until it stays dented. On screen is a blue `4×4` deformable block inside its dashed gray rest square (`X` = rest coordinates, `x` = deformed coordinates), mapped by deformation gradient `F = dx/dX` and area ratio `J = det(F)` (`1.0` unchanged, `< 1` compressed, `> 1` expanded). Real solids must tell zero-stress rigid rotation apart from genuine stretch.",
-      callout: "Spinning a solid rigidly keeps J = 1.00 and creates zero real stretch; bending past yield leaves permanent deformation.",
+      body: "Imagine rotating a square rubber eraser on a desk without squeezing it, and then bending a steel paperclip until it stays permanently bent. In solid mechanics, every physical material must distinguish effortless rigid turning from real internal stretching. On screen, the blue `4×4` deformable block sits over its dashed gray rest square. Each original point $X$ in the undeformed shape moves to a new position $x$ in the deformed shape.\n\nWe summarize that local stretching and turning with the **deformation gradient** $F = \\partial x / \\partial X$, a small `2×2` matrix that tracks how tiny material arrows stretch and rotate. Its determinant $J = \\det(F)$ measures the local **area ratio**: $J = 1$ means unchanged area, $J < 1$ means compression, and $J > 1$ means expansion. Getting this basic distinction right is the starting point for every reliable structural simulation, and next we see how mathematical strain measures either respect or break rigid rotation.",
+      callout: "Spinning a solid rigidly keeps area ratio $J = 1.00$ and creates zero true stretch, whereas bending past yield leaves permanent shape change.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 48,
@@ -552,8 +552,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-2-strain-invariance",
       kicker: "Geometric Strain",
       title: "Why Finite Strain E Cancels Spin While Linear Strain Fails",
-      body: "How do we measure true stretch geometrically? Green-Lagrange finite strain `E = ½(FᵀF - I)` compares squared edge lengths after deformation against rest lengths (`‖F dX‖² - ‖dX‖²`). Because pure rotation `F = R` preserves every edge length (`RᵀR = I`), `E` stays identically zero at any angle! Linearized strain `ε_lin = ½(F + Fᵀ) - I` drops quadratic turning terms, creating a **numerical approximation artifact** whose Frobenius size `‖ε_lin‖_F` (root sum of squared entries) falsely balloons.",
-      callout: "When the block rotates rigidly, ‖E‖ = 0.000 identically while linearized ‖ε_lin‖ invents phantom compression.",
+      body: "Slide 1 introduced the deformation gradient $F$ to map rest points to deformed points. Now we need a **strain** measure that equals zero whenever a solid merely rotates in space, because real spinning steel stores zero elastic energy. **Green-Lagrange finite strain** $E = \\frac{1}{2}(F^T F - I)$ solves this cleanly by comparing squared edge lengths after deformation against squared rest lengths. Because any pure rotation $F = R$ preserves every length ($R^T R = I$), $E$ stays identically zero at every angle.\n\nWhy does this matter so much in engineering software? Older small-angle formulas use **linearized strain** $\\varepsilon_{\\text{lin}} = \\frac{1}{2}(F + F^T) - I$, which drops quadratic rotation terms to simplify algebra. When the block rotates rigidly, the overall matrix size $\\|\\varepsilon_{\\text{lin}}\\|_F$ (the square root of the sum of squared entries) balloons into fake compression. That phantom stress is a purely **numerical approximation artifact**, not real physics. Next, we keep true strain $E$ and ask what happens when stretching grows strong enough to bend metal permanently.",
+      callout: "Under pure rigid rotation, finite strain $\\|E\\|$ stays strictly `0.000`, while linearized $\\|\\varepsilon_{\\text{lin}}\\|$ invents phantom compression.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 48,
@@ -571,8 +571,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-3-plasticity",
       kicker: "Elastoplasticity",
       title: "Reversible Spring Stretch vs Permanent Plastic Dent (F = F_e F_p)",
-      body: "When a bracket is bent hard, total deformation splits into reversible elastic stretch `F_e` (governed by Neo-Hookean strain energy `Ψ(F_e)`) times permanent plastic dent `F_p` (`F = F_e F_p`). On the right panel, principal stresses `(σ₁, σ₂)` measure tension or compression along the block's two perpendicular stretch axes. Pure pressure squeezing steel equally along both axes (`σ₁ = σ₂`) stretches the ellipse along its 45° diagonal, while shear distortion pushes outward across the purple **von Mises yield ellipse** (`σ₁² - σ₁σ₂ + σ₂² = σ_y²`).",
-      callout: "Inside the purple ellipse, elasticity F_e springs back; crossing its boundary locks permanent dent F_p.",
+      body: "Slide 2 separated true deformation from harmless rigid spin. Pull a steel bracket gently and it springs back cleanly, but bend it hard and it stays dented forever. To capture both behaviors, continuum mechanics splits total deformation into a product $F = F_e F_p$. Here $F_p$ stores the **permanent plastic dent** locked into the metal crystal lattice, while $F_e$ tracks the **reversible elastic stretch** that still wants to spring back like a rubber band.\n\nOn the right panel, the plot maps **principal stresses** $(\\sigma_1, \\sigma_2)$ measured in **megapascals** (`MPa`, newtons of force per square millimeter) along the block's two perpendicular stretch directions. Equal squeezing from all sides ($\\sigma_1 = \\sigma_2$) stays along the diagonal inside the purple **von Mises yield ellipse**, where the metal remains safely elastic. Pushing outward in shear crosses that purple boundary at the material's **yield strength** $\\sigma_y$, turning the block orange and updating $F_p$. Next, we see how solvers pull an overshooting stress back onto that ellipse.",
+      callout: "Inside the purple yield ellipse, elastic stretch $F_e$ rebounds completely; crossing the boundary locks permanent dent $F_p$ into the material.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 38,
@@ -589,9 +589,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "intro-4-radial-return",
       kicker: "Return Mapping",
-      title: "Deviatoric Distortion, J₂ Radial Return, and Volume-Preserving Slip",
-      body: "Deep ocean water squeezes steel uniformly without bending it because plastic flow reacts only to **deviatoric stress** `s` (stress minus uniform pressure). Its intensity is tracked by the second deviatoric invariant `J₂ = ½ s:s` (`σ_vM = √(3 J₂)`). If a tentative elastic **trial stress** overshoots `σ_y`, **J₂ radial return** scales `s` straight back onto the yield ellipse and shifts `F_p` while enforcing `det(F_p) = 1` (plastic crystal slip preserves volume). Open the **Inspector** anytime to watch true strain `ln(λ₁)` and click **Unload (F = R)** to remove elastic stretch while keeping rotation and permanent dent.",
-      callout: "J₂ radial return pulls trial stress back onto the ellipse while keeping plastic slip volume-preserving (det F_p = 1).",
+      title: "Deviatoric Distortion, J2 Radial Return, and Volume-Preserving Slip",
+      body: "Slide 3 showed that uniform all-around squeezing sits safely inside the yield ellipse. A steel submarine hull at the bottom of the ocean feels huge uniform water pressure without bending, because crystal planes slip only under shape-changing shear. We isolate that shape-changing part as **deviatoric stress** $\\mathbf{s}$, obtained by subtracting the average pressure from total stress. Its overall magnitude is tracked by the second deviatoric invariant $J_2 = \\frac{1}{2}\\mathbf{s}:\\mathbf{s}$ (half the sum of squared entries of $\\mathbf{s}$), giving the **von Mises equivalent stress** $\\sigma_{\\text{vM}} = \\sqrt{3 J_2}$.\n\nDuring a simulation step, the solver first guesses a purely elastic **trial stress**. Whenever that trial overshoots $\\sigma_y$, an algorithm called $J_2$ **radial return** scales $\\mathbf{s}$ straight back onto the purple yield boundary and absorbs the excess stretch into $F_p$. Because metal atoms slide past each other without packing closer, plastic flow preserves volume ($\\det F_p = 1$). Open the **Inspector** to view the stress versus true strain $\\ln(\\lambda_1)$ loop and test **Unload (F = R)**, and next we move from inside a solid to surfaces colliding with a floor.",
+      callout: "Radial return pulls overshooting trial stress back onto the purple ellipse while keeping permanent plastic slip volume-preserving ($\\det F_p = 1$).",
       presetPatch: {
         mode: "continuum",
         sigmaY: 35,
@@ -609,8 +609,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-5-contact-cone",
       kicker: "Surface Interfaces",
       title: "Hard Contact: Non-Penetration and the Coulomb Friction Cone",
-      body: "Switch to the steel block resting on a rigid floor. Two laws govern solid interfaces: **Signorini complementarity** enforces non-negative clearance gap (`g ≥ 0`), non-adhesive upward normal push (`λ_n ≥ 0`), and `g · λ_n = 0` (the L-curve in the Inspector: push acts only when `g = 0`). **Coulomb friction** caps sideways grip `|λ_t| ≤ μ · λ_n` (with friction `μ` near `0.1` on ice, `0.4` on steel, `0.9` on rubber). The shaded wedge below the floor maps the **floor reaction cone** with the reaction arrow pointing upward from the floor onto the block: green stays stuck, orange hits the cone wall and slips.",
-      callout: "Green upward reaction arrows inside the shaded cone stay stuck; orange arrows pinned to the cone wall break free and slip.",
+      body: "Slides 1 through 4 followed stresses inside a single block. Real machines also push, grip, and slide against rigid walls and floors, where forces switch sharply between open air, static stick, and sliding slip. On screen, a steel block rests on a rigid floor under gravity and an applied push arrow. Two classical physical laws govern this interface without any smooth spring fudge.\n\nFirst, **Signorini complementarity** enforces three simple rules together: the clearance gap stays non-negative ($g \\ge 0$), the floor can only push upward and never pull like glue ($\\lambda_n \\ge 0$), and upward push acts only when the gap is closed ($g \\cdot \\lambda_n = 0$). Second, **Coulomb friction** limits sideways grip to $|\\lambda_t| \\le \\mu \\lambda_n$, where the **friction coefficient** $\\mu$ is near `0.1` on ice, `0.4` on steel, and `0.9` on rubber. The shaded wedge below the floor draws the **friction cone** around the upward floor reaction arrow: green stays stuck inside the cone, while orange pins to the cone edge and slips. Next, we see how fast sound waves inside steel restrict how far a computer can step in time.",
+      callout: "Green upward floor reaction arrows inside the shaded wedge stay stuck; orange arrows pinned to the cone wall break free and slide.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -628,8 +628,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       id: "intro-6-cfl-speed",
       kicker: "Wave Speed & Time",
       title: "Acoustic Wave Speed and the Explicit CFL Ceiling",
-      body: "Hammering real steel launches a sound wave at `c_wave = √(E/ρ)` (`√(210 GPa / 7850 kg/m³) ≈ 5,170 m/s`), taking just `0.97 μs` to cross a `5 mm` element. Explicit central-difference steppers (`u_{n+1} = 2u_n - u_{n-1} + Δt² a_n`) update each node from immediate neighbors, so the **CFL limit** forbids `Δt > Δx / c_wave`. Exceeding `1.00x` triggers a **purely numerical blowup** (as in explicit `OpenRadioss` if unguarded), whereas implicit **LCP** (Linear Complementarity Problem) solvers like `MJWarp` couple all contacts together to step safely larger.",
-      callout: "Keep Δt / Δt_cfl below 1.00x in explicit central difference, or use implicit LCP solves to step safely farther.",
+      body: "Slide 5 described contact forces at one instant, but simulating a crash or impact requires marching a whole mesh forward in time. Strike a real steel bar with a hammer and a compression sound wave races through it at acoustic speed $c_{\\text{wave}} = \\sqrt{E / \\rho}$, where $E$ is Young's stiffness modulus (`210 GPa`) and $\\rho$ is mass density (`7,850 kg/m³`). That gives roughly `5,170 m/s`, crossing a `5 mm` mesh cell in less than one microsecond.\n\nAn **explicit central-difference** time stepper updates each mesh node using only its immediate neighbors from the previous tick, which avoids expensive matrix solves. However, the **Courant-Friedrichs-Lewy (CFL) limit** requires the timestep $\\Delta t$ to stay below the wave crossing time $\\Delta t_{\\text{CFL}} = \\Delta x / c_{\\text{wave}}$. Crossing `1.00x` triggers a **purely numerical explosion** on the three-node bar, whereas implicit **Linear Complementarity Problem (LCP)** solvers couple all contacts together to take much larger stable steps. Next, you will take the controls across all four mechanics experiments.",
+      callout: "Explicit central difference must stay below `1.00x` of the acoustic CFL limit, while implicit LCP solvers couple nodes to step much farther.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -1555,9 +1555,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "finite-strain",
       title: "Finite Strain F & Rotational Invariance",
-      body: "We begin this mechanics arc by separating true stretch from pure rigid rotation. Spinning a real steel block in empty space creates **zero physical stretch or stress**. Green-Lagrange finite strain `E = ½(FᵀF - I)` cancels rotations identically, whereas nonzero `‖ε_lin‖` is a **small-angle math approximation artifact** that makes naive linear-FEA parts inflate artificially when turned. Spin the blue grid inside its dashed gray rest outline and compare both readouts.",
+      body: "We begin the live experiments by verifying the core geometric insight from Slide 2: spinning a real steel block in empty space creates **zero physical stretch and zero stress**. Any faithful strain formula must agree with that physical fact regardless of how far the part turns.\n\nGreen-Lagrange finite strain $E = \\frac{1}{2}(F^T F - I)$ cancels pure rotations identically because $R^T R = I$. By contrast, a nonzero linearized readout $\\|\\varepsilon_{\\text{lin}}\\|$ is a **small-angle math approximation artifact** that makes naive linear finite-element parts appear to shrink and build phantom stress when rotated. Turn the blue block cleanly inside its dashed gray rest outline and watch both strain norms respond.",
       tryPrompt:
-        "Drag **Rotate θ** past 45° without stretching and compare the Green-Lagrange norm vs linearized strain.",
+        "Spin the block through a large rigid rotation using the purple orbit handle without stretching it, and compare finite strain $\\|E\\|$ against linearized strain $\\|\\varepsilon_{\\text{lin}}\\|$.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 48,
@@ -1573,7 +1573,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Rotate the block to at least 45° while keeping Green-Lagrange ‖E‖ < 0.04",
+        prompt: "Produce a large rigid rotation with negligible finite strain so linearized strain clearly diverges from true stretch.",
+        hint: "Drag only the purple orbit handle well past an eighth of a full turn while leaving the block unstretched.",
         check: (sim, params) => {
           const c = evalCurrentContinuum(sim, params);
           return Math.abs(sim.angleRad) >= Math.PI / 4 - 0.04 && c.normE < 0.04;
@@ -1581,21 +1582,21 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         progressText: (sim, params) => {
           const c = evalCurrentContinuum(sim, params);
           const deg = Math.abs((sim.angleRad * 180) / Math.PI);
-          return `θ = ${deg.toFixed(0)}° / 45° · ‖E‖ = ${c.normE.toFixed(3)} · ‖ε_lin‖ = ${c.normEpsLin.toFixed(3)}`;
+          return `θ = ${deg.toFixed(0)}° · ‖E‖ = ${c.normE.toFixed(3)} · ‖ε_lin‖ = ${c.normEpsLin.toFixed(3)}`;
         },
         insight:
-          "Because F = R satisfies RᵀR = I, finite Green-Lagrange strain E stays zero under any rigid rotation."
+          "Because a pure rotation $F = R$ satisfies $R^T R = I$, finite Green-Lagrange strain $E$ stays strictly zero under any rigid turn."
       },
       takeaway:
-        "Green-Lagrange finite strain E cancels rigid rotations identically, whereas linearized strain invents fake compression.",
+        "Green-Lagrange finite strain $E$ cancels rigid rotations identically, whereas linearized strain invents phantom compression.",
       whyExplanation:
-        "Spinning the block without stretching proved that real strain depends only on relative distances between material fibers, never on overall orientation. Frame-invariant finite strain prevents finite-element and structural solvers from inventing phantom stresses whenever a machine part or frame rotates freely in 3D.",
+        "You just confirmed frame invariance directly on the deformable grid. Rotating the block without changing edge lengths kept $F^T F = I$ and held $\\|E\\|$ at zero, while dropping quadratic terms in $\\varepsilon_{\\text{lin}}$ fabricated fake diagonal shrinkage. Nonlinear structural and robotics solvers rely on finite strain so freely tumbling beams or robot links never explode with imaginary stresses.",
       camera: { scale: 1.12, nx: 0.5, ny: 0.52 },
       formalization: {
         label: "Formalize Finite vs Linearized Strain",
         formula:
           "E = \\tfrac{1}{2}(F^T F - I) = \\tfrac{1}{2}(U^2 - I), \\qquad \\varepsilon_{\\text{lin}} = \\tfrac{1}{2}(F + F^T) - I",
-        note: "Under pure rigid rotation $F = R(\\theta)$, $R^T R = I$ makes $E = 0$, whereas $\\|\\varepsilon_{\\text{lin}}\\|_F = \\sqrt{2}(1 - \\cos\\theta)$ grows falsely [@simo1998].",
+        note: "Under pure rigid rotation $F = R(\\theta)$, $R^T R = I$ forces $E = 0$, whereas $\\|\\varepsilon_{\\text{lin}}\\|_F = \\sqrt{2}(1 - \\cos\\theta)$ grows artificially with turn angle.",
         citations: ["simo1998"]
       }
     },
@@ -1606,9 +1607,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
         {
           id: "bridge-strain-to-yield",
           kicker: "Concept Bridge",
-          title: "Opening the von Mises Yield Ellipse in (σ₁, σ₂) Space",
-          body: "Step 1 isolated true stretch `E` from rigid spin. Now the right panel opens the **von Mises yield ellipse** plotted in principal stresses `(σ₁, σ₂)` (normal tensions along the block's two stretch axes). Stretching pushes the stress dot outward: if trial deviatoric distortion `s` crosses yield strength `σ_y`, J₂ radial return scales `s` back onto the ellipse while keeping plastic slip volume-preserving (`det F_p = 1`). After yielding, open the Inspector and click **Unload (F = R)** to remove elastic stretch and verify that the purple dent `F_p` remains.",
-          callout: "Watch the stress dot in (σ₁, σ₂) exit the purple ellipse, then click Unload (F = R) in the Inspector to prove the dent stays.",
+          title: "Opening the von Mises Yield Ellipse in Principal Stress Space",
+          body: "Step 1 isolated true geometric stretch $E$ from rigid spin. Now the right panel opens the **von Mises yield ellipse** plotted in principal stresses $(\\sigma_1, \\sigma_2)$, which are the two perpendicular tension or compression values acting along the block's main stretch axes. As long as the stress dot stays inside the purple ellipse, the metal acts like a reversible spring.\n\nWhen heavy stretching or shearing pushes the tentative elastic **trial stress** past yield strength $\\sigma_y$, $J_2$ radial return scales the shape-changing deviatoric stress $\\mathbf{s}$ straight back onto the boundary. That excess stretch transfers permanently into the plastic factor $F_p$ while preserving material volume ($\\det F_p = 1$). After yielding in the next step, open the Inspector and click **Unload (F = R)** to see the elastic spring relax while the purple dent remains.",
+          callout: "Watch the stress dot exit the purple $(\\sigma_1, \\sigma_2)$ ellipse, then click Unload in the Inspector to prove the plastic dent stays behind.",
           presetPatch: {
             mode: "continuum",
             sigmaY: 40,
@@ -1623,9 +1624,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Now that true stretch is isolated from rotation, we ask when metal stops springing back. Von Mises yield is the distortion limit where ductile steel shifts from reversible elasticity to permanent plastic flow. Drag the corner handle outward until the dot exits the purple yield ellipse, turning the patch orange and leaving a purple dashed dent `F_p`, then test **Unload (F = R)** in the Inspector.",
+      body: "Now that true stretch is cleanly separated from rotation, we test the exact boundary where ductile metal stops springing back. Inside the purple von Mises yield ellipse on the right, stretching stores reversible elastic energy in $F_e$. Once deviatoric distortion pushes the dot onto the boundary, the crystal lattice slips permanently and records a new stress-free reference shape inside $F_p$.\n\nDeform the block outward with the orange corner handle (or weaken the material's yield threshold) until the block yields and accumulates a clear permanent plastic dent shown by the purple dashed ghost. Afterwards, try **Unload (F = R)** inside the Inspector to watch elastic recovery stop at the dented shape.",
       tryPrompt:
-        "Drag **Drag Corner (F)** outward (or lower **σ_y**) until permanent plastic strain ‖E_p‖ ≥ 0.04, then try **Unload (F = R)** in the Inspector.",
+        "Stretch and shear the block past its elastic limit to lock in a measurable permanent plastic dent, then test **Unload (F = R)** in the Inspector.",
       presetPatch: {
         mode: "continuum",
         sigmaY: 40,
@@ -1641,25 +1642,26 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Exceed von Mises yield so permanent plastic strain ‖E_p‖ ≥ 0.04",
+        prompt: "Drive the stress state outside the purple von Mises yield ellipse until measurable permanent plastic strain accumulates.",
+        hint: "Pull the orange corner handle outward to stretch and shear the grid, or lower the yield strength slider so the stress dot reaches the purple boundary.",
         check: (sim, params) => evalCurrentContinuum(sim, params).plasticStrainEq >= 0.04,
         progressText: (sim, params) => {
           const c = evalCurrentContinuum(sim, params);
-          return `Plastic ‖E_p‖ = ${c.plasticStrainEq.toFixed(3)} / 0.040 · σ_vM = ${c.vonMises.toFixed(1)} MPa`;
+          return `Plastic ‖E_p‖ = ${c.plasticStrainEq.toFixed(3)} · σ_vM = ${c.vonMises.toFixed(1)} MPa`;
         },
         insight:
-          "Radial return projects trial stress back onto the von Mises surface and updates F_p, locking in a permanent dent."
+          "Radial return projects overshooting trial stress back onto the von Mises surface and updates $F_p$, locking in a permanent dent."
       },
       takeaway:
-        "Multiplicative elastoplasticity F = F_e F_p records permanent yielding via J₂ radial return whenever stress hits the yield surface.",
+        "Multiplicative elastoplasticity $F = F_e F_p$ records permanent yielding via $J_2$ radial return whenever distortion hits the yield surface.",
       whyExplanation:
-        "Pushing the stress state outside the yield ellipse permanently shifted the stress-free reference shape, proving that plastic deformation depends on load history rather than current stretch alone. Nonlinear structural solvers track this plastic state F_p so unloading leaves realistic permanent dents instead of snapping back like rubber.",
+        "You just solved a nonlinear elastoplastic return-mapping update. Crossing the purple boundary shifted the stress-free intermediate configuration $F_p$, proving that ductile deformation depends on past loading history rather than current stretch alone. Crash and forming codes track $F_p$ at every quadrature point so bent steel stays dented after impact instead of bouncing back like rubber.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
-        label: "Formalize Multiplicative J₂ Return Mapping",
+        label: "Formalize Multiplicative J2 Return Mapping",
         formula:
           "F = F_e F_p, \\qquad f(\\boldsymbol{\\sigma}) = \\sqrt{\\tfrac{3}{2}}\\|\\mathbf{s}\\|_F - \\sigma_y \\le 0",
-        note: "When trial deviatoric stress exceeds $\\sigma_y$, radial return scales $\\mathbf{s}$ back onto the yield cylinder while keeping plastic flow isochoric ($\\det F_p = 1$) [@simo1998].",
+        note: "When trial deviatoric stress exceeds $\\sigma_y$, radial return scales $\\mathbf{s}$ back onto the yield cylinder while keeping plastic slip isochoric ($\\det F_p = 1$).",
         citations: ["simo1998"]
       }
     },
@@ -1671,8 +1673,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           id: "bridge-yield-to-contact",
           kicker: "Concept Bridge",
           title: "From Internal Metal Yielding to Boundary Surface Contact",
-          body: "Steps 1 and 2 tracked stress inside a single continuous block (`E` and `F = F_e F_p`). Real parts also bump into floors, presses, and barriers where forces switch sharply between open air, static stick, and sliding slip. Signorini complementarity enforces non-negative gap `g ≥ 0` and non-adhesive upward normal push `λ_n ≥ 0` (`g · λ_n = 0`), while Coulomb friction traps sideways grip `|λ_t| ≤ μ · λ_n` inside the shaded reaction cone whose arrow points upward from the floor onto the block.",
-          callout: "When sideways push exceeds μ · λ_n, the upward reaction arrow pins to the cone wall and the block accelerates sideways.",
+          body: "Steps 1 and 2 tracked forces inside a single continuous block using strain $E$ and plasticity $F = F_e F_p$. Real mechanical parts also collide with rigid floors, tools, and barriers where boundary forces switch abruptly between open air, static stick, and sliding slip.\n\nSignorini complementarity enforces a non-negative clearance gap ($g \\ge 0$) and a non-adhesive upward normal push ($\\lambda_n \\ge 0$) that acts only when the gap is zero ($g \\cdot \\lambda_n = 0$). Alongside that vertical push, Coulomb friction caps sideways resistance inside the shaded cone $|\\lambda_t| \\le \\mu \\lambda_n$, drawn around the upward floor reaction arrow. Next, you will push the block right across that stick-to-slip boundary.",
+          callout: "When sideways push exceeds $\\mu \\lambda_n$, the upward floor reaction pins to the cone wall and the block accelerates sideways.",
           presetPatch: { mode: "contact", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: true },
           visibleLayers: ["contact"],
           focusHandles: [],
@@ -1681,9 +1683,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           camera: { scale: 1.12, nx: 0.48, ny: 0.56 }
         }
       ],
-      body: "Moving from internal stress to surface interfaces, we now test how solids push and grip without overlapping. Signorini-Coulomb contact forbids interpenetration or tension while capping sideways friction at `μ · λ_n`. Drag the black applied-force arrow on the block until the upward floor reaction arrow hits the shaded friction cone wall and turns orange to slip.",
+      body: "Moving from internal material yielding to external surface contact, we now explore the sharp boundary between sticking and sliding. The steel block presses downward onto the floor, which pushes back upward with normal force $\\lambda_n$ while opposing sideways motion up to the Coulomb cap $\\mu \\lambda_n$.\n\nWhile the applied lateral push stays inside that cap, the green upward floor reaction remains comfortably inside the shaded wedge and the block sits still. Increase the lateral push with the black force arrow, or reduce surface grip using the friction control, until the reaction hits the cone wall, turns orange, and drives the block into sliding slip.",
       tryPrompt:
-        "Drag the **Force Tip** sideways (or lower **μ**) to break static stick and push the reaction onto the Coulomb cone boundary.",
+        "Adjust the applied force arrow or surface friction until static grip saturates on the Coulomb cone boundary and the block begins to slip.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -1699,25 +1701,26 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push tangential force past μ · λ_n to trigger Slip",
+        prompt: "Transition the resting block from static stick into active sliding along the Coulomb friction cone boundary.",
+        hint: "Drag the force tip farther sideways so the upward floor reaction hits the cone wall, or make the floor more slippery with the friction coefficient slider.",
         check: (sim, params) => evalCurrentContact(sim, params).regime === "SLIP",
         progressText: (sim, params) => {
           const s = evalCurrentContact(sim, params);
           return `Regime: ${formatRegime(s.regime)} · Cone use ${(s.coneRatio * 100).toFixed(0)}%`;
         },
         insight:
-          "Once |F_x| exceeds μ · λ_n, tangential force saturates on the cone boundary and the block accelerates sideways."
+          "Once sideways demand exceeds $\\mu \\lambda_n$, tangential friction saturates on the cone edge and the leftover net force accelerates the block."
       },
       takeaway:
         "Hard contact pairs unilateral non-penetration complementarity with a Coulomb friction cone bounding tangential grip.",
       whyExplanation:
-        "Pushing laterally past the friction cone edge forced the contact reaction to saturate and the block to slide, demonstrating how contact switches sharply between stick, slip, and lift-off. Because those regime switches are nonsmooth, structural and multibody contact solvers must handle active-set complementarity carefully.",
+        "You just triggered the exact stick-to-slip mode switch of Signorini-Coulomb contact. Saturating tangential resistance at $\\mu \\lambda_n$ left an unbalanced horizontal force that set the block sliding, illustrating why solid contact is inherently nonsmooth. In Lab 3.2, we will see how these abrupt regime switches break naive gradient descent across corners.",
       camera: { scale: 1.14, nx: 0.48, ny: 0.58 },
       formalization: {
         label: "Formalize Signorini-Coulomb Complementarity",
         formula:
           "0 \\le g \\perp \\lambda_n \\ge 0, \\qquad |\\lambda_t| \\le \\mu\\,\\lambda_n",
-        note: "Complementarity $g\\cdot\\lambda_n = 0$ forbids both overlap and adhesive tension, while Coulomb friction switches sharply between Stick and Slip [@acary2008].",
+        note: "Complementarity $g\\cdot\\lambda_n = 0$ forbids both overlap and adhesive tension, while the friction cone creates a sharp switch between Stick and Slip.",
         citations: ["acary2008"]
       }
     },
@@ -1729,8 +1732,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           id: "bridge-contact-to-cfl",
           kicker: "Concept Bridge",
           title: "Why Sound Waves Dictate Your Solver Timestep",
-          body: "Contact laws tell you the forces at a single instant, but advancing a whole mesh forward in time creates a strict speed limit. An explicit central-difference integrator updates each node strictly from its immediate neighbors' previous state. Therefore a stress wave traveling at acoustic speed `c_wave = √(E / ρ)` cannot jump past one mesh element `Δx` in a single timestep `Δt`. Crossing `Δt / Δt_cfl > 1.0` causes numerical energy to explode exponentially, which is why explicit steel crash codes need sub-microsecond steps whereas implicit Newton/LCP solvers solve coupled equations to stay stable.",
-          callout: "Stiff steel (high E, modest ρ) sends elastic waves at ~5,170 m/s, shrinking explicit Δt_cfl below 1 microsecond on 5 mm meshes.",
+          body: "Contact laws tell you the forces at one frozen instant, yet simulating a full structure in motion requires stepping a mesh forward in time. An **explicit central-difference** solver updates every node using only its immediate neighbors from the prior step, avoiding expensive linear matrix solves.\n\nThat local communication creates a strict physical speed limit: an elastic sound wave racing at $c_{\\text{wave}} = \\sqrt{E / \\rho}$ cannot jump past one mesh cell of size $\\Delta x$ in a single step $\\Delta t$. Whenever $\\Delta t$ exceeds $\\Delta t_{\\text{CFL}} = \\Delta x / c_{\\text{wave}}$, numerical waves amplify exponentially. Because steel sends sound near `5,170 m/s`, explicit crash codes must use sub-microsecond steps, whereas implicit Newton and LCP solvers couple all nodes to step safely larger.",
+          callout: "Stiff steel sends elastic waves near `5,170 m/s`, shrinking explicit $\\Delta t_{\\text{CFL}}$ below one microsecond on millimeter crash meshes.",
           presetPatch: { mode: "contact", sigmaY: 48, mu: 0.5, dtRatio: 0.85, showGhost: true },
           visibleLayers: ["contact", "cfl"],
           focusHandles: [],
@@ -1739,9 +1742,9 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Contact laws give instantaneous forces, yet advancing a stiff mesh in time hits a strict stability ceiling. The Courant-Friedrichs-Lewy (CFL) limit requires each explicit timestep to stay shorter than the acoustic wave transit time across one element (`Δt_cfl = Δx / √(E/ρ)`). Slide the step ratio past `1.00x` and watch the three-node bar in the CFL card turn red and explode.",
+      body: "Contact laws give instantaneous forces, yet advancing a stiff elastic mesh forward in time hits the acoustic **Courant-Friedrichs-Lewy (CFL)** stability ceiling. Whenever an explicit timestep outruns the time a sound wave takes to cross a single element ($\\Delta t_{\\text{CFL}} = \\Delta x / \\sqrt{E / \\rho}$), the highest mesh vibration mode multiplies wildly every tick.\n\nRemember that real steel never explodes on its own; this runaway oscillation is a **purely numerical instability** of explicit stepping. Raise the explicit step ratio across the stability limit on the CFL card, watch the three-node wave bar destabilize into red blowup, and then answer the Concept Check.",
       tryPrompt:
-        "Slide **Explicit Step Δt / Δt_cfl** above 1.00x to watch the 3-node bar blow up, then answer the Concept Check.",
+        "Push the explicit timestep past the acoustic CFL stability boundary until the three-node wave bar turns red and blows up, then answer the Concept Check.",
       presetPatch: {
         mode: "contact",
         sigmaY: 48,
@@ -1757,7 +1760,8 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Explicit Step Δt / Δt_cfl above 1.05x to trigger the 3-node wave bar blow-up",
+        prompt: "Cross the acoustic CFL stability boundary so the explicit three-node wave bar amplifies into numerical blowup.",
+        hint: "Slide the explicit step ratio beyond the vertical critical mark on the CFL bar and let the simulation tick until the bar amplitude turns red.",
         check: (sim, params) =>
           Number(params.dtRatio ?? 0.85) > 1.05 && sim.waveBar.amplitudeM > 5e-4,
         progressText: (sim, params) => {
@@ -1765,32 +1769,32 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
           return `Δt / Δt_cfl = ${r.toFixed(2)}x · ‖u‖_∞ = ${formatWaveAmp(sim.waveBar.amplitudeM)}`;
         },
         insight:
-          "When Δt exceeds Δx / c_wave, central difference amplifies the highest mesh frequency exponentially."
+          "When $\\Delta t$ exceeds $\\Delta x / c_{\\text{wave}}$, central difference amplifies the highest mesh frequency exponentially."
       },
       microCheck: {
         question:
-          "Why must explicit structural crash solvers like OpenRadioss step at sub-microsecond timesteps on millimeter steel meshes?",
+          "An automotive crash team refines a steel bumper mesh down to `5 mm` elements and runs an explicit central-difference solver. Why does the solver force sub-microsecond timesteps?",
         options: [
-          "Plasticity cannot be evaluated at larger timesteps",
-          "Explicit stepping is bounded by the acoustic wave transit time across the smallest element",
-          "Signorini complementarity forbids timesteps below one millisecond",
-          "Steel density drops to zero above 100 Hz"
+          "Plastic yield surfaces cannot be evaluated unless timesteps stay below one microsecond.",
+          "Explicit stepping is stability-bounded by the acoustic wave transit time $\\Delta x / \\sqrt{E / \\rho}$ across the smallest stiff element.",
+          "Signorini complementarity forbids any contact solver from stepping faster than one millisecond.",
+          "Steel density drops to zero whenever stress waves exceed `100 Hz`."
         ],
         correctIndex: 1,
-        hint: "Check the CFL card formula: acoustic wave speed c = √(E / ρ) sets Δt_cfl = Δx / c.",
+        hint: "Compute how fast a longitudinal wave travels in stiff steel and how quickly it crosses a `5 mm` element.",
         explanation:
-          "In stiff steel (E = 210 GPa), longitudinal waves travel near 5,170 m/s, forcing explicit central difference steps below Δx / c_wave while implicit Newton/LCP solvers step larger [@todorov2012mujoco; @warp2022]."
+          "In stiff steel ($E = 210\\text{ GPa}$, $\\rho = 7850\\text{ kg/m}^3$), acoustic waves travel near `5,170 m/s`, crossing `5 mm` in under `1` microsecond. Explicit central difference must step below $\\Delta x / c_{\\text{wave}}$ to stay stable, whereas implicit Newton and LCP solvers couple nodes to step safely larger."
       },
       takeaway:
         "Explicit elastodynamics is speed-limited by the acoustic CFL wave transit time across the smallest element, unlike implicit Newton solvers.",
       whyExplanation:
-        "Stepping past the acoustic wave transit limit made the three-node bar explode because numerical signals cannot jump farther than one element per explicit step. That speed-of-sound ceiling forces explicit steel crash codes into sub-microsecond steps, motivating implicit Newton solvers that take much larger timesteps safely.",
+        "You just reproduced an explicit CFL numerical blowup on a three-node steel bar. Because central difference passes force information only one element per tick, stepping faster than the acoustic transit time feeds energy into the highest checkerboard frequency every step. This ceiling explains why crash codes choose explicit microsecond steps while robotics engines like MuJoCo and Warp use implicit solvers for millisecond control loops.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Acoustic CFL Stability Bound",
         formula:
           "c_{\\text{wave}} = \\sqrt{\\frac{E}{\\rho}}, \\qquad \\Delta t \\le \\Delta t_{\\text{CFL}} = \\frac{\\Delta x}{c_{\\text{wave}}}",
-        note: "Implicit complementarity engines such as MuJoCo and NVIDIA Warp bypass the acoustic CFL barrier via linear/LCP solves per step [@todorov2012mujoco; @warp2022].",
+        note: "Implicit complementarity engines bypass this acoustic CFL barrier by solving coupled linear or LCP systems at each step.",
         citations: ["todorov2012mujoco", "warp2022"]
       }
     }
@@ -1801,17 +1805,17 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       kicker: "Concept Check",
       title: "Pure Rotation Under Finite vs Linearized Strain",
       question:
-        "When a square block rotates rigidly by 60° with zero stretching (F = R), how do Green-Lagrange finite strain E and linearized strain ε_lin behave?",
+        "A robot arm swings a rigid steel link by `60°` without stretching or bending it ($F = R$). How do Green-Lagrange finite strain $E$ and linearized strain $\\varepsilon_{\\text{lin}}$ behave?",
       options: [
-        "Both E and ε_lin grow equally with angle θ.",
-        "E stays identically zero because RᵀR = I, while ε_lin falsely predicts compression.",
-        "E explodes toward infinity while ε_lin stays zero.",
-        "Both become negative because rotation shrinks material volume."
+        "Both $E$ and $\\varepsilon_{\\text{lin}}$ grow identically with rotation angle $\\theta$.",
+        "Finite strain $E$ stays strictly zero because $R^T R = I$, while linearized $\\varepsilon_{\\text{lin}}$ invents phantom compression.",
+        "Finite strain $E$ diverges toward infinity while $\\varepsilon_{\\text{lin}}$ stays exactly zero.",
+        "Both become negative because rigid rotation physically shrinks material volume."
       ],
       correctIndex: 1,
-      hint: "Evaluate E = ½(FᵀF - I) when F is an orthogonal rotation matrix R satisfying RᵀR = I.",
+      hint: "Substitute an orthogonal rotation matrix $F = R$ satisfying $R^T R = I$ into $E = \\frac{1}{2}(F^T F - I)$.",
       explanation:
-        "Green-Lagrange strain depends on FᵀF, which cancels rigid rotations identically, whereas linearized strain ½(F + Fᵀ) - I ignores quadratic terms and invents phantom compression.",
+        "Green-Lagrange strain depends on $F^T F$, which cancels rigid rotations identically, whereas linearized strain $\\frac{1}{2}(F + F^T) - I$ drops quadratic rotation terms and creates an unphysical compression artifact.",
       presetPatch: { mode: "continuum", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: false },
       visibleLayers: ["patch"],
       camera: { scale: 1.1, nx: 0.48, ny: 0.52 }
@@ -1819,19 +1823,19 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "lab31-q2",
       kicker: "Concept Check",
-      title: "Multiplicative Elastoplasticity F = F_e F_p",
+      title: "Multiplicative Elastoplasticity and Unloading",
       question:
-        "In ductile metals modeled with F = F_e F_p and von Mises radial return, what happens when a block is unloaded after stress exceeds σ_y?",
+        "A steel bracket modeled with $F = F_e F_p$ and $J_2$ radial return is bent well past its yield limit $\\sigma_y$ and then released completely. What happens when the external load drops to zero?",
       options: [
-        "The plastic factor F_p resets to identity automatically upon unloading.",
-        "The block expands infinitely because radial return adds energy.",
-        "The elastic part F_e relaxes back, leaving a permanent plastic dent recorded in F_p.",
-        "The yield limit σ_y permanently drops to zero MPa."
+        "The plastic factor $F_p$ automatically resets to the identity matrix so the bracket snaps straight.",
+        "The bracket expands endlessly because radial return injects elastic energy.",
+        "Only the elastic stretch $F_e$ relaxes back, leaving a permanent plastic dent recorded in $F_p$ with $\\det F_p = 1$.",
+        "The yield strength $\\sigma_y$ drops permanently to zero megapascals."
       ],
       correctIndex: 2,
-      hint: "Compare the reversible spring component F_e with the history-dependent plastic component F_p.",
+      hint: "Distinguish the reversible spring factor $F_e$ from the history-dependent lattice slip factor $F_p$.",
       explanation:
-        "Once deviatoric stress crosses the von Mises yield cylinder, radial return updates F_p permanently so unloading recovers only F_e and leaves a lasting dent.",
+        "Once deviatoric stress crosses the von Mises yield cylinder, $J_2$ radial return updates $F_p$ permanently in a volume-preserving way. Unloading removes elastic stretch $F_e$, leaving the permanent dent behind.",
       presetPatch: { mode: "continuum", sigmaY: 36, mu: 0.45, dtRatio: 0.65, showGhost: true },
       visibleLayers: ["patch", "yieldEllipse"],
       camera: { scale: 1.06, nx: 0.54, ny: 0.5 }
@@ -1841,17 +1845,17 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       kicker: "Concept Check",
       title: "Signorini Non-Penetration Complementarity",
       question:
-        "What physical situation does the Signorini complementarity rule 0 ≤ g, 0 ≤ λ_n, and g · λ_n = 0 enforce at a floor interface?",
+        "What exact physical interface rules does Signorini complementarity ($g \\ge 0$, $\\lambda_n \\ge 0$, and $g \\cdot \\lambda_n = 0$) enforce between a block and a rigid floor?",
       options: [
-        "Surfaces must always stay glued together with tensile force.",
-        "Normal force λ_n grows proportionally to how far the block sinks below the floor.",
-        "Friction coefficient μ must equal 1.0 for every contact pair.",
-        "No interpenetration (g ≥ 0), no adhesive pulling (λ_n ≥ 0), and contact force acts only when the gap is closed (g = 0)."
+        "The block and floor remain glued together with tensile force whenever they touch.",
+        "Upward normal force grows smoothly in proportion to how deeply the block sinks inside the floor.",
+        "The friction coefficient $\\mu$ must equal `1.0` at every active contact point.",
+        "No overlap ($g \\ge 0$), no adhesive pulling ($\\lambda_n \\ge 0$), and upward push acts only when the gap is closed ($g = 0$)."
       ],
       correctIndex: 3,
-      hint: "Check the three conditions individually: gap sign, normal force sign, and their product being zero.",
+      hint: "Check each piece separately: gap sign, normal push direction, and what a zero product requires.",
       explanation:
-        "If gap g > 0 (airborne), λ_n must be zero; if the floor pushes upward (λ_n > 0), the gap g must be exactly zero.",
+        "Complementarity forbids interpenetration and glue-like tension: if the block is airborne ($g > 0$), normal force $\\lambda_n$ must vanish; if the floor pushes upward ($\\lambda_n > 0$), the clearance gap $g$ must be identically zero.",
       presetPatch: { mode: "contact", sigmaY: 48, mu: 0.45, dtRatio: 0.65, showGhost: true },
       visibleLayers: ["contact"],
       camera: { scale: 1.12, nx: 0.48, ny: 0.56 }
@@ -1861,17 +1865,17 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
       kicker: "Concept Check",
       title: "Stick-to-Slip Boundary in the Coulomb Cone",
       question:
-        "A block experiences a normal reaction λ_n = 100 N on a floor with friction coefficient μ = 0.40. At what horizontal push magnitude does it break free from static stick and start sliding?",
+        "A steel block presses onto a rigid floor with upward normal reaction $\\lambda_n = 100\\text{ N}$ and friction coefficient $\\mu = 0.40$. At what horizontal push magnitude does static stick break into sliding slip?",
       options: [
-        "Above 40 N, where tangential force hits the Coulomb cone wall |λ_t| = μ · λ_n.",
-        "At 250 N, because μ divides normal force instead of multiplying it.",
-        "At 0 N, because Signorini contact forbids static grip.",
-        "Only above 100 N, independent of surface roughness μ."
+        "Above `40 N`, where sideways demand reaches the Coulomb cone wall $|\\lambda_t| = \\mu \\lambda_n$.",
+        "At `250 N`, because friction divides normal force rather than multiplying it.",
+        "At any nonzero push above `0 N`, because Signorini contact forbids static grip.",
+        "Only above `100 N`, regardless of the surface friction coefficient $\\mu$."
       ],
       correctIndex: 0,
-      hint: "Plug λ_n = 100 N and μ = 0.40 directly into the friction cone inequality |λ_t| ≤ μ · λ_n.",
+      hint: "Evaluate the maximum tangential friction force $|\\lambda_t| \\le \\mu \\lambda_n$ with the given numbers.",
       explanation:
-        "Static friction can resist horizontal pushes up to μ · λ_n = 0.40 × 100 = 40 N; beyond that, the reaction pins to the cone edge and the block slips.",
+        "Static friction can match sideways pushes up to $\\mu \\lambda_n = 0.40 \\times 100 = 40\\text{ N}$. Beyond `40 N`, tangential reaction saturates on the cone boundary and the block accelerates sideways.",
       presetPatch: { mode: "contact", sigmaY: 48, mu: 0.4, dtRatio: 0.65, showGhost: true },
       visibleLayers: ["contact"],
       camera: { scale: 1.14, nx: 0.48, ny: 0.56 }
@@ -1879,19 +1883,19 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
     {
       id: "lab31-q5",
       kicker: "Concept Check",
-      title: "Acoustic CFL Timestep Scaling",
+      title: "Acoustic CFL Timestep Scaling Under Mesh Refinement",
       question:
-        "If an engineer halves the smallest finite-element size Δx on a steel mesh while keeping Young's modulus E and density ρ fixed, what happens to the explicit CFL stability limit Δt_cfl?",
+        "An engineer refines a steel crash mesh so the smallest element length $\\Delta x$ is cut in half while Young's modulus $E$ and density $\\rho$ stay fixed. How does the explicit CFL limit $\\Delta t_{\\text{CFL}}$ change?",
       options: [
-        "It doubles because smaller elements vibrate more slowly.",
-        "It cuts in half because Δt_cfl = Δx / √(E / ρ) scales linearly with Δx.",
-        "It stays unchanged because sound speed depends only on total part mass.",
-        "It drops by a factor of four because wave speed doubles."
+        "It doubles because smaller finite elements vibrate at lower frequencies.",
+        "It cuts in half because $\\Delta t_{\\text{CFL}} = \\Delta x / \\sqrt{E / \\rho}$ scales linearly with $\\Delta x$.",
+        "It stays unchanged because acoustic wave speed depends only on total vehicle mass.",
+        "It drops by a factor of four because sound speed doubles inside smaller cells."
       ],
       correctIndex: 1,
-      hint: "Examine how Δx enters Δt_cfl = Δx / c_wave when c_wave = √(E / ρ) stays constant.",
+      hint: "Keep wave speed $c_{\\text{wave}} = \\sqrt{E / \\rho}$ fixed and inspect how $\\Delta x$ enters $\\Delta t_{\\text{CFL}} = \\Delta x / c_{\\text{wave}}$.",
       explanation:
-        "Because steel wave speed c_wave stays constant, halving element length Δx cuts wave transit time across a single cell in half, doubling the required explicit step count.",
+        "Material wave speed $c_{\\text{wave}}$ is unchanged by meshing, so halving the smallest element size $\\Delta x$ cuts its wave crossing time in half and doubles the explicit steps needed for the same crash duration.",
       presetPatch: { mode: "contact", sigmaY: 48, mu: 0.5, dtRatio: 0.85, showGhost: true },
       visibleLayers: ["contact", "cfl"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1899,33 +1903,133 @@ export const lab31ElastoplasticContact: LabDefinition<Lab31Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-continuum-return",
-      title: "Continuum Mechanics & Return Mapping",
+      id: "dd-intro-1-hook",
+      slideId: "intro-1-hook",
+      title: "Deformation Gradient, Polar Decomposition & Volume Ratio",
       category: "theory",
       markdown:
-        "Finite-strain elastoplasticity decomposes $F = F_e F_p$ [@simo1998]. Hyperelastic stress derives from Neo-Hookean energy $\\Psi(F_e)$ on the elastic intermediate configuration, while J₂ radial return scales the deviatoric trial stress $\\mathbf{s}^{\\text{trial}}$ back to $\\sqrt{\\frac{3}{2}}\\|\\mathbf{s}\\|_F = \\sigma_y$ and enforces isochoric plastic flow $\\det(F_p) = 1$.",
-      formula:
-        "E = \\tfrac{1}{2}(F^T F - I), \\quad F = F_e F_p, \\quad f(\\boldsymbol{\\sigma}) = \\sqrt{\\tfrac{3}{2}}\\|\\mathbf{s}\\|_F - \\sigma_y \\le 0",
+        "The deformation gradient $F = \\partial \\mathbf{x} / \\partial \\mathbf{X}$ maps infinitesimal material vectors $d\\mathbf{X}$ in the reference configuration to $d\\mathbf{x} = F\\,d\\mathbf{X}$ in the deformed configuration [@simo1998]. By the polar decomposition theorem, any orientation-preserving $F$ ($J = \\det F > 0$) factors uniquely as $F = R U$, separating an orthogonal rigid rotation $R \\in SO(d)$ from a symmetric positive-definite right stretch tensor $U$. Physical non-interpenetration of continuum matter requires $J > 0$ everywhere.",
+      formula: "F = \\frac{\\partial \\mathbf{x}}{\\partial \\mathbf{X}} = R U, \\qquad J = \\det(F) = \\det(U) > 0",
       citations: ["simo1998"]
     },
     {
-      id: "dd-signorini-lcp",
-      title: "Signorini-Coulomb LCP Complementarity",
+      id: "dd-intro-2-strain",
+      slideId: "intro-2-strain-invariance",
+      title: "Frame Indifference of Green-Lagrange vs Linearized Strain",
       category: "theory",
       markdown:
-        "Nonsmooth contact couples unilateral normal non-penetration with the Coulomb friction cone [@acary2008]. Because the active contact set switches discretely at $g = 0$ and $|\\lambda_t| = \\mu\\lambda_n$, trajectories are Lipschitz-continuous in time yet non-differentiable at grazing transitions.",
-      formula:
-        "0 \\le g \\perp \\lambda_n \\ge 0, \\qquad |\\lambda_t| \\le \\mu \\lambda_n, \\qquad \\dot{u}_t (\\mu\\lambda_n - |\\lambda_t|) = 0",
+        "Material frame indifference (objectivity) requires any strain energy $\\Psi(F)$ to satisfy $\\Psi(Q F) = \\Psi(F)$ for every rigid rotation $Q \\in SO(d)$ [@simo1998]. Because the right Cauchy-Green tensor $C = F^T F = U^2$ satisfies $(QF)^T(QF) = F^T Q^T Q F = F^T F$, Green-Lagrange strain $E = \\frac{1}{2}(C - I)$ is strictly objective. Linearized strain $\\varepsilon_{\\text{lin}} = \\frac{1}{2}(F + F^T) - I$ omits the quadratic term $\\frac{1}{2}\\nabla\\mathbf{u}^T\\nabla\\mathbf{u}$, producing spurious compression $\\|\\varepsilon_{\\text{lin}}\\|_F = \\sqrt{2}(1 - \\cos\\theta)$ under pure rotation.",
+      formula: "E = \\frac{1}{2}(F^T F - I) = \\varepsilon_{\\text{lin}} + \\frac{1}{2}(\\nabla \\mathbf{u})^T(\\nabla \\mathbf{u})",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-intro-3-plasticity",
+      slideId: "intro-3-plasticity",
+      title: "Multiplicative Kröner-Lee Decomposition & Neo-Hookean Elasticity",
+      category: "theory",
+      markdown:
+        "Large-strain metal plasticity replaces additive strain splitting with the Kröner-Lee multiplicative decomposition $F = F_e F_p$ [@simo1998]. Here $F_p$ maps the rest body into a stress-free intermediate configuration produced by dislocation slip, while $F_e$ applies reversible hyperelastic stretch governed by a compressible Neo-Hookean strain energy density $\\Psi(F_e)$. In plane stress, the von Mises yield condition forms a tilted ellipse $\\sigma_1^2 - \\sigma_1\\sigma_2 + \\sigma_2^2 = \\sigma_y^2$ whose major axis aligns with equal biaxial tension/compression $\\sigma_1 = \\sigma_2$.",
+      formula: "F = F_e F_p, \\qquad \\sigma_1^2 - \\sigma_1\\sigma_2 + \\sigma_2^2 \\le \\sigma_y^2",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-intro-4-radial-return",
+      slideId: "intro-4-radial-return",
+      title: "Deviatoric J2 Invariant and Exact Radial Return Mapping",
+      category: "theory",
+      markdown:
+        "Splitting Cauchy stress into hydrostatic pressure $p = -\\frac{1}{3}\\operatorname{tr}(\\boldsymbol{\\sigma})$ and deviatoric stress $\\mathbf{s} = \\boldsymbol{\\sigma} + p\\mathbf{I}$ isolates distortion from volume change [@simo1998]. For isotropic $J_2$ plasticity, the associative flow rule points strictly along the radial normal $\\mathbf{n} = \\mathbf{s}^{\\text{trial}} / \\|\\mathbf{s}^{\\text{trial}}\\|_F$. Consequently, the closest-point projection reduces to closed-form scalar scaling of $\\mathbf{s}^{\\text{trial}}$ back to the yield cylinder while keeping $\\operatorname{tr}(\\mathbf{s}) = 0$ and $\\det F_p = 1$.",
+      formula: "\\mathbf{s}_{n+1} = \\left(1 - \\frac{2\\mu\\,\\Delta\\gamma}{\\|\\mathbf{s}^{\\text{trial}}\\|_F}\\right)\\mathbf{s}^{\\text{trial}}, \\qquad \\det(F_p) = 1",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-intro-5-contact-cone",
+      slideId: "intro-5-contact-cone",
+      title: "Signorini-Coulomb Complementarity and Maximal Dissipation",
+      category: "theory",
+      markdown:
+        "Rigid unilateral contact combines the Signorini linear complementarity law $0 \\le g \\perp \\lambda_n \\ge 0$ with Coulomb's second-order friction cone $\\|\\boldsymbol{\\lambda}_t\\| \\le \\mu\\lambda_n$ [@acary2008]. During sliding, the tangential force maximizes frictional dissipation by opposing relative slip velocity $\\dot{\\mathbf{u}}_t$ directly on the cone boundary. Because the friction cone radius scales with normal load $\\lambda_n$, coupled 3D frictional contact forms a Nonlinear Complementarity Problem (NCP) that is generally non-associative.",
+      formula: "0 \\le g \\perp \\lambda_n \\ge 0, \\qquad \\|\\boldsymbol{\\lambda}_t\\| \\le \\mu\\lambda_n, \\qquad \\dot{\\mathbf{u}}_t (\\mu\\lambda_n - \\|\\boldsymbol{\\lambda}_t\\|) = 0",
       citations: ["acary2008"]
     },
     {
-      id: "dd-explicit-implicit",
-      title: "Explicit OpenRadioss vs Implicit Newton / MJWarp",
+      id: "dd-intro-6-cfl-speed",
+      slideId: "intro-6-cfl-speed",
+      title: "Acoustic Wave Speed, Explicit Crash Codes & Implicit Robotics Engines",
       category: "systems",
       markdown:
-        "In steel ($E \\approx 210\\text{ GPa}$, $\\rho \\approx 7850\\text{ kg/m}^3$), elastic waves travel at $c_{\\text{wave}} \\approx 5170\\text{ m/s}$, forcing $\\Delta t < 1\\,\\mu\\text{s}$ on a $5\\text{ mm}$ mesh. Explicit crash codes skip matrix solves per step; implicit robotics simulators [@todorov2012mujoco] [@warp2022] amortize larger steps via GPU batched Newton/PGS solvers.",
-      formula:
-        "c_{\\text{wave}} = \\sqrt{\\frac{E}{\\rho}}, \\qquad \\Delta t_{\\text{CFL}} = \\frac{\\Delta x}{c_{\\text{wave}}}",
+        "In 1D linear elastodynamics $\\rho u_{tt} = E u_{xx}$, longitudinal compression waves propagate at $c_{\\text{wave}} = \\sqrt{E/\\rho} \\approx 5170\\text{ m/s}$ in steel. Explicit central-difference codes such as OpenRadioss avoid global matrix factorizations per step, making each microsecond tick tiny and trivially parallel on GPUs, at the cost of strict $\\Delta t \\le \\Delta x / c_{\\text{wave}}$ limits. Robotics engines like MuJoCo [@todorov2012mujoco] and NVIDIA Warp [@warp2022] amortize coupled Newton or PGS solves to run stably at `1` to `5 ms` timesteps.",
+      formula: "c_{\\text{wave}} = \\sqrt{\\frac{E}{\\rho}}, \\qquad \\Delta t_{\\text{CFL}} = \\frac{\\Delta x}{c_{\\text{wave}}}",
+      citations: ["todorov2012mujoco", "warp2022"]
+    },
+    {
+      id: "dd-step-1-finite-strain",
+      slideId: "finite-strain",
+      title: "Why Corotational and Nonlinear FEM Replace Linearized Strain",
+      category: "architecture",
+      markdown:
+        "Linear elasticity assumes displacements and rotations are infinitesimally small so stiffness matrices remain constant. Once a beam or soft robot bends past `10°`, linearized strain injects artificial isotropic swelling proportional to $1 - \\cos\\theta$, corrupting both forces and buckling loads [@simo1998]. Modern physics engines avoid this artifact by using either full Green-Lagrange / Neo-Hookean hyperelasticity or corotational polar-extracted frames $F = R U$ on every finite element.",
+      formula: "\\|\\varepsilon_{\\text{lin}}(R(\\theta))\\|_F = \\sqrt{2}\\,(1 - \\cos\\theta), \\qquad \\|E(R(\\theta))\\|_F = 0",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-bridge-1-yield",
+      slideId: "bridge-strain-to-yield",
+      title: "Plane-Stress Yield Ellipse vs 3D Haigh-Westergaard Cylinder",
+      category: "theory",
+      markdown:
+        "In full 3D principal stress space $(\\sigma_1, \\sigma_2, \\sigma_3)$, the von Mises surface is an infinite circular cylinder centered along the hydrostatic line $\\sigma_1 = \\sigma_2 = \\sigma_3$ [@simo1998]. Slicing that tilted cylinder with the plane-stress sheet $\\sigma_3 = 0$ produces the exact `45°`-tilted ellipse drawn on screen. Because the cylinder extends infinitely along the hydrostatic diagonal, pure isotropic pressure can never reach the yield boundary.",
+      formula: "\\frac{1}{2}\\Big[(\\sigma_1 - \\sigma_2)^2 + (\\sigma_2 - \\sigma_3)^2 + (\\sigma_3 - \\sigma_1)^2\\Big] = \\sigma_y^2",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-step-2-von-mises",
+      slideId: "von-mises",
+      title: "Logarithmic Strain Space and Consistent Algorithmic Tangents",
+      category: "theory",
+      markdown:
+        "In multiplicative plasticity $F = F_e F_p$, computing the elastic trial left Cauchy-Green tensor $b_e^{\\text{trial}} = F_e^{\\text{trial}}(F_e^{\\text{trial}})^T$ and taking its principal logarithms $\\varepsilon_e = \\frac{1}{2}\\ln b_e$ converts nonlinear return mapping into the exact same closed-form radial update as small-strain plasticity [@simo1998]. Differentiating that discrete return-mapping operator yields the consistent elastoplastic tangent modulus needed for quadratic Newton-Raphson convergence in implicit FEM.",
+      formula: "\\varepsilon_{e,i} = \\ln(\\lambda_{e,i}), \\qquad \\Delta\\gamma = \\frac{f^{\\text{trial}}}{2\\mu}",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-bridge-2-contact",
+      slideId: "bridge-yield-to-contact",
+      title: "Active-Set Switching and Nonsmooth Trajectory Kinks",
+      category: "theory",
+      markdown:
+        "Unilateral contact forces belong to the normal cone of the feasible non-penetration set $g(\\mathbf{q}) \\ge 0$ [@acary2008]. Whenever a body lands ($g \\to 0^+$) or breaks free from static friction ($|\\lambda_t| \\to \\mu\\lambda_n$), the active constraint set jumps discretely. Consequently, contact-rich trajectories remain continuous in position yet exhibit velocity jumps at impacts and non-differentiable kinks in parameter sensitivity.",
+      formula: "-\\lambda_n \\in N_{\\mathbb{R}_+}(g), \\qquad \\lambda_t \\in \\arg\\max_{|z| \\le \\mu\\lambda_n} (-z\\,\\dot{u}_t)",
+      citations: ["acary2008"]
+    },
+    {
+      id: "dd-step-3-signorini",
+      slideId: "signorini-coulomb",
+      title: "LCP, Cone Complementarity, and Convexified Friction Solvers",
+      category: "systems",
+      markdown:
+        "Discretizing Signorini-Coulomb contact at velocity level leads to a mixed Linear or Second-Order Cone Complementarity Problem over the Delassus inverse-mass matrix $W = J M^{-1} J^T$ [@acary2008]. Because exact non-associative Coulomb friction can have non-unique solutions (Painlevé paradoxes), robotics engines like MuJoCo [@todorov2012mujoco] often relax the problem into a strictly convex quadratic or conic program with guaranteed unique impulses and fast GPU convergence.",
+      formula: "W\\boldsymbol{\\lambda} + \\mathbf{b} = \\mathbf{u}^+, \\qquad \\boldsymbol{\\lambda} \\in \\mathcal{K}_\\mu",
+      citations: ["acary2008", "todorov2012mujoco"]
+    },
+    {
+      id: "dd-bridge-3-cfl",
+      slideId: "bridge-contact-to-cfl",
+      title: "Lumped Mass Matrices and Mass Scaling in Crash FEA",
+      category: "systems",
+      markdown:
+        "Explicit structural solvers diagonalize the mass matrix via nodal lumping so accelerations compute in $O(N)$ without inverting any matrix [@warp2022]. However, a single tiny sliver triangle in a dirty CAD mesh can shrink $\\Delta t_{\\text{CFL}}$ for the entire car by `10x`. Crash engineers carefully apply selective mass scaling (artificially raising $\\rho$ on the tiniest elements only) while auditing total added mass so momentum and kinetic energy stay accurate.",
+      formula: "\\Delta t_{\\text{crit}} = \\min_{e} \\frac{L_e}{c_e} = \\min_{e} L_e\\sqrt{\\frac{\\rho_e}{E_e}}",
+      citations: ["warp2022", "todorov2012mujoco"]
+    },
+    {
+      id: "dd-step-4-cfl",
+      slideId: "cfl-vs-implicit",
+      title: "Von Neumann Amplification Factor of Central Difference",
+      category: "theory",
+      markdown:
+        "Applying central difference $u^{n+1} - 2u^n + u^{n-1} = -(\\omega\\Delta t)^2 u^n$ to the highest discrete vibration mode $\\omega_{\\max}$ yields characteristic roots $\\zeta = (1 - \\frac{1}{2}\\omega^2\\Delta t^2) \\pm \\sqrt{(\\frac{1}{2}\\omega^2\\Delta t^2 - 1)^2 - 1}$. While $\\omega_{\\max}\\Delta t \\le 2$, both roots lie cleanly on the unit circle ($|\\zeta| = 1$, zero artificial damping). Once $\\omega_{\\max}\\Delta t > 2$, one real root exits $|\\zeta| > 1$ and grows exponentially every step [@todorov2012mujoco; @warp2022].",
+      formula: "\\zeta^2 - \\big(2 - \\omega^2\\Delta t^2\\big)\\zeta + 1 = 0 \\implies |\\zeta| = 1 \\iff \\omega\\Delta t \\le 2",
       citations: ["todorov2012mujoco", "warp2022"]
     }
   ]

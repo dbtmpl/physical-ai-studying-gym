@@ -754,6 +754,12 @@ test.describe("Physical AI Studying Gym E2E", () => {
       expect(m1StepMetrics.overflowX, `M.1 step1 ${vpW}x${vpH} overflowX`).toBeLessThanOrEqual(2);
       expect(m1StepMetrics.storyClipped, `M.1 step1 ${vpW}x${vpH} story unclipped`).toBeLessThanOrEqual(2);
       if (saveShots) {
+        await page.locator(".pe-prompt-card .pe-slide-deep-dive-btn").click();
+        await expect(page.locator(".pe-deep-dive-drawer")).toBeVisible();
+        await expect(page.locator(".pe-deep-dive-drawer .pe-dive.is-active-slide[open]").first()).toBeVisible();
+        await expect(page.locator(".pe-deep-dive-drawer .katex-error")).toHaveCount(0);
+        await page.locator(".pe-deep-dive-drawer .pe-icon-close").click();
+        await expect(page.locator(".pe-deep-dive-drawer")).toBeHidden();
         await page.screenshot({ path: path.join(SCREENSHOT_DIR, "mobile_390_labM1_step1.png"), fullPage: true });
       }
     }

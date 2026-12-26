@@ -478,8 +478,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-1-lift",
       kicker: "Aerodynamics",
       title: "How Tilting and Camber Generate Wing Lift",
-      body: "Picture holding a flattened hand slightly tilted out a moving car window. On screen is a **NACA 2412** wing cross-section (in `NACA` four-digit codes, `2` = `2%` max spine arch **camber `m/c`**, `4` = peak arch at `40%` chord, and `12` = `12%` thickness `t/c`), where chord `x/c` runs nose (`0`) to tail (`1`) and tilt is **angle of attack `α`**. Green shading marks healthy attached air at **Reynolds number `Re`** (inertia over viscosity); red marks stalled flow. Efficiency is lift-to-drag **`L/D`**, and drag uses integer **drag counts** (`1 ct = 0.0001`, so `Cd × 10⁴`).",
-      callout: "Green shading hugs the wing when viscous air flows cleanly from nose to tail without peeling off.",
+      body: "Hold a flat hand slightly tilted out a moving car window and feel the air push it upward. Tilt it too steeply, however, and smooth lift collapses into noisy shuddering drag. On screen is a 2D slice of a classic **NACA 2412** wing moving through blue streamlines from left to right. In four-digit NACA codes, `2` means `2%` max arch (**camber** $m / c$), `4` places that arch at `40%` chord, and `12` means `12%` thickness ($t / c$). Chord fraction $x / c$ runs nose (`0`) to tail (`1`), and nose-up tilt is **angle of attack** $\\alpha$.\n\nLook at the thin shaded band hugging the upper skin: green marks healthy attached air at the current **Reynolds number** $\\mathrm{Re}$ (inertia over viscosity), whereas red warns of stalled flow peeling away. Wing efficiency is measured by the **lift-to-drag ratio** $L / D$, and small drag coefficients $C_d$ are reported in integer **drag counts** (`1` ct equals `0.0001`, or $C_d \\times 10^4$). Over the next five slides, we unpack how lift forms and why air suddenly stalls.",
+      callout: "Green shading along the upper NACA 2412 surface marks smooth attached flow from nose (x/c = 0) to tail (x/c = 1).",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 3.5,
@@ -499,8 +499,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-2-kutta-stagnation",
       kicker: "Trailing-Edge Exit",
       title: "The Kutta Condition, Circulation, and Nose Stagnation",
-      body: "In frictionless math, air would whip around a knife-sharp trailing edge at infinite speed. Real viscous air obeys the **Kutta condition**, leaving the sharp tail smoothly and locking **bound circulation `Γ`** (net swirl around the wing that generates lift `Cl`). Look right near the curved nose for the **blue stagnation dot**: that is where incoming air splits top-versus-bottom and momentarily halts (`U_e = 0`, peak pressure `Cp = +1`) before racing over the upper arch.",
-      callout: "Smooth exit at the sharp tail sets bound circulation Γ and pins the blue stagnation dot near the nose.",
+      body: "Slide 1 showed a tilted cambered wing deflecting streamlines cleanly to create lift. Yet pure frictionless fluid equations allow an embarrassing mathematical artifact: without viscosity, air could whip around the knife-sharp trailing edge at infinite speed and produce zero lift! Real air has just enough viscosity to forbid infinite acceleration around a sharp corner. Instead, top and bottom streams meet and leave the sharp tail smoothly, a physical rule called the **Kutta condition**.\n\nWhy does that smooth tail exit create lift all the way up at the nose? Enforcing smooth exit uniquely locks a net swirl around the wing called **bound circulation** $\\Gamma$, which accelerates air faster over the arched top than along the flatter bottom and sets lift coefficient $C_l = 2\\Gamma / (U_\\infty c)$. Look closely near the rounded leading edge for the **blue stagnation dot**: that exact point is where incoming air divides top versus bottom and comes momentarily to rest ($U_e = 0$, peak static pressure $C_p = +1$). Next, we plot the pressure footprint this circulation paints across the entire wing.",
+      callout: "Smooth trailing-edge exit (the Kutta condition) fixes bound circulation Γ and pins the blue stagnation dot near the nose.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 5.0,
@@ -520,8 +520,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-3-cp-curves",
       kicker: "Surface Pressure",
       title: "Reading Inverted Suction (-Cp) Across Three Curves",
-      body: "Below the wing, pressure coefficient `Cp = 1 − (U_e / U_∞)²` compares local edge speed `U_e` (just outside the boundary layer) to far-upstream speed `U_∞`. By Bernoulli's law, fast top air drops pressure negative, so aerodynamicists plot **`−Cp` upward** to place the strong suction peak on top. Read all **three curves** on the chart: **solid blue** is viscous upper suction, **dashed light-blue** is the frictionless (inviscid) upper curve, and **dashed slate** is the lower wing surface.",
-      callout: "Solid blue tracks viscous upper suction −Cp, dashed light-blue shows inviscid upper −Cp, and dashed slate shows the bottom.",
+      body: "Slide 2 showed how the Kutta condition speeds air up over the upper wing arch. Now look at the chart that just opened underneath the airfoil, which maps surface pressure from nose ($x/c = 0$) to tail ($x/c = 1$). Engineers normalize local pressure into the dimensionless **pressure coefficient** $C_p = 1 - (U_e / U_\\infty)^2$, comparing edge speed $U_e$ (just outside the thin boundary layer) against undisturbed upstream speed $U_\\infty$. By Bernoulli's law, faster air drops pressure below ambient ($C_p < 0$), pulling upward as suction.\n\nBecause suction pulls the wing up, aerodynamicists invert the vertical axis and plot $-C_p$ **upward** so the strongest lift-producing suction draws as a tall peak at the top. Read all **three curves** on this chart: **solid blue** shows the real viscous upper-surface suction, **dashed light-blue** shows the idealized frictionless (inviscid) upper curve, and **dashed slate** traces the lower surface. Notice how the solid blue suction peak rises steeply near the nose and then slopes back downward toward the tail. Next, we discover why that downhill return on $-C_p$ is actually an uphill battle for air near the wall.",
+      callout: "Solid blue tracks viscous upper suction (-Cp), dashed light-blue tracks inviscid upper suction, and dashed slate tracks the lower surface.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 5.0,
@@ -541,8 +541,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-4-cf-adverse",
       kicker: "Wall Friction",
       title: "Adverse Pressure Gradients and Skin Friction (Cf)",
-      body: "Behind the tall blue suction peak, air must climb back uphill against rising pressure (**adverse pressure gradient `dp/dx > 0`**). Now look at the **solid green curve** overlaid on the bottom chart: it tracks dimensionless **skin friction `Cf = τ_w / (½ ρ U_∞²)`** (wall shear stress scaled `×10³`, written `‰`). Friction drops steadily along the uphill climb until `Cf = 0` at the vertical **red line**, where forward flow stops and **real boundary-layer stall** begins.",
-      callout: "The green Cf curve drops toward zero along the uphill pressure climb; the vertical red line marks stall onset.",
+      body: "Slide 3 revealed a tall blue suction peak near the leading edge, followed by pressure climbing back up toward ambient air near the tail. That rising pressure region ($dp / dx > 0$) is called an **adverse pressure gradient**: air moving toward the tail must push uphill against higher pressure ahead of it. Fast outer air carries plenty of momentum to climb that hill, yet sticky air inside the thin near-wall boundary layer has already been slowed by friction.\n\nNow look at the new **solid green curve** overlaid on the lower chart, tracking dimensionless **skin friction** $C_f = \\tau_w / (\\frac{1}{2}\\rho U_\\infty^2)$ (wall shear stress $\\tau_w$ scaled by dynamic pressure, displayed in parts per thousand, $\\times 10^3$). As slow wall air fights the uphill pressure climb, its forward pull weakens and green $C_f$ drops steadily toward zero. The moment $C_f$ touches zero at the vertical **red line**, forward wall motion halts and real physical **boundary-layer separation (stall)** begins, turning the wing wake red and slashing lift. Next, we zoom inside the boundary layer to see the exact velocity shape that causes separation.",
+      callout: "Green skin friction Cf falls steadily along the uphill pressure climb until Cf = 0 at the vertical red separation line.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 7.5,
@@ -562,8 +562,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-5-pohlhausen",
       kicker: "Wall Profile",
       title: "Boundary Thickness δ, Inflection Dots, and Backflow",
-      body: "The bottom-right **Pohlhausen** panel zooms inside the boundary layer (thickness **`δ`**, where speed reaches `99%` of `U_e`) at **Chord Probe `x/c`**, plotting `u / U_e` versus `η = y / δ`. Pressure gradient parameter **`λθ`** is positive (`> 0`) when air speeds up, negative (`< 0`) uphill, and triggers stall at `λθ ≤ −0.09` (Inspector also displays Pohlhausen's related `Λ`). Positive wall curvature (`∂²u/∂y² > 0`) bends an S-shaped purple **inflection dot** (`∂²u/∂y² = 0`) before crossing left of `u = 0` into `u < 0` backflow, matching the **dashed red reverse arrow** above the wing.",
-      callout: "Crossing left of dashed u = 0 marks reversed backflow stall matching the dashed red wake arrow above the foil.",
+      body: "Slide 4 watched green skin friction $C_f$ drop to zero where stall starts. Look at the bottom-right **Pohlhausen profile**, zooming vertically inside the boundary layer (thickness $\\delta$, where speed reaches `99%` of $U_e$) at **Chord Probe** $x / c$. It plots $u / U_e$ horizontally against dimensionless height $\\eta = y / \\delta$ vertically.\n\nWhy does rising pressure force air backward? Wall momentum balance requires $\\mu\\,\\partial^2 u / \\partial y^2|_{y=0} = dp / dx$, where $\\mu$ is dynamic viscosity. Under $dp / dx > 0$, positive wall curvature meets negative outer curvature, bending the curve through a purple **inflection dot** ($\\partial^2 u / \\partial y^2 = 0$). Pressure parameter $\\lambda_\\theta$ is positive when accelerating, negative uphill, and stalls at $\\lambda_\\theta \\le -0.09$ (Inspector also shows Pohlhausen's $\\Lambda$). Past stall, the curve crosses left of $u = 0$ into reversed **backflow**, matching the dashed red reverse arrow above the wing. Next, we verify this threshold on an exact benchmark.",
+      callout: "Crossing left of dashed u = 0 marks reversed wall backflow matching the dashed red stall arrow above the wing.",
       presetPatch: {
         mode: "airfoil",
         aoaDeg: 8.5,
@@ -583,8 +583,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "intro-6-howarth",
       kicker: "Analytical Benchmark",
       title: "Exact Separation Yardstick: Howarth's Linear Ramp",
-      body: "Before trusting boundary-layer solvers on curved wings, engineers check **Howarth's ramp**, where outer speed slows linearly along surface coordinate `s`: `U_e(x) = U₀(1 − x/L)`. **Thwaites' method** integrates **momentum thickness `θ`** (equivalent free-stream thickness matching momentum lost to wall friction) inside `λθ = (θ²/ν)(dU_e/ds)`. Solving it yields `λθ(x) = −0.075[(1 − x/L)⁻⁶ − 1] = −0.09`, hitting exact separation at `x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123` where green `Cf` drops to zero.",
-      callout: "Thwaites predicts laminar separation where blue λθ crosses red −0.09 at x_sep/L ≈ 0.123.",
+      body: "Slides 1 through 5 explored lift and stall on a curved wing where pressure changes continuously. Before trusting any boundary-layer solver on a wing, engineers verify it on **Howarth's linear ramp** (shown on screen), where outer speed slows at a constant linear rate along distance $x / L$: $U_e(x) = U_0 (1 - x / L)$, with starting speed $U_0$ and length $L$.\n\n**Thwaites' method** bundles upstream viscous momentum loss into **momentum thickness** $\\theta$ inside $\\lambda_\\theta = (\\theta^2 / \\nu)(dU_e / ds)$. On Howarth's ramp, Thwaites' integral solves analytically to $\\lambda_\\theta(x) = -0.075[(1 - x / L)^{-6} - 1]$. Setting $\\lambda_\\theta = -0.09$ predicts exact laminar separation at $x_{\\text{sep}} / L = 1 - 2.2^{-1/6} \\approx 0.123$, where blue $\\lambda_\\theta$ crosses the red dashed limit on top and green $C_f$ hits zero below. Next, you take the controls to pitch the wing, trigger stall, and test turbulent mixing.",
+      callout: "On Howarth's linear deceleration ramp, Thwaites' parameter λθ crosses -0.09 and green Cf hits zero at exact x_sep/L = 0.123.",
       presetPatch: {
         mode: "howarth",
         aoaDeg: 5.0,
@@ -723,10 +723,9 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
     {
       id: "panel-kutta",
       title: "Why Tilting Makes Lift, Until It Doesn't",
-      body:
-        "Starting with a gently pitched NACA 2412 wing, let's see how lift builds before stall strikes. A **44-panel** solver (44 flat surface segments enforcing zero through-flow plus smooth trailing-edge **Kutta** exit) fixes bound circulation `Γ` and speeds air over the nose into a suction peak (`−Cp`). Raising `α` or camber lifts the solid blue viscous curve (compare dashed light-blue inviscid upper and dashed slate lower curves). Pitch **AoA** to `≥ 7.0°` (notice laminar green shading turns red if stall starts!) or raise camber until peak `−Cp > 2.0`.",
+      body: "Start with a gently pitched NACA 2412 wing where air flows smoothly over the upper arch. Under the hood, a **44-panel vortex solver** divides the wing outline into `44` flat segments, enforces zero flow through the solid skin, and applies the trailing-edge **Kutta condition** to fix bound circulation $\\Gamma$. Below the wing, watch how solid blue viscous suction ($-C_p$), dashed light-blue inviscid suction, and dashed slate lower pressure respond together.\n\nWhy does every lift boost carry a hidden danger? Increasing angle of attack or arching camber accelerates air faster around the leading edge, driving a towering blue suction peak that pulls upward strongly. Yet the higher that suction peak climbs, the steeper the uphill pressure recovery becomes behind it. Increase the wing's aerodynamic loading by pitching the nose upward or arching its camber until a strong leading-edge suction peak builds (exceeding two units of inverted pressure $-C_p$), and notice if the green laminar skin begins turning red with stall.",
       tryPrompt:
-        "Drag the **AoA Pitch** handle (or slider) to `≥ 7.0°`, or increase **Max Camber** until upper suction `-Cp` exceeds `2.0`.",
+        "Increase the wing's aerodynamic loading by pitching the nose upward or increasing upper camber until a strong leading-edge suction peak builds on the -Cp chart.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 2.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
       visibleControls: ["aoaDeg", "camberPct"],
       visibleLayers: ["airfoil", "cp"],
@@ -736,7 +735,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Pitch `Angle of Attack` to `≥ 7.0°` or raise camber until peak `-Cp > 2.0`.",
+        prompt: "Build a strong leading-edge suction peak (high lift loading) by pitching the airfoil nose upward or arching its camber.",
+        hint: "Drag the trailing-edge pitch handle downward (nose up) or pull the upper camber handle upward until the blue -Cp suction peak climbs past 2.0.",
         check: (sim, params) => {
           const aoa = getEffectiveAoa(sim as AirfoilSeparationSim, params);
           const aero = getAeroResult(sim as AirfoilSeparationSim, params);
@@ -747,19 +747,19 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           const aoa = getEffectiveAoa(sim as AirfoilSeparationSim, params);
           const aero = getAeroResult(sim as AirfoilSeparationSim, params);
           const maxNegCp = Math.max(...aero.cpUpperViscous.map((c) => -c));
-          return `α = ${aoa.toFixed(1)}° · Peak -Cp = ${maxNegCp.toFixed(2)} (target > 2.0)`;
+          return `α = ${aoa.toFixed(1)}° · Peak -Cp = ${maxNegCp.toFixed(2)}`;
         }
       },
       whyExplanation:
-        "Tilting the wing or adding camber forces flow off the sharp trailing edge smoothly, shifting bound circulation Γ upward and accelerating air over the top nose. Faster surface air drops static pressure into a sharp suction peak (−Cp > 2) that pulls upward as lift, while forcing downstream air to climb back uphill toward ambient pressure.",
+        "You just demonstrated how geometry and incidence control circulation through the Kutta condition. Pitching nose-up or adding camber forces more bound circulation Γ so top and bottom streams still meet smoothly at the sharp tail, accelerating air around the upper nose and dropping local pressure into a strong suction peak (-Cp > 2). That same tall suction peak sets up the steep uphill pressure climb that threatens stall in Step 2.",
       takeaway:
-        "Tilting or cambering a foil shifts circulation to keep trailing-edge exit smooth, sharpening the upper-surface suction peak that generates lift.",
+        "Tilting or cambering a wing raises bound circulation to satisfy smooth trailing-edge exit, sharpening the upper-surface suction peak that generates lift.",
       formalization: {
         label: "Vortex-Panel Circulation & Kutta Condition",
         formula:
           "U_{t,\\text{upper}} + U_{t,\\text{lower}} = 0, \\qquad C_l = \\frac{2\\Gamma}{U_\\infty c}, \\qquad C_p = 1 - \\left(\\frac{U_e}{U_\\infty}\\right)^2",
         note:
-          "A 44-panel source-vortex solver enforces zero normal wall flow plus the trailing-edge **Kutta condition**, fixing bound circulation $\\Gamma$ and surface pressure $C_p$ [@anderson2010; @ferziger2020].",
+          "A 44-panel source-vortex solver enforces zero normal wall flow plus the trailing-edge **Kutta condition**, uniquely fixing bound circulation $\\Gamma$ and surface pressure $C_p$.",
         citations: ["anderson2010", "ferziger2020"]
       }
     },
@@ -771,8 +771,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           id: "bridge-inviscid-to-bl",
           kicker: "Concept Bridge",
           title: "From Suction Peak Lift to Adverse-Pressure Stall",
-          body: "Step 1 showed a tall blue `−Cp` peak builds lift. Behind that peak, rising pressure (`dp/dx > 0`) pushes uphill against wall air slowed by dynamic viscosity **`μ`**. Momentum balance gives wall curvature `μ ∂²u/∂y²|_{y=0} = dp/dx > 0`, bending the Pohlhausen velocity profile `u(η)/U_e` through a purple **inflection dot** (`∂²u/∂y² = 0`, controlled by pressure parameter `λθ`: `> 0` accelerating, `< 0` uphill, `≤ −0.09` stall) before wall shear hits zero (`Cf = 0`) and reverses into red backflow.",
-          callout: "Watch green Cf (‰) drop to zero while the dashed purple Chord Probe line sweeps into the Pohlhausen profile.",
+          body: "Step 1 showed how tilting a wing builds a towering blue suction peak near the nose. Now follow a parcel of air right after it rounds that peak: pressure climbs steadily back uphill ($dp / dx > 0$) toward the trailing edge. Inside the viscous boundary layer, air has already surrendered momentum to dynamic viscosity $\\mu$ right against the solid skin.\n\nBecause wall velocity is zero, the momentum equation at $y = 0$ simplifies directly to $\\mu\\,\\partial^2 u / \\partial y^2|_{y=0} = dp / dx > 0$. Positive wall curvature forces the **Pohlhausen velocity profile** $u(\\eta)/U_e$ to bend through a purple **inflection dot** ($\\partial^2 u / \\partial y^2 = 0$) as pressure parameter $\\lambda_\\theta$ turns negative. Once $\\lambda_\\theta$ drops to `-0.09`, wall skin friction $C_f$ hits zero and near-wall air reverses into red separated backflow.",
+          callout: "Watch green Cf fall to zero while the dashed purple Chord Probe displays the bending Pohlhausen wall profile at the bottom right.",
           presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 7.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.5, probeXc: 0.45 },
           visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
           focusHandles: [],
@@ -781,10 +781,9 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body:
-        "Pitch **Angle of Attack (α)** upward to steepen the uphill climb behind the nose suction peak. Watch the red laminar separation line march ahead of `x/c ≤ 0.40` where green `Cf` touches zero, and sweep **Chord Probe** (the dashed purple line on `-Cp/Cf`) past the red line to watch the Pohlhausen profile bend into an inflection dot and reverse left of `u = 0`.",
+      body: "Right now the laminar wing sits at a gentle pitch with smooth attached green flow, healthy positive green skin friction $C_f$, and a full convex Pohlhausen velocity profile at the bottom right. Notice the dashed purple **Chord Probe** marking which chord station $x / c$ is currently zoomed inside the Pohlhausen pane.\n\nNow push this laminar boundary layer past its breaking point. Pitch the wing nose higher so the steeper uphill pressure recovery behind the suction peak forces laminar separation well forward into the front `40%` of the chord. Then sweep the **Chord Probe** from the nose backward across the vertical red separation line to watch the Pohlhausen velocity profile develop its purple inflection dot, lose all wall shear ($C_f = 0$), and cross left of $u = 0$ into reversed backflow.",
       tryPrompt:
-        "Pull **Angle of Attack** upward until laminar separation moves ahead of `x/c ≤ 0.40`, and sweep the **Chord Probe** past the red stall marker.",
+        "Steepen the adverse pressure climb by pitching the laminar wing higher until separation marches into the forward 40% of the chord, then sweep the Chord Probe across the stall line.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 2.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.42 },
       visibleControls: ["aoaDeg", "probeXc"],
       visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
@@ -794,7 +793,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Raise `Angle of Attack` until upper laminar separation advances ahead of `x/c ≤ 0.40`.",
+        prompt: "Drive the laminar boundary layer into early forward-chord stall so separation advances into the front 40% of the wing.",
+        hint: "Increase Angle of Attack (by dragging the trailing-edge pitch handle downward or raising the slider) and watch the red separation line march leftward past x/c = 0.40.",
         check: (sim, params) => {
           const aero = getAeroResult(sim as AirfoilSeparationSim, params);
           return aero.xSepUpper !== null && aero.xSepUpper <= 0.40;
@@ -802,20 +802,20 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
         progressText: (sim, params) => {
           const aero = getAeroResult(sim as AirfoilSeparationSim, params);
           return aero.xSepUpper !== null
-            ? `Separation at x/c = ${(aero.xSepUpper * 100).toFixed(0)}% (target ≤ 40%)`
-            : "Attached (raise α)";
+            ? `Upper separation at x/c = ${(aero.xSepUpper * 100).toFixed(0)}%`
+            : "Flow fully attached";
         }
       },
       whyExplanation:
-        "Behind the nose suction peak, air climbs uphill against rising pressure (dp/dx > 0), turning wall velocity curvature positive and bending the Pohlhausen curve through an interior inflection point. Once wall shear hits zero, surface fluid reverses backward into a thick red stall wake. Pinpointing this detachment location is vital because small errors near the wall shift stall angles and drag dramatically.",
+        "You just triggered real physical adverse-pressure-gradient stall and observed its exact wall-velocity anatomy. Pitching higher sharpened the nose suction peak and steepened the uphill pressure climb behind it, turning wall velocity curvature positive until the Pohlhausen profile bent through an inflection point, hit zero wall shear (Cf = 0), and reversed into a thick red separated wake. Predicting this detachment point accurately is critical because tiny near-wall errors shift stall angle and drag dramatically.",
       takeaway:
-        "An adverse pressure gradient bends the wall velocity profile into an S-curve inflection point and then reverses it into separation backflow.",
+        "A steep adverse pressure gradient bends the wall velocity profile through an inflection point until skin friction vanishes and near-wall flow reverses into stall.",
       formalization: {
         label: "Pohlhausen Wall Curvature & Inflection",
         formula:
           "\\mu\\left.\\frac{\\partial^2 u}{\\partial y^2}\\right|_{y=0} = \\frac{\\partial p}{\\partial x}, \\qquad \\frac{u}{U_e} = (2\\eta - 2\\eta^3 + \\eta^4) + \\frac{\\Lambda}{6}\\eta(1-\\eta)^3",
         note:
-          "Whenever $\\partial p/\\partial x > 0$, wall curvature turns positive, forcing an interior inflection point before wall shear hits zero and reverses [@pope2000].",
+          "Whenever $\\partial p/\\partial x > 0$, wall curvature turns positive, forcing an interior inflection point before wall shear hits zero and reverses into backflow.",
         citations: ["pope2000"]
       }
     },
@@ -827,8 +827,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           id: "bridge-wing-to-howarth",
           kicker: "Concept Bridge",
           title: "Testing the Separation Law on an Exact Benchmark",
-          body: "Step 2 showed adverse pressure detaching a curved wing. To verify boundary-layer code, engineers test **Howarth's ramp**, where outer speed drops linearly: `U_e(x) = U₀(1 − x/L)`. Thwaites' integral bundles upstream friction history into momentum thickness `θ` and `λθ = (θ²/ν)(dU_e/ds)`. Evaluating `U_e⁵` gives `λθ(x) = −0.075[(1 − x/L)⁻⁶ − 1]`; setting `λθ = −0.09` gives `(1 − x/L)⁻⁶ = 2.2`, predicting `x_sep/L = 1 − 2.2^(−1/6) ≈ 0.123`.",
-          callout: "Top panel plots blue λθ crossing −0.09; bottom panel shows linear U_e/U₀ and green Cf hitting zero at 0.123.",
+          body: "Step 2 watched adverse pressure peel a laminar boundary layer off a curved wing. Before trusting any boundary-layer solver on complex wings, aerospace engineers verify it on **Howarth's linear ramp**, where the outer edge speed slows uniformly along distance: $U_e(x) = U_0 (1 - x / L)$. Because the pressure gradient is mathematically clean, we can check numerical integration against a closed-form analytical truth.\n\n**Thwaites' momentum integral** bundles all upstream viscous drag into momentum thickness $\\theta$ and evaluates $\\lambda_\\theta = (\\theta^2 / \\nu)(dU_e / ds)$. Integrating $U_e^5$ along Howarth's linear ramp yields $\\lambda_\\theta(x) = -0.075[(1 - x / L)^{-6} - 1]$. Setting $\\lambda_\\theta = -0.09$ gives $(1 - x / L)^{-6} = 2.2$, pinning exact laminar separation to $x_{\\text{sep}} / L = 1 - 2.2^{-1/6} \\approx 0.123$.",
+          callout: "Top chart shows blue λθ crossing the red -0.09 limit; bottom chart shows linear Ue/U0 and green Cf dropping to zero at the exact same station.",
           presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.41, howarthXL: 0.123 },
           visibleLayers: ["howarth"],
           focusHandles: [],
@@ -837,10 +837,9 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body:
-        "Before trusting a wing solver, engineers check Howarth's linear ramp, where outer **edge velocity `U_e/U₀`** slows uniformly along distance `x/L`. Thwaites' pressure-gradient parameter `λθ = (θ²/ν)(dU_e/ds)` (momentum thickness `θ` over viscosity `ν` times velocity slope) tracks how strongly rising pressure opposes near-wall air. Drag the purple **Howarth Probe** onto the orange **separation dot** at `x/L = 0.123` (`±0.012`), where blue `λθ` crosses `−0.09` and green wall **skin friction `Cf`** hits zero as flow detaches.",
+      body: "Now verify Thwaites' separation law directly on Howarth's decelerating ramp. In the top pane, blue $\\lambda_\\theta$ sinks steadily downward as the adverse pressure gradient weakens near-wall momentum, crossing the dashed red separation limit at the glowing orange dot. In the bottom pane, outer edge speed $U_e / U_0$ (blue) declines linearly while green wall skin friction $C_f$ plunges straight to zero at that identical chord position.\n\nRight now the dashed purple **Howarth Probe** starts downstream inside the separated zone where flow has already detached. Slide the probe upstream along the ramp until it sits directly on the exact laminar separation transition where wall skin friction vanishes and $\\lambda_\\theta$ crosses its critical threshold, then answer the verification check.",
       tryPrompt:
-        "Drag the **Howarth Probe** onto the orange separation dot near `x/L = 0.123`.",
+        "Slide the purple Howarth Probe along the decelerating ramp until it lands directly on the exact laminar separation point where green Cf hits zero, then answer the check.",
       presetPatch: { mode: "howarth", blRegime: "laminar", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.50, howarthXL: 0.15 },
       visibleControls: ["howarthXL"],
       visibleLayers: ["howarth"],
@@ -850,41 +849,50 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       autoPlay: false,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Position the **Howarth Probe** within `±0.012` of the exact separation point `x/L = 0.123`.",
+        prompt: "Locate the exact laminar separation point on Howarth's linear ramp where Thwaites' parameter hits its threshold and wall skin friction drops to zero.",
+        hint: "Drag the purple Howarth Probe slightly leftward (upstream) until the dashed purple line intersects the orange separation dot where blue λθ crosses the dashed red line.",
         check: (sim, params) => {
           const hw = getHowarthResult(sim as AirfoilSeparationSim);
           const xProbe = getEffectiveHowarthXL(sim as AirfoilSeparationSim, params);
           return Math.abs(xProbe - hw.xSepOverL) <= 0.012;
         },
         progressText: (sim, params) => {
+          const hw = getHowarthResult(sim as AirfoilSeparationSim);
           const xProbe = getEffectiveHowarthXL(sim as AirfoilSeparationSim, params);
-          return `Probe x/L = ${xProbe.toFixed(3)} (target 0.123 ± 0.012)`;
+          const diff = xProbe - hw.xSepOverL;
+          const status =
+            Math.abs(diff) <= 0.012
+              ? "Locked on separation point"
+              : diff > 0
+              ? "Downstream (separated)"
+              : "Upstream (attached)";
+          return `Probe x/L = ${xProbe.toFixed(3)} · ${status}`;
         }
       },
       whyExplanation:
-        "Howarth's linear deceleration gives an exact analytical benchmark where Thwaites' parameter λθ crosses −0.09 at x/L ≈ 0.123. Landing on that zero-skin-friction point confirms the solver integrates adverse pressure gradients correctly before trusting it on complex wings.",
+        "You just aligned the numerical quadrature with Howarth's exact closed-form separation benchmark. At x/L = 1 - 2.2^(-1/6) ≈ 0.123, Thwaites' pressure parameter crosses -0.09 and wall shear vanishes simultaneously. Passing analytical benchmarks like Howarth's ramp gives engineers quantitative proof that an integral boundary-layer solver handles adverse pressure gradients accurately before applying it to full wings.",
       microCheck: {
         question:
-          "For Howarth's linear deceleration $U_e(x) = U_0(1 - x/L)$, what is the exact Thwaites laminar separation location $x_{\\text{sep}}/L$ where $\\lambda_\\theta = -0.09$?",
+          "For Howarth's linearly decelerating outer flow $U_e(x) = U_0(1 - x/L)$, Thwaites' integral yields $\\lambda_\\theta(x) = -0.075[(1 - x/L)^{-6} - 1]$. At what exact dimensionless distance $x_{\\text{sep}}/L$ does laminar separation ($\\lambda_\\theta = -0.09$) occur?",
         options: [
           "$x_{\\text{sep}}/L = 1 - 2.2^{-1/6} \\approx 0.123$",
-          "$x_{\\text{sep}}/L = 0.500$",
-          "$x_{\\text{sep}}/L = 0.875$",
-          "$x_{\\text{sep}}/L = 1.000$ (flow never separates)"
+          "$x_{\\text{sep}}/L = 0.500$, halfway down the velocity ramp",
+          "$x_{\\text{sep}}/L = 0.875$, just before the outer flow slows to zero",
+          "$x_{\\text{sep}}/L = 1.000$, because laminar flow stays attached until $U_e = 0$"
         ],
         correctIndex: 0,
-        hint: "Solve $-0.075[(1 - x/L)^{-6} - 1] = -0.09$ for $x/L$.",
+        hint: "Divide $-0.09$ by $-0.075$ to get $1.2$, add $1$ to find $(1 - x/L)^{-6} = 2.2$, and solve for $x/L$.",
         explanation:
-          "With $\\lambda_\\theta(x) = -0.075[(1 - x/L)^{-6} - 1] = -0.09$, we get $(1 - x/L)^{-6} = 2.2$, yielding $x_{\\text{sep}}/L = 1 - 2.2^{-1/6} \\approx 0.1231$."
+          "Setting $-0.075[(1 - x/L)^{-6} - 1] = -0.09$ gives $(1 - x/L)^{-6} = 1 + 0.09/0.075 = 2.2$. Raising both sides to the $-1/6$ power gives $x_{\\text{sep}}/L = 1 - 2.2^{-1/6} \\approx 0.1231$, long before the outer speed reaches zero."
       },
       takeaway:
-        "Thwaites' momentum integral collapses laminar separation onto a single threshold λθ ≤ −0.09, matching Howarth's exact ramp at x/L = 0.123.",
+        "Thwaites' momentum integral collapses laminar separation onto the threshold λθ <= -0.09, matching Howarth's analytical benchmark at x/L = 0.123.",
       formalization: {
         label: "Thwaites Momentum Integral Quadrature",
         formula:
           "\\theta^2(s) = \\frac{0.45\\nu}{U_e^6(s)}\\int_0^s U_e^5(\\xi)\\,d\\xi, \\qquad \\lambda_\\theta = \\frac{\\theta^2}{\\nu}\\frac{dU_e}{ds} \\le -0.09",
         note:
-          "Thwaites integrates $U_e^5$ along the surface from stagnation and predicts laminar separation wherever $\\lambda_\\theta$ crosses $-0.09$ [@pope2000].",
+          "Thwaites integrates $U_e^5$ along the surface from stagnation and predicts laminar separation wherever $\\lambda_\\theta$ crosses $-0.09$.",
         citations: ["pope2000"]
       }
     },
@@ -896,8 +904,8 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           id: "bridge-laminar-to-turbulent",
           kicker: "Concept Bridge",
           title: "Why Chaotic Eddies Delay Stall (Golf-Ball Physics)",
-          body: "Steps 2 and 3 proved smooth **laminar** layers (air sliding in orderly sheets) detach easily on uphill pressure climbs. Dimpled golf balls stay attached longer because **turbulent** flow mixes chaotic eddies down to the wall, energizing sluggish near-wall air (**Head turbulent closure** models this outer-air mixing). Next, flip Boundary Layer Closure from Thwaites Laminar to Head Turbulent at `α = 8.5°` and compare skin friction `Cd,f` against wide wake **form pressure drag `Cd,p`**.",
-          callout: "Turbulent mixing raises skin friction Cd,f slightly yet shrinks the wide stall wake so drastically that Cd,p and total drag plummet.",
+          body: "Steps 2 and 3 proved that smooth **laminar** boundary layers, where air slides in quiet, orderly sheets, run out of near-wall momentum quickly on uphill pressure climbs and peel off into early stall. That raises a famous paradox in aerodynamics: why does a dimpled golf ball fly much farther than a mirror-smooth ball?\n\nDimples trip the boundary layer from smooth laminar sheets into churning **turbulent** eddies. Chaotic vertical mixing pulls fast outer-stream air down toward the solid surface (modeled here by **Head's turbulent entrainment closure**), re-energizing sluggish wall air so it can climb much steeper pressure hills before detaching. Next, compare the two components of total wing drag $C_d = C_{d,f} + C_{d,p}$: direct **skin-friction drag** $C_{d,f}$ along the surface versus wide wake **pressure (form) drag** $C_{d,p}$ caused by separation.",
+          callout: "Turbulent mixing raises skin friction Cd,f slightly while shrinking the separated wake so drastically that pressure drag Cd,p plummets.",
           presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
           visibleLayers: ["airfoil", "cp", "cf"],
           focusHandles: [],
@@ -906,10 +914,9 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
         }
       ],
-      body:
-        "Why do dimpled golf balls beat smooth ones in drag? At **angle of attack `α = 8.5°`** (wing chord tilt into oncoming air), orderly **laminar** sheets carry little momentum near the wall and peel off early into a wide **red stall zone**. Flip **Boundary Layer Closure** from **Thwaites Laminar** to **Head Turbulent**: chaotic eddies mix fast outer-stream momentum down toward the surface, energizing wall air so the red stall zone retreats aft. Inspect the `Cd,f + Cd,p` pill: skin **friction drag `Cd,f`** rises slightly, yet collapsed wake **pressure drag `Cd,p`** drops far more.",
+      body: "On screen right now, the NACA 2412 airfoil is pitched to a steep `8.5` degree angle of attack under smooth laminar closure. Because orderly laminar sheets carry little momentum near the solid skin, air detaches early across a broad red stall wake, driving total drag $C_d$ sky-high and cutting lift-to-drag efficiency $L / D$.\n\nNow test golf-ball physics directly on this stalled wing. Energize the near-wall layer by switching to the mixing turbulent boundary-layer closure while holding the same steep pitch angle. Watch the red stall zone retreat dramatically aft, compare the green and orange bars of **skin friction** $C_{d,f}$ versus **wake pressure drag** $C_{d,p}$, and confirm why engineers willingly pay a tiny friction penalty to prevent separation.",
       tryPrompt:
-        "Keep `α = 8.5°` and switch **Boundary Layer Closure** from `Thwaites Laminar` to `Head Turbulent`.",
+        "Keep the wing at its high stall angle, switch to the mixing turbulent boundary-layer closure to re-energize near-wall air, and compare skin-friction drag against wake pressure drag.",
       presetPatch: { mode: "airfoil", blRegime: "laminar", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, probeXc: 0.48 },
       visibleControls: ["blRegime", "reynoldsExp"],
       visibleLayers: ["airfoil", "cp", "cf", "pohlhausen"],
@@ -919,38 +926,39 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Flip `Boundary Layer Closure` to `Head Turbulent` to delay separation and slash total drag.",
+        prompt: "Energize the near-wall boundary layer at high angle of attack so separation retreats aft and total drag drops sharply.",
+        hint: "Change the Boundary Layer Closure selector from Thwaites Laminar to Head Turbulent and watch the red stall zone collapse.",
         check: (_sim, params) => String(params.blRegime ?? "laminar") === "turbulent",
         progressText: (sim, params) => {
           const aero = getAeroResult(sim as AirfoilSeparationSim, params);
           const sepStr = aero.xSepUpper !== null ? `${(aero.xSepUpper * 100).toFixed(0)}%c` : "Attached";
-          return `Regime: ${String(params.blRegime)} · Sep=${sepStr} · Cd=${Math.round(aero.cdTotal * 1e4)} cts`;
+          return `Closure: ${String(params.blRegime)} · Sep = ${sepStr} · Cd = ${Math.round(aero.cdTotal * 1e4)} cts`;
         }
       },
       whyExplanation:
-        "Switching from smooth laminar flow to Head's turbulent closure mixes fast outer-stream air down toward the wing surface, energizing sluggish near-wall fluid against rising pressure. Skin friction rises modestly, yet keeping flow attached collapses the wide low-pressure stall wake and slashes total drag dramatically.",
+        "You just uncovered the central drag tradeoff of real-world aerodynamics. Turbulent entrainment mixes high-speed outer momentum down to the surface, creating a fuller wall velocity profile that resists rising pressure far longer than laminar sheets. Although turbulent eddies slightly increase surface skin friction Cd,f, keeping flow attached shrinks the low-pressure dead-air wake and slashes form pressure drag Cd,p by an order of magnitude.",
       microCheck: {
         question:
-          "Why does a turbulent boundary layer stay attached much farther aft than a laminar layer at $\\alpha = 8.5^\\circ$?",
+          "At a steep angle of attack ($\\alpha = 8.5^\\circ$), a turbulent boundary layer stays attached much farther back along the wing than a laminar boundary layer. What physical mechanism gives turbulent flow this extra resistance to stall?",
         options: [
-          "Turbulent eddies mix fast outer-stream momentum down toward the wall",
-          "Turbulent air has zero viscosity near the surface",
-          "Turbulence reverses the adverse pressure gradient into a favorable one",
-          "Turbulence deletes the wing's upper-surface suction peak completely"
+          "Turbulent air loses all molecular viscosity right next to the solid surface",
+          "Chaotic turbulent eddies continuously mix high-momentum outer-stream air down toward the wall, energizing slow surface fluid against rising pressure",
+          "Turbulence flips the wing's adverse pressure gradient into a favorable downhill gradient",
+          "Turbulent mixing eliminates the leading-edge suction peak so no pressure recovery is needed"
         ],
-        correctIndex: 0,
-        hint: "Compare how Head's turbulent entrainment feeds high-speed fluid into the near-wall layer versus a sluggish laminar profile.",
+        correctIndex: 1,
+        hint: "Think about how Head's turbulent entrainment feeds fast outer air into the sluggish near-wall layer compared to unmixed laminar sheets.",
         explanation:
-          "Turbulent momentum exchange energizes near-wall fluid against rising pressure, delaying stall and cutting form pressure drag $C_{d,p}$ sharply."
+          "Turbulent eddies transport high-momentum fluid from the outer stream down toward the wall, creating a fuller velocity profile with higher wall shear that pushes much farther uphill against an adverse pressure gradient before stalling."
       },
       takeaway:
-        "Turbulent eddies transport high-momentum outer air to the wall, delaying stall and slashing pressure drag far more than skin friction rises.",
+        "Turbulent eddies mix high-momentum outer air down to the wall, delaying stall and slashing wake pressure drag far more than skin friction increases.",
       formalization: {
         label: "Total Drag Decomposition & Turbulent Entrainment",
         formula:
           "C_d = C_{d,f} + C_{d,p}, \\qquad C_{d,f} = \\int_{\\text{surf}} C_f\\,\\frac{ds}{c}",
         note:
-          "Transitioning from laminar Thwaites to **Head turbulent entrainment** trades a modest rise in skin friction $C_{d,f}$ for a massive drop in separated wake pressure drag $C_{d,p}$ [@dixon2014turbo; @ferziger2020].",
+          "Transitioning from laminar Thwaites to **Head turbulent entrainment** trades a modest rise in skin friction $C_{d,f}$ for a massive drop in separated wake pressure drag $C_{d,p}$.",
         citations: ["dixon2014turbo", "ferziger2020"]
       }
     }
@@ -960,17 +968,17 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "lab14-q1-inverted-cp",
       title: "Why Aerodynamic Plots Invert -Cp",
       question:
-        "On the airfoil surface pressure plot, a tall upward peak in the blue −Cp curve corresponds to what physical condition on the upper wing?",
+        "On the airfoil surface pressure plot, a tall upward peak in the solid blue $-C_p$ curve near the leading edge represents which physical condition on the upper wing?",
       options: [
-        "Stagnation air moving at zero speed with maximum positive pressure",
-        "Fast-moving air creating strong low-pressure suction pulling upward for lift",
-        "Reversed backflow inside a completely stalled wake",
-        "Infinite skin friction drag along the leading edge"
+        "Stagnation air moving at zero speed with maximum positive static pressure",
+        "Rapidly accelerated air creating strong low-pressure suction that pulls upward to generate lift",
+        "Reversed backflow trapped inside a completely separated wake",
+        "Infinite skin-friction shear stress along the blunt nose"
       ],
       correctIndex: 1,
-      hint: "Recall Cp = 1 − (U_e / U_∞)²: when U_e > U_∞, Cp turns negative so −Cp turns large and positive.",
+      hint: "Check $C_p = 1 - (U_e / U_\\infty)^2$: when edge speed $U_e$ exceeds $U_\\infty$, $C_p$ turns negative so $-C_p$ becomes large and positive.",
       explanation:
-        "By Bernoulli's relation, higher local velocity U_e lowers static pressure p below ambient, making Cp negative. Plotting −Cp upward places the strongest suction (lift-generating low pressure) as a tall peak at the top of the chart.",
+        "By Bernoulli's principle, accelerating air over the curved upper surface lowers static pressure $p$ below ambient pressure, making $C_p$ negative. Plotting $-C_p$ upward puts the strongest lift-generating suction peak cleanly at the top of the graph.",
       presetPatch: { mode: "airfoil", aoaDeg: 6.0, camberPct: 3.0, thicknessPct: 12, reynoldsExp: 6.0, blRegime: "turbulent", probeXc: 0.25 },
       visibleLayers: ["airfoil", "cp"],
       hudIndices: [0, 1]
@@ -979,17 +987,17 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "lab14-q2-adverse-curvature",
       title: "Wall Curvature Under Adverse Pressure Gradient",
       question:
-        "Using μ (∂²u/∂y²)|_{y=0} = dp/dx, what happens to the boundary-layer velocity profile u(η) right downstream of the suction peak where pressure rises (dp/dx > 0)?",
+        "Using the wall momentum balance $\\mu (\\partial^2 u / \\partial y^2)|_{y=0} = dp / dx$, how does an adverse pressure gradient ($dp / dx > 0$) reshape the boundary-layer velocity profile $u(\\eta)$ behind the suction peak?",
       options: [
-        "Velocity stays strictly concave everywhere with zero inflection point",
-        "Wall shear stress jumps to infinity automatically",
-        "Wall curvature turns positive, creating an S-shaped inflection point that leads toward Cf → 0 and backflow reversal",
-        "Air stops feeling viscosity and accelerates faster than potential flow"
+        "The profile stays strictly concave everywhere with zero inflection point until the trailing edge",
+        "Wall shear stress jumps to infinity to oppose the rising pressure",
+        "Wall curvature turns positive, forcing an S-shaped interior inflection point that progresses toward $C_f = 0$ and reversed backflow",
+        "Near-wall air stops feeling viscosity and accelerates faster than inviscid potential flow"
       ],
       correctIndex: 2,
-      hint: "A positive second derivative at the wall followed by negative curvature at the outer edge forces an inflection point in between.",
+      hint: "If curvature is positive right at the wall ($y = 0$) yet negative near the outer edge ($y = \\delta$), what must happen in between?",
       explanation:
-        "Near the outer edge of the boundary layer, ∂²u/∂y² < 0 as u levels off to U_e. When dp/dx > 0 makes wall curvature ∂²u/∂y²|_{y=0} > 0, the curve must switch concavity at an interior inflection dot before reversing into separated backflow (u < 0).",
+        "Near the outer edge of the boundary layer, $\\partial^2 u / \\partial y^2 < 0$ as velocity levels smoothly into $U_e$. When rising pressure ($dp / dx > 0$) turns wall curvature positive, continuity forces an interior inflection point ($\\partial^2 u / \\partial y^2 = 0$) before wall slope hits zero and reverses into stall backflow.",
       presetPatch: { mode: "airfoil", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.4, blRegime: "laminar", probeXc: 0.45 },
       visibleLayers: ["airfoil", "cp", "pohlhausen"],
       hudIndices: [3]
@@ -998,17 +1006,17 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "lab14-q3-kutta-condition",
       title: "Role of the Kutta Trailing-Edge Condition",
       question:
-        "In potential-flow vortex panel modeling, what physical behavior does the Kutta condition enforce at an airfoil's sharp trailing edge?",
+        "In 2D vortex-panel aerodynamics, what physical constraint does the Kutta condition impose at an airfoil's sharp trailing edge?",
       options: [
-        "Zero velocity everywhere along the upper curved surface",
-        "A standing normal shock wave perpendicular to the trailing edge",
-        "Symmetrical zero-lift circulation regardless of angle of attack α",
-        "Smooth finite-velocity exit off the sharp trailing edge, fixing bound circulation Γ and lift Cl"
+        "Zero edge velocity along the entire upper curved surface",
+        "A standing normal shock wave fixed perpendicular to the trailing edge",
+        "Zero bound circulation regardless of wing camber or angle of attack",
+        "Smooth finite-velocity exit off the sharp trailing edge, uniquely fixing bound circulation $\\Gamma$ and wing lift $C_l$"
       ],
       correctIndex: 3,
-      hint: "Without the Kutta condition, inviscid air would whip around the knife-sharp trailing edge at infinite speed.",
+      hint: "Remember the unphysical artifact that occurs at a sharp trailing edge in pure frictionless math without the Kutta rule.",
       explanation:
-        "Real air cannot negotiate infinite curvature around a sharp trailing edge at infinite speed. Enforcing smooth tangential exit (Kutta condition) uniquely determines bound circulation Γ = (1/2) U_∞ c Cl as a function of angle of attack and camber.",
+        "Real air cannot whip around a knife-sharp trailing edge at infinite velocity. Enforcing smooth tangential exit (the Kutta condition) uniquely determines bound circulation $\\Gamma = \\frac{1}{2} U_\\infty c C_l$ as a function of angle of attack and camber.",
       presetPatch: { mode: "airfoil", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 6.0, blRegime: "turbulent", probeXc: 0.90 },
       visibleLayers: ["airfoil", "cp"],
       hudIndices: [0, 2]
@@ -1017,17 +1025,17 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "lab14-q4-cf-zero",
       title: "Zero Skin Friction as the Stall Signal",
       question:
-        "Right at the separation point where flow begins peeling off the upper wing surface, what value does dimensionless skin friction Cf reach?",
+        "At the exact chordwise separation point where attached forward air begins peeling away from the upper wing into reversed backflow, what value does skin friction $C_f$ reach?",
       options: [
-        "Cf = 0, because velocity slope (∂u/∂y)|_{y=0} drops to zero before turning negative in backflow",
-        "Cf reaches its maximum positive peak along the whole wing",
-        "Cf equals exactly Cp multiplied by chord length c",
-        "Cf jumps discontinuously to +100 drag counts"
+        "$C_f = 0$, because the wall velocity gradient $(\\partial u / \\partial y)|_{y=0}$ drops to zero right before turning negative",
+        "$C_f$ hits its highest positive spike along the entire chord",
+        "$C_f$ equals $-C_p$ multiplied by wing thickness ratio $t / c$",
+        "$C_f$ jumps discontinuously to `+100` drag counts"
       ],
       correctIndex: 0,
-      hint: "Skin friction is proportional to wall shear stress τ_w = μ (∂u/∂y)|_{y=0}.",
+      hint: "Recall that wall skin friction is proportional to wall shear stress $\\tau_w = \\mu (\\partial u / \\partial y)|_{y=0}$.",
       explanation:
-        "At the exact boundary between forward attached flow (u > 0 just above wall) and reversed backflow (u < 0 just above wall), the wall velocity slope ∂u/∂y vanishes, driving τ_w = 0 and Cf = 0.",
+        "At the boundary between attached forward flow ($u > 0$ just above the wall) and separated backflow ($u < 0$ just above the wall), the wall velocity slope $\\partial u / \\partial y$ passes smoothly through zero, driving $\\tau_w = 0$ and $C_f = 0$.",
       presetPatch: { mode: "howarth", aoaDeg: 5.0, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, blRegime: "laminar", probeXc: 0.41 },
       visibleLayers: ["howarth"],
       hudIndices: [2, 3]
@@ -1036,17 +1044,17 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
       id: "lab14-q5-drag-tradeoff",
       title: "Skin Friction vs Pressure Drag Tradeoff",
       question:
-        "Why does switching a stalled wing at α = 8.5° from laminar to turbulent boundary layer slash TOTAL drag Cd even though turbulent skin friction is higher?",
+        "Why does tripping a stalled wing at $\\alpha = 8.5^\\circ$ from a laminar boundary layer to a turbulent boundary layer slash TOTAL drag $C_d$ even though turbulent skin friction is higher?",
       options: [
-        "Turbulent flow makes airfoil thickness t/c shrink physically",
-        "Turbulent drag counts are divided by Reynolds number Re",
-        "Delaying separation collapses the huge low-pressure stall wake, cutting pressure drag Cd,p far more than skin friction Cd,f rises",
-        "Turbulent flow cancels gravity acting on the wing"
+        "Turbulent flow physically compresses the wing's thickness ratio $t / c$",
+        "Turbulent drag counts are divided by the Reynolds number automatically",
+        "Delaying separation shrinks the broad low-pressure stall wake, cutting wake pressure drag $C_{d,p}$ far more than surface skin friction $C_{d,f}$ rises",
+        "Turbulent eddies cancel downward gravity acting on the airfoil"
       ],
       correctIndex: 2,
-      hint: "Recall Cd = Cd,f + Cd,p and compare the size of the separated wake behind the wing.",
+      hint: "Break total drag into $C_d = C_{d,f} + C_{d,p}$ and compare the width of the red wake before and after switching closures.",
       explanation:
-        "Once a wing separates early, the broad dead-air wake behind it fails to recover pressure, making form pressure drag Cd,p dominate total drag by an order of magnitude. Turbulent entrainment keeps flow attached, slashing Cd,p drastically at a tiny cost in extra Cd,f.",
+        "When flow separates early, the wide dead-air wake behind the wing fails to recover static pressure, causing form pressure drag $C_{d,p}$ to dominate total drag by an order of magnitude. Turbulent mixing keeps flow attached longer, slashing $C_{d,p}$ dramatically for only a modest uptick in $C_{d,f}$.",
       presetPatch: { mode: "airfoil", aoaDeg: 8.5, camberPct: 2.0, thicknessPct: 12, reynoldsExp: 5.6, blRegime: "turbulent", probeXc: 0.48 },
       visibleLayers: ["airfoil", "cp", "pohlhausen"],
       hudIndices: [1, 2, 3]
@@ -1054,33 +1062,146 @@ export const lab14AirfoilSeparation: LabDefinition<AirfoilSeparationSim> = {
   ],
   diveDeeper: [
     {
-      id: "vortex-panel-kutta",
-      title: "2D Source-Vortex Panel System & Kutta Condition",
+      id: "dd-intro-1-lift",
+      slideId: "intro-1-lift",
+      title: "NACA 4-Digit Geometry Parameterization and Drag Counts",
       category: "theory",
       formula:
-        "\\sum_{j=1}^{N} A_{ij} q_j + \\gamma B_i = -\\mathbf{U}_\\infty\\cdot\\mathbf{n}_i, \\qquad U_{t,1} + U_{t,N} = 0",
+        "y_t(x) = 5t\\left(0.2969\\sqrt{x} - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1015x^4\\right), \\qquad \\text{counts} = 10^4 C_d",
       markdown:
-        "Distributed source panels $q_j$ enforce solid-body impermeability while a bound circulation $\\gamma$ enforces finite velocity at the sharp trailing edge (**Kutta condition**) [@anderson2010]. Integrating surface pressure gives $C_l$ and $C_{p}(x/c) = 1 - (U_e/U_\\infty)^2$, with zero inviscid drag (d'Alembert's paradox) until coupled to viscous boundary layers [@ferziger2020].",
+        "The classical NACA four-digit family builds airfoil coordinates by superimposing a symmetric thickness envelope $y_t(x)$ perpendicular to a piecewise-parabolic mean camber line defined by max camber $m$ and its chordwise peak $p$ [@anderson2010]. Because modern transport wings achieve cruise drag coefficients near $C_d \\approx 0.0080$ to `0.0250`, aerospace engineers report increments in integer **drag counts** ($1\\text{ ct} = 10^{-4}$), where saving even `5` drag counts cuts millions of dollars in fleet fuel burn [@anderson2010].",
+      citations: ["anderson2010"]
+    },
+    {
+      id: "dd-intro-2-kutta-stagnation",
+      slideId: "intro-2-kutta-stagnation",
+      title: "Kutta-Joukowski Lift Theorem and Potential-Flow Uniqueness",
+      category: "theory",
+      formula:
+        "L' = \\rho_\\infty U_\\infty \\Gamma, \\qquad C_l = \\frac{2\\Gamma}{U_\\infty c} \\approx 2\\pi(\\alpha - \\alpha_{L=0})",
+      markdown:
+        "In 2D incompressible potential flow around a sharp-tailed body, Laplace's equation admits a one-parameter family of solutions indexed by bound circulation $\\Gamma$ [@anderson2010]. All values except one produce an unphysical velocity singularity at the sharp trailing edge. Enforcing finite, equal upper and lower speeds at the tail (**Kutta condition**) selects the unique physical $\\Gamma$, yielding the Kutta-Joukowski lift law $L' = \\rho_\\infty U_\\infty \\Gamma$ and thin-airfoil lift slope $dC_l/d\\alpha = 2\\pi\\text{ rad}^{-1}$ [@anderson2010].",
+      citations: ["anderson2010"]
+    },
+    {
+      id: "dd-intro-3-cp-curves",
+      slideId: "intro-3-cp-curves",
+      title: "Bernoulli Pressure Coefficient and Viscous-Inviscid Decambering",
+      category: "theory",
+      formula:
+        "C_p(x) = \\frac{p(x) - p_\\infty}{\\frac{1}{2}\\rho_\\infty U_\\infty^2} = 1 - \\left(\\frac{U_e(x)}{U_\\infty}\\right)^2, \\qquad C_n = \\int_0^1 \\big(C_{p,\\text{lower}} - C_{p,\\text{upper}}\\big)\\,d(x/c)",
+      markdown:
+        "Integrating the gap between lower-surface and upper-surface pressure curves gives the normal lift force directly, which is why the enclosed area on the inverted $-C_p$ chart visually equals lift [@anderson2010]. Comparing solid blue viscous $-C_p$ against dashed light-blue inviscid $-C_p$ exposes **viscous decambering**: because the upper boundary layer grows thicker than the lower layer, its displacement thickness $\\delta^*$ effectively flattens the airfoil's trailing camber and slightly trims peak lift even before full stall [@ferziger2020].",
       citations: ["anderson2010", "ferziger2020"]
     },
     {
-      id: "thwaites-pohlhausen",
-      title: "Thwaites Quadrature & Pohlhausen Wall Curvature",
+      id: "dd-intro-4-cf-adverse",
+      slideId: "intro-4-cf-adverse",
+      title: "Prandtl Boundary-Layer Equations and Skin Friction Integration",
       category: "theory",
       formula:
-        "\\theta^2(s) = \\frac{0.45\\nu}{U_e^6(s)}\\int_0^s U_e^5(\\xi)\\,d\\xi, \\qquad \\lambda_\\theta = \\frac{\\theta^2}{\\nu}\\frac{dU_e}{ds} \\le -0.09",
+        "u\\frac{\\partial u}{\\partial x} + v\\frac{\\partial u}{\\partial y} = -\\frac{1}{\\rho}\\frac{dp}{dx} + \\nu\\frac{\\partial^2 u}{\\partial y^2}, \\qquad C_f = \\frac{\\tau_w}{\\frac{1}{2}\\rho U_\\infty^2}",
       markdown:
-        "Thwaites collapses the Karman momentum integral into a single quadrature accurate across accelerating and decelerating external flows [@pope2000]. Coupling $\\lambda_\\theta$ to Pohlhausen's 4th-order polynomial $\\frac{u}{U_e} = (2\\eta - 2\\eta^3 + \\eta^4) + \\frac{\\Lambda}{6}\\eta(1-\\eta)^3$ links adverse pressure gradient directly to wall curvature $\\mu u''(0) = dp/dx$.",
+        "Prandtl's boundary-layer simplification drops streamwise viscous diffusion and shows that pressure does not vary across the thin layer ($\\partial p/\\partial y \\approx 0$), imprinting the outer inviscid gradient $dp/dx = -\\rho U_e dU_e/dx$ straight onto the solid wall [@pope2000]. Where pressure falls ($dp/dx < 0$), outer air pulls the boundary layer forward; behind the suction peak ($dp/dx > 0$), rising pressure decelerates wall fluid until wall shear $\\tau_w = \\mu(\\partial u/\\partial y)|_{y=0}$ vanishes ($C_f = 0$) and flow detaches [@anderson2010].",
       citations: ["pope2000", "anderson2010"]
     },
     {
-      id: "aero-drag-separation",
-      title: "Skin-Friction vs Separation Pressure Drag on Blades",
+      id: "dd-intro-5-pohlhausen",
+      slideId: "intro-5-pohlhausen",
+      title: "Pohlhausen Quartic Velocity Family and Inflection Instability",
+      category: "theory",
+      formula:
+        "\\frac{u}{U_e} = (2\\eta - 2\\eta^3 + \\eta^4) + \\frac{\\Lambda}{6}\\eta(1 - \\eta)^3, \\qquad \\Lambda = \\frac{\\delta^2}{\\nu}\\frac{dU_e}{dx} \\in [-12, +12]",
+      markdown:
+        "Pohlhausen fits a fourth-order polynomial in $\\eta = y/\\delta$ matching five boundary conditions: no-slip at $\\eta = 0$, wall curvature $\\mu u''(0) = dp/dx$, smooth match $u(1) = U_e$, and $u'(1) = u''(1) = 0$ [@pope2000]. When $\\Lambda < 0$ (adverse gradient), an interior inflection point $u''(\\eta_i) = 0$ appears, triggering inviscid **Rayleigh inflectional instability** that accelerates transition to turbulence. At $\\Lambda = -12$, wall slope $u'(0) = 2 + \\Lambda/6$ hits zero exactly, marking incipient separation [@pope2000].",
+      citations: ["pope2000"]
+    },
+    {
+      id: "dd-intro-6-howarth",
+      slideId: "intro-6-howarth",
+      title: "Closed-Form Derivation of Howarth's Linear Deceleration Benchmark",
+      category: "theory",
+      formula:
+        "\\theta^2(x) = \\frac{0.45\\nu}{U_e^6}\\int_0^x U_0^5\\left(1 - \\frac{\\xi}{L}\\right)^5 d\\xi = \\frac{0.075\\nu L}{U_0}\\left[\\left(1-\\frac{x}{L}\\right)^{-6} - 1\\right]",
+      markdown:
+        "Substituting Howarth's linear ramp $U_e(x) = U_0(1 - x/L)$ with constant slope $dU_e/dx = -U_0/L$ into Thwaites' quadrature integrates analytically to $\\lambda_\\theta(x) = -0.075[(1 - x/L)^{-6} - 1]$ [@pope2000]. Setting $\\lambda_\\theta = -0.09$ gives $(1 - x_{\\text{sep}}/L)^{-6} = 2.2$, or $x_{\\text{sep}}/L \\approx 0.1231$, within `2.5%` of Howarth's exact series solution of the full Prandtl PDE ($x_{\\text{sep}}/L \\approx 0.120$). This makes Howarth's ramp a gold-standard verification test for viscous CFD codes [@ferziger2020].",
+      citations: ["pope2000", "ferziger2020"]
+    },
+    {
+      id: "dd-step-1-panel-kutta",
+      slideId: "panel-kutta",
+      title: "2D Source-Vortex Panel Linear System and d'Alembert's Paradox",
       category: "systems",
       formula:
-        "C_d = C_{d,f} + C_{d,p}, \\qquad C_{d,f} = \\int_{\\text{surf}} C_f\\,\\frac{ds}{c}, \\qquad C_f = \\frac{2\\nu U_e}{U_\\infty^2 \\theta} l(\\lambda_\\theta)",
+        "\\sum_{j=1}^{N} A_{ij} q_j + \\gamma B_i = -\\mathbf{U}_\\infty\\cdot\\mathbf{n}_i, \\qquad U_{t,1} + U_{t,N} = 0",
       markdown:
-        "On streamlined wings and turbomachinery blades at cruise, skin friction $C_{d,f}$ dominates; once adverse pressure gradients trigger boundary-layer separation, the wake pressure fails to recover and form drag $C_{d,p}$ balloons by an order of magnitude while lift collapses [@dixon2014turbo; @ferziger2020].",
+        "A 44-panel Hess-Smith solver places constant source density $q_j$ on each panel plus a shared vortex sheet strength $\\gamma$, solving a $(44 + 1) \\times (44 + 1)$ dense linear system for zero normal velocity at every panel midpoint plus the Kutta trailing-edge condition [@anderson2010]. Pure inviscid potential flow predicts exact zero drag (**d'Alembert's paradox**); only coupling the outer panel speeds $U_e(s)$ to a viscous boundary-layer march recovers realistic friction and separation drag [@ferziger2020].",
+      citations: ["anderson2010", "ferziger2020"]
+    },
+    {
+      id: "dd-bridge-inviscid-to-bl",
+      slideId: "bridge-inviscid-to-bl",
+      title: "Von Karman Momentum Integral Equation",
+      category: "theory",
+      formula:
+        "\\frac{d\\theta}{ds} + (2 + H)\\frac{\\theta}{U_e}\\frac{dU_e}{ds} = \\frac{C_f}{2}, \\qquad H = \\frac{\\delta^*}{\\theta}",
+      markdown:
+        "Integrating Prandtl's boundary-layer equation across $y \\in [0, \\infty)$ eliminates vertical velocity $v$ and produces the **von Karman momentum integral equation**, linking momentum thickness growth $d\\theta/ds$, shape factor $H = \\delta^*/\\theta$ (displacement thickness over momentum thickness), external deceleration $dU_e/ds$, and local skin friction $C_f$ [@pope2000]. Rising shape factor ($H > 3.5$ laminar, $H > 2.4$ turbulent) quantitatively signals imminent boundary-layer separation [@anderson2010].",
+      citations: ["pope2000", "anderson2010"]
+    },
+    {
+      id: "dd-step-2-pohlhausen-curvature",
+      slideId: "pohlhausen-curvature",
+      title: "Viscous-Inviscid Interaction and Stall Sensitivity",
+      category: "systems",
+      formula:
+        "v_n(s) = \\frac{d}{ds}\\!\\big(U_e(s)\\,\\delta^*(s)\\big), \\qquad \\lambda_\\theta = \\frac{\\theta^2}{\\nu}\\frac{dU_e}{ds} \\le -0.09",
+      markdown:
+        "Once a boundary layer thickens rapidly near separation, its displacement thickness $\\delta^*$ pushes outer streamlines outward like a transpiration velocity $v_n = d(U_e\\delta^*)/ds$, flattening the suction peak in a tight feedback loop [@ferziger2020]. Classic airfoil design codes such as XFOIL solve the inviscid panel system and integral boundary layer simultaneously using Newton coupling to avoid the Goldstein singularity that hits uncoupled boundary-layer marches right at $C_f \\to 0$ [@ferziger2020; @dixon2014turbo].",
+      citations: ["ferziger2020", "dixon2014turbo"]
+    },
+    {
+      id: "dd-bridge-wing-to-howarth",
+      slideId: "bridge-wing-to-howarth",
+      title: "Thwaites Universal Correlation Functions l(λθ) and H(λθ)",
+      category: "theory",
+      formula:
+        "\\frac{U_e}{\\nu}\\frac{d(\\theta^2)}{ds} \\approx 0.45 - 6\\lambda_\\theta, \\qquad C_f = \\frac{2\\nu U_e}{U_\\infty^2\\theta}\\,l(\\lambda_\\theta)",
+      markdown:
+        "Thwaites examined dozens of exact laminar boundary-layer solutions and noticed that the combination $2[l(\\lambda_\\theta) - (H(\\lambda_\\theta)+2)\\lambda_\\theta]$ collapses tightly onto the straight line $0.45 - 6\\lambda_\\theta$ [@pope2000]. Multiplying by the integrating factor $U_e^5$ solves the nonlinear ODE directly by a single quadrature without iterating. Tabulated universal curves $l(\\lambda_\\theta)$ and $H(\\lambda_\\theta)$ then recover skin friction $C_f$ and displacement thickness $\\delta^*$ across any smooth laminar wing [@pope2000].",
+      citations: ["pope2000"]
+    },
+    {
+      id: "dd-step-3-thwaites-howarth",
+      slideId: "thwaites-howarth",
+      title: "Verification vs Validation on Analytical CFD Benchmarks",
+      category: "systems",
+      formula:
+        "\\epsilon_{\\text{ver}} = \\left|\\frac{x_{\\text{sep,num}} - x_{\\text{sep,exact}}}{x_{\\text{sep,exact}}}\\right| \\ll 10^{-3}",
+      markdown:
+        "In computational physics, **verification** asks whether our code solves the chosen equations right, whereas **validation** asks whether those equations match wind-tunnel reality [@ferziger2020]. Testing Thwaites' numerical quadrature against the closed-form Howarth separation point $1 - 2.2^{-1/6}$ performs strict code verification: any step-size error, missing factor of two, or faulty stagnation initialization immediately shows up as a measurable shift away from `0.1231` [@ferziger2020].",
+      citations: ["ferziger2020"]
+    },
+    {
+      id: "dd-bridge-laminar-to-turbulent",
+      slideId: "bridge-laminar-to-turbulent",
+      title: "Head's Turbulent Entrainment Method and Shape Factor H1",
+      category: "theory",
+      formula:
+        "\\frac{d}{ds}\\big(U_e\\,\\theta\\,H_1\\big) = U_e\\,F(H_1), \\qquad H_1 = \\frac{\\delta - \\delta^*}{\\theta}, \\qquad C_f = 0.246\\times 10^{-0.678 H}\\mathrm{Re}_\\theta^{-0.268}",
+      markdown:
+        "To model turbulent boundary layers without a full 3D RANS grid, **Head's entrainment method** couples the von Karman momentum integral with an evolution equation for the entrainment rate $F(H_1)$ at which outer potential air is swallowed into the turbulent layer [@ferziger2020]. Paired with the Ludwieg-Tillmann skin-friction law, turbulent mixing keeps the shape factor $H$ near `1.3` to `1.5` instead of climbing past `2.4`, allowing flow to climb much steeper adverse pressure gradients on wings and compressor blades [@dixon2014turbo].",
+      citations: ["ferziger2020", "dixon2014turbo"]
+    },
+    {
+      id: "dd-step-4-turbulent-stall-drag",
+      slideId: "turbulent-stall-drag",
+      title: "Squire-Young Wake Drag and Turbomachinery Stall Margin",
+      category: "systems",
+      formula:
+        "C_d = C_{d,f} + C_{d,p}, \\qquad C_{d,\\text{SY}} = \\frac{2\\theta_{\\text{TE}}}{c}\\left(\\frac{U_{e,\\text{TE}}}{U_\\infty}\\right)^{(H_{\\text{TE}}+5)/2}",
+      markdown:
+        "On streamlined airfoils and jet-engine compressor blades operating near design cruise, viscous skin friction $C_{d,f}$ accounts for most drag; once adverse pressure triggers boundary-layer separation, trailing-edge momentum thickness $\\theta_{\\text{TE}}$ balloons and wake pressure drag $C_{d,p}$ jumps by `5` to `10` times [@dixon2014turbo]. Engineers intentionally trip laminar layers with vortex generators or roughness strips ahead of steep recoveries whenever preventing separation saves far more pressure drag than the extra turbulent skin friction costs [@dixon2014turbo; @ferziger2020].",
       citations: ["dixon2014turbo", "ferziger2020"]
     }
   ],

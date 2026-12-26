@@ -347,8 +347,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-1-robotics-hook",
       kicker: "Robot Throwing & SysID",
       title: "Why Gradient Optimizers Hit a Wall at Grazing Collisions",
-      body: "Suppose a robot arm learns to toss a ball onto the orange target flag behind a stepped ledge, or runs **System Identification (SysID)** (tuning mass, speed, or friction from observed bounces) using gradient descent (`θ_{k+1} = θ_k - α · dJ/dθ`). On screen, the ball arcs toward the ledge while dashed ghost paths sample slightly higher angles. Near the sharp corner, a tiny change in launch angle `θ` triggers a **real physical jump** from bouncing backward off the vertical wall to skimming onto the top deck.",
-      callout: "The ball bounces backward off the ledge face while dashed perturbed paths peek over the corner.",
+      body: "Imagine teaching a robot arm to toss a ball onto the orange target flag behind a raised ledge, or running **System Identification (SysID)** (tuning unknown mass, speed, or friction from real video bounces). Normally, engineers improve launch angle $\\theta$ using **gradient descent** ($\\theta_{k+1} = \\theta_k - \\alpha\\,dJ/d\\theta$), nudging the aim slightly downhill along the slope of the landing error $J(\\theta)$.\n\nOn screen, the solid arc bounces backward off the gray vertical ledge face while faint dashed ghost arcs sample slightly higher angles. Near the sharp top corner, a tiny nudge in launch angle $\\theta$ triggers a **real physical jump**: the ball stops bouncing backward off the wall and instead skims cleanly over onto the upper deck, shifting its landing spot by meters. Next, we see why standard automatic differentiation gets completely blinded by that corner.",
+      callout: "The ball rebounds backward off the vertical ledge face while dashed perturbed paths peek over the sharp top corner.",
       presetPatch: {
         estimator: "smooth",
         kPen: 140,
@@ -365,8 +365,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-2-tape-ad",
       kicker: "Autodiff Mechanics",
       title: "How Pathwise Autodiff (wp.Tape) Records Only One Branch",
-      body: "Differentiable physics engines such as NVIDIA Warp record every executed math operation onto a computation tape (`wp.Tape`) during the forward simulation, then run the chain rule backward. When a collision branch reads `if gap <= 0: bounce_wall() else: fly_over()`, the tape differentiates **only the branch that actually ran**. If the ball hits the wall by 1 millimeter, the recorded tape has zero gradient information from the missed ledge top above it.",
-      callout: "Pathwise autodiff differentiates strictly inside the active collision branch and stays blind to nearby missed surfaces.",
+      body: "Slide 1 showed a real physical jump at the ledge corner. To optimize trajectories automatically, differentiable physics engines such as NVIDIA Warp record every math operation from a forward simulation onto a computation tape (`wp.Tape`), then run the chain rule backward to compute $dJ/d\\theta$. That technique is called **pathwise reverse-mode automatic differentiation (AD)**.\n\nHere is why it fails at hard collisions. Inside the contact solver sits a discrete branch such as `if gap <= 0: bounce_wall() else: fly_over()`. The recorded tape differentiates **only the single branch that actually executed**. If the ball strikes the vertical wall just one millimeter below the top corner, the backward pass never executes the fly-over branch and receives zero gradient clue that a much better landing waits right above it. Next, we open the loss curve to see that trap directly.",
+      callout: "Pathwise autodiff differentiates strictly along the collision branch that occurred and stays blind to nearby missed surfaces.",
       presetPatch: {
         estimator: "hard",
         kPen: 140,
@@ -383,8 +383,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-3-cliff-guide",
       kicker: "Visual Guide",
       title: "Reading the Loss Curve and the Red Contact Cliff",
-      body: "On the right, the plot charts landing-error loss `J(θ) = (x_land - x_target)²` across launch angles `θ`. The red dashed line marks the **Contact Cliff** `θ_c`, where the contact mode flips (`1{g ≤ 0}` jumps discontinuously, giving a formal **Dirac delta `δ`** spike only on that exact measure-zero ray). Left of `θ_c`, aiming slightly higher hits higher up the wall or rebounds slightly shorter, so Hard AD slopes point flat or wrong-way deeper into the wall.",
-      callout: "Crossing grazing ray θ_c flips the active face and jumps x_land by meters; left of θ_c, Hard AD sees a deceptive local slope.",
+      body: "Slide 2 explained why a recorded tape only sees its own collision branch. Now the right panel opens the **landing-error landscape** $J(\\theta) = (x_{\\text{land}} - x_{\\text{target}})^2$ plotted across launch angles $\\theta$ from `14°` to `76°`. The red vertical dashed line marks the **Contact Cliff** $\\theta_c$, the exact grazing ray where the ball switches from wall rebound to ledge-top bounce.\n\nMathematically, switching a hard contact indicator $\\mathbf{1}\\{g \\le 0\\}$ across $\\theta_c$ creates a vertical jump in $J(\\theta)$, whose formal derivative is an infinite **Dirac delta** spike sitting on a single zero-width angle. Everywhere to the left of $\\theta_c$, Hard AD sees only the smooth wall-bounce slope, which points flat or pushes the aim even deeper into the wall. That stalled descent is an **autodiff optimization artifact** caused by non-differentiable branching. Next, we compare two classic ways to build a bridge across the cliff.",
+      callout: "Crossing grazing ray $\\theta_c$ jumps landing position $x_{\\text{land}}$ by meters; left of $\\theta_c$, Hard AD sees a deceptive local slope.",
       presetPatch: {
         estimator: "hard",
         kPen: 140,
@@ -401,8 +401,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-4-penalty-smooth",
       kicker: "Bridging Cliffs",
       title: "Penalty Springs vs Randomized Gaussian Smoothing",
-      body: "How do solvers get usable slopes across corners? **Penalty softening** replaces hard walls with a spring `F = max(0, -k_pen · g)` (`k_pen` = spring stiffness): soft springs round the cliff yet make bounces mushy, while cranking `k_pen` high brings the sharp cliff right back. **Randomized Gaussian smoothing** samples perturbed angles `θ + δ` (`δ ~ N(0, σ²)`) and computes the Stein average `𝔼[δ · J(θ + δ)] / σ²`: positive nudges `δ` that hop the corner and lower `J` pull the average angle rightward.",
-      callout: "Penalty springs trade rigid sharpness for soft mush; Gaussian smoothing averages jittered rollouts to see over the ledge.",
+      body: "Slide 3 showed Hard AD stranded on the wrong side of the Contact Cliff $\\theta_c$. How can an optimizer sense the valley waiting over the ledge? One approach is **penalty softening**, which replaces the rigid wall with a spring force $F = \\max(0, -k_{\\text{pen}} g)$ where $k_{\\text{pen}}$ is spring stiffness in `N/m`. Low stiffness rounds the cliff into a gentle ramp, but it introduces unphysical mushy penetration; raising stiffness restores rigid bounces yet brings the sharp cliff right back.\n\nA second approach is **randomized Gaussian smoothing**. Instead of softening the wall, it simulates a cloud of perturbed angles $\\theta + \\delta$ (where $\\delta$ is random Gaussian jitter of width $\\sigma$) and forms the Stein average $\\mathbb{E}[\\delta\\,J(\\theta + \\delta)] / \\sigma^2$. Because upward nudges that hop the corner dramatically lower $J$, they pull the smoothed gradient cleanly rightward across the cliff. Next, we see how to sharpen aiming once the ball is safely over the corner.",
+      callout: "Penalty springs trade rigid bounce accuracy for soft mush; Gaussian smoothing averages jittered rollouts to sense over the ledge.",
       presetPatch: {
         estimator: "smooth",
         kPen: 90,
@@ -419,8 +419,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       id: "intro-5-kkt",
       kicker: "Equilibrium Sensitivity",
       title: "Implicit KKT Sensitivity & Continuous Time-of-Impact",
-      body: "Near the target, blurring `J(θ)` with wide noise `σ` hides the exact minimum. **Implicit KKT** (Karush-Kuhn-Tucker) differentiation solves the rigid contact equilibrium `R(u, θ) = 0` (where `u` is the velocity and contact-impulse state) and applies the chain rule `∂R/∂u · ∂u/∂θ + ∂R/∂θ = 0` directly: `∂u/∂θ = -(∂R/∂u)⁻¹ (∂R/∂θ)`. Paired with continuous time-of-impact (`TOI`) event interpolation (as in `DiffTaichi`), this gives crisp rigid gradients once across the cliff.",
-      callout: "Use smoothing to cross macro cliffs globally, then switch to implicit KKT sensitivity for sharp non-penetrating convergence.",
+      body: "Slide 4 used Gaussian jitter to carry gradients over the macro cliff, yet wide smoothing blurs fine aiming once you are already on the right side near the flag. To recover crisp rigid slopes without soft-spring sinking, modern differentiable engines use **Implicit Karush-Kuhn-Tucker (KKT)** sensitivity.\n\nInstead of differentiating through hundreds of solver iterations, implicit KKT writes the rigid contact balance as an equilibrium residual $R(u, \\theta) = 0$ (where $u$ bundles velocity and contact impulse) and applies the implicit function theorem directly to get $\\partial u / \\partial \\theta = -(\\partial R / \\partial u)^{-1}(\\partial R / \\partial \\theta)$. Paired with **continuous time-of-impact (`TOI`)** interpolation so bounces occur at exact sub-step instants rather than discrete grid ticks, this delivers sharp non-penetrating gradients. Next, you will test all four estimators directly on the bounce arena.",
+      callout: "Use randomized smoothing to cross macro cliffs globally, then switch to implicit KKT sensitivity for sharp rigid convergence.",
       presetPatch: {
         estimator: "implicit",
         kPen: 140,
@@ -987,9 +987,9 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "grazing-cliffs",
       title: "Grazing Bounces Create Cliffs",
-      body: "Differentiable simulation asks a smooth question: if you nudge launch angle `θ` by a tiny amount, how smoothly does the landing position `x_land` shift? At a **grazing corner**, that **trajectory sensitivity** shatters. One fraction of a degree below the corner hits the vertical ledge wall and rebounds backward; one fraction above skips cleanly onto the top deck, jumping `x_land` by meters and carving a vertical **gradient cliff** into the objective. Drag the black **Launch Aim** arrow upward past the gray corner until the red arc lands on top.",
+      body: "Differentiable simulation relies on **trajectory sensitivity**: if you nudge launch angle $\\theta$ slightly, how smoothly does the landing position $x_{\\text{land}}$ shift? At a sharp **grazing corner**, that smoothness breaks in real physics before any optimizer even runs.\n\nAim a fraction of a degree below the ledge corner and the ball strikes the vertical face and rebounds backward. Aim a fraction of a degree higher and it skims onto the top deck, jumping $x_{\\text{land}}$ forward by meters and slicing a vertical cliff into the objective. Drag the black **Launch Aim** arrow upward across the corner to watch this abrupt mode flip happen live.",
       tryPrompt:
-        "Drag **Launch Aim** upward past the ledge corner until the ball skips onto the top face instead of bouncing back.",
+        "Sweep the **Launch Aim** arrow upward across the gray ledge corner until the ball stops rebounding backward and skips onto the upper face.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.4 },
       visibleControls: ["v0"],
       visibleLayers: ["arena"],
@@ -999,7 +999,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Raise Launch Aim above the grazing cliff so the ball clears the vertical wall face",
+        prompt: "Cross the grazing contact cliff so the ball switches out of wall-rebound mode and clears the vertical face.",
+        hint: "Grab the aim arrow near the launcher and tilt it upward until the red arc passes above the gray corner instead of bouncing back.",
         check: (sim, params) => {
           const res = computeBounceGradient(toBounceParams(sim, params), "hard");
           return res.hitMode !== "wall" && sim.thetaDeg >= 26;
@@ -1009,12 +1010,12 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           return `θ = ${sim.thetaDeg.toFixed(1)}° · Mode: ${formatHitMode(res.hitMode)} · x_land = ${res.xLand.toFixed(2)} m`;
         },
         insight:
-          "Crossing the grazing ray angle switches the active contact mode discontinuously, jumping x_land by several meters."
+          "Crossing the grazing corner angle switches the active contact face discontinuously, jumping $x_{\\text{land}}$ by several meters."
       },
       takeaway:
         "Discrete active-set switching at grazing obstacle corners cuts vertical cliffs into physical simulation objectives.",
       whyExplanation:
-        "Sweeping across the ledge corner showed that a fraction of a degree can switch which surface gets hit and shift the landing point by meters. In differentiable robotics and inverse design, these sudden contact-mode switches shatter smoothness and create blind spots for naive gradient optimizers.",
+        "You just observed a genuine geometric discontinuity in rigid-body collision physics. Passing across the corner ray switched which surface normal reflected the ball, jumping the landing coordinate by meters over a tiny angle change. Next, we plot that jump on the loss curve to see why exact automatic differentiation gets trapped behind it.",
       camera: { scale: 1.12, nx: 0.44, ny: 0.54 },
       formalization: {
         label: "Formalize Grazing Mode-Switch Discontinuity",
@@ -1032,8 +1033,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           id: "bridge-arena-to-loss",
           kicker: "Concept Bridge",
           title: "Opening the Landing-Error Objective Landscape J(θ)",
-          body: "Step 1 showed the ball jumping meters across the ledge corner in physical space. Now the right panel opens the **landing-error landscape** `J(θ) = (x_land - x_target)²` across launch angles `14°..76°`. The red dashed line marks the **Contact Cliff** `θ_c`, and the **Grad ≈ 0 (Stalled!)** badge appears whenever the local slope `dJ/dθ` vanishes or points deeper into the wall.",
-          callout: "Stuck left of Contact Cliff θ_c, Hard AD sees a near-flat or wrong-way slope and stalls against the wall.",
+          body: "Step 1 showed the ball jumping meters across the ledge corner in physical space. Now the right panel opens the **landing-error landscape** $J(\\theta) = (x_{\\text{land}} - x_{\\text{target}})^2$ across all launch angles from `14°` to `76°`, so you can see the exact terrain a gradient optimizer climbs or descends.\n\nThe red vertical dashed line pinpoints the **Contact Cliff** $\\theta_c$. Whenever the local derivative $dJ/d\\theta$ vanishes or traps the optimizer on the wrong side of that cliff, the red **Grad ≈ 0 (Stalled!)** badge lights up. Next, inspect how Hard AD behaves at this trapped starting angle.",
+          callout: "Stuck left of Contact Cliff $\\theta_c$, Hard AD sees a near-flat or wrong-way local slope and stalls against the wall.",
           presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
           visibleLayers: ["arena", "objective"],
           focusHandles: [],
@@ -1042,9 +1043,9 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "You just watched the landing spot jump meters across the ledge corner, and now the right-hand loss plot exposes what the optimizer sees. Pathwise **autodiff (AD)** differentiates strictly inside the specific collision branch recorded at your current angle (`if gap <= 0`), staying blind to missed surfaces just millimeters away. Stuck left of the red dashed **Contact Cliff `θ_c`**, the red dot hits a flat or wrong-way slope and triggers **Grad ≈ 0 (Stalled!)**.",
+      body: "Step 1 showed a sudden jump in physical landing distance, and now the right-hand plot shows why standard reverse-mode **autodiff (AD)** fails to solve it. A tape-based engine differentiates strictly along the executed branch (`if gap <= 0`) at your current angle, ignoring surfaces the ball barely missed.\n\nAt the starting angle left of the red dashed **Contact Cliff** $\\theta_c$, the ball hits the vertical wall and rebounds backward. Because the recorded tape has zero knowledge of the ledge top just above the corner, the local slope stalls or points away from the goal. Inspect the stalled badge on the right plot, try a step in the Inspector if you like, and answer the Concept Check.",
       tryPrompt:
-        "Inspect the red **Contact Cliff θ_c** and stalled slope at θ = 21°, then answer the Concept Check.",
+        "Inspect where the red operating point sits relative to the **Contact Cliff** and why its local slope stalls, then answer the Concept Check.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
       visibleControls: ["estimator", "v0"],
       visibleLayers: ["arena", "objective"],
@@ -1055,22 +1056,22 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       resetSimOnEnter: true,
       microCheck: {
         question:
-          "Why does exact reverse-mode AD (wp.Tape) fail to optimize launch angle across a grazing obstacle corner?",
+          "A robot tossing policy is trained using exact tape-based autodiff (`wp.Tape`) while its current throw hits the vertical face just below a ledge corner. Why does gradient descent fail to lift the throw over the corner?",
         options: [
-          "Autodiff ignores gravity during backward integration",
-          "Recorded tape derivatives miss the knife-edge contact-switching boundary and stall or spike away from it",
-          "Objective landscapes for quadratic losses have no curvature",
-          "Explicit Euler cannot propagate gradients backwards"
+          "Tape-based autodiff drops gravitational acceleration during the backward pass.",
+          "The recorded tape differentiates only the active wall-rebound branch, missing the unhit ledge top across the discrete contact boundary.",
+          "Quadratic landing losses have identically zero curvature everywhere.",
+          "Reverse-mode differentiation only works when launch speed is constant."
         ],
         correctIndex: 1,
-        hint: "Look at the Objective J(θ) curve on the right: Hard AD only sees the slope on its own side of the red dashed cliff.",
+        hint: "Look at which side of the red dashed Contact Cliff the operating point sits on and which branch actually ran on the tape.",
         explanation:
-          "Exact pathwise AD differentiates only within a fixed contact mode (such as recorded Warp tapes). Across a grazing boundary, contact switches abruptly, leaving flat or wrong-way basins on one side and an infinite spike right on the knife-edge cliff."
+          "Exact pathwise AD differentiates strictly within the single collision sequence executed during the forward rollout. Across a grazing corner, the missed surface never entered the tape, leaving flat or wrong-way local gradients on the wall side and a measure-zero spike right on the cliff."
       },
       takeaway:
         "Pathwise reverse-mode autodiff differentiates within one fixed collision sequence and cannot see across discrete contact cliffs.",
       whyExplanation:
-        "Inspecting the objective curve proved why standard reverse-mode autodiff stalls: recorded computation tapes differentiate only the collisions that actually occurred, ignoring nearby impacts that barely missed. Without gradients across mode boundaries, gradient-based policy learning gets stuck pushing into the wall.",
+        "You just diagnosed the contact gradient wall. Because computation tapes only replay operations from collisions that actually happened, nearby missed contacts contribute zero derivative signal. To climb over discrete mode boundaries in policy learning or SysID, solvers must either soften contact or sample across the cliff.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Pathwise AD vs Branch Indicator",
@@ -1088,8 +1089,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           id: "bridge-ad-to-smoothing",
           kicker: "Concept Bridge",
           title: "Comparing Soft Penalty Springs Against Gaussian Smoothing",
-          body: "Step 2 showed that exact reverse-mode AD gets trapped inside the current contact branch with zero awareness of the ledge top just millimeters away. Two ways bridge across `θ_c`: **Penalty softening** replaces the hard wall with a spring `F = max(0, -k_pen · g)` (softening the cliff at low `k_pen`, at the cost of mushy sinking), while **Randomized Gaussian smoothing** averages jittered ghost paths `θ + δ` (`𝔼[δ · J(θ + δ)] / σ²`) so upper trajectories pull the aim over the ledge.",
-          callout: "Test Penalty (low k_pen) vs Smooth (ghost rollouts) to see how each carries gradients past the cliff.",
+          body: "Step 2 showed exact autodiff trapped behind the wall with zero awareness of the open deck above. Two major strategies bridge across the cliff $\\theta_c$. **Penalty softening** replaces the rigid wall with a compliant spring $F = \\max(0, -k_{\\text{pen}} g)$, rounding the cliff when stiffness $k_{\\text{pen}}$ is low at the cost of mushy sinking.\n\n**Randomized Gaussian smoothing** keeps rigid contact intact and instead averages a bundle of jittered ghost rollouts $\\theta + \\delta$ using the Stein formula $\\mathbb{E}[\\delta\\,J(\\theta + \\delta)] / \\sigma^2$. Whenever upper ghost arcs hop the corner and drop the loss, they tug the average slope downhill. Next, compare both strategies directly on the canvas.",
+          callout: "Compare soft Penalty springs against Smooth ghost rollouts to see how each carries descent gradients past the cliff.",
           presetPatch: { estimator: "smooth", kPen: 90, smoothSigma: 3.4, v0: 8.6 },
           visibleLayers: ["arena", "objective"],
           focusHandles: [],
@@ -1098,9 +1099,9 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Because exact autodiff stalls behind the cliff, we now compare **Penalty** softening against **Smooth** Gaussian perturbations. First switch to **Penalty** and notice how a soft spring (`k_pen = 90 N/m`) rounds the blue `J(θ)` curve while letting the ball sink softly into the wall. Then switch back to **Smooth** and raise spread `σ` so dashed green ghost arcs hop the corner and slope downhill.",
+      body: "Because exact pathwise autodiff stalls behind the wall, we now test two cliff-bridging estimators side by side. First switch to **Penalty** and notice how a soft spring rounds the blue loss curve while letting the ball sink noticeably into the gray ledge.\n\nThen switch back to **Smooth** and expand the Gaussian perturbation spread $\\sigma$ so dashed green ghost arcs reach past the ledge corner. Watch the smoothed green loss curve bend smoothly downhill across the red cliff, giving gradient descent a clear rightward push even while the mean throw still hits the wall.",
       tryPrompt:
-        "First inspect **Penalty** at k_pen = 90 N/m to see mushy softening, then switch to **Smooth** and raise **σ ≥ 3.8°** (or steer **Launch Aim** onto the ledge).",
+        "Inspect **Penalty** softening first to see compliant wall sinking, then use **Smooth** Gaussian rollouts wide enough to carry a downhill gradient across the corner (or steer the aim over the ledge).",
       presetPatch: { estimator: "smooth", kPen: 90, smoothSigma: 2.5, v0: 8.6 },
       visibleControls: ["estimator", "smoothSigma", "kPen"],
       visibleLayers: ["arena", "objective"],
@@ -1110,7 +1111,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Raise Gaussian Smoothing σ ≥ 3.8° (or steer Launch Aim to Loss J < 4.0) to bridge the cliff",
+        prompt: "Bridge the grazing cliff so randomized ghost samples (or an updated launch arc) reveal a clear downhill path toward the target.",
+        hint: "In Smooth mode, widen the Gaussian smoothing spread slider until dashed green ghost trajectories clear the ledge corner and pull the green curve downhill.",
         check: (sim, params) => {
           const estNow = String(params.estimator ?? "smooth") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
@@ -1120,7 +1122,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           const sig = Number(params.smoothSigma ?? 2.5);
           const estNow = String(params.estimator ?? "smooth") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
-          return `σ = ${sig.toFixed(1)}° / 3.8° · dJ/dθ = ${res.grad.toFixed(2)} · J = ${res.loss.toFixed(2)}`;
+          return `σ = ${sig.toFixed(1)}° · dJ/dθ = ${res.grad.toFixed(2)} · J = ${res.loss.toFixed(2)}`;
         },
         insight:
           "Perturbed ghost rollouts across the corner supply a nonzero descent gradient even while the mean launch still hits the wall."
@@ -1128,7 +1130,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       takeaway:
         "Penalty springs soften contact at the cost of penetration, while Gaussian smoothing averages perturbed rollouts to cross cliffs.",
       whyExplanation:
-        "Comparing Penalty and Smooth showed why soft springs distort rigid impacts whereas Gaussian smoothing preserves hard wall physics while sampling ghost trajectories across the corner. Modern differentiable simulators and reinforcement-learning critics rely on this randomized smoothing trick to escape flat contact traps before fine-tuning.",
+        "You just contrasted two fundamental ways to differentiate across nonsmooth physics. Soft penalty springs smooth the landscape by altering the physics into mushy walls, whereas randomized Gaussian smoothing preserves true hard contact and borrows slope information from neighboring ghost trajectories. Next, we replace wide smoothing noise with crisp equilibrium gradients for accurate final landing.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Stein Randomized Smoothing",
@@ -1146,7 +1148,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           id: "bridge-smooth-to-kkt",
           kicker: "Concept Bridge",
           title: "Trading Blurry Smoothing for Exact Equilibrium Gradients",
-          body: "Smoothing and soft penalty springs help cross macro cliffs, yet they pay a price near the goal: wide Gaussian jitter blurs the minimum, while soft springs let the ball sink into the floor. **Implicit KKT** differentiation applies the chain rule `∂R/∂u · ∂u/∂θ + ∂R/∂θ = 0` directly to the rigid contact residual `R(u, θ) = 0` (where `u` is the velocity/impulse vector), returning crisp piecewise-exact slopes `∂u/∂θ = -(∂R/∂u)⁻¹(∂R/∂θ)` with zero overlap.",
+          body: "Step 3 showed how wide Gaussian smoothing hops across the contact cliff, yet wide noise carries an honest drawback near the goal: averaging over a broad range of angles blurs out the sharp bottom of the loss valley. Soft penalty springs also distort the final landing spot by letting the ball sink into the floor.\n\n**Implicit KKT** differentiation solves both problems once you are on the right side of the cliff. By differentiating the rigid contact equilibrium $R(u, \\theta) = 0$ directly through the implicit function theorem, it produces piecewise-exact slopes $\\partial u / \\partial \\theta = -(\\partial R / \\partial u)^{-1}(\\partial R / \\partial \\theta)$ with zero penetration. Next, use those sharp gradients to land squarely on the flag.",
           callout: "Use smoothing to hop across global cliffs, then switch to implicit KKT sensitivity for sharp final convergence.",
           presetPatch: { estimator: "implicit", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
           visibleLayers: ["arena", "objective"],
@@ -1156,9 +1158,9 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
           camera: { scale: 1.04, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Randomized smoothing gets us over the cliff, yet noisy averages or soft penalty springs blur fine aiming near the target. Implicit Karush-Kuhn-Tucker (KKT) differentiation computes the exact slope of the rigid contact equilibrium directly without mushy spring penetration. Toggle between Penalty and Implicit KKT, then drag the launch arrow to land cleanly at the orange target flag.",
+      body: "Now that we are safely over the vertical wall and inside the right-hand basin, we need crisp precision rather than wide jitter. **Implicit Karush-Kuhn-Tucker (KKT)** differentiation computes exact equilibrium gradients along the active rigid bounce without any soft-spring distortion.\n\nCompare the purple **Implicit KKT** slope against **Penalty** contact at different stiffnesses, then follow the purple descent arrow by adjusting the **Launch Aim** handle until the ball lands right on top of the orange **Target** flag.",
       tryPrompt:
-        "Drag **Launch Aim** (or switch between **Implicit KKT** and **Penalty** with **k_pen**) to land within 0.35 m of the orange **Target** flag.",
+        "Compare **Implicit KKT** against **Penalty** contact, then guide **Launch Aim** along the descent slope until the ball lands cleanly at the orange target flag.",
       presetPatch: { estimator: "implicit", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
       visibleControls: ["estimator", "kPen", "v0"],
       visibleLayers: ["arena", "objective"],
@@ -1168,7 +1170,8 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       autoPlay: true,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Steer Launch Aim so the bounce lands within 0.35 m of the Target flag",
+        prompt: "Use the crisp active-set gradient to land the bouncing ball closely on the orange target flag.",
+        hint: "Follow the direction of the purple descent arrow on the right loss curve by adjusting the aim handle until the landing marker lines up with the orange flag.",
         check: (sim, params) => {
           const estNow = String(params.estimator ?? "implicit") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
@@ -1177,7 +1180,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
         progressText: (sim, params) => {
           const estNow = String(params.estimator ?? "implicit") as BounceEstimatorKind;
           const res = computeBounceGradient(toBounceParams(sim, params), estNow);
-          return `|x_land - target| = ${Math.abs(res.xLand - sim.targetX).toFixed(2)} m (goal ≤ 0.35 m)`;
+          return `|x_land - target| = ${Math.abs(res.xLand - sim.targetX).toFixed(2)} m`;
         },
         insight:
           "Active-set KKT sensitivity gives crisp piecewise-exact gradients for rapid final convergence without soft-spring artifacts."
@@ -1185,7 +1188,7 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       takeaway:
         "Implicit KKT differentiation computes exact active-set gradients without compliant spring distortion, complementing coarse smoothing.",
       whyExplanation:
-        "Switching to implicit KKT sensitivity delivered exact gradients along the active bounce without mushy spring penetration, guiding the ball straight onto the target flag. Combining coarse smoothing to cross cliffs with implicit equilibrium differentiation lets Physical AI solve stiff contact planning accurately.",
+        "You just completed the two-stage differentiable contact workflow used in modern robotics and SysID. Coarse smoothing bridges across discrete grazing cliffs, and implicit KKT differentiation then locks onto the exact minimum of the rigid equilibrium without mushy spring penetration. Next, Lab 3.3 shows how neural crash models handle contact across millions of deformable shell elements.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Active-Set KKT Sensitivity",
@@ -1202,17 +1205,17 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       kicker: "Concept Check",
       title: "Origin of the Grazing Contact Cliff",
       question:
-        "Why does the landing-error objective J(θ) jump discontinuously as launch angle θ crosses a sharp ledge corner?",
+        "Why does the landing-error objective $J(\\theta)$ suffer a vertical jump discontinuity as launch angle $\\theta$ sweeps across a sharp ledge corner?",
       options: [
-        "Gravity reverses sign directly above horizontal ledges.",
-        "Numerical rounding errors double at integer degree values.",
-        "A tiny angle shift flips the active contact face between vertical wall reflection and ledge-top bounce, jumping x_land by meters.",
-        "Ball radius shrinks to zero whenever velocity becomes horizontal."
+        "Gravitational acceleration reverses sign directly above horizontal ledges.",
+        "Floating-point rounding error doubles whenever angles cross integer degrees.",
+        "A tiny angle shift flips the active contact face from vertical wall rebound to ledge-top bounce, jumping $x_{\\text{land}}$ by meters.",
+        "The ball radius shrinks to zero whenever its velocity becomes horizontal."
       ],
       correctIndex: 2,
-      hint: "Compare where the ball lands just below the corner ray versus just above it.",
+      hint: "Compare where the ball lands just below the grazing corner ray versus just above it.",
       explanation:
-        "Crossing the grazing corner ray θ_c toggles a discrete contact mode switch (wall vs top deck), cutting a vertical jump cliff into J(θ).",
+        "Crossing the grazing corner ray $\\theta_c$ toggles a genuine physical contact mode switch between the vertical wall and the top deck, slicing a vertical cliff directly into $J(\\theta)$.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
       visibleLayers: ["arena", "objective"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1222,17 +1225,17 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       kicker: "Concept Check",
       title: "Why Hard Contact AD Misses Unhit Surfaces",
       question:
-        "What causes reverse-mode tape autodiff (such as wp.Tape) to stall when the launch aim hits the vertical wall left of the cliff?",
+        "What causes pathwise tape autodiff (such as `wp.Tape`) to stall when the launch aim strikes the vertical wall just left of the cliff?",
       options: [
-        "The tape differentiates only the executed collision branch, so it receives zero gradient information from the ledge top the ball missed.",
-        "Reverse-mode autodiff cannot differentiate quadratic landing error losses.",
-        "Autodiff sets launch speed v₀ to zero automatically on every wall bounce.",
+        "The tape differentiates only the executed collision branch, so it receives zero gradient signal from the ledge top the ball missed.",
+        "Reverse-mode autodiff cannot differentiate quadratic landing-error functions.",
+        "Autodiff automatically clamps launch speed $v_0$ to zero on every wall impact.",
         "Backward passes always point uphill toward higher loss values."
       ],
       correctIndex: 0,
-      hint: "Remember what an 'if gap <= 0' statement looks like on a recorded computation tape.",
+      hint: "Think about what an `if gap <= 0` branch records onto a computation tape during a single forward rollout.",
       explanation:
-        "Pathwise AD differentiates strictly along the active collision sequence, missing measure-zero branch transitions and producing flat or wrong-way local slopes.",
+        "Pathwise AD differentiates strictly along the active collision sequence, missing measure-zero branch transitions and producing flat or wrong-way local slopes on the trapped side of the cliff.",
       presetPatch: { estimator: "hard", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
       visibleLayers: ["arena", "objective"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1242,17 +1245,17 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       kicker: "Concept Check",
       title: "Tradeoff of Penalty Softening",
       question:
-        "If you replace a rigid obstacle with a soft penalty spring (low k_pen) to make bounces differentiable, what physical artifact do you introduce?",
+        "An engineer replaces a rigid obstacle with a soft penalty spring (low stiffness $k_{\\text{pen}}$) to round away a contact cliff. What modeling artifact does that choice introduce?",
       options: [
-        "Trajectories turn strictly straight with zero gravitational curve.",
-        "Exact contact mode switching becomes even sharper than hard contact.",
-        "The optimizer instantly jumps straight to the global optimum without evaluating loss.",
-        "Unphysical mushy penetration and distorted bounce dynamics compared to rigid contact."
+        "Projectile arcs flatten into straight lines with zero gravity.",
+        "Active-set contact switching becomes even sharper than hard rigid contact.",
+        "Gradient descent jumps immediately to the global optimum in one evaluation.",
+        "Unphysical mushy penetration and distorted bounce trajectories compared to rigid physics."
       ],
       correctIndex: 3,
-      hint: "Think about what a weak spring floor does when a fast ball presses into it.",
+      hint: "Picture what happens when a fast ball compresses a weak spring wall before rebounding.",
       explanation:
-        "Low-stiffness penalty springs smooth gradients by letting bodies sink into obstacles, whereas overly stiff springs recover sharp, ill-conditioned cliffs.",
+        "Low-stiffness penalty springs smooth gradients by letting bodies sink into obstacles, whereas cranking $k_{\\text{pen}}$ high recovers rigid accuracy along with stiff, near-discontinuous cliffs.",
       presetPatch: { estimator: "penalty", kPen: 70, smoothSigma: 2.5, v0: 8.6 },
       visibleLayers: ["arena", "objective"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1262,17 +1265,17 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
       kicker: "Concept Check",
       title: "How Randomized Smoothing Escapes Cliffs",
       question:
-        "How does Gaussian randomized smoothing produce a downhill gradient while the mean trajectory still slams into the wall?",
+        "How does Gaussian randomized smoothing produce a helpful downhill gradient while the mean trajectory still hits the vertical wall?",
       options: [
-        "It deletes the vertical wall during backward evaluation.",
-        "Perturbed ghost samples with angle θ + δ hop across the corner onto the ledge, averaging both sides into a nonzero descent slope.",
-        "It switches the objective function to ignore landing position x_land.",
-        "It forces all contacts to stick permanently with infinite friction."
+        "It deletes the vertical obstacle wall during the backward pass.",
+        "Perturbed ghost rollouts at $\\theta + \\delta$ hop across the corner onto the ledge, averaging both sides into a nonzero downhill slope.",
+        "It replaces the objective function with one that ignores $x_{\\text{land}}$.",
+        "It locks all collisions into infinite static friction."
       ],
       correctIndex: 1,
-      hint: "Watch the dashed green ghost trajectories when Gaussian σ ≥ 3.5°.",
+      hint: "Look at where the dashed green ghost arcs land when the Gaussian spread $\\sigma$ reaches past the corner.",
       explanation:
-        "Stein zero-order smoothing averages J(θ + δ) weighted by perturbation δ, letting trajectories that clear the corner pull the mean angle over the cliff.",
+        "Stein zero-order smoothing averages $J(\\theta + \\delta)$ weighted by perturbation $\\delta$. Ghost trajectories that clear the corner achieve much lower loss and pull the mean launch angle rightward over the cliff.",
       presetPatch: { estimator: "smooth", kPen: 140, smoothSigma: 4.0, v0: 8.6 },
       visibleLayers: ["arena", "objective"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1280,19 +1283,19 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
     {
       id: "lab32-q5",
       kicker: "Concept Check",
-      title: "Two-Stage Smoothing + Implicit KKT Workflow",
+      title: "Two-Stage Smoothing and Implicit KKT Workflow",
       question:
-        "Why do differentiable robotics pipelines often pair coarse randomized smoothing with implicit KKT differentiation?",
+        "Why do differentiable robotics pipelines frequently pair coarse randomized smoothing with implicit KKT differentiation?",
       options: [
-        "Implicit KKT replaces the need for physical laws like gravity.",
-        "Smoothing only works in 1D, while KKT only works when collisions never occur.",
-        "Smoothing bridges across discontinuous contact cliffs globally, and implicit KKT delivers sharp, non-penetrating equilibrium gradients for fine local convergence.",
+        "Implicit KKT eliminates the need to model gravity or inertia.",
+        "Smoothing works only in 1D, while KKT works only when zero collisions occur.",
+        "Smoothing crosses discontinuous contact cliffs globally, and implicit KKT delivers sharp non-penetrating equilibrium gradients for fine local convergence.",
         "Both estimators return identical biased slopes at every launch angle."
       ],
       correctIndex: 2,
-      hint: "Compare each method's strengths far from the corner versus right near the target flag.",
+      hint: "Compare what wide Gaussian noise helps with far from the corner versus what it blurs right near the target.",
       explanation:
-        "Using zero-order smoothing to cross macro mode switches and active-set implicit KKT differentiation for local polishing combines global reach with rigid accuracy.",
+        "Randomized smoothing provides global visibility across discrete mode switches, while active-set implicit KKT differentiation removes smoothing bias and soft-spring mush for crisp final convergence.",
       presetPatch: { estimator: "implicit", kPen: 140, smoothSigma: 2.5, v0: 8.6 },
       visibleLayers: ["arena", "objective"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1300,32 +1303,124 @@ export const lab32ContactGradientWall: LabDefinition<Lab32Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-warp-tape",
-      title: "Why wp.Tape Breaks on Discrete Collisions",
+      id: "dd-intro-1-hook",
+      slideId: "intro-1-robotics-hook",
+      title: "Hybrid Dynamical Systems and Grazing Bifurcations",
+      category: "theory",
+      markdown:
+        "Contact-rich mechanics forms a **hybrid dynamical system** whose continuous equations of motion switch whenever a state trajectory crosses a guard surface $g(q) = 0$ [@acary2008]. At a **grazing impact**, the trajectory meets a corner or edge tangentially, so infinitesimally nearby initial conditions enter completely different contact sequences. This physical sensitivity discontinuity exists independently of any numerical solver or neural model.",
+      formula: "g(q(t^*)) = 0, \\qquad \\dot{g}(q(t^*)) = 0 \\implies \\text{grazing bifurcation}",
+      citations: ["acary2008"]
+    },
+    {
+      id: "dd-intro-2-tape",
+      slideId: "intro-2-tape-ad",
+      title: "Why Tape-Based Reverse AD (wp.Tape) Misses Unhit Branches",
       category: "systems",
       markdown:
-        "NVIDIA Warp (`wp.Tape`) [@warp2022] records every arithmetic kernel executed during a forward rollout and replays adjoints in reverse. When a discrete `if gap < 0:` branch flips at a grazing collision, the forward branch flag is non-differentiable, yielding zero sensitivity to contacts that *almost* happened and unbounded spikes at exact grazing incidence [@todorov2012mujoco].",
-      formula:
-        "\\frac{d}{d\\theta} \\mathbf{1}\\{g(\\theta) \\le 0\\} = -\\delta(g(\\theta)) \\frac{\\partial g}{\\partial \\theta}",
+        "GPU differentiable engines like NVIDIA Warp (`wp.Tape`) [@warp2022] record every arithmetic kernel launched during the forward pass and replay adjoints in reverse. Conditional branches such as `if gap <= 0:` execute only one side per thread, so the tape computes exact derivatives along the active contact sequence while remaining blind to contacts that *almost* occurred [@todorov2012mujoco].",
+      formula: "\\frac{dJ}{d\\theta}\\Big|_{\\text{tape}} = \\sum_{k \\in \\text{active branch}} \\frac{\\partial J}{\\partial u_k}\\frac{\\partial u_k}{\\partial \\theta}",
       citations: ["warp2022", "todorov2012mujoco"]
     },
     {
-      id: "dd-difftaichi-smooth",
-      title: "DiffTaichi & Smooth / KKT Differentiable Sim",
+      id: "dd-intro-3-cliff",
+      slideId: "intro-3-cliff-guide",
+      title: "Distributional Derivatives and Measure-Zero Dirac Deltas",
       category: "theory",
       markdown:
-        "DiffTaichi [@hu2020difftaichi] demonstrated that continuous collision resolution (time-of-impact interpolation) eliminates sub-step jitter gradients, while randomized Gaussian smoothing (zero-order Stein gradient) and implicit KKT regularization smooth macro-scale mode switches across corners and edges.",
-      formula:
-        "\\nabla_\\theta \\tilde{J}_\\sigma(\\theta) = \\frac{1}{\\sigma^2}\\,\\mathbb{E}_{\\delta \\sim \\mathcal{N}(0,\\sigma^2 I)}\\!\\left[\\delta\\, J(\\theta + \\delta)\\right]",
+        "Differentiating a step indicator $\\mathbf{1}\\{g(\\theta) \\le 0\\}$ in the sense of distributions yields $-\\delta(g(\\theta))\\,\\partial g / \\partial\\theta$, which is zero everywhere except on the measure-zero switching boundary $\\theta_c$ where it is unbounded [@acary2008]. Consequently, any pointwise pathwise derivative sampled away from $\\theta_c$ misses the jump magnitude $\\Delta J$ completely, causing first-order optimizers to stall in suboptimal basins.",
+      formula: "\\frac{d}{d\\theta}\\mathbf{1}\\{g(\\theta) \\le 0\\} = -\\delta(g(\\theta))\\frac{\\partial g}{\\partial \\theta}",
+      citations: ["acary2008"]
+    },
+    {
+      id: "dd-intro-4-smooth",
+      slideId: "intro-4-penalty-smooth",
+      title: "Stein's Lemma and Variance of Zero-Order Contact Smoothing",
+      category: "theory",
+      markdown:
+        "Convolving a discontinuous objective $J(\\theta)$ with a Gaussian kernel $\\mathcal{N}(0, \\sigma^2 I)$ creates an everywhere-smooth surrogate $\\tilde{J}_\\sigma(\\theta) = \\mathbb{E}_\\delta[J(\\theta + \\delta)]$. By Stein's lemma, its exact gradient is $\\sigma^{-2}\\mathbb{E}[\\delta\\,J(\\theta + \\delta)]$, which requires zero backward tape through contact [@hu2020difftaichi]. In high dimensions, practitioners pair antithetic sampling ($\\pm\\delta$) and control variates to keep Monte Carlo variance low.",
+      formula: "\\nabla_\\theta \\tilde{J}_\\sigma(\\theta) = \\frac{1}{2\\sigma^2}\\,\\mathbb{E}_{\\delta}\\!\\left[\\delta\\big(J(\\theta + \\delta) - J(\\theta - \\delta)\\big)\\right]",
       citations: ["hu2020difftaichi"]
     },
     {
-      id: "dd-sysid-contact",
-      title: "Real-World SysID & Robot Contact Optimization",
+      id: "dd-intro-5-kkt",
+      slideId: "intro-5-kkt",
+      title: "Implicit KKT Differentiation and Continuous Time-of-Impact",
       category: "architecture",
       markdown:
-        "In manipulation and locomotion SysID, friction coefficients $\\mu$, restitution, and contact geometries create piecewise-smooth complementarity manifolds [@acary2008]. Combining coarse Gaussian/batched smoothing to escape flat basins with local implicit KKT refinement achieves both global jump traversal and crisp final convergence.",
+        "Rather than backpropagating through iterative LCP loops, implicit differentiation applies the implicit function theorem to the converged KKT optimality conditions $R(u^*, \\theta) = 0$ [@acary2008]. As shown in DiffTaichi [@hu2020difftaichi], pairing implicit sensitivity with **continuous time-of-impact (`TOI`)** sub-step interpolation removes discrete timestep aliasing so gradients remain exact even at coarse frame rates.",
+      formula: "\\frac{\\partial R}{\\partial u}\\frac{\\partial u}{\\partial \\theta} + \\frac{\\partial R}{\\partial \\theta} = 0 \\implies \\frac{\\partial u}{\\partial \\theta} = -\\left(\\frac{\\partial R}{\\partial u}\\right)^{-1}\\frac{\\partial R}{\\partial \\theta}",
+      citations: ["hu2020difftaichi", "acary2008"]
+    },
+    {
+      id: "dd-step-1-grazing",
+      slideId: "grazing-cliffs",
+      title: "Saltation Matrices Across Smooth vs Grazing Impacts",
+      category: "theory",
+      markdown:
+        "For a transverse (non-grazing) impact where $\\dot{g} < 0$, trajectory sensitivities transform across the impact instant via a well-defined **saltation matrix** $S$ linking pre-impact and post-impact tangent vectors [@acary2008]. At a grazing corner, $\\dot{g} \\to 0$ sits in the denominator of $S$, causing sensitivity entries to diverge and confirming that the jump cliff is a true geometric singularity.",
+      formula: "S = I + \\frac{(f^+ - f^-)\\,\\nabla g^T}{\\nabla g^T f^-}",
       citations: ["acary2008"]
+    },
+    {
+      id: "dd-bridge-1-loss",
+      slideId: "bridge-arena-to-loss",
+      title: "Non-Convex Contact Basins in Trajectory Optimization",
+      category: "architecture",
+      markdown:
+        "Even a quadratic task loss $J(\\theta) = (x_{\\text{land}} - x_{\\text{target}})^2$ becomes piecewise-smooth and non-convex once rigid obstacles partition launch space into distinct contact modes [@todorov2012mujoco]. Each contact sequence creates its own local basin; gradient-only methods initialized in the wrong basin converge to a local minimum against the wall unless global search or smoothing moves them across $\\theta_c$.",
+      formula: "J(\\theta) = \\sum_{m \\in \\text{modes}} \\mathbf{1}\\{\\theta \\in \\Omega_m\\}\\,J_m(\\theta)",
+      citations: ["todorov2012mujoco"]
+    },
+    {
+      id: "dd-step-2-stalls",
+      slideId: "why-hard-ad-stalls",
+      title: "Sub-Step Aliasing and False Zero Gradients in Hard Simulators",
+      category: "systems",
+      markdown:
+        "Beyond corner grazing, fixed-step rigid simulators without TOI interpolation trigger collisions only at discrete ticks $t_k = k\\Delta t$ [@hu2020difftaichi]. When a tiny parameter change leaves the discrete tick index $k$ unchanged, recorded tape derivatives lose the timing shift $\\partial t_{\\text{impact}} / \\partial\\theta$, producing biased or near-zero gradients even on flat walls [@warp2022].",
+      formula: "t_{\\text{impact}} = t_k + \\frac{g(t_k)}{g(t_k) - g(t_{k+1})}\\Delta t",
+      citations: ["hu2020difftaichi", "warp2022"]
+    },
+    {
+      id: "dd-bridge-2-smoothing",
+      slideId: "bridge-ad-to-smoothing",
+      title: "Bias-Variance Tradeoff: Penalty Softening vs Randomized Smoothing",
+      category: "architecture",
+      markdown:
+        "Soft penalty contact injects **physical bias** by modifying the dynamics to allow overlap $g < 0$, which shrinks as stiffness $k_{\\text{pen}} \\to \\infty$ at the cost of stiff ill-conditioning [@todorov2012mujoco]. Randomized smoothing keeps the physical simulator unbiased on every sample, trading **optimization bias** of order $O(\\sigma^2)$ against Monte Carlo gradient variance that decreases as $1/\\sqrt{N}$ across parallel GPU rollouts [@warp2022].",
+      formula: "\\tilde{J}_\\sigma(\\theta) = J(\\theta) + \\frac{\\sigma^2}{2}\\Delta J(\\theta) + O(\\sigma^4)",
+      citations: ["todorov2012mujoco", "warp2022"]
+    },
+    {
+      id: "dd-step-3-smoothing",
+      slideId: "penalty-vs-smoothing",
+      title: "Parallel GPU Rollouts and First-Order vs Zero-Order Hybrid Gradients",
+      category: "systems",
+      markdown:
+        "Modern GPU engines such as Warp [@warp2022] simulate thousands of jittered contact rollouts simultaneously, making zero-order Stein smoothing cheap in low-dimensional control and SysID spaces. When parameter dimension grows large, hybrid estimators (**first-order randomized smoothing**) average pathwise AD gradients across perturbed trajectories to combine low variance with cliff traversal [@hu2020difftaichi].",
+      formula: "\\nabla_\\theta \\tilde{J}_\\sigma(\\theta) = \\mathbb{E}_{\\delta \\sim \\mathcal{N}(0,\\sigma^2 I)}\\!\\left[\\nabla_\\theta J(\\theta + \\delta)\\right]",
+      citations: ["warp2022", "hu2020difftaichi"]
+    },
+    {
+      id: "dd-bridge-3-kkt",
+      slideId: "bridge-smooth-to-kkt",
+      title: "Smoothing Schedules and Continuation Methods in Contact Control",
+      category: "architecture",
+      markdown:
+        "Because wide smoothing width $\\sigma$ shifts the apparent minimum away from the true rigid optimum, contact-rich trajectory optimization uses **continuation schedules** [@todorov2012mujoco]. The optimizer begins with large $\\sigma$ (or soft contact compliance) to cross global cliffs and discover the right contact sequence, then anneals $\\sigma \\to 0$ or switches to implicit KKT differentiation for crisp final accuracy.",
+      formula: "\\sigma_k = \\sigma_0\\,\\gamma^k \\to 0, \\qquad \\theta^*_{\\text{smooth}}(\\sigma_k) \\to \\theta^*_{\\text{rigid}}",
+      citations: ["todorov2012mujoco"]
+    },
+    {
+      id: "dd-step-4-kkt",
+      slideId: "implicit-kkt",
+      title: "Real-World SysID and Differentiable Manipulation Pipelines",
+      category: "systems",
+      markdown:
+        "In robotic manipulation and locomotion SysID, unknown friction $\\mu$, restitution, and contact geometry live on piecewise-smooth complementarity manifolds [@acary2008]. Combining coarse batched smoothing to escape flat wall traps with implicit KKT sensitivity over the active contact set achieves both global mode discovery and millimeter-accurate convergence in Warp and MuJoCo [@warp2022; @todorov2012mujoco].",
+      formula: "\\frac{d\\mathcal{L}}{d\\theta} = \\frac{\\partial \\mathcal{L}}{\\partial \\theta} - \\left(\\frac{\\partial \\mathcal{L}}{\\partial u}\\right)\\left(\\frac{\\partial R}{\\partial u}\\right)^{-1}\\frac{\\partial R}{\\partial \\theta}",
+      citations: ["acary2008", "warp2022", "todorov2012mujoco"]
     }
   ]
 };

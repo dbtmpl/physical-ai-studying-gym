@@ -466,8 +466,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-1-blindfold",
       kicker: "Kinematics & Sensors",
       title: "How Drones Keep Their Bearings When Cameras Go Dark",
-      body: "Walk blindfolded down a dark hallway counting paces, and tiny missteps bend your imagined path toward the wall. A quadrotor drone faces the same puzzle inside a dimly lit tunnel where cameras lose all visual features. On screen right now, the dashed gray line is the drone's **real physical flight path**, while the solid colored path is its **onboard position belief** curving off course inside the red blackout zone. The drone never teleports; its internal *belief* drifts.",
-      callout: "Dashed gray shows the true drone trajectory; solid red shows onboard position belief bending during camera blackout.",
+      body: "Try walking blindfolded down a long hallway while counting your own steps. Even if every step feels straight, tiny biases in stride length and direction slowly bend your imagined path toward the wall. A quadrotor drone flying into a dark or dusty tunnel faces the exact same physical navigation puzzle once its camera can no longer see the room.\n\nLook at the top-down flight arena on screen right now, measured in meters across a 10-second flight. The dashed gray line is the drone's **real physical trajectory** curving smoothly from left to right. The solid colored path is the drone's **onboard position belief**, which stays locked in green while landmarks are visible and curves off course in red inside the shaded camera blackout corridor. Notice the crucial physical distinction: the real drone never teleports or magically swerves, because only its internal estimator belief is drifting away from reality. Next, we zoom in on how clear-daylight camera views keep that belief pinned down.",
+      callout: "Dashed gray marks the real physical drone path, while solid red marks its onboard position belief curving off course during camera blackout.",
       presetPatch: {
         imuBias: 0.24,
         gyroBias: 0.008,
@@ -486,8 +486,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-2-camera-strip",
       kicker: "Visual Anchors",
       title: "Camera Viewing Cones, Landmarks, and the Sensor Strip",
-      body: "In clear daylight, the drone stays anchored by tracking fixed 3D **landmarks** (the colored diamond markers `L1..L6` along the corridor). The blue dashed wedge in front of the drone is its camera's **field of view (`FOV`)**, and the bar at the bottom is its **1D pinhole camera sensor strip**. Every dot on that bottom strip shows where a straight sightline from a diamond hits the camera's pixel row.",
-      callout: "Only diamonds inside the blue FOV wedge appear as colored dots along the bottom pinhole sensor strip.",
+      body: "Slide 1 showed how quickly an onboard position estimate wanders once vision disappears. To understand how navigation stays accurate in daylight, we look at the fixed visual anchors surrounding the corridor. A **landmark** is a recognizable, stationary 3D feature in the world, such as a doorway corner or wall marker, drawn here as the colored diamonds `L1` through `L6`.\n\nThe dashed blue wedge extending ahead of the drone is its camera's **field of view**, or `FOV`, meaning the angular slice of space the lens can capture at one instant. Below the corridor sits a horizontal **1D pinhole sensor strip**, which acts like a single row of camera pixels. Whenever a straight sightline from a diamond passes inside the blue wedge, a matching colored dot lights up on the sensor strip. Why do we need these dots? Because tracking how fixed landmarks slide across pixel rows lets the drone measure both its position and its heading continuously. Next, we see the exact coordinate geometry that turns 3D world diamonds into 1D pixel locations.",
+      callout: "Only stationary landmarks inside the blue viewing wedge project onto colored pixel dots along the bottom pinhole sensor strip.",
       presetPatch: {
         imuBias: 0.1,
         gyroBias: 0.004,
@@ -506,8 +506,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-3-se3-frame",
       kicker: "Camera Geometry",
       title: "SE(3) Coordinate Frames and Telephoto Anchor Loss",
-      body: "To predict which pixel each landmark hits, the drone transforms world points into its moving camera frame using **`SE(3)`** (rigid 3D rotation `R_cw` plus shift `t_cw`), giving camera coordinates `(x_c, z_c)` ahead of the lens. A pinhole lens then maps each ray to pixel `u = f (x_c / z_c) + c_x`, where `f` is **focal length** and `c_x` is image center. Zooming in (`f = 640 px`) magnifies center detail yet narrows the blue cone, dropping edge landmarks like `L5` off the strip.",
-      callout: "Higher focal length f narrows the viewing cone so peripheral landmarks exit the sensor strip sooner.",
+      body: "Slide 2 showed sightlines landing as dots on the bottom pixel strip, but the drone must compute those pixel coordinates from its own moving body pose. A **rigid 3D pose** in $SE(3)$ combines a 3D rotation matrix $R_{cw}$ and a 3D translation shift $\\mathbf{t}_{cw}$ that rewrite any world landmark $\\mathbf{p}_w$ into the camera's local frame $\\mathbf{p}_c = (x_c, y_c, z_c)$. Here $x_c$ measures sideways offset in meters and $z_c$ measures forward depth in front of the lens.\n\nA **pinhole camera model** projects that ray onto horizontal pixel coordinate $u = f (x_c / z_c) + c_x$, where $f$ is the lens **focal length** in pixels and $c_x$ is the image center pixel. Why is focal length such an interesting design tradeoff? Raising focal length zooms in on distant detail in front of the nose, just like a telephoto lens on a handheld camera. On screen right now, that longer lens narrows the blue viewing cone so outer anchors like `L5` fall completely outside the strip, leaving far fewer visual references to lock down heading. Next, we see what happens when every visual anchor vanishes at once.",
+      callout: "A longer focal length zooms in on the center yet narrows the viewing cone, pushing outer landmarks like L5 off the sensor strip.",
       presetPatch: {
         imuBias: 0.1,
         gyroBias: 0.004,
@@ -526,8 +526,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-4-imu-accel-gyro",
       kicker: "Inertial Dead Reckoning",
       title: "Accelerometer Bias and Quadratic Blackout Drift",
-      body: "Between camera frames, an **inertial measurement unit (`IMU`)** runs at 200 to 1000 Hz using two chips: an **accelerometer** (linear pushes) and a **gyroscope** (spin rate). Fusing camera frames with IMU motion is called **visual-inertial odometry (`VIO`)**. Inside a dark tunnel, the drone relies on pure **dead reckoning** from the IMU. Even a tiny constant accelerometer bias `b_a` acts like a phantom push: velocity drifts as `b_a · Δt`, and integrating speed into position bends error quadratically as `½ b_a Δt²` (doubling `Δt` quadruples drift).",
-      callout: "Doubling blackout duration Δt quadruples position drift caused by constant accelerometer bias bₐ.",
+      body: "Cameras typically run at `30` frames per second and fail completely in smoke, glare, or dark tunnels. To bridge the gaps between frames, drones carry an **inertial measurement unit**, or `IMU`, a tiny chip running at `200` to `1000` Hz. It pairs an **accelerometer** (which senses linear pushes in $\\text{m/s}^2$) with a **gyroscope** (which senses spin rate in $\\text{rad/s}$). Combining camera landmarks with fast inertial readings is called **visual-inertial odometry**, or `VIO`.\n\nInside the red blackout corridor on screen, the sensor strip goes blank and the drone relies purely on **dead reckoning**, meaning it updates position by adding up raw inertial measurements alone. Real silicon accelerometers always carry a small constant offset called **accelerometer bias** $b_a$, which feels to the estimator like a steady phantom push. Integrating a constant fake push once creates a linearly growing velocity error $b_a \\Delta t$, and integrating that velocity error again bends position error quadratically as $\\frac{1}{2} b_a \\Delta t^2$. Because time $\\Delta t$ is squared, doubling a blackout quadruples position drift. Next, we uncover an even faster drift mechanism hidden inside the gyroscope.",
+      callout: "Constant accelerometer bias acts like a phantom push, so doubling blackout time quadruples pure accelerometer position drift.",
       presetPatch: {
         imuBias: 0.30,
         gyroBias: 0.0,
@@ -546,8 +546,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-5-gravity-tilt",
       kicker: "Gravity-Tilt Coupling",
       title: "Why Tiny Gyroscope Bias Creates Cubic Drift",
-      body: "Gyroscope bias `b_g` is even deadlier because accelerometers cannot separate sideways acceleration from tilted gravity. A small spin offset `b_g` slowly tilts the drone's imagined horizon by angle `b_g · Δt`, leaking Earth's gravity (`g ≈ 9.81 m/s²`) horizontally as a growing fake acceleration (`g b_g Δt`). Integrating twice more produces **cubic position drift (`⅙ g b_g Δt³`)**, so doubling blackout time multiplies tilt error by **`8×`**.",
-      callout: "Compare pure accel drift (t²) against total drift with gyro gravity-tilt (t³): doubling Δt multiplies tilt error 8×.",
+      body: "Slide 4 isolated accelerometer bias $b_a$, which already grew quadratically with blackout time $\\Delta t$. Surprisingly, an almost imperceptible **gyroscope bias** $b_g$ (measured in radians per second of false spin) is often far deadlier over multi-second blackouts. Why does a tiny spin offset bend position so violently? Because an accelerometer physically senses specific force, meaning it cannot distinguish sideways acceleration from Earth's gravity pull ($g \\approx 9.81\\text{ m/s}^2$) unless the drone knows exactly which way is down.\n\nWhen gyroscope bias $b_g$ goes uncorrected without camera horizons, the drone's estimated tilt angle drifts linearly as $b_g \\Delta t$. Subtracting gravity along that slightly tilted direction leaks a growing horizontal phantom acceleration equal to $g b_g \\Delta t$. Integrating that ramp twice into velocity and position creates **cubic drift** equal to $\\frac{1}{6} g b_g \\Delta t^3$. Doubling a dark tunnel multiplies that tilt-induced position error by `8x`, bending the red path sharply upward on screen. Next, we see how an estimator tracks how uncertain its belief has become and brakes before hitting a wall.",
+      callout: "Tilt error leaks Earth's gravity horizontally into position as a cubic curve, so doubling blackout duration multiplies gyro-induced drift by 8x.",
       presetPatch: {
         imuBias: 0.30,
         gyroBias: 0.012,
@@ -566,8 +566,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       id: "intro-6-eskf-nees",
       kicker: "Uncertainty & Safety",
       title: "ESKF 2σ Ellipses, NEES Honesty, and Conformal Hover Brakes",
-      body: "Without ground truth in flight, a 7-state **Error-State Kalman Filter (`ESKF`)** tracks small errors around IMU integration to grow **`2σ` ellipses** (95% uncertainty bubbles) from assumed noise `Q`. We audit filter honesty using **`NEES`** (Normalized Estimation Error Squared: true squared position error divided by predicted variance `P_pp`, distinct from sensor-residual `NIS`), which stays below `5.99` (the 2D 95% chi-squared ceiling) if `Q` is honest. Multiplying `σ_t` by a **split-conformal quantile `q_{1-α}`** draws dashed blue rings that trigger a safe hover brake before `WALL` impact.",
-      callout: "Dashed blue conformal tubes wrap calibrated 2σ bubbles to trigger an early hover brake clear of WALL.",
+      body: "During real flight, a drone never gets to peek at the dashed gray truth curve, so it must estimate its own uncertainty causally from sensor specs alone. An **Error-State Kalman Filter**, or `ESKF`, tracks a 7-number vector of small position, velocity, tilt, and bias errors alongside a covariance matrix $P$ driven by assumed sensor process noise $Q$. On screen, those orange and green ovals show the filter's $2\\sigma$ **uncertainty ellipses**, marking where a Gaussian model expects `95%` of true positions to lie.\n\nHow do engineers audit whether those bubbles tell the truth? In bench tests with ground truth, we compute **Normalized Estimation Error Squared**, or `NEES`, which divides squared true position error by predicted variance $P_{pp}$. Unlike `NIS` (which checks live camera residuals without ground truth), 2D `NEES` should stay below the `95%` chi-squared ceiling of `5.99` when $Q$ is honest. Because real gusts and sensor shifts can still break Gaussian assumptions near solid obstacles, **split-conformal calibration** multiplies the filter's spread $\\hat{\\sigma}_t$ by an empirical quantile $q_{1-\\alpha}$ from held-out flight logs. The resulting dashed blue rings expand around the drone and trigger a **Safe Hover Brake** before touching `WALL`, connecting straight to conformal safety layers in [Lab 0.3](#lab=adjoints-and-conformal). Now you will take the controls across all four stages.",
+      callout: "Honest ESKF ellipses keep NEES below 5.99, while dashed blue conformal rings inflate them into a finite-sample collision shield around WALL.",
       presetPatch: {
         imuBias: 0.34,
         gyroBias: 0.012,
@@ -587,9 +587,9 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
     {
       id: "se3-frames",
       title: "SE(3) Camera Frames & Pinhole FOV",
-      body: "We begin in clear daylight before any visual blackout occurs. A rigid `SE(3)` transform maps each 3D diamond landmark into the drone's camera frame, and pinhole projection scales its angle by focal length `f` onto the bottom sensor strip. Raise **Focal Length (f)** past `640 px` to narrow the blue viewing cone and watch peripheral landmark `L5` drop off the strip.",
+      body: "We begin in clear daylight before any visual blackout occurs, linking straight back to the camera geometry from Slides 2 and 3. Right now, a rigid $SE(3)$ coordinate transform rotates and shifts each stationary 3D diamond landmark into the drone's moving lens frame, and pinhole projection maps those rays onto pixel dots along the bottom sensor strip.\n\nWith the starting wide-angle lens, peripheral landmarks along both walls remain safely inside the blue viewing wedge, giving strong angular leverage against heading drift. Explore what happens when you switch toward a narrow telephoto lens: zoom in until the viewing cone tightens enough to push outer landmark `L5` completely off the sensor strip, and watch the horizontal `FOV` readout shrink on the HUD.",
       tryPrompt:
-        "Raise **Focal Length (f)** from `320 px` past `640 px` (or drag the **Drone** handle) until peripheral landmark `L5` exits the sensor strip.",
+        "Narrow the camera lens toward a telephoto viewing cone (or scrub the **Drone** handle along the corridor) until peripheral landmark `L5` drops completely off the bottom pinhole sensor strip.",
       presetPatch: {
         imuBias: 0.1,
         gyroBias: 0.004,
@@ -607,25 +607,26 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.16, nx: 0.52, ny: 0.58 },
       goal: {
-        prompt: "Raise Focal Length (f) to ≥ 640 px so peripheral landmark L5 exits the FOV strip",
+        prompt: "Zoom the lens into a narrow telephoto field of view so peripheral landmark L5 exits the pinhole sensor strip.",
+        hint: "Increase the focal length slider to tighten the blue camera wedge until the rightmost edge landmark leaves the pixel strip.",
         check: (_sim, params) => Number(params.focalPx ?? 320) >= 640,
         progressText: (_sim, params) => {
           const f = Number(params.focalPx ?? 320);
           const fov = ((Math.atan(160 / f) * 180) / Math.PI) * 2;
-          return `f = ${f.toFixed(0)} / 640 px · FOV ${fov.toFixed(0)}°`;
+          return `f = ${f.toFixed(0)} px · FOV ${fov.toFixed(0)}° · ${f >= 640 ? "L5 out of FOV" : "L5 still inside wide cone"}`;
         },
         insight:
-          "Narrowing the field of view drops peripheral features sooner, leaving fewer visual anchors for pose tracking."
+          "A longer focal length magnifies center pixels at the cost of narrowing the field of view and losing peripheral landmarks that constrain rotation."
       },
       takeaway:
-        "Rigid SE(3) transforms map 3D landmarks into the camera frame, where larger focal length narrows FOV and drops edge features.",
+        "Rigid SE(3) transforms map 3D landmarks into the camera frame, where a longer focal length narrows FOV and sacrifices edge anchors.",
       whyExplanation:
-        "Zooming in with a longer focal length narrowed the camera's field of view and pushed outer landmarks off the image sensor. In real-world navigation, narrower lenses sacrifice peripheral visual anchors, making pose tracking much more fragile during fast turns.",
+        "You just tested the geometric tradeoff in pinhole projection $u = f (x_c / z_c) + c_x$. Scaling up $f$ spreads small angles across more pixels, which improves center resolution yet shrinks the angular cone that fits onto a fixed-width sensor. Losing wide-angle edge features like `L5` weakens rotation observability during fast maneuvers, explaining why VIO drones usually prefer wide-angle global-shutter lenses.",
       formalization: {
         label: "SE(3) Transform & Pinhole Projection",
         formula:
           "\\mathbf{p}_c = R_{cw}\\mathbf{p}_w + \\mathbf{t}_{cw}, \\qquad u = f\\frac{x_c}{z_c} + c_x",
-        note: "World-to-camera pose $(R_{cw}, \\mathbf{t}_{cw}) \\in SE(3)$ brings landmarks in front of the lens ($z_c > 0$) before scaling by focal length $f$ [@sola2017].",
+        note: "World-to-camera pose $(R_{cw}, \\mathbf{t}_{cw}) \\in SE(3)$ moves landmarks in front of the lens ($z_c > 0$) before focal length $f$ scales the ray angle onto pixel $u$.",
         citations: ["sola2017"]
       }
     },
@@ -637,8 +638,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           id: "bridge-fov-to-blackout",
           kicker: "Concept Bridge",
           title: "What Happens When All Visual Landmarks Vanish?",
-          body: "Step 1 showed how camera landmarks pin position cleanly when visible. Now suppose dust, glare, or an unlit tunnel blocks every feature for several seconds. With zero camera updates, the drone must double-integrate raw accelerometer readings (constant bias b_a creates ½ b_a Δt² drift) and integrate gyroscope readings (bias b_g tilts gravity g into ⅙ g b_g Δt³ horizontal error). Because time is squared and cubed, blind drift explodes far faster than linear pacing.",
-          callout: "Doubling blackout duration Δt quadruples accel-bias error and multiplies gyro gravity-leak drift by 8x.",
+          body: "Step 1 showed how shrinking the viewing cone drops individual outer landmarks. Now consider the extreme case where smoke, glare, or an unlit tunnel removes every visual landmark at once for several seconds. With zero pixel updates arriving, the drone's estimator must integrate raw inertial readings blind.\n\nWhy does blind flight degrade so much faster than steady linear pacing? First, constant accelerometer bias $b_a$ acts like an unmeasured steady push, so double-integrating it bends position error quadratically as $\\frac{1}{2} b_a \\Delta t^2$. Second, tiny gyroscope bias $b_g$ tilts the drone's gravity estimate linearly, leaking Earth's gravity $g$ horizontally into cubic position error $\\frac{1}{6} g b_g \\Delta t^3$. Because blackout time $\\Delta t$ is squared and cubed, modest extensions in darkness trigger explosive belief drift.",
+          callout: "Doubling blackout duration quadruples accelerometer-bias error and multiplies gyro gravity-tilt drift by 8x.",
           presetPatch: { imuBias: 0.28, gyroBias: 0.01, focalPx: 420, blackoutLen: 2.2, conformalBrake: false, underestimatedQ: false },
           visibleLayers: ["arena", "sensor", "blackout"],
           focusHandles: [],
@@ -647,9 +648,9 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.12, nx: 0.52, ny: 0.44 }
         }
       ],
-      body: "Step 1 showed how clear-daylight landmarks lock position down. Now the drone flies straight into the red shaded blackout corridor where every camera feature vanishes and onboard navigation falls back on blind **IMU** (inertial measurement unit) dead reckoning. Double-integrating constant accelerometer bias `b_a` adds quadratic error (`½ b_a Δt²`), while gyroscope bias `b_g` tilts Earth's gravity `g` into cubic horizontal drift (`⅙ g b_g Δt³`). Widen **Blackout Duration (Δt)** or raise biases until **Peak Total Drift** exceeds `1.20 m`.",
+      body: "Building on Step 1's daylight lock, the drone now enters the shaded red blackout zone where the bottom sensor strip goes dark and navigation falls back on blind inertial dead reckoning. Right now, the short darkness window keeps total position drift modest, so the red estimated path bends only slightly away from the dashed gray physical path.\n\nRemember that the drone itself still flies along the dashed gray line; only its onboard position belief curves away under double-integrated accelerometer bias $b_a$ and gravity-leaking gyroscope tilt $b_g$. Use the blackout and IMU bias controls (or drag the blackout handles directly on the arena) to create a severe blind-flight regime where runaway nonlinear drift pushes **Peak Total Drift** above `1.20 m`, and compare the steep curve in the Inspector against a linear reference.",
       tryPrompt:
-        "Widen **Blackout Duration (Δt)** to `≥ 3.2 s` or tune **IMU Accel Bias** / **Gyro Bias** until peak drift reaches `≥ 1.20 m`.",
+        "Worsen the blind-flight conditions by extending the camera blackout or increasing inertial sensor biases until nonlinear dead reckoning drives **Peak Total Drift** past `1.20 m`.",
       presetPatch: {
         imuBias: 0.28,
         gyroBias: 0.01,
@@ -667,22 +668,23 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.52, ny: 0.42 },
       goal: {
-        prompt: "Widen blackout or raise biases until Peak Total Drift reaches ≥ 1.20 m",
+        prompt: "Induce severe nonlinear dead-reckoning drift during camera loss so Peak Total Drift reaches at least `1.20 m`.",
+        hint: "Lengthen the blackout corridor or raise the accelerometer and gyroscope bias controls so squared and cubed time terms bend the red belief curve sharply.",
         check: (sim, params) => runVioFromState(sim, params).peakDriftM >= 1.2,
         progressText: (sim, params) =>
           `Peak drift = ${runVioFromState(sim, params).peakDriftM.toFixed(2)} / 1.20 m`,
         insight:
-          "Double-integrating accel bias grows quadratically (t²), while gyro tilt leaks gravity into horizontal acceleration cubically (t³)."
+          "Double-integrating accelerometer bias grows quadratically with time, while gyroscope tilt leaks Earth's gravity horizontally into cubic position drift."
       },
       takeaway:
-        "During visual blackouts, accel bias creates quadratic position drift while gyro bias tilts gravity into cubic drift.",
+        "During visual blackouts, accelerometer bias produces quadratic position drift while gyroscope bias leaks gravity into cubic drift.",
       whyExplanation:
-        "Widening the blackout proved that pure inertial dead reckoning does not drift at a steady pace; it curves away faster every second. Double-integrating accelerometer bias bends position quadratically, while tiny gyroscope tilt errors leak gravity into horizontal acceleration cubically, making long blind flights impossible without visual updates.",
+        "You just observed why unaided silicon IMUs cannot navigate dark tunnels for long. Integrating a constant acceleration offset twice multiplies error by $\\Delta t^2$, and integrating an uncalibrated tilt angle leaks $9.81\\text{ m/s}^2$ of gravity sideways as $\\Delta t^3$. That nonlinear explosion explains why visual updates or loop closures must arrive frequently enough to re-anchor both position and horizon tilt.",
       formalization: {
         label: "Pure-IMU Blackout Drift Scaling",
         formula:
           "\\Delta p(\\Delta t) = \\frac{1}{2}\\,b_a\\,\\Delta t^2 + \\frac{1}{6}\\,g\\,b_g\\,\\Delta t^3",
-        note: "Doubling blackout time $\\Delta t$ quadruples accelerometer bias drift and multiplies gyro gravity-tilt drift by $8\\times$ [@sola2017].",
+        note: "Doubling blackout duration $\\Delta t$ quadruples accelerometer-bias error and multiplies gyroscope gravity-leak drift by $8\\times$.",
         citations: ["sola2017"]
       }
     },
@@ -694,8 +696,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           id: "bridge-drift-to-eskf-1",
           kicker: "Concept Bridge (1 of 2)",
           title: "Why Filters Track Uncertainty Without Ground Truth",
-          body: "In flight, a drone cannot see the dashed true path, so it tracks a 7-element error vector (position, velocity, and tilt/bias offsets) inside an Error-State Kalman Filter (ESKF). Each step propagates uncertainty matrix P using transition matrix F and assumed process noise Q via P_{k+1} = F P_k Fᵀ + Q, swelling the 2σ ellipses inside the blackout. Once landmarks reappear outside the tunnel, a Joseph-form Kalman measurement update contracts P again.",
-          callout: "Notice how 2σ bubbles grow steadily across the blackout tunnel and snap tight again as soon as landmarks return.",
+          body: "Step 2 showed blind inertial belief curving rapidly away from the dashed gray truth path. In real flight, however, no drone has a magic ground-truth wire showing how far its estimate has wandered. Instead, a 7-state **Error-State Kalman Filter**, or `ESKF`, tracks tiny perturbations in position, velocity, tilt, and bias alongside a covariance matrix $P$ that represents its honest self-doubt.\n\nAt every inertial tick, the filter propagates that uncertainty forward using state-transition matrix $F$ and assumed sensor process noise $Q$ via $P_{k+1} = F P_k F^\\top + Q$. That propagation causes the orange $2\\sigma$ uncertainty ellipses on screen to swell steadily across the dark corridor. The moment the drone leaves the tunnel and spots familiar landmarks again, a numerically stable **Joseph-form Kalman update** contracts $P$ back down to tight green bubbles.",
+          callout: "Notice how causal 2σ bubbles swell across the dark corridor without seeing ground truth, then snap tight when landmarks return.",
           presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.0, conformalBrake: false, underestimatedQ: false },
           visibleLayers: ["arena", "sensor", "blackout", "covariance"],
           focusHandles: [],
@@ -707,8 +709,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           id: "bridge-drift-to-eskf-2",
           kicker: "Concept Bridge (2 of 2)",
           title: "Testing Filter Honesty With NEES (and Why It Differs From NIS)",
-          body: "How do engineers verify that predicted covariance P tells the truth? In offline bench tests with ground truth, we compute NEES (Normalized Estimation Error Squared): squared true state error δpᵀ P_pp⁻¹ δp, which differs from NIS (Normalized Innovation Squared, which tests live camera measurement residuals ν against S without needing ground truth). For 2D position at 95% confidence (chi-squared with 2 degrees of freedom), calibrated NEES stays below 5.99.",
-          callout: "NIS checks measurement surprise against S; NEES checks true state error δp against P_pp (95% bound = 5.99).",
+          body: "Propagating covariance $P$ only keeps a robot safe if the filter's assumed noise model $Q$ matches reality. If an engineer tunes $Q$ too optimistically to make plots look clean, the filter becomes silently overconfident and stops trusting new camera fixes. How do we test filter honesty mathematically?\n\nIn offline simulation or motion-capture tests where true position is known, we compute **Normalized Estimation Error Squared**, or `NEES`, defined as $\\delta \\mathbf{p}^\\top P_{pp}^{-1} \\delta \\mathbf{p}$, which divides squared true position error by the filter's own predicted variance $P_{pp}$. Do not confuse `NEES` with `NIS` (Normalized Innovation Squared), which checks live camera measurement surprises $\\nu$ against innovation covariance $S$ without needing ground truth. For 2D position at `95%` confidence, a chi-squared variable with 2 degrees of freedom stays below `5.99`; values far above `5.99` expose a dangerously overconfident filter.",
+          callout: "NIS audits live measurement residuals against S, while NEES audits true state error against P_pp with a 95% ceiling of 5.99.",
           presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.0, conformalBrake: false, underestimatedQ: false },
           visibleLayers: ["arena", "sensor", "blackout", "covariance"],
           focusHandles: [],
@@ -717,9 +719,9 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.14, nx: 0.52, ny: 0.42 }
         }
       ],
-      body: "Seeing that runaway drift, we now test whether the filter knows how uncertain it really is. A causal Error-State Kalman Filter (`ESKF`) grows `2σ` ellipses using assumed process noise `Q` and contracts them via Joseph-form visual updates once landmarks return. Toggle **Underestimated Q** to shrink `Q` and watch `NEES` spike past the `95%` consistency ceiling (`5.99`).",
+      body: "Right now, the causal `ESKF` uses a calibrated process-noise model $Q$, so its expanding orange $2\\sigma$ uncertainty ovals honestly enclose the drifting red estimate and keep **Peak NEES** safely below the `5.99` chi-squared consistency ceiling. Notice how the ovals contract back into tight green circles the instant landmarks reappear outside the tunnel.\n\nNow test what happens when an engineer misconfigures the filter by assuming the IMU is far cleaner than it really is. Switch the estimator into an overconfident noise regime so its predicted $2\\sigma$ bubbles shrink inside the actual blackout drift and drive **Peak NEES** above the `5.99` consistency bound, then check your diagnosis with the Concept Check.",
       tryPrompt:
-        "Toggle **Underestimated Q** to **Overconfident (Small Q)**, compare the `2σ` ellipse against true drift, and answer the Concept Check.",
+        "Break filter calibration by mis-specifying the process-noise model so the $2\\sigma$ ellipse underestimates real blackout drift and pushes **Peak NEES** above `5.99`, then answer the Concept Check.",
       presetPatch: {
         imuBias: 0.34,
         gyroBias: 0.012,
@@ -737,39 +739,40 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       resetSimOnEnter: false,
       camera: { scale: 1.15, nx: 0.52, ny: 0.42 },
       goal: {
-        prompt: "Toggle Underestimated Q to Overconfident (Small Q) to trigger NEES > 5.99 inconsistency",
+        prompt: "Induce ESKF overconfidence during the blackout so true drift escapes the 2σ envelope and drives Peak NEES above `5.99`.",
+        hint: "Change the process-noise setting from calibrated to underestimated so the filter predicts unrealistically small uncertainty bubbles.",
         check: (sim, params) =>
           Boolean(params.underestimatedQ) && runVioFromState(sim, params).inconsistentSteps > 0,
         progressText: (sim, params) => {
           const vio = runVioFromState(sim, params);
-          return `Q: ${params.underestimatedQ ? "Overconfident" : "Calibrated"} · Peak NEES ${vio.peakNees.toFixed(1)} (target > 5.99)`;
+          return `Filter Q: ${params.underestimatedQ ? "Overconfident" : "Calibrated"} · Peak NEES ${vio.peakNees.toFixed(1)} (95% bound 5.99)`;
         },
         insight:
-          "When assumed Q is too small, the 2σ ellipse underestimates real bias drift and the filter becomes dangerously overconfident."
+          "Underestimating process noise Q makes the 2σ ellipse falsely narrow, hiding real inertial drift and violating statistical consistency."
       },
       microCheck: {
         question:
-          "Why does underestimating process noise Q break ESKF safety during a blackout?",
+          "During a dark corridor flight, a drone's ESKF reports a tiny $2\\sigma$ bubble while its true position has drifted $1.4\\text{ m}$ off course, producing $\\text{NEES} = 19.4$. What went wrong inside the estimator?",
         options: [
-          "It disables the pinhole camera focal length permanently.",
-          "Its 2σ covariance envelope shrinks inside the true drift (NEES > 5.99), hiding real position error.",
-          "It forces accelerometer bias bₐ to zero automatically.",
-          "It turns gravity upward so drift cancels itself out."
+          "The pinhole camera focal length grew too large and inverted landmark depth.",
+          "Assumed process noise $Q$ was set too small, making predicted covariance $P_{pp}$ falsely tight so real inertial drift escaped the $2\\sigma$ bound.",
+          "The Joseph-form measurement update ran continuously inside the blackout and zeroed accelerometer bias $b_a$.",
+          "Earth's gravity flipped sign inside the tunnel and canceled the quadratic bias term."
         ],
         correctIndex: 1,
-        hint: "Compare the 2σ ellipse radius around the red path against the gap between the true dashed curve and the red estimated curve.",
+        hint: "Compare how assumed sensor noise $Q$ enters the covariance update $P_{k+1} = F P_k F^\\top + Q$ against the true error in the numerator of NEES.",
         explanation:
-          "A causal ESKF propagates $P_{k+1} = F P_k F^\\top + Q$ without seeing ground truth; shrinking $Q$ makes the filter falsely certain while true error escapes $2\\sigma$."
+          "A causal ESKF predicts its own uncertainty purely from $P_{k+1} = F P_k F^\\top + Q$ without seeing ground truth. When $Q$ is smaller than actual sensor bias and random walk, $P_{pp}$ stays artificially small while true error $\\delta \\mathbf{p}$ grows, spiking $\\text{NEES} = \\delta \\mathbf{p}^\\top P_{pp}^{-1} \\delta \\mathbf{p}$ far past `5.99`."
       },
       takeaway:
-        "Underestimating ESKF process noise Q causes filter overconfidence (NEES > 5.99), letting true drift escape the 2σ bound.",
+        "Underestimating ESKF process noise Q causes filter overconfidence (NEES > 5.99), letting real drift escape outside the 2σ bubble.",
       whyExplanation:
-        "Shrinking process noise Q triggered NEES > 5.99 because the true drift escaped outside the overly tight 2σ bubbles, proving filter overconfidence. Only re-observing landmarks outside the tunnel triggers a Joseph-form Kalman update that legitimately shrinks P back down.",
+        "You just uncovered why a visually neat covariance curve can be hazardous in robotics. Making $Q$ artificially tiny starved the propagation equation $P_{k+1} = F P_k F^\\top + Q$ of uncertainty growth, so the filter claimed high confidence even as the red estimate wandered far from the dashed truth curve. Honest $Q$ tuning and visual relocalization updates are essential before using uncertainty for collision avoidance.",
       formalization: {
         label: "Causal 7×7 ESKF Propagation & NEES",
         formula:
           "P_{k+1} = F P_k F^\\top + Q, \\qquad \\text{NEES}_k = \\delta\\mathbf{p}_k^\\top P_{pp,k}^{-1}\\delta\\mathbf{p}_k",
-        note: "Under calibrated $Q$, 2D position NEES stays below the $95\\%$ $\\chi^2_2$ threshold ($5.99$); Joseph-form visual updates contract $P$ on relocalization [@sola2017].",
+        note: "With calibrated $Q$, 2D position NEES stays below the $95\\%$ $\\chi^2_2$ ceiling ($5.99$), and Joseph-form visual updates contract $P$ safely upon relocalization.",
         citations: ["sola2017"]
       }
     },
@@ -781,8 +784,8 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           id: "bridge-eskf-to-conformal",
           kicker: "Concept Bridge",
           title: "From Parametric Ellipses to Distribution-Free Safety Shields",
-          body: "Even a well-tuned ESKF assumes neat Gaussian noise, which real vibrations or sudden gusts can violate near a solid obstacle. Split-conformal calibration solves this empirically: on a held-out calibration flight log, we measure the multiplier q_{1-α} needed so fraction (1 − α) of true errors stay inside q_{1-α} · σ̂_t (at risk level α = 5%, 95% coverage). Wrapping those inflated dashed blue rings around the drone turns Tube Margin (minClearanceM) into a reliable collision monitor.",
-          callout: "When the inflated dashed blue conformal tube touches WALL, the controller triggers SAFE HOVER BRAKE early.",
+          body: "Step 3 audited whether a Gaussian `ESKF` keeps its $2\\sigma$ ellipses honest under modeled sensor noise. Even a carefully calibrated Kalman filter, however, assumes tidy bell-curve errors, whereas real drones hit wind gusts, frame drops, and thermal bias spikes near solid obstacles. Relying on a raw parametric ellipse right beside a concrete wall leaves zero protection against heavy-tailed surprises.\n\n**Split-conformal calibration** solves this without assuming Gaussian errors. Engineers replay a held-out calibration dataset of real flights and measure the empirical multiplier $q_{1-\\alpha}$ needed so that at least fraction $1 - \\alpha$ of true position errors stay inside $q_{1-\\alpha} \\hat{\\sigma}_t$ (for example, `95%` coverage at risk level $\\alpha = 0.05$). Drawing those inflated dashed blue rings around the drone turns **Tube Margin** into a principled collision shield.",
+          callout: "Inflating ESKF spread by an empirical split-conformal quantile turns Tube Margin into a distribution-free collision trigger.",
           presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.4, conformalBrake: false, underestimatedQ: false },
           visibleLayers: ["arena", "sensor", "blackout", "covariance", "obstacle"],
           focusHandles: [],
@@ -791,9 +794,9 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
           camera: { scale: 1.14, nx: 0.56, ny: 0.40 }
         }
       ],
-      body: "Step 3 checked whether our **ESKF** keeps its Gaussian **`2σ` ellipses** (95% bell-curve bubbles from noise `Q`) honest against drift. Real gusts and vibrations trigger non-Gaussian outliers that break neat ellipses near obstacles. **Split-conformal calibration** measures an empirical quantile `q_{1-α}` on held-out logs (`1 − α` coverage) and wraps each bubble in the wider dashed blue ring. Activate **Conformal Safety Tube Hover** so this inflated tube touches `WALL` early and triggers safe hover braking before collision.",
+      body: "Right now, the drone enters a long dark corridor right beside `WALL` with calibrated `ESKF` uncertainty active, yet the conformal hover shield is turned off. Because nothing arrests the flight when the uncertainty envelope expands toward the concrete obstacle, the blind estimate drifts dangerously close to `WALL`.\n\nPut the distribution-free safety layer from the Concept Bridge into action. Engage the calibrated safety-tube shield so that the inflated dashed blue conformal ring detects wall intrusion early and commands **SAFE HOVER BRAKE** before impact. Notice how combining honest `ESKF` propagation with conformal calibration links physical sensor kinematics directly to the safety guarantees studied in [Lab 0.3](#lab=adjoints-and-conformal) and [Lab 4.5](#lab=ekf-factor-graph-slam).",
       tryPrompt:
-        "Toggle **Conformal Safety Tube Hover** to **Active** so the inflated tube detects wall intrusion and triggers **SAFE HOVER BRAKE**.",
+        "Engage the distribution-free safety envelope so the inflated dashed blue uncertainty ring detects intrusion on `WALL` and triggers **SAFE HOVER BRAKE** before collision.",
       presetPatch: {
         imuBias: 0.34,
         gyroBias: 0.012,
@@ -811,25 +814,26 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.56, ny: 0.40 },
       goal: {
-        prompt: "Activate Conformal Safety Tube Hover so the drone triggers SAFE HOVER BRAKE before wall impact",
+        prompt: "Protect the blind drone with an active conformal safety envelope so the controller commands SAFE HOVER BRAKE before wall impact.",
+        hint: "Turn on the conformal safety tube hover control while the blackout is long enough for the inflated dashed blue ring to reach the wall boundary.",
         check: (sim, params) =>
           Boolean(params.conformalBrake) && runVioFromState(sim, params).brakeTriggered,
         progressText: (sim, params) => {
           const vio = runVioFromState(sim, params);
-          return `Brake: ${params.conformalBrake ? "Active" : "Off"} · Margin ${vio.minClearanceM.toFixed(2)} m · ${vio.brakeTriggered ? "SAFE HOVER BRAKE ✓" : "Enable brake to protect"}`;
+          return `Brake shield: ${params.conformalBrake ? "Active" : "Off"} · Margin ${vio.minClearanceM.toFixed(2)} m · ${vio.brakeTriggered ? "SAFE HOVER BRAKE" : "Wall unprotected"}`;
         },
         insight:
-          "Inflating 2σ ellipses by a split-conformal quantile guarantees collision clearance triggers a hover brake before impact."
+          "Inflating causal ESKF uncertainty with a split-conformal quantile ensures the safety tube intercepts obstacles early and commands a hover stop."
       },
       takeaway:
-        "Conformal safety tubes inflate ESKF uncertainty with distribution-free quantiles to trigger a guaranteed hover brake before collision.",
+        "Conformal safety tubes inflate ESKF uncertainty with distribution-free quantiles so drones hover-brake before collision.",
       whyExplanation:
-        "Activating the conformal safety tube inflated the filter's uncertainty bubbles enough to cover finite-sample calibration errors and trigger an early hover brake before reaching the wall. Autonomous flight controllers rely on calibrated safety envelopes like this to guarantee collision-free navigation during temporary sensor dropouts.",
+        "You just closed the loop from raw inertial drift to guaranteed obstacle avoidance. Multiplying the causal filter's standard deviation $\\hat{\\sigma}_t$ by the calibration quantile $q_{1-\\alpha}$ builds a finite-sample error envelope that does not depend on ideal Gaussian noise. The moment that inflated ring touches `WALL`, the controller arrests forward motion and holds position safely until visual tracking recovers.",
       formalization: {
         label: "Split-Conformal Safety Tube",
         formula:
           "\\mathbb{P}\\big(\\|\\mathbf{p}_{\\text{true}} - \\hat{\\mathbf{p}}\\| \\le q_{1-\\alpha}\\,\\hat{\\sigma}_t\\big) \\ge 1 - \\alpha",
-        note: "Multiplying causal $\\hat{\\sigma}_t$ by the empirical quantile $q_{1-\\alpha}$ gives finite-sample coverage guarantees for real-time edge VIO [@tibshirani2019; @asyncvla2026].",
+        note: "Scaling causal $\\hat{\\sigma}_t$ by empirical calibration quantile $q_{1-\\alpha}$ delivers finite-sample coverage guarantees for real-time edge VIO.",
         citations: ["tibshirani2019", "asyncvla2026"]
       }
     }
@@ -840,17 +844,17 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       kicker: "Concept Check",
       title: "Effect of Focal Length on Camera FOV",
       question:
-        "In a pinhole camera model u = f * (x_c / z_c) + c_x, what happens to the field of view (FOV) and peripheral landmarks when you double focal length f?",
+        "A quadrotor swaps its wide-angle camera lens for a telephoto lens with double the focal length $f$ while keeping the same pixel sensor width. How do the horizontal field of view and outer visual landmarks respond?",
       options: [
-        "FOV widens and brings extra peripheral landmarks into view.",
-        "FOV stays identical because focal length only shifts brightness.",
-        "FOV narrows, zooming in and pushing peripheral landmarks off the sensor strip.",
-        "Depth z_c flips sign so landmarks move behind the camera."
+        "The viewing cone widens and brings additional hallway walls onto the sensor strip.",
+        "The viewing cone stays identical because focal length only adjusts pixel brightness.",
+        "The viewing cone narrows, magnifying central detail while pushing peripheral landmarks off the sensor strip.",
+        "Depth $z_c$ flips sign so forward landmarks project behind the optical center."
       ],
       correctIndex: 2,
-      hint: "Compute how atan(half_sensor_width / f) changes as f gets larger.",
+      hint: "Think about how $\\arctan(\\text{half-width} / f)$ behaves when you double $f$ in the denominator.",
       explanation:
-        "Doubling focal length f narrows the horizontal viewing cone, dropping edge landmarks like L5 that help constrain rotation and drift.",
+        "In pinhole projection $u = f(x_c / z_c) + c_x$, doubling $f$ magnifies off-axis angles twice as far from center $c_x$. That shrinks the horizontal field of view and pushes outer landmarks like `L5` past the sensor edges, reducing angular leverage against yaw drift.",
       presetPatch: { imuBias: 0.1, gyroBias: 0.004, focalPx: 660, blackoutLen: 1.0, conformalBrake: false, underestimatedQ: false },
       visibleLayers: ["arena", "sensor"],
       camera: { scale: 1.14, nx: 0.52, ny: 0.56 }
@@ -860,17 +864,17 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       kicker: "Concept Check",
       title: "Scaling of IMU Drift During a Blackout",
       question:
-        "During a pure-IMU visual blackout, if blackout duration Δt doubles, by what factors do accelerometer-bias drift (0.5*b_a*Δt^2) and gyro gravity-tilt drift ((1/6)*g*b_g*Δt^3) grow?",
+        "A drone flies blind through a tunnel twice as long in duration ($2\\Delta t$ instead of $\\Delta t$) with constant accelerometer bias $b_a$ and gyroscope bias $b_g$. By what factors do the accelerometer-bias and gyro gravity-tilt position errors grow?",
       options: [
-        "Accel drift grows 4x and gyro gravity-tilt drift grows 8x.",
-        "Both grow linearly by 2x.",
-        "Accel drift grows 2x and gyro drift grows 4x.",
-        "Neither grows because bias cancels automatically over time."
+        "Accelerometer-bias drift grows by `4x` and gyroscope gravity-tilt drift grows by `8x`.",
+        "Both error terms grow linearly by `2x` because biases are constant.",
+        "Accelerometer-bias drift grows by `2x` and gyroscope drift grows by `4x`.",
+        "Both stay unchanged because constant biases cancel out across symmetric time intervals."
       ],
       correctIndex: 0,
-      hint: "Plug 2 * Δt into Δt^2 and Δt^3 separately.",
+      hint: "Substitute $2\\Delta t$ into the quadratic $\\frac{1}{2} b_a \\Delta t^2$ term and the cubic $\\frac{1}{6} g b_g \\Delta t^3$ term separately.",
       explanation:
-        "Double-integrating constant acceleration bias grows as (2)^2 = 4x, while integrating tilt error that leaks gravity into horizontal motion grows as (2)^3 = 8x.",
+        "Double-integrating constant acceleration offset scales as $(2\\Delta t)^2 = 4\\Delta t^2$. Meanwhile, gyroscope bias tilts the horizon linearly, leaking gravity into horizontal acceleration and integrating twice more to scale as $(2\\Delta t)^3 = 8\\Delta t^3$.",
       presetPatch: { imuBias: 0.28, gyroBias: 0.01, focalPx: 420, blackoutLen: 3.0, conformalBrake: false, underestimatedQ: false },
       visibleLayers: ["arena", "sensor", "blackout"],
       camera: { scale: 1.12, nx: 0.52, ny: 0.44 }
@@ -880,17 +884,17 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       kicker: "Concept Check",
       title: "Diagnosing Filter Overconfidence via NEES",
       question:
-        "For 2D position estimation, the 95% chi-squared consistency bound on NEES is 5.99. What does NEES = 18.0 during a blackout indicate?",
+        "In a motion-capture bench test of a 2D VIO position estimator, the `95%` chi-squared consistency threshold for `NEES` is `5.99`, yet the filter logs $\\text{NEES} = 18.0$ inside a tunnel. What does this diagnostic reveal?",
       options: [
-        "The filter is overly conservative and its uncertainty bubbles are too large.",
-        "The camera has detected too many visual landmarks.",
-        "Gravity dropped to zero inside the blackout zone.",
-        "The filter is dangerously overconfident: true drift lies far outside its predicted covariance ellipse."
+        "The filter is overly cautious and its $2\\sigma$ uncertainty ovals are unnecessarily huge.",
+        "The camera tracked too many redundant landmarks at the same instant.",
+        "Gravity dropped to zero inside the tunnel, shrinking accelerometer variance.",
+        "The filter is dangerously overconfident: true position error sits far outside its predicted covariance ellipse $P_{pp}$."
       ],
       correctIndex: 3,
-      hint: "Check the numerator (squared position error) divided by predicted variance P_pp inside NEES.",
+      hint: "Check the ratio $\\delta \\mathbf{p}^\\top P_{pp}^{-1} \\delta \\mathbf{p}$: what happens when true error is large while predicted variance $P_{pp}$ is tiny?",
       explanation:
-        "Large NEES occurs when actual position error far exceeds the covariance ellipse radius P_pp, typically caused by underestimating process noise Q.",
+        "A value of `NEES = 18.0` far exceeds the `5.99` bound because actual squared position error $\\|\\delta \\mathbf{p}\\|^2$ vastly outstrips the variance $P_{pp}$ claimed by the filter. This classic overconfidence typically results from underestimating IMU process noise $Q$.",
       presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.0, conformalBrake: false, underestimatedQ: true },
       visibleLayers: ["arena", "sensor", "blackout", "covariance"],
       camera: { scale: 1.14, nx: 0.52, ny: 0.42 }
@@ -900,17 +904,17 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       kicker: "Concept Check",
       title: "What Restores ESKF Uncertainty After Blackout",
       question:
-        "Why do the green and orange ESKF covariance ellipses suddenly shrink once the drone exits the red blackout zone?",
+        "Right after the drone exits the red blackout corridor, the swollen orange `ESKF` covariance ovals snap back into tight green circles. Which physical and algorithmic event causes that contraction?",
       options: [
-        "Process noise Q turns negative outside the tunnel.",
-        "Re-observing visual landmarks supplies a measurement update (Joseph-form correction) that collapses accumulated drift uncertainty.",
-        "IMU biases reset instantaneously to zero when cameras see light.",
-        "The safety brake freezes time so uncertainty stops growing."
+        "Assumed process noise $Q$ turns negative in daylight to subtract prior variance.",
+        "Re-observing known 3D landmarks triggers a Joseph-form Kalman measurement update that bounds accumulated drift and contracts $P$.",
+        "Sunlight resets silicon accelerometer and gyroscope hardware biases instantaneously to zero.",
+        "The safety brake pauses simulation time so covariance stops integrating."
       ],
       correctIndex: 1,
-      hint: "Compare pure IMU prediction inside the blackout with landmark fusion right after leaving it.",
+      hint: "Contrast pure inertial prediction inside the tunnel against sensor fusion once camera sightlines reappear.",
       explanation:
-        "Re-acquiring known 3D landmarks triggers a Kalman measurement update that bounds both position error and estimated covariance P.",
+        "During darkness, only prediction $P_{k+1} = F P_k F^\\top + Q$ runs, so uncertainty grows monotonically. Once landmarks re-enter the camera `FOV`, the Joseph-form visual measurement update fuses pixel residuals to correct the pose belief and shrink $P$.",
       presetPatch: { imuBias: 0.3, gyroBias: 0.01, focalPx: 420, blackoutLen: 2.4, conformalBrake: false, underestimatedQ: false },
       visibleLayers: ["arena", "sensor", "blackout", "covariance"],
       camera: { scale: 1.12, nx: 0.56, ny: 0.46 }
@@ -920,17 +924,17 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
       kicker: "Concept Check",
       title: "Purpose of Split-Conformal Safety Tubes",
       question:
-        "What guarantee does multiplying causal filter spread σ_t by an empirical split-conformal quantile q_{1-α} provide near an obstacle?",
+        "Even with a well-tuned `ESKF`, engineers multiply the filter's causal spread $\\hat{\\sigma}_t$ by a split-conformal quantile $q_{1-\\alpha}$ before checking clearance to `WALL`. What practical guarantee does that inflation add?",
       options: [
-        "It eliminates all accelerometer and gyroscope biases permanently.",
-        "It guarantees zero flight drag inside indoor corridors.",
-        "It yields finite-sample probabilistic coverage so the inflated dashed blue ring catches true error and triggers a hover brake before wall impact.",
-        "It allows flying indefinitely without ever looking at camera frames."
+        "It physically removes all accelerometer and gyroscope bias from the IMU chip.",
+        "It eliminates aerodynamic drag so the drone stops instantaneously from any speed.",
+        "It provides finite-sample, distribution-free probabilistic coverage so the safety ring catches non-Gaussian drift outliers and triggers an early hover brake.",
+        "It lets the drone fly indefinitely in total darkness without ever seeing landmarks."
       ],
       correctIndex: 2,
-      hint: "Read P(||p_true - p_hat|| <= q_{1-α} * σ_t) >= 1 - α.",
+      hint: "Look at what $\\mathbb{P}(\\|\\mathbf{p}_{\\text{true}} - \\hat{\\mathbf{p}}\\| \\le q_{1-\\alpha} \\hat{\\sigma}_t) \\ge 1 - \\alpha$ guarantees without assuming Gaussian errors.",
       explanation:
-        "Split-conformal calibration inflates raw filter spread into a distribution-free safety envelope so safety monitors brake conservatively before collision.",
+        "Parametric Kalman ellipses assume neat Gaussian noise that real gusts or bias shifts can violate. Split-conformal calibration uses held-out flight logs to choose $q_{1-\\alpha}$ so true errors remain inside the dashed blue ring with at least $1 - \\alpha$ finite-sample probability, triggering hover braking safely before impact.",
       presetPatch: { imuBias: 0.34, gyroBias: 0.012, focalPx: 420, blackoutLen: 3.4, conformalBrake: true, underestimatedQ: false },
       visibleLayers: ["arena", "sensor", "blackout", "covariance", "obstacle"],
       camera: { scale: 1.14, nx: 0.56, ny: 0.42 }
@@ -938,28 +942,130 @@ export const lab41Se3VioDrift: LabDefinition<Lab41Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-se3-pinhole",
-      title: "SE(3) Kinematics & Pinhole Camera Model",
+      id: "dd-intro-1-blindfold",
+      slideId: "intro-1-blindfold",
+      title: "True Physical Kinematics vs Onboard Belief Drift",
       category: "theory",
-      markdown: "A rigid camera pose $(R_{wc}, \\mathbf{C}_w) \\in SE(3)$ maps world coordinates via the inverse transform $R_{cw} = R_{wc}^\\top$, $\\mathbf{t}_{cw} = -R_{cw}\\mathbf{C}_w$. Points with $z_c > 0$ project onto normalized image coordinates $(x_c/z_c, y_c/z_c)$ scaled by focal length $f$.",
-      formula: "\\mathbf{p}_c = R_{cw}\\mathbf{p}_w + \\mathbf{t}_{cw}, \\qquad u = f\\frac{x_c}{z_c} + c_x",
+      markdown: "In state estimation, the physical vehicle evolves smoothly according to Newtonian rigid-body dynamics $(\\mathbf{p}_t, \\mathbf{v}_t, R_t)$, while the onboard computer maintains a separate belief $(\\hat{\\mathbf{p}}_t, \\hat{\\mathbf{v}}_t, \\hat{R}_t)$. When exteroceptive sensing drops out, open-loop integration accumulates estimation error $\\delta \\mathbf{p}_t = \\mathbf{p}_t - \\hat{\\mathbf{p}}_t$ even when the physical platform executes a clean trajectory. Separating physical reality from estimator belief prevents confusing software drift with physical actuator faults [@sola2017; @barfoot2017].",
+      formula: "\\delta\\mathbf{p}_t = \\mathbf{p}_{\\text{true}}(t) - \\hat{\\mathbf{p}}(t), \\qquad \\mathbf{p}_{\\text{true}}(t) \\text{ continuous}",
+      citations: ["sola2017", "barfoot2017"]
+    },
+    {
+      id: "dd-intro-2-camera-strip",
+      slideId: "intro-2-camera-strip",
+      title: "Perspective Sightlines and Bearing-Only Observability",
+      category: "theory",
+      markdown: "A monocular pinhole camera measures unit bearing rays rather than direct metric range. A single frame of a stationary landmark restricts camera position to a ray, while observing multiple spread-out landmarks across successive viewpoints triangulates both 3D translation and orientation. Wide angular separation across the horizontal sensor strip improves the geometric conditioning of the bundle-adjustment Jacobian, shrinking rotation and translation uncertainty simultaneously [@barfoot2017].",
+      formula: "\\mathbf{r}_i = \\frac{\\mathbf{p}_{c,i}}{\\|\\mathbf{p}_{c,i}\\|_2}, \\qquad \\text{FOV}_h = 2\\arctan\\!\\left(\\frac{W_{\\text{px}}}{2f}\\right)",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-intro-3-se3-frame",
+      slideId: "intro-3-se3-frame",
+      title: "SE(3) World-to-Camera Inversion and Pinhole Scaling",
+      category: "theory",
+      markdown: "Given a camera pose $(R_{wc}, \\mathbf{C}_w) \\in SE(3)$ expressing camera orientation and optical center in world coordinates, the inverse rigid transform mapping a world landmark $\\mathbf{p}_w$ into camera axes is $R_{cw} = R_{wc}^\\top$ and $\\mathbf{t}_{cw} = -R_{cw}\\mathbf{C}_w$. Points strictly ahead of the optical plane ($z_c > 0$) project onto normalized plane coordinates $x_c / z_c$ before focal length $f$ scales them into pixel offsets around principal point $c_x$ [@sola2017].",
+      formula: "\\mathbf{p}_c = R_{wc}^\\top(\\mathbf{p}_w - \\mathbf{C}_w), \\qquad u = f\\frac{x_c}{z_c} + c_x",
       citations: ["sola2017"]
     },
     {
-      id: "dd-eskf-drift",
-      title: "Error-State Kalman Filter & Quadratic Drift",
+      id: "dd-intro-4-imu-accel-gyro",
+      slideId: "intro-4-imu-accel-gyro",
+      title: "Accelerometer Bias Integration and IMU Preintegration",
       category: "architecture",
-      markdown: "In an Error-State Kalman Filter (ESKF), nominal state integrates raw IMU readings while error covariance propagates causally via $P_{k+1} = F P_k F^\\top + Q$. Without visual corrections, accelerometer bias $b_a$ and gyro gravity-tilt bias $b_g$ produce quadratic and cubic position error growth.",
-      formula: "\\Delta p(\\Delta t) = \\frac{1}{2}\\,b_a\\,\\Delta t^2 + \\frac{1}{6}\\,g\\,b_g\\,\\Delta t^3, \\qquad P_{k+1} = F P_k F^\\top + Q",
-      citations: ["sola2017"]
+      markdown: "A MEMS accelerometer measures specific force $\\tilde{\\mathbf{a}}_m = R^\\top(\\mathbf{a}_w - \\mathbf{g}_w) + \\mathbf{b}_a + \\boldsymbol{\\eta}_a$, where slowly varying bias $\\mathbf{b}_a$ evolves as a random walk and $\\boldsymbol{\\eta}_a$ is white measurement noise. During blind integration over duration $\\Delta t$, an uncompensated bias offset integrates once into velocity error $\\mathbf{b}_a \\Delta t$ and twice into quadratic position drift $\\frac{1}{2}\\mathbf{b}_a \\Delta t^2$. Modern VIO pipelines bundle hundreds of high-rate IMU ticks into compact preintegrated factors between camera keyframes [@forster2017imu; @sola2017].",
+      formula: "\\Delta\\mathbf{v}_{a}(\\Delta t) = \\mathbf{b}_a\\Delta t, \\qquad \\Delta\\mathbf{p}_{a}(\\Delta t) = \\frac{1}{2}\\mathbf{b}_a\\Delta t^2",
+      citations: ["forster2017imu", "sola2017"]
     },
     {
-      id: "dd-edge-conformal",
-      title: "Low-Power C++20/Rust Edge VIO & Tubes",
+      id: "dd-intro-5-gravity-tilt",
+      slideId: "intro-5-gravity-tilt",
+      title: "Gyroscope Tilt Error and Gravity Leakage Coupling",
+      category: "theory",
+      markdown: "Because an accelerometer senses total acceleration minus gravity, removing $\\mathbf{g}_w$ requires knowing body attitude $R_t$ accurately. A constant gyroscope bias $\\mathbf{b}_g$ causes roll or pitch attitude error to grow linearly as $\\delta\\boldsymbol{\\theta}(t) \\approx \\mathbf{b}_g t$. Applying that small-angle skew rotation $[\\delta\\boldsymbol{\\theta}]_\\times$ to gravity leaks horizontal fake acceleration $\\delta\\mathbf{a}(t) \\approx -\\mathbf{g}_w \\times (\\mathbf{b}_g t)$, whose double integral grows cubically as $\\frac{1}{6} g b_g t^3$ and dominates long blackouts [@sola2017; @forster2017imu].",
+      formula: "\\delta\\mathbf{a}_g(t) \\approx [\\mathbf{g}_w]_\\times \\mathbf{b}_g t \\implies \\delta\\mathbf{p}_g(\\Delta t) = \\frac{1}{6}[\\mathbf{g}_w]_\\times \\mathbf{b}_g \\Delta t^3",
+      citations: ["sola2017", "forster2017imu"]
+    },
+    {
+      id: "dd-intro-6-eskf-nees",
+      slideId: "intro-6-eskf-nees",
+      title: "Error-State Formulation and Finite-Sample Conformal Wrappers",
       category: "systems",
-      markdown: "Production drone/humanoid stacks run tightly coupled IMU pre-integration at 200 to 1000 Hz in memory-safe C++20/Rust threads alongside asynchronous 30 Hz keyframe optimization, wrapping covariance ellipses with weighted conformal quantiles for guaranteed collision avoidance under sensor shift.",
-      formula: "\\mathbb{P}\\big(\\|\\mathbf{p}_{\\text{true}} - \\hat{\\mathbf{p}}\\| \\le q_{1-\\alpha}\\,\\hat{\\sigma}_t\\big) \\ge 1 - \\alpha",
-      citations: ["tibshirani2019", "asyncvla2026"]
+      markdown: "Factoring state into a nonlinear nominal trajectory plus a small linear error vector $\\delta\\mathbf{x} = [\\delta\\mathbf{p}, \\delta\\mathbf{v}, \\delta\\boldsymbol{\\theta}, \\delta\\mathbf{b}_a, \\delta\\mathbf{b}_g]^\\top$ keeps attitude updates minimal and near zero, where small-angle linearizations stay accurate. Wrapping the resulting causal spread $\\hat{\\sigma}_t$ with an empirical split-conformal quantile $q_{1-\\alpha}$ from held-out flights replaces fragile Gaussian tail assumptions with distribution-free coverage bounds for obstacle avoidance [@sola2017; @tibshirani2019].",
+      formula: "r_{\\text{tube}}(t) = q_{1-\\alpha}\\,\\hat{\\sigma}_t, \\qquad \\mathbb{P}(\\|\\delta\\mathbf{p}_t\\| \\le r_{\\text{tube}}(t)) \\ge 1 - \\alpha",
+      citations: ["sola2017", "tibshirani2019"]
+    },
+    {
+      id: "dd-se3-frames",
+      slideId: "se3-frames",
+      title: "Focal Length, Angular Resolution, and Feature Track Lifetimes",
+      category: "systems",
+      markdown: "Selecting a camera focal length for visual-inertial odometry balances two competing error sources. Larger $f$ reduces per-pixel bearing quantization error $\\sigma_\\theta \\approx \\sigma_{\\text{px}} / f$, sharpening depth triangulation near the optical axis. However, shrinking $\\text{FOV} = 2\\arctan(W / (2f))$ cuts feature track lifetimes during yaw turns and lowers the number of wide-baseline landmarks, which degrades rotation observability and increases blackout risk [@sola2017; @barfoot2017].",
+      formula: "\\sigma_{\\theta} \\approx \\frac{\\sigma_{\\text{px}}}{f}, \\qquad \\text{FOV}_h = 2\\arctan\\!\\left(\\frac{W_{\\text{px}}}{2f}\\right)",
+      citations: ["sola2017", "barfoot2017"]
+    },
+    {
+      id: "dd-bridge-fov-to-blackout",
+      slideId: "bridge-fov-to-blackout",
+      title: "Why Dead Reckoning Diverges Super-Linearly Without Exteroception",
+      category: "theory",
+      markdown: "In pure inertial dead reckoning, the continuous-time error kinematics form a cascade of integrators: gyroscope bias integrates into attitude error, attitude error couples through gravity into velocity error, and velocity integrates into position error. Each integration multiplies time scaling by another factor of $\\Delta t$, creating a polynomial hierarchy ($t, t^2, t^3$) that guarantees open-loop position variance grows without bound until external landmarks or loop closures observe position directly [@forster2017imu; @barfoot2017].",
+      formula: "\\dot{\\delta\\mathbf{p}} = \\delta\\mathbf{v}, \\quad \\dot{\\delta\\mathbf{v}} = -R[\\mathbf{a}_m - \\mathbf{b}_a]_\\times\\delta\\boldsymbol{\\theta} - R\\delta\\mathbf{b}_a",
+      citations: ["forster2017imu", "barfoot2017"]
+    },
+    {
+      id: "dd-blackout-quadratic",
+      slideId: "blackout-quadratic",
+      title: "Crossover Time Between Accelerometer and Gyroscope Drift",
+      category: "theory",
+      markdown: "Comparing the quadratic accelerometer bias term $\\frac{1}{2} b_a \\Delta t^2$ against the cubic gyroscope gravity-tilt term $\\frac{1}{6} g b_g \\Delta t^3$ reveals a characteristic crossover time $\\Delta t^* = 3 b_a / (g b_g)$. For short blackouts below $\\Delta t^*$, accelerometer bias dominates position drift; beyond $\\Delta t^*$, tiny gyroscope bias takes over rapidly because $g \\approx 9.81\\text{ m/s}^2$ amplifies every milliradian of horizon tilt [@sola2017; @forster2017imu].",
+      formula: "\\Delta p(\\Delta t) = \\frac{1}{2} b_a \\Delta t^2 + \\frac{1}{6} g b_g \\Delta t^3, \\qquad \\Delta t^* = \\frac{3 b_a}{g b_g}",
+      citations: ["sola2017", "forster2017imu"]
+    },
+    {
+      id: "dd-bridge-drift-to-eskf-1",
+      slideId: "bridge-drift-to-eskf-1",
+      title: "Joseph-Form Covariance Update for Numerical Stability",
+      category: "systems",
+      markdown: "During visual relocalization after a blackout, subtracting $K H P$ directly in floating point can lose symmetry or produce tiny negative eigenvalues in $P$ when measurement noise $R$ is small. Production ESKF implementations use the **Joseph stabilized form** $P^+ = (I - K H) P^- (I - K H)^\\top + K R K^\\top$, which sums two symmetric positive-semidefinite quadratic forms so $P^+$ remains strictly valid across thousands of high-rate updates [@kalman1960filter; @sola2017].",
+      formula: "P^+ = (I - KH)P^-(I - KH)^\\top + K R K^\\top",
+      citations: ["kalman1960filter", "sola2017"]
+    },
+    {
+      id: "dd-bridge-drift-to-eskf-2",
+      slideId: "bridge-drift-to-eskf-2",
+      title: "NEES vs NIS Chi-Squared Consistency Diagnostics",
+      category: "theory",
+      markdown: "Two quadratic forms audit Kalman filter consistency from complementary angles. **NEES** ($\\delta\\mathbf{x}^\\top P^{-1} \\delta\\mathbf{x}$) evaluates true estimation error against state covariance $P$ during offline validation with ground truth, following a $\\chi^2_d$ distribution for $d$-dimensional state slices ($\\chi^2_2(0.95) \\approx 5.99$). **NIS** ($\\boldsymbol{\\nu}^\\top S^{-1} \\boldsymbol{\\nu}$) tests live measurement innovations $\\boldsymbol{\\nu} = \\mathbf{z} - h(\\hat{\\mathbf{x}})$ against innovation covariance $S = H P H^\\top + R$, enabling online outlier rejection without ground truth [@barfoot2017; @kalman1960filter].",
+      formula: "\\text{NEES} = \\delta\\mathbf{p}^\\top P_{pp}^{-1}\\delta\\mathbf{p} \\sim \\chi^2_2, \\qquad \\text{NIS} = \\boldsymbol{\\nu}^\\top S^{-1}\\boldsymbol{\\nu}",
+      citations: ["barfoot2017", "kalman1960filter"]
+    },
+    {
+      id: "dd-eskf-covariance-nees",
+      slideId: "eskf-covariance-nees",
+      title: "Why Underestimated Process Noise Q Causes Filter Divergence",
+      category: "architecture",
+      markdown: "Setting process noise $Q$ smaller than real unmodeled IMU bias drift causes predicted covariance $P^-$ to grow too slowly. Because Kalman gain $K = P^- H^\\top (H P^- H^\\top + R)^{-1}$ scales with $P^-$, an overconfident filter shrinks $K$ and partially ignores fresh camera landmarks when tracking returns. That vicious cycle keeps NEES elevated past `5.99` and can trigger catastrophic divergence in cluttered flight corridors [@sola2017; @barfoot2017].",
+      formula: "K = P^- H^\\top (H P^- H^\\top + R)^{-1}, \\qquad Q_{\\text{too small}} \\implies K \\text{ under-corrects}",
+      citations: ["sola2017", "barfoot2017"]
+    },
+    {
+      id: "dd-bridge-eskf-to-conformal",
+      slideId: "bridge-eskf-to-conformal",
+      title: "Normalized Nonconformity Scores for Split-Conformal Tubes",
+      category: "theory",
+      markdown: "To calibrate a time-varying uncertainty tube without Gaussian assumptions, split-conformal prediction defines a scale-normalized nonconformity score $s_i = \\|\\mathbf{p}_{\\text{true},i} - \\hat{\\mathbf{p}}_i\\|_2 / \\hat{\\sigma}_i$ on $n$ held-out calibration trajectories. Taking the $\\lceil (n+1)(1-\\alpha) \\rceil / n$ empirical quantile $q_{1-\\alpha}$ guarantees marginal coverage $\\ge 1 - \\alpha$ under exchangeability, while weighted conformal variants extend protection to covariate shift [@vovk2005; @angelopoulos2021; @tibshirani2019].",
+      formula: "s_i = \\frac{\\|\\mathbf{p}_{\\text{true},i} - \\hat{\\mathbf{p}}_i\\|_2}{\\hat{\\sigma}_i}, \\qquad q_{1-\\alpha} = \\operatorname{Quantile}\\!\\left(\\frac{\\lceil(n+1)(1-\\alpha)\\rceil}{n};\\{s_i\\}\\right)",
+      citations: ["vovk2005", "angelopoulos2021", "tibshirani2019"]
+    },
+    {
+      id: "dd-conformal-tubes",
+      slideId: "conformal-tubes",
+      title: "Low-Power Edge VIO Threads and Asynchronous Safety Monitors",
+      category: "systems",
+      markdown: "Production aerial and legged robots decouple high-rate inertial state propagation (`200` to `1000` Hz in lock-free C++20 or Rust threads) from slower `30` Hz visual keyframe optimization and asynchronous high-level vision-language-action policies. Running the conformal clearance check directly inside the fast real-time estimation thread guarantees deterministic braking latency before an expanding uncertainty tube contacts nearby obstacles [@asyncvla2026; @tibshirani2019].",
+      formula: "d_{\\text{margin}}(t) = \\operatorname{dist}(\\hat{\\mathbf{p}}_t, \\mathcal{O}_{\\text{wall}}) - q_{1-\\alpha}\\,\\hat{\\sigma}_t \\le 0 \\implies \\text{Brake}",
+      citations: ["asyncvla2026", "tibshirani2019"]
     }
   ],
   initSim: (params): Lab41Sim => ({

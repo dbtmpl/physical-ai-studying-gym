@@ -370,40 +370,40 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
       id: "intro-1",
       kicker: "Unsupervised Telemetry",
       title: "1. Discovering Hidden Regimes Without Labels",
-      body: "An autonomous robot logs unlabeled 2D sensor readings across three hidden operating regimes: idle, cruising, and climbing. On the left panel, 36 telemetry points sit beneath three unaligned Gaussian ellipses at iteration 0. A Gaussian Mixture Model (GMM) models these points as a sum of three Gaussians, yet it has no one-shot closed-form solution. Unknown cluster labels trap that sum inside every logarithm $\\ln p(X \\mid \\theta)$, coupling all component parameters together. On the right panel, the Evidence Lower Bound (ELBO) gives a tractable floor beneath $\\ln p(X \\mid \\theta)$ that Expectation-Maximization (EM) climbs with no learning rate.",
-      callout: "Expectation-Maximization discovers latent regimes and component covariances from unlabeled observations.",
+      body: "Imagine an autonomous robot logging two-channel telemetry all day without any human telling it when it was idling, cruising, or climbing a steep ramp. We call those missing regime tags **latent variables**, which simply means hidden causes that shape the measurements we can see. On the left panel right now, 36 telemetry dots form three natural clouds, while three unaligned colored ellipses sit at iteration `0` before learning begins. On the right panel, the **Evidence Lower Bound (ELBO)** plot will track how well our model explains all 36 readings at each update.\n\nWhy can we not fit a **Gaussian Mixture Model (GMM)**, a weighted sum of bell-shaped clouds, in one algebraic step like ordinary least squares? Because the cluster labels are missing, the data log-likelihood $\\ln p(X \\mid \\theta)$ traps a sum of three bell densities inside every logarithm, coupling every mean, shape, and weight together. **Expectation-Maximization (EM)** breaks that deadlock by building a smooth lower floor (the ELBO) underneath $\\ln p(X \\mid \\theta)$ and climbing it without any learning-rate tuning. Next, we watch one full EM cycle turn that floor into soft cluster assignments.",
+      callout: "Expectation-Maximization discovers hidden operating regimes from unlabeled telemetry by climbing a guaranteed lower bound.",
       presetPatch: { view: "em", emSteps: 0, sep: 2.4 }
     },
     {
       id: "intro-2",
       kicker: "Expectation-Maximization",
       title: "2. Soft Responsibilities and Monotone Ascent",
-      body: "Each EM cycle splits the coupled problem into two closed-form halves. In the E-step (Expectation), we freeze the ellipses and compute each point's **soft responsibility** $\\gamma_{nk} \\in [0, 1]$: the posterior probability that component $k$ generated point $n$, blending point colors on the left. Setting the auxiliary distribution $q(Z)$ to that exact posterior zeroes the Kullback-Leibler gap $D_{\\mathrm{KL}}(q \\parallel p)$, so the ELBO touches true log-likelihood tangentially. In the M-step (Maximization), we freeze $\\gamma_{nk}$ and update mixing weights $\\pi_k$, means $\\mu_k$, and covariances $\\Sigma_k$ via weighted averages, guaranteeing monotone ELBO ascent.",
-      callout: "Advancing EM iterations guarantees non-decreasing marginal log-likelihood at every step.",
+      body: "Slide 1 showed why unknown cluster labels lock all GMM parameters together inside a logarithm. EM unlocks the puzzle by repeating two simple, closed-form steps. First, in the **E-step** (Expectation), we freeze the three ellipses and compute each point's **soft responsibility** $\\gamma_{nk} \\in [0, 1]$, where subscript $n$ indexes the data point and subscript $k$ indexes the cluster. Intuitively, $\\gamma_{nk}$ is the fraction of credit that cluster $k$ claims for point $n$, which is why intermediate points blend blue, green, and amber on the left plot.\n\nSetting our auxiliary guess $q(Z)$ equal to these exact posterior probabilities zeroes the KL mismatch gap from [Lab M.1](#lab=bayes-decision-kl-divergence), so the ELBO touches the true log-likelihood curve cleanly at our current parameters. Second, in the **M-step** (Maximization), we freeze those soft responsibilities and recompute each cluster's weight $\\pi_k$, center $\\mu_k$, and covariance ellipse $\\Sigma_k$ using ordinary weighted averages. What makes this remarkable is that every complete E-M cycle is mathematically guaranteed never to lower the data likelihood. Next, we move from discrete regime switches to a smooth continuous hidden dial.",
+      callout: "Soft responsibilities decouple the mixture likelihood into closed-form weighted averages that climb monotonically.",
       presetPatch: { view: "em", emSteps: 6, sep: 2.4 }
     },
     {
       id: "intro-3",
       kicker: "Probabilistic PCA",
       title: "3. Continuous Latents Under Isotropic Noise",
-      body: "Not every hidden state is a discrete cluster; motor load varies along a continuous latent dial $z \\sim \\mathcal{N}(0, 1)$. Standard PCA projects data orthogonally along gray segments, treating all scatter as pure signal. Probabilistic PCA (PPCA) instead uses $x = W z + \\mu + \\epsilon$, with loading $W$, mean $\\mu$, and **isotropic noise** $\\sigma^2 I$ (equal variance $\\sigma^2$ along every axis, identity matrix $I$). Bayes' rule scales each latent estimate by signal variance over total variance. As noise $\\sigma^2$ grows, purple reconstructions $W \\mathbb{E}[z \\mid x]$ undergo **Bayesian shrinkage**, pulling inward toward the orange mean crosshair.",
-      callout: "As isotropic noise grows, PPCA scales latent reconstructions down toward the sample mean.",
+      body: "Slides 1 and 2 grouped telemetry into discrete hidden buckets, yet many physical causes vary smoothly like a dimmer knob rather than a light switch. For example, a motor's continuous torque load $z \\sim \\mathcal{N}(0, 1)$ drives two correlated sensor readings together along a line. Standard Principal Component Analysis (PCA) projects each blue dot straight onto the dashed principal axis along thin gray lines, assuming every bit of scatter along that line is pure signal.\n\n**Probabilistic PCA (PPCA)** writes an explicit noise-aware story: $x = W z + \\mu + \\epsilon$, where $W$ is the loading direction, $\\mu$ is the orange mean crosshair, and $\\epsilon$ is **isotropic noise** with covariance $\\sigma^2 I$. Isotropic simply means equal noise variance $\\sigma^2$ along every axis, with $I$ the identity matrix. Why do we need that noise term? Because raw sensor jitter should not be mistaken for real load changes. Applying Bayes' rule shrinks each purple reconstruction $W \\mathbb{E}[z \\mid x]$ toward the orange mean by the ratio of signal variance to total variance, a gentle **Bayesian shrinkage** visible against the right-hand gauges. Next, we see how PPCA breaks when one sensor is much noisier than the other.",
+      callout: "Probabilistic PCA shrinks reconstructions inward toward the sample mean as isotropic sensor noise grows.",
       presetPatch: { view: "ppca", noiseSigma2: 0.4 }
     },
     {
       id: "intro-4",
       kicker: "Factor Analysis",
       title: "4. Diagonal Noise Defeats Anisotropic Skew",
-      body: "Real sensor rigs mix channels with unequal precision, such as a crisp encoder on X paired with a vibrating accelerometer on Y (**anisotropic**, or heteroscedastic, noise). Because PPCA enforces equal variance $\\sigma^2 I$ across both axes, it mistakes noisy vertical scatter for shared structure and tilts its orange axis steeply toward Y. Factor Analysis (FA) replaces $\\sigma^2 I$ with a **diagonal noise matrix** $\\Psi = \\operatorname{diag}(\\psi_x, \\psi_y)$, assigning each channel its own unique variance $\\psi_i$. Absorbing Y's extra jitter into $\\psi_y$ lets the blue FA axis stay locked onto the true 45-degree dashed green signal.",
-      callout: "Factor Analysis separates unique per-sensor noise from shared latent covariance.",
+      body: "Slide 3 assumed every sensor channel shares the exact same noise level $\\sigma^2$. Real robotic hardware almost never works that way: a crisp optical encoder on channel X often sits beside a vibrating accelerometer on channel Y. We call unequal channel noise **anisotropic** (or heteroscedastic) noise. Look at the left panel right now, where heavy vertical jitter shakes channel Y while the true shared signal lies along the dashed green 45-degree line.\n\nBecause PPCA is forced to explain both axes with one shared number $\\sigma^2$, it cannot blame the extra vertical spread on sensor Y alone. Instead, it mistakes that vertical rattle for shared signal and tilts its solid orange axis steeply upward, creating an estimator artifact rather than real physics. **Factor Analysis (FA)** fixes this by replacing $\\sigma^2 I$ with a **diagonal noise matrix** $\\Psi = \\operatorname{diag}(\\psi_x, \\psi_y)$, giving each channel its own private noise variance $\\psi_i$. Absorbing channel Y's vibration into $\\psi_y$ lets the solid blue FA axis stay locked onto the true 45-degree signal. Next, we uncover a hidden rotational symmetry that even Factor Analysis cannot break.",
+      callout: "Factor Analysis assigns each sensor its own noise variance so one vibrating channel cannot tilt the shared factor.",
       presetPatch: { view: "fa_ica", sensorNoiseY: 1.6, icaAngleDeg: 0, icaMixAngleDeg: 35 }
     },
     {
       id: "intro-5",
       kicker: "Independent Components",
       title: "5. Beyond Covariance via Non-Gaussianity",
-      body: "Suppose two microphones record overlapping speakers, mixing independent sources linearly. Symmetric **ZCA whitening** (zero-phase component analysis, applying $\\Sigma^{-1/2}$) rescales and decorrelates the mixture to identity covariance $I$, a round unit circle. Because any rotation keeps a circle's covariance equal to $I$, second-order variance cannot unmix the voices. Speech and impacts are **super-Gaussian** (sharply peaked with heavy tails), forming a four-armed star. **FastICA** maximizes **excess kurtosis** $\\kappa(u) = \\mathbb{E}[u^4] - 3$ (peakiness minus a Gaussian's 3), aligning the star arms onto the axes.",
-      callout: "Non-Gaussianity breaks the rotational symmetry left unresolved by PCA and whitening.",
+      body: "Imagine two microphones recording two people talking at the same time in a room, mixing two independent sources linearly. Can PCA or Factor Analysis separate the voices? First, we apply symmetric **ZCA whitening** (rescaling and decorrelating by $\\Sigma^{-1/2}$) so the mixed cloud has identity covariance $I$, meaning equal variance `1` in every direction. Once a cloud is circular in second-order variance, rotating it by any angle keeps its covariance equal to $I$, so variance-only methods go completely blind to the true mixing angle.\n\nHow does **Independent Component Analysis (ICA)** break that rotational tie? Real physical signals like speech and impacts are rarely Gaussian bell curves; instead, they are **super-Gaussian**, meaning sharply peaked near zero with heavy outer tails. On the right panel, 300 whitened samples from two mixed Laplace sources form a tilted four-armed star. **FastICA** measures non-Gaussianity using **excess kurtosis** $\\kappa(u) = \\mathbb{E}[u^4] - 3$, which subtracts a Gaussian's baseline value of `3` from the fourth moment. Rotating until excess kurtosis peaks snaps the four star arms onto the axes and unmixes the sources, preparing you for the hands-on steps ahead.",
+      callout: "Non-Gaussian star geometry lets FastICA recover the true source rotation that whitening and PCA cannot see.",
       presetPatch: { view: "fa_ica", sensorNoiseY: 1.4, icaAngleDeg: 35, icaMixAngleDeg: 35 }
     }
   ],
@@ -412,16 +412,17 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
     {
       id: "step-1",
       title: "GMM Expectation-Maximization",
-      body: "Start from three poorly placed unit-circle ellipses at iteration 1, where each point's hue blends the three component colors (blue, green, amber) by its current **soft responsibility** $\\gamma_{nk}$. Drag the Steps handle or raise EM Iterations to watch the E-step and M-step alternate in real time. Each E-step updates responsibilities $\\gamma_{nk}$ with the ellipses frozen, while each M-step moves the colored X means and reshapes the ellipses to wrap each cluster. Watch how the right-hand ELBO curve rises sharply on early iterations and then flattens as the ellipses settle.",
-      tryPrompt: "Increase EM iterations to at least 5 (using the slider or dragging the Steps handle) to align all three ellipses.",
+      body: "Now put the two-step EM loop from Slide 2 into action on the live telemetry scatter. At iteration `1`, the three colored ellipses (blue, green, and amber) still sit far from the true data clouds, and many points show blended hues because their **soft responsibilities** $\\gamma_{nk}$ are split across competing clusters. On the right panel, the **ELBO** trace records the lower bound on $\\ln p(X \\mid \\theta)$ after each completed cycle.\n\nAdvance the iterative solver using the EM Iterations slider or by dragging the `Steps` handle beneath the plot. Watch how each E-step clarifies the blended point colors while each M-step slides the X markers and stretches the ellipses to hug the three clouds. Keep advancing until all three ellipses settle cleanly around the three clusters and the ELBO curve begins to level off.",
+      tryPrompt: "Advance the EM loop until the three ellipses align tightly with the three data clouds and the ELBO curve starts to flatten.",
       visibleControls: ["view", "emSteps", "sep"],
       visibleLayers: ["points", "ellipses", "means"],
       focusHandles: ["m6-em-steps"],
       presetPatch: { view: "em", emSteps: 1, sep: 2.4 },
-      whyExplanation: "Unobserved cluster labels trap a sum of three Gaussians inside the logarithm of the data likelihood, preventing a closed-form maximum. Introducing posterior responsibilities turns each M-step into exact weighted mean and covariance estimates that monotonically tighten and raise the Evidence Lower Bound.",
-      takeaway: "EM alternates soft responsibility estimation with weighted Gaussian updates to fit multi-modal data.",
+      whyExplanation: "You just solved the missing-label mixture estimation problem via alternating coordinate ascent. Because unknown cluster membership traps a sum inside the log-likelihood, direct differentiation fails; evaluating posterior responsibilities in the E-step decouples the clusters so each M-step updates weights, centers, and covariances in closed form while raising the Evidence Lower Bound monotonically.",
+      takeaway: "EM alternates soft posterior assignments with closed-form weighted Gaussian updates to discover unlabeled clusters.",
       goal: {
-        prompt: "Set EM iterations to 5 or more.",
+        prompt: "Converge the three GMM ellipses onto the three telemetry clusters until the early ELBO climb begins to level off.",
+        hint: "Move the EM Iterations slider rightward or drag the Steps handle across several complete E-M cycles.",
         check: (sim: LabM6Sim) => sim.view === "em" && sim.emSteps >= 5
       },
       formalization: {
@@ -430,23 +431,23 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
         citations: ["bishop2006prml"]
       },
       microCheck: {
-        question: "What does the E-step compute in Gaussian Mixture EM?",
+        question: "During one GMM EM cycle on unlabeled robot telemetry, why must the E-step run before the M-step updates each cluster's center and ellipse?",
         options: [
-          "Soft posterior responsibilities of each component for every data point",
-          "Exact posterior covariance across all model parameters jointly",
-          "Hard nearest-centroid assignments with zero overlap",
-          "A single isotropic noise variance shared across clusters"
+          "The E-step computes each point's soft posterior responsibility $\\gamma_{nk}$ across clusters, turning the coupled M-step into simple weighted averages",
+          "The E-step assigns every telemetry point permanently to a single hard nearest neighbor so covariances become diagonal",
+          "The E-step selects a decaying gradient-descent learning rate to prevent the ELBO from oscillating downward",
+          "The E-step estimates one shared isotropic noise scalar $\\sigma^2$ across all three operating regimes"
         ],
         correctIndex: 0,
-        hint: "The E-step evaluates the posterior over discrete latent assignments given current parameters.",
-        explanation: "The E-step sets the variational distribution equal to the exact posterior over latent cluster assignments, yielding soft responsibilities between 0 and 1."
+        hint: "Think about what hidden quantity is missing when you try to compute a weighted average for cluster k.",
+        explanation: "Without the E-step's soft posterior responsibilities $\\gamma_{nk} = p(z_n = k \\mid x_n, \\theta)$, we do not know how much each point belongs to cluster $k$. Computing $\\gamma_{nk}$ makes the ELBO tight and reduces the M-step to exact weighted averages."
       }
     },
     {
       id: "step-2",
       title: "Monotone ELBO Ascent and Cluster Separation",
-      body: "Now inspect closely overlapping clusters at Cluster Separation 1.6 after 2 EM iterations. The colors of points between neighboring clusters stay muddy because their **soft responsibilities** $\\gamma_{nk}$ remain split across competing ellipses. Look at the right-hand panel: every blue dot marks one completed EM cycle, with the current iteration highlighted in orange. Raise both EM Iterations to at least 10 and Cluster Separation to at least 2.6, and notice how wider gaps push the curve higher and speed up convergence.",
-      tryPrompt: "Raise EM iterations to 10 or more and increase Cluster Separation to at least 2.6.",
+      body: "In Step 1, the three clouds were already moderately spaced apart. Here we deliberately push the clusters closer together after only a couple of iterations so their edges overlap. Notice how points sitting in the overlap zone keep muddy blended colors because their responsibilities $\\gamma_{nk}$ stay uncertain between neighboring Gaussians, dragging the right-hand ELBO curve down to a lower plateau.\n\nExplore how cluster geometry interacts with convergence speed. Widen the spacing between the three clouds until their membership colors become crisp and unmistakable, and run EM deep into its flat converged tail on the right panel. Notice that every completed cycle moves the orange marker upward or holds it flat, never stepping downward, even when clusters overlap.",
+      tryPrompt: "Pull the overlapping clouds clearly apart and run EM deep into its converged plateau while verifying that the ELBO never steps down.",
       visibleControls: ["view", "emSteps", "sep"],
       visibleLayers: ["elboCurve"],
       focusHandles: ["m6-em-steps"],
@@ -456,15 +457,16 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
           id: "bridge-em-elbo",
           kicker: "Bridge: Convergence Geometry",
           title: "Why ELBO Never Steps Downward",
-          body: "Why can an EM cycle never step downward on the log-likelihood curve? In the E-step, setting $q(Z) = p(Z \\mid X, \\theta^{(t)})$ makes the Kullback-Leibler divergence $D_{\\mathrm{KL}}(q \\parallel p)$ exactly zero, so the ELBO touches the true log-likelihood $\\ln p(X \\mid \\theta)$ tangentially at the current parameters. In the M-step, maximizing that lower bound over $\\theta$ pushes the ELBO up, which drags the true log-likelihood up by at least as much until a stationary point is reached. When $q(Z)$ must be restricted to a simpler family, [Lab M.10](#lab=variational-inference-ep-sparse-gp) generalizes this exact same bound.",
-          callout: "Notice how well-separated clusters converge rapidly while overlapping clusters plateau lower.",
+          body: "In Step 1, you watched the orange marker climb smoothly along the blue ELBO curve without ever taking a step backward. Why is that monotone ascent guaranteed with no step-size tuning? In the E-step, setting $q(Z)$ equal to the exact posterior $p(Z \\mid X, \\theta^{(t)})$ makes the KL gap $D_{\\mathrm{KL}}(q \\parallel p)$ exactly zero. That forces the lower bound curve to kiss the true log-likelihood $\\ln p(X \\mid \\theta)$ tangentially right at our current parameters.\n\nIn the M-step, we hold $q(Z)$ fixed and maximize that touching lower bound over $\\theta$. Because the true log-likelihood always sits on or above the ELBO, pushing the floor upward automatically pushes the true log-likelihood upward by at least as much. When real models become too complex for an exact E-step, [Lab M.10](#lab=variational-inference-ep-sparse-gp) restricts $q(Z)$ to a simpler family and uses this same ELBO machinery. Next, see how cluster overlap slows convergence while still preserving monotone ascent.",
+          callout: "Every E-step touches the true likelihood tangentially, so maximizing the bound in the M-step can never decrease likelihood.",
           presetPatch: { view: "em", emSteps: 8, sep: 1.5 }
         }
       ],
-      whyExplanation: "Separating the clusters removes ambiguity in component posteriors, driving responsibilities toward 0 or 1 so each M-step allocates data cleanly to a single Gaussian. Because the bound is always tight after the E-step, the true marginal log-likelihood cannot decrease without any learning-rate tuning.",
-      takeaway: "Every complete E-M cycle raises or preserves the Evidence Lower Bound until convergence.",
+      whyExplanation: "Wider geometric spacing eliminates posterior ambiguity between neighboring Gaussians, driving soft responsibilities close to `0` or `1` so each M-step estimates cleaner component covariances and reaches a higher log-likelihood ceiling. Because the KL gap resets to zero on every E-step, the lower bound remains tight and guarantees non-decreasing marginal likelihood at every cycle.",
+      takeaway: "Well-separated regimes yield crisp responsibilities and faster convergence, while EM guarantees non-decreasing ELBO at every step.",
       goal: {
-        prompt: "Reach at least 10 EM iterations with Cluster Separation at 2.6 or higher.",
+        prompt: "Produce cleanly separated, single-color clusters and drive EM well into its flat converged ELBO plateau.",
+        hint: "Increase Cluster Separation until the clouds stop overlapping, and raise EM Iterations well into the right side of the ELBO chart.",
         check: (sim: LabM6Sim) => sim.view === "em" && sim.emSteps >= 10 && sim.sep >= 2.6
       },
       formalization: {
@@ -476,8 +478,8 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
     {
       id: "step-3",
       title: "Probabilistic PCA Noise Shrinkage",
-      body: "Switch the Latent Model View to PPCA to see 28 blue observed samples projected onto a dashed 1D principal axis through the orange mean crosshair. Thin gray segments show standard orthogonal PCA projections, while purple dots show PPCA's posterior reconstructions $W \\mathbb{E}[z \\mid x]$. On the right panel, four horizontal gauges compare the top two sample eigenvalues against the current isotropic noise variance $\\sigma^2$ and resulting shrinkage percentage. Raise Noise Variance to 1.5 or higher and watch the purple dots slide steadily inward toward the orange mean.",
-      tryPrompt: "Increase Noise Variance to 1.5 or higher and watch the shrinkage gauge and purple reconstructions pull inward.",
+      body: "Having finished discrete clusters in Steps 1 and 2, look at the `PPCA` view where a single continuous latent factor explains 28 blue sensor points along the dashed principal line through the orange mean crosshair. Thin gray segments show ordinary orthogonal PCA projections, which treat all variation along the axis as pure signal. Purple dots show PPCA's posterior reconstructions $W \\mathbb{E}[z \\mid x]$, which weigh signal against sensor noise.\n\nOn the right panel, four horizontal gauges compare the top two sample eigenvalues against the current isotropic **noise variance** $\\sigma^2$ and the resulting shrinkage percentage. Drive the model into a high-noise regime where sensor jitter rivals the dominant signal eigenvalue, and watch how the purple dots retreat steadily inward toward the orange mean while the gray PCA projections never budge.",
+      tryPrompt: "Drive the PPCA model into a high-noise regime and observe Bayesian shrinkage pulling purple reconstructions toward the orange mean.",
       visibleControls: ["view", "noiseSigma2"],
       visibleLayers: ["ppcaRecon", "pcaRecon", "points"],
       focusHandles: ["m6-ppca-noise"],
@@ -487,15 +489,16 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
           id: "bridge-ppca",
           kicker: "Bridge: Discrete to Continuous Latents",
           title: "From Mixture Indices to Gaussian Subspaces",
-          body: "Up to now, the hidden variable was a discrete cluster index picking one of three Gaussian ellipses. Probabilistic PCA replaces that label with a continuous scalar factor $z \\sim \\mathcal{N}(0, 1)$, generating each 2D observation linearly through $x = W z + \\mu + \\epsilon$ with isotropic noise $\\epsilon \\sim \\mathcal{N}(0, \\sigma^2 I)$. Applying the Gaussian conditioning identities from [Lab M.2](#lab=gaussian-precision-exponential-family) yields a closed-form posterior mean $\\mathbb{E}[z \\mid x]$. As sensor noise grows, the model trusts noisy deviations less and shrinks latent reconstructions smoothly toward the sample mean.",
-          callout: "When observation noise variance dominates signal eigenvalue $\\lambda_1$, the shrinkage factor drops toward zero.",
+          body: "In Steps 1 and 2, the hidden variable was a discrete cluster index choosing one of three separate ellipses. Many physical states, such as joint load or wind speed, vary continuously instead of jumping between buckets. **Probabilistic PCA** replaces the discrete label with a continuous Gaussian dial $z \\sim \\mathcal{N}(0, 1)$ that generates 2D readings through $x = W z + \\mu + \\epsilon$ with isotropic noise $\\epsilon \\sim \\mathcal{N}(0, \\sigma^2 I)$.\n\nWhy is this probabilistic view so useful compared to plain geometric PCA? Using the Gaussian conditioning rules from [Lab M.2](#lab=gaussian-precision-exponential-family), PPCA gives an exact posterior mean $\\mathbb{E}[z \\mid x]$ that automatically discounts noisy readings. When sensor noise $\\sigma^2$ is tiny, PPCA matches orthogonal PCA closely; when noise grows large, PPCA refuses to overfit jitter and shrinks estimates toward the mean. Next, test this shrinkage directly on the live gauges.",
+          callout: "Replacing discrete cluster indices with a Gaussian latent dial turns PCA into a noise-aware Bayesian filter.",
           presetPatch: { view: "ppca", noiseSigma2: 0.2 }
         }
       ],
-      whyExplanation: "Raising isotropic noise variance reduces the estimated signal loading norm $\\|w_{\\mathrm{ML}}\\|^2 = \\max(0, \\lambda_1 - \\sigma^2)$ and lowers the Bayesian shrinkage ratio $\\|w\\|^2 / (\\|w\\|^2 + \\sigma^2)$. As noise rivals the top eigenvalue $\\lambda_1$, optimal linear estimation pulls every reconstruction toward the prior mean to avoid amplifying noise.",
-      takeaway: "PPCA performs Bayesian shrinkage along the principal subspace proportional to signal-to-noise ratio.",
+      whyExplanation: "You just observed optimal linear Bayesian shrinkage under isotropic observation noise. Increasing $\\sigma^2$ trims the maximum-likelihood signal loading norm $\\|w_{\\mathrm{ML}}\\|^2 = \\max(0, \\lambda_1 - \\sigma^2)$ and reduces the attenuation ratio $\\|w\\|^2 / (\\|w\\|^2 + \\sigma^2)$, pulling every purple posterior projection inward toward the prior mean rather than amplifying measurement jitter.",
+      takeaway: "PPCA attenuates latent reconstructions toward the data mean according to the signal-to-noise ratio.",
       goal: {
-        prompt: "Set Noise Variance to 1.5 or higher.",
+        prompt: "Enter a high-noise PPCA regime where sensor noise rivals the top eigenvalue and strong Bayesian shrinkage pulls reconstructions inward.",
+        hint: "Raise Noise Variance using the slider or bottom handle until the noise gauge grows close to the top eigenvalue bar.",
         check: (sim: LabM6Sim) => sim.view === "ppca" && sim.noiseSigma2 >= 1.5
       },
       formalization: {
@@ -504,23 +507,23 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
         citations: ["bishop2006prml"]
       },
       microCheck: {
-        question: "Why do PPCA reconstructions move closer to the data mean as noise variance grows?",
+        question: "A robotic arm streams noisy readings into a PPCA encoder whose sensor noise variance $\\sigma^2$ suddenly triples while true motion stays unchanged. Why do the PPCA reconstructions move closer to the sample mean?",
         options: [
-          "PPCA discards the largest eigenvector and projects onto the smallest",
-          "The posterior mean shrinks latent projections by signal variance over total variance",
-          "Standard PCA automatically subtracts isotropic noise from data points",
-          "PPCA enforces zero correlation between observed dimensions"
+          "PPCA switches from the largest sample eigenvector to the smallest eigenvector once noise grows",
+          "The Bayes-optimal posterior mean scales latent projections down by signal variance divided by signal-plus-noise variance",
+          "Standard orthogonal PCA automatically subtracts isotropic noise from every data point before projection",
+          "PPCA discards the covariance matrix and forces all observed channels to be statistically independent"
         ],
         correctIndex: 1,
-        hint: "Look at the denominator (W^T W + sigma^2 I) in the latent posterior expectation.",
-        explanation: "Because observations combine true latent signal with noise variance sigma^2, the Bayes-optimal linear estimator attenuates projections by ||w||^2 / (||w||^2 + sigma^2)."
+        hint: "Inspect how $\\sigma^2$ sits in the denominator of $(W^\\top W + \\sigma^2 I)^{-1} W^\\top (x - \\mu)$.",
+        explanation: "Because each observation blends latent signal with isotropic noise $\\sigma^2$, the Gaussian posterior attenuates projections by $\\|w\\|^2 / (\\|w\\|^2 + \\sigma^2)$. Tripling $\\sigma^2$ shrinks that gain toward zero so noise is not amplified."
       }
     },
     {
       id: "step-4",
       title: "Factor Analysis vs. PPCA and FastICA Demixing",
-      body: "Switch to the FA & ICA view to examine both anisotropic noise and blind source separation side by side. On the left panel, heavy vertical jitter pulls the solid orange PPCA axis far off the dashed green 45-degree true signal, while the solid blue Factor Analysis axis absorbs channel Y's variance in diagonal $\\Psi$ and stays accurate. On the right panel, 300 **ZCA-whitened** samples from two mixed Laplace sources form a tilted four-armed star. Drag the Unmix Deg handle or adjust Unmixing Angle until the star turns green and excess kurtosis peaks near the optimum.",
-      tryPrompt: "Adjust Unmixing Angle until excess kurtosis matches the FastICA optimum (around 35 degrees for the default mixture).",
+      body: "Now compare both extensions from Slides 4 and 5 side by side in the `FA & ICA` view. On the left panel, heavy vertical jitter on channel Y fools isotropic PPCA into tilting its orange axis away from the dashed green 45-degree true signal, while the solid blue **Factor Analysis** axis absorbs channel Y's noise inside diagonal $\\Psi$ and stays accurate. Try varying Channel Y Noise to see how much farther PPCA drifts than FA.\n\nOn the right panel, 300 **ZCA-whitened** samples from two mixed super-Gaussian Laplace sources form a tilted four-armed star. Because whitening equalized variance in every direction, second-order covariance cannot tell which way the star points. Rotate the unmixing frame until the four star arms lock cleanly onto the horizontal and vertical axes, turning the cloud green and driving **excess kurtosis** right to its peak.",
+      tryPrompt: "Rotate the whitened star cloud until its four arms align with the coordinate axes and excess kurtosis peaks at the FastICA optimum.",
       visibleControls: ["view", "sensorNoiseY", "icaAngleDeg", "icaMixAngleDeg"],
       visibleLayers: ["fa", "ica"],
       focusHandles: ["m6-fa-noise", "m6-ica-angle"],
@@ -530,15 +533,16 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
           id: "bridge-fa-ica",
           kicker: "Bridge: Isotropic vs. Diagonal & Non-Gaussian",
           title: "Fixing Heteroscedastic Noise and Rotational Ambiguity",
-          body: "Switching from isotropic $\\sigma^2 I$ to diagonal $\\Psi = \\operatorname{diag}(\\psi_x, \\psi_y)$ fixes heteroscedastic sensor noise, keeping Factor Analysis accurate even when one channel vibrates violently. Yet even FA has a hidden blind spot when the latent vector is Gaussian: any orthogonal rotation $W \\mapsto W R$ produces the exact same marginal covariance $W W^\\top + \\Psi$. Independent Component Analysis breaks that rotational tie whenever physical sources are non-Gaussian. After symmetric ZCA whitening normalizes covariance to $I$, rotating to maximize fourth-order excess kurtosis isolates the true independent axes.",
-          callout: "Watch how Factor Analysis stays locked onto the true 45-degree signal while FastICA aligns the star arms.",
+          body: "In Step 3, isotropic PPCA worked cleanly when both axes shared one noise level $\\sigma^2$. Once one sensor vibrates far more than the other, PPCA misreads that private jitter as shared variance. Switching to diagonal noise $\\Psi = \\operatorname{diag}(\\psi_x, \\psi_y)$ in **Factor Analysis** isolates per-sensor variance and restores the true latent axis.\n\nYet even Factor Analysis hits a fundamental wall when two hidden Gaussian sources are mixed: multiplying $W$ by any orthogonal rotation matrix $R$ leaves the marginal covariance $W W^\\top + \\Psi$ completely unchanged. **Independent Component Analysis** solves that rotational tie whenever real sources are non-Gaussian. After symmetric ZCA whitening removes all second-order correlation, maximizing fourth-order **excess kurtosis** finds the unique non-Gaussian axes. Next, perform that demixing rotation yourself.",
+          callout: "Diagonal noise solves heteroscedastic skew, while fourth-order kurtosis resolves the rotational blind spot left by whitening.",
           presetPatch: { view: "fa_ica", sensorNoiseY: 1.6, icaAngleDeg: 0, icaMixAngleDeg: 35 }
         }
       ],
-      whyExplanation: "Second-order statistics cannot resolve the orthogonal mixing angle left after ZCA whitening forces sample covariance to the identity matrix. Maximizing excess kurtosis $\\mathbb{E}[u^4] - 3$ searches for directions with the sharpest peaks and heaviest tails, recovering the sparse super-Gaussian Laplace sources up to sign and axis swap.",
-      takeaway: "Factor Analysis models per-channel noise variance, while FastICA exploits non-Gaussianity to unmix orthogonal rotations.",
+      whyExplanation: "You just recovered the hidden mixing rotation that second-order covariance cannot identify. After ZCA whitening normalizes the sample covariance to the identity matrix, every orthogonal angle yields identical variance; maximizing fourth-order excess kurtosis $\\mathbb{E}[u^4] - 3$ isolates the sharpest, heaviest-tailed projections, aligning the independent Laplace sources up to sign and axis swap.",
+      takeaway: "Factor Analysis isolates per-channel noise variance, while FastICA uses non-Gaussianity to break rotational ambiguity.",
       goal: {
-        prompt: "Tune Unmixing Angle within 0.15 kurtosis of the FastICA optimum.",
+        prompt: "Align the four-armed whitened star squarely onto the coordinate axes so excess kurtosis matches the FastICA peak.",
+        hint: "Adjust Unmixing Angle or drag the Unmix handle until the tilted star arms lie horizontally and vertically and the cloud turns green.",
         check: (sim: LabM6Sim) => {
           if (sim.view !== "fa_ica") return false;
           const res = computeFactorAnalysisAndIca({
@@ -552,19 +556,19 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
       formalization: {
         label: "Factor Analysis & Excess Kurtosis",
         formula: "x = W z + \\mu + \\epsilon, \\quad \\epsilon \\sim \\mathcal{N}(0, \\Psi), \\quad \\kappa(u) = \\mathbb{E}[u^4] - 3",
-        citations: ["bishop2006prml"]
+        citations: ["bishop2006prml", "hyvarinen2000ica"]
       },
       microCheck: {
-        question: "Why does Factor Analysis outperform isotropic PPCA when channel Y has much higher noise than channel X?",
+        question: "A drone combines a low-noise optical encoder on channel X with a heavily vibrating IMU on channel Y. Why does Factor Analysis recover the true shared motion axis accurately while PPCA skews toward channel Y?",
         options: [
-          "Factor Analysis applies a nonlinear kernel before eigendecomposition",
-          "Factor Analysis maximizes fourth-order kurtosis instead of likelihood",
-          "Factor Analysis fits a diagonal noise covariance Psi so channel-specific noise does not skew W",
-          "Factor Analysis forces the loading vector W to have unit L1 norm"
+          "Factor Analysis maps raw sensor readings through a nonlinear RBF kernel before computing eigenvectors",
+          "Factor Analysis replaces Gaussian likelihood with fourth-order kurtosis maximization",
+          "Factor Analysis fits a diagonal noise matrix $\\Psi = \\operatorname{diag}(\\psi_x, \\psi_y)$ that absorbs channel Y's private jitter without rotating $W$",
+          "Factor Analysis normalizes both sensor axes to unit $L_1$ length prior to fitting"
         ],
         correctIndex: 2,
-        hint: "Compare isotropic sigma^2 I in PPCA with diagonal Psi = diag(psi_1, psi_2) in Factor Analysis.",
-        explanation: "Factor Analysis allows each observed coordinate to have its own noise variance psi_i, preventing a single noisy sensor from rotating the inferred shared factor."
+        hint: "Compare a single shared scalar noise $\\sigma^2 I$ against separate per-channel variances $\\Psi$.",
+        explanation: "Because PPCA enforces equal noise variance across both sensors, it treats channel Y's extra vibration as shared signal and tilts its axis vertically. Factor Analysis absorbs that private noise into $\\psi_y$, leaving the shared factor $W$ unskewed."
       }
     }
   ],
@@ -572,100 +576,184 @@ export const labM6EmVariationalPpca: LabDefinition<LabM6Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "E-Step Purpose",
-      question: "What is the primary role of the E-step in Gaussian Mixture Expectation-Maximization?",
+      title: "Why GMM Needs EM",
+      question: "Why can we not solve for the maximum-likelihood parameters of a Gaussian Mixture Model in a single closed-form algebraic step like a single Gaussian?",
       options: [
-        "Updating component covariance matrices via Cholesky factorization",
-        "Maximizing complete-data log-likelihood with fixed weights",
-        "Computing posterior responsibilities of latent components for each point",
-        "Estimating isotropic noise variance shrinkage factors"
+        "Because Gaussian covariance matrices are never invertible in two dimensions",
+        "Because the EM objective requires an explicit learning rate that diverges on one-shot updates",
+        "Because unobserved cluster labels trap a weighted sum of densities inside each logarithm, coupling all components together",
+        "Because mixture weights $\\pi_k$ can take negative values whenever clusters overlap"
       ],
       correctIndex: 2,
-      hint: "E stands for Expectation of the discrete latent component indicator.",
-      explanation: "The E-step evaluates the posterior probability (responsibility) that each Gaussian component generated each observed sample under current parameters."
+      hint: "Look inside $\\ln \\sum_k \\pi_k \\mathcal{N}(x_n \\mid \\mu_k, \\Sigma_k)$ and ask what happens when you differentiate with respect to $\\mu_k$.",
+      explanation: "A sum inside a logarithm does not split into independent per-cluster terms, so every parameter depends on the posterior responsibilities of every other component. EM introduces soft responsibilities $\\gamma_{nk}$ to decouple each M-step."
     },
     {
       id: "q2",
-      title: "EM Monotone Ascent",
-      question: "In GMM EM convergence, what guarantees that marginal log-likelihood never decreases across iterations?",
+      title: "Monotone ELBO Guarantee",
+      question: "While running GMM EM on overlapping clusters, an engineer worries the algorithm might overshoot and lower the marginal log-likelihood $\\ln p(X \\mid \\theta)$. Why is that impossible in exact EM?",
       options: [
-        "Convexity of the mixture proportions",
-        "Orthogonalization of component mean vectors",
-        "Clamping all eigenvalues to unit variance",
-        "Maximizing the tight Evidence Lower Bound in the M-step"
+        "Because GMM log-likelihood is strictly concave with one unique global peak",
+        "Because every M-step orthogonalizes the cluster means so components cannot interact",
+        "Because the E-step clips all covariance eigenvalues below unity",
+        "Because the E-step zeroes $D_{\\mathrm{KL}}(q \\parallel p)$ so the ELBO touches $\\ln p(X \\mid \\theta)$ tangentially, and the M-step raises that lower bound"
       ],
       correctIndex: 3,
-      hint: "After the E-step makes the bound tight, the M-step raises the bound.",
-      explanation: "Because the E-step matches q to the exact posterior (zero KL gap) and the M-step maximizes the ELBO over parameters, the marginal log-likelihood cannot decrease."
+      hint: "Use the identity $\\ln p(X \\mid \\theta) = \\mathcal{L}(q, \\theta) + D_{\\mathrm{KL}}(q \\parallel p)$ and check the KL term right after the E-step.",
+      explanation: "Setting $q(Z) = p(Z \\mid X, \\theta^{(t)})$ makes the KL gap zero, so $\\mathcal{L}$ equals $\\ln p$ at the current iterate. Maximizing $\\mathcal{L}$ over $\\theta$ in the M-step guarantees the new true log-likelihood is at least as high as before."
     },
     {
       id: "q3",
-      title: "PPCA vs. Standard PCA",
-      question: "What distinguishes Probabilistic PCA from standard orthogonal PCA?",
+      title: "PPCA Bayesian Shrinkage",
+      question: "Two identical datasets are projected onto their first principal axis, one with standard orthogonal PCA and one with PPCA at high isotropic noise variance $\\sigma^2$. How do their reconstructions differ?",
       options: [
-        "PPCA requires non-linear RBF kernel mappings",
-        "PPCA defines a generative linear-Gaussian model with explicit isotropic noise variance",
-        "PPCA eliminates the need for covariance eigenvalues",
-        "PPCA restricts latent variables to discrete categorical states"
+        "Standard PCA drops the mean completely while PPCA centers every point at the origin",
+        "PPCA shrinks every reconstruction inward toward the sample mean by the signal-to-total variance ratio, whereas standard PCA projects orthogonally with zero shrinkage",
+        "PPCA rotates the principal axis by 90 degrees whenever $\\sigma^2$ exceeds the second eigenvalue",
+        "Standard PCA and PPCA produce identical point coordinates regardless of $\\sigma^2$"
       ],
       correctIndex: 1,
-      hint: "Think about the generative noise term epsilon added to Wz + mu.",
-      explanation: "PPCA formulates dimensionality reduction as a generative Gaussian latent variable model with isotropic observation noise $\\sigma^2 I$, inducing Bayesian shrinkage."
+      hint: "Compare orthogonal projection against the PPCA posterior mean $(W^\\top W + \\sigma^2 I)^{-1} W^\\top (x - \\mu)$.",
+      explanation: "Standard PCA treats all along-axis scatter as pure signal. PPCA models explicit isotropic noise $\\sigma^2 I$, so Bayes' rule attenuates latent estimates toward the prior mean in proportion to signal variance over total variance."
     },
     {
       id: "q4",
-      title: "Factor Analysis Resilience",
-      question: "When one sensor channel suffers much larger independent noise than others, why does Factor Analysis recover the latent axis better than PPCA?",
+      title: "Rescaling Sensor Units in FA vs PPCA",
+      question: "Suppose you convert channel Y from meters to millimeters (multiplying its numbers and noise by `1000`) while leaving channel X in meters. Which latent subspace model stays aligned with the true shared factor?",
       options: [
-        "Factor Analysis models separate diagonal noise variances for each sensor channel",
-        "Factor Analysis ignores sample cross-covariances completely",
-        "PPCA assumes zero mean while Factor Analysis centers the data",
-        "Factor Analysis whitens the data before computing cluster responsibilities"
+        "Factor Analysis, because its diagonal noise matrix $\\Psi$ absorbs channel-specific scale and variance without skewing the shared factor",
+        "Isotropic PPCA, because $\\sigma^2 I$ automatically rescales each coordinate independently",
+        "Standard PCA, because eigenvectors of the raw covariance matrix are invariant to arbitrary per-axis scaling",
+        "Neither model, because linear-Gaussian models cannot handle positive variances"
       ],
       correctIndex: 0,
-      hint: "Compare $\\sigma^2 I$ against $\\Psi = \\operatorname{diag}(\\psi_1, \\dots, \\psi_D)$.",
-      explanation: "PPCA forces equal noise variance across all coordinates, mistaking high channel noise for shared signal variance, whereas Factor Analysis absorbs per-channel noise in $\\Psi$."
+      hint: "Ask which model allows channel X and channel Y to carry completely different noise variances.",
+      explanation: "Both PCA and isotropic PPCA assume a shared isotropic scale, so inflating channel Y pulls their principal axis straight onto Y. Factor Analysis is scale-covariant because $\\Psi = \\operatorname{diag}(\\psi_x, \\psi_y)$ absorbs per-channel variance."
     },
     {
       id: "q5",
-      title: "FastICA Demixing Principle",
-      question: "After ZCA whitening removes all pairwise correlations between mixed signals, how does FastICA identify the true unmixing rotation?",
+      title: "Why Whitening Alone Cannot Unmix Voices",
+      question: "After ZCA whitening transforms two mixed microphone recordings to identity covariance $I$, why can FastICA still recover the original speakers while PCA cannot?",
       options: [
-        "By choosing the eigenvector with the largest sample variance",
-        "By minimizing the diagonal elements of the residual noise matrix",
-        "By rotating the whitened signals to maximize non-Gaussianity such as excess kurtosis",
-        "By running k-means clustering on the whitened coordinates"
+        "Because ZCA whitening deletes the quieter speaker from the covariance matrix",
+        "Because FastICA computes exact cluster responsibilities using a three-component GMM",
+        "Because any orthogonal rotation preserves identity covariance, so FastICA maximizes fourth-order non-Gaussianity (excess kurtosis) to identify the true source axes",
+        "Because PCA requires non-Gaussian priors whereas FastICA assumes both voices are exact Gaussians"
       ],
       correctIndex: 2,
-      hint: "Second-order covariance is invariant to rotation after whitening, so higher-order statistics are required.",
-      explanation: "Because whitened variables already have identity covariance for any orthogonal rotation, FastICA maximizes non-Gaussianity (such as excess kurtosis $\\mathbb{E}[u^4] - 3$) to separate independent sources."
+      hint: "If $z$ has covariance $I$, what is the covariance of $R z$ for any rotation matrix $R$?",
+      explanation: "Any rotation $R$ preserves $(R z)(R z)^\\top$ in expectation as $R I R^\\top = I$, leaving second-order methods blind. Because independent physical sources are typically non-Gaussian, maximizing excess kurtosis $\\mathbb{E}[u^4] - 3$ uniquely identifies the unmixing rotation up to sign and permutation."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "EM as Coordinate Ascent on the ELBO",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Why Incomplete-Data Mixture Likelihoods Lack Closed-Form Maxima",
       category: "theory",
-      markdown: "Expectation-Maximization alternates setting $q(Z) = p(Z \\mid X, \\theta)$ with maximizing the complete-data expected log-likelihood over $\\theta$. When the exact posterior $p(Z \\mid X, \\theta)$ itself becomes intractable, restricting $q$ to a factorized family yields Mean-Field Variational Inference and Expectation Propagation in [Lab M.10](#lab=variational-inference-ep-sparse-gp).",
-      formula: "\\mathcal{L}(q, \\theta) = \\mathbb{E}_{q}[\\ln p(X, Z \\mid \\theta)] - \\mathbb{E}_{q}[\\ln q(Z)]",
+      markdown: "For $N$ independent observations $X = \\{x_1, \\dots, x_N\\}$ under a $K$-component Gaussian Mixture Model, the marginal log-likelihood is $\\ln p(X \\mid \\theta) = \\sum_{n=1}^N \\ln \\sum_{k=1}^K \\pi_k \\mathcal{N}(x_n \\mid \\mu_k, \\Sigma_k)$. Taking derivatives with respect to $\\mu_k$ produces posterior weights $\\gamma_{nk}$ that themselves depend nonlinearly on all $\\pi_j, \\mu_j, \\Sigma_j$. Moreover, unconstrained MLE contains degenerate singularities where a single component collapses onto one data point ($\\Sigma_k \\to 0$) and drives likelihood to $+\\infty$, so practical implementations add small covariance jitter or Bayesian priors.",
+      formula: "\\ln p(X \\mid \\theta) = \\sum_{n=1}^N \\ln \\left( \\sum_{k=1}^K \\pi_k \\mathcal{N}(x_n \\mid \\mu_k, \\Sigma_k) \\right)",
       citations: ["bishop2006prml"]
     },
     {
-      id: "dd-2",
-      title: "PPCA, Factor Analysis, and Gaussian Conditioning",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "E-Step Posterior Responsibilities and Weighted M-Step Equations",
       category: "theory",
-      markdown: "Both PPCA ($\\Psi = \\sigma^2 I$) and Factor Analysis ($\\Psi = \\operatorname{diag}(\\psi_1, \\dots, \\psi_D)$) induce a structured marginal Gaussian $\\mathcal{N}(\\mu, W W^\\top + \\Psi)$ and closed-form latent posterior via the Gaussian conditioning identities studied in [Lab M.2](#lab=gaussian-precision-exponential-family). While PPCA scales with the data covariance eigenspectrum, Factor Analysis is scale-covariant to per-channel measurement units.",
-      formula: "\\Sigma = W W^\\top + \\Psi, \\quad G = (I + W^\\top \\Psi^{-1} W)^{-1}",
+      markdown: "Applying Bayes' theorem in the E-step gives $\\gamma_{nk} = \\pi_k \\mathcal{N}(x_n \\mid \\mu_k, \\Sigma_k) / \\sum_j \\pi_j \\mathcal{N}(x_n \\mid \\mu_j, \\Sigma_j)$. Defining effective cluster counts $N_k = \\sum_{n=1}^N \\gamma_{nk}$, setting the gradient of the expected complete-data log-likelihood to zero yields closed-form M-step updates: $\\pi_k^{\\mathrm{new}} = N_k / N$, $\\mu_k^{\\mathrm{new}} = N_k^{-1} \\sum_n \\gamma_{nk} x_n$, and $\\Sigma_k^{\\mathrm{new}} = N_k^{-1} \\sum_n \\gamma_{nk}(x_n - \\mu_k^{\\mathrm{new}})(x_n - \\mu_k^{\\mathrm{new}})^\\top$. Evaluating responsibilities in log-space via log-sum-exp prevents floating-point underflow in high dimensions.",
+      formula: "\\gamma_{nk} = \\frac{\\pi_k \\mathcal{N}(x_n \\mid \\mu_k, \\Sigma_k)}{\\sum_{j=1}^K \\pi_j \\mathcal{N}(x_n \\mid \\mu_j, \\Sigma_j)}, \\quad N_k = \\sum_{n=1}^N \\gamma_{nk}",
       citations: ["bishop2006prml"]
     },
     {
-      id: "dd-3",
-      title: "Independent Component Analysis and Cocktail-Party Demixing",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Maximum Likelihood Solution and Shrinkage in Probabilistic PCA",
+      category: "theory",
+      markdown: "Marginalizing the standard Gaussian latent $z \\sim \\mathcal{N}(0, I_M)$ in $x = W z + \\mu + \\epsilon$ with $\\epsilon \\sim \\mathcal{N}(0, \\sigma^2 I_D)$ yields marginal density $p(x) = \\mathcal{N}(x \\mid \\mu, W W^\\top + \\sigma^2 I_D)$. Tipping and Bishop proved that the exact ML loading matrix is $W_{\\mathrm{ML}} = U_M (L_M - \\sigma^2 I_M)^{1/2} R$, where $U_M$ holds the top $M$ sample eigenvectors, $L_M$ holds their eigenvalues, and $R$ is an arbitrary orthogonal rotation. Conditioning $z$ on $x$ produces the shrinkage matrix $M = W^\\top W + \\sigma^2 I_M$, which recovers orthogonal PCA smoothly in the zero-noise limit $\\sigma^2 \\to 0$.",
+      formula: "W_{\\mathrm{ML}} = U_M (L_M - \\sigma^2 I_M)^{1/2} R, \\quad \\mathbb{E}[z \\mid x] = M^{-1} W^\\top (x - \\mu)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Scale Covariance of Factor Analysis Under Diagonal Noise",
+      category: "architecture",
+      markdown: "Factor Analysis generalizes PPCA by replacing isotropic $\\sigma^2 I$ with diagonal $\\Psi = \\operatorname{diag}(\\psi_1, \\dots, \\psi_D)$, giving marginal covariance $C = W W^\\top + \\Psi$. Notice that off-diagonal correlations $C_{ij}$ ($i \\neq j$) are explained strictly by shared latent structure $W W^\\top$, while private sensor variance sits on the diagonal $\\psi_i$. If coordinate $i$ is rescaled by $a_i$, updating row $i$ of $W$ by $a_i$ and $\\psi_i$ by $a_i^2$ leaves the maximum-likelihood latent subspace exact, a property isotropic PPCA lacks. Unlike PPCA, FA has no closed-form eigendecomposition and is typically fitted via EM.",
+      formula: "C = W W^\\top + \\Psi, \\quad G = (I + W^\\top \\Psi^{-1} W)^{-1}, \\quad \\mathbb{E}[z \\mid x] = G W^\\top \\Psi^{-1} (x - \\mu)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "ZCA Whitening and Higher-Order Cumulants in FastICA",
       category: "systems",
-      markdown: "In blind source separation, sensors record linear mixtures $x = A s$ of independent non-Gaussian sources. Symmetric ZCA whitening transforms $x$ to unit covariance, leaving only an unknown orthogonal rotation matrix $R$. Maximizing fourth-order excess kurtosis $\\mathbb{E}[(w^\\top z)^4] - 3$ via fixed-point FastICA updates recovers the independent source axes up to sign and permutation.",
-      formula: "w \\leftarrow \\mathbb{E}[z (w^\\top z)^3] - 3 w, \\quad w \\leftarrow w / \\|w\\|",
+      markdown: "Given mixed observations $x = A s$ from independent unit-variance sources $s$, symmetric ZCA whitening computes $z = \\Sigma_x^{-1/2} (x - \\mu) = V D^{-1/2} V^\\top (x - \\mu)$, ensuring $\\mathbb{E}[z z^\\top] = I$ while staying as close as possible to the original axes. Any unmixing vector $w$ with $\\|w\\|_2 = 1$ yields $u = w^\\top z$ with unit variance, so second-order statistics are completely flat across rotations. By the Central Limit Theorem, mixtures of independent non-Gaussian sources become more Gaussian than individual sources; FastICA therefore maximizes non-Gaussianity via excess kurtosis or robust negentropy contrasts.",
+      formula: "z = \\Sigma_x^{-1/2} (x - \\mu), \\quad \\kappa(w^\\top z) = \\mathbb{E}[(w^\\top z)^4] - 3",
+      citations: ["hyvarinen2000ica", "bishop2006prml"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "EM as Alternating Coordinate Ascent on the Free Energy",
+      category: "theory",
+      markdown: "Neal and Hinton reframed Expectation-Maximization as coordinate ascent on a single joint functional $\\mathcal{L}(q, \\theta) = \\mathbb{E}_q[\\ln p(X, Z \\mid \\theta)] + H[q]$. The E-step maximizes $\\mathcal{L}$ over the distribution $q(Z)$ for fixed $\\theta$, whose exact optimum is the posterior $p(Z \\mid X, \\theta)$. The M-step maximizes $\\mathcal{L}$ over $\\theta$ for fixed $q(Z)$. This unified view directly enables generalized EM, incremental online EM, and variational inference ([Lab M.10](#lab=variational-inference-ep-sparse-gp)) whenever exact posteriors are intractable.",
+      formula: "\\mathcal{L}(q, \\theta) = \\mathbb{E}_q[\\ln p(X, Z \\mid \\theta)] - \\mathbb{E}_q[\\ln q(Z)]",
       citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-em-elbo",
+      slideId: "bridge-em-elbo",
+      title: "Proof of Monotone Log-Likelihood Ascent via Jensen's Inequality",
+      category: "theory",
+      markdown: "For any distribution $q(Z)$, decomposing $\\ln p(X \\mid \\theta) = \\mathcal{L}(q, \\theta) + D_{\\mathrm{KL}}(q \\parallel p(Z \\mid X, \\theta))$ and invoking Gibbs' inequality $D_{\\mathrm{KL}} \\ge 0$ guarantees $\\ln p(X \\mid \\theta) \\ge \\mathcal{L}(q, \\theta)$. After the E-step sets $q^{(t)} = p(Z \\mid X, \\theta^{(t)})$, equality holds at $\\theta^{(t)}$. Maximizing $\\mathcal{L}(q^{(t)}, \\theta)$ in the M-step yields $\\ln p(X \\mid \\theta^{(t+1)}) \\ge \\mathcal{L}(q^{(t)}, \\theta^{(t+1)}) \\ge \\mathcal{L}(q^{(t)}, \\theta^{(t)}) = \\ln p(X \\mid \\theta^{(t)})$. Note that monotone ascent guarantees convergence to a local stationary point, not necessarily the global maximum, making initialization (such as k-means++) crucial.",
+      formula: "\\ln p(X \\mid \\theta^{(t+1)}) \\ge \\mathcal{L}(q^{(t)}, \\theta^{(t+1)}) \\ge \\mathcal{L}(q^{(t)}, \\theta^{(t)}) = \\ln p(X \\mid \\theta^{(t)})",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Convergence Rate and the Fraction of Missing Information",
+      category: "systems",
+      markdown: "Although EM never requires a learning rate, its linear convergence rate near a local optimum $\\theta^*$ is governed by the largest eigenvalue of the missing-information matrix $I_{\\mathrm{complete}}^{-1} I_{\\mathrm{missing}}$. When clusters overlap heavily, posterior responsibilities $\\gamma_{nk}$ sit far from `{0, 1}`, creating a large fraction of missing information and slow crawling convergence. As cluster separation grows, responsibilities sharpen toward one-hot indicators, $I_{\\mathrm{missing}} \\to 0$, and EM converges in just a handful of iterations with higher final log-likelihood.",
+      formula: "\\theta^{(t+1)} - \\theta^* \\approx \\left(I_{\\mathrm{complete}}^{-1} I_{\\mathrm{missing}}\\right)(\\theta^{(t)} - \\theta^*)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-ppca",
+      slideId: "bridge-ppca",
+      title: "Gaussian Conditioning and Posterior Uncertainty in Latent Subspaces",
+      category: "theory",
+      markdown: "Because both the latent prior $p(z) = \\mathcal{N}(0, I)$ and the linear sensor likelihood $p(x \\mid z) = \\mathcal{N}(W z + \\mu, \\sigma^2 I)$ are Gaussian, their joint distribution is jointly Gaussian. Applying the block-matrix conditioning identities from [Lab M.2](#lab=gaussian-precision-exponential-family) yields posterior $p(z \\mid x) = \\mathcal{N}(M^{-1} W^\\top (x - \\mu), \\sigma^2 M^{-1})$ with $M = W^\\top W + \\sigma^2 I$. Unlike deterministic PCA, PPCA therefore supplies both a denoised mean and a posterior covariance $\\sigma^2 M^{-1}$, and it handles missing coordinates naturally by marginalizing unobserved dimensions.",
+      formula: "p(z \\mid x) = \\mathcal{N}\\!\\left(M^{-1} W^\\top (x - \\mu),\\; \\sigma^2 M^{-1}\\right), \\quad M = W^\\top W + \\sigma^2 I",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Eigenvalue Thresholding and Signal Collapse When Noise Dominates",
+      category: "systems",
+      markdown: "In 1D PPCA with top sample eigenvalue $\\lambda_1$ and imposed isotropic noise variance $\\sigma^2$, the maximum-likelihood loading squared norm is $\\|w_{\\mathrm{ML}}\\|^2 = \\max(0, \\lambda_1 - \\sigma^2)$. Substituting this into the posterior mean gives shrinkage ratio $\\|w_{\\mathrm{ML}}\\|^2 / (\\|w_{\\mathrm{ML}}\\|^2 + \\sigma^2) = \\max(0, 1 - \\sigma^2 / \\lambda_1)$. Once $\\sigma^2 \\ge \\lambda_1$, the data cannot distinguish signal from isotropic noise along the leading axis, so $w_{\\mathrm{ML}} = 0$ and every reconstruction collapses cleanly onto the sample mean $\\mu$.",
+      formula: "\\|w_{\\mathrm{ML}}\\|^2 = \\max(0, \\lambda_1 - \\sigma^2), \\quad \\text{shrinkage} = \\frac{\\|w_{\\mathrm{ML}}\\|^2}{\\|w_{\\mathrm{ML}}\\|^2 + \\sigma^2}",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-fa-ica",
+      slideId: "bridge-fa-ica",
+      title: "Rotational Identifiability: Gaussian Factor Models vs Non-Gaussian ICA",
+      category: "theory",
+      markdown: "In any linear-Gaussian latent model $x = W z + \\mu + \\epsilon$ with $z \\sim \\mathcal{N}(0, I)$, substituting $\\tilde{W} = W R$ for any orthogonal matrix $R R^\\top = I$ leaves the marginal covariance $\\tilde{W}\\tilde{W}^\\top + \\Psi = W R R^\\top W^\\top + \\Psi = W W^\\top + \\Psi$ identically unchanged. Thus Gaussian latent factors are only identifiable up to an arbitrary rotation. The Darmois-Skitovich theorem proves that when at most one independent component is Gaussian, the mixing matrix $A$ becomes uniquely identifiable up to sign flips and channel permutation.",
+      formula: "(W R)(W R)^\\top + \\Psi = W W^\\top + \\Psi \\quad \\forall\\, R^\\top R = I",
+      citations: ["bishop2006prml", "hyvarinen2000ica"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Fixed-Point FastICA Updates and Kurtosis vs Negentropy Robustness",
+      category: "systems",
+      markdown: "FastICA finds stationary points of fourth-order excess kurtosis $\\kappa(w^\\top z) = \\mathbb{E}[(w^\\top z)^4] - 3$ on the unit sphere $\\|w\\|_2 = 1$ using a Newton-like fixed-point update $w^+ = \\mathbb{E}[z (w^\\top z)^3] - 3 w$, followed by renormalization $w \\leftarrow w^+ / \\|w^+\\|_2$, achieving cubic convergence without a step-size parameter. While kurtosis is analytically transparent on Laplace sources ($\\kappa = 3$), it is sensitive to extreme outliers in real sensor streams; production FastICA systems therefore often replace $u^4$ with smoother non-quadratic contrasts like $\\ln\\cosh(a u)$ or $-\\exp(-u^2 / 2)$.",
+      formula: "w^+ = \\mathbb{E}\\!\\left[z (w^\\top z)^3\\right] - 3 w, \\quad w \\leftarrow \\frac{w^+}{\\|w^+\\|_2}",
+      citations: ["hyvarinen2000ica", "bishop2006prml"]
     }
   ],
 

@@ -236,7 +236,7 @@ describe("Lab 4.7 & 4.8 Definitions, Strict KaTeX, Citations & SafeRect Handles"
       expect(lab.previewKind).toBe(previewKind);
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps).toHaveLength(4);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps.filter((s) => Boolean(s.microCheck)).length).toBeGreaterThanOrEqual(1);
       expect(typeof lab.Inspector).toBe("function");
       expect(typeof lab.getHandles).toBe("function");

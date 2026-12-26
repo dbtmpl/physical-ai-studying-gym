@@ -711,7 +711,7 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-1-pareto-hook",
       kicker: "Design Optimization",
       title: "Pareto Frontiers, Dominated Designs, and Hypervolume",
-      body: "On screen, aerodynamic **drag `J₁`** (horizontal) trades off against structural **mass `J₂`** (vertical), so bottom-left is best. Gray dots are **dominated** designs beaten on both goals simultaneously. The blue-and-orange **Pareto frontier** traces the non-dominated compromises where cutting drag forces extra mass. Engineers measure frontier coverage by **hypervolume** (the shaded area between the Pareto curve and a poor worst-case reference point `r`) and sweep weights via **scalarization** (combining competing scores into one scalar number).",
+      body: "In Lab 2.4, making a beam lighter always made it bend slightly farther. Real aircraft and vehicle design faces that same tension everywhere: cutting aerodynamic **drag** $J_1$ (horizontal axis) often requires a wider, stiffer wing that raises structural **mass** $J_2$ (vertical axis), so the bottom-left corner is best on both goals.\n\nLook at the scatter plot on screen right now. Each gray dot is a **dominated** design, meaning another feasible wing achieves both lower drag and lower mass at the same time. The solid blue-and-orange curve is the **Pareto frontier**, the set of unbeatable compromises where improving drag forces you to accept extra mass. Engineers score how well an optimizer explores that curve using **hypervolume** (the faint shaded area between the frontier and a poor reference corner $r$) and sweep across tradeoffs using **scalarization** (blending multiple goals into one number). Next, we see why the simplest linear blend misses the best middle compromises.",
       callout: "Every gray dot is beaten on both drag and mass; maximizing hypervolume pushes the Pareto curve closer to bottom-left.",
       presetPatch: {
         mode: "pareto",
@@ -728,8 +728,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-2-chebyshev-eps",
       kicker: "Pareto Geometry",
       title: "Reaching Inside Curved Indents With Chebyshev and ε-Caps",
-      body: "A straight weighted-sum line rests against the outer shoulders (lower convex hull) and skips right over the orange inward indent. **Weighted Chebyshev** uses the **`L∞` max norm** (`max(w₁(J₁−z₁*), w₂(J₂−z₂*)) + ρ(J₁+J₂)`), expanding a square corner outward from the labeled **utopia point `z*`** (unreachable ideal lowest drag and mass; tiny `ρ` breaks ties along flat edges) straight into the indent. The **`ε`-constraint** sets a hard mass cap `J₂ ≤ ε` and minimizes drag `J₁` underneath.",
-      callout: "Expanding square Chebyshev boxes from z* and horizontal mass caps J₂ ≤ ε reach every point inside curved indents.",
+      body: "Slide 1 drew the Pareto curve with a thick orange inward curve right in the middle. Imagine laying a straight ruler against that curve from below: a flat ruler rests on the two outer blue shoulders and bridges right over the orange dent without ever touching it. That is the exact geometric flaw of **linear scalarization** $w J_1 + (1 - w) J_2$: sliding a straight dashed tangent line inward can only hit points on the outer **lower convex hull**, silently discarding the entire orange non-convex indent.\n\nHow do engineers reach inside curved dents? **Weighted Chebyshev scalarization** replaces the straight ruler with a right-angle green box corner expanding outward from the unreachable **utopia point** $z^*$ (the ideal lowest drag and lowest mass combined), pushing straight into the indent using the $L_\\infty$ maximum norm (with tiny tie-breaker $\\rho$). Equally direct is the **epsilon-constraint method** ($\\varepsilon$-cap), which places a hard purple horizontal mass ceiling $J_2 \\le \\varepsilon$ and minimizes drag $J_1$ underneath it. Next, we ask how to search for optimal designs when each physics simulation takes hours.",
+      callout: "Expanding square Chebyshev corners from utopia $z^*$ and horizontal mass caps $J_2 \\le \\varepsilon$ reach every point inside curved indents.",
       presetPatch: {
         mode: "pareto",
         paretoWeight: 0.52,
@@ -745,8 +745,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-3-ego-gp",
       kicker: "Surrogate Search",
       title: "Gaussian Process Posteriors and Cholesky Conditioning",
-      body: "When each CFD or FEA run takes hours, **Efficient Global Optimization (`EGO`)** fits a **Matérn-5/2 Gaussian Process (`GP`)** through tested black dots (`C²` smooth paths allowing realistic bends without infinite stiffness). **Cholesky factorization** (`K + σ²I = L Lᵀ`) solves the linear system stably so the blue mean `μ(x)` passes through noiseless dots while the `±2σ` ribbon pinches shut there. **Log Marginal Likelihood (`Log Marg Lik`)** measures how well lengthscale `l` fits the data without overfitting or underfitting.",
-      callout: "At noiseless observed dots, posterior spread σ collapses to zero and widens cleanly across untested gaps.",
+      body: "Slides 1 and 2 assumed we could evaluate thousands of designs quickly to trace a full Pareto frontier. When a single wind-tunnel CFD run takes hours, we can afford only a handful of simulations. **Efficient Global Optimization (EGO)** solves this by fitting a **Gaussian Process (GP)**, a probabilistic surrogate that predicts not just an average cost curve $\\mu(x)$ (solid blue line) but also an honest uncertainty ribbon $\\pm 2\\sigma(x)$ (shaded blue band) across untested designs.\n\nHere we use a **Matérn-5/2 kernel**, which generates twice-differentiable ($C^2$) curves smooth enough for real physics yet flexible enough to follow sharp aerodynamic bends without artificial ringing. Conditioning the GP via exact **Cholesky factorization** ($K + \\sigma_n^2 I = L L^T$) solves the covariance system cleanly so the ribbon pinches shut right at the noiseless black observed dots and widens across empty gaps. Meanwhile, **Log Marginal Likelihood** in the HUD scores how well the smoothness lengthscale $l$ explains the observations without overfitting. Next, we use that uncertainty band to pick the single smartest simulation to run next.",
+      callout: "At noiseless observed dots, posterior uncertainty $\\sigma(x)$ pinches to zero and widens cleanly across unexplored gaps.",
       presetPatch: {
         mode: "ego",
         gpLengthscale: 0.15,
@@ -762,8 +762,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-4-ego-ei",
       kicker: "Acquisition Strategy",
       title: "Balancing Exploration and Exploitation With Expected Improvement",
-      body: "Where should `EGO` spend its next expensive simulation? Closed-form **Expected Improvement `EI(x)`** (purple curve below) blends normal **CDF `Φ(Z)`** and **PDF `φ(Z)`** to reward both low predicted mean (`f_min − μ − ξ`, exploitation, with tiny `ξ = 0.01` preventing stalls near `f_min`) and wide uncertainty (`σ`, exploration). Because `σ → 0` at every already-run dot, `EI(x)` drops to zero there and peaks in unexplored valleys.",
-      callout: "Watch the green vertical dashed line mark argmax EI(x), pointing directly toward the most promising untested valley.",
+      body: "Slide 3 gave us a Gaussian Process posterior with mean $\\mu(x)$ and uncertainty $\\sigma(x)$ at every candidate design $x$. Now we must decide where to spend our next expensive simulation hour: should we exploit a spot where predicted drag $\\mu(x)$ is already low, or explore a wide uncertain gap where an even better valley might hide?\n\n**Expected Improvement** $\\mathrm{EI}(x)$, shown as the purple curve in the bottom panel, answers that question in closed form by combining the normal cumulative distribution $\\Phi(Z)$ and density $\\phi(Z)$. It rewards both predicted gain below the best point found so far ($f_{\\min} - \\mu(x) - \\xi$, with small jitter $\\xi = 0.01$ preventing stagnation) and wide uncertainty $\\sigma(x)$. Because $\\sigma(x) = 0$ at every already-tested dot, $\\mathrm{EI}(x)$ drops to zero there and peaks sharply in promising unexplored valleys, marked by the green vertical dashed line. Next, we scale up from predicting one scalar number to predicting entire aerodynamic pressure fields across morphing wings.",
+      callout: "The green vertical dashed line marks $\\arg\\max \\mathrm{EI}(x)$, pointing directly to the most promising untested valley.",
       presetPatch: {
         mode: "ego",
         gpLengthscale: 0.24,
@@ -778,9 +778,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       id: "intro-5-cp-wing",
       kicker: "Aerodynamic Fields",
-      title: "Wing Camber, Thickness, and Surface Pressure C_p(x/c)",
-      body: "Rather than predicting one scalar score, engineers often predict the full surface **pressure coefficient `C_p(x/c) = (p − p_∞)/(½ρU²)`** from nose (`x/c = 0`) to tail (`1`), plotted **negative-up (`−C_p`)** so low-pressure suction lift appears as a tall upper peak. Look at the airfoil silhouette inset: **camber** arches the wing's centerline upward to boost lift, while **thickness** widens the profile between upper and lower skins.",
-      callout: "Negative-up pressure plotting puts the leading-edge suction spike at the top of the chart alongside the live wing cross-section.",
+      title: "Wing Camber, Thickness, and Surface Pressure",
+      body: "Slides 3 and 4 optimized a single scalar number using Gaussian Processes. In full wing design, engineers want to predict the entire surface pressure profile along the airfoil from nose ($x/c = 0$) to tail ($x/c = 1$). Aerodynamicists normalize surface pressure into the dimensionless **pressure coefficient** $C_p(x/c) = (p - p_\\infty) / (\\tfrac{1}{2}\\rho U^2)$ and plot it **negative-up** ($-C_p$) so low-pressure suction lift appears as a tall peak near the leading edge.\n\nLook at the airfoil cross-section inset inside the top plot: **camber** arches the wing's centerline upward to generate extra lift, while **thickness** widens the spacing between the upper and lower skins. On this canonical, cleanly ordered mesh, all three surrogate models listed in the bottom chart look accurate. Next, we see what breaks instantly when a real CAD remesher changes vertex numbering.",
+      callout: "Negative-up pressure plotting places the leading-edge suction peak at the top alongside the live morphing wing cross-section.",
       presetPatch: {
         mode: "operators",
         permuteMesh: false
@@ -795,8 +795,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       id: "intro-6-operators",
       kicker: "Field Surrogates",
       title: "Coordinate Neural Operators vs Fixed-Mesh POD Blowups",
-      body: "When a CAD remesher changes wing camber or thickness, vertex IDs often shuffle (`[v₀, v₁, ...]`). **Fixed-Mesh POD** (Proper Orthogonal Decomposition built via **SVD**, Singular Value Decomposition, on fixed vertex array slots) suffers an **array-slot indexing artifact** and explodes (`L2 = 277.12` vs `C_p` scale `~2.0`). **DeepONet** (`Σ b_k(a) t_k(x)`, pairing shape-parameter **branch `b_k(a)`** with continuous coordinate **trunk `t_k(x)`**) and **Shape-DINO** (which adds **Hilbert-Schmidt `‖·‖_HS` Fréchet shape-derivative supervision**) query `(x, y)` directly and stay invariant.",
-      callout: "Coordinate-queried trunks ignore vertex renumbering; Shape-DINO further cuts shape-gradient error roughly 9×.",
+      body: "Slide 5 showed three field surrogates matching true wing pressure $C_p(x/c)$ when every mesh shares the exact same node numbering. Whenever a CAD remesher rebuilds a morphed wing in practice, however, vertex IDs shuffle unpredictably. That triggers a devastating **array-slot indexing artifact** in **Fixed-Mesh POD** (Proper Orthogonal Decomposition built via Singular Value Decomposition over fixed vector indices): shuffling node IDs scrambles nose and tail coordinates and blows POD error from `0.013` up to `277.12`, more than `100` times larger than the entire pressure signal!\n\nCoordinate-queried **neural operators** eliminate this failure completely. **DeepONet** multiplies a shape-encoding **branch network** $b_k(a)$ by a coordinate **trunk network** $t_k(x)$ that evaluates continuous physical positions $(x, y)$ rather than array indices, staying `100%` invariant to mesh renumbering. **Shape-DINO** goes one step further by supervising **Hilbert-Schmidt Fréchet shape derivatives** (connecting directly back to Lab 2.2), cutting shape-gradient error roughly `9x` so inverse optimizers stay smooth. Next, you will take the controls across Pareto indents, EGO probing, and mesh permutations.",
+      callout: "Coordinate-queried trunks ignore vertex renumbering completely; Shape-DINO further cuts shape-gradient error roughly 9x.",
       presetPatch: {
         mode: "operators",
         permuteMesh: true
@@ -812,9 +812,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
     {
       id: "nonconvex-pareto",
       title: "Linear Scalarization Skips Non-Convex Indents",
-      body: "We begin with multi-objective trade-offs between aerodynamic drag $J_1$ and structural mass $J_2$ parameterized by frontier coordinate $t \\in [0, 1]$ (from min-drag at $0$ to min-mass at $1$). Linear **scalarization** minimizes weighted sum $w J_1 + (1-w) J_2$, sliding a straight dashed line inward until it hits the lower convex hull and skipping right past the thick orange concave indent. Sweep weight $w$ past $0.50$ to watch the red Linear dot jump across.",
+      body: "Let us test the linear-scalarization trap from Slide 2 directly on the drag-versus-mass frontier. Here frontier coordinate $t$ runs from `0` (lowest drag, heaviest wing) to `1` (lightest wing, highest drag), and the red dashed line shows the tangent of the weighted sum $w J_1 + (1 - w) J_2$. Right now, low weight $w$ keeps the red Linear choice anchored on the upper-left blue shoulder.\n\nNotice how the middle of the frontier curves inward along the thick orange arc. Tilt the linear trade-off weight rightward and watch the red dashed tangent pivot across the outer shoulders until the red Linear dot leaps straight across the orange concave indent without ever landing inside it.",
       tryPrompt:
-        "Sweep Scalarization Weight w across 0.50 (from 0.35 to ≥ 0.55) and watch the red Linear dot jump across the orange indent.",
+        "Sweep the linear scalarization weight rightward until the red tangent line pivots to the opposite shoulder and jumps blindly over the orange indent.",
       presetPatch: { mode: "pareto", paretoWeight: 0.35, epsilonBound: 0.80 },
       visibleControls: ["paretoWeight"],
       visibleLayers: ["pareto", "linear", "legend"],
@@ -824,18 +824,19 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Sweep Scalarization Weight w across 0.50 (to ≥ 0.55) to watch Linear jump the indent",
+        prompt: "Pivot the linear tangent past balance so the red Linear optimum leaps over the non-convex orange indent",
+        hint: "Drag the blue weight handle rightward (or raise the Scalarization Weight slider) across the midpoint and watch the red dot jump from the left shoulder to the right shoulder.",
         check: (sim, params) => getEffectiveWeight(sim, params) >= 0.55,
         progressText: (sim, params) => {
           const w = getEffectiveWeight(sim, params);
           const res = computeParetoFrontier({ weight: w, epsilonBound: getEffectiveEps(sim, params) });
-          return `w = ${w.toFixed(2)} / 0.55 · Frontier pos t = ${res.linearChoice.t.toFixed(2)} (skips ${(res.linearSkippedFraction * 100).toFixed(0)}%)`;
+          return `Weight w = ${w.toFixed(2)} · Linear pos t = ${res.linearChoice.t.toFixed(2)} (skips ${(res.linearSkippedFraction * 100).toFixed(0)}% of front)`;
         },
         insight:
           "Supporting hyperplanes of a linear sum can only touch the lower convex hull, skipping concave Pareto indents completely."
       },
       whyExplanation:
-        "Sweeping the weight slider past 0.50 tilts the dashed tangent line from one outer shoulder straight across to the other, jumping completely over the orange indent. Because any point tucked inside a concave valley lies strictly above the straight chord joining those shoulders, no choice of linear weight w in [0, 1] can ever minimize w*J1 + (1-w)*J2 there. Real design workflows need non-linear scalarizations to uncover balanced compromise designs.",
+        "You just demonstrated the lower-convex-hull limit of linear scalarization. Because every point recessed inside the orange concave indent lies strictly above the straight chord joining the two outer shoulders, tilting weight $w$ flips the red optimum directly from one shoulder to the other and skips every balanced middle compromise.",
       takeaway:
         "Linear scalarization only recovers convex-hull points and jumps blindly over non-convex Pareto indents.",
       formalization: {
@@ -854,8 +855,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           id: "bridge-linear-to-chebyshev",
           kicker: "Concept Bridge",
           title: "Trading Straight Lines for Square Corners and Hard Caps",
-          body: "Think about fitting a corner rather than a flat plank into a curved dent. A straight plank spans across the gap, touching only the two outer rims. A sharp right-angle corner pushes straight into the middle of the indentation. Weighted Chebyshev builds that corner with an expanding green L-infinity rectangle anchored at the labeled utopia point z* (lowest possible drag and lowest possible mass). The ε-constraint method is just as direct: freeze a hard horizontal ceiling J2 <= ε on mass and pick the lowest-drag design lying underneath it.",
-          callout: "Where flat linear tangents bridge over concave indents, Chebyshev corners and ε-caps step cleanly inside.",
+          body: "Step 1 showed that sliding a flat straight line against a curved dent can only touch its two outer rims. Think physically about pushing a sharp right-angle square corner into that same dent instead: the corner point reaches cleanly into the deepest recess of the curve.\n\n**Weighted Chebyshev scalarization** builds that exact right-angle corner by expanding a green $L_\\infty$ rectangle outward from the labeled utopia point $z^*$ (ideal lowest drag and mass combined), landing directly inside the orange arc. The **epsilon-constraint method** is just as transparent: freeze a purple horizontal mass ceiling $J_2 \\le \\varepsilon$ and choose the lowest-drag design sitting below it. Next, lower that mass ceiling into the orange indent yourself.",
+          callout: "Where flat linear tangents bridge over concave indents, Chebyshev corners and $\\varepsilon$-caps step cleanly inside.",
           presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.72 },
           visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
           focusHandles: [],
@@ -864,9 +865,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now we replace straight tangent lines with corners and budget caps. Weighted Chebyshev grows a green $L_\\infty$ box outward from the utopia corner $z^*$ until it kisses the frontier inside the indent (with tiny `ρ` breaking ties along flat edges). The purple $\\varepsilon$-constraint minimizes drag $J_1$ subject to mass cap $J_2 \\le \\varepsilon$. Lower the purple handle below $0.62$ to drive its solution straight into the orange indent.",
+      body: "Look at all three optimizers competing on the same non-convex frontier: red Linear is still stranded on the outer shoulder, while green Chebyshev's $L_\\infty$ corner from utopia $z^*$ sits comfortably inside the orange indent (with tiny $\\rho$ breaking ties along flat edges). Right now, the purple horizontal mass cap $J_2 \\le \\varepsilon$ sits too high, letting the purple $\\varepsilon$-constraint choice pick the upper shoulder too.\n\nTighten the mass ceiling by lowering the purple $\\varepsilon$ handle (or its slider) until the cap slices directly through the orange concave arc and guides the purple optimal point cleanly into the recessed compromise region that linear weighting could never reach.",
       tryPrompt:
-        "Lower ε-Constraint Bound J₂ ≤ ε to ≤ 0.62 (or drag the purple ε handle) so the purple point enters the orange indent.",
+        "Tighten the purple mass ceiling (via the handle or slider) until the ε-constraint optimum lands cleanly inside the orange non-convex indent.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.80 },
       visibleControls: ["epsilonBound", "paretoWeight"],
       visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
@@ -876,18 +877,19 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Lower ε-Constraint Bound J₂ ≤ ε to ≤ 0.62 to land inside the non-convex indent",
+        prompt: "Lower the mass cap so the purple ε-constraint solution enters the non-convex orange indent",
+        hint: "Pull the purple ε handle downward (or decrease the ε-Constraint Bound slider) until the dashed horizontal ceiling cuts into the orange arc.",
         check: (sim, params) => getEffectiveEps(sim, params) <= 0.62,
         progressText: (sim, params) => {
           const eps = getEffectiveEps(sim, params);
           const res = computeParetoFrontier({ weight: getEffectiveWeight(sim, params), epsilonBound: eps });
-          return `ε = ${eps.toFixed(2)} / ≤0.62 · ${res.epsilonChoice.inNonConvexIndent ? "IN INDENT ✓" : "above indent"}`;
+          return `Mass cap ε = ${eps.toFixed(2)} · Status: ${res.epsilonChoice.inNonConvexIndent ? "inside non-convex indent" : "still on outer shoulder"}`;
         },
         insight:
-          "Axis-aligned L_∞ Chebyshev contours and J₂ ≤ ε caps isolate non-dominated designs anywhere along concave Pareto fronts."
+          "Axis-aligned $L_\\infty$ Chebyshev contours and $J_2 \\le \\varepsilon$ caps isolate non-dominated designs anywhere along concave Pareto fronts."
       },
       whyExplanation:
-        "Lowering the purple mass ceiling cuts off the high-mass outer shoulder directly, forcing the minimum-drag solution smoothly into the orange concave region that linear weighting skipped. Both the L-infinity Chebyshev box and the epsilon-constraint cap can isolate every design point along curved or indented frontiers. That guarantees engineers can inspect balanced trade-offs without blind spots.",
+        "You just proved visually how non-linear scalarizations unlock non-convex Pareto frontiers. Lowering the purple mass ceiling cuts off the high-mass outer shoulder directly, forcing minimum-drag optimization smoothly into the orange concave region. Together with expanding Chebyshev $L_\\infty$ boxes, these methods guarantee zero blind spots along any Pareto curve.",
       takeaway:
         "Weighted Chebyshev L_∞ boxes and ε-constraints reach every design inside non-convex Pareto frontiers.",
       formalization: {
@@ -906,8 +908,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           id: "bridge-pareto-to-ego",
           kicker: "Concept Bridge",
           title: "Finding Optimal Shapes When Each Simulation Costs Hours",
-          body: "Drawing a dense Pareto curve assumes you can run thousands of simulations cheaply. When a single CFD or FEA solve takes hours, **Bayesian Optimization (`EGO`)** fits a **Matérn-5/2 Gaussian Process (`GP`)** through tested points via exact Cholesky conditioning (`K + σ²I = L Lᵀ`), tracking fit quality via **Log Marginal Likelihood (`Log Marg Lik`)**. Closed-form Expected Improvement `EI(x)` uses normal CDF `Φ(Z)` and PDF `φ(Z)` to balance low predicted cost against wide uncertainty `σ`.",
-          callout: "Lengthscale l controls curve smoothness; exact noiseless conditioning shrinks uncertainty σ to zero at every already-run design.",
+          body: "Steps 1 and 2 traced dense Pareto curves assuming thousands of cheap evaluations. When each CFD or structural FEA simulation costs hours on a cluster, we switch to **Bayesian Optimization (EGO)** to find the global optimum in just a few careful queries.\n\nOn the top plot, a **Matérn-5/2 Gaussian Process (GP)** interpolates the already-run black dots via exact Cholesky conditioning ($K + \\sigma_n^2 I = L L^T$), drawing predicted mean $\\mu(x)$ surrounded by a blue $\\pm 2\\sigma(x)$ uncertainty ribbon. Underneath, closed-form **Expected Improvement** $\\mathrm{EI}(x)$ uses normal CDF $\\Phi(Z)$ and PDF $\\phi(Z)$ to highlight where low predicted cost and wide uncertainty combine. Next, sample new points directly on the GP plot and watch both curves update live.",
+          callout: "Lengthscale $l$ controls smoothness; noiseless conditioning shrinks uncertainty $\\sigma(x)$ to zero at every already-run dot.",
           presetPatch: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: true },
           visibleLayers: ["ego"],
           focusHandles: [],
@@ -916,9 +918,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now we shift to expensive black-box simulations where every evaluation counts. Efficient Global Optimization (Jones et al., 1998) fits a Matérn-5/2 Gaussian Process (Rasmussen and Williams, 2006) whose blue `±2σ` ribbon tracks uncertainty between known runs (black dots). Toggle **Truth Visible** if you want to peek behind the hidden objective, click the GP plot to evaluate a new point, watch `EI(x)` pinch shut there, and answer the Concept Check.",
+      body: "Here the hidden true physics curve starts invisible, mimicking a real black-box simulator where you only see the four initial black evaluations and the Matérn-5/2 GP posterior (`±2σ` blue band) connecting them. Notice the tall purple Expected Improvement peak underneath pointing into an unexplored gap.\n\nClick directly on the top GP plot (or click `Step EGO` in the Inspector) to evaluate a new design point, and optionally toggle **Truth Visible** to compare the GP belief against the hidden dashed curve. Watch what happens to both the blue `±2σ` ribbon and the purple $\\mathrm{EI}(x)$ curve right at every newly sampled dot, then answer the Concept Check.",
       tryPrompt:
-        "Click directly on the GP plot to add a sample evaluation, toggle Truth Visible if desired, and answer the Concept Check.",
+        "Click on the GP plot to add new evaluations, watch the uncertainty ribbon and Expected Improvement peak respond, and answer the Concept Check.",
       presetPatch: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: false },
       visibleControls: ["gpLengthscale", "showGroundTruth"],
       visibleLayers: ["ego"],
@@ -929,20 +931,20 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "Why does Expected Improvement EI(x) drop to zero at every already-observed design point xᵢ?",
+          "After running a noiseless CFD evaluation at candidate design $x_i$, why does the purple Expected Improvement curve $\\mathrm{EI}(x)$ plunge straight to zero at $x_i$?",
         options: [
-          "Matérn-5/2 kernels assign negative variance to observed points.",
-          "Exact Cholesky GP conditioning collapses posterior uncertainty σ(xᵢ) → 0 there, leaving zero chance of improvement.",
-          "EGO hard-codes the posterior mean μ(xᵢ) = 1.0 immediately after each query.",
-          "Expected Improvement ignores uncertainty σ(x) and depends strictly on lengthscale l."
+          "Matérn-5/2 kernels assign negative variance to every observed data point.",
+          "Exact noiseless GP conditioning collapses posterior uncertainty $\\sigma(x_i) \\to 0$ there, leaving zero probability of beating $f_{\\min}$ at an already-known spot.",
+          "EGO artificially overwrites the posterior mean $\\mu(x_i)$ to $+1.0$ immediately after sampling.",
+          "Expected Improvement ignores posterior uncertainty $\\sigma(x)$ and depends only on lengthscale $l$."
         ],
         correctIndex: 1,
-        hint: "Click the GP plot to sample a new point and watch the blue ±2σ ribbon pinch shut right at that dot. What happens to EI(x) underneath?",
+        hint: "Watch the width of the blue $\\pm 2\\sigma$ uncertainty ribbon right at any black sampled dot and check how $\\sigma$ enters $\\mathrm{EI}(x)$.",
         explanation:
-          "Without observation noise, exact GP interpolation makes σ(xᵢ) = 0 at observed points, forcing EI(xᵢ) = 0 and steering search toward unexplored valleys."
+          "Without observation noise, exact GP conditioning forces the posterior to pass straight through every evaluated dot with zero remaining uncertainty ($\\sigma(x_i) = 0$). Since there is zero chance of discovering a lower value at an already-measured point, $\\mathrm{EI}(x_i) = 0$ and EGO shifts attention to unexplored valleys."
       },
       whyExplanation:
-        "Sampling a new point collapses the blue ±2σ uncertainty band right down to zero at that location, driving Expected Improvement to zero there as well. With known ground ruled out, the purple acquisition peak jumps automatically to unexplored low-mean valleys where a better minimum might hide. Balancing exploitation and exploration lets engineers locate strong optima in a fraction of the CFD or FEA runs.",
+        "You just observed how Bayesian Optimization avoids wasting duplicate simulations. Adding a noiseless evaluation pinches the blue $\\pm 2\\sigma$ band shut right at that point, driving $\\mathrm{EI}(x)$ to zero there and shifting the next acquisition peak automatically into promising unexplored gaps where low predicted cost meets wide uncertainty.",
       takeaway:
         "Exact GP uncertainty pinches to zero at sampled points, steering Expected Improvement toward unexplored low-mean valleys.",
       formalization: {
@@ -961,8 +963,8 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           id: "bridge-ego-to-operators",
           kicker: "Concept Bridge",
           title: "Predicting Full Airfoil Pressure Fields Across Changing Meshes",
-          body: "Gaussian Processes shine for single scalar objectives like drag. For full wing design, we predict the entire pressure coefficient `C_p(x/c)` (plotted negative-up so suction lift rises to the top) paired with the wing cross-section inset. Because remeshers renumber vertex IDs (`[v₀, v₁, ...]`) whenever camber or thickness shifts, slot-indexed **Fixed-Mesh POD** scrambles unrelated coordinates into a `277.12` L2 blowup (huge next to `C_p ~ 2.0`), while coordinate-queried **DeepONet** and **Shape-DINO** stay exact.",
-          callout: "Querying continuous (x, y) coordinates defeats vertex renumbering; Fréchet derivative supervision keeps surrogate gradients trustworthy.",
+          body: "Step 3 used a Gaussian Process to optimize one scalar number. Now we scale up to predicting the entire aerodynamic pressure profile $C_p(x/c)$ along a morphing wing (plotted negative-up so suction lift sits at the top, paired with the live wing cross-section inset).\n\nWhen a CAD remesher regenerates a surface mesh after camber or thickness changes, it frequently shuffles vertex numbering (`[v_0, v_1, ...]`). Slot-indexed **Fixed-Mesh POD** suffers a catastrophic **array-slot indexing artifact** when vertex IDs permute, scrambling nose and tail entries into huge errors, whereas coordinate-queried **DeepONet** and **Shape-DINO** read continuous $(x, y)$ positions directly and stay completely invariant. Next, trigger vertex permutation live to watch the contrast.",
+          callout: "Querying continuous $(x, y)$ coordinates defeats vertex renumbering; Fréchet derivative supervision keeps shape gradients trustworthy.",
           presetPatch: { mode: "operators", permuteMesh: false },
           visibleLayers: ["operators", "table"],
           focusHandles: [],
@@ -971,9 +973,9 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Finally, we scale from scalar Bayesian search to full-field neural operators on morphing airfoil meshes. Coordinate-based operators (such as DeepONet and Shape-DINO) pair a geometry **branch `b_k(a)`** (encoding wing camber and thickness `a`) with a spatial **trunk `t_k(x)`** reading continuous `(x, y)` coordinates instead of fixed vertex IDs. Drag **Camber** or **Thickness** to morph the airfoil inset, then toggle **Permute Mesh Vertex IDs** ON to watch red **Fixed-Mesh POD** explode from `0.0134` to `277.12` while DeepONet and Shape-DINO hold steady.",
+      body: "On this canonical mesh order, Fixed-Mesh POD, DeepONet, and Shape-DINO all match the true surface pressure $C_p(x/c)$ accurately. Remember how coordinate neural operators work: a **branch network** $b_k(a)$ encodes the wing shape parameters (camber and thickness), while a **trunk network** $t_k(x)$ evaluates continuous spatial coordinates $(x, y)$ rather than fixed array slots.\n\nTry dragging the **Camber** or **Thickness** handles on the canvas to watch the wing and suction peak morph, then trigger mesh vertex-ID shuffling to simulate an industrial remesher and compare how Fixed-Mesh POD responds versus DeepONet and Shape-DINO. In Lab 2.6 next, we go beyond single point predictions to recover full probabilistic inverse distributions.",
       tryPrompt:
-        "Toggle Permute Mesh Vertex IDs ON to witness Fixed-Mesh POD explode from 0.0134 → 277.12 while DeepONet & Shape-DINO stay invariant.",
+        "Trigger mesh vertex-ID shuffling (and optionally morph wing camber or thickness) to compare Fixed-Mesh POD against coordinate-invariant neural operators.",
       presetPatch: { mode: "operators", permuteMesh: false },
       visibleControls: ["permuteMesh"],
       visibleLayers: ["operators", "table"],
@@ -983,17 +985,18 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Toggle Permute Mesh Vertex IDs ON to observe the 0.0134 → 277.12 POD blowup",
+        prompt: "Simulate CAD remeshing by permuting mesh vertex IDs to expose POD failure versus neural operator invariance",
+        hint: "Turn on the Permute Mesh Vertex IDs toggle and watch the red POD error jump by four orders of magnitude while DeepONet and Shape-DINO remain steady.",
         check: (_sim, params) => Boolean(params.permuteMesh),
         progressText: (_sim, params) =>
           Boolean(params.permuteMesh)
-            ? "Permuted IDs ON: Fixed-Mesh POD = 277.12 vs Shape-DINO = 0.0108 ✓"
-            : "Canonical Order active (toggle Permute Mesh Vertex IDs ON)",
+            ? "Vertex IDs permuted: POD exploded while coordinate operators stayed invariant"
+            : "Canonical mesh order active (permute vertex IDs to test invariance)",
         insight:
-          "Coordinate-queried trunks evaluate physics at continuous positions (x, y), staying 100% invariant under arbitrary mesh renumbering."
+          "Coordinate-queried trunks evaluate physics at continuous positions $(x, y)$, staying 100% invariant under arbitrary mesh renumbering."
       },
       whyExplanation:
-        "Shuffling vertex IDs breaks Fixed-Mesh POD completely because its linear SVD basis expects every node to remain in the exact same array slot. DeepONet and Shape-DINO evaluate continuous coordinates directly, producing identical pressure fields regardless of how a remesher numbers the surface. Adding Hilbert-Schmidt Fréchet shape-derivative supervision (∇_shape) in Shape-DINO cuts gradient error roughly 9× compared to unregularized DeepONet, keeping shape optimizers on track.",
+        "You just exposed why fixed-vector surrogates break inside real CAD remeshing workflows. Shuffling vertex IDs destroys Fixed-Mesh POD because its linear SVD basis assumes every physical point stays locked to the exact same array index. DeepONet and Shape-DINO evaluate continuous coordinates $(x, y)$ directly so renumbering changes nothing, and Shape-DINO's Hilbert-Schmidt Fréchet supervision further cuts shape-gradient error roughly `9x`.",
       takeaway:
         "Coordinate-queried neural operators stay invariant under mesh vertex permutation and preserve accurate shape derivatives.",
       formalization: {
@@ -1011,17 +1014,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Identifying the Pareto Frontier",
       question:
-        "In a drag-vs-mass design plot where lower values are better on both axes, what defines a point on the Pareto frontier?",
+        "In a drag-versus-mass trade-off plot where lower values are better on both axes, what strictly defines a design lying on the Pareto frontier?",
       options: [
-        "It achieves lower drag and lower mass simultaneously than the utopia point z*.",
-        "It is strictly beaten on both drag and mass by nearby gray feasible designs.",
-        "No feasible design can improve one objective (such as drag) without making the other objective (mass) worse.",
-        "It always maximizes the linear weighted sum 0.5*J1 + 0.5*J2."
+        "It achieves strictly lower drag and lower mass simultaneously than the unreachable utopia point $z^*$.",
+        "It is strictly beaten on both drag and mass by at least one nearby gray feasible design.",
+        "No feasible design can improve one objective (such as drag $J_1$) without making the other objective (mass $J_2$) worse.",
+        "It always minimizes the equal-weight linear sum $0.5 J_1 + 0.5 J_2$."
       ],
       correctIndex: 2,
-      hint: "Think about what separates the solid curve from the dominated gray cloud behind it.",
+      hint: "Ask what distinguishes the solid frontier curve from the dominated gray cloud lying above and to the right of it.",
       explanation:
-        "Pareto-optimal designs are non-dominated: you can only reduce drag further by accepting higher mass, and vice versa.",
+        "Pareto-optimal designs are non-dominated: any feasible move that reduces aerodynamic drag $J_1$ must accept higher structural mass $J_2$, and vice versa.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.68 },
       visibleLayers: ["pareto", "linear", "legend"],
       camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
@@ -1031,17 +1034,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Why Weighted Sums Skip Concave Indents",
       question:
-        "Why does sweeping weight w from 0 to 1 in linear scalarization w*J1 + (1-w)*J2 jump right over an inward-curving (non-convex) Pareto indent?",
+        "Why does sweeping weight $w \\in [0, 1]$ in linear scalarization $w J_1 + (1 - w) J_2$ jump straight across an inward-curving (non-convex) Pareto indent without ever selecting a design inside it?",
       options: [
-        "Linear scalarization sets mass J2 = 0 whenever w crosses 0.50.",
-        "Minimizing a linear sum slides a straight line inward, so it can only touch points on the lower convex hull and skips designs recessed behind a chord.",
-        "The Pareto frontier does not exist inside inward-curving segments.",
-        "Drag J1 becomes undefined whenever a wing design has finite mass."
+        "Linear scalarization forces structural mass $J_2 = 0$ whenever $w$ passes $0.50$.",
+        "Minimizing a linear weighted sum slides a straight supporting line inward, which can only touch points on the lower convex hull and skips points recessed behind the chord.",
+        "Points lying inside a concave indent are always dominated by gray interior designs.",
+        "Aerodynamic drag $J_1$ becomes undefined whenever two objectives trade off nonlinearly."
       ],
       correctIndex: 1,
-      hint: "Picture resting a flat ruler against the outer curve from below: can it touch the middle of a dent?",
+      hint: "Picture resting a flat straight ruler against an inward dent from below: which points on the curve can the ruler actually touch?",
       explanation:
-        "Supporting hyperplanes of a weighted linear sum can only touch the lower convex hull; any point inside a concave indent lies strictly above the outer chord.",
+        "Level sets of $w J_1 + (1 - w) J_2$ are straight lines, so their minimizers lie strictly on the lower convex hull. Every Pareto point tucked inside a concave indent sits strictly above the outer chord and can never minimize any linear combination.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.80 },
       visibleLayers: ["pareto", "linear", "legend"],
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
@@ -1051,17 +1054,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Chebyshev and ε-Constraint Reachability",
       question:
-        "How do weighted Chebyshev scalarization and the ε-constraint method successfully land inside non-convex Pareto indents?",
+        "How do augmented weighted Chebyshev scalarization and the $\\varepsilon$-constraint method succeed in reaching balanced designs tucked inside non-convex Pareto indents?",
       options: [
-        "They delete dominated gray points until the frontier turns convex.",
-        "They fit a Matérn-5/2 Gaussian Process through the utopia point z*.",
-        "They double the aerodynamic drag objective inside concave regions.",
-        "Chebyshev expands an axis-aligned L-infinity corner box from utopia z*, while ε-constraint caps J2 <= ε and minimizes J1 directly."
+        "They discard dominated gray designs until the underlying physics turns linear and convex.",
+        "They fit a Matérn-5/2 Gaussian Process directly through the unreachable utopia point $z^*$.",
+        "They double aerodynamic drag inside concave segments to push the indent outward.",
+        "Chebyshev pushes an axis-aligned $L_\\infty$ corner outward from utopia $z^*$, while $\\varepsilon$-constraint enforces a hard ceiling $J_2 \\le \\varepsilon$ and minimizes $J_1$ underneath."
       ],
       correctIndex: 3,
-      hint: "Compare pushing a flat ruler against a dent versus pushing a right-angle corner or capping mass below a horizontal ceiling.",
+      hint: "Compare pushing a flat line against a curved dent versus pushing a right-angle box corner or cutting off the upper shoulder with a horizontal cap.",
       explanation:
-        "By the Bowman and Miettinen theorem, both right-angle L-infinity Chebyshev contours and J2 <= ε caps isolate every non-dominated point, convex or concave.",
+        "By the Bowman and Miettinen characterization, expanding axis-aligned $L_\\infty$ Chebyshev boxes from $z^*$ and solving $\\min J_1$ subject to $J_2 \\le \\varepsilon$ can both isolate every non-dominated design on convex or non-convex frontiers.",
       presetPatch: { mode: "pareto", paretoWeight: 0.52, epsilonBound: 0.62 },
       visibleLayers: ["pareto", "linear", "chebyshev", "epsilon", "legend"],
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
@@ -1071,17 +1074,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Gaussian Process Exploration vs Exploitation",
       question:
-        "In Matérn-5/2 GP + EGO, what combination produces the tallest peak in the purple Expected Improvement EI(x) acquisition curve?",
+        "In Matérn-5/2 GP + EGO optimization, what region of design space produces the tallest peak in the Expected Improvement acquisition curve $\\mathrm{EI}(x)$?",
       options: [
-        "An unexplored region where predicted mean μ(x) is low relative to f_min and uncertainty σ(x) is still wide.",
-        "An already-evaluated noiseless point x_i where uncertainty σ(x_i) has collapsed to zero.",
-        "The point with the largest observed cost f_max and zero variance.",
-        "Any point where the hidden ground-truth curve has been toggled invisible."
+        "An unexplored gap where predicted mean $\\mu(x)$ is low relative to $f_{\\min}$ and posterior uncertainty $\\sigma(x)$ remains wide.",
+        "An already-evaluated noiseless design point $x_i$ where posterior uncertainty $\\sigma(x_i)$ has collapsed to zero.",
+        "The point with the highest observed drag $f_{\\max}$ and narrowest variance band.",
+        "Any design where the hidden ground-truth overlay has been toggled off in the UI."
       ],
       correctIndex: 0,
-      hint: "Check the two terms of EI(x): low predicted cost (f_min - μ) and wide posterior spread σ.",
+      hint: "Inspect both terms in $\\mathrm{EI}(x) = (f_{\\min} - \\mu - \\xi)\\Phi(Z) + \\sigma\\phi(Z)$.",
       explanation:
-        "Expected Improvement balances exploitation (promising low mean) and exploration (wide uncertainty ribbon), ignoring already-sampled noiseless points.",
+        "Expected Improvement naturally balances exploitation (low predicted mean $\\mu$ near or below $f_{\\min}$) with exploration (wide posterior spread $\\sigma$), while assigning zero acquisition value to already-evaluated noiseless points.",
       presetPatch: { mode: "ego", gpLengthscale: 0.15, showGroundTruth: true },
       visibleLayers: ["ego"],
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
@@ -1091,17 +1094,17 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
       kicker: "Concept Check",
       title: "Mesh Renumbering and Fréchet Derivatives",
       question:
-        "Why do DeepONet and Shape-DINO remain accurate when a CAD remesher randomly permutes vertex IDs, while Fixed-Mesh POD blows up by >20,000×?",
+        "Why do DeepONet and Shape-DINO keep their exact pressure accuracy when a CAD remesher shuffles vertex IDs, whereas Fixed-Mesh POD explodes by over four orders of magnitude?",
       options: [
-        "DeepONet sorts vertex IDs back into canonical order using Expected Improvement.",
-        "Fixed-Mesh POD only runs on 3D structural brackets, not airfoils.",
-        "Neural operator trunks evaluate continuous spatial coordinates (x, y) rather than fixed array slots, and Shape-DINO further supervises Fréchet shape derivatives.",
-        "Permuting vertex IDs changes the physical laws of airflow around a wing."
+        "DeepONet automatically re-sorts shuffled vertex IDs back into canonical order using Expected Improvement.",
+        "Fixed-Mesh POD is mathematically restricted to 3D structural brackets and cannot run on 2D airfoils.",
+        "Coordinate neural operator trunks evaluate continuous spatial positions $(x, y)$ rather than fixed array slots, and Shape-DINO further supervises Fréchet shape derivatives.",
+        "Permuting vertex indices changes the physical Navier-Stokes airflow around the wing skin."
       ],
       correctIndex: 2,
-      hint: "Ask what input a fixed-vector POD basis expects versus what a coordinate-based trunk network takes.",
+      hint: "Compare what input a slot-indexed SVD vector expects against what a coordinate-based trunk network $t_k(x)$ takes.",
       explanation:
-        "Because coordinate trunks depend only on physical location (x, y), arbitrary vertex renumbering leaves predictions unchanged, while Fréchet supervision keeps shape gradients accurate.",
+        "Fixed-Mesh POD ties every learned SVD mode directly to fixed array indices, so vertex renumbering scrambles unrelated points across the airfoil. Coordinate trunks depend only on physical $(x, y)$ location, guaranteeing permutation invariance, while Shape-DINO adds Fréchet derivative supervision for accurate shape gradients.",
       presetPatch: { mode: "operators", permuteMesh: true },
       visibleLayers: ["operators", "table"],
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
@@ -1109,31 +1112,134 @@ export const lab25ParetoBoOperators: LabDefinition<ParetoBoOperatorsSim> = {
   ],
   diveDeeper: [
     {
-      id: "pareto-chebyshev",
-      title: "Non-Convex Pareto Geometry & Augmented Chebyshev",
+      id: "dd-25-intro-1",
+      slideId: "intro-1-pareto-hook",
+      title: "Pareto Dominance & Hypervolume Indicator Geometry",
       category: "theory",
-      formula: "\\min_{x \\in \\mathcal{X}} \\max_{i \\in \\{1,2\\}} w_i\\big(J_i(x) - z_i^*\\big) + \\rho\\,(J_1(x) + J_2(x))",
+      formula: "\\mathrm{HV}(\\mathcal{P}, r) = \\operatorname{Vol}\\!\\left(\\bigcup_{p \\in \\mathcal{P}} [p_1, r_1] \\times [p_2, r_2]\\right)",
       markdown:
-        "By the Miettinen / Bowman characterization, every point on a potentially non-convex Pareto frontier is an exact global minimizer of the augmented weighted Chebyshev problem for some weight vector $w > 0$ anchored at utopia $z^*$. In contrast, linear scalarization can only recover points on the lower convex hull, silently discarding the entire non-convex indent.",
+        "Design $x_a$ strictly dominates $x_b$ if $J_i(x_a) \\le J_i(x_b)$ for all objectives and strictly improves at least one. The hypervolume indicator $\\mathrm{HV}(\\mathcal{P}, r)$ measures the Lebesgue area dominated by Pareto set $\\mathcal{P}$ bounded by reference point $r$; it is strictly monotonic with respect to Pareto dominance, rewarding both proximity to bottom-left and diverse coverage across tradeoffs [@alexandrov1998].",
       citations: ["alexandrov1998"]
     },
     {
-      id: "matern-ego-math",
-      title: "Matérn-5/2 Kernel & Closed-Form Expected Improvement",
+      id: "dd-25-intro-2",
+      slideId: "intro-2-chebyshev-eps",
+      title: "Bowman & Miettinen Reachability for Non-Convex Pareto Fronts",
       category: "theory",
-      formula: "k_{5/2}(r) = \\sigma_f^2\\left(1 + \\sqrt{5}r + \\frac{5}{3}r^2\\right)e^{-\\sqrt{5}r}, \\quad \\mathrm{EI}(x) = (f_{\\min}-\\mu-\\xi)\\Phi(Z) + \\sigma\\phi(Z)",
+      formula: "\\min_{x \\in \\mathcal{X}} \\max_{i \\in \\{1,2\\}} w_i\\big(J_i(x) - z_i^*\\big) + \\rho\\,(J_1(x) + J_2(x))",
       markdown:
-        "Unlike the infinitely differentiable RBF kernel, the Matérn-$5/2$ kernel [@rasmussen2006gp] generates twice mean-square differentiable sample paths ($C^2$), matching physical engineering responses without over-smoothing sharp transitions. Combining exact Cholesky posterior $(\\mu, \\sigma)$ with Expected Improvement [@jones1998ego] drives sample-efficient global search.",
+        "The Bowman-Miettinen theorem proves that every Pareto-optimal solution (even on disconnected or strongly concave frontiers) is an exact global minimizer of the augmented weighted Chebyshev scalarization anchored at utopia $z^*$ for some weight $w > 0$ and sufficiently small augmentation $\\rho > 0$. The tiny linear augmentation $\\rho(J_1 + J_2)$ rules out weakly Pareto-optimal points lying along horizontal or vertical box edges [@alexandrov1998].",
+      citations: ["alexandrov1998"]
+    },
+    {
+      id: "dd-25-intro-3",
+      slideId: "intro-3-ego-gp",
+      title: "Cholesky Conditioning & Log Marginal Likelihood in Matérn-5/2 GPs",
+      category: "theory",
+      formula: "\\log p(y \\mid X, l) = -\\frac{1}{2}y^T K_y^{-1} y - \\sum_{i=1}^N \\log L_{ii} - \\frac{N}{2}\\log(2\\pi), \\qquad K_y = L L^T",
+      markdown:
+        "Exact Gaussian Process regression [@rasmussen2006gp] computes the Cholesky factor $L$ of $K_y = K(X, X) + \\sigma_n^2 I$ in $O(N^3)$ time, avoiding unstable explicit matrix inversion. Unlike the infinitely smooth squared-exponential kernel, Matérn-$5/2$ yields twice mean-square differentiable ($C^2$) paths that reflect realistic engineering PDE responses. Maximizing the log marginal likelihood automatically balances data fit ($-\\tfrac{1}{2}y^T K_y^{-1} y$) against model complexity ($-\\sum \\log L_{ii}$).",
+      citations: ["rasmussen2006gp"]
+    },
+    {
+      id: "dd-25-intro-4",
+      slideId: "intro-4-ego-ei",
+      title: "Closed-Form Expected Improvement & Exploration-Exploitation Balance",
+      category: "theory",
+      formula: "\\mathrm{EI}(x) = \\mathbb{E}\\!\\left[\\max\\big(0,\\; f_{\\min} - Y(x) - \\xi\\big)\\right] = (f_{\\min} - \\mu(x) - \\xi)\\Phi(Z) + \\sigma(x)\\phi(Z)",
+      markdown:
+        "Introduced by Jones, Schonlau, and Welch [@jones1998ego], Efficient Global Optimization evaluates the exact Gaussian expectation of improvement below the incumbent minimum $f_{\\min}$, where $Z = (f_{\\min} - \\mu(x) - \\xi)/\\sigma(x)$. Because $\\mathrm{EI}(x)$ is smooth and inexpensive to evaluate compared to CFD or FEA, multi-start optimization finds $\\arg\\max_x \\mathrm{EI}(x)$ in milliseconds before launching the next expensive physics run [@rasmussen2006gp].",
       citations: ["jones1998ego", "rasmussen2006gp"]
     },
     {
-      id: "operator-frechet",
-      title: "DeepONet, GANO & Shape-DINO Fréchet Supervision",
-      category: "architecture",
-      formula: "\\mathcal{G}_\\theta(a)(x) = \\sum_{k=1}^p b_k(a)\\,t_k(x), \\qquad \\mathcal{L}_{\\text{DINO}} = \\|\\mathcal{G}_\\theta - \\mathcal{G}\\|^2 + \\lambda\\,\\|D\\mathcal{G}_\\theta - D\\mathcal{G}\\|_{\\text{HS}}^2",
+      id: "dd-25-intro-5",
+      slideId: "intro-5-cp-wing",
+      title: "Aerodynamic Pressure Coefficient & Lift/Drag Field Integration",
+      category: "systems",
+      formula: "C_p(x) = \\frac{p(x) - p_\\infty}{\\frac{1}{2}\\rho_\\infty U_\\infty^2}, \\qquad C_L = \\oint (C_{p,\\text{lower}} - C_{p,\\text{upper}})\\,d(x/c)",
       markdown:
-        "[@lu2021deeponet] decomposes operators into a geometry branch $b(a)$ and continuous spatial trunk $t(x)$, guaranteeing mesh-index permutation invariance. [@gano2026] and [@shapedino2026] push further by conditioning on continuous CAD/shape representations and matching Fréchet shape derivatives, preventing spurious surrogate gradients inside trust-region shape optimization [@alexandrov1998].",
-      citations: ["lu2021deeponet", "shapedino2026", "gano2026", "alexandrov1998"]
+        "Predicting the full surface pressure distribution $C_p(x/c)$ instead of a single scalar drag value lets engineers inspect leading-edge suction peaks, adverse pressure recovery gradients, and shock locations directly. Integrating $C_p$ around the airfoil recovers lift and pressure drag while feeding aerodynamic surface loads into coupled structural wing-box optimization [@shapedino2026; @gano2026].",
+      citations: ["shapedino2026", "gano2026"]
+    },
+    {
+      id: "dd-25-intro-6",
+      slideId: "intro-6-operators",
+      title: "Why Coordinate Neural Operators Defeat Mesh Permutation Artifacts",
+      category: "architecture",
+      formula: "\\mathcal{G}_\\theta(a)(x) = \\sum_{k=1}^p b_k(a)\\,t_k(x) \\implies \\mathcal{G}_\\theta(a)(\\pi(X)) = \\pi\\big(\\mathcal{G}_\\theta(a)(X)\\big)",
+      markdown:
+        "Proper Orthogonal Decomposition (POD) stores spatial modes as fixed-length vectors indexed by mesh node ID, so any permutation $\\pi$ applied by an adaptive CAD remesher multiplies mismatched entries and causes catastrophic $L^2$ blowup. DeepONet [@lu2021deeponet] evaluates basis functions continuously at physical coordinates $x$, making the operator strictly permutation-equivariant and resolution-independent across arbitrary meshes [@gano2026].",
+      citations: ["lu2021deeponet", "gano2026"]
+    },
+    {
+      id: "dd-25-step-1",
+      slideId: "nonconvex-pareto",
+      title: "Supporting Hyperplanes & Duality Gap of Linear Scalarization",
+      category: "theory",
+      formula: "\\mathcal{P}_{\\text{linear}} = \\mathcal{P} \\cap \\partial\\operatorname{conv}(\\mathcal{P} + \\mathbb{R}_+^2)",
+      markdown:
+        "Minimizing $w^T J(x)$ over all positive weights $w \\in \\mathbb{R}_+^2$ characterizes strictly the intersection of the Pareto frontier with the boundary of the convex hull of the dominated epigraph $\\mathcal{P} + \\mathbb{R}_+^2$. Whenever structural buckling, transonic wave drag, or discrete manufacturing constraints create a concave indent, linear weights exhibit a jump discontinuity across the chord, leaving a large duality gap of unreachable designs [@alexandrov1998].",
+      citations: ["alexandrov1998"]
+    },
+    {
+      id: "dd-25-bridge-2",
+      slideId: "bridge-linear-to-chebyshev",
+      title: "Geometric Equivalence of L∞ Contours and ε-Constraint Slices",
+      category: "theory",
+      formula: "\\{J : \\max_i w_i(J_i - z_i^*) \\le \\alpha\\} = \\left(-\infty, z_1^* + \\frac{\\alpha}{w_1}\\right] \\times \\left(-\infty, z_2^* + \\frac{\\alpha}{w_2}\\right]",
+      markdown:
+        "Sublevel sets of the weighted $L_\\infty$ Chebyshev objective are axis-aligned lower-left quadrants anchored at $z^*$ whose upper-right corner moves along ray $z^* + \\alpha (w_1^{-1}, w_2^{-1})$. Similarly, the $\\varepsilon$-constraint method slices the feasible set with a half-space $J_2 \\le \\varepsilon$ and finds its leftmost point. Neither geometry relies on convexity of the frontier, guaranteeing complete Pareto reachability [@alexandrov1998].",
+      citations: ["alexandrov1998"]
+    },
+    {
+      id: "dd-25-step-2",
+      slideId: "chebyshev-epsilon-indent",
+      title: "Practical Tradeoffs: Chebyshev Sweeps vs ε-Constraint Budgets",
+      category: "systems",
+      formula: "\\min_{x \\in \\mathcal{X}} J_1(x) \\quad \\text{subject to} \\quad J_2(x) \\le \\varepsilon_m, \\quad m = 1, \\dots, M",
+      markdown:
+        "In engineering design reviews, $\\varepsilon$-constraint sweeps often map directly onto physical requirements (for example, minimizing aerodynamic drag subject to a strict `12 kg` wing-mass ceiling), whereas augmented Chebyshev requires estimating the utopia anchor $z^*$ first. However, $\\varepsilon$-constraint solves become infeasible if $\\varepsilon$ is set below $z_2^*$, whereas Chebyshev always remains feasible for every positive weight vector [@alexandrov1998].",
+      citations: ["alexandrov1998"]
+    },
+    {
+      id: "dd-25-bridge-3",
+      slideId: "bridge-pareto-to-ego",
+      title: "Sample-Efficient Multi-Objective Bayesian Optimization (EHVI)",
+      category: "architecture",
+      formula: "\\mathrm{EHVI}(x) = \\mathbb{E}_{Y \\sim \\mathcal{N}(\\mu(x), \\Sigma(x))}\\!\\left[\\mathrm{HV}(\\mathcal{P} \\cup \\{Y\\}, r) - \\mathrm{HV}(\\mathcal{P}, r)\\right]",
+      markdown:
+        "Combining Gaussian Process posteriors [@rasmussen2006gp] with Pareto hypervolume generalizes single-objective EGO [@jones1998ego] into Expected Hypervolume Improvement (EHVI). Fitting independent Matérn-5/2 GPs to drag $J_1$ and mass $J_2$ lets the optimizer choose each expensive CFD/FEA simulation to maximize expected area gained along the non-convex Pareto frontier in tens rather than thousands of solves.",
+      citations: ["jones1998ego", "rasmussen2006gp"]
+    },
+    {
+      id: "dd-25-step-3",
+      slideId: "matern-gp-ego",
+      title: "Lengthscale Misspecification & Cholesky Jitter Stabilization",
+      category: "systems",
+      formula: "K_y = K_l(X, X) + (\\sigma_n^2 + 10^{-7}) I, \\qquad \\sigma^2(x_*) = k(x_*, x_*) - \\|L^{-1} k(X, x_*)\\|_2^2",
+      markdown:
+        "In EGO [@jones1998ego], choosing a lengthscale $l$ that is far too small causes $\\sigma(x)$ to rebound almost everywhere between dots (excessive random exploration), while an overly large $l$ over-smooths narrow valleys and under-estimates uncertainty. Adding tiny diagonal jitter ($10^{-7}$) preserves positive definiteness during Cholesky factorization as EGO clusters new samples tightly around the global minimum [@rasmussen2006gp].",
+      citations: ["jones1998ego", "rasmussen2006gp"]
+    },
+    {
+      id: "dd-25-bridge-4",
+      slideId: "bridge-ego-to-operators",
+      title: "Universal Operator Approximation in DeepONet",
+      category: "theory",
+      formula: "\\mathcal{G}(a)(x) \\approx \\sum_{k=1}^p \\underbrace{b_k(a)}_{\\text{branch}} \\underbrace{t_k(x)}_{\\text{trunk}}, \\qquad x \\in \\Omega \\subset \\mathbb{R}^d",
+      markdown:
+        "Grounded in the Chen-Chen universal approximation theorem for nonlinear operators, DeepONet [@lu2021deeponet] decouples input function/geometry encoding (branch $b_k(a)$) from output evaluation coordinates (trunk $t_k(x)$). Because the trunk acts pointwise on continuous coordinates $x$, a single trained operator predicts pressure on arbitrary remeshed CAD grids without retraining or interpolating back to a canonical index order.",
+      citations: ["lu2021deeponet"]
+    },
+    {
+      id: "dd-25-step-4",
+      slideId: "operator-permutation",
+      title: "Hilbert-Schmidt Fréchet Derivative Supervision in Shape-DINO & GANO",
+      category: "architecture",
+      formula: "\\mathcal{L}_{\\text{DINO}} = \\|\\mathcal{G}_\\theta(a) - \\mathcal{G}(a)\\|_{L^2}^2 + \\lambda\\,\\|D_a\\mathcal{G}_\\theta(a) - D_a\\mathcal{G}(a)\\|_{\\text{HS}}^2",
+      markdown:
+        "While vanilla DeepONet [@lu2021deeponet] is permutation-invariant, training on field values alone still leaves shape derivatives noisy (the exact Lab 2.2 Jacobian pathology). Shape-DINO [@shapedino2026] and GANO [@gano2026] generalize Sobolev training [@czarnecki2017] to infinite-dimensional operators by matching the Fréchet derivative $D_a\\mathcal{G}$ in the Hilbert-Schmidt norm, slashing shape-gradient error nearly `9x` for trust-region aerodynamic optimization [@alexandrov1998].",
+      citations: ["lu2021deeponet", "shapedino2026", "gano2026", "czarnecki2017", "alexandrov1998"]
     }
   ],
   initSim(params): ParetoBoOperatorsSim {

@@ -400,8 +400,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-1-hook",
       kicker: "Stress & Elasticity",
       title: "Why Internal Forces Depend on How You Slice a Beam",
-      body: "Pull straight on a steel bar and diagonal cracks still form at 45° where sliding shear peaks. On screen, a purple cut plane slices a loaded square block at angle `θ`, mapping the 2×2 **Cauchy stress matrix** `σ = [[σ_xx, τ_xy], [τ_xy, σ_yy]]` (`+σ` = tension pull, `-σ` = compression push, `+τ` = tangential shear) into surface force per unit area (**traction `t = σ n`**). Color arrows show blue normal pull `σ_n`, orange sliding shear `τ_n`, green total traction `t`, slate cut normal `n(θ)`, and the dashed principal axis `θ_p`.",
-      callout: "One Cauchy stress matrix at a point yields different normal and shear forces depending on slice angle θ.",
+      body: "Pull straight on a piece of chalk or a steel bar, and cracks still form at a `45°` diagonal where sliding shear peaks. Inside any loaded solid, the internal force per unit area acting on an imaginary cut plane is called **traction** $\\mathbf{t}$, and it changes direction whenever you tilt the slice. That is why engineers summarize a point's full internal loading with a symmetric `2×2` **Cauchy stress matrix** $\\boldsymbol{\\sigma}$ containing normal tension or compression ($\\sigma_{xx}, \\sigma_{yy}$) and sideways shear ($\\tau_{xy}$), measured in megapascals (`MPa`).\n\nOn screen, a purple cut plane slices a loaded steel square at angle $\\theta$ with outward unit normal $\\mathbf{n}(\\theta)$. Multiplying $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ splits total green traction $\\mathbf{t}$ into blue normal pull $\\sigma_n$ straight across the cut and orange sliding shear $\\tau_n$ along it, alongside the dashed principal axis $\\theta_p$. Next, we map every possible cut angle at once onto a single circle.",
+      callout: "One Cauchy stress matrix at a single point yields different normal and shear tractions depending on your cut-plane angle $\\theta$.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -420,9 +420,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "intro-2-mohr-2theta",
       kicker: "Visual Guide",
-      title: "Mohr's Circle, the 2θ Factor, and Downward +τ_n Convention",
-      body: "On the right, **Mohr's circle** plots `(σ_n, τ_n)` for every cut angle at once, centered at mean stress `C = ½(σ_xx + σ_yy)` with radius `R = τ_max`. Notice the vertical axis draws **`+τ_n` pointing downward**! That textbook sign choice makes counterclockwise physical slice rotation `θ` match counterclockwise `2θ` sweeps around the circle: turning the cut `90°` lands on the perpendicular face (`180°` across the circle), crossing the horizontal axis at **principal stresses** `(σ₁, σ₂)` where shear `τ_n = 0`.",
-      callout: "Drawing +τ_n downward keeps counterclockwise slice angle θ synchronized with counterclockwise 2θ motion on the circle.",
+      title: "Mohr's Circle, the 2-Theta Factor, and Downward Shear Axis",
+      body: "Slide 1 showed how tilting a physical slice swaps normal pull $\\sigma_n$ and sliding shear $\\tau_n$. Instead of re-computing matrix products for every angle, engineers plot every $(\\sigma_n, \\tau_n)$ pair at once on **Mohr's circle** (right panel). Its center sits at average normal stress $C = \\frac{1}{2}(\\sigma_{xx} + \\sigma_{yy})$ and its radius equals the maximum possible shear $R = \\tau_{\\max}$.\n\nTwo geometric rules make Mohr's circle remarkably intuitive. First, rotating the physical cut plane by angle $\\theta$ sweeps **twice as fast** ($2\\theta$) around the circle, so turning `90°` onto the perpendicular face jumps `180°` across a diameter. Second, notice the vertical axis draws $+\\tau_n$ **pointing downward**: that classical convention keeps counterclockwise physical turns synchronized with counterclockwise sweeps around the circle. Where the circle crosses the horizontal axis ($\\tau_n = 0$), you find the **principal stresses** $(\\sigma_1, \\sigma_2)$ carrying pure tension or compression with zero shear. Next, we see what happens when uniform water pressure squeezes all faces equally.",
+      callout: "Drawing $+\\tau_n$ downward keeps counterclockwise cut rotation $\\theta$ synchronized with counterclockwise $2\\theta$ motion around Mohr's circle.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -442,8 +442,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-3-hydrostatic",
       kicker: "Yield Invariance",
       title: "Hydrostatic Pressure vs Deviatoric Shear Distortion",
-      body: "Sink a steel hull to the Mariana Trench (~110 MPa water pressure) and it squeezes uniformly from all sides without yielding. Mathematically, uniform **hydrostatic pressure `-p I`** (`I₃` = 3×3 identity matrix) shifts normal stresses equally, sliding Mohr's circle left without changing radius `R`. Plastic distortion depends solely on **deviatoric stress `s = σ - σ_m I`**, tracked via double contraction `J₂ = ½ s:s` (half the sum of squared entries of `s`) and von Mises stress `σ_vM = √(3 J₂)`.",
-      callout: "Uniform pressure -p I slides Mohr's circle horizontally while leaving radius R and von Mises σ_vM invariant.",
+      body: "Slide 2 mapped every normal and shear component onto Mohr's circle. Now imagine sinking a solid steel block to the bottom of the Mariana Trench under `110 MPa` of all-around water pressure. Even under that crushing load, ductile steel shrinks slightly yet never bends permanently, because metal crystal planes slip only under shape-changing shear differences.\n\nMathematically, uniform **hydrostatic pressure** $-p\\mathbf{I}$ shifts every normal stress equally leftward, sliding Mohr's circle horizontally without changing its radius $R$ at all. Subtracting mean stress $\\sigma_m$ isolates the shape-distorting **deviatoric stress** $\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}$. Its intensity is measured by $J_2 = \\frac{1}{2}\\mathbf{s}:\\mathbf{s}$ (half the sum of squared entries of $\\mathbf{s}$) and the **von Mises stress** $\\sigma_{\\text{vM}} = \\sqrt{3 J_2}$, which stays strictly unchanged by pressure $p$. Next, we move from stress at one point to building a finite-element mesh for an entire bending beam.",
+      callout: "Uniform external pressure $-p\\mathbf{I}$ slides Mohr's circle horizontally while leaving radius $R$ and von Mises stress $\\sigma_{\\text{vM}}$ strictly invariant.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -462,9 +462,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "intro-4-q4-gauss",
       kicker: "Finite-Element Meshes",
-      title: "Discretizing Beams Into Q4 Elements and 2×2 Gauss Points",
-      body: "Next we switch from one point to a full cantilever beam. Real slender beams bend smoothly along the dashed **Timoshenko curve** (combining **Euler-Bernoulli** pure bending plus shear correction `κ = 5/6` with shear modulus `G`, area `A`, and moment `I`). Thin sheet stress uses **plane stress** (`σ_zz = 0`), whereas thick beams and walls enforce **plane strain** (`ε_zz = 0`, effective modulus `E' = E/(1 - ν²)`). Computers split the beam into straight-edged 4-node quads (`Q4`) evaluated at **`2×2` Gauss sample points**.",
-      callout: "Straight-edged Q4 cells sampled at 2×2 Gauss points struggle to curve without inventing fake internal strain.",
+      title: "Discretizing Beams Into Q4 Elements and 2x2 Gauss Points",
+      body: "Slides 1 through 3 studied stress at a single material point in **plane stress** ($\\sigma_{zz} = 0$, appropriate for thin sheets). Now we switch to a full loaded cantilever beam modeled in **plane strain** ($\\varepsilon_{zz} = 0$, appropriate for thick beams and walls, raising effective stiffness to $E' = E / (1 - \\nu^2)$). The dashed black curve shows the exact analytical **Timoshenko** deflection, combining classical Euler-Bernoulli bending with transverse shear correction $\\kappa = 5/6$.\n\nTo simulate arbitrary shapes on a computer, finite-element software divides the beam into simple 4-node quadrilateral cells called **Q4 elements** and integrates strain energy at `2×2` internal **Gauss sample points** inside each cell. Here is the catch: a bilinear Q4 element only has straight edges, so trying to bend it smoothly into a curved arc forces those straight sides to distort awkwardly. Next, we see how two numerical locking failures freeze this standard mesh far stiffer than reality.",
+      callout: "Straight-edged Q4 cells sampled at `2×2` Gauss points struggle to curve cleanly without inventing fake internal strain.",
       presetPatch: {
         mode: "locking",
         nu: 0.3,
@@ -483,9 +483,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "intro-5-two-locks",
       kicker: "Locking Pathologies",
-      title: "Shear Locking (Slender L/t) vs Volumetric Locking (ν → 0.5)",
-      body: "Two distinct **numerical Q4 locking artifacts** freeze the red `2×2` mesh far stiffer than reality. First, **shear locking**: as beam slenderness `L/t` grows even at ordinary steel `ν = 0.30`, straight-edged Q4 cells generate fake transverse shear `γ_xy` at off-center Gauss points. Second, **volumetric locking**: as Poisson's ratio `ν` (sideways bulge ratio) nears `0.5` like rubber, Lamé modulus `λ = Eν/((1+ν)(1-2ν))` shoots toward infinity and four divergence checks per cell lock bending rigid.",
-      callout: "Shear locking strikes slender beams at normal ν = 0.30; volumetric locking strikes near-incompressible materials as ν → 0.5.",
+      title: "Shear Locking (Slender L/t) vs Volumetric Locking (Near 0.5)",
+      body: "Slide 4 split the cantilever into straight-edged `Q4` cells. When a standard full `2×2` Gauss mesh bends, two distinct **purely numerical discretization artifacts** can freeze the red beam far stiffer than real physics. First comes **shear locking**: even for ordinary steel whose **Poisson's ratio** $\\nu$ (sideways bulge per axial stretch) is `0.30`, making the beam slender (large length-to-thickness ratio $L/t$) causes straight-edged Q4 cells to invent huge parasitic transverse shear $\\gamma_{xy}$ at off-center sample points.\n\nSecond comes **volumetric locking**: as a rubber-like material approaches incompressibility ($\\nu \\to 0.5$), the bulk Lamé parameter $\\lambda = E\\nu / ((1 + \\nu)(1 - 2\\nu))$ shoots toward infinity. Enforcing zero volume change at all four Gauss points inside each cell exhausts the quad's bending freedom and locks the mesh nearly rigid. Next, we see how selective integration cures both artifacts without making the mesh floppy.",
+      callout: "Shear locking strikes slender beams at ordinary $\\nu = 0.30$; volumetric locking strikes near-incompressible materials as $\\nu \\to 0.5$.",
       presetPatch: {
         mode: "locking",
         nu: 0.49,
@@ -505,8 +505,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       id: "intro-6-sri-bbar",
       kicker: "Numerical Cure",
       title: "Hourglass Modes vs Selective Reduced Integration (SRI / B-bar)",
-      body: "Simply evaluating every energy term at 1 center point unlocks bending, yet allows floppy **hourglass modes** (unrealistic bowtie zigzags that have zero strain right at a cell's center!). **Selective Reduced Integration (`SRI` / `B-bar`)** splits stiffness `D = D_dev + D_vol + D_shear` using an element-averaged volumetric/shear matrix `B̄`: shape-distorting bending `D_dev` stays on `2×2` Gauss points for full rank stability, while `D_vol + D_shear` evaluate at 1 center point. Even at `ν = 0.495`, the green `SRI` beam tracks exact bending.",
-      callout: "Green SRI lifts artificial locking constraints while 2×2 deviatoric sampling blocks floppy hourglass bowtie modes.",
+      body: "Slide 5 showed how four Gauss checks per cell over-constrain a `Q4` mesh. Why not evaluate every energy term at just one center point instead? That naive shortcut unlocks bending, yet it creates a different numerical artifact called **hourglass modes**: unrealistic bowtie zigzags that produce zero strain right at the cell's center, letting the mesh wobble like jelly with zero resistance.\n\nEngineers solve this dilemma with **Selective Reduced Integration (`SRI` / `B-bar`)**. It splits the material stiffness into shape-changing deviatoric bending $\\mathbf{D}_{\\text{dev}}$ plus volumetric and shear terms $\\mathbf{D}_{\\text{vol}} + \\mathbf{D}_{\\text{shear}}$. Keeping `2×2` Gauss points on $\\mathbf{D}_{\\text{dev}}$ blocks every hourglass bowtie completely, while evaluating $\\mathbf{D}_{\\text{vol}} + \\mathbf{D}_{\\text{shear}}$ at `1` center point lifts both locking traps. Look at the green `SRI` beam tracking exact bending even at $\\nu = 0.495$. Next, you will explore all four experiments yourself.",
+      callout: "Green `SRI` lifts both artificial locking traps while `2×2` deviatoric sampling blocks floppy hourglass bowtie modes.",
       presetPatch: {
         mode: "locking",
         nu: 0.495,
@@ -1597,9 +1597,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     {
       id: "mohr-2theta",
       title: "Cut-Plane Rotation & 2-Theta Synchronization",
-      body: "We begin our stress-analysis arc by slicing a loaded steel block at any angle. On an oblique cut plane, the Cauchy traction vector `t = σ n` splits into a blue normal push `σ_n` straight across the cut and an orange shear `τ_n` sliding along it. Rotate the purple `θ` handle around the block until the orange shear arrow disappears, revealing the dashed principal stress axis `θ_p`.",
+      body: "We begin our live stress experiments by rotating an imaginary slice inside a loaded steel square. On any tilted plane with unit normal $\\mathbf{n}(\\theta)$, the green Cauchy traction vector $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ splits into a blue normal stress $\\sigma_n$ pulling straight across the cut and an orange shear stress $\\tau_n$ sliding parallel to it.\n\nNo matter how complicated the applied tension and shear look in horizontal and vertical axes, every 2D stress state hides two perpendicular **principal planes** where sliding shear vanishes completely. Rotate the purple $\\theta$ handle around the block until the orange shear arrow disappears and the cut aligns with the dashed principal axis $\\theta_p$.",
       tryPrompt:
-        "Drag the **θ** handle around the element until shear traction drops to |τ_n| ≤ 3.0 MPa.",
+        "Rotate the purple cut-plane handle around the loaded block until the orange sliding shear arrow vanishes along a principal stress orientation.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 75,
@@ -1617,22 +1617,23 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Rotate the cut plane to a principal direction where |τ_n| ≤ 3.0 MPa",
+        prompt: "Align the internal cut plane with a principal stress orientation so tangential shear traction nearly vanishes.",
+        hint: "Turn the purple handle around the square until the purple slice lines up with the dashed principal axis and the orange shear arrow shrinks away.",
         check: (sim, params) => Math.abs(evalMohr(sim, params).tauN) <= 3.0,
         progressText: (sim, params) => {
           const m = evalMohr(sim, params);
           return `θ = ${sim.thetaDeg.toFixed(1)}° (2θ = ${(2 * sim.thetaDeg).toFixed(0)}°) · |τ_n| = ${Math.abs(m.tauN).toFixed(1)} MPa`;
         },
         insight:
-          "Because Cauchy traction transforms with cos(2θ) and sin(2θ), rotating the cut by 90° sweeps 180° across Mohr's circle."
+          "Because Cauchy traction transforms with $\\cos(2\\theta)$ and $\\sin(2\\theta)$, rotating the cut by `90°` sweeps `180°` across Mohr's circle."
       },
       takeaway:
-        "Rotating a physical cut plane by θ rotates its traction coordinates by 2θ onto principal planes where shear vanishes.",
+        "Rotating a physical cut plane by $\\theta$ rotates its traction coordinates by $2\\theta$ onto principal planes where shear vanishes.",
       whyExplanation:
-        "Rotating the cut plane until shear vanished proved that any two-dimensional stress state has a natural principal orientation carrying purely normal tension or compression. Structural engineers use these principal stresses to predict crack propagation and directional material failure independent of coordinate axes.",
+        "You just diagonalized a 2D Cauchy stress tensor geometrically. Finding the zero-shear orientation reveals the maximum and minimum normal stresses $(\\sigma_1, \\sigma_2)$ acting inside the part independent of how your coordinate axes were chosen. Next, we open Mohr's circle on the right and test whether uniform pressure changes yield risk.",
       camera: { scale: 1.16, nx: 0.5, ny: 0.52 },
       formalization: {
-        label: "Formalize Cauchy Traction & 2θ Mohr Circle",
+        label: "Formalize Cauchy Traction & 2-Theta Mohr Circle",
         formula:
           "\\sigma_n(\\theta) = \\frac{\\sigma_{xx}+\\sigma_{yy}}{2} + \\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\cos 2\\theta + \\tau_{xy}\\sin 2\\theta, \\qquad \\tau_n(\\theta) = -\\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\sin 2\\theta + \\tau_{xy}\\cos 2\\theta",
         note: "Traction $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ maps onto a circle of center $C = \\frac{1}{2}(\\sigma_{xx}+\\sigma_{yy})$ and radius $R$ parameterized by $2\\theta$.",
@@ -1641,14 +1642,14 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
     },
     {
       id: "hydrostatic-invariance",
-      title: "Hydrostatic Pressure vs von Mises J₂ Invariance",
+      title: "Hydrostatic Pressure vs von Mises J2 Invariance",
       bridgePages: [
         {
           id: "bridge-mohr-to-hydro",
           kicker: "Concept Bridge",
           title: "Splitting All-Around Pressure From Shape-Distorting Shear",
-          body: "Step 1 showed how rotating a slice swaps normal pull `σ_n` and sliding shear `τ_n`. Now Mohr's circle opens on the right (`+τ_n` downward so counterclockwise `θ` sweeps counterclockwise `2θ`). Split any stress tensor into hydrostatic mean pressure `σ_m I` (equal underwater squeeze) and deviatoric stress `s = σ - σ_m I` (directional distortion). Ductile yield depends solely on `s:s` (double contraction = sum of squared entries) via `J₂ = ½ s:s` and `σ_vM = √(3 J₂)`.",
-          callout: "Adding external pressure -p I slides Mohr's circle left along σ_n while leaving its radius R and σ_vM constant.",
+          body: "Step 1 showed how rotating a slice trades normal pull $\\sigma_n$ for sliding shear $\\tau_n$. Now **Mohr's circle** opens on the right panel (with $+\\tau_n$ pointing downward so counterclockwise cut turns $\\theta$ match counterclockwise $2\\theta$ motion around the circle).\n\nAny stress tensor splits cleanly into two parts: uniform **hydrostatic mean pressure** $\\sigma_m\\mathbf{I}$ (all-around underwater squeezing) and shape-changing **deviatoric stress** $\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}$. Because ductile metal slip depends solely on $J_2 = \\frac{1}{2}\\mathbf{s}:\\mathbf{s}$ and $\\sigma_{\\text{vM}} = \\sqrt{3 J_2}$, external pressure slides the circle horizontally without altering its radius. Next, verify that invariance live.",
+          callout: "Adding external pressure $-p\\mathbf{I}$ translates Mohr's circle leftward along $\\sigma_n$ while keeping radius $R$ and $\\sigma_{\\text{vM}}$ strictly fixed.",
           presetPatch: { mode: "mohr", sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 40, nu: 0.3, slenderness: 12 },
           visibleLayers: ["cauchy", "mohr"],
           focusHandles: [],
@@ -1657,9 +1658,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Having seen traction vary with cut angle, we now open **Mohr's circle** on the right, plotting normal stress `σ_n` horizontally and shear stress `τ_n` vertically (with `+τ_n` pointing down so physical rotation `θ` matches `2θ` sweeps). Uniform **hydrostatic pressure `−p I`** squeezes equally on all faces and shifts `σ_n` left without distorting shape. Because yield risk depends only on the **deviatoric** invariant **`J₂ = ½ s:s`** (`s = σ − σ_m I`), **von Mises stress `σ_vM = √(3 J₂)`** stays completely flat. Raise **Hydrostatic Pressure `p` ≥ 80 MPa** to confirm.",
+      body: "Now that Mohr's circle is open on the right, we test one of the most surprising facts in metal plasticity: adding massive uniform **hydrostatic pressure** $-p\\mathbf{I}$ shifts normal stress leftward into deep compression without bringing ductile steel any closer to yielding.\n\nBecause uniform pressure subtracts equally from every diagonal entry, it cancels completely out of deviatoric stress $\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}$ and leaves both circle radius $R$ and **von Mises stress** $\\sigma_{\\text{vM}} = \\sqrt{3 J_2}$ completely unchanged. Apply heavy hydrostatic compression (or drag the circle center leftward) and check the green von Mises pill on the plot.",
       tryPrompt:
-        "Raise **Hydrostatic Pressure p** to ≥ 80 MPa (or drag the circle center left) and verify von Mises stress stays constant.",
+        "Apply heavy deep-ocean hydrostatic compression (with the pressure slider or by dragging Mohr's circle center leftward) and verify that circle radius $R$ and von Mises stress remain strictly constant.",
       presetPatch: {
         mode: "mohr",
         sigmaXx: 80,
@@ -1677,22 +1678,23 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Hydrostatic Pressure p ≥ 80 MPa and verify von Mises stress remains invariant",
+        prompt: "Subject the block to heavy uniform hydrostatic pressure while verifying that von Mises yield risk remains strictly invariant.",
+        hint: "Push the Hydrostatic Pressure slider far to the right (or drag the blue circle center far leftward) so the circle shifts well past its dashed baseline while keeping the exact same radius.",
         check: (_sim, params) => Number(params.hydrostaticP ?? 0) >= 80,
         progressText: (sim, params) => {
           const m = evalMohr(sim, params);
-          return `p = ${Number(params.hydrostaticP ?? 0).toFixed(0)} / 80 MPa · σ_vM = ${m.vonMises.toFixed(1)} MPa (constant)`;
+          return `p = ${Number(params.hydrostaticP ?? 0).toFixed(0)} MPa · σ_vM = ${m.vonMises.toFixed(1)} MPa (invariant)`;
         },
         insight:
-          "Adding -p I shifts mean stress σ_m without altering deviatoric stress s = σ - σ_m I, leaving J₂ and von Mises unchanged."
+          "Adding $-p\\mathbf{I}$ shifts mean stress $\\sigma_m$ without altering deviatoric stress $\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}$, leaving $J_2$ and von Mises unchanged."
       },
       takeaway:
-        "Hydrostatic pressure shifts Mohr's circle horizontally without altering its radius R or the deviatoric J₂ von Mises stress.",
+        "Hydrostatic pressure shifts Mohr's circle horizontally without altering its radius $R$ or the deviatoric $J_2$ von Mises stress.",
       whyExplanation:
-        "Increasing deep-water pressure slid Mohr's circle leftward while leaving its radius and von Mises stress completely unchanged. This proves that uniform squeezing cannot cause ductile metals to yield; only deviatoric shear differences drive plastic flow in solid mechanics.",
+        "You just verified hydrostatic invariance visually on Mohr's circle. Sliding the circle leftward left both its diameter ($\\sigma_1 - \\sigma_2$) and $\\sigma_{\\text{vM}}$ untouched because isotropic compression produces zero shear slip across crystal planes. Next, we leave single-point stress behind and examine what goes wrong when computers mesh a full bending beam with simple `Q4` quads.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
-        label: "Formalize Hydrostatic-Deviatoric J₂ Split",
+        label: "Formalize Hydrostatic-Deviatoric J2 Split",
         formula:
           "\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}, \\qquad J_2 = \\tfrac{1}{2}\\mathbf{s}:\\mathbf{s}, \\qquad \\sigma_{\\text{vM}} = \\sqrt{3 J_2}",
         note: "Uniform pressure $-p\\mathbf{I}_3$ shifts all normal components equally, canceling out of every deviatoric stress difference.",
@@ -1706,9 +1708,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
         {
           id: "bridge-mohr-to-q4",
           kicker: "Concept Bridge 1 of 2",
-          title: "From Point Stress Tensors to a 4×2 Q4 Cantilever Mesh",
-          body: "Steps 1 and 2 analyzed stress at one point using plane stress (`σ_zz = 0` for thin plates). Now we discretize a full cantilever beam into a `4×2` mesh of bilinear 4-node quads (`Q4`) evaluated at `2×2` internal Gauss points under plane strain (`ε_zz = 0`, effective modulus `E' = E/(1 - ν²)`). The dashed analytical reference follows Timoshenko beam theory (Euler-Bernoulli bending plus transverse shear via `κ = 5/6`, shear modulus `G`, area `A`, and inertia `I`).",
-          callout: "Watch how the red Full 2×2 Q4 mesh compares against the dashed Timoshenko bending curve as geometry slims down.",
+          title: "From Point Stress Tensors to a 4x2 Q4 Cantilever Mesh",
+          body: "Steps 1 and 2 analyzed stress at one point in plane stress ($\\sigma_{zz} = 0$). Now we build a full clamped cantilever beam discretized into a `4×2` mesh of bilinear 4-node quadrilaterals (`Q4`) evaluated at `2×2` internal Gauss points under **plane strain** ($\\varepsilon_{zz} = 0$, effective modulus $E' = E / (1 - \\nu^2)$).\n\nThe faint dashed curve marks the exact analytical **Timoshenko** beam bending (Euler-Bernoulli curvature plus transverse shear with factor $\\kappa = 5/6$, shear modulus $G$, cross-section area $A$, and inertia $I$). Watch how closely the red `Full 2×2 Q4` mesh matches that exact curve on a chunky beam before we slim it down.",
+          callout: "Compare the red `Full 2×2 Q4` mesh against the dashed Timoshenko exact bending curve as the beam gets more slender.",
           presetPatch: { mode: "locking", nu: 0.3, slenderness: 12, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
           visibleLayers: ["beam", "sweep"],
           focusHandles: [],
@@ -1720,8 +1722,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           id: "bridge-q4-to-shear",
           kicker: "Concept Bridge 2 of 2",
           title: "Why Straight-Edged Q4 Quads Invent Fake Shear When Slender",
-          body: "Hold Poisson's ratio fixed at ordinary steel (`ν = 0.30`). Because straight-edged Q4 edges cannot curve into pure quadratic bending arcs, flexing a thin Q4 cell creates nonzero parasitic transverse shear `γ_xy` at its `2×2` Gauss points. As slenderness `L/t` rises past `30`, that fake shear stiffness dwarfs true bending compliance and freezes the red beam far stiffer than reality.",
-          callout: "At fixed ν = 0.30, raising slenderness L/t triggers pure shear locking in standard 2×2 Q4 elements.",
+          body: "Keep Poisson's ratio fixed at ordinary steel ($\\nu = 0.30$) so incompressibility is not yet in play. When a real slender beam bends, its top and bottom edges curve smoothly into circular arcs while cross-sections stay perpendicular to the centerline with almost zero shear.\n\nA bilinear `Q4` element, however, only has straight edges! Forcing straight-edged trapezoids to imitate bending creates nonzero **parasitic transverse shear** $\\gamma_{xy}$ at its `2×2` off-center Gauss points. As slenderness $L/t$ grows, that fake shear energy scales as $(L/t)^2$ relative to bending and locks the red mesh almost rigid. Next, trigger shear locking directly.",
+          callout: "At ordinary steel $\\nu = 0.30$, increasing slenderness $L/t$ triggers severe numerical shear locking in full `2×2` Q4 elements.",
           presetPatch: { mode: "locking", nu: 0.3, slenderness: 28, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
           visibleLayers: ["beam", "sweep"],
           focusHandles: [],
@@ -1730,9 +1732,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Moving from point stress to structural meshes at ordinary steel Poisson's ratio (`ν = 0.30`), we test **shear locking** directly. Straight-edged bilinear `Q4` elements cannot curve cleanly, so `2×2` Gauss quadrature invents parasitic transverse shear `γ_xy` as the beam gets thinner. Drag the beam handle or raise slenderness `L/t ≥ 36` and watch the red `2×2` Q4 deflection collapse far below the dashed Timoshenko curve.",
+      body: "Now we test **shear locking** directly at ordinary steel Poisson's ratio ($\\nu = 0.30$), proving that standard `2×2` Q4 elements can fail badly even on everyday compressible metals. Remember that real thin rulers flex easily; this sudden freezing is a **purely numerical finite-element artifact**.\n\nExtend the cantilever into a very slender beam using either the length handle or the slenderness slider. Watch the red `Full 2×2 Q4` beam pull far up above the dashed exact Timoshenko deflection while the locking stiffness ratio climbs sharply.",
       tryPrompt:
-        "Raise **Beam Slenderness L/t** to ≥ 36 (at fixed ν = 0.30) to watch **Full 2×2 Q4** collapse into shear locking.",
+        "Extend the cantilever into a highly slender geometry at ordinary steel Poisson's ratio until the red **Full 2×2 Q4** mesh freezes into severe shear locking.",
       presetPatch: {
         mode: "locking",
         nu: 0.3,
@@ -1750,19 +1752,20 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Increase Beam Slenderness L/t ≥ 36 at ν = 0.30 to expose Q4 shear locking",
+        prompt: "Stretch the cantilever into a highly slender geometry so full 2×2 Q4 deflection freezes far below exact Timoshenko bending.",
+        hint: "Drag the beam tip handle far rightward (or slide Beam Slenderness near its upper end) and watch Full 2×2 Q4 collapse to a tiny percentage of exact bending.",
         check: (_sim, params) => Number(params.slenderness ?? 8) >= 36,
         progressText: (_sim, params) => {
           const q4 = evalCantilever(params);
-          return `L/t = ${Number(params.slenderness ?? 8).toFixed(0)} / 36 · ν = ${Number(params.nu ?? 0.3).toFixed(2)} · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% exact`;
+          return `L/t = ${Number(params.slenderness ?? 8).toFixed(0)} · ν = ${Number(params.nu ?? 0.3).toFixed(2)} · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% exact`;
         },
         insight:
-          "As L/t grows at fixed ν = 0.30, parasitic shear γ_xy at the 2×2 Gauss points locks the red Q4 beam far below exact Timoshenko bending."
+          "As $L/t$ grows at fixed $\\nu = 0.30$, parasitic shear $\\gamma_{xy}$ at the `2×2` Gauss points locks the red Q4 beam far below exact Timoshenko bending."
       },
       takeaway:
-        "Full 2×2 quadrature on bilinear Q4 elements suffers severe shear locking in slender beams even at ordinary ν = 0.30.",
+        "Full `2×2` quadrature on bilinear Q4 elements suffers severe shear locking in slender beams even at ordinary $\\nu = 0.30$.",
       whyExplanation:
-        "Making the beam slender at normal steel ν = 0.30 collapsed standard 2×2 Q4 bending to a tiny fraction of exact Timoshenko deflection because straight element edges invent parasitic shear strain. Left uncorrected, shear locking ruins stiffness predictions on thin plates and beams.",
+        "You just exposed shear locking on a compressible steel beam. Because straight bilinear element edges cannot curve quadratically, the `2×2` quadrature rule penalizes fake transverse shear that grows as $(L/t)^2$, over-stiffening the mesh by an order of magnitude. Next, we introduce a second locking mechanism near incompressibility and apply the `SRI / B-bar` cure.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Timoshenko Beam & Shear Locking Ratio",
@@ -1780,8 +1783,8 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           id: "bridge-shear-to-vol",
           kicker: "Concept Bridge",
           title: "Incompressible Volumetric Locking & the SRI / B-bar Cure",
-          body: "Step 3 exposed **shear locking** from high slenderness `L/t` at `ν = 0.30`. Now hold `L/t = 30` and approach rubber-like **incompressibility** (`ν → 0.5`), where Lamé modulus `λ = Eν/((1+ν)(1-2ν)) → ∞` enforces zero volume change at all four `2×2` Gauss points (**volumetric locking**). Simply dropping everything to 1 center point causes floppy **hourglass bowtie modes** (zero-energy zigzags invisible at the centroid). The green **`SRI / B-bar`** mesh averages volumetric and shear strains at 1 center point (`B̄`) while keeping `2×2` integration on deviatoric bending `D_dev`.",
-          callout: "Green SRI / B-bar lifts both shear and volumetric locking while 2×2 deviatoric sampling prevents hourglass wobbles.",
+          body: "Step 3 exposed **shear locking** from high slenderness at ordinary $\\nu = 0.30$. Now hold slenderness fixed and push **Poisson's ratio** $\\nu$ toward incompressible rubber ($\\nu \\to 0.5$). As $1 - 2\\nu \\to 0$, the bulk Lamé parameter $\\lambda = E\\nu / ((1 + \\nu)(1 - 2\\nu))$ diverges to infinity, turning all four `2×2` volume-conservation checks inside each quad into rigid locks (**volumetric locking**).\n\nSimply dropping all integration to `1` center point would unlock bending at the price of floppy zero-energy **hourglass** zigzags. Instead, the green **Selective Reduced Integration (`SRI / B-bar`)** mesh averages volumetric and shear strains at `1` center point ($\\bar{\\mathbf{B}}$) while keeping full `2×2` sampling on deviatoric bending $\\mathbf{D}_{\\text{dev}}$. Next, test this cure near $\\nu \\to 0.5$.",
+          callout: "Green `SRI / B-bar` eliminates both shear and volumetric locking while `2×2` deviatoric sampling prevents hourglass wobbles.",
           presetPatch: {
             mode: "locking",
             nu: 0.3,
@@ -1798,9 +1801,9 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Now we add the green **Selective Reduced Integration (`SRI / B-bar`)** beam and test **volumetric locking**. As **Poisson's ratio `ν`** (sideways bulge per axial stretch) nears incompressible rubber (`ν → 0.5`), the **Lamé constant `λ = Eν / ((1 + ν)(1 − 2ν))`** diverges toward `∞`, turning all four `2×2` Gauss-point divergence checks into rigid locks inside the red `Q4` mesh. Green `SRI / B-bar` evaluates pressure and shear at `1` center point to unlock bending while keeping `2×2` deviatoric bending to prevent floppy hourglass modes. Push **`ν ≥ 0.490`**, then answer the check.",
+      body: "Now the green **Selective Reduced Integration (`SRI / B-bar`)** beam joins the red full-quadrature mesh so you can compare them directly across the near-incompressible limit. When a rubber seal or plastic metal flows at constant volume, Poisson's ratio approaches `0.5` and the Lamé bulk modulus $\\lambda$ blows up.\n\nPush the material close to incompressibility using the Poisson's ratio slider or the right-hand sweep handle. Watch the red `Full 2×2 Q4` deflection plummet toward zero while the green `SRI / B-bar` beam stays glued to the exact Timoshenko curve, then answer the Concept Check.",
       tryPrompt:
-        "Push **Poisson's Ratio ν** to ≥ 0.490 (slider or sweep handle) to compare green **SRI / B-bar** against locked red **Full 2×2 Q4**, then answer the Concept Check.",
+        "Push the material near the incompressible rubber limit to compare locked red **Full 2×2 Q4** against accurate green **SRI / B-bar**, then answer the Concept Check.",
       presetPatch: {
         mode: "locking",
         nu: 0.3,
@@ -1818,33 +1821,34 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Push Poisson's ratio ν ≥ 0.490 to expose volumetric locking vs green SRI / B-bar",
+        prompt: "Drive the beam into the near-incompressible volumetric locking regime to contrast locked red Q4 against accurate green SRI / B-bar.",
+        hint: "Slide Poisson's Ratio (or drag the sweep dot on the right chart) very close to the 0.5 incompressible edge and compare the red and green deflections.",
         check: (_sim, params) => Number(params.nu ?? 0.3) >= 0.49,
         progressText: (_sim, params) => {
           const q4 = evalCantilever(params);
-          return `ν = ${Number(params.nu ?? 0.3).toFixed(3)} / 0.490 · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% · SRI = ${(q4.sriQ4.normalizedDeflection * 100).toFixed(1)}%`;
+          return `ν = ${Number(params.nu ?? 0.3).toFixed(3)} · Full Q4 = ${(q4.fullQ4.normalizedDeflection * 100).toFixed(1)}% · SRI = ${(q4.sriQ4.normalizedDeflection * 100).toFixed(1)}%`;
         },
         insight:
-          "As ν → 0.5, diverging λ locks all four 2×2 Gauss points, whereas 1-point volumetric/shear SRI restores near-100% bending."
+          "As $\\nu \\to 0.5$, diverging $\\lambda$ locks all four `2×2` Gauss points, whereas 1-point volumetric and shear SRI restores near-exact bending."
       },
       microCheck: {
         question:
-          "Why does Selective Reduced Integration (SRI / B-bar) eliminate Q4 locking near ν = 0.499 without introducing hourglass zero-energy modes?",
+          "A finite-element engineer simulates a near-incompressible rubber seal ($\\nu = 0.499$) using Q4 elements. Why does Selective Reduced Integration (`SRI / B-bar`) cure locking without causing floppy hourglass zigzags?",
         options: [
-          "It replaces all 4-node elements with rigid triangles",
-          "It integrates volumetric and shear strain at 1 center Gauss point while keeping 2×2 integration on deviatoric bending",
-          "It sets Poisson's ratio to zero inside the stiffness matrix",
-          "It drops all bending terms from the variational energy"
+          "It replaces every 4-node quadrilateral element with rigid triangles.",
+          "It evaluates volumetric and shear terms at `1` center Gauss point while keeping `2×2` integration on deviatoric bending.",
+          "It overrides the material's Poisson's ratio to `0.0` inside the stiffness matrix.",
+          "It deletes all bending energy terms from the variational principle."
         ],
         correctIndex: 1,
-        hint: "Think about the split D = D_dev^(2×2) + D_vol^(1×1) + D_shear^(1×1): which part prevents hourglassing and which part lifts the over-constraint?",
+        hint: "Look at the stiffness split $\\mathbf{D} = \\mathbf{D}_{\\text{dev}}^{(2\\times 2)} + \\mathbf{D}_{\\text{vol}}^{(1\\times 1)} + \\mathbf{D}_{\\text{shear}}^{(1\\times 1)}$ and ask what each quadrature rule protects.",
         explanation:
-          "Evaluating volumetric and transverse shear at the single element centroid drops spurious constraints from 4 to 1 per element, while full 2×2 deviatoric integration preserves rank stability against hourglassing."
+          "Evaluating volumetric and transverse shear energy at the single element centroid drops spurious constraints from four to one per cell, while keeping full `2×2` integration on deviatoric bending preserves rank stability and blocks zero-energy hourglass modes."
       },
       takeaway:
-        "Selective Reduced Integration (SRI / B-bar) cures both shear and volumetric Q4 locking while maintaining full deviatoric rank stability.",
+        "Selective Reduced Integration (`SRI / B-bar`) cures both shear and volumetric Q4 locking while maintaining full deviatoric rank stability.",
       whyExplanation:
-        "Pushing ν toward 0.5 froze the red 2×2 beam while the green SRI mesh tracked exact bending, showing how evaluating volumetric and shear terms at the element center removes spurious over-constraints without triggering floppy hourglass modes. Structural FEA solvers rely on SRI or B-bar formulations to model thin shells, rubber seals, and elastomers accurately.",
+        "You just demonstrated both volumetric locking and its canonical numerical cure. Dropping volumetric and shear checks to the element center eliminates four-point over-constraint while `2×2` deviatoric sampling preserves rank stability against hourglass modes. Next, Lab 3.5 examines why thin metal shells prefer buckling and accordion folding over uniform squashing.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Selective Reduced Integration (SRI / B-bar)",
@@ -1861,17 +1865,17 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       kicker: "Concept Check",
       title: "The 2-Theta Factor on Mohr's Circle",
       question:
-        "If you rotate an imaginary cut plane inside a stressed 2D block by 45 degrees physically, by how many degrees does its state point move around Mohr's circle?",
+        "If you rotate an imaginary cut plane inside a stressed 2D steel plate by `45°` physically, by how many degrees does its traction state sweep around Mohr's circle?",
       options: [
-        "45 degrees, matching physical rotation one-to-one.",
-        "22.5 degrees, because shear halves the angle.",
-        "90 degrees, because Cauchy traction transforms with cos(2θ) and sin(2θ).",
-        "180 degrees, landing immediately back on the same principal plane."
+        "`45°`, matching physical cut rotation one-to-one.",
+        "`22.5°`, because shear stress halves the rotation angle.",
+        "`90°`, because second-order Cauchy stress transforms with $\\cos(2\\theta)$ and $\\sin(2\\theta)$.",
+        "`180°`, returning directly to the opposite face on the same diameter."
       ],
       correctIndex: 2,
-      hint: "Look inside the trigonometric functions of σ_n(θ) and τ_n(θ).",
+      hint: "Look inside the trigonometric arguments of $\\sigma_n(\\theta)$ and $\\tau_n(\\theta)$.",
       explanation:
-        "Because stress transforms as a second-order tensor, physical rotation θ maps to angle 2θ around Mohr's circle; thus 45° physically sweeps 90° on the circle.",
+        "Because Cauchy stress transforms as a second-order tensor, physical rotation $\\theta$ maps to central angle $2\\theta$ around Mohr's circle. A `45°` physical turn therefore sweeps `90°` around the circle.",
       presetPatch: { mode: "mohr", sigmaXx: 75, sigmaYy: 15, tauXy: 35, hydrostaticP: 0, nu: 0.3, slenderness: 12 },
       visibleLayers: ["cauchy", "mohr"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1881,17 +1885,17 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       kicker: "Concept Check",
       title: "Principal Planes and Zero Shear",
       question:
-        "What defines a principal stress direction on Mohr's circle?",
+        "Which points on Mohr's circle correspond to the principal stress planes of a 2D loaded solid?",
       options: [
-        "The two points where the circle crosses the horizontal axis, meaning shear traction τ_n = 0.",
-        "The topmost point where shear τ_n hits its maximum possible radius R.",
-        "The origin (0, 0) where both normal and shear stress vanish.",
-        "Any slice oriented exactly at 0 degrees to the global x-axis."
+        "The two points where the circle crosses the horizontal axis, where sliding shear vanishes ($\\tau_n = 0$).",
+        "The top and bottom poles where shear stress reaches its maximum radius $R$.",
+        "The coordinate origin $(0, 0)$ where both normal and shear stress vanish.",
+        "Whichever cut happens to lie at `0°` to the horizontal x-axis."
       ],
       correctIndex: 0,
-      hint: "Check the vertical coordinate τ_n when σ_n reaches its maximum or minimum value.",
+      hint: "Check the vertical shear coordinate $\\tau_n$ when normal stress $\\sigma_n$ attains its extreme values $\\sigma_1$ and $\\sigma_2$.",
       explanation:
-        "At the left and right edges of Mohr's circle (τ_n = 0), the cut plane carries pure normal tension or compression with zero sliding shear.",
+        "At the left and right horizontal intercepts of Mohr's circle, $\\tau_n = 0$, meaning the cut plane experiences pure normal tension or compression with zero sliding shear.",
       presetPatch: { mode: "mohr", sigmaXx: 75, sigmaYy: 15, tauXy: 35, hydrostaticP: 0, nu: 0.3, slenderness: 12 },
       visibleLayers: ["cauchy", "mohr"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1901,17 +1905,17 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       kicker: "Concept Check",
       title: "Why Uniform Pressure Does Not Yield Ductile Metals",
       question:
-        "A steel part is lowered deep into the ocean, adding +100 MPa of uniform external hydrostatic pressure (-p I). What happens to Mohr's circle radius R and von Mises stress σ_vM?",
+        "A stressed steel part is lowered deep into the ocean, adding `100 MPa` of uniform external hydrostatic pressure ($-p\\mathbf{I}$). How do Mohr's circle radius $R$ and von Mises stress $\\sigma_{\\text{vM}}$ respond?",
       options: [
-        "Both R and σ_vM grow by +100 MPa proportionally.",
-        "Mohr's circle shrinks to a single point at zero shear.",
-        "σ_vM doubles while Mohr's circle stays stationary.",
-        "Mohr's circle translates left along the σ_n axis while both R and σ_vM stay unchanged."
+        "Both $R$ and $\\sigma_{\\text{vM}}$ increase by `100 MPa` proportionally.",
+        "Mohr's circle collapses to a single point at zero shear.",
+        "Von Mises stress doubles while Mohr's circle stays stationary.",
+        "Mohr's circle translates leftward along $\\sigma_n$ while both radius $R$ and $\\sigma_{\\text{vM}}$ stay strictly unchanged."
       ],
       correctIndex: 3,
-      hint: "Check whether -p I enters the deviatoric stress difference s = σ - σ_m I.",
+      hint: "Check whether adding $-p\\mathbf{I}$ changes the deviatoric stress difference $\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}$.",
       explanation:
-        "Uniform pressure shifts every normal component equally, canceling completely from deviatoric stress s, J_2, circle radius R, and von Mises yield risk.",
+        "Uniform hydrostatic pressure subtracts equally from every normal stress component, canceling identically out of deviatoric stress $\\mathbf{s}$, $J_2$, circle radius $R$, and von Mises yield risk.",
       presetPatch: { mode: "mohr", sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 90, nu: 0.3, slenderness: 12 },
       visibleLayers: ["cauchy", "mohr"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1921,17 +1925,17 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       kicker: "Concept Check",
       title: "Why Near-Incompressibility Locks Full 2x2 Q4 Elements",
       question:
-        "As Poisson's ratio ν approaches 0.5 inside a standard full 2x2 Gauss-integrated Q4 beam mesh, why does the beam freeze far stiffer than exact physics?",
+        "When Poisson's ratio $\\nu$ approaches `0.5` inside a standard full `2×2` Gauss-integrated Q4 beam mesh, why does the beam freeze far stiffer than exact physics?",
       options: [
-        "Young's modulus E drops to zero near ν = 0.5.",
-        "Lamé parameter λ diverges as ν -> 0.5, turning all 4 Gauss-point divergence checks into harsh over-constraints that lock bending.",
-        "Bilinear elements flip their node order clockwise when compressed.",
-        "Transverse load P cancels itself symmetrically across the midplane."
+        "Young's modulus $E$ drops to zero near $\\nu = 0.5$.",
+        "Lamé parameter $\\lambda = E\\nu / ((1 + \\nu)(1 - 2\\nu))$ diverges, turning all four Gauss-point divergence checks per cell into over-constraints that lock bending.",
+        "Bilinear elements invert their node numbering under compression.",
+        "The tip load cancels itself symmetrically across the beam centerline."
       ],
       correctIndex: 1,
-      hint: "Inspect the denominator (1 - 2ν) in λ = Eν / ((1+ν)(1-2ν)).",
+      hint: "Examine the denominator $1 - 2\\nu$ in Lamé's constant $\\lambda$ and count how many incompressibility checks run inside each Q4 cell.",
       explanation:
-        "Near incompressibility (1 - 2ν -> 0), enforcing zero volume change at all four 2x2 Gauss points leaves too few bending degrees of freedom, locking the beam rigid.",
+        "As $1 - 2\\nu \\to 0$, enforcing $\\varepsilon_{xx} + \\varepsilon_{yy} = 0$ at all four `2×2` Gauss points leaves too few nodal degrees of freedom for the quad to bend, creating severe volumetric locking.",
       presetPatch: { mode: "locking", nu: 0.495, slenderness: 32, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
       visibleLayers: ["beam", "sweep"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1941,17 +1945,17 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
       kicker: "Concept Check",
       title: "Avoiding Hourglassing While Curing Locking",
       question:
-        "If reducing volumetric and shear integration to 1 center Gauss point cures Q4 locking, why does SRI NOT also drop deviatoric bending to 1 point?",
+        "If integrating volumetric and shear strains at `1` center Gauss point cures Q4 locking, why does `SRI / B-bar` NOT also reduce deviatoric bending to `1` center point?",
       options: [
-        "Because 1-point bending multiplies element stiffness by 16x.",
-        "Because deviatoric bending terms vanish whenever ν > 0.3.",
-        "Because 1-point full integration leaves zero-energy hourglass wobbles; keeping 2x2 on deviatoric bending preserves full rank stability.",
-        "Because Gauss centroids cannot compute normal stress σ_xx."
+        "Because 1-point bending multiplies element stiffness by a factor of sixteen.",
+        "Because deviatoric bending vanishes whenever $\\nu > 0.30$.",
+        "Because uniform 1-point integration creates zero-energy hourglass wobbles; keeping `2×2` on deviatoric bending preserves full rank stability.",
+        "Because the element centroid cannot evaluate normal stress $\\sigma_{xx}$."
       ],
       correctIndex: 2,
-      hint: "Recall what happens to a quadrilateral mesh if an entire element is evaluated at only one central point.",
+      hint: "Remember what happens to a quadrilateral cell when a bowtie deformation produces zero strain at the exact center point.",
       explanation:
-        "Splitting D_dev (2x2) from D_vol + D_shear (1x1) relaxes parasitic constraints without sacrificing rank stability against spurious hourglass modes.",
+        "A bowtie hourglass mode has zero strain at the element centroid, so pure 1-point integration cannot resist it. Keeping `2×2` Gauss sampling on $\\mathbf{D}_{\\text{dev}}$ blocks hourglassing while 1-point $\\mathbf{D}_{\\text{vol}} + \\mathbf{D}_{\\text{shear}}$ removes locking.",
       presetPatch: { mode: "locking", nu: 0.499, slenderness: 30, sigmaXx: 80, sigmaYy: 20, tauXy: 35, hydrostaticP: 0 },
       visibleLayers: ["beam", "sweep", "sriMesh"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1959,33 +1963,143 @@ export const lab34MohrLocking: LabDefinition<Lab34Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-cauchy-mohr",
-      title: "Cauchy Stress & Mohr's Circle Transformation",
+      id: "dd-intro-1-hook",
+      slideId: "intro-1-hook",
+      title: "Cauchy's Stress Theorem and Symmetry of the Stress Tensor",
       category: "theory",
       markdown:
-        "Rotating an internal cut plane by $\\theta$ maps the traction vector $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ onto normal and tangential coordinates $(\\sigma_n, \\tau_n)$ around a circle of center $C = \\frac{1}{2}(\\sigma_{xx}+\\sigma_{yy})$ and radius $R$. Adding $-p\\mathbf{I}_3$ shifts the circle horizontally without altering $R$ or $J_2$ [@simo1998].",
-      formula:
-        "\\sigma_n(\\theta) = \\frac{\\sigma_{xx}+\\sigma_{yy}}{2} + \\frac{\\sigma_{xx}-\\sigma_{yy}}{2}\\cos 2\\theta + \\tau_{xy}\\sin 2\\theta, \\qquad \\sigma_{\\text{vM}} = \\sqrt{3 J_2}",
+        "Cauchy's fundamental theorem proves that surface traction $\\mathbf{t}(\\mathbf{n})$ across any internal cut with unit normal $\\mathbf{n}$ depends linearly on $\\mathbf{n}$ via a second-order tensor $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ [@simo1998]. Balancing angular momentum on an infinitesimal cube forces $\\boldsymbol{\\sigma} = \\boldsymbol{\\sigma}^T$ ($\\tau_{xy} = \\tau_{yx}$), reducing the 2D stress state to three independent numbers and guaranteeing real orthogonal principal directions.",
+      formula: "\\mathbf{t}(\\mathbf{n}) = \\boldsymbol{\\sigma}\\mathbf{n}, \\qquad \\boldsymbol{\\sigma} = \\boldsymbol{\\sigma}^T",
       citations: ["simo1998"]
     },
     {
-      id: "dd-q4-locking",
-      title: "Parasitic Shear & Volumetric Locking in Q4",
+      id: "dd-intro-2-mohr",
+      slideId: "intro-2-mohr-2theta",
+      title: "Double-Angle Identities and the Mohr Circle Construction",
       category: "theory",
       markdown:
-        "Bilinear Q4 shape functions cannot represent quadratic bending curvature without generating nonzero $\\gamma_{xy}$ at $2\\times 2$ Gauss points, nor can they satisfy four point-wise $\\varepsilon_{xx}+\\varepsilon_{yy}=0$ constraints per element as $\\nu\\to 0.5$ without locking [@hughes2000fem].",
-      formula:
-        "\\delta_{\\text{Timoshenko}} = \\frac{P L^3}{3 E' I} + \\frac{P L}{\\kappa G A}, \\qquad E' = \\frac{E}{1-\\nu^2}",
+        "Projecting $\\mathbf{t} = \\boldsymbol{\\sigma}\\mathbf{n}$ onto the rotated normal $\\mathbf{n} = (\\cos\\theta, \\sin\\theta)^T$ and tangent $\\mathbf{m} = (-\\sin\\theta, \\cos\\theta)^T$ and applying $\\cos^2\\theta = \\frac{1}{2}(1 + \\cos 2\\theta)$ eliminates $\\theta$ into $(\\sigma_n - C)^2 + \\tau_n^2 = R^2$ [@hughes2000fem]. The center $C = \\frac{1}{2}(\\sigma_{xx} + \\sigma_{yy})$ and radius $R = \\sqrt{(\\frac{\\sigma_{xx}-\\sigma_{yy}}{2})^2 + \\tau_{xy}^2}$ are rotational invariants.",
+      formula: "(\\sigma_n - C)^2 + \\tau_n^2 = R^2, \\qquad \\sigma_{1,2} = C \\pm R",
       citations: ["hughes2000fem"]
     },
     {
-      id: "dd-bbar-sri",
-      title: "Selective Reduced Integration (SRI / B-bar)",
+      id: "dd-intro-3-hydrostatic",
+      slideId: "intro-3-hydrostatic",
+      title: "Hydrostatic-Deviatoric Split and J2 Invariance",
+      category: "theory",
+      markdown:
+        "In 3D continuum mechanics, mean stress $\\sigma_m = \\frac{1}{3}\\operatorname{tr}(\\boldsymbol{\\sigma})$ governs elastic volume change via bulk modulus $K = E / (3(1 - 2\\nu))$, whereas traceless deviatoric stress $\\mathbf{s} = \\boldsymbol{\\sigma} - \\sigma_m\\mathbf{I}$ governs distortion [@simo1998]. Because adding $-p\\mathbf{I}_3$ shifts $\\sigma_m \\mapsto \\sigma_m - p$ identically in all three directions, $\\mathbf{s}$, $J_2 = \\frac{1}{2}\\mathbf{s}:\\mathbf{s}$, and $\\sigma_{\\text{vM}} = \\sqrt{3J_2}$ are strictly pressure-invariant.",
+      formula: "\\mathbf{s} = \\boldsymbol{\\sigma} - \\tfrac{1}{3}\\operatorname{tr}(\\boldsymbol{\\sigma})\\mathbf{I}, \\qquad J_2 = \\tfrac{1}{2}\\mathbf{s}:\\mathbf{s}, \\qquad \\sigma_{\\text{vM}} = \\sqrt{3 J_2}",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-intro-4-q4",
+      slideId: "intro-4-q4-gauss",
+      title: "Plane Strain vs Plane Stress and Isoparametric Q4 Quadrature",
+      category: "theory",
+      markdown:
+        "In **plane stress** ($\\sigma_{zz} = 0$, thin sheets), out-of-plane thinning relieves lateral stiffness; in **plane strain** ($\\varepsilon_{zz} = 0$, thick beams and dams), restrained out-of-plane expansion raises effective bending modulus to $E' = E / (1 - \\nu^2)$ [@hughes2000fem]. Isoparametric Q4 elements map the reference square $[-1,1]^2$ via bilinear shape functions $N_a(\\xi, \\eta) = \\frac{1}{4}(1 + \\xi_a\\xi)(1 + \\eta_a\\eta)$ and integrate stiffness numerically using $2\\times 2$ Gauss points at $(\\pm 1/\\sqrt{3}, \\pm 1/\\sqrt{3})$.",
+      formula: "\\mathbf{K}_e = \\int_{-1}^{1}\\!\\int_{-1}^{1} \\mathbf{B}^T \\mathbf{D} \\mathbf{B}\\,\\det(\\mathbf{J})\\,d\\xi\\,d\\eta \\approx \\sum_{g=1}^{4} w_g \\mathbf{B}_g^T \\mathbf{D} \\mathbf{B}_g J_g",
+      citations: ["hughes2000fem"]
+    },
+    {
+      id: "dd-intro-5-locks",
+      slideId: "intro-5-two-locks",
+      title: "Constraint Counting for Shear and Volumetric Locking",
+      category: "theory",
+      markdown:
+        "In a `2×2` mesh of Q4 elements, each added element contributes roughly `2` new free nodes (`4` scalar DOFs) in 2D. Under near-incompressibility ($\\nu \\to 0.5$), `2×2` integration enforces `4` independent $\\nabla\\cdot\\mathbf{u} = 0$ constraints per cell, matching or exceeding the available DOFs and leaving a trivial zero-displacement solution (**volumetric locking**) [@hughes2000fem]. Separately, bilinear interpolation under pure bending produces nonzero $\\gamma_{xy} \\propto \\xi$, causing **shear locking** at any $\\nu$ as $L/t \\to \\infty$.",
+      formula: "\\lambda = \\frac{E\\,\\nu}{(1 + \\nu)(1 - 2\\nu)} \\xrightarrow{\\nu \\to 0.5} \\infty, \\qquad \\frac{K_{\\text{shear,parasitic}}}{K_{\\text{bend}}} \\propto \\left(\\frac{L}{t}\\right)^2",
+      citations: ["hughes2000fem"]
+    },
+    {
+      id: "dd-intro-6-sri",
+      slideId: "intro-6-sri-bbar",
+      title: "Hourglass Rank Deficiency vs Selective Reduced Integration",
       category: "architecture",
       markdown:
-        "Splitting $\\mathbf{D} = \\mathbf{D}_{\\text{dev}}^{(2\\times 2)} + \\mathbf{D}_{\\text{vol}}^{(1\\times 1)} + \\mathbf{D}_{\\text{shear}}^{(1\\times 1)}$ removes both locking mechanisms with zero hourglass modes [@hughes2000fem], keeping explicit/implicit structural solvers accurate up to near-incompressible elastomers and crash foam [@acary2008].",
-      formula:
-        "\\mathbf{K}_{\\text{SRI}} = \\sum_{g=1}^{4} w_g \\mathbf{B}_g^T \\mathbf{D}_{\\text{dev}} \\mathbf{B}_g J_g + 4 \\mathbf{B}_0^T (\\mathbf{D}_{\\text{vol}} + \\mathbf{D}_{\\text{shear}}) \\mathbf{B}_0 J_0",
+        "A 4-node 2D quad has `8` total nodal DOFs: `3` rigid-body modes, `3` constant-strain modes, and `2` bending/hourglass modes [@hughes2000fem]. Evaluating the full stiffness at `1` center Gauss point yields rank `3` instead of `5`, leaving `2` zero-energy hourglass modes that corrupt meshes with checkerboard zigzags. `SRI` / `B-bar` restores full rank `5` via `2×2` deviatoric integration while enforcing only `1` average volumetric/shear constraint per element.",
+      formula: "\\operatorname{rank}(\\mathbf{K}_{1\\times 1}) = 3 < 5 = \\operatorname{rank}(\\mathbf{K}_{\\text{SRI}})",
+      citations: ["hughes2000fem"]
+    },
+    {
+      id: "dd-step-1-mohr",
+      slideId: "mohr-2theta",
+      title: "Eigenvalue Interpretation of Principal Stresses",
+      category: "theory",
+      markdown:
+        "Finding the cut angle $\\theta_p$ where shear traction $\\tau_n(\\theta_p) = 0$ is algebraically identical to solving the symmetric eigenvalue problem $\\boldsymbol{\\sigma}\\mathbf{n} = \\sigma\\mathbf{n}$ [@simo1998]. Because $\\boldsymbol{\\sigma}$ is symmetric, its eigenvectors $\\mathbf{n}_1, \\mathbf{n}_2$ are strictly orthogonal (`90°` apart physically, `180°` apart on Mohr's circle), and $\\tan(2\\theta_p) = 2\\tau_{xy} / (\\sigma_{xx} - \\sigma_{yy})$.",
+      formula: "\\boldsymbol{\\sigma}\\mathbf{n}_i = \\sigma_i\\mathbf{n}_i, \\qquad \\tan(2\\theta_p) = \\frac{2\\tau_{xy}}{\\sigma_{xx} - \\sigma_{yy}}",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-bridge-1-hydro",
+      slideId: "bridge-mohr-to-hydro",
+      title: "Pressure-Insensitive Metals vs Pressure-Sensitive Soils and Concrete",
+      category: "theory",
+      markdown:
+        "While ductile metals obey pressure-independent $J_2$ (von Mises) or Tresca ($R = \\tau_{\\max}$) yield laws, granular materials such as soil, rock, and concrete obey **Mohr-Coulomb** or **Drucker-Prager** failure envelopes [@acary2008]. In those materials, increasing confining hydrostatic pressure $-p\\mathbf{I}$ pushes Mohr's circle leftward into stronger compression and raises shear strength by clamping micro-cracks shut.",
+      formula: "\\tau_{\\text{fail}} = c + \\sigma_n^{\\text{comp}}\\tan\\phi \\quad (\\text{Mohr-Coulomb}) \\quad \\text{vs} \\quad \\sqrt{3J_2} = \\sigma_y \\quad (\\text{von Mises})",
+      citations: ["acary2008", "simo1998"]
+    },
+    {
+      id: "dd-step-2-hydro",
+      slideId: "hydrostatic-invariance",
+      title: "Plane-Stress 3D von Mises Formula Under External Pressure",
+      category: "theory",
+      markdown:
+        "When uniform 3D hydrostatic pressure $-p\\mathbf{I}_3$ acts on all three axes (including $\\sigma_{zz} = -p$), all three principal stress differences $\\sigma_1 - \\sigma_2$, $\\sigma_2 - \\sigma_3$, and $\\sigma_3 - \\sigma_1$ cancel $p$ identically [@simo1998]. By contrast, applying compression only in the 2D plane while leaving $\\sigma_{zz} = 0$ is NOT true 3D hydrostatic pressure and does alter out-of-plane shear $\\frac{1}{2}|\\sigma_1 - \\sigma_3|$.",
+      formula: "\\sigma_{\\text{vM}} = \\sqrt{\\frac{(\\sigma_1 - \\sigma_2)^2 + (\\sigma_2 - \\sigma_3)^2 + (\\sigma_3 - \\sigma_1)^2}{2}}",
+      citations: ["simo1998"]
+    },
+    {
+      id: "dd-bridge-2-q4",
+      slideId: "bridge-mohr-to-q4",
+      title: "Timoshenko Beam Theory and Shear Correction Factor 5/6",
+      category: "theory",
+      markdown:
+        "Classical Euler-Bernoulli theory predicts tip deflection $\\delta_{\\text{EB}} = P L^3 / (3 E' I)$ by assuming cross-sections remain plane and perpendicular to the neutral axis. Timoshenko theory adds transverse shear deflection $\\delta_{\\text{shear}} = P L / (\\kappa G A)$ where $\\kappa = 5/6$ corrects for the parabolic shear stress distribution across a rectangular section [@hughes2000fem]. For chunky beams ($L/t = 4$), shear accounts for over `15%` of tip deflection; for slender beams ($L/t = 40$), bending dominates over `99%`.",
+      formula: "\\frac{\\delta_{\\text{shear}}}{\\delta_{\\text{EB}}} = \\frac{3 E' I}{\\kappa G A L^2} = \\frac{1}{2\\kappa(1 - \\nu)}\\left(\\frac{t}{L}\\right)^2",
+      citations: ["hughes2000fem"]
+    },
+    {
+      id: "dd-bridge-3-shear",
+      slideId: "bridge-q4-to-shear",
+      title: "Why Bilinear Shape Functions Cannot Represent Pure Bending",
+      category: "theory",
+      markdown:
+        "Exact pure bending of a rectangular cell requires horizontal displacement $u \\propto x y$ and vertical deflection $v \\propto x^2$ (quadratic in $x$) so that $\\gamma_{xy} = u_{,y} + v_{,x} = 0$ everywhere [@hughes2000fem]. Because bilinear Q4 interpolation lacks the $x^2$ term in $v$, bending forces $u_{,y} \\neq 0$ while $v_{,x} = 0$ at off-center Gauss points, trapping huge artificial shear energy inside the element.",
+      formula: "\\gamma_{xy}^{\\text{Q4}}(\\xi, \\eta) = \\frac{\\partial u}{\\partial y} + \\frac{\\partial v}{\\partial x} \\neq 0 \\quad \\text{even under pure bending moment } M",
+      citations: ["hughes2000fem"]
+    },
+    {
+      id: "dd-step-3-shear",
+      slideId: "shear-locking",
+      title: "Alternative Remedies: Incompatible Modes, Q8 Quads, and EAS",
+      category: "architecture",
+      markdown:
+        "Besides Selective Reduced Integration, production FEA codes cure shear locking via higher-order quadratic `Q8`/`Q9` elements (which include $x^2$ bending polynomials directly), **incompatible bubble modes** (`QM6`), or **Enhanced Assumed Strain (`EAS`)** formulations that enrich internal strain fields without adding global mesh nodes [@hughes2000fem].",
+      formula: "u_{\\text{QM6}}(\\xi,\\eta) = \\sum_{a=1}^{4} N_a u_a + (1 - \\xi^2)\\alpha_1 + (1 - \\eta^2)\\alpha_2",
+      citations: ["hughes2000fem"]
+    },
+    {
+      id: "dd-bridge-4-vol",
+      slideId: "bridge-shear-to-vol",
+      title: "Hughes B-bar Projection and Plastic Isochoric Locking",
+      category: "architecture",
+      markdown:
+        "Volumetric locking does not affect rubber alone! As shown in Lab 3.1, ductile metal plasticity is strictly volume-preserving ($\\det F_p = 1$, effective tangent $\\nu_{\\text{ep}} \\to 0.5$) [@simo1998]. Hughes' $\\bar{\\mathbf{B}}$ **method** [@hughes2000fem] replaces the pointwise volumetric strain operator $\\mathbf{B}_{\\text{vol}}(\\xi, \\eta)$ with its element-averaged centroid value $\\bar{\\mathbf{B}}_{\\text{vol}}(0, 0)$, preventing plastic crash meshes from locking artificially.",
+      formula: "\\bar{\\mathbf{B}} = \\mathbf{B}_{\\text{dev}}(\\xi,\\eta) + \\mathbf{B}_{\\text{vol}}(0,0)",
+      citations: ["hughes2000fem", "simo1998"]
+    },
+    {
+      id: "dd-step-4-vol",
+      slideId: "volumetric-locking",
+      title: "Explicit Crash Codes: 1-Point Reduced Integration + Hourglass Control",
+      category: "systems",
+      markdown:
+        "While implicit structural solvers often use `SRI` / `B-bar` (`2×2` deviatoric + `1×1` volumetric/shear), explicit crash codes (OpenRadioss, LS-DYNA) frequently use ultra-fast `1`-point elements paired with explicit **Flanagan-Belytschko hourglass stabilization forces** to cut per-step FLOPs by `4x` while keeping hourglass energy audited below `5%` of internal plastic work [@hughes2000fem; @acary2008].",
+      formula: "\\mathbf{K}_{\\text{SRI}} = \\sum_{g=1}^{4} w_g \\mathbf{B}_g^T \\mathbf{D}_{\\text{dev}} \\mathbf{B}_g J_g + 4\\,\\mathbf{B}_0^T (\\mathbf{D}_{\\text{vol}} + \\mathbf{D}_{\\text{shear}}) \\mathbf{B}_0 J_0",
       citations: ["hughes2000fem", "acary2008"]
     }
   ]

@@ -360,8 +360,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       id: "intro-1-wave-blur",
       kicker: "PDE Integration Choices",
       title: "Why Coarse Waves Smear Out Before Shock Time",
-      body: "Imagine pushing a sharp crest of water down a narrow trough: the wave evolves under the **1D viscous Burgers equation** (`∂u/∂t + u ∂u/∂x − ν ∂²u/∂x² = 0`), combining time change (`∂u/∂t`), nonlinear steepening where taller water runs faster (`u ∂u/∂x`), and physical friction smoothing (`−ν ∂²u/∂x²`). On screen right now, dashed black shows the **fine reference simulation** (`N = 96` cells) while orange shows a cheap **coarse solver** (`N = 24` cells). Coarse cells add artificial numerical diffusion (**truncation error**) that flattens the sharp peak.",
-      callout: "Only Fine N=96 and Coarse N=24 are shown here: orange peak loss is numerical coarse-grid smearing, not physical viscosity.",
+      body: "Imagine pushing a sharp crest of water down a narrow `2`-meter trough pinned still at both walls ($x = -1$ and $x = +1$). That motion follows the **1D viscous Burgers equation**, where fluid velocity $u(x, t)$ changes in time ($\\partial_t u$) because taller parts of the wave travel faster and steepen into a front ($u\\,\\partial_x u$) while physical fluid friction (**viscosity** $\\nu$) smooths sharp edges ($-\\nu\\,\\partial_{xx} u$).\n\nOn screen right now, the dashed black curve shows an accurate **fine reference simulation** split into $N = 96$ tiny spatial cells, while the solid orange curve shows a cheap **coarse solver** using only $N = 24$ wide cells. Notice how the orange peak flattens much faster than the black peak even though both use the exact same physical viscosity $\\nu$. That extra damping is a **numerical discretization artifact** called **truncation error** (artificial grid diffusion), not extra physical friction. Fine grids are accurate but slow, whereas coarse grids are fast but blurry. Over the next slides, we compare two competing ways to use neural networks to bridge that gap.",
+      callout: "Only Fine ($N = 96$) and Coarse ($N = 24$) appear here: orange peak loss is numerical grid smearing, not physical viscosity.",
       presetPatch: { solMode: "sol", unrollK: 1, shiftXc: 0, alphaBc: 1.0, alphaPde: 1.0, pinnIters: 100, pinnVariant: "autodiff" },
       canvasStage: "coarse-only",
       hudIndices: [2],
@@ -371,8 +371,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       id: "intro-2-pinn-collocation",
       kicker: "Soft Constraints",
       title: "Approach 1: Soft Physics Penalties (PINNs)",
-      body: "One way to inject physics into deep learning is a **Physics-Informed Neural Network (`PINN`)**: a neural field `u_θ(x, t)` trained at scattered space-time test dots (**collocation** points) weighted by `α_PDE`, plus pinned wall boundaries (`BC` at `x = ±1`) and starting wave (`IC` at `t = 0`) weighted by `α_BC`. The left heatmap colors PDE residual `|R(x, t)|` (bright yellow = broken physics), while the **white horizontal dashed line** picks the time slice plotted on the right. Notice `cos(g_BC, g_PDE)`: `+1` means both losses align, while `< 0` means a **tug-of-war**.",
-      callout: "A PINN minimizes two competing soft losses at once: BC/IC fit and interior Burgers PDE residual.",
+      body: "Slide 1 showed why a cheap coarse grid smears a sharp Burgers wave. Our first neural strategy replaces the grid solver altogether with a **Physics-Informed Neural Network** (**PINN**). A PINN is a smooth neural network $u_\\theta(x, t)$ that takes a position $x$ and time $t$ and directly predicts velocity using weights $\\theta$. Instead of hard-coding a fluid stepper, we train it with two **soft penalty** losses: one checks the **PDE residual** $R(x, t)$ at scattered interior space-time dots (**collocation points**) weighted by $\\alpha_{\\text{PDE}}$, and the other pins the walls (**boundary conditions**, `BC`) and starting wave (**initial condition**, `IC`) weighted by $\\alpha_{\\text{BC}}$.\n\nLook at the two panels on screen right now. The left space-time heatmap colors the interior physics error $|R(x, t)|$ from dark purple (zero violation) to bright yellow (broken Burgers law), and the white horizontal dashed line picks the time slice plotted in green on the right. Watch the gradient alignment score $\\cos(g_{\\text{BC}}, g_{\\text{PDE}})$ in the panel subtitle: `+1` means both losses pull weights together, while a negative value reveals a **gradient tug-of-war** where enforcing physics fights against holding the boundary wave. Next, we test what happens when the starting wave moves.",
+      callout: "A PINN balances two competing soft losses at once: boundary/initial anchors and interior Burgers PDE residuals.",
       presetPatch: { alphaBc: 1.0, alphaPde: 1.0, pinnIters: 40, shiftXc: 0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       hudIndices: [0, 1],
@@ -382,8 +382,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       id: "intro-3-pinn-shift",
       kicker: "Generalization Limit",
       title: "The Catch: Single-Instance PINNs Break When Waves Shift",
-      body: "Because a standard PINN bakes one specific starting wave and boundary straight into its weights `θ`, moving the starting pulse sideways by `shift x_c = +0.35 m` pushes the wave **Out-of-Distribution (`OOD`)** relative to what the network memorized! On the right profile chart, green (un-retrained PINN stuck at `x_c = 0`) splits sharply away from dashed black (the true shifted wave). Changing initial conditions forces a standard PINN to retrain from scratch.",
-      callout: "Notice the red OOD badge: soft collocation fits one trajectory fast, not a whole family of shifted flows.",
+      body: "Slide 2 showed how soft PDE penalties can fit a single Burgers wave centered at $x_c = 0$. In real engineering, however, we rarely simulate one fixed scenario forever; we want to test new wind gusts, shifted waves, or perturbed robot motions without waiting for another training run. Here is the catch: a classic single-instance PINN bakes one specific starting wave and boundary pair straight into its weights $\\theta$, memorizing one space-time surface rather than learning a general time-stepping operator.\n\nLook at the live plot after shifting the true starting wave sideways to $x_c = +0.35\\,\\text{m}$. The new wave is **Out-of-Distribution** (**OOD**) relative to what the network memorized. On the right profile chart, the green un-retrained PINN stays stuck near $x = 0$ and splits sharply away from the dashed black reference wave, triggering the red OOD warning badge. Every new initial shape forces a standard PINN to re-optimize from scratch. Next, we see how keeping a fast differentiable solver inside the loop fixes this generalization gap.",
+      callout: "Notice the red OOD badge: soft collocation fits one trajectory quickly, not a whole family of shifted flows.",
       presetPatch: { alphaBc: 1.0, alphaPde: 1.0, pinnIters: 120, shiftXc: 0.35, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       hudIndices: [0, 1],
@@ -393,8 +393,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       id: "intro-4-sol-loop",
       kicker: "Differentiable Physics",
       title: "Approach 2: Keeping the Coarse Solver Inside the Loop (SOL)",
-      body: "**Differentiable Physics (`DP`)** keeps the coarse Burgers stepper `P_s` inside the forward pass and sends exact **reverse-mode Vector-Jacobian Product (`VJP`)** gradients backward through time. **Solver-in-the-Loop (`SOL`)** places a tiny `3`-parameter stencil corrector `C_θ` inside each coarse step (`s_{t+1} = P_s(s_t + C_θ(s_t))`) and unrolls `K` steps during training. On the right plot (`Autoregressive Error vs. Time Step`), green `SOL` keeps error far below coarse orange (check the Reduction ratio) even on shifted waves.",
-      callout: "Keeping P_s inside the loop lets C_θ cancel coarse truncation error cleanly across shifted initial waves.",
+      body: "Slide 3 exposed why memorizing one space-time field breaks when the starting wave shifts. **Differentiable Physics** (**DP**) takes a completely different path: it keeps the fast coarse Burgers stepper $\\mathcal{P}_s$ right inside the forward computation and passes exact **reverse-mode Vector-Jacobian Product** (**VJP**) gradients backward through time. Instead of guessing the entire wave from scratch, **Solver-in-the-Loop** (**SOL**) inserts a tiny `3`-parameter local stencil corrector $\\mathcal{C}_\\theta$ inside every coarse step, updating the state as $s_{t+1} = \\mathcal{P}_s(s_t + \\mathcal{C}_\\theta(s_t))$, and unrolls $K$ steps during training.\n\nLook at both panels on the shifted wave ($x_c = +0.35\\,\\text{m}$). On the left, green `SOL` hugs the sharp dashed black fine reference while uncorrected orange `Coarse` smears downward. On the right, the **Autoregressive Error vs. Time Step** chart tracks **Mean Absolute Error** (**MAE**) against the fine reference across `24` steps, showing green `SOL` staying far below orange `Coarse`. Because the coarse solver moves any new wave physically while $\\mathcal{C}_\\theta$ only cancels local grid blur, `SOL` generalizes effortlessly. In the next four steps, you will diagnose PINN collapse, trigger OOD failure, and cure rollout drift with unrolled `SOL`.",
+      callout: "Keeping $\\mathcal{P}_s$ inside the loop lets $\\mathcal{C}_\\theta$ cancel coarse truncation error cleanly across shifted initial waves.",
       presetPatch: { solMode: "sol", unrollK: 8, shiftXc: 0.35 },
       canvasStage: "sol",
       hudIndices: [2, 3],
@@ -508,8 +508,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "step-1-pinn-balance",
       title: "Balance Competing PINN Loss Weights",
-      body: "Both panels show our attempt to fit one Burgers wave using soft penalties: the left heatmap colors PDE violation `|R(x, t)|`, and the right plot slices the wave at the white dashed `Time t` line (drag that handle vertically to watch the wave steepen). Notice the right subtitle `cos(g_BC, g_PDE)`: negative values signal a **gradient tug-of-war**, pulling weights in opposite directions! Because flat `u = 0` everywhere trivially satisfies the Burgers equation (`0 + 0 − 0 = 0`), setting `α_PDE = 3.6` vs `α_BC = 0.1` crushes the green PINN flat to zero. Raise `α_BC ≥ 1.2` and lower `α_PDE ≤ 1.2` (and compare `Autodiff` Variant 2, exact derivatives of a continuous field `u_θ(x, t)`, vs `FD Stencil` Variant 1, finite differences on a fixed grid).",
-      tryPrompt: "Raise α_BC >= 1.2 and lower α_PDE <= 1.2 (and drag Time t vertically) until BC error and MAE drop.",
+      body: "Here we start with a classic soft-penalty failure. A completely flat velocity field $u(x, t) = 0$ everywhere satisfies the Burgers equation trivially ($0 + 0 - 0 = 0$), giving zero PDE residual! Right now, the interior physics weight $\\alpha_{\\text{PDE}}$ overwhelms the boundary weight $\\alpha_{\\text{BC}}$, creating a negative gradient alignment $\\cos(g_{\\text{BC}}, g_{\\text{PDE}})$ where the PDE term crushes the green PINN wave almost flat to zero.\n\nRebalance the two soft-loss weights so the boundary and initial wave stay firmly anchored while interior residuals still shrink, and drag the white dashed **Time t** handle vertically on the left heatmap to inspect how the wave steepens over time. You can also toggle **Autodiff** (exact continuous derivatives of $u_\\theta(x, t)$) against **FD Stencil** (finite differences on a fixed grid) to compare how each computes residuals.",
+      tryPrompt: "Resolve the gradient tug-of-war between boundary anchoring and interior PDE residuals so the green PINN recovers the true wave profile accurately across time.",
       presetPatch: { alphaBc: 0.1, alphaPde: 3.6, pinnIters: 110, shiftXc: 0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       focusHandles: ["time-slice"],
@@ -517,7 +517,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
       visibleControls: ["alphaBc", "alphaPde", "pinnIters", "pinnVariant"],
       showInspectorInGuided: true,
       goal: {
-        prompt: "Balance weights so BC/IC error < 0.08 and trajectory MAE < 0.12",
+        prompt: "Escape trivial flat collapse so BC/IC error drops below `0.08` and full trajectory MAE drops below `0.12`.",
+        hint: "Strengthen the BC / IC Weight while easing the PDE Weight so both losses descend together without crushing the wave to zero.",
         check: (sim, p) => {
           ensureSim010(sim, p);
           return sim.pinnRes.bcError < 0.08 && sim.pinnRes.trajMae < 0.12;
@@ -527,28 +528,43 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
           return `BC=${sim.pinnRes.bcError.toFixed(3)}, MAE=${sim.pinnRes.trajMae.toFixed(3)}, cos=${sim.pinnRes.gradCosine.toFixed(2)}`;
         }
       },
+      microCheck: {
+        question:
+          "During PINN training, you notice $\\cos(g_{\\text{BC}}, g_{\\text{PDE}}) < 0$ while the predicted Burgers wave shrinks steadily toward $u \\approx 0$. What is causing this collapse?",
+        options: [
+          "The coarse grid spacing $\\Delta x$ is too wide, adding Lax-Friedrichs numerical viscosity.",
+          "The interior PDE loss dominates the boundary anchors and pulls weights toward the trivial zero solution $u = 0$, which has zero PDE residual.",
+          "Automatic differentiation cannot evaluate second derivatives $\\partial_{xx} u$ on smooth neural networks.",
+          "The wall pins at $x = \\pm 1$ inject positive energy that reverses fluid viscosity."
+        ],
+        correctIndex: 1,
+        hint: "Plug the constant function $u(x, t) = 0$ into $\\partial_t u + u\\,\\partial_x u - \\nu\\,\\partial_{xx} u = 0$.",
+        explanation:
+          "Constant $u = 0$ satisfies every term of the homogeneous Burgers PDE identically. When $\\alpha_{\\text{PDE}}$ overwhelms $\\alpha_{\\text{BC}}$, gradient descent lowers the total objective fastest by flattening the wave toward zero, fighting directly against the boundary and initial-condition terms."
+      },
       whyExplanation:
-        "Because every homogeneous PDE has trivial solutions such as `u = 0`, an oversized PDE residual weight creates a gradient tug-of-war (negative cos(g_BC, g_PDE)) that crushes the wave flat. Balanced weights let boundary anchors and interior physics descend together, shrinking both BC error and the residual heatmap.",
-      takeaway: "Soft PINN penalties must balance BC/IC anchors against PDE residuals to avoid collapsing toward trivial flat solutions.",
+        "You just cured multi-objective gradient conflict inside a Physics-Informed Neural Network. Because every homogeneous PDE admits the trivial flat solution $u = 0$, an oversized residual weight pulls parameters straight toward zero and produces negative cosine alignment against the boundary loss. Giving the boundary and initial conditions sufficient authority lets both objectives cooperate, matching the steepening wave across the space-time slice.",
+      takeaway: "Soft PINN penalties must balance boundary and initial anchors against interior PDE residuals to avoid collapsing toward trivial flat solutions.",
       formalization: {
         label: "PINN Multi-Objective Soft Loss",
         formula: "\\mathcal{L}_{\\text{PINN}}(\\theta) = \\alpha_{\\text{BC}} \\|u_\\theta - u_0\\|_{\\Gamma}^2 + \\alpha_{\\text{PDE}} \\|\\partial_t u_\\theta + u_\\theta \\partial_x u_\\theta - \\nu \\partial_{xx} u_\\theta\\|_{\\Omega}^2",
-        note: "Compares Variant 2 (mesh-free autodiff coordinate MLP) against Variant 1 (fixed-grid finite-difference stencils).",
+        note: "Compares mesh-free automatic differentiation of a coordinate MLP against fixed-grid finite-difference stencils.",
         citations: ["raissi2019pinn", "thuerey2021pbdl"]
       }
     },
     {
       id: "step-2-pinn-generalization",
       title: "Test Single-Instance Generalization Under IC Shift",
-      body: "In Step 1, you tuned weights until the PINN matched the wave centered at `x_c = 0.00 m`. Now test a core hypothesis: did the tuned PINN learn a general Burgers physics operator, or did it memorize one curve at `x_c = 0`? Standard PINNs bake one `(IC, BC)` pair straight into weights `θ`. Move the **Shift Wave IC (`x_c`)** slider to at least `+0.25 m` and watch the un-retrained green PINN split apart from the black reference wave.",
-      tryPrompt: "Move the Shift Wave IC (x_c) slider to >= +0.25 m to test single-instance PINN generalization.",
+      body: "In Step 1, you tuned the soft loss weights until the green PINN matched the Burgers wave centered at $x_c = 0.00\\,\\text{m}$ with tiny error. That raises an important scientific question: did the PINN learn a reusable Burgers physics operator that works on new starting shapes, or did it simply memorize one fixed space-time curve?\n\nTest that hypothesis directly on the live plot. Displace the starting wave position rightward away from its trained center until the un-retrained green PINN detaches clearly from the dashed black reference wave and drives trajectory error past `0.14`. Watch the red OOD badge appear as the memorized surface fails to follow the moved physical wave, motivating why we need a real solver inside the loop in Step 3.",
+      tryPrompt: "Displace the starting wave rightward out of its training center until the un-retrained single-instance PINN loses track of the true profile.",
       presetPatch: { alphaBc: 1.4, alphaPde: 0.9, pinnIters: 120, shiftXc: 0.0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       focusHandles: ["time-slice"],
       hudIndices: [0, 1],
       visibleControls: ["shiftXc", "pinnVariant"],
       goal: {
-        prompt: "Shift x_c to >= +0.25 m and observe Trajectory MAE > 0.14",
+        prompt: "Shift the starting wave rightward far enough to expose the PINN amortization gap (`Trajectory MAE > 0.14`).",
+        hint: "Move the Shift Wave IC slider in the positive direction until the green PINN profile stays stranded near zero while the dashed black wave moves right.",
         check: (sim, p) => {
           ensureSim010(sim, p);
           return sim.shiftXc >= 0.25 && sim.pinnRes.trajMae > 0.14;
@@ -559,12 +575,12 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         }
       },
       whyExplanation:
-        "Even with a perfectly tuned loss balance at `x_c = 0`, the PINN only memorized one solution surface `u(x, t)` in space-time. Shifting the real starting wave breaks agreement immediately because no discrete PDE solver steps forward from the new initial state.",
-      takeaway: "Classic single-instance PINNs memorize one trajectory per training run instead of generalizing across new initial conditions.",
+        "You just exposed the **amortization gap** of classic single-instance PINNs. Even with well-balanced weights and accurate derivatives at $x_c = 0$, the network only encoded one static mapping $(x, t) \\mapsto u(x, t)$ inside its parameters $\\theta$. Because no time-stepping operator reads the new initial wave as input, shifting the real starting profile breaks agreement immediately unless you retrain from scratch.",
+      takeaway: "Classic single-instance PINNs memorize one trajectory per training run instead of generalizing across shifted initial conditions.",
       formalization: {
         label: "Amortization Gap",
         formula: "u_{\\text{PINN}}(x, t; \\theta_{x_c=0}) \\not\\approx \\mathcal{P}^t(u_0(\\cdot - x_c))",
-        note: "Without conditioning inputs or a time-stepping solver, every new boundary condition demands retraining.",
+        note: "Without conditioning inputs or a time-stepping solver, every new boundary or initial condition demands fresh retraining.",
         citations: ["thuerey2021pbdl"]
       }
     },
@@ -576,33 +592,34 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
           id: "bridge-010-sol",
           kicker: "Concept Bridge",
           title: "From Space-Time Collocation to Unrolled Solvers",
-          body: "Steps 1 and 2 worked on a single space-time neural field `u_θ(x, t)`. Now we switch to a **time-stepping solver loop** starting on Step 2's shifted wave (`x_c = +0.25 m`): the left plot compares `Fine N=96` (dashed black), `Coarse N=24` (orange), and the active model, while the right plot tracks **Mean Absolute Error (`MAE`)** (`avg |u_pred − u_ref|` against `Fine N=96`) across `24` **autoregressive** steps (each step's output becomes the next step's input). **`NON`** replaces the physics solver entirely; **`PRE`** trains a corrector offline on clean `K=1` pairs; **`SOL`** trains inside `K` unrolled solver steps.",
-          callout: "Watch the right error curve grow step by step when a model feeds its own small errors back into step t+1.",
+          body: "Steps 1 and 2 worked on a single space-time neural field $u_\\theta(x, t)$ that broke as soon as the wave shifted. Now we switch views to a **time-stepping solver loop** evaluated directly on Step 2's shifted wave ($x_c = +0.25\\,\\text{m}$). The left panel compares the dashed black fine reference ($N = 96$), the smeared orange coarse solver ($N = 24$), and our active neural model. The right panel plots **Mean Absolute Error** (**MAE**, the average absolute difference $|u_{\\text{pred}} - u_{\\text{ref}}|$ against the fine solver) across `24` **autoregressive** steps, meaning each step's prediction is fed back in as the next step's input.\n\nThree training architectures sit in the **Corrector Mode** selector. **NON** discards the physics solver and tries to step the wave with a pure neural network alone. **PRE** keeps the coarse physics solver in the forward loop, but trains a neural corrector offline on clean single-step (`K = 1`) pairs. **SOL** trains that exact same corrector inside $K$ coupled, unrolled solver steps. First, let us compare `NON` against `PRE` to see what bringing the coarse solver back fixes and what still goes wrong.",
+          callout: "Watch the right error curve climb step by step whenever a model feeds its own tiny mistakes back into step $t+1$.",
           presetPatch: { solMode: "non", unrollK: 1, shiftXc: 0.25 },
           canvasStage: "sol",
           hudIndices: [2, 3],
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Starting on Step 2's shifted wave (`x_c = +0.25 m`), red **`NON`** (pure neural rollout with no physical advection solver) drops the crest behind and climbs steeply in MAE over `24` steps. Switch **Corrector Mode** to **`PRE`** (`K = 1` offline supervised correction) and compare the red curve against orange `Coarse`: keeping the coarse solver inside the forward loop helps carry the wave, yet training only on clean single steps still ignores how small errors feed into steps `t+2, t+3, ...` (**autoregressive distribution shift**).",
-      tryPrompt: "Switch Corrector Mode to PRE (K=1 Offline) to compare against NON and Coarse on the 24-step rollout curve.",
+      body: "On the shifted wave right now, red **NON** (a pure neural stepper with no physical solver) falls badly behind the moving crest and climbs steeply in MAE over `24` steps because it has no built-in advection law to carry momentum cleanly. Putting the coarse physics solver back into the forward pass should help preserve wave transport immediately.\n\nSwitch the corrector into the offline single-step hybrid mode so the coarse Burgers solver advances the wave while a pre-trained neural corrector patches each step independently. Compare its red rollout error curve against both `NON` and uncorrected orange `Coarse`: notice why training only on clean ground-truth states (`K = 1`) still leaves a lingering multi-step **autoregressive distribution shift**.",
+      tryPrompt: "Bring the coarse solver back into the loop with the offline single-step hybrid corrector and compare its 24-step error curve against NON and Coarse.",
       presetPatch: { solMode: "non", unrollK: 1, shiftXc: 0.25 },
       canvasStage: "sol",
       focusHandles: ["wave-shift"],
       hudIndices: [2, 3],
       visibleControls: ["solMode", "shiftXc"],
       goal: {
-        prompt: "Switch Corrector Mode to PRE to inspect K=1 offline drift",
+        prompt: "Activate the offline single-step hybrid mode to evaluate 1-step supervised correction inside a 24-step rollout.",
+        hint: "Choose PRE (K=1 Offline) in Corrector Mode and watch how the red error curve behaves across the 24 autoregressive steps.",
         check: (_sim, p) => String(p.solMode) === "pre",
         progressText: (_sim, p) => `Mode: ${String(p.solMode).toUpperCase()}`
       },
       whyExplanation:
-        "Switching from `NON` to `PRE` immediately restores wave advection because the coarse Burgers solver carries momentum physically. Yet `PRE` still over-corrects and accumulates drift because it was never exposed to its own slightly noisy outputs during training.",
-      takeaway: "Offline 1-step correctors improve on solver-free networks but still drift under multi-step feedback without unrolling.",
+        "Bringing the coarse Burgers stepper back inside the forward loop immediately restored physical wave transport across the shifted profile, beating the solver-free network cleanly. Yet offline `PRE` training only ever sees pristine fine-grid inputs during training. The moment a tiny correction error appears at step `1`, step `2` receives a slightly perturbed input that `PRE` never saw during training, causing errors to compound over `24` steps.",
+      takeaway: "Offline 1-step correctors improve on solver-free networks but still accumulate autoregressive drift without unrolled solver feedback.",
       formalization: {
         label: "Solver-in-the-Loop Recurrence",
         formula: "\\mathbf{s}_{t+1} = \\mathcal{P}_s\\!\\left(\\mathbf{s}_t + \\mathcal{C}_\\theta(\\mathbf{s}_t)\\right)",
-        note: "The neural corrector acts directly inside the coarse time step so the solver propagates physical invariants.",
+        note: "The neural corrector acts directly inside the coarse time step so the physical solver propagates momentum and boundary invariants.",
         citations: ["um2020sol", "holl2024phiflow"]
       }
     },
@@ -614,23 +631,24 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
           id: "bridge-010-unroll",
           kicker: "Concept Bridge 4A",
           title: "Reverse-Mode VJP Unrolling & Implicit Solver Adjoints",
-          body: "In Step 3, `PRE` trained only on clean ground-truth states (`K = 1`), so its own small step-1 errors grew unchecked at `t = 15`. Unrolling **`SOL`** through `K` sequential solver steps pushes exact **reverse-mode `VJP`** gradients backward through `P_s` into `C_θ`, teaching the corrector to stabilize its own rollout feedback. For implicit linear solves inside fluid simulators (such as **Conjugate Gradient (`CG`)** Poisson pressure projection), differentiable solvers avoid backpropagating through 50 internal CG iterations: because the Poisson operator is symmetric self-adjoint, the **Implicit Function Theorem** solves a single linear adjoint system directly.",
-          callout: "Unrolling teaches C_θ to cancel coarse-grid truncation error, while implicit adjoints keep backward passes fast.",
+          body: "In Step 3, `PRE` drifted because it trained only on clean `K = 1` pairs and never felt how its own tiny step-1 errors grew by step `15`. **Solver-in-the-Loop** (**SOL**) cures that blind spot by unrolling $K$ consecutive coarse solver steps during training and sending exact **reverse-mode VJP** gradients backward through the differentiable physics operator $\\mathcal{P}_s$ into $\\mathcal{C}_\\theta$. Now the corrector feels the future cost of its own mistakes and learns to damp compounding drift.\n\nWait: what if a real 2D or 3D fluid solver runs `50` internal **Conjugate Gradient** (**CG**) iterations inside every step to enforce incompressibility (the Poisson pressure solve from Lab `0.1`)? Backpropagating through all `50` internal loop iterations would waste huge GPU memory and accumulate rounding noise. Because the Poisson operator is symmetric and self-adjoint, differentiable physics frameworks apply the **Implicit Function Theorem** to solve a single clean linear adjoint system directly on the backward pass, keeping multi-step unrolling fast and exact.",
+          callout: "Multi-step unrolling teaches $\\mathcal{C}_\\theta$ to cancel coarse-grid truncation error, while implicit adjoints keep backward passes fast.",
           presetPatch: { solMode: "pre", unrollK: 1, shiftXc: 0.25 },
           canvasStage: "sol",
           hudIndices: [2, 3],
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Now switch **Corrector Mode** to **`SOL (Unrolled)`** and raise **Unroll Horizon (`K`)** to `8` or higher. Exposing `C_θ` to its own multi-step feedback teaches it to cancel coarse-grid truncation error cleanly. Drag the **`Shift x_c`** handle (or slider) to test how the green `SOL` curve stays locked onto the black shifted reference wave while orange `Coarse` smears down.",
-      tryPrompt: "Switch to SOL (Unrolled), set Unroll Horizon K >= 8, and drag Shift x_c to test shifted generalization.",
+      body: "Now put differentiable unrolling to the test on the shifted wave. Right now, offline `PRE` still drifts over the `24`-step horizon because its weights were never exposed to multi-step feedback. Switch into **unrolled Solver-in-the-Loop** training and lengthen the unroll horizon until the corrector learns to suppress compounding rollout drift and decisively beats the uncorrected coarse solver's final error.\n\nOnce the green `SOL` curve locks tightly onto the dashed black reference, drag the **Shift Wave** handle left and right across the domain. Watch green `SOL` track every shifted peak cleanly while orange `Coarse` continues to smear, showing how combining a local learned stencil with a differentiable physical stepper solves both rollout drift and shift generalization at once.",
+      tryPrompt: "Enable unrolled Solver-in-the-Loop training with a multi-step horizon long enough to beat the uncorrected coarse solver, then shift the wave to test generalization.",
       presetPatch: { solMode: "pre", unrollK: 1, shiftXc: 0.25 },
       canvasStage: "sol",
       focusHandles: ["wave-shift"],
       hudIndices: [2, 3],
       visibleControls: ["solMode", "unrollK", "shiftXc"],
       goal: {
-        prompt: "Enable SOL with K >= 8 and reduce final MAE below coarse solver error",
+        prompt: "Use unrolled SOL over a multi-step training horizon to eliminate drift and cut final MAE below the coarse solver.",
+        hint: "Select SOL (Unrolled) in Corrector Mode and extend the Unroll Horizon K well past single-step training until the green error curve stays beneath orange Coarse.",
         check: (sim, p) => {
           ensureSim010(sim, p);
           return String(p.solMode) === "sol" && Number(p.unrollK) >= 8 && sim.solRes.finalMae < sim.solRes.coarseFinalMae;
@@ -641,8 +659,8 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         }
       },
       whyExplanation:
-        "Unrolling `K >= 8` differentiable solver steps forces gradients to penalize errors that compound over time rather than only single-step mismatch. Because the learned local stencil only cancels coarse-grid truncation error, it immediately transfers to shifted waves without retraining.",
-      takeaway: "K-step differentiable unrolling exposes neural correctors to their own rollout errors, curing distribution shift and generalizing to shifted waves.",
+        "Unrolling across a multi-step differentiable horizon sends exact VJP credit backward through $\\mathcal{P}_s$, penalizing mistakes that amplify several steps later instead of fitting only clean single-step pairs. Because the tiny `3`-parameter stencil operates locally on the coarse field, it is naturally translation-equivariant and transfers directly to shifted waves without a single step of retraining.",
+      takeaway: "Multi-step differentiable unrolling exposes neural correctors to their own rollout feedback, curing drift and generalizing cleanly to shifted waves.",
       formalization: {
         label: "Multi-Step Unrolled VJP Objective",
         formula: "\\frac{\\partial \\mathcal{L}}{\\partial \\theta} = \\sum_{t=1}^{K} \\frac{\\partial \\mathcal{L}_t}{\\partial \\mathbf{s}_t} \\left(\\prod_{j=t}^{1} \\frac{\\partial \\mathcal{P}_s}{\\partial \\tilde{\\mathbf{s}}_{j-1}}\\right) \\frac{\\partial \\mathcal{C}_\\theta}{\\partial \\theta}",
@@ -650,17 +668,17 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
         citations: ["um2020sol", "tompson2017"]
       },
       microCheck: {
-        question: "Why does a Solver-in-the-Loop (SOL) corrector outperform an offline 1-step (PRE) corrector on long rollouts?",
+        question: "Why does a Solver-in-the-Loop (`SOL`) corrector outperform an offline 1-step (`PRE`) corrector on 24-step rollouts?",
         options: [
-          "SOL unrolls K coupled solver steps during training, letting exact VJP gradients adapt the corrector to its own accumulated drift.",
-          "SOL discards the coarse solver completely during inference so numerical diffusion vanishes.",
-          "SOL freezes network weights after epoch 1 and relies on random noise injection.",
-          "SOL increases the PDE residual weight α_PDE until the wave flattens smoothly to zero."
+          "SOL unrolls $K$ coupled solver steps during training, letting exact VJP gradients adapt the corrector to its own accumulated rollout feedback.",
+          "SOL removes the coarse solver completely during inference so numerical diffusion vanishes.",
+          "SOL freezes network weights after step 1 and relies on random Gaussian noise injection.",
+          "SOL raises the PDE residual weight $\\alpha_{\\text{PDE}}$ until the wave flattens smoothly to zero."
         ],
         correctIndex: 0,
-        hint: "Think about what data distribution PRE sees during training versus what it encounters at rollout step t = 15.",
+        hint: "Compare the input distribution `PRE` sees during offline training against the slightly noisy states it encounters at rollout step $t = 15$.",
         explanation:
-          "PRE only trains on clean reference inputs, so tiny errors at step 1 push step 2 out of distribution. SOL places the corrector inside K unrolled differentiable solver steps, exposing it to its own feedback errors and training it to stay stable."
+          "`PRE` trains only on clean ground-truth inputs, so tiny step-1 errors push step 2 out of distribution and compound over time. `SOL` places the corrector inside $K$ unrolled differentiable solver steps, exposing it to its own feedback and teaching it to stay stable."
       }
     }
   ],
@@ -668,17 +686,17 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "lab010-q1",
       title: "Trivial PINN Collapse",
-      question: "When α_PDE is made much larger than α_BC on a homogeneous Burgers problem, why does a PINN drift toward flat u ≈ 0?",
+      question: "When $\\alpha_{\\text{PDE}}$ is made much larger than $\\alpha_{\\text{BC}}$ on a homogeneous Burgers wave, why does a PINN collapse toward flat $u \\approx 0$?",
       options: [
-        "Because autodiff computes exact zero curvature at the boundary.",
-        "Because u = 0 everywhere satisfies the PDE residual exactly, starving the boundary and initial-condition anchors.",
-        "Because explicit CFL stability forces velocities downward to zero.",
-        "Because the coarse solver adds artificial viscosity when α_PDE increases."
+        "Because automatic differentiation always computes zero curvature near wall boundaries.",
+        "Because $u = 0$ everywhere satisfies the Burgers PDE residual identically, letting the dominant PDE term overpower the boundary and initial anchors.",
+        "Because explicit CFL stability forces fluid velocities downward to zero.",
+        "Because the coarse solver injects extra artificial viscosity whenever $\\alpha_{\\text{PDE}}$ rises."
       ],
       correctIndex: 1,
-      hint: "Ask whether the constant function u(x, t) = 0 gives zero PDE residual.",
+      hint: "Check what PDE residual value the constant function $u(x, t) = 0$ produces.",
       explanation:
-        "If u = 0 everywhere, then ∂u/∂t, u ∂u/∂x, and ν ∂²u/∂x² are all zero, yielding zero PDE residual. Over-weighting α_PDE relative to α_BC lets gradient descent drop toward this trivial flat state instead of fitting the wave.",
+        "If $u = 0$ everywhere, then $\\partial_t u$, $u\\,\\partial_x u$, and $\\nu\\,\\partial_{xx} u$ all vanish, yielding zero PDE residual. Over-weighting $\\alpha_{\\text{PDE}}$ relative to $\\alpha_{\\text{BC}}$ causes gradient descent to drop into this trivial flat basin instead of matching the starting wave.",
       presetPatch: { alphaBc: 0.1, alphaPde: 3.6, pinnIters: 110, shiftXc: 0, pinnVariant: "autodiff" },
       canvasStage: "pinn",
       hudIndices: [0, 1]
@@ -686,17 +704,17 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "lab010-q2",
       title: "Autodiff vs. Discrete Stencils",
-      question: "How do Variant 1 (discrete stencil) and Variant 2 (autodiff coordinate MLP) physical losses differ?",
+      question: "How do finite-difference stencil physics losses (Variant 1) and autodiff coordinate-MLP losses (Variant 2) differ when computing PDE residuals?",
       options: [
-        "Variant 1 requires no grid at all, while Variant 2 is locked to one Cartesian spacing.",
-        "Variant 1 guarantees zero residual on shifted waves, while Variant 2 cannot take second derivatives.",
-        "Variant 1 evaluates finite differences on explicit grids (tied to one resolution), while Variant 2 differentiates a continuous coordinate network via autodiff.",
-        "Variant 1 uses reinforcement learning rewards, while Variant 2 uses conjugate gradients."
+        "Discrete stencils require no mesh at all, while coordinate MLPs are locked to one Cartesian grid spacing.",
+        "Discrete stencils guarantee zero error on shifted waves, while coordinate MLPs cannot take second derivatives.",
+        "Discrete stencils evaluate finite differences on an explicit fixed grid, while coordinate MLPs differentiate a continuous field $u_\\theta(x, t)$ via automatic differentiation.",
+        "Discrete stencils rely on reinforcement learning rewards, while coordinate MLPs require Conjugate Gradient solves."
       ],
       correctIndex: 2,
-      hint: "Compare how spatial derivatives ∂u/∂x and ∂²u/∂x² are computed in a U-Net versus an MLP u_θ(x, t).",
+      hint: "Compare how spatial derivatives $\\partial_x u$ and $\\partial_{xx} u$ are computed on a grid array versus a continuous function $u_\\theta(x, t)$.",
       explanation:
-        "Variant 1 applies fixed finite-difference stencils over grid outputs (fast, resolution-bound), whereas Variant 2 uses automatic differentiation on a continuous neural field u_θ(x, t) (mesh-free, slower for high-order derivatives).",
+        "Variant 1 computes finite-difference stencils directly over grid outputs (fast and GPU-friendly, but tied to one grid resolution), whereas Variant 2 applies automatic differentiation to a continuous coordinate MLP $u_\\theta(x, t)$ (mesh-free, but slower for higher-order derivatives).",
       presetPatch: { alphaBc: 1.4, alphaPde: 0.9, pinnIters: 110, shiftXc: 0, pinnVariant: "stencil" },
       canvasStage: "pinn",
       hudIndices: [0, 1]
@@ -704,17 +722,17 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "lab010-q3",
       title: "Coarse Solver Smearing Cause",
-      question: "In this lab's 1D Burgers simulation, why does the uncorrected coarse orange curve lose peak height faster than the fine black curve?",
+      question: "In this lab's 1D Burgers simulation, why does the uncorrected coarse orange curve ($N = 24$) flatten much faster than the fine black curve ($N = 96$)?",
       options: [
-        "Real water loses mass as waves move down a channel.",
-        "Coarse finite-difference discretization introduces artificial numerical diffusion.",
-        "Burgers shocks violate conservation of momentum in nature.",
-        "The Dirichlet wall pins at x = ±1 absorb interior kinetic energy instantly."
+        "Real water loses mass continuously as waves travel down a closed trough.",
+        "Coarse finite-difference discretization introduces artificial numerical diffusion (truncation error) on top of the identical physical viscosity $\\nu$.",
+        "Viscous Burgers waves violate conservation of momentum in physical reality.",
+        "The Dirichlet zero walls at $x = \\pm 1$ instantly absorb interior kinetic energy across the whole domain."
       ],
       correctIndex: 1,
-      hint: "Both solvers run with the exact same physical viscosity ν = 0.012.",
+      hint: "Both solvers use the exact same physical viscosity $\\nu$, so ask what differs between `24` wide cells and `96` narrow cells.",
       explanation:
-        "Both grids model the identical physical viscosity ν. The extra damping on the coarse grid is a numerical truncation artifact from larger cell spacing Δx and stronger Lax-Friedrichs stabilization.",
+        "Both grids simulate the identical physical viscosity $\\nu$. The extra peak loss on the coarse grid is strictly a computer discretization artifact caused by wider cell spacing $\\Delta x$ and stronger numerical stabilization.",
       presetPatch: { solMode: "sol", unrollK: 1, shiftXc: 0 },
       canvasStage: "coarse-only",
       hudIndices: [2]
@@ -722,17 +740,17 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "lab010-q4",
       title: "Implicit Function Theorem Adjoint",
-      question: "Why do differentiable fluid solvers avoid backpropagating through every internal Conjugate Gradient (CG) iteration of a Poisson pressure solve?",
+      question: "Why do differentiable fluid solvers avoid backpropagating step-by-step through every internal Conjugate Gradient (CG) iteration of a Poisson pressure projection?",
       options: [
-        "Because Poisson equations are nonlinear and lack any Jacobian.",
-        "Because storing CG iterates ignores boundary conditions completely.",
-        "Because Poisson operators are symmetric self-adjoint, so the Implicit Function Theorem lets the backward pass solve one linear system directly.",
-        "Because CG diverges whenever gradients are required."
+        "Because the linear Poisson equation has no Jacobian matrix.",
+        "Because storing CG iterations ignores wall boundary conditions completely.",
+        "Because CG diverges automatically whenever reverse-mode gradients are requested.",
+        "Because the Poisson operator is symmetric self-adjoint, so the Implicit Function Theorem solves one direct linear adjoint system instead of unrolling 50 iterations."
       ],
-      correctIndex: 2,
-      hint: "Think about memory cost and whether the pressure inverse operator Δ⁻¹ is equal to its own transpose.",
+      correctIndex: 3,
+      hint: "Consider both GPU memory cost of saving 50 internal iterates and whether the symmetric operator $\\Delta^{-1}$ equals its own transpose.",
       explanation:
-        "Unrolling 50 CG iterations wastes memory and accumulates rounding drift. Using the Implicit Function Theorem, the backward pass simply reuses the linear solver once on the adjoint residual because Δ is symmetric self-adjoint.",
+        "Unrolling `50` internal CG iterations wastes activation memory and accumulates floating-point drift. By the Implicit Function Theorem, the backward pass simply invokes the linear solver once on the adjoint residual because the discrete Laplacian is symmetric self-adjoint.",
       presetPatch: { solMode: "sol", unrollK: 8, shiftXc: 0.25 },
       canvasStage: "sol",
       hudIndices: [2, 3]
@@ -740,17 +758,17 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
     {
       id: "lab010-q5",
       title: "Why Local SOL Generalizes",
-      question: "Why did shifting the starting wave to x_c = +0.35 m break the un-retrained PINN while leaving the unrolled SOL corrector accurate?",
+      question: "Why did shifting the starting wave to $x_c = +0.35\\,\\text{m}$ break the un-retrained PINN while leaving the unrolled `SOL` corrector accurate?",
       options: [
-        "SOL trains a local translation-equivariant correction inside a physics solver that advances any new initial state.",
-        "SOL automatically re-optimizes 120 Adam steps behind the scenes when x_c changes.",
-        "PINNs cannot represent waves located at positive x coordinates.",
-        "Coarse solvers ignore initial conditions whenever K >= 8."
+        "SOL learns a local translation-equivariant residual correction inside a physical solver that advances any new initial state.",
+        "SOL silently runs 120 fresh Adam optimization steps behind the scenes whenever $x_c$ changes.",
+        "Coordinate MLPs are mathematically unable to represent waves located at positive $x$ coordinates.",
+        "Coarse Burgers solvers ignore initial conditions completely once the unroll horizon exceeds 8 steps."
       ],
       correctIndex: 0,
-      hint: "Compare what function each model learns: u(x, t) directly vs. a residual correction inside P_s.",
+      hint: "Contrast what each network learns: a single space-time curve $u(x, t)$ versus a local discretization fix inside $\\mathcal{P}_s$.",
       explanation:
-        "The PINN memorized one fixed solution surface centered at x_c = 0. The SOL corrector only estimates local discretization error relative to the coarse solver, so shifting the wave simply shifts the inputs and predictions together.",
+        "The single-instance PINN memorized one solution surface anchored at $x_c = 0$. The `SOL` corrector estimates only local coarse-grid truncation error relative to $\\mathcal{P}_s$, so shifting the input wave shifts both the solver dynamics and the local correction together.",
       presetPatch: { solMode: "sol", unrollK: 8, shiftXc: 0.35 },
       canvasStage: "sol",
       hudIndices: [2, 3]
@@ -758,21 +776,104 @@ export const lab010PinnsDiffPhysSol: LabDefinition<Lab010Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-010-dp-vs-pinn",
-      title: "DP vs. PINN Quantitative Tradeoffs",
+      id: "dd-010-intro-1",
+      slideId: "intro-1-wave-blur",
+      title: "Modified Equation Analysis & Numerical Diffusion on Coarse Grids",
       category: "theory",
       markdown:
-        "On 1D Burgers reconstruction benchmarks in the Physics-based Deep Learning book [@thuerey2021pbdl], Differentiable Physics (DP) achieves roughly **3x lower error** (MAE `0.0638`) than a soft-residual PINN (`0.1930`) because exact discrete gradients propagate credit cleanly backward in time without conflicting BC/IC/PDE weights. The tradeoff is engineering effort: DP demands differentiable operators, custom VJPs, and memory checkpointing for long unrolls [@holl2024phiflow].",
-      formula: "v^T J_{\\mathcal{P}} \\;\\equiv\\; \\text{VJP}(\\mathcal{P}, u, v)",
+        "When the 1D viscous Burgers PDE $\\partial_t u + u\\partial_x u = \\nu\\partial_{xx} u$ is discretized on a coarse mesh of spacing $\\Delta x$, Taylor expansion of upwind or Lax-Friedrichs advection reveals an extra leading truncation term $\\nu_{\\mathrm{num}} \\partial_{xx} u$ with $\\nu_{\\mathrm{num}} \\propto |u|\\Delta x / 2$ [@thuerey2021pbdl]. On $N = 24$ cells, $\\nu_{\\mathrm{num}}$ rivals or exceeds physical viscosity $\\nu$, creating artificial peak smearing that vanishes as $\\Delta x \\to 0$.",
+      formula: "\\partial_t u + u\\,\\partial_x u = \\big(\\nu + \\nu_{\\mathrm{num}}(\\Delta x)\\big)\\,\\partial_{xx} u + \\mathcal{O}(\\Delta x^2)",
+      citations: ["thuerey2021pbdl"]
+    },
+    {
+      id: "dd-010-intro-2",
+      slideId: "intro-2-pinn-collocation",
+      title: "Soft Collocation PINNs & Gradient Cosine Conflict",
+      category: "theory",
+      markdown:
+        "Raissi et al. [@raissi2019pinn] formulated Physics-Informed Neural Networks by sampling collocation points $(x_i, t_i) \\in \\Omega$ and computing exact derivatives of $u_\\theta(x, t)$ via reverse-mode autodiff. Because the composite loss sums boundary/initial terms and higher-order PDE derivatives with sharply different eigenvalue scales, their parameter gradients $g_{\\text{BC}}$ and $g_{\\text{PDE}}$ frequently oppose one another ($\\cos(g_{\\text{BC}}, g_{\\text{PDE}}) < 0$), stalling convergence unless dynamically reweighted [@thuerey2021pbdl].",
+      formula: "\\cos(g_{\\text{BC}}, g_{\\text{PDE}}) = \\frac{\\langle \\nabla_\\theta \\mathcal{L}_{\\text{BC}},\\; \\nabla_\\theta \\mathcal{L}_{\\text{PDE}} \\rangle}{\\|\\nabla_\\theta \\mathcal{L}_{\\text{BC}}\\|\\,\\|\\nabla_\\theta \\mathcal{L}_{\\text{PDE}}\\|}",
+      citations: ["raissi2019pinn", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-010-intro-3",
+      slideId: "intro-3-pinn-shift",
+      title: "Single-Instance Optimization vs Amortized Operator Learning",
+      category: "architecture",
+      markdown:
+        "A vanilla PINN acts as an iterative PDE solver parameterized by neural weights rather than a general surrogate: its weights $\\theta^*$ encode one specific $(u_0, \\text{BC})$ solution surface [@thuerey2021pbdl]. Generalizing across initial conditions requires either conditioning the network on parametric inputs (operator learning) or embedding a local learned residual inside a discrete time-stepping PDE solver [@um2020sol].",
+      formula: "\\theta^*(u_0) = \\arg\\min_\\theta \\mathcal{L}_{\\text{PINN}}(\\theta; u_0) \\implies u_{\\theta^*(u_0)} \\neq \\mathcal{P}^t(u_0^{\\text{new}})",
+      citations: ["thuerey2021pbdl", "um2020sol"]
+    },
+    {
+      id: "dd-010-intro-4",
+      slideId: "intro-4-sol-loop",
+      title: "DP vs. PINN Quantitative Tradeoffs on 1D Burgers",
+      category: "theory",
+      markdown:
+        "On 1D Burgers reconstruction benchmarks in the Physics-based Deep Learning textbook [@thuerey2021pbdl], Differentiable Physics (DP) achieves roughly **3x lower error** (MAE `0.0638`) than a soft-residual PINN (`0.1930`) because exact discrete gradients propagate credit cleanly backward in time without conflicting BC/IC/PDE weights. The honest engineering tradeoff is implementation cost: DP requires differentiable operators, custom VJPs, and memory checkpointing for long unrolls [@holl2024phiflow].",
+      formula: "v^T J_{\\mathcal{P}} \\;\\equiv\\; \\mathrm{VJP}(\\mathcal{P}, u, v)",
       citations: ["thuerey2021pbdl", "raissi2019pinn", "holl2024phiflow"]
     },
     {
-      id: "dd-010-sol-scale",
-      title: "Solver-in-the-Loop Across Navier-Stokes Wakes",
+      id: "dd-010-step-1",
+      slideId: "step-1-pinn-balance",
+      title: "Null-Space Collapse & Variant 1 vs Variant 2 Derivative Operators",
+      category: "theory",
+      markdown:
+        "Every homogeneous PDE $\\mathcal{N}[u] = 0$ includes $u \\equiv 0$ in its null space, so an imbalanced ratio $\\alpha_{\\text{PDE}} \\gg \\alpha_{\\text{BC}}$ drives a PINN into trivial flat collapse [@raissi2019pinn; @thuerey2021pbdl]. Variant 2 computes exact continuous derivatives via autodiff on an MLP (mesh-free, higher backprop cost per second derivative), whereas Variant 1 applies discrete finite-difference stencils on grid arrays (faster, yet bounded by grid truncation error).",
+      formula: "\\mathcal{N}[0] = 0 \\implies \\lim_{\\alpha_{\\text{PDE}}/\\alpha_{\\text{BC}} \\to \\infty} \\arg\\min_\\theta \\mathcal{L}_{\\text{PINN}}(\\theta) \\to u_\\theta \\equiv 0",
+      citations: ["raissi2019pinn", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-010-step-2",
+      slideId: "step-2-pinn-generalization",
+      title: "Translation Equivariance vs Coordinate-Space Memorization",
       category: "architecture",
       markdown:
-        "Um et al. [@um2020sol] embedded a ~47k-parameter ResNet corrector directly inside a coarse fluid solver and unrolled `K` steps during training. Across 100-step wake rollouts, relative `L_2` error dropped **5x to 6x** (`0.1086 -> 0.0312`) compared to the uncorrected coarse grid, matching reference eddy shedding at a fraction of fine-grid cost.",
+        "Because a coordinate MLP takes absolute position $x$ directly as input, shifting the initial wave by $x_c$ moves the physical feature outside the coordinate region where the MLP learned steep gradients [@thuerey2021pbdl]. In contrast, convolutional or local-stencil correctors inside a solver operate strictly on spatial differences $u_{i+1} - u_i$, achieving exact discrete translation equivariance across arbitrary wave offsets [@um2020sol].",
+      formula: "\\mathcal{C}_\\theta\\!\\left(T_{x_c} u\\right) = T_{x_c}\\, \\mathcal{C}_\\theta(u), \\qquad (T_{x_c} u)(x) = u(x - x_c)",
+      citations: ["thuerey2021pbdl", "um2020sol"]
+    },
+    {
+      id: "dd-010-bridge-3",
+      slideId: "bridge-010-sol",
+      title: "Autoregressive Exposure Bias in NON and PRE Rollouts",
+      category: "theory",
+      markdown:
+        "In 1-step supervised training (`PRE`), inputs are sampled exclusively from the true fine-grid manifold $s_t^*$. During a `24`-step autoregressive rollout, the model feeds its own slightly imperfect prediction $\\hat{s}_t = s_t^* + \\epsilon_t$ into the next step, amplifying errors via the Jacobian product of $\\mathcal{P}_s \\circ (I + \\mathcal{C}_\\theta)$ [@um2020sol; @list2025unrolled]. Pure neural steppers (`NON`) suffer even worse drift because they lack the stabilizing transport physics of $\\mathcal{P}_s$.",
+      formula: "\\epsilon_{t+1} \\approx \\frac{\\partial \\mathcal{P}_s}{\\partial \\tilde{s}} \\left(I + \\frac{\\partial \\mathcal{C}_\\theta}{\\partial s}\\right)\\epsilon_t + \\delta_{\\text{trunc}}",
+      citations: ["um2020sol", "list2025unrolled"]
+    },
+    {
+      id: "dd-010-step-3",
+      slideId: "step-3-non-pre-drift",
+      title: "Why Hybrid Solver-Plus-Corrector Beats Pure Black-Box Rollouts",
+      category: "architecture",
+      markdown:
+        "Embedding the coarse solver $\\mathcal{P}_s$ inside the step loop forces the neural network to predict only the small residual discrepancy $\\Delta s = \\mathcal{C}_\\theta(s_t)$ rather than reconstructing nonlinear advection and boundary conditions from scratch [@um2020sol; @tompson2017]. Even before unrolling (`PRE`), this inductive bias preserves wave speed and wall pins cleanly, though unrolling is still required to prevent multi-step over-correction.",
+      formula: "\\mathcal{C}_\\theta(s_t) \\approx \\mathcal{P}_s^{-1}\\!\\big(\\mathcal{R}(\\mathcal{P}_f(s_t^{\\text{fine}}))\\big) - s_t",
       citations: ["um2020sol", "tompson2017"]
+    },
+    {
+      id: "dd-010-bridge-4",
+      slideId: "bridge-010-unroll",
+      title: "Implicit Function Theorem Adjoints for Poisson Pressure Solves",
+      category: "systems",
+      markdown:
+        "In incompressible Navier-Stokes solvers, each time step solves a linear system $A p = b$ (discrete Poisson equation) using `30` to `100` Conjugate Gradient iterations [@tompson2017; @holl2024phiflow]. Rather than recording every CG iterate on the autograd tape, the Implicit Function Theorem yields the exact adjoint via a single linear solve $A^T \\lambda = \\partial \\mathcal{L}/\\partial p$, and since the discrete Laplacian satisfies $A^T = A$, the forward solver code can be reused directly.",
+      formula: "A p = b \\implies \\frac{\\partial \\mathcal{L}}{\\partial b} = A^{-T}\\frac{\\partial \\mathcal{L}}{\\partial p} = A^{-1}\\frac{\\partial \\mathcal{L}}{\\partial p}",
+      citations: ["tompson2017", "holl2024phiflow"]
+    },
+    {
+      id: "dd-010-step-4",
+      slideId: "step-4-sol-unroll",
+      title: "Solver-in-the-Loop Across Navier-Stokes Wakes & Transient Flows",
+      category: "architecture",
+      markdown:
+        "Um et al. [@um2020sol] embedded a `~47k`-parameter ResNet corrector directly inside a coarse fluid solver and unrolled $K$ steps during training. Across `100`-step wake rollouts, relative $L_2$ error dropped **5x to 6x** (`0.1086` down to `0.0312`) compared to the uncorrected coarse grid, matching reference vortex shedding at a fraction of fine-grid cost. Recent analyses [@list2025unrolled] confirm that exact differentiable solver gradients through the unroll significantly outperform detached rollouts on transient dynamics.",
+      formula: "\\mathcal{L}_{\\mathrm{SOL}}(\\theta) = \\sum_{t=1}^{K} \\left\\|\\mathcal{P}_s\\!\\big(\\hat{s}_{t-1} + \\mathcal{C}_\\theta(\\hat{s}_{t-1})\\big) - s_t^*\\right\\|_2^2",
+      citations: ["um2020sol", "list2025unrolled", "holl2024phiflow"]
     }
   ],
   initSim(params): Lab010Sim {

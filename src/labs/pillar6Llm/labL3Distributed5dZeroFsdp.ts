@@ -559,40 +559,45 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       id: "intro-1",
       kicker: "The HBM Memory Wall",
       title: "Why a 30B Model Crushes One 80 GiB H100",
-      body: "A 30B decoder using [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) attention and [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence) scaling breaks one 80 GiB High-Bandwidth Memory (HBM) H100 GPU. Mixed-precision AdamW needs 16 bytes per parameter: 2B BF16 weights, 2B BF16 gradients, and 12B FP32 state (4B master copy, 4B momentum, 4B variance), totaling 480 GB (447.0 GiB) before activations. Here, four-way model splitting still hits 118.2 GiB across Params (blue), Grads (amber), Optim (purple), and Activ (green), crossing the red 80 GiB line. The right panel flags Total HBM and Out-of-Memory (OOM).",
-      callout: "Unsharded BF16/FP32 AdamW needs 16 bytes per parameter, forcing multi-GPU sharding.",
+      body: "Imagine laying out every blueprint, spare part, and tool for a jet engine on a single small desk: even before work starts, the desk overflows. Modern GPUs hit that exact physical memory wall inside **High-Bandwidth Memory (HBM)**, the fast on-package memory (here `80 GiB` on an H100) that feeds tensor cores. Training a 30B decoder from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence) with mixed-precision **AdamW** needs `16` bytes per parameter before sharding: `2` bytes of BF16 weights, `2` bytes of BF16 gradients, and `12` bytes of FP32 optimizer state (`4` bytes master weights, `4` bytes momentum, `4` bytes variance).\n\nThat adds up to `480 GB` (`447.0 GiB`) before storing a single activation tensor. On the left panel (\"HBM Memory Breakdown\"), four horizontal bars show per-GPU **Params** (blue), **Grads** (amber), **Optim** (purple), and **Activ** (green) against a vertical red dashed `80 GiB limit`, with a model-size handle below. Even with four-way model splitting (`TP=2, PP=2`), total HBM hits `118.2 GiB` and triggers the red `OOM > 80 GiB` (Out-of-Memory) badge on the right panel. Notice the massive purple **Optim** bar (`83.8 GiB`) dominates the crash; next we see how sharding across data-parallel GPUs eliminates that waste.",
+      callout:
+        "Unsharded mixed-precision AdamW stores `16` bytes per parameter, so FP32 optimizer states alone overwhelm an `80 GiB` GPU.",
       presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false }
     },
     {
       id: "intro-2",
       kicker: "ZeRO & FSDP Sharding",
       title: "Eliminating Redundancy Across Data-Parallel Ranks",
-      body: "Data Parallelism (DP) runs the same model on different batch slices across $N_{\\text{dp}}$ GPUs, normally duplicating every parameter, gradient, and optimizer tensor. Zero Redundancy Optimizer (ZeRO) and Fully Sharded Data Parallel (FSDP) remove that waste with collective communication: an All-Gather assembles full weights just before a layer computes, and a Reduce-Scatter averages gradients so each GPU keeps only its shard. Stage 1 partitions the 12B FP32 optimizer state, Stage 2 adds 2B gradients, and Stage 3 shards 2B weights too. Notice the blue, amber, and purple bars collapse to 3.5, 3.5, and 21.0 GiB, turning an OOM crash into a 34.4 GiB fit.",
-      callout: "ZeRO-3 shards optimizer states, gradients, and parameters across every data-parallel rank.",
+      body: "Slide 1 showed that optimizer states alone crash an `80 GiB` GPU, yet standard **Data Parallelism (DP)** makes matters worse. In plain DP, $N_{\\text{dp}}$ GPUs process different batch slices while each GPU holds an identical full copy of every weight, gradient, and optimizer buffer. **Zero Redundancy Optimizer (ZeRO)** and **Fully Sharded Data Parallel (FSDP)** remove that duplication by partitioning those arrays evenly across all $N_{\\text{dp}}$ GPUs.\n\nHow does a layer compute when each GPU holds only its $1/N_{\\text{dp}}$ slice? GPUs coordinate with two fast **collective communication** steps: an **All-Gather** temporarily assembles a layer's full weights right before matrix multiplication, and a **Reduce-Scatter** averages gradients across GPUs so each rank stores only its own shard. **ZeRO-1** shards the `12` bytes of FP32 optimizer states, **ZeRO-2** adds the `2` bytes of gradients, and **ZeRO-3** shards the `2` bytes of parameters too. Look at the left bars now (`DP=8`, `ZeRO-3`): blue Params, amber Grads, and purple Optim collapse to `3.5`, `3.5`, and `21.0 GiB`, flipping the right badge to green `FITS <= 80 GiB` (`34.4 GiB`). Next, we confront the one memory bar ZeRO never shards: long-context activations.",
+      callout:
+        "ZeRO-3 partitions optimizer states, gradients, and parameters across $N_{\\text{dp}}$ GPUs via All-Gather and Reduce-Scatter collectives.",
       presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 2, ppDegree: 1, cpDegree: 1, activationCheckpointing: false }
     },
     {
       id: "intro-3",
       kicker: "5D Parallel Mesh",
       title: "Tensor, Context, and Activation Checkpointing",
-      body: "Even under ZeRO-3, stretching sequences to 8192 tokens inflates intermediate layer outputs (activations), which ZeRO never shards. To shrink the green Activ bar, clusters combine Tensor Parallelism (TP), Context Parallelism (CP), and Activation Checkpointing. TP splits matrix multiplies across GPUs inside one server over fast NVLink links, while CP splits long sequence chunks across ranks and exchanges key-value blocks via Ring All-Reduce traffic. Full Activation Checkpointing discards intermediate activations during the forward pass and recomputes them in backward, paying +33% extra FLOPs to slash activation memory.",
-      callout: "Tensor parallelism, context parallelism, and activation checkpointing shrink activation HBM.",
+      body: "Slide 2 solved static model-state duplication with ZeRO-3, yet stretching prompt length to `8192` tokens exposes a second memory wall. During backpropagation, each layer needs its intermediate forward outputs, called **activations**, to compute gradients, and ZeRO never shards those per-token tensors. To tame the green **Activ** bar on screen, clusters combine three orthogonal tools.\n\n**Tensor Parallelism (TP)** slices individual layer matrix multiplies across GPUs inside one server over high-speed NVLink wires. **Context Parallelism (CP)** splits long sequences across ranks and circulates key-value blocks in a ring via **Ring All-Reduce** traffic (tracked in the right footer). Finally, **Activation Checkpointing** discards intermediate layer outputs during forward and recomputes them during backward, trading `+33%` extra FLOPs (shown as `Recomp: +33%`) for huge HBM savings. With `CP=2` and full checkpointing enabled on screen, green **Activ** shrinks to a slim sliver and the `8192`-token job fits cleanly under `80 GiB`. Next, we switch to the timeline view to see how splitting layers across GPUs introduces idle stalls.",
+      callout:
+        "Activation checkpointing, tensor parallelism, and context parallelism work together to shrink long-context activation memory.",
       presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 1, ppDegree: 1, cpDegree: 2, activationCheckpointing: true, seqLen: 8192 }
     },
     {
       id: "intro-4",
       kicker: "Pipeline Bubbles",
       title: "Interleaving Microbatches with 1F1B Schedules",
-      body: "Pipeline Parallelism (PP) splits sequential model layers across $p$ stages, shown on the left Gantt chart as stages S0 through S3 executing forward blocks (blue) and backward blocks (orange). Because stage S1 must wait for S0 to finish microbatch 0, GPUs sit idle in white pipeline bubbles during startup and drain phases. Splitting each batch into $m$ smaller microbatches under a One-Forward-One-Backward (1F1B) schedule keeps stages busy in parallel. With $m = 12$ microbatches and $p = 4$ stages, the bubble fraction $(p - 1) / (m + p - 1)$ shrinks to 20.0% as shown on the right red bar.",
-      callout: "Raising microbatch count m compresses idle pipeline gaps relative to stage depth p.",
+      body: "Slides 1 through 3 kept every tensor safely inside `80 GiB` HBM, yet fitting in memory does not guarantee fast training if GPUs sit idle waiting on each other. We now switch to the **Pipeline & MFU** view. **Pipeline Parallelism (PP)** assigns consecutive slices of model layers to $p = 4$ stages (`S0` through `S3`), like four workers along a factory conveyor belt. On the left Gantt chart, time runs left to right with blue forward blocks (`F`), orange backward blocks (`B`), white empty gaps, and a microbatch handle underneath.\n\nWhy do white **pipeline bubbles** appear? Stage `S1` cannot start until `S0` finishes the first forward block, leaving downstream GPUs idle during startup (warmup) and shutdown (drain). Splitting each training batch into $m$ smaller **microbatches** under a **One-Forward-One-Backward (1F1B)** schedule alternates one forward pass and one backward pass per stage in steady state, keeping all four GPUs busy while bounding activation memory. With $m = 12$ microbatches and $p = 4$ stages, the idle bubble fraction $(p - 1)/(m + p - 1)$ drops to `20.0%` on the right red bar. Next, we examine the final throughput limiter: network speed between servers.",
+      callout:
+        "Slicing a batch into $m$ microbatches under a 1F1B schedule shrinks idle pipeline bubbles as $(p - 1) / (m + p - 1)$.",
       presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, interNodeBwGBps: 200 }
     },
     {
       id: "intro-5",
       kicker: "Throughput & MFU",
       title: "Bandwidth Overhead and Model FLOPs Utilization",
-      body: "Small pipeline bubbles alone do not guarantee fast training if slow inter-node network links stall collective communication across servers. Model FLOPs Utilization (MFU) measures useful forward and backward model math divided by the GPU's peak floating-point operations per second (FLOP/s). On the right panel, compare the orange Communication Overhead bar against the green Estimated MFU bar as interconnect bandwidth rises from 50 GB/s past 250 GB/s. At 50 GB/s, exposed collective traffic creates 46.4% overhead and pulls MFU down to 26.6%; at 300 GB/s, overhead shrinks to 12.6% and MFU climbs to 43.3% as communication hides behind useful tensor math.",
-      callout: "High interconnect bandwidth keeps communication overhead low and MFU near hardware peak.",
+      body: "Slide 4 packed our 4-stage pipeline with `12` microbatches so idle bubble time fell to `20.0%`. Even a full pipeline, however, stalls whenever slow network links between servers delay collective transfers. To judge true cluster efficiency, systems engineers measure **Model FLOPs Utilization (MFU)**, defined as useful forward and backward model FLOP/s divided by the GPU's peak theoretical FLOP/s.\n\nLook at the right panel (\"Efficiency & Bubble Metrics\"), which stacks red **Pipeline Bubble**, orange **Comm Overhead**, and green **Estimated MFU** above the active interconnect bandwidth readout. Every training step ships gigabytes of All-Gather, Reduce-Scatter, and ring traffic across nodes. On a narrow `50 GB/s` fabric, wire delays expose `46.4%` communication overhead and drag MFU down to `26.6%`. At `300 GB/s` on screen right now, fast fabrics overlap communication cleanly with tensor-core math, cutting overhead to `12.6%` and lifting MFU to `43.3%`. Next, you take the controls to rescue OOM crashes, long-context blowups, pipeline bubbles, and slow links yourself.",
+      callout:
+        "Fast inter-node fabrics hide collective traffic behind useful tensor math, keeping communication overhead low and sustained MFU high.",
       presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, interNodeBwGBps: 300 }
     }
   ],
@@ -601,16 +606,21 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
     {
       id: "step-1",
       title: "Fit a 30B Model Under 80 GiB with ZeRO-3",
-      body: "In the Memory HBM view, our 30B model requires 16 bytes per parameter before sharding: 2B BF16 weights, 2B BF16 gradients, and 12B FP32 AdamW state (480 GB decimal, or 447.0 GiB binary). With ZeRO Stage 0, four-way model splitting (TP=2, PP=2) still leaves 118.2 GiB per GPU (14.0 GiB Params, 14.0 GiB Grads, 83.8 GiB Optim, and 6.5 GiB Activ), crossing the red dashed 80 GiB limit. Because each data-parallel rank duplicates this full shard, single-GPU memory overflows with an OOM badge. Switch ZeRO / FSDP Stage to ZeRO-3 to shard all three tensor groups across four DP ranks and drop total HBM to 34.4 GiB.",
-      tryPrompt: "Select ZeRO-3 in the controls to shard model state within the 80 GiB H100 ceiling.",
+      body: "In the **Memory HBM** view, our 30B decoder needs `16` bytes per parameter before sharding (`447.0 GiB` total across weights, gradients, and FP32 AdamW state). Even with four-way model splitting (`TP=2, PP=2`), leaving ZeRO turned off forces every data-parallel GPU to hold a full replica of that quarter-model: `14.0 GiB` Params, `14.0 GiB` Grads, `83.8 GiB` Optim, and `6.5 GiB` Activ, totaling `118.2 GiB` and flashing the red `OOM > 80 GiB` warning.\n\nEliminate all static model-state duplication across the four data-parallel ranks so optimizer states, gradients, and parameters are all sharded evenly. Watch the blue, amber, and purple bars shrink together until total HBM drops comfortably under the red dashed `80 GiB` ceiling.",
+      tryPrompt:
+        "Partition optimizer states, gradients, and model parameters across all data-parallel ranks so the 30B job clears the 80 GiB ceiling without shrinking the model.",
       presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 0, dpDegree: 4, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false, seqLen: 4096 },
       visibleControls: ["zeroStage", "modelParamsB", "dpDegree"],
       visibleLayers: ["memory"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Standard data parallelism replicates optimizer arrays, gradients, and weights on every worker, wasting capacity as clusters grow. Partitioning all three states with ZeRO-3 via All-Gather and Reduce-Scatter cuts per-device storage by the DP factor, pulling the 30B job comfortably beneath the H100 ceiling.",
-      takeaway: "ZeRO-3 / FSDP sharding lets multi-billion-parameter models fit inside 80 GiB accelerators without model-code rewrites.",
+      whyExplanation:
+        "You just eliminated full-replica memory waste across data-parallel workers. Plain data parallelism forces every GPU to store identical copies of FP32 optimizer states, gradients, and parameters. Full Stage-3 sharding divides all three arrays by the data-parallel rank count ($N_{\\text{dp}} = 4$) and gathers layer weights on demand, pulling per-GPU HBM from `118.2 GiB` down to `34.4 GiB`.",
+      takeaway:
+        "Full ZeRO-3 / FSDP sharding divides parameters, gradients, and optimizer states across data-parallel ranks to clear the 80 GiB HBM wall.",
       goal: {
-        prompt: "Switch ZeRO / FSDP Stage to ZeRO-3 so total HBM fits under 80 GiB.",
+        prompt:
+          "Shard optimizer states, gradients, and parameters across data-parallel ranks so total HBM fits safely under 80 GiB.",
+        hint: "Advance the ZeRO / FSDP Stage selector to full three-way state sharding (`ZeRO-3`) and watch all three static memory bars shrink.",
         check: (sim: LabL3Sim) => {
           const res = evalSim(sim);
           return sim.zeroStage === 3 && res.fitsIn80GiB;
@@ -626,41 +636,53 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         citations: ["rajbhandari2020zero", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Which memory components does ZeRO Stage 3 shard across data-parallel ranks?",
+        question:
+          "Why does upgrading from ZeRO-1 to ZeRO-3 free far less extra memory than upgrading from ZeRO-0 to ZeRO-1 under mixed-precision AdamW?",
         options: [
-          "Only activation checkpoints",
-          "Optimizer states, gradients, and model parameters",
-          "Only sequence length tokens",
-          "Pipeline communication buffers only"
+          "Because FP32 optimizer states occupy `12` of the `16` bytes per parameter (`75%`), so ZeRO-1 already shards the largest chunk before ZeRO-2 and ZeRO-3 shard the remaining `4` bytes.",
+          "Because ZeRO-3 only shards activations while leaving weights replicated.",
+          "Because BF16 weights and gradients take zero bytes on H100 GPUs.",
+          "Because ZeRO-1 automatically deletes momentum and variance buffers."
         ],
-        correctIndex: 1,
-        explanation: "ZeRO-1 shards optimizer states, ZeRO-2 adds gradients, and ZeRO-3 shards all three: optimizer states, gradients, and model parameters."
+        correctIndex: 0,
+        hint: "Compare `12` bytes of FP32 optimizer state against `2` bytes of gradients and `2` bytes of weights.",
+        explanation:
+          "Under mixed-precision AdamW, FP32 master weights, momentum, and variance total `12` bytes (`75%` of static state). ZeRO-1 shards that `12`-byte bulk immediately, while ZeRO-2 (`2`B grads) and ZeRO-3 (`2`B params) capture the remaining `25%`."
       }
     },
     {
       id: "step-2",
       title: "Scale Data Parallelism with ZeRO-2",
-      body: "Start with the 30B model under ZeRO-2 and a single data-parallel rank (DP=1), where four-way model parallelism ($N_{\\text{mp}} = N_{\\text{tp}} \\cdot N_{\\text{pp}} = 4$) cannot prevent 118.2 GiB total HBM and an OOM failure. Because only one DP rank exists, the purple Optim bar alone hits 83.8 GiB above the red dashed ceiling. Raise Data Parallel from 1 to 4 or 8 so ZeRO-2 splits optimizer states and gradients across more GPUs. At DP=4, Optim drops to 21.0 GiB and Grads to 3.5 GiB (44.9 GiB total), while Params stays 14.0 GiB because Stage 2 leaves weights replicated.",
-      tryPrompt: "Raise Data Parallel to 4 or 8 with ZeRO-2 active.",
+      body: "Step 1 used ZeRO-3 across four GPUs; now test **ZeRO-2**, which shards optimizer states (`12` bytes) and gradients (`2` bytes) while keeping weights (`2` bytes) replicated so forward passes need no weight All-Gathers. Right now, however, only a single data-parallel rank (`DP=1`) is active, so sharding has nobody else to split the load with: the purple **Optim** bar alone hits `83.8 GiB` and triggers OOM (`118.2 GiB` total).\n\nExpand the data-parallel cluster while keeping ZeRO-2 active so optimizer states and gradients divide across enough ranks to drop total HBM well below `50 GiB`. Notice that the blue **Params** bar stays constant at `14.0 GiB` because Stage 2 leaves weights replicated on every rank.",
+      tryPrompt:
+        "Expand the data-parallel worker pool under ZeRO-2 sharding until optimizer and gradient bars shrink enough to bring total HBM comfortably below `50 GiB`.",
       presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 2, dpDegree: 1, tpDegree: 2, ppDegree: 2, cpDegree: 1, activationCheckpointing: false, seqLen: 4096 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Optimizer Scaling",
           title: "Dividing State Across More Replicas",
-          body: "In Step 1 you saw how ZeRO-3 cuts Params, Grads, and Optim bars together by sharding across DP ranks. Next we isolate Stage 2, which shards only the 12B FP32 optimizer states and 2B BF16 gradients while leaving 2B weights replicated on each GPU. Because ZeRO-2 divides optimizer and gradient bytes by the DP rank count $N_{\\text{dp}}$, scaling up replicas immediately relieves HBM pressure without extra weight-gathering passes during forward compute. Let us test that scaling law starting from a single DP rank, where the purple Optim bar alone breaks 80 GiB.",
-          callout: "Watch the purple optimizer bar and amber gradient bar shrink as data parallelism grows."
+          body: "In Step 1, ZeRO-3 sharded parameters, gradients, and optimizer buffers together. Yet gathering weights on every forward and backward layer in ZeRO-3 adds extra network traffic compared with **ZeRO-2**, which keeps the `2`-byte BF16 weights replicated and shards only the `12`-byte optimizer states and `2`-byte gradients.\n\nNotice an important systems rule: sharding only saves memory proportional to the number of data-parallel ranks $N_{\\text{dp}}$. With $N_{\\text{dp}} = 1$, even ZeRO-2 cannot shrink the `83.8 GiB` purple optimizer bar. Adding data-parallel GPUs turns extra cluster replicas directly into per-device HBM relief without paying ZeRO-3 forward weight gathers.",
+          callout:
+            "Under ZeRO-2, adding data-parallel ranks divides purple optimizer and amber gradient bars by $N_{\\text{dp}}$ while keeping weights local."
         }
       ],
       visibleControls: ["dpDegree", "zeroStage"],
       visibleLayers: ["memory"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Adding replicas ordinarily raises throughput without freeing device RAM. Under Stage 2, each extra DP rank absorbs a slice of the FP32 AdamW buffers and BF16 gradients, yielding inverse-proportional relief while avoiding ZeRO-3 weight All-Gathers inside the forward pass.",
-      takeaway: "Pairing ZeRO sharding with larger data-parallel clusters turns added GPUs into per-device HBM relief.",
+      whyExplanation:
+        "You just turned cluster scale into per-GPU memory relief under Stage-2 sharding. Ordinarily, adding data-parallel replicas increases batch throughput without freeing device RAM. Under ZeRO-2, each added rank absorbs a $1/N_{\\text{dp}}$ slice of the FP32 AdamW state and BF16 gradients, pulling `Optim` from `83.8 GiB` down to `21.0 GiB` at four ranks while avoiding forward weight All-Gathers.",
+      takeaway:
+        "Combining ZeRO-2 with larger data-parallel pools divides optimizer and gradient memory inversely with rank count while keeping weights local.",
       goal: {
-        prompt: "Raise Data Parallel to 4 or higher with ZeRO-2 enabled.",
+        prompt:
+          "Relieve the optimizer-state crash under ZeRO-2 by expanding the data-parallel pool until total HBM drops below `50 GiB`.",
+        hint: "Keep ZeRO-2 enabled and increase Data Parallel so the `83.8 GiB` purple optimizer bar divides across four or more ranks.",
         check: (sim: LabL3Sim) => sim.zeroStage >= 2 && sim.dpDegree >= 4,
-        progressText: (sim: LabL3Sim) => `DP = ${sim.dpDegree}, ZeRO Stage = ${sim.zeroStage}`
+        progressText: (sim: LabL3Sim) => {
+          const res = evalSim(sim);
+          return `DP = ${sim.dpDegree}, ZeRO-${sim.zeroStage}, Total HBM = ${res.totalMemGiB.toFixed(1)} GiB`;
+        }
       },
       formalization: {
         label: "ZeRO-2 Gradient & Optimizer Sharding",
@@ -668,39 +690,48 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         citations: ["rajbhandari2020zero"]
       },
       microCheck: {
-        question: "How does doubling the data-parallel degree affect per-GPU optimizer state memory under ZeRO-1 or ZeRO-2?",
+        question:
+          "A team scales a ZeRO-2 training job from `DP=4` to `DP=8` GPUs while holding model size and per-GPU microbatch fixed. What happens to the blue Params bar and purple Optim bar on each GPU?",
         options: [
-          "It doubles optimizer memory per GPU",
-          "It halves optimizer memory per GPU",
-          "It leaves optimizer memory unchanged",
-          "It moves all weights into pipeline buffers"
+          "Both the Params bar and the Optim bar shrink in half.",
+          "The Optim bar shrinks in half while the Params bar stays unchanged, because ZeRO-2 leaves weights replicated.",
+          "The Params bar shrinks in half while the Optim bar doubles.",
+          "Neither bar changes because data parallelism never alters per-GPU memory."
         ],
         correctIndex: 1,
-        explanation: "Because ZeRO-1 and ZeRO-2 shard optimizer states evenly across all data-parallel ranks, doubling the rank count cuts per-GPU optimizer memory in half."
+        hint: "Check which tensor groups Stage 2 shards versus leaves replicated on every rank.",
+        explanation:
+          "ZeRO-2 partitions optimizer states and gradients across $N_{\\text{dp}}$ ranks but keeps full BF16 weights on every GPU. Doubling $N_{\\text{dp}}$ from `4` to `8` therefore halves optimizer and gradient memory while leaving parameter memory unchanged."
       }
     },
     {
       id: "step-3",
       title: "Tame Activations with Context Parallel & Checkpointing",
-      body: "Even with ZeRO-3 spread across 8 data-parallel ranks, pushing sequence length to 8192 tokens drives the green Activ bar to 25.9 GiB and tips total HBM to 81.8 GiB, triggering an OOM warning. Enable Act Checkpointing to discard intermediate layer activations during forward and recompute them in backward, cutting Activ to 4.6 GiB at the cost of +33% recompute FLOPs. Notice that +33% overhead readout appears in the right footer as soon as checkpointing turns on. Then raise Context Parallel to 2 or 4 to split sequence chunks across ranks, halving Activ again to 2.3 GiB at CP=2 while Ring All-Reduce jumps from 0 MB to 2210 MB.",
-      tryPrompt: "Enable Act Checkpointing and raise Context Parallel to 2 or 4 so memory fits under 80 GiB.",
+      body: "Even with ZeRO-3 spread across `8` data-parallel GPUs, doubling sequence length to `8192` tokens pushes the green **Activ** bar up to `25.9 GiB` and tips total HBM to `81.8 GiB`, triggering a fresh `OOM` alert. Because ZeRO only shards static model states, long-context activations still overwhelm a single device.\n\nBreak this long-context activation ceiling using two complementary levers together: first discard intermediate forward activations and recompute them during backpropagation (watch the `+33%` recompute trade-off appear in the right footer), and also split the sequence across multiple GPUs so ring exchanges divide the remaining activation footprint even further.",
+      tryPrompt:
+        "Break the 8192-token activation overflow by combining backward activation recomputation with multi-rank sequence splitting so total HBM clears 80 GiB.",
       presetPatch: { view: "memory", modelParamsB: 30, zeroStage: 3, dpDegree: 8, tpDegree: 1, ppDegree: 1, cpDegree: 1, activationCheckpointing: false, seqLen: 8192 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Long-Context HBM",
           title: "Trading Recomputation and Ring Traffic for Activation Space",
-          body: "ZeRO sharding solves parameter, gradient, and optimizer memory, yet it leaves intermediate activations completely untouched. On 8192-token sequences, activation tensors grow with batch size $b$, layers per stage $L_{\\text{stage}}$, sequence length $s$, and hidden width $h$. Teams break this ceiling using Tensor Parallelism over NVLink, Context Parallelism splitting sequence chunks across ranks via Ring All-Reduce exchanges, and Activation Checkpointing. The checkpointing factor $\\alpha_{\\text{ckpt}}$ trades roughly 33% extra recomputation FLOPs in backward for sharp memory savings.",
-          callout: "Notice how activation checkpointing trades +33% recompute FLOPs for a sharp drop in activation HBM."
+          body: "Steps 1 and 2 crushed parameter, gradient, and optimizer memory with ZeRO sharding, yet long documents expose a completely separate wall: intermediate layer activations. Activation memory scales directly with batch size $b$, layers per stage $L_{\\text{stage}}$, sequence length $s$, and hidden width $h$, so stretching prompts to `8192` or `128k` tokens quickly swamps HBM.\n\nClusters break the activation wall with two honest engineering trade-offs. **Activation Checkpointing** drops intermediate tensors during forward and recomputes them in backward, paying roughly `+33%` extra FLOPs for dramatic HBM savings. **Context Parallelism (CP)** slices the token sequence across ranks, dividing activation storage by $N_{\\text{cp}}$ at the cost of Ring All-Reduce KV exchanges.",
+          callout:
+            "Checkpointing trades `+33%` recompute FLOPs while Context Parallelism trades ring traffic to slash long-context activation HBM."
         }
       ],
       visibleControls: ["activationCheckpointing", "cpDegree", "tpDegree"],
       visibleLayers: ["memory"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Weight sharding cannot rescue an activation-bound crash on long contexts. Discarding layer intermediates and recalculating them during backpropagation frees huge HBM headroom immediately, while ring-based sequence splitting divides the remaining tensor footprint linearly across cooperating GPUs.",
-      takeaway: "Activation checkpointing, tensor parallelism, and context parallelism work together to break the long-context activation ceiling.",
+      whyExplanation:
+        "You just conquered an activation-bound OOM crash that static ZeRO sharding cannot fix. Discarding intermediate layer outputs and recomputing them during backpropagation collapses the green activation bar immediately for a `+33%` compute fee, while splitting the `8192`-token sequence across multiple context-parallel ranks divides the remaining tensor footprint linearly across GPUs via ring KV communication.",
+      takeaway:
+        "Activation checkpointing and context parallelism work together to break the long-context activation wall by trading extra compute and ring bandwidth for HBM.",
       goal: {
-        prompt: "Enable Act Checkpointing and set Context Parallel to 2 or higher so total HBM fits under 80 GiB.",
+        prompt:
+          "Eliminate the 8192-token activation overflow by enabling activation recomputation and multi-rank sequence splitting so total HBM fits under 80 GiB.",
+        hint: "Turn on Act Checkpointing to slash the green Activ bar, then raise Context Parallel above `1` to split sequence chunks across ranks.",
         check: (sim: LabL3Sim) => {
           const res = evalSim(sim);
           return sim.view === "memory" && sim.activationCheckpointing && sim.cpDegree >= 2 && res.fitsIn80GiB;
@@ -716,39 +747,48 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         citations: ["dao2022flashattn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What fundamental tradeoff does full activation checkpointing introduce during training?",
+        question:
+          "Why does full activation checkpointing add roughly `+33%` total training FLOPs rather than doubling (`+100%`) training compute?",
         options: [
-          "It increases HBM memory to eliminate all backward passes",
-          "It cuts activation HBM significantly at the cost of roughly 33% extra recomputation FLOPs",
-          "It removes the need for gradient synchronization",
-          "It halves the total model parameter count"
+          "Because a standard step runs `1` forward pass (`2ND`) and `1` backward pass (`4ND`, totaling `6ND`), so re-running one forward pass during backward adds `2ND`, which is `2/6 = 33%`.",
+          "Because activation checkpointing skips computing weight gradients on every third layer.",
+          "Because checkpointing shrinks sequence length by one third automatically.",
+          "Because H100 GPUs run recomputed layers in 4-bit integers."
         ],
-        correctIndex: 1,
-        explanation: "Full activation checkpointing discards intermediate activations during the forward pass and recomputes them during backpropagation, saving large amounts of HBM for roughly one third extra compute."
+        correctIndex: 0,
+        hint: "Compare the cost of one extra forward pass (`2ND`) against the normal forward-plus-backward total (`6ND`).",
+        explanation:
+          "Standard training spends `2ND` FLOPs forward and `4ND` backward (`6ND` total). Recomputing dropped forward activations adds one extra forward pass (`2ND`), increasing total FLOPs from `6ND` to `8ND`, or `+33%`."
       }
     },
     {
       id: "step-4",
       title: "Shrink Pipeline Bubbles with 1F1B Microbatches",
-      body: "Switch to the Pipeline & MFU view with 4 pipeline stages ($p = 4$) and only 3 microbatches ($m = 3$). On the left Gantt chart, blue forward blocks and orange backward blocks leave wide white idle bubbles across stages S0 through S3, wasting 50.0% of the step on the right red bar. Each microbatch slice keeps the pipeline fuller between warmup and drain under the 1F1B schedule. Raise Microbatches to 12 or higher so the idle bubble fraction $(p - 1) / (m + p - 1)$ falls from 50.0% to 20.0%, comfortably at or below the 25% target.",
-      tryPrompt: "Switch to Pipeline & MFU view and raise Microbatches to 12 or higher.",
+      body: "Now inspect the **Pipeline & MFU** view with `4` pipeline stages (`p = 4`) and only `3` microbatches (`m = 3`). On the left Gantt chart, blue forward blocks and orange backward blocks leave wide white idle bubbles across stages `S0` through `S3`, wasting `50.0%` of the step on the right red **Pipeline Bubble** bar.\n\nRecall that startup warmup and final drain always consume $p - 1 = 3$ empty slots regardless of how many microbatches flow through the conveyor belt. Feed more microbatches into the 1F1B schedule so those fixed warmup and drain stalls shrink down to `25%` or less of total step time.",
+      tryPrompt:
+        "Saturate the 4-stage 1F1B pipeline with enough microbatch slices to compress the red Pipeline Bubble bar down to `25%` or less.",
       presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 3, seqLen: 4096, interNodeBwGBps: 200 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Pipeline Schedules",
           title: "Amortizing Startup and Drain Idle Time",
-          body: "Memory fit is only half of distributed scaling; once tensors fit inside 80 GiB, idle compute time decides training speed. In Pipeline Parallelism, layers are chained across stages S0 through S3, so downstream GPUs cannot start until stage S0 finishes the first microbatch. Sending only a few microbatches leaves large white idle gaps during warmup at the start of a step and cooldown at the end. Slicing one global batch into many microbatches keeps all stages overlapping inside the steady 1F1B region, compressing wasted bubble time.",
-          callout: "Observe the white idle slots shrink and the red Bubble bar drop as microbatches increase."
+          body: "Steps 1 through 3 solved the HBM memory wall across static states and long-context activations. Once tensors fit inside `80 GiB`, idle GPU time determines training speed. In **Pipeline Parallelism (PP)**, consecutive model layers live on stages `S0` through `S3`, so downstream GPUs wait during startup until `S0` finishes microbatch 0, and upstream GPUs wait during cooldown at the end.\n\nSending only a few microbatches leaves half the timeline empty white space. Slicing one global batch into many microbatches under a **1F1B** schedule extends the steady middle phase where every stage stays busy simultaneously, shrinking the bubble fraction $(p - 1)/(m + p - 1)$.",
+          callout:
+            "Increasing microbatch count $m$ amortizes the fixed $p - 1$ warmup and drain stalls across a longer steady 1F1B run."
         }
       ],
       visibleControls: ["view", "microbatchesM", "ppDegree"],
       visibleLayers: ["pipeline"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Warmup and drain latency costs stay fixed at $p - 1$ time slots regardless of batch size. Feeding more microbatches through the 1F1B conveyor belt amortizes those empty slots across $m + p - 1$ total intervals, keeping downstream stages busy rather than stalled.",
-      takeaway: "High microbatch counts relative to pipeline depth are essential to keep multi-stage pipelines saturated.",
+      whyExplanation:
+        "You just amortized pipeline startup and drain latency across a deeper steady-state schedule. Because warmup and cooldown waste a fixed $p - 1 = 3$ slots per step regardless of batch size, raising microbatches $m$ increases the denominator $m + p - 1$ until the steady 1F1B middle region dominates and idle bubbles fall from `50.0%` down to `20.0%`.",
+      takeaway:
+        "Keeping microbatch count $m$ much larger than pipeline stage depth $p$ is essential to amortize warmup and drain bubbles.",
       goal: {
-        prompt: "Raise Microbatches to 12 or higher in Pipeline & MFU view so bubble fraction is 25% or less.",
+        prompt:
+          "Amortize startup and drain stalls across the 4-stage 1F1B schedule until the red Pipeline Bubble bar drops to `25%` or below.",
+        hint: "With $p = 4$ stages, warmup and drain occupy `3` slots; increase Microbatches using the slider or bottom-left handle until $(p - 1)/(m + p - 1) \\le 0.25$.",
         check: (sim: LabL3Sim) => {
           const res = evalSim(sim);
           return sim.view === "pipeline" && sim.microbatchesM >= 12 && res.bubbleFraction <= 0.25;
@@ -764,43 +804,52 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         citations: ["lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What is the 1F1B pipeline idle bubble fraction for 4 pipeline stages and 12 microbatches?",
+        question:
+          "A 4-stage 1F1B pipeline (`p = 4`) runs with `m = 12` microbatches. What fraction of step time is still lost to pipeline warmup and drain bubbles?",
         options: [
-          "50% (0.50)",
-          "20% (0.20)",
-          "33% (0.33)",
-          "75% (0.75)"
+          "50% (`0.50`), because half the stages are always idle.",
+          "20% (`0.20`), because $(4 - 1) / (12 + 4 - 1) = 3 / 15 = 0.20$.",
+          "33% (`0.33`), because `4 / 12 = 0.33`.",
+          "0% (`0.00`), because 1F1B eliminates startup delay completely."
         ],
         correctIndex: 1,
-        explanation: "Substituting $p = 4$ and $m = 12$ gives $(4 - 1) / (12 + 4 - 1) = 3 / 15 = 0.20$, or 20%."
+        hint: "Substitute $p = 4$ and $m = 12$ into $(p - 1) / (m + p - 1)$.",
+        explanation:
+          "In a 1F1B schedule, warmup and drain add $p - 1 = 3$ idle slots to the $m = 12$ active microbatch intervals, yielding a bubble fraction of $3 / (12 + 3) = 3 / 15 = 20\\%$."
       }
     },
     {
       id: "step-5",
       title: "Overcome Interconnect Bottlenecks for MFU",
-      body: "Stay in the Pipeline & MFU view with 12 microbatches and inspect the right panel starting at 50 GB/s inter-node bandwidth. Slow links expose collective traffic across GPUs, driving the orange Communication Overhead bar to 46.4% and holding the green Estimated MFU bar down at 26.6%. Raise Inter-Node BW to 250 GB/s or higher to test faster fabrics: at 250 GB/s overhead drops to 14.8% and MFU rises to 42.3%, and at 300 GB/s overhead falls to 12.6% while MFU reaches 43.3%. Notice how fast NVLink and InfiniBand interconnects stop wire delays from stalling tensor cores.",
-      tryPrompt: "Raise Inter-Node BW to 250 GB/s or higher in Pipeline & MFU view.",
+      body: "Stay in the **Pipeline & MFU** view with `12` microbatches keeping the pipeline `80%` full, and look closely at the right panel starting on a slow `50 GB/s` inter-node network. Even with a low `20.0%` pipeline bubble, narrow wires expose heavy collective traffic across servers, pushing orange **Comm Overhead** up to `46.4%` and trapping green **Estimated MFU** at just `26.6%`.\n\nUpgrade the inter-node cluster fabric so collective All-Gathers and Reduce-Scatters finish far faster relative to tensor math, cutting exposed communication overhead below `15%` and lifting sustained MFU past `42%`.",
+      tryPrompt:
+        "Upgrade inter-node cluster bandwidth until exposed collective overhead drops below `15%` and sustained MFU rises past `42%`.",
       presetPatch: { view: "pipeline", modelParamsB: 13, zeroStage: 2, dpDegree: 2, tpDegree: 2, ppDegree: 4, cpDegree: 1, activationCheckpointing: false, microbatchesM: 12, seqLen: 4096, interNodeBwGBps: 50 },
       bridgePages: [
         {
           id: "bridge-5",
           kicker: "Cluster Networking",
           title: "Why Network Speed Bounds Compute Efficiency",
-          body: "With 12 microbatches keeping the 4-stage pipeline 80% busy, network speed becomes the final constraint on cluster throughput. Every forward and backward step triggers collective traffic such as parameter All-Gathers, gradient Reduce-Scatters, and ring exchanges between servers. If inter-node bandwidth is narrow (around 50 GB/s), tensor cores finish matrix math long before bytes finish crossing the wire. Raising bandwidth toward 250 GB/s or higher compresses communication time relative to compute so GPUs can spend more cycles doing useful FLOPs.",
-          callout: "Balanced interconnects keep collective overhead low so sustained MFU approaches hardware peak."
+          body: "In Step 4, packing `12` microbatches into the 4-stage pipeline shrank idle schedule bubbles to `20.0%`. Yet one physical hardware bottleneck remains: the network fabric linking separate GPU servers. Every training step ships gigabytes of gradients, sharded parameters, and pipeline activations across nodes.\n\nIf inter-node bandwidth is narrow (around `50 GB/s`), fast tensor cores finish multiplying matrices long before bytes finish crossing the cable, stalling the entire cluster. Upgrading to high-bandwidth fabrics lets communication overlap cleanly behind compute so sustained Model FLOPs Utilization (MFU) climbs toward hardware potential.",
+          callout:
+            "Fast inter-node bandwidth stops collective wire delays from stalling tensor cores and dragging down MFU."
         }
       ],
       visibleControls: ["interNodeBwGBps", "view"],
       visibleLayers: ["pipeline"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Achieved throughput equals useful model math divided by theoretical peak FLOP/s, so any exposed wire delay caps cluster productivity. Balanced interconnect fabrics keep collective latency shorter than layer execution time, preventing stalled tensor cores from dragging utilization downward.",
-      takeaway: "Balanced compute-to-network bandwidth is just as critical as raw FLOPS for achieving high MFU at scale.",
+      whyExplanation:
+        "You just demonstrated why distributed AI clusters invest heavily in high-bandwidth networking alongside raw GPU FLOPs. Because Model FLOPs Utilization divides useful model math by peak chip speed, every millisecond spent waiting on exposed collective transfers cuts directly into MFU. Faster fabrics shorten wire transfers below layer compute time, dropping overhead from `46.4%` below `15%` and lifting MFU above `42%`.",
+      takeaway:
+        "Balanced inter-node network bandwidth is just as essential as low pipeline bubbles for sustaining high MFU at scale.",
       goal: {
-        prompt: "Raise Inter-Node BW to 250 GB/s or higher in Pipeline & MFU view.",
+        prompt:
+          "Relieve the inter-node network bottleneck so exposed communication overhead falls below `15%` and sustained MFU climbs past `42%`.",
+        hint: "Increase the Inter-Node BW slider from `50 GB/s` toward high-speed InfiniBand/NVLink fabric speeds (`>= 250 GB/s`).",
         check: (sim: LabL3Sim) => sim.view === "pipeline" && sim.interNodeBwGBps >= 250,
         progressText: (sim: LabL3Sim) => {
           const res = evalSim(sim);
-          return `BW = ${sim.interNodeBwGBps} GB/s, MFU = ${(res.estimatedMfu * 100).toFixed(1)}%`;
+          return `BW = ${sim.interNodeBwGBps} GB/s, Overhead = ${res.commOverheadPct.toFixed(1)}%, MFU = ${(res.estimatedMfu * 100).toFixed(1)}%`;
         }
       },
       formalization: {
@@ -809,15 +858,18 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
         citations: ["dao2022flashattn", "rajbhandari2020zero"]
       },
       microCheck: {
-        question: "How does insufficient inter-node network bandwidth degrade large-scale training performance?",
+        question:
+          "Why do cluster architects place Tensor Parallelism (TP) strictly inside one 8-GPU NVLink server while placing Data Parallelism (DP) and Pipeline Parallelism (PP) across slower inter-node cables?",
         options: [
-          "It increases per-GPU HBM capacity",
-          "It stalls collective communications and lowers sustained MFU",
-          "It eliminates pipeline bubbles completely",
-          "It converts BF16 parameters into INT8 automatically"
+          "Because TP requires frequent, latency-sensitive All-Reduce synchronizations inside every single transformer layer, whereas PP and DP send far less frequent or easily overlapped traffic.",
+          "Because NVLink cannot carry gradient tensors for data parallelism.",
+          "Because Pipeline Parallelism requires zero communication between stages.",
+          "Because Tensor Parallelism doubles HBM capacity per GPU only across Ethernet."
         ],
-        correctIndex: 1,
-        explanation: "Low inter-node bandwidth delays gradient reductions and weight gathers, forcing GPUs to wait on the network and lowering sustained MFU."
+        correctIndex: 0,
+        hint: "Compare how many times per layer TP synchronizes hidden activations versus how often PP or DP communicates.",
+        explanation:
+          "Tensor parallelism triggers All-Reduce collectives twice per layer on the critical path, so running TP across slow inter-node cables destroys MFU. Placing TP on fast intra-node NVLink and PP/DP across nodes matches communication intensity to fabric speed."
       }
     }
   ],
@@ -827,118 +879,246 @@ export const labL3Distributed5dZeroFsdp: LabDefinition<LabL3Sim> = {
       id: "quiz-1",
       title: "Mixed-Precision Memory Footprint",
       kicker: "Memory",
-      question: "Why does standard AdamW mixed-precision training require 16 bytes per model parameter before sharding?",
+      question:
+        "Before any ZeRO or model sharding, why does standard BF16/FP32 mixed-precision AdamW training consume `16` bytes for every model parameter?",
       options: [
-        "Weights alone occupy 16 bytes per scalar",
-        "It stores BF16 weights (2B), BF16 gradients (2B), FP32 master weights (4B), momentum (4B), and variance (4B)",
-        "Activations always occupy exactly 16 bytes per parameter",
-        "Pipeline buffers duplicate every weight 16 times"
+        "Because BF16 weights alone occupy `16` bytes per scalar on H100 GPUs.",
+        "Because it stores BF16 weights (`2`B), BF16 gradients (`2`B), FP32 master weights (`4`B), FP32 momentum (`4`B), and FP32 variance (`4`B).",
+        "Because intermediate activations always equal exactly `16` bytes per weight regardless of sequence length.",
+        "Because 1F1B pipeline schedules duplicate every parameter `16` times."
       ],
       correctIndex: 1,
-      hint: "Add up BF16 weights and gradients plus the three FP32 optimizer arrays.",
-      explanation: "BF16 weights (2B) + BF16 gradients (2B) + FP32 master copy (4B) + FP32 momentum (4B) + FP32 variance (4B) equals 16 bytes per parameter."
+      hint: "Sum the byte sizes of BF16 weights and gradients plus the three FP32 optimizer arrays.",
+      explanation:
+        "Mixed-precision AdamW keeps `2`B BF16 weights, `2`B BF16 gradients, `4`B FP32 master weights, `4`B FP32 first moments, and `4`B FP32 second moments, totaling `2 + 2 + 4 + 4 + 4 = 16` bytes per parameter."
     },
     {
       id: "quiz-2",
       title: "ZeRO-3 Sharding Scope",
       kicker: "ZeRO / FSDP",
-      question: "Which tensor groups does ZeRO Stage 3 partition across data-parallel ranks?",
+      question:
+        "A 30B job still hits OOM under ZeRO-2 at fixed data-parallel degree, so the team switches to ZeRO-3 (FSDP). What additional memory component becomes sharded, and what collective does it add in the forward pass?",
       options: [
-        "Optimizer states only",
-        "Optimizer states and gradients only",
-        "Optimizer states, gradients, and model parameters",
-        "Attention key-value caches only"
+        "Optimizer states become sharded, adding no extra forward communication.",
+        "Intermediate activations become sharded, adding a Ring All-Reduce per token.",
+        "Model parameters (`2`B BF16 weights) become sharded, requiring an All-Gather before each layer computes.",
+        "Pipeline microbatches become sharded, eliminating all warmup bubbles."
       ],
       correctIndex: 2,
-      hint: "Stage 1 shards optimizer states, Stage 2 adds gradients, and Stage 3 adds one more group.",
-      explanation: "ZeRO-3 partitions optimizer states, gradients, and model parameters across all data-parallel ranks, gathering weights on demand."
+      hint: "Recall what Stage 1 (`12`B) and Stage 2 (`2`B) already partition, and what remains for Stage 3.",
+      explanation:
+        "ZeRO-1 shards optimizer states and ZeRO-2 adds gradients; ZeRO-3 additionally shards model parameters across data-parallel ranks and performs an All-Gather to assemble full weights just before each layer runs."
     },
     {
       id: "quiz-3",
       title: "Pipeline Bubble Fraction",
       kicker: "Pipeline Parallelism",
-      question: "What is the 1F1B pipeline idle bubble fraction for $p$ pipeline stages and $m$ microbatches?",
+      question:
+        "In a 1F1B pipeline with $p$ sequential stages and $m$ microbatches per global step, which expression gives the fraction of step time lost to idle pipeline bubbles?",
       options: [
-        "m / p",
-        "p / m",
-        "(p - 1) / (m - 1)",
-        "(p - 1) / (m + p - 1)"
+        "$m / p$",
+        "$p / m$",
+        "$(p - 1) / (m - 1)$",
+        "$(p - 1) / (m + p - 1)$"
       ],
       correctIndex: 3,
-      hint: "Compare the p - 1 warmup/drain slots against the m + p - 1 total slots on a stage.",
-      explanation: "In a steady 1F1B schedule, each stage executes $m$ forward-backward pairs plus $p - 1$ idle bubble slots, giving $(p - 1) / (m + p - 1)$."
+      hint: "Compare the $p - 1$ warmup/drain idle slots against the $m + p - 1$ total slots executed on a stage.",
+      explanation:
+        "Each pipeline stage runs $m$ active microbatch intervals plus $p - 1$ idle warmup and cooldown slots, producing the exact bubble fraction $(p - 1) / (m + p - 1)$."
     },
     {
       id: "quiz-4",
       title: "Tensor & Context Parallelism",
       kicker: "Collective Communication",
-      question: "Which collective communication pattern do tensor parallelism and context parallelism rely on to synchronize split activations?",
+      question:
+        "Which collective communication patterns allow Tensor Parallelism (TP) and Context Parallelism (CP) to split activations across cooperating GPUs?",
       options: [
-        "All-Reduce / Ring All-Gather collectives",
-        "Single-direction point-to-point stage forwarding only",
-        "Host-to-device PCIe page swapping",
-        "Offline checkpoint serialization to disk"
+        "All-Reduce / All-Gather across hidden shards for TP, and Ring All-Reduce / Ring Attention KV exchanges across sequence chunks for CP.",
+        "One-way point-to-point stage forwarding with zero synchronization inside layers.",
+        "Swapping every weight matrix out to CPU host RAM over PCIe on every token.",
+        "Writing intermediate attention matrices to disk checkpoints between layers."
       ],
       correctIndex: 0,
-      hint: "Think about how split hidden dimensions or sequence chunks merge across ranks.",
-      explanation: "Tensor parallelism uses All-Reduce and All-Gather over NVLink to merge split projections, while context parallelism exchanges key-value chunks in a ring."
+      hint: "Think about how split hidden rows/columns and split sequence blocks recombine their partial sums.",
+      explanation:
+        "Tensor parallelism uses fast intra-node All-Reduce and All-Gather over NVLink to combine partial matrix multiplies, while context parallelism passes key-value sequence chunks around a ring of GPUs."
     },
     {
       id: "quiz-5",
       title: "Activation Checkpointing Tradeoff",
       kicker: "Memory vs Compute",
-      question: "How does activation checkpointing help long-context training fit into GPU memory?",
+      question:
+        "When an `8192`-token ZeRO-3 run crashes due to a giant green activation bar, how does full activation checkpointing rescue HBM and what price does it pay?",
       options: [
-        "By deleting the optimizer variance state permanently",
-        "By dropping intermediate activations in forward and recomputing them during backward",
-        "By freezing all attention layers after step 1",
-        "By compressing weights into 1-bit integers"
+        "It deletes FP32 optimizer variance permanently, paying zero extra FLOPs.",
+        "It drops intermediate layer activations during forward and recomputes them during backward, trading roughly `+33%` extra FLOPs for sharp HBM savings.",
+        "It freezes all attention weights after step 1, cutting total FLOPs in half.",
+        "It compresses activations into 1-bit flags with zero recomputation cost."
       ],
       correctIndex: 1,
-      hint: "Consider why extra FLOPs appear in the backward pass when activations are not stored.",
-      explanation: "Activation checkpointing saves only boundary activations and recomputes intermediate layer activations during backpropagation, trading extra compute for much lower HBM usage."
+      hint: "Consider how backpropagation obtains missing forward activations when only layer boundaries are saved.",
+      explanation:
+        "Full activation checkpointing stores only block-boundary activations and re-runs forward segments during backpropagation, slashing activation HBM at the cost of one extra forward pass (`+33%` FLOPs)."
     },
     {
       id: "quiz-6",
       title: "Model FLOPs Utilization (MFU)",
       kicker: "Systems",
-      question: "What does Model FLOPs Utilization (MFU) measure during distributed training?",
+      question:
+        "A cluster shrinks its pipeline bubble to `15%`, yet sustained Model FLOPs Utilization (MFU) remains stuck near `25%` on slow `50 GB/s` inter-node links. What does MFU measure and why is it depressed?",
       options: [
-        "Total gigabytes of HBM reserved by activation checkpoints",
-        "The ratio of achieved useful training FLOPS to theoretical peak hardware FLOPS",
-        "The fraction of time GPUs spend waiting on disk checkpoints",
-        "The compression ratio of grouped-query attention"
+        "MFU measures total HBM reserved by activation checkpoints, which drops on slow links.",
+        "MFU measures achieved useful training FLOP/s divided by peak hardware FLOP/s, and exposed network stalls leave tensor cores idle waiting for collective transfers.",
+        "MFU measures the ratio of KV heads to query heads during inference.",
+        "MFU measures disk checkpoint write speed rather than GPU arithmetic throughput."
       ],
       correctIndex: 1,
-      hint: "Compare actual sustained model compute throughput against the accelerator peak spec.",
-      explanation: "MFU measures the fraction of peak theoretical hardware FLOPS actually delivered to useful forward and backward model math."
+      hint: "Compare useful forward-and-backward FLOP/s delivered by the cluster against the GPU's peak theoretical FLOP/s.",
+      explanation:
+        "MFU is achieved useful model FLOP/s divided by peak hardware FLOP/s. When slow inter-node bandwidth exposes collective communication delays, GPUs stall waiting on the network and MFU falls sharply."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models",
-      category: "theory",
-      markdown: "Rajbhandari et al. (2020) introduced ZeRO, eliminating memory redundancies in data-parallel training by partitioning optimizer states (Stage 1), gradients (Stage 2), and model parameters (Stage 3) across data-parallel ranks while keeping communication volume comparable to standard all-reduce.",
-      formula: "M_{\\text{total}} = \\frac{12 \\psi}{N_{\\text{dp}}} + \\frac{2 \\psi}{N_{\\text{dp}}} + \\frac{2 \\psi}{N_{\\text{dp}}} + M_{\\text{act}}",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Mixed-Precision AdamW Byte Accounting (16 Bytes per Parameter)",
+      category: "systems",
+      markdown:
+        "Training in pure BF16 fails on small gradient updates because BF16 carries only `7` mantissa bits (`~0.8%` relative precision), causing small learning-rate steps $\\eta g$ to round to zero against larger weights. Mixed-precision AdamW therefore keeps BF16 weights (`2`B) and BF16 gradients (`2`B) for fast tensor-core math alongside an FP32 master copy (`4`B) and FP32 first/second moments $m, v$ (`4`B + `4`B), totaling `16` bytes per parameter ($16\\psi$) [@rajbhandari2020zero]. Note also the `1024^3` binary GiB vs `1000^3` decimal GB distinction: $30 \\times 10^9 \\times 16\\text{ B} = 480\\text{ GB} \\approx 447.0\\text{ GiB}$.",
+      formula: "M_{\\text{static}} = (2_{\\text{param}} + 2_{\\text{grad}} + 4_{\\text{master}} + 4_{m} + 4_{v})\\psi = 16\\psi \\text{ bytes}",
       citations: ["rajbhandari2020zero"]
     },
     {
-      id: "dd-2",
-      title: "FlashAttention & Activation Memory Reduction",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "ZeRO Stages 1, 2, 3 and Collective Volume Parity",
+      category: "theory",
+      markdown:
+        "Rajbhandari et al. (2020) proved that ZeRO-1 and ZeRO-2 achieve massive memory reduction with the exact same total communication volume (`2 psi` bytes per step) as standard DDP All-Reduce, because a Ring All-Reduce is already composed of one Reduce-Scatter (`psi`) plus one All-Gather (`psi`) [@rajbhandari2020zero]. ZeRO-3 (PyTorch FSDP) shards weights too, adding one extra parameter All-Gather (`+psi`) during backpropagation so total communication rises by `1.5x` (`3 psi`), which modern runtimes hide by prefetching layer $l+1$ weights while layer $l$ computes.",
+      formula: "V_{\\text{DDP}} = V_{\\text{ZeRO-2}} = 2\\psi, \\quad V_{\\text{ZeRO-3}} = 3\\psi, \\quad M_{\\text{ZeRO-3}} = \\frac{16\\psi}{N_{\\text{dp}}}",
+      citations: ["rajbhandari2020zero"]
+    },
+    {
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "5D Parallel Mesh Topology and Hardware Hierarchy Mapping",
       category: "architecture",
-      markdown: "Dao et al. (2022) showed that tiling attention inside on-chip SRAM and recomputing softmax statistics during backpropagation eliminates the quadratic HBM attention matrix, pairing naturally with activation checkpointing and context parallelism.",
-      formula: "S = \\frac{Q K^T}{\\sqrt{d}}, \\quad O = \\text{Softmax}(S) V",
+      markdown:
+        "Frontier clusters organize $N_{\\text{world}} = N_{\\text{tp}} \\times N_{\\text{cp}} \\times N_{\\text{dp}} \\times N_{\\text{pp}} \\times N_{\\text{ep}}$ GPUs to match collective traffic to physical interconnect speed [@lippe2025uvadlc]. Tensor Parallelism (TP) and Sequence Parallelism sit innermost over `900 GB/s` intra-node NVLink; Context Parallelism (CP) rings span fast NVLink or high-bisection InfiniBand; Data Parallelism (ZeRO/FSDP) and Pipeline Parallelism (PP) span across nodes; and Expert Parallelism (EP) routes sparse Mixture-of-Experts tokens via All-to-All collectives [@fedus2022switch].",
+      formula: "N_{\\text{world}} = N_{\\text{tp}} \\cdot N_{\\text{cp}} \\cdot N_{\\text{dp}} \\cdot N_{\\text{pp}} \\cdot N_{\\text{ep}}",
+      citations: ["lippe2025uvadlc", "fedus2022switch"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "GPipe vs 1F1B Activation Memory and Interleaved Pipelines",
+      category: "architecture",
+      markdown:
+        "Both naive GPipe (all forwards, then all backwards) and steady-state 1F1B have the exact same idle bubble fraction $(p - 1)/(m + p - 1)$ [@lippe2025uvadlc]. Why do production trainers prefer 1F1B? GPipe must buffer activations for all $m$ in-flight microbatches simultaneously ($\\mathcal{O}(m)$ memory), whereas 1F1B starts backward passes as soon as the pipeline fills, capping peak in-flight microbatches at $p$ ($\\mathcal{O}(p)$ memory). Interleaved 1F1B (virtual pipeline stages $v > 1$) shrinks the bubble further by a factor of $v$ to $(p - 1)/(v m + p - 1)$ at the cost of $v\\times$ more point-to-point stage transfers.",
+      formula: "\\text{Bubble}_{\\text{1F1B}} = \\frac{p - 1}{m + p - 1}, \\quad \\text{Bubble}_{\\text{interleaved}} = \\frac{p - 1}{v m + p - 1}",
+      citations: ["lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "MFU vs HFU and the Distributed Compute-Communication Roofline",
+      category: "systems",
+      markdown:
+        "Model FLOPs Utilization (MFU) counts only the irreducible $6ND$ forward-and-backward FLOPs required by the model, dividing by wall-clock step time and peak GPU FLOP/s (e.g., `989 TFLOP/s` dense BF16 on H100 SXM) [@williams2009roofline]. Hardware FLOPs Utilization (HFU) also includes activation-checkpoint recomputation FLOPs (`8ND`), so HFU can look artificially higher even when real training throughput drops. Sustained MFU obeys $\\mathrm{MFU} \\approx \\eta_{\\text{kernel}} (1 - f_{\\text{bubble}}) / (1 + \\rho_{\\text{comm}})$, making kernel efficiency, small bubbles, and overlapped collectives jointly decisive.",
+      formula: "\\mathrm{MFU} = \\frac{6 N D_{\\text{step}}}{T_{\\text{step}} \\cdot N_{\\text{gpu}} \\cdot F_{\\text{peak}}}, \\quad \\mathrm{HFU} = \\frac{8 N D_{\\text{step}}}{T_{\\text{step}} \\cdot N_{\\text{gpu}} \\cdot F_{\\text{peak}}}",
+      citations: ["williams2009roofline", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "FSDP Unit Granularity and Communication-Memory Tradeoffs",
+      category: "systems",
+      markdown:
+        "In PyTorch FSDP (ZeRO-3), wrapping each Transformer decoder layer as one sharding unit keeps peak transient parameter memory to just one unsharded layer at a time (`O(psi / L)`) while issuing layer-sized All-Gathers that saturate network bandwidth [@rajbhandari2020zero]. Wrapping finer sub-modules launches too many small latency-bound collectives, whereas wrapping multiple layers together inflates transient HBM spikes. Hybrid Sharded Data Parallel (HSDP) runs ZeRO-3 within each 8-GPU node and plain All-Reduce across nodes to tame inter-node traffic.",
+      formula: "M_{\\text{peak}}^{\\text{FSDP}} = \\frac{16\\psi}{N_{\\text{dp}}} + M_{\\text{layer-buffer}} + M_{\\text{act}}",
+      citations: ["rajbhandari2020zero"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "ZeRO-2 Gradient Bucketing and Backward Overlap",
+      category: "systems",
+      markdown:
+        "During backpropagation, layer gradients finish in reverse order from layer $L$ down to layer $1$. ZeRO-2 groups finished gradients into fixed-size communication buckets (typically `25` to `100 MB`) and launches asynchronous Reduce-Scatter operations while earlier layers are still computing backward GEMMs [@rajbhandari2020zero]. Because weights stay replicated on every GPU, the forward pass executes with zero DP communication, often giving ZeRO-2 higher MFU than ZeRO-3 whenever weights already fit inside HBM.",
+      formula: "M_{\\text{ZeRO-2}} = 2\\psi + \\frac{14\\psi}{N_{\\text{dp}}} + M_{\\text{act}}",
+      citations: ["rajbhandari2020zero"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Scaling Data Parallelism vs Global Batch Size Limits",
+      category: "theory",
+      markdown:
+        "Raising $N_{\\text{dp}}$ relieves per-GPU optimizer memory under ZeRO-1/2/3, yet it also multiplies the global batch size $B_{\\text{global}} = N_{\\text{dp}} \\cdot B_{\\text{micro}} \\cdot g_{\\text{accum}}$ unless gradient accumulation steps shrink accordingly. Beyond the **critical batch size** (where gradient signal-to-noise ratio saturates), larger global batches yield diminishing loss reduction per token and waste compute. Teams therefore combine ZeRO with TP, PP, and CP once global batch size reaches its statistical ceiling [@lippe2025uvadlc].",
+      formula: "B_{\\text{global}} = N_{\\text{dp}} \\cdot b_{\\text{micro}} \\cdot m_{\\text{accum}} \\cdot s \\le B_{\\text{crit}}",
+      citations: ["rajbhandari2020zero", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Selective Activation Checkpointing and FlashAttention Synergy",
+      category: "architecture",
+      markdown:
+        "Standard attention materializes an $\\mathcal{O}(b h_q s^2)$ softmax probability matrix in HBM, which explodes quadratically with sequence length $s$. FlashAttention tiles $Q, K, V$ inside on-chip SRAM and recomputes softmax blocks during backward, eliminating the quadratic HBM matrix completely [@dao2022flashattn]. Pairing FlashAttention with **selective activation checkpointing** (recomputing cheap memory-bound ops like LayerNorm, GeLU/SwiGLU, and dropout while keeping expensive projection outputs) recovers most of full checkpointing's memory savings for under `10%` recompute overhead.",
+      formula: "M_{\\text{attn}}^{\\text{standard}} = \\mathcal{O}(b h_q s^2) \\;\\longrightarrow\\; M_{\\text{attn}}^{\\text{Flash}} = \\mathcal{O}(b s d)",
       citations: ["dao2022flashattn"]
     },
     {
-      id: "dd-3",
-      title: "5D Parallelism & 1F1B Cluster Orchestration",
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Ring Attention Load Balancing Under Causal Masking",
       category: "systems",
-      markdown: "Lippe et al. (2025) detail how modern clusters nest Tensor, Context/Sequence, Data (FSDP), Pipeline, and Expert parallelism across NVLink domains and InfiniBand fabrics to balance HBM capacity against communication overhead and pipeline bubbles.",
-      formula: "N_{\\text{world}} = N_{\\text{tp}} \\times N_{\\text{cp}} \\times N_{\\text{dp}} \\times N_{\\text{pp}} \\times N_{\\text{ep}}",
+      markdown:
+        "In Context Parallelism (CP), each of the $N_{\\text{cp}}$ GPUs owns a slice of $s / N_{\\text{cp}}$ query tokens and circulates key-value blocks around a ring while computing FlashAttention tiles asynchronously [@dao2022flashattn; @lippe2025uvadlc]. Naive contiguous sequence splitting creates severe load imbalance under a causal mask because rank `0` (earliest tokens) attends only to a tiny triangle while rank $N_{\\text{cp}}-1$ attends to the entire prompt. Zig-zag (striped) token assignment pairs early and late chunks on every rank so every GPU computes identical causal FLOPs.",
+      formula: "T_{\\text{ring-step}} = \\max\\!\\left(T_{\\text{FlashAttn}}(s/N_{\\text{cp}}), \\; \\frac{2 \\cdot (s/N_{\\text{cp}}) \\cdot h_{kv} d_k \\cdot 2\\text{B}}{\\mathrm{BW}_{\\text{link}}}\\right)",
+      citations: ["dao2022flashattn", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Zero-Bubble Pipeline Schedules (Split Backward B_x and B_w)",
+      category: "architecture",
+      markdown:
+        "Standard 1F1B treats each backward pass as one atomic block taking roughly twice the time of a forward pass. Splitting backpropagation into two independent kernels, input-activation gradients $B_x$ (needed immediately by the upstream stage) and weight gradients $B_w$ (which have no upstream dependency), lets schedulers slide $B_w$ blocks directly into the empty warmup and cooldown bubble slots [@lippe2025uvadlc]. Under tight memory budgets, this zero-bubble scheduling cuts pipeline idle time close to `0%` without increasing microbatch count $m$.",
+      formula: "\\nabla_x L = (\\nabla_y L) W^\\top \\;(\\text{critical path}), \\quad \\nabla_W L = x^\\top (\\nabla_y L) \\;(\\text{bubble filler})",
       citations: ["lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Choosing Microbatch Count vs Pipeline Depth and Stage Imbalance",
+      category: "systems",
+      markdown:
+        "Keeping the 1F1B bubble below `20%` requires $m \\ge 4(p - 1)$ microbatches per step (`m >= 12` for `p = 4`). In practice, stage `0` also holds the token embedding table and stage $p - 1$ holds the vocabulary unembedding head and cross-entropy loss, making the first and last stages heavier in both memory and latency than middle decoder stages [@lippe2025uvadlc]. Balanced production pipelines reduce transformer layer counts on the boundary stages so every stage executes in equal wall-clock time.",
+      formula: "\\frac{p - 1}{m + p - 1} \\le \\epsilon \\iff m \\ge (p - 1)\\left(\\frac{1 - \\epsilon}{\\epsilon}\\right)",
+      citations: ["lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-5",
+      slideId: "bridge-5",
+      title: "Compute-Communication Overlap and Critical Arithmetic Intensity",
+      category: "systems",
+      markdown:
+        "A collective transfer of $V$ bytes hides completely behind a layer's $F$ FLOPs only when link bandwidth $\\mathrm{BW}$ exceeds the critical overlap ratio $(V / F) \\cdot F_{\\text{ach}}$ [@williams2009roofline]. For Tensor Parallelism All-Reduce across hidden width $h$, compute scales as $\\mathcal{O}(b s h^2)$ while communication scales as $\\mathcal{O}(b s h)$, so wider models hide TP communication more easily. Conversely, small models or slow inter-node fabrics (`50 GB/s`) violate the overlap condition, exposing raw wire latency directly in step time.",
+      formula: "T_{\\text{step}} \\approx \\max(T_{\\text{compute}}, T_{\\text{comm}}) + T_{\\text{exposed}}, \\quad \\mathrm{BW}_{\\text{crit}} = \\frac{V_{\\text{comm}}}{T_{\\text{compute}}}",
+      citations: ["williams2009roofline", "rajbhandari2020zero"]
+    },
+    {
+      id: "dd-step-5",
+      slideId: "step-5",
+      title: "InfiniBand Fabrics, NVSwitch Domains, and Straggler Amplification",
+      category: "systems",
+      markdown:
+        "At thousand-GPU scale, synchronous collectives act as global barriers: one slow link, thermal-throttled GPU, or congested switch port stalls every rank in the communicator group [@lippe2025uvadlc]. Modern clusters pair high-bisection `400 Gb/s` to `800 Gb/s` per-GPU InfiniBand/RoCE rail networks with intra-node NVSwitch fabrics (`900 GB/s` bidirectional per H100) and FP8 tensor-core kernels to push sustained large-scale LLM training MFU into the `40%` to `55%` range.",
+      formula: "T_{\\text{barrier}} = \\max_{r \\in \\{1 \\dots N_{\\text{world}}\\}} T_{\\text{rank } r} + T_{\\text{collective}}(\\mathrm{BW}_{\\text{inter}})",
+      citations: ["lippe2025uvadlc", "williams2009roofline"]
     }
   ],
 

@@ -685,8 +685,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-1-wet-glass",
       kicker: "Contact & Tactile Physics",
       title: "Why Robot Fingers Need Skin When Cameras Get Blocked",
-      body: "Lift a wet drinking glass and your fingertips feel tiny micro-skids along the edge long before the glass actually slips: that outer **micro-slip is real contact physics**. On robots, wrist cameras are often blocked by the mug or gripper fingers themselves. On screen is a **GelSight / DIGIT** soft silicone fingertip pad dotted with painted tracking markers next to a normal squeeze gauge `F_n`.",
-      callout: "Optical fingertip skin senses contact and rim micro-slip directly at the finger even when cameras are blocked.",
+      body: "Pick up a cold, wet drinking glass and your fingertips feel faint micro-skids along the outer edge of your skin long before the glass ever starts sliding downward. That early outer-rim slip is **real physical contact mechanics**, not sensor noise. On real robot grippers, overhead and wrist cameras are routinely blocked by the mug handle or the gripper fingers right where contact happens.\n\nOn screen right now is the live camera view inside a **GelSight / DIGIT** visuotactile fingertip: a soft silicone elastomer pad dotted with an array of painted tracking markers, paired with a vertical normal squeeze gauge $F_n$ (measured in newtons `N`). Because the sensor sits directly at the contact face, it watches skin indentation and surface stretch even when external cameras are completely occluded. Next, we see how three colored LEDs turn that dimple into 3D shape.",
+      callout:
+        "Optical fingertip skin senses contact and rim micro-slip directly at the finger even when external cameras are blocked.",
       presetPatch: {
         normalForceN: 6.0,
         tangentialForceN: 0.0,
@@ -705,8 +706,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-2-photometric-stereo",
       kicker: "Optical Tactile Sensing",
       title: "Turning 120° Colored LEDs Into 3D Dimple Shape",
-      body: "How does a tiny camera inside a sealed silicone finger measure 3D indentation? Inside GelSight and DIGIT, **RGB photometric stereo** places Red, Green, and Blue LEDs `120°` apart sideways around the clear elastomer. Pressing an object forms a dimple whose tilted slopes catch different LED colors, so pixel RGB intensities convert directly into 3D **indentation depth `δ`** and contact **patch radius `a`**.",
-      callout: "Directional 120° RGB lighting encodes surface slopes directly as pixel color to reconstruct 3D contact depth δ.",
+      body: "Slide 1 introduced the soft silicone pad inside a GelSight or DIGIT fingertip. How does a single tiny camera hidden behind a slab of rubber measure exact 3D surface indentation without stereo lenses? The secret is **RGB photometric stereo**: three colored LEDs (Red, Green, and Blue) sit `120°` apart around the rim of the clear elastomer, shining sideways across a reflective metallic skin coating.\n\nWhen a curved object presses into the gel, every tilted slope on the dimple catches a unique mix of Red, Green, and Blue light. Look at the tri-color shaded circle on screen: pixel color $(I_R, I_G, I_B)$ converts directly into surface slope, letting the sensor reconstruct 3D indentation depth $\\delta$ and contact patch radius $a$ (in millimeters) with micron-level precision. Next, we see how squeeze force and gel softness size that contact patch.",
+      callout:
+        "Directional 120° RGB lighting encodes surface slopes directly as pixel colors to reconstruct 3D contact shape and patch radius.",
       presetPatch: {
         normalForceN: 7.5,
         tangentialForceN: 0.0,
@@ -724,9 +726,10 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
     {
       id: "intro-3-hertz-patch",
       kicker: "Hertzian Mechanics",
-      title: "How Squeeze Force F_n and Gel Softness E* Size the Patch",
-      body: "When a curved object of radius `R` presses with normal force `F_n` into soft rubber (**effective modulus `E*`** in kilopascals `kPa`: low `E*` feels like marshmallow, high `E*` like firm tire rubber), **Hertzian contact** creates a circular dimple of radius `a = (3 F_n R / (4 E*))^(1/3)` and peak center pressure `p₀` (`kPa`). Softening `E*` or squeezing harder widens the dashed white circle.",
-      callout: "Contact radius scales as the cube root (F_n / E*)^(1/3), widening the dimple as gel softens or load rises.",
+      title: "How Squeeze Force and Gel Softness Size the Patch",
+      body: "Slide 2 showed how photometric shading reveals the circular contact dimple on screen. Now connect that visual circle to real solid mechanics. When a curved object of radius $R$ presses with normal squeeze force $F_n$ into soft silicone of **effective elastic modulus** $E^*$ (measured in kilopascals `kPa`, where low $E^*$ feels like soft marshmallow and high $E^*$ feels like firm tire rubber), **Hertzian contact mechanics** predicts the exact patch radius $a = (3 F_n R / (4 E^*))^{1/3}$.\n\nNotice the cube-root scaling: softening the gel ($E^*$ down to `250 kPa` here) or squeezing harder widens the dashed white contact circle smoothly while shifting peak center pressure $p_0$ (`kPa`). Because this scaling is nonlinear, doubling normal force widens radius by only about `26%`. Next, we apply sideways pull to watch where slip begins inside that circular patch.",
+      callout:
+        "Hertzian contact radius scales as the cube root of normal force divided by elastomer stiffness, widening the dimple as load rises or gel softens.",
       presetPatch: {
         normalForceN: 6.0,
         tangentialForceN: 0.0,
@@ -745,8 +748,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-4-pressure-and-rim-slip",
       kicker: "Partial Slip Warning",
       title: "Reading Pressure p(r), Shear Traction q(r), and Rim Micro-Slip",
-      body: "Now look at the right plot: the blue dome **`p(r)`** shows normal pressure peaking at center `r = 0` and dropping to `0` at rim `r = a`. When sideways pull **`F_t`** arrives, the purple curve **`q(r)`** plots local sideways shear stress: it rises inside the green **stick core** (radius `c`) and hits the friction ceiling `μ p(r)` across the outer amber **partial-slip annulus** (`c < r <= a`), yielding slip-ring fraction **`1 - (c/a)²`** long before drop!",
-      callout: "Because p(r) drops to zero at r = a, shear traction q(r) hits μ p(r) at the rim first while the center sticks.",
+      body: "Slide 3 pressed straight down onto the silicone fingertip. Now look at the new right-hand stress plot as sideways pull $F_t$ arrives. The blue dome $p(r)$ shows **normal contact pressure** as a function of distance $r$ from the center: pressure peaks at $r = 0$ and falls smoothly to zero right at the outer rim $r = a$. Because local Coulomb grip equals $\\mu p(r)$, grip is strongest in the middle and vanishes at the perimeter.\n\nWhen sideways pull $F_t$ builds, local sideways shear stress $q(r)$ (purple curve) hits the weak friction ceiling $\\mu p(r)$ around the outer rim first. That real physical effect creates **Cattaneo-Mindlin partial slip**: an inner green **stick core** of radius $c$ stays locked to the object, while an outer amber **partial-slip annulus** ($c < r \\le a$) begins micro-skidding. The slip-ring area fraction $1 - (c/a)^2$ gives a crisp early warning long before the object drops. Next, we compare fingertip skin against arm motor current.",
+      callout:
+        "Because normal pressure p(r) falls to zero at the outer rim, shear hits the friction ceiling around the edge first while the center still sticks.",
       presetPatch: {
         normalForceN: 6.0,
         tangentialForceN: 1.6,
@@ -765,8 +769,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-5-stiction-blindness",
       kicker: "Gearbox Deadband",
       title: "Why Harmonic-Drive Stribeck Stiction Blinds Motor Current",
-      body: "Why not just measure fingertip pull from arm motor current `I_m`? Robot joints use high-ratio **harmonic-drive gearboxes** with **Stribeck stiction `τ_s`** (extra breakaway stick friction from rest, like shoving a heavy sofa before it slides). On a delicate `2 N` grasp, fingertip torque `τ_load = r_arm · F_t` (lever arm `r_arm` times shear) hides below `τ_s`, leaving `I_m` blind at zero while GelSight warns immediately.",
-      callout: "Gearbox stiction τ_s masks small fingertip shear torques, blinding motor current on fragile grasps.",
+      body: "Slide 4 showed GelSight catching rim micro-slip early. A reasonable engineer might ask: why add delicate optical skin at the fingertip when every robot arm already measures motor current $I_m$ at its joints? Real robot joints transmit torque through high-ratio **harmonic-drive gearboxes**, which suffer from **Stribeck stiction** $\\tau_s$ (extra static breakaway friction from rest, just like shoving a heavy sofa before it begins to glide).\n\nLook at the bottom-right sensor panel on a fragile `2 N` grasp. The sideways pull at the fingertip creates joint torque $\\tau_{\\text{load}} = r_{\\text{arm}} F_t$, which sits completely inside the gearbox stiction deadband $\\tau_s$. Because that real hardware friction absorbs small loads before they ever reach the motor rotor, joint current reads `STICTION BLIND` while GelSight flags the amber slip ring immediately. Next, we race all three sensing modalities up to gross object drop.",
+      callout:
+        "Real harmonic-drive stiction τ_s absorbs delicate fingertip shear loads before they reach the motor, blinding joint current observers.",
       presetPatch: {
         normalForceN: 2.0,
         tangentialForceN: 0.7,
@@ -785,8 +790,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       id: "intro-6-sensor-race",
       kicker: "3-Way Sensor Race",
       title: "Tactile Lead Time Before Gross Slip and Object Drop",
-      body: "Watch the bottom-right three-bar race as shear ramps toward `μ F_n`: **GelSight** triggers early at `12%` partial-slip ring area, **Motor `I_m`** wakes only above `τ_s`, and **Occluded RGB** reacts only after `>1.5 mm` gross drop. **Tactile Lead** (`% pre-drop` in the HUD) measures that safety margin across **traction utilization `F_t / (μ F_n)`** (fraction of max grip used before `1.0` gross slip).",
-      callout: "GelSight detects rim micro-slip early across F_t / (μ F_n), giving controllers vital lead time before gross drop.",
+      body: "Slides 1 through 5 built every piece of contact sensing from Hertzian indentation to gearbox stiction. Now watch the live three-bar **sensor race** in the bottom right as tangential pull sweeps upward toward gross sliding ($F_t = \\mu F_n$). We track progress using **traction utilization** $F_t / (\\mu F_n)$, the fraction of available static grip consumed before `1.0` gross slip.\n\nNotice the dramatic timing gap across the three bars: **GelSight** sounds an early warning as soon as the amber slip ring covers `12%` of the contact disc, **Motor Current** wakes up only after load torque breaks past gearbox stiction $\\tau_s$, and an **Occluded RGB** camera reacts only after macroscopic object drop (`> 1.5 mm`). The **Tactile Lead** metric in the HUD measures how much safety margin fingertip skin buys before the grasp breaks loose. Next, you will run every experiment yourself.",
+      callout:
+        "GelSight detects outer-rim micro-slip early across traction utilization, giving controllers vital reflex lead time before gross drop.",
       presetPatch: {
         normalForceN: 5.0,
         tangentialForceN: 0.2,
@@ -806,9 +812,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
     {
       id: "hertz-photometric",
       title: "Press the Gel: Hertzian Contact Patch",
-      body: "We start by pressing a curved object into the soft elastomer pad before any sideways slip begins. Hertzian contact mechanics relates normal squeeze force `F_n` and elastomer stiffness `E*` to contact patch radius `a` as a cube root (`a ~ (F_n/E*)^(1/3)`). Raise **Normal Force** `F_n >= 7.0 N` (or soften `E*`) to expand the dashed white circle and RGB dimple past `a >= 5.50 mm`.",
+      body: "Let us start with pure normal indentation before any sideways shear arrives. On screen right now, the curved object presses lightly (`4.0 N`) into the silicone pad, forming a modest RGB photometric dimple surrounded by the dashed white contact circle of radius $a$. Remember from Slide 3 that Hertzian contact radius grows as the cube root of normal squeeze divided by elastomer stiffness, $a \\propto (F_n / E^*)^{1/3}$.\n\nNotice how the tri-color shading intensifies along the steeper slopes of the dimple as indentation deepens. Increase squeeze load or make the silicone elastomer softer until the contact patch radius expands clearly past `5.50 mm`.",
       tryPrompt:
-        "Raise **Normal Force** $F_n$ to $\\ge 7.0\\text{ N}$ (or soften **Elastomer** $E^*$) until the contact patch radius $a$ reaches $\\ge 5.50\\text{ mm}$.",
+        "Expand the Hertzian contact patch and RGB photometric dimple past `5.50 mm` by increasing squeeze force or softening the silicone elastomer.",
       presetPatch: {
         normalForceN: 4.0,
         tangentialForceN: 0.0,
@@ -826,27 +832,28 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.48, ny: 0.50 },
       goal: {
-        prompt: "Raise F_n ≥ 7.0 N or soften Elastomer E* until contact radius a ≥ 5.50 mm",
+        prompt: "Expand the Hertzian contact patch radius to at least `5.50 mm` using normal load or gel softness.",
+        hint: "Either raise the Normal Force slider (or drag the vertical force handle upward) or lower Elastomer stiffness E* so the ratio F_n / E* grows.",
         check: (sim, params) => {
           const { fn, hertz } = evaluateTactile(sim, params);
           return fn >= 7.0 || hertz.contactRadiusMm >= 5.5;
         },
         progressText: (sim, params) => {
           const { fn, modulusPa, hertz } = evaluateTactile(sim, params);
-          return `a = ${hertz.contactRadiusMm.toFixed(2)} / 5.50 mm · F_n = ${fn.toFixed(1)} N · E* = ${(modulusPa / 1000).toFixed(0)} kPa`;
+          return `Patch a = ${hertz.contactRadiusMm.toFixed(2)} mm · F_n = ${fn.toFixed(1)} N · E* = ${(modulusPa / 1000).toFixed(0)} kPa`;
         },
         insight:
           "Contact radius scales as the cube root of F_n / E*, expanding the photometric RGB dimple without increasing shear."
       },
       whyExplanation:
-        "Squeezing harder or softening the elastomer spread the indentation across a wider circle while shaded RGB highlights directly encoded the curved surface slope. Visuotactile fingers like GelSight and DIGIT turn this mechanical widening into camera images that let robotic grippers measure grasp force and object shape.",
+        "You just verified Hertz's nonlinear cube-root indentation law directly inside an optical tactile fingertip. Raising normal force or softening the silicone elastomer increased $F_n / E^*$, spreading the dimple across a wider circular footprint while directional RGB LEDs converted the curved gel slope straight into pixel color gradients without needing any external camera view.",
       takeaway:
         "Higher normal force or softer elastomer expands the Hertzian contact radius as (F_n / E*)^(1/3) and widens the RGB stereo dimple.",
       formalization: {
         label: "Hertzian Contact Patch & Photometric Stereo",
         formula:
           "a = \\left(\\frac{3 F_n R}{4 E^*}\\right)^{\\!1/3}, \\qquad p(r) = p_0\\sqrt{1 - \\frac{r^2}{a^2}}, \\qquad p_0 = \\frac{3 F_n}{2\\pi a^2}",
-        note: "GelSight [@yuan2017gelsight] and DIGIT [@lambeta2020digit] illuminate the deformed gel with $120^\\circ$-spaced RGB LEDs so pixel colors invert directly to surface normals.",
+        note: "GelSight and DIGIT illuminate the deformed gel with $120^\\circ$-spaced RGB LEDs so pixel colors invert directly to local 3D surface normals.",
         citations: ["yuan2017gelsight", "lambeta2020digit"]
       }
     },
@@ -858,8 +865,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           id: "bridge-hertz-to-slip",
           kicker: "Concept Bridge",
           title: "Why Slip Starts at the Rim Long Before the Whole Object Drops",
-          body: "Step 1 pressed straight down, producing a dome-shaped pressure distribution p(r) that peaks in the middle and drops to zero at r = a. Now pull sideways with tangential shear F_t! The purple curve q(r) plots local sideways shear stress: because local grip μ p(r) disappears at the outer rim r = a, q(r) saturates at μ p(r) around the perimeter first and marches inward, shrinking stick core c = a(1 − |F_t|/(μ F_n))^(1/3).",
-          callout: "Drag sideways shear next to watch q(r) saturate at the rim and grow the amber micro-slip ring.",
+          body: "Step 1 pressed straight down to create a circular contact patch with dome-shaped normal pressure $p(r)$ that peaks at the center and vanishes at the outer edge $r = a$. Now we bring in the right-hand stress plot to watch what happens when sideways shear $F_t$ pulls across the fingertip.\n\nBecause local static grip $\\mu p(r)$ drops to zero at the perimeter, sideways shear traction $q(r)$ (purple curve) hits the friction ceiling around the outer rim first and marches steadily inward. That **Cattaneo-Mindlin partial-slip annulus** shrinks the green stick core $c = a(1 - |F_t|/(\\mu F_n))^{1/3}$ while the center still holds fast. Next, grow that early warning ring yourself without dropping the object.",
+          callout:
+            "Watch purple shear traction saturate at the low-pressure rim first, growing an amber micro-slip ring around the green stick core.",
           presetPatch: { normalForceN: 6.0, tangentialForceN: 0.9, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
           visibleLayers: ["gelsight", "hertz"],
           focusHandles: [],
@@ -868,9 +876,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "With the contact patch established, we apply sideways shear `F_t` to see where sliding starts. Because Hertzian normal pressure `p(r)` drops to zero at the edge `r = a`, the purple shear traction `q(r)` saturates at `μ p(r)` on the rim first, forming a Cattaneo-Mindlin partial-slip annulus. Drag the force arrow right until the amber outer ring covers `>= 35%` around the green stick core.",
+      body: "On screen right now, the fingertip holds a firm `6.0 N` normal squeeze with barely any sideways shear, so almost the entire contact patch sits inside the green stick core (`PURE STICK`). Remember that outer-rim micro-slip begins immediately as shear traction $q(r)$ reaches the weak perimeter ceiling $\\mu p(r)$.\n\nBuild an unmistakable **incipient-slip** regime without crossing into gross drop: increase sideways shear (or reduce surface friction) so the amber outer slip ring expands past `35%` of the contact area while a cohesive green stick core ($c > 0$) still holds the object securely, then complete the Concept Check.",
       tryPrompt:
-        "Raise **Tangential Shear** $F_t$ (or lower **Friction** $\\mu$) until the amber outer slip ring covers $\\ge 35\\%$ while the green stick core $c > 0$ remains intact.",
+        "Drive the grasp into a clear incipient-slip state (outer amber slip ring `>= 35%` while the green stick core still holds without gross slip), then complete the Concept Check.",
       presetPatch: {
         normalForceN: 6.0,
         tangentialForceN: 0.25,
@@ -888,33 +896,34 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Push tangential shear until outer slip ring ≥ 35% while stick core c > 0",
+        prompt: "Create an incipient-slip state where the outer partial-slip ring covers at least `35%` of the patch while the inner stick core remains intact.",
+        hint: "Increase Tangential Shear (or drag the force arrow rightward) gradually until the amber ring grows past 35%, stopping before traction reaches full gross slip.",
         check: (sim, params) => {
           const { cm } = evaluateTactile(sim, params);
           return !cm.grossSlip && cm.stickRadiusMm > 0 && cm.slipRingAreaFraction >= 0.35;
         },
         progressText: (sim, params) => {
           const { cm } = evaluateTactile(sim, params);
-          return `Slip ring ${(cm.slipRingAreaFraction * 100).toFixed(0)}% / 35% · Stick c/a ${(cm.stickRatio * 100).toFixed(0)}%${cm.grossSlip ? " (GROSS SLIP!)" : ""}`;
+          return `Slip ring ${(cm.slipRingAreaFraction * 100).toFixed(0)}% · Stick c/a ${(cm.stickRatio * 100).toFixed(0)}%${cm.grossSlip ? " (GROSS SLIP!)" : ""}`;
         },
         insight:
           "Micro-slip always initiates at the low-pressure rim r = a and grows inward long before |F_t| reaches μ F_n."
       },
       whyExplanation:
-        "Adding sideways shear caused the low-pressure outer rim of the gel to micro-slip first while the high-pressure core held firm. Because tactile dot arrays track that growing amber annulus directly on the fingertip, a robot receives a clear early warning well before the whole grasp breaks loose.",
+        "You just created Cattaneo-Mindlin partial slip right on the elastomer surface. Raising tangential load pushed shear traction against the vanishing friction ceiling $\\mu p(r)$ around the outer perimeter, making outer tracking dots lag behind the still-locked inner core. Observing that growing amber annulus lets a robot sense imminent drop while the center still grips firmly.",
       microCheck: {
         question:
-          "Under Cattaneo-Mindlin partial slip, where does micro-slip first initiate as tangential force F_t increases from zero?",
+          "As tangential pull $F_t$ increases from zero on a spherical fingertip pressed against a soft elastomer pad, where does Cattaneo-Mindlin micro-slip begin first?",
         options: [
-          "At the outer perimeter annulus (c < r <= a), where normal pressure p(r) approaches zero, then grows inward toward r = 0",
-          "At the center point r = 0, where normal pressure p_0 is highest",
-          "Uniformly across the entire contact disc only after |F_t| > mu F_n",
-          "Along a single horizontal line perpendicular to the RGB LEDs"
+          "Along the outer perimeter annulus ($c < r \\le a$), where normal pressure $p(r)$ approaches zero, then spreading inward toward the center.",
+          "Right at the center point $r = 0$, where normal pressure $p_0$ reaches its peak.",
+          "Simultaneously across the entire circular patch only after $|F_t|$ exceeds $\\mu F_n$.",
+          "Along a single straight chord aligned with the blue photometric LED."
         ],
         correctIndex: 0,
-        hint: "Look at the blue Hertz pressure curve p(r) near the contact edge r = a: where is the local friction limit μ p(r) weakest?",
+        hint: "Check where the blue Hertz pressure dome $p(r)$ is smallest, making local Coulomb grip $\\mu p(r)$ easiest to overcome.",
         explanation:
-          "Because Hertzian normal pressure p(r) = p_0 sqrt(1 - r^2/a^2) vanishes at the rim r = a, the local Coulomb limit mu p(r) is smallest at the boundary, initiating an inward-growing slip ring before gross slip."
+          "Because Hertzian pressure $p(r) = p_0\\sqrt{1 - r^2/a^2}$ drops to zero at $r = a$, local static friction $\\mu p(r)$ is weakest at the outer rim, launching an inward-growing slip annulus well before gross sliding."
       },
       takeaway:
         "Tangential shear creates an inward-growing partial-slip annulus at the contact rim long before gross sliding begins.",
@@ -922,7 +931,7 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
         label: "Cattaneo-Mindlin Partial-Slip Annulus",
         formula:
           "c = a\\left(1 - \\frac{|F_t|}{\\mu F_n}\\right)^{\\!1/3}, \\qquad f_{\\text{ring}} = 1 - \\left(\\frac{c}{a}\\right)^{\\!2}",
-        note: "Where $c < r \\le a$, tangential shear saturates at $\\mu p(r)$ and $8\\times 8$ surface markers lag behind the cohesive stick core [@yuan2017gelsight].",
+        note: "Where $c < r \\le a$, tangential shear saturates at $\\mu p(r)$ and the $8\\times 8$ surface markers lag behind the cohesive stick core.",
         citations: ["yuan2017gelsight"]
       }
     },
@@ -934,8 +943,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           id: "bridge-slip-to-stiction",
           kicker: "Concept Bridge",
           title: "Comparing Optical Skin Against Joint Motor-Current Sensing",
-          body: "Wait: if shear pulls on the fingertip, shouldn't joint motors feel that torque automatically? Inside a high-ratio harmonic drive, breakaway static friction (Stribeck stiction τ_s) eats any torque below its threshold. On a light 2 N grasp, τ_load = r_arm |F_t| sits squarely below τ_s, blinding motor current I_m completely while GelSight flags the amber slip ring directly at the contact face.",
-          callout: "Joint torque sensing cannot replace fingertip skin on fragile objects whose loads hide under gearbox stiction.",
+          body: "Step 2 showed GelSight tracking outer-rim micro-slip directly at the contact face. You might still wonder why a robot cannot save hardware cost by estimating fingertip shear from its existing joint motor currents $I_m$.\n\nNow look at the bottom-right three-bar comparison panel. Inside a real high-ratio harmonic-drive gearbox, **Stribeck stiction** $\\tau_s$ creates a static breakaway deadband. On a delicate `2 N` grasp of a berry or glass, fingertip torque $\\tau_{\\text{load}} = r_{\\text{arm}} |F_t|$ stays strictly below $\\tau_s$, hiding the entire shear load from the motor current sensor even while the object approaches slip.",
+          callout:
+            "Gearbox stiction masks gentle fingertip shear forces completely, making optical skin essential for fragile grasps.",
           presetPatch: { normalForceN: 2.0, tangentialForceN: 0.3, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.8, autoRamp: false },
           visibleLayers: ["gelsight", "hertz", "race"],
           focusHandles: [],
@@ -944,9 +954,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           camera: { scale: 1.06, nx: 0.56, ny: 0.58 }
         }
       ],
-      body: "If fingertip pads spot early rim slip, why can't a robot simply read shear forces from its joint motor current? Stribeck stiction `τ_s` is static breakaway friction inside a harmonic-drive gearbox that hides torques below a deadband. On a light `2 N` grasp, push `F_t > 0.20 N` so **GelSight** warns while **Motor I_m** stays trapped inside the dashed orange deadband.",
+      body: "On screen right now, the gripper holds a fragile object with a gentle `2.0 N` normal squeeze while gearbox Stribeck stiction $\\tau_s$ sits at a realistic `1.8 N·m`. Notice the dashed orange stiction wall sitting across the **Motor Current** bar in the bottom right: any joint torque below that line never breaks static gear friction and leaves $I_m$ reading zero.\n\nIncrease sideways shear gently on this delicate grasp until **GelSight** triggers an incipient-slip warning while **Motor Current** stays completely blind inside the gearbox stiction deadband (without triggering gross slip), then complete the Concept Check.",
       tryPrompt:
-        "Raise **Tangential Shear** $F_t$ past $0.20\\text{ N}$ so **GelSight** warns while **Motor** $I_m$ stays `BURIED IN STICTION`, then answer the Concept Check.",
+        "Apply gentle sideways shear on this fragile grasp until **GelSight** flags incipient slip while **Motor Current** remains `STICTION BLIND` (before gross drop), then answer the Concept Check.",
       presetPatch: {
         normalForceN: 2.0,
         tangentialForceN: 0.12,
@@ -964,7 +974,8 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.06, nx: 0.56, ny: 0.58 },
       goal: {
-        prompt: "Push F_t so GelSight detects incipient slip while Motor I_m remains buried in stiction",
+        prompt: "Trigger an incipient-slip warning on GelSight while keeping joint motor current completely blind inside the gearbox stiction deadband.",
+        hint: "Nudge Tangential Shear upward slightly from its low starting value while keeping shear below gross slip, watching GelSight turn amber while Current I_m stays STICTION BLIND.",
         check: (sim, params) => {
           const { cm, mod } = evaluateTactile(sim, params);
           return mod.tactileAlert && mod.currentBuriedInStiction && !cm.grossSlip;
@@ -977,27 +988,27 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           "Because τ_load = r · F_t remains far below gearbox breakaway stiction τ_s, joint current reads zero even during slip."
       },
       whyExplanation:
-        "On a gentle 2 N grasp, fingertip shear triggered an immediate tactile warning while joint motor current stayed completely flat inside the gearbox stiction deadband. This explains why joint-only torque sensing crushes or drops fragile items and why dexterous hands place optical tactile sensors directly at the fingertips.",
+        "You just proved why proximal joint-torque sensing fails on delicate manipulation. Even as outer-rim micro-slip warned clearly on the fingertip camera, the induced joint torque $r_{\\text{arm}} F_t$ stayed trapped far beneath harmonic-drive breakaway stiction $\\tau_s$. Measuring contact deformation directly at the fingertip bypasses the entire transmission friction chain.",
       microCheck: {
         question:
-          "Why does a joint motor-current observer fail to detect slip on a delicate 2.0 N grasp?",
+          "A robot arm with a harmonic-drive gearbox holds a fragile strawberry at $F_n = 2.0\\,\\text{N}$. Why does its joint motor-current observer stay completely blind as the berry starts to slip?",
         options: [
-          "The resulting joint torque τ_load = r_arm F_t is smaller than the gearbox Stribeck stiction deadband τ_s, masking the force signal",
-          "GelSight LEDs interfere electromagnetically with motor phase currents",
-          "Normal force F_n = 2.0 N drives the elastomer modulus E* to infinity",
-          "Motor current sensors shut off whenever tangential shear is below 10 N"
+          "The fingertip shear torque $\\tau_{\\text{load}} = r_{\\text{arm}} F_t$ falls inside the gearbox Stribeck stiction deadband $\\tau_s$, absorbing the force before motor current changes.",
+          "GelSight RGB LEDs induce electromagnetic noise that cancels out motor phase current readings.",
+          "Light normal forces drive the elastomer elastic modulus $E^*$ to infinity, freezing the arm.",
+          "Joint current amplifiers automatically disable themselves whenever normal force is below `5 N`."
         ],
         correctIndex: 0,
-        hint: "Compare the load torque bar in Motor I_m against the dashed orange Stribeck stiction threshold τ_s.",
+        hint: "Compare the fingertip load torque $\\tau_{\\text{load}}$ against the dashed orange Stribeck stiction threshold $\\tau_s$ in the race panel.",
         explanation:
-          "Gearbox static friction τ_s creates a torque deadband at the joint; delicate fingertip shear forces produce τ_load < τ_s and never register in motor current."
+          "High-ratio gearboxes impose a real static friction threshold $\\tau_s$ between the arm link and the motor rotor. Delicate fingertip forces produce $\\tau_{\\text{load}} < \\tau_s$, making them invisible in joint current."
       },
       takeaway:
         "Gearbox Stribeck stiction blinds motor-current observers to delicate slip, making fingertip visuotactile sensing essential.",
       formalization: {
         label: "Stribeck Gearbox Stiction Deadband",
         formula: "\\tau_{\\text{load}} = r_{\\text{arm}}|F_t| < \\tau_s \\implies I_m = 0",
-        note: "Harmonic-drive breakaway stiction $\\tau_s$ masks fingertip loads below $\\tau_s / r_{\\text{arm}}$, leaving proprioceptive observers blind on fragile grasps [@hogan1985].",
+        note: "Harmonic-drive breakaway stiction $\\tau_s$ masks fingertip loads below $\\tau_s / r_{\\text{arm}}$, leaving proprioceptive observers blind on fragile grasps.",
         citations: ["hogan1985"]
       }
     },
@@ -1009,8 +1020,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           id: "bridge-stiction-to-reflex",
           kicker: "Concept Bridge",
           title: "Closing the Tactile Reflex Loop Before Gross Slip",
-          body: "Step 3 showed why joint motor current misses delicate slip inside gearbox stiction. A visuotactile controller (like FACT from Lab 5.1) closes a fast feedback loop directly on fingertip skin: as soon as the partial-slip annulus hits f_ring = 1 - (c/a)² >= 12%, the gripper commands extra normal squeeze ΔF_n > 0 to expand μ F_n before gross sliding drops the object.",
-          callout: "Toggle Auto Shear Ramp ON and press Play next to race all three sensors up to gross slip.",
+          body: "Step 3 proved that joint motor current misses delicate slip hidden under gearbox stiction. Modern tactile-VLA policies (such as **FACT** from Lab 5.1) therefore close a fast local reflex loop directly on the fingertip skin: as soon as the partial-slip ring reaches $f_{\\text{ring}} = 1 - (c/a)^2 \\ge 12\\%$, the gripper increases normal squeeze $\\Delta F_n > 0$ to expand its static grip ceiling $\\mu F_n$ before gross sliding starts.\n\nNext, we run the full three-way sensor race all the way past the static friction boundary so you can compare exactly when GelSight, Motor Current, and an occluded RGB camera each detect a dropping object.",
+          callout:
+            "Closing a fast squeeze reflex on 12% rim micro-slip saves the grasp long before an occluded RGB camera ever sees the object fall.",
           presetPatch: { normalForceN: 5.0, tangentialForceN: 0.2, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
           visibleLayers: ["gelsight", "hertz", "race"],
           focusHandles: [],
@@ -1019,9 +1031,9 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
           camera: { scale: 1.04, nx: 0.52, ny: 0.52 }
         }
       ],
-      body: "Partial-slip physics and gearbox blindness explain why tactile-VLA policies like **FACT** fuse fingertip feedback into fast squeeze reflexes (`ΔF_n > 0` when `f_ring >= 12%`). Once shear hits `μ F_n`, the green stick core vanishes into gross slip before occluded RGB sees the drop. Run **Auto Shear Ramp** to race all three bars across traction utilization `F_t / (μ F_n)`.",
+      body: "Now bring Hertzian contact, Cattaneo-Mindlin rim slip, and gearbox stiction together in one complete sweep up to object drop. Right now the grasp starts safely in `PURE STICK` with `5.0 N` normal squeeze. As tangential pull climbs toward the Coulomb ceiling $\\mu F_n$, watch the three bars race across traction utilization $F_t / (\\mu F_n)$: first GelSight warns on early rim slip, then motor current wakes only after breaking stiction, and finally gross slip collapses the green stick core to $c = 0$.\n\nDrive the shear load all the way past static friction (either using **Auto Shear Ramp** plus **Play** or by dragging shear upward directly) to trigger **GROSS SLIP** and observe the full tactile lead margin.",
       tryPrompt:
-        "Toggle **Auto Shear Ramp** ON and press **Play** (or drag $F_t \\ge \\mu F_n$) to trigger gross slip and watch the full sensor race.",
+        "Sweep sideways shear past the static friction limit (via **Auto Shear Ramp** + **Play** or direct force dragging) to collapse the stick core into **GROSS SLIP** and compare all three sensor bars.",
       presetPatch: {
         normalForceN: 5.0,
         tangentialForceN: 0.2,
@@ -1039,24 +1051,25 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.04, nx: 0.52, ny: 0.52 },
       goal: {
-        prompt: "Trigger gross slip (F_t ≥ μ F_n) via Auto Shear Ramp + Play or by dragging F_t",
+        prompt: "Push the contact all the way past static friction into gross sliding so the cohesive stick core collapses to zero.",
+        hint: "Turn on Auto Shear Ramp and click Play, or increase Tangential Shear until traction utilization reaches 100% and Regime turns red GROSS SLIP.",
         check: (sim, params) => evaluateTactile(sim, params).cm.grossSlip,
         progressText: (sim, params) => {
           const { fn, ft, mu, cm } = evaluateTactile(sim, params);
-          return `F_t = ${ft.toFixed(2)} / ${(mu * fn).toFixed(2)} N · ${cm.grossSlip ? "GROSS SLIP (RGB Drop!)" : Boolean(params.autoRamp) ? "Press Play to sweep..." : "Ramp or drag F_t"}`;
+          return `Utilization = ${((ft / Math.max(0.01, mu * fn)) * 100).toFixed(0)}% · ${cm.grossSlip ? "GROSS SLIP ✓" : Boolean(params.autoRamp) ? "Press Play to sweep..." : "Sweep or drag shear"}`;
         },
         insight:
           "Occluded RGB only fires after macroscopic object drop (> 1.5 mm), whereas GelSight warns at 12% slip-ring area."
       },
       whyExplanation:
-        "Ramping shear past static friction collapsed the stick core to zero and caused macroscopic object drop before an occluded external camera could intervene. Closing a fast reflexive squeeze loop on early partial-slip readings gives tactile VLAs a crucial lead margin to save the grasp.",
+        "You just watched the full transition from pure stick through partial slip into gross sliding. Once shear reached $\\mu F_n$, the inner stick core collapsed to $c = 0$ and the whole patch broke free, leaving an occluded wrist camera reacting only after visible drop. Triggering corrective normal squeeze $\\Delta F_n > 0$ on GelSight's `12%` partial-slip ring saves fragile objects with huge lead margin.",
       takeaway:
         "Closing the loop on incipient slip-ring fraction triggers corrective squeeze before gross slip and object drop occur.",
       formalization: {
         label: "Visuotactile Safety Reflex & Force Policies",
         formula:
           "f_{\\text{ring}} = 1 - \\left(\\frac{c}{a}\\right)^{\\!2} \\ge 0.12 \\implies \\Delta F_n > 0 \\quad (F_t < \\mu F_n)",
-        note: "Wrist-wrench and visuotactile heads like FACT [@fact2026] pair Hogan compliance [@hogan1985] with early slip-ring feedback strictly before gross slip.",
+        note: "Wrist-wrench and visuotactile heads like FACT pair Hogan compliance with early slip-ring feedback strictly before gross slip.",
         citations: ["hogan1985", "fact2026"]
       }
     }
@@ -1067,17 +1080,17 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       kicker: "Concept Check",
       title: "Hertzian Contact Radius Scaling",
       question:
-        "According to Hertzian contact mechanics a = (3 F_n R / (4 E*))^(1/3), if you multiply normal squeeze force F_n by 8 while keeping elastomer stiffness E* fixed, how does patch radius a change?",
+        "According to Hertzian contact mechanics $a = (3 F_n R / (4 E^*))^{1/3}$, if a gripper multiplies normal squeeze force $F_n$ by `8x` on the same silicone pad, how does contact patch radius $a$ change?",
       options: [
-        "It multiplies by 8× linearly.",
-        "It doubles (2×), because 8^(1/3) = 2.",
-        "It increases by sqrt(8) ≈ 2.83×.",
-        "It shrinks by half because soft gel compresses inward."
+        "It grows by `8x` because contact radius scales linearly with normal force.",
+        "It doubles (`2x`), because $8^{1/3} = 2$.",
+        "It grows by $\\sqrt{8} \\approx 2.83\\times$ because circular area scales with $a^2$.",
+        "It shrinks by half because soft silicone pulls inward under compression."
       ],
       correctIndex: 1,
-      hint: "Compute the cube root of 8 inside a ~ F_n^(1/3).",
+      hint: "Compute the cube root of `8` inside the Hertzian radius relation $a \\propto F_n^{1/3}$.",
       explanation:
-        "Because sphere-on-elastomer contact area grows nonlinearly with squeeze depth, patch radius scales as F_n^(1/3), so 8× force doubles radius a.",
+        "Because sphere-on-elastomer contact area grows nonlinearly with indentation depth, contact radius scales with the cube root of load ($F_n^{1/3}$), so `8x` normal force exactly doubles patch radius $a$.",
       presetPatch: { normalForceN: 7.0, tangentialForceN: 0.0, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
       visibleLayers: ["gelsight"],
       camera: { scale: 1.12, nx: 0.48, ny: 0.5 }
@@ -1087,17 +1100,17 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       kicker: "Concept Check",
       title: "How GelSight Reconstructs 3D Surface Normals",
       question:
-        "How do visuotactile pads like GelSight and DIGIT turn mechanical elastomer indentation into crisp 3D surface geometry?",
+        "How do compact visuotactile fingertips like GelSight and DIGIT turn mechanical rubber indentation into crisp 3D surface geometry using only one internal camera?",
       options: [
-        "They weigh the object using joint motor current alone.",
-        "They project laser beams across the room from a wall-mounted stereo rig.",
-        "Three 120°-spaced internal RGB LEDs shade the deformed gel so pixel color maps directly to surface slope (photometric stereo).",
-        "They discretize force into 256 text tokens before rendering."
+        "They infer 3D shape strictly from joint motor current measurements.",
+        "They triangulate wall-mounted laser beams reflected off the back of the gripper.",
+        "Three `120°`-spaced internal RGB LEDs shade the deformed reflective gel so pixel color vectors invert directly into surface slopes (photometric stereo).",
+        "They quantize fingertip pressure into `256` discrete text tokens before imaging."
       ],
       correctIndex: 2,
-      hint: "Look at the red, green, and blue lighting inside the left tactile camera view.",
+      hint: "Recall why the circular dimple on the left tactile panel displays distinct Red, Green, and Blue shading around its tilted slopes.",
       explanation:
-        "Photometric stereo converts directional RGB shading intensities along the reflective elastomer surface directly into local normal gradients.",
+        "Photometric stereo illuminates the reflective silicone surface from three separated azimuth angles (`0°`, `120°`, `240°`), allowing each pixel's $(I_R, I_G, I_B)$ brightness to map directly onto surface gradient $(\\partial z/\\partial x, \\partial z/\\partial y)$.",
       presetPatch: { normalForceN: 6.0, tangentialForceN: 0.2, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
       visibleLayers: ["gelsight"],
       camera: { scale: 1.12, nx: 0.48, ny: 0.5 }
@@ -1107,17 +1120,17 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       kicker: "Concept Check",
       title: "Partial-Slip Ring Fraction Before Gross Drop",
       question:
-        "In Cattaneo-Mindlin partial slip, what happens to the stick core radius c = a(1 - |F_t|/(μ F_n))^(1/3) and slip-ring fraction f_ring = 1 - (c/a)² right as shear |F_t| hits μ F_n?",
+        "In Cattaneo-Mindlin partial slip, what happens to the green stick core radius $c = a(1 - |F_t|/(\\mu F_n))^{1/3}$ and slip-ring fraction $f_{\\text{ring}} = 1 - (c/a)^2$ right as sideways shear $|F_t|$ reaches $\\mu F_n$?",
       options: [
-        "Stick radius c grows larger than contact radius a.",
-        "Slip-ring fraction drops to zero permanently.",
-        "Normal pressure p_0 drops to negative infinity.",
-        "Stick core c collapses to zero and f_ring reaches 100%, transitioning abruptly into gross sliding."
+        "Stick core radius $c$ expands larger than total contact radius $a$.",
+        "Slip-ring fraction drops back to `0%` because friction resets.",
+        "Peak center pressure $p_0$ drops to negative infinity.",
+        "Stick core radius $c$ collapses to zero and $f_{\\text{ring}}$ hits `100%`, transitioning abruptly into gross sliding."
       ],
       correctIndex: 3,
-      hint: "Substitute |F_t| / (μ F_n) = 1 into both formulas.",
+      hint: "Substitute $|F_t| / (\\mu F_n) = 1$ into both formulas and interpret $c = 0$.",
       explanation:
-        "When tangential pull saturates static friction across the whole disc, the cohesive stick core disappears completely and the object drops.",
+        "When tangential pull saturates static friction across the entire contact disc, the cohesive inner stick core vanishes ($c = 0$, $f_{\\text{ring}} = 1$) and macroscopic gross sliding drops the object.",
       presetPatch: { normalForceN: 5.0, tangentialForceN: 2.2, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
       visibleLayers: ["gelsight", "hertz", "race"],
       camera: { scale: 1.04, nx: 0.52, ny: 0.52 }
@@ -1127,17 +1140,17 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       kicker: "Concept Check",
       title: "Advantage of Fingertip Tactile Skin Over RGB",
       question:
-        "Why can a tactile reflex trigger corrective squeeze ΔF_n > 0 before an external wrist RGB camera detects a dropped mug?",
+        "Why can a visuotactile safety reflex command extra squeeze $\\Delta F_n > 0$ before an external wrist RGB camera detects a slipping coffee mug?",
       options: [
-        "Tactile pads observe rim micro-slip (f_ring >= 12%) directly at the contact interface with zero occlusion, whereas RGB reacts only after >1.5 mm gross drop.",
-        "Wrist RGB cameras cannot measure colors under indoor LED lighting.",
-        "Tactile pads increase coefficient of friction μ automatically to infinity.",
-        "RGB frames run slower than 0.1 Hz on modern robots."
+        "Fingertip pads observe outer-rim micro-slip ($f_{\\text{ring}} \\ge 12\\%$) directly at the contact interface with zero occlusion while the mug is still held, whereas RGB reacts only after visible macroscopic drop.",
+        "Wrist RGB cameras cannot operate under indoor lighting when a gripper moves.",
+        "Soft elastomer pads automatically raise surface friction $\\mu$ to infinity upon contact.",
+        "External RGB cameras run slower than `0.1 Hz` on modern robot hardware."
       ],
       correctIndex: 0,
-      hint: "Compare the trigger condition of GelSight versus occluded RGB in the sensor race chart.",
+      hint: "Compare the physical event that triggers GelSight (`12%` partial slip) versus occluded RGB (`> 1.5 mm` object drop).",
       explanation:
-        "Incipient outer-ring micro-slip appears continuously while the mug is still securely held, giving tactile loops vital reaction lead time.",
+        "Incipient outer-ring micro-slip appears continuously while the central stick core still holds the mug stationary, buying critical reflex lead time long before macroscopic sliding becomes visible to an occluded camera.",
       presetPatch: { normalForceN: 5.0, tangentialForceN: 1.1, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.6, autoRamp: false },
       visibleLayers: ["gelsight", "hertz", "race"],
       camera: { scale: 1.04, nx: 0.52, ny: 0.52 }
@@ -1147,17 +1160,17 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
       kicker: "Concept Check",
       title: "Overcoming Stiction Blindness in Fragile Grasps",
       question:
-        "Suppose a robot gripper holds a berry at F_n = 2 N with gearbox stiction τ_s = 1.8 Nm. Why is a tactile fingertip sensor more informative than raising motor current gain?",
+        "A robot holds a delicate glass at $F_n = 2.0\\,\\text{N}$ on an arm whose harmonic drives have breakaway stiction $\\tau_s = 1.8\\,\\text{N}\\cdot\\text{m}$. Why is adding fingertip tactile skin far more effective than simply raising motor current amplifier gain?",
       options: [
-        "Raising gain disables Hertzian contact physics.",
-        "Because fingertip shear torques sit well inside the τ_s deadband where motor current reads zero; optical pads bypass gearbox friction completely.",
-        "Higher motor gain decreases friction coefficient μ to zero.",
-        "Tactile pads eliminate gravity acting on the berry."
+        "Raising amplifier gain disables Hertzian contact physics inside the silicone pad.",
+        "Fingertip shear torques sit strictly inside the $\\tau_s$ deadband where the true joint signal is zero; optical fingertip skin senses contact directly downstream of gearbox friction.",
+        "Higher motor current gain drives surface friction $\\mu$ down to zero.",
+        "Tactile pads eliminate gravitational pull acting on the glass."
       ],
       correctIndex: 1,
-      hint: "Ask whether torque signals hidden below τ_s ever escape a harmonic drive gearbox.",
+      hint: "Ask whether amplifying a zero signal trapped inside a mechanical stiction deadband can recover information.",
       explanation:
-        "Measuring deformation directly at the fingertip decouples sensing from upstream actuator and transmission stiction.",
+        "Amplifying motor current cannot recover fingertip forces absorbed by static gearbox stiction ($\\tau_{\\text{load}} < \\tau_s$). Placing optical sensing right at the fingertip decouples force measurement from upstream drivetrain friction.",
       presetPatch: { normalForceN: 2.0, tangentialForceN: 0.35, frictionMu: 0.45, elastomerModulusKpa: 420, stictionTorqueNm: 1.8, autoRamp: false },
       visibleLayers: ["gelsight", "hertz", "race"],
       camera: { scale: 1.06, nx: 0.56, ny: 0.58 }
@@ -1165,34 +1178,134 @@ export const lab55TactileVisuotactileSlip: LabDefinition<TactileSimState> = {
   ],
   diveDeeper: [
     {
-      id: "dd-hertz-cattaneo",
-      title: "Hertzian Indentation & Cattaneo-Mindlin Partial Slip",
-      category: "theory",
+      id: "dd-55-intro-1",
+      slideId: "intro-1-wet-glass",
+      title: "Why Proximal Vision Fails Under Self-Occlusion in Dexterous Grasping",
+      category: "systems",
       markdown:
-        "Integrating $p(r) = p_0\\sqrt{1 - r^2/a^2}$ over the circular disc $[0, a]$ recovers exactly $\\int_0^a 2\\pi r\\,p(r)\\,dr = F_n$. Superposing an opposing tangential traction inside $[0, c]$ keeps tangential displacement constant on the stick core while saturating $q(r) = \\mu p(r)$ across the outer slip ring $c < r \\le a$.",
-      formula:
-        "a = \\left(\\frac{3 F_n R}{4 E^*}\\right)^{\\!1/3}, \\quad p_0 = \\frac{3 F_n}{2\\pi a^2}, \\quad c = a\\left(1 - \\frac{|F_t|}{\\mu F_n}\\right)^{\\!1/3}",
-      citations: ["yuan2017gelsight", "hogan1985"]
-    },
-    {
-      id: "dd-photometric-stereo",
-      title: "3-Color Photometric Stereo in GelSight & DIGIT",
-      category: "architecture",
-      markdown:
-        "Both **GelSight** [@yuan2017gelsight] and **DIGIT** [@lambeta2020digit] embed a camera behind a reflective elastomer illuminated by three azimuthally separated LEDs ($0^\\circ, 120^\\circ, 240^\\circ$), where $\\rho_k$ is surface reflectance and $\\mathbf{n} \\cdot \\mathbf{l}_k$ projects the surface normal onto LED direction $k$. Each pixel's RGB vector $(I_R, I_G, I_B)$ inverts directly to surface gradient $(\\partial z/\\partial x, \\partial z/\\partial y)$, while printed surface dot arrays track tangential shear displacement.",
-      formula:
-        "I_k(x,y) = \\rho_k\\,\\max\\!\\big(0,\\; \\mathbf{n}(x,y)\\cdot \\mathbf{l}_k\\big), \\qquad k \\in \\{R, G, B\\}",
+        "During in-hand manipulation, the robot's own fingers and the grasped object occlude the exact contact patch from wrist and head cameras. **GelSight** [@yuan2017gelsight] and **DIGIT** [@lambeta2020digit] invert the sensing geometry by mounting a compact camera *inside* the fingertip behind a soft elastomer skin, turning millimeter-scale contact mechanics into high-resolution tactile images immune to external lighting or line-of-sight occlusion.",
+      formula: "\\text{Occlusion-free contact state: } \\big(z(x,y),\\; \\mathbf{u}_{xy}(x,y)\\big) = \\mathcal{F}^{-1}\\!\\big(I_{\\text{RGB}}(x,y)\\big)",
       citations: ["yuan2017gelsight", "lambeta2020digit"]
     },
     {
-      id: "dd-stribeck-vs-tactile",
-      title: "Stribeck Gearbox Stiction vs Tactile Force Policies",
+      id: "dd-55-intro-2",
+      slideId: "intro-2-photometric-stereo",
+      title: "Three-Color Photometric Stereo and Poisson Height Integration",
+      category: "architecture",
+      markdown:
+        "In **GelSight** [@yuan2017gelsight] and **DIGIT** [@lambeta2020digit], three directional LEDs positioned at azimuths $0^\\circ, 120^\\circ, 240^\\circ$ illuminate a Lambertian reflective coating with unit lighting vectors $\\mathbf{l}_k$. Measuring $(I_R, I_G, I_B)$ solves a linear system for surface normal $\\mathbf{n}(x,y)$ and gradients $(p, q) = (\\partial z/\\partial x, \\partial z/\\partial y)$, which integrate via a fast 2D Poisson solver (FFT) into micron-accurate 3D depth $z(x,y)$.",
+      formula: "I_k(x,y) = \\rho_k\\max\\!\\big(0,\\; \\mathbf{n}(x,y)\\cdot\\mathbf{l}_k\\big), \\qquad \\nabla^2 z = \\frac{\\partial p}{\\partial x} + \\frac{\\partial q}{\\partial y}",
+      citations: ["yuan2017gelsight", "lambeta2020digit"]
+    },
+    {
+      id: "dd-55-intro-3",
+      slideId: "intro-3-hertz-patch",
+      title: "Hertzian Elasticity: Effective Modulus E* and Indentation Depth",
+      category: "theory",
+      markdown:
+        "For a rigid sphere of radius $R$ indenting an elastic half-space with Young's modulus $E$ and Poisson's ratio $\\nu$ (nearly $0.5$ for incompressible silicone elastomer), the effective modulus is $E^* = E / (1 - \\nu^2)$. Integrating the semi-ellipsoidal pressure $p(r) = p_0\\sqrt{1 - r^2/a^2}$ across $[0, a]$ satisfies $\\int_0^a 2\\pi r\\,p(r)\\,dr = \\frac{2}{3}\\pi a^2 p_0 = F_n$, yielding indentation depth $\\delta = a^2 / R$ and $a = (3 F_n R / (4 E^*))^{1/3}$.",
+      formula: "E^* = \\frac{E}{1 - \\nu^2}, \\qquad a = \\left(\\frac{3 F_n R}{4 E^*}\\right)^{\\!1/3}, \\qquad \\delta = \\frac{a^2}{R}, \\qquad p_0 = \\frac{3 F_n}{2\\pi a^2}",
+      citations: ["yuan2017gelsight", "acary2008"]
+    },
+    {
+      id: "dd-55-intro-4",
+      slideId: "intro-4-pressure-and-rim-slip",
+      title: "Cattaneo-Mindlin Traction Superposition Derivation",
+      category: "theory",
+      markdown:
+        "Assuming no slip anywhere would produce an unphysical infinite shear traction at the rim $r = a$. **Cattaneo-Mindlin theory** resolves this by superposing full Coulomb traction $\\mu p_0\\sqrt{1 - r^2/a^2}$ across $[0, a]$ with an opposing negative traction $-\\mu p_0(c/a)\\sqrt{1 - r^2/c^2}$ inside the inner stick disc $[0, c]$. Integrating the difference equals total shear $F_t$, yielding $c = a(1 - |F_t|/(\\mu F_n))^{1/3}$ exactly [@acary2008; @yuan2017gelsight].",
+      formula: "q(r) = \\begin{cases} \\mu p_0\\!\\left(\\sqrt{1 - r^2/a^2} - \\frac{c}{a}\\sqrt{1 - r^2/c^2}\\right), & r \\le c \\\\ \\mu p_0\\sqrt{1 - r^2/a^2}, & c < r \\le a \\end{cases}",
+      citations: ["acary2008", "yuan2017gelsight"]
+    },
+    {
+      id: "dd-55-intro-5",
+      slideId: "intro-5-stiction-blindness",
+      title: "Stribeck Friction Curve in Harmonic-Drive Transmissions",
       category: "systems",
       markdown:
-        "Joint current estimation suffers from a static Stribeck breakaway threshold $\\tau_s$ (above Coulomb sliding friction $\\tau_c$, decaying over Stribeck speed scale $\\omega_s$ plus viscous drag $b\\omega$) that masks small fingertip forces ($r_{\\text{arm}} F_t < \\tau_s$). Combining fingertip visuotactile slip observers with force/impedance policies [@hogan1985; @fact2026] closes the control loop directly at the contact interface.",
-      formula:
-        "\\tau_f(\\omega) = \\tau_c + (\\tau_s - \\tau_c)e^{-(\\omega/\\omega_s)^2} + b\\omega, \\qquad F_{t,\\text{warn}} \\ll \\mu F_n",
+        "High gear ratios ($100:1$) multiply both motor torque and internal flexspline bearing drag. Near zero velocity ($\\omega \\approx 0$), lubrication films thin out so breakaway stiction $\\tau_s$ exceeds running Coulomb friction $\\tau_c$, following the exponential **Stribeck curve** $\\tau_f(\\omega) = \\tau_c + (\\tau_s - \\tau_c)e^{-(\\omega/\\omega_s)^2} + b\\omega$. Any fingertip load with $r_{\\text{arm}} |F_t| < \\tau_s$ dissipates completely inside the gearbox without perturbing motor current [@hogan1985; @siciliano2009].",
+      formula: "\\tau_f(\\omega) = \\tau_c + (\\tau_s - \\tau_c)\\,e^{-(\\omega/\\omega_s)^2} + b\\omega, \\qquad |\\tau_{\\text{load}}| < \\tau_s \\implies \\Delta I_m = 0",
+      citations: ["hogan1985", "siciliano2009"]
+    },
+    {
+      id: "dd-55-intro-6",
+      slideId: "intro-6-sensor-race",
+      title: "Quantifying Incipient-Slip Lead Margin Over Traction Utilization",
+      category: "systems",
+      markdown:
+        "Define dimensionless traction utilization $u = |F_t| / (\\mu F_n) \\in [0, 1]$. From $f_{\\text{ring}} = 1 - (1 - u)^{2/3}$, reaching a `12%` partial-slip ring warning requires only $u_{\\text{warn}} = 1 - (0.88)^{3/2} \\approx 0.174$ (under `18%` of gross slip load!). That huge lead margin $1 - u_{\\text{warn}} > 80\\%$ explains why visuotactile fingers react hundreds of milliseconds before occluded cameras observe gross drop [@yuan2017gelsight; @fact2026].",
+      formula: "f_{\\text{ring}}(u) = 1 - (1 - u)^{2/3} = 0.12 \\implies u_{\\text{warn}} = 1 - (0.88)^{3/2} \\approx 0.174",
+      citations: ["yuan2017gelsight", "fact2026"]
+    },
+    {
+      id: "dd-55-step-1",
+      slideId: "hertz-photometric",
+      title: "Designing Elastomer Hardness E* for Sensitivity vs Durability",
+      category: "systems",
+      markdown:
+        "Choosing silicone shore hardness $E^*$ trades tactile sensitivity against wear life. Softer gels ($E^* \\approx 200\\,\\text{kPa}$) produce wide contact patches $a \\propto (E^*)^{-1/3}$ and deep high-contrast RGB slopes even at `1 N` light touch, improving incipient-slip visibility on delicate items, whereas stiffer elastomers resist tearing on sharp metallic edges [@yuan2017gelsight; @lambeta2020digit].",
+      formula: "\\frac{\\partial a}{\\partial F_n} = \\frac{1}{3}\\left(\\frac{3 R}{4 E^*}\\right)^{\\!1/3} F_n^{-2/3}",
+      citations: ["yuan2017gelsight", "lambeta2020digit"]
+    },
+    {
+      id: "dd-55-bridge-2",
+      slideId: "bridge-hertz-to-slip",
+      title: "Tracking Surface Marker Flow Fields vs Photometric Geometry",
+      category: "architecture",
+      markdown:
+        "Printing a black dot grid onto the silicone surface adds a second independent sensing channel on top of RGB photometric depth. Under pure normal squeeze, dots expand radially outward symmetrically; under tangential shear $F_t$, markers inside the inner stick disc translate uniformly while markers across the outer slip ring $c < r \\le a$ lag behind, directly revealing divergence and curl of the shear displacement field [@yuan2017gelsight].",
+      formula: "\\Delta \\mathbf{u}_{\\text{slip}}(r) = \\mathbf{u}_{\\text{core}} - \\mathbf{u}(r) > 0 \\quad \\text{for } c < r \\le a",
+      citations: ["yuan2017gelsight", "lambeta2020digit"]
+    },
+    {
+      id: "dd-55-step-2",
+      slideId: "cattaneo-mindlin-annulus",
+      title: "Why Partial Slip Starts at Zero Shear for Every Smooth Hertz Contact",
+      category: "theory",
+      markdown:
+        "A remarkable consequence of $c = a(1 - |F_t|/(\\mu F_n))^{1/3}$ is that for *any* nonzero tangential pull $|F_t| > 0$, strictly $c < a$. Because normal pressure vanishes continuously at the boundary $r = a$, an infinitesimal rim annulus always yields immediately, growing nonlinearly inward as shear builds. This continuous physical signal is far richer than a binary slip switch [@acary2008; @yuan2017gelsight].",
+      formula: "\\lim_{F_t \\to 0^+} \\frac{d f_{\\text{ring}}}{d u} = \\left.\\frac{2}{3}(1 - u)^{-1/3}\\right|_{u=0} = \\frac{2}{3} > 0",
+      citations: ["acary2008", "yuan2017gelsight"]
+    },
+    {
+      id: "dd-55-bridge-3",
+      slideId: "bridge-slip-to-stiction",
+      title: "Direct-Drive / Quasi-Direct-Drive Actuators vs Harmonic Drives",
+      category: "systems",
+      markdown:
+        "Industrial arms rely on high-ratio harmonic drives for compact payload capacity at the cost of large stiction $\\tau_s \\approx 1.5$ to $3.0\\,\\text{N}\\cdot\\text{m}$. Legged robots and newer low-inertia manipulators adopt **quasi-direct-drive (QDD)** gear ratios (`6:1` to `10:1`) to shrink $\\tau_s$ tenfold for better transparency, yet fingertip tactile sensing still delivers orders of magnitude finer force sensitivity on sub-newton grasps [@siciliano2009; @lynch2017].",
+      formula: "F_{t,\\min}^{\\text{joint}} = \\frac{\\tau_s}{r_{\\text{arm}}} \\gg F_{t,\\min}^{\\text{GelSight}}",
+      citations: ["siciliano2009", "lynch2017"]
+    },
+    {
+      id: "dd-55-step-3",
+      slideId: "stribeck-stiction-blindness",
+      title: "Lever-Arm Attenuation and Why Distal Sensing Wins",
+      category: "theory",
+      markdown:
+        "At a fingertip distance $r_{\\text{arm}} \\approx 0.38\\,\\text{m}$ from the elbow joint, a `0.5 N` shear pull creates only $\\tau_{\\text{load}} = 0.19\\,\\text{N}\\cdot\\text{m}$ of torque, nearly `10x` below typical harmonic-drive stiction $\\tau_s = 1.8\\,\\text{N}\\cdot\\text{m}$. Even adding a 6-axis wrist load cell still leaves link inertia and gripper mass between sensor and contact; optical fingertip pads sit directly at $r = 0$ from the contact patch [@hogan1985; @yuan2017gelsight].",
+      formula: "\\text{SNR}_{\\text{joint}} = \\max\\!\\left(0,\\; \\frac{r_{\\text{arm}} |F_t| - \\tau_s}{\\sigma_{\\text{noise}}}\\right) = 0 \\quad \\text{whenever } |F_t| < \\frac{\\tau_s}{r_{\\text{arm}}}",
+      citations: ["hogan1985", "yuan2017gelsight"]
+    },
+    {
+      id: "dd-55-bridge-4",
+      slideId: "bridge-stiction-to-reflex",
+      title: "Minimum Safe Squeeze Control Law Under Incipient Slip",
+      category: "architecture",
+      markdown:
+        "Gripping fragile items requires minimizing normal force $F_n$ (so berries or glassware do not crush) while keeping traction utilization $F_t / (\\mu F_n)$ safely below `1`. A closed-loop tactile controller holds light baseline squeeze until $f_{\\text{ring}} \\ge 0.12$, then ramps $F_n \\leftarrow F_n + k_f (f_{\\text{ring}} - 0.12)$ smoothly to restore the safety margin without over-crushing [@hogan1985; @fact2026].",
+      formula: "\\dot{F}_n = k_f\\,\\max\\!\\big(0,\\; f_{\\text{ring}} - f_{\\text{thresh}}\\big), \\qquad F_{n,\\text{safe}} > \\frac{|F_t|}{\\mu}",
       citations: ["hogan1985", "fact2026"]
+    },
+    {
+      id: "dd-55-step-4",
+      slideId: "tactile-vla-control",
+      title: "Fusing Visuotactile Streams Into Force-Aware VLA Policies",
+      category: "architecture",
+      markdown:
+        "Modern manipulation stacks feed both high-resolution visuotactile patches (**GelSight** [@yuan2017gelsight] / **DIGIT** [@lambeta2020digit]) and wrist force-torque histories into multimodal policies like **FACT** [@fact2026] and **CompVLA** [@compvla2026]. High-level VLA chunks plan semantic re-grasps at `20` to `50 Hz`, while a deterministic inner tactile reflex modulates grip squeeze at `100` to `500 Hz` whenever incipient slip flares.",
+      formula: "a_t = \\pi_{\\text{VLA}}(I_{\\text{RGB}}, I_{\\text{tactile}}, F_{t-H:t}) + \\Delta a_{\\text{reflex}}(f_{\\text{ring}})",
+      citations: ["yuan2017gelsight", "lambeta2020digit", "fact2026", "compvla2026"]
     }
   ],
   initSim(params: LabParams): TactileSimState {

@@ -1,4 +1,4 @@
-import type { LabDefinition, LabIntroPage, LabStep } from "../types/lab";
+import type { DiveDeeperItem, LabDefinition, LabIntroPage, LabStep } from "../types/lab";
 
 export type LessonPage<S = any> =
   | {
@@ -135,4 +135,109 @@ export function buildLessonPages<S = any>(lab: LabDefinition<S>): LessonPage<S>[
 
 export function getLessonPageIds<S = any>(lab: LabDefinition<S>): string[] {
   return buildLessonPages(lab).map((p) => p.id);
+}
+
+export interface ResolvedSlideDeepDives {
+  activeDives: DiveDeeperItem[];
+  otherDives: DiveDeeperItem[];
+  activeSlideLabel: string;
+  slideBadgeByDiveId: Record<string, string>;
+}
+
+function getDiveTargetIds(item: DiveDeeperItem): string[] {
+  const ids: string[] = [];
+  if (item.slideId) ids.push(item.slideId);
+  if (item.slideIds) {
+    for (const id of item.slideIds) {
+      if (!ids.includes(id)) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+function getCandidatePageIds<S = any>(page: LessonPage<S>): string[] {
+  if (page.kind === "intro") return [page.id];
+  if (page.kind === "manipulate") {
+    return page.id === page.step.id ? [page.id] : [page.id, page.step.id];
+  }
+  const base = page.id.replace(/__quiz$/, "");
+  const out = [page.id];
+  if (!out.includes(base)) out.push(base);
+  if (!out.includes(page.step.id)) out.push(page.step.id);
+  return out;
+}
+
+export function resolveSlideDeepDives<S = any>(
+  lab: LabDefinition<S>,
+  activePage: LessonPage<S> | null,
+  pageIndex?: number
+): ResolvedSlideDeepDives {
+  const pages = buildLessonPages(lab);
+  const slideNumberByTargetId = new Map<string, number>();
+
+  pages.forEach((p, idx) => {
+    const slideNum = idx + 1;
+    if (!slideNumberByTargetId.has(p.id)) {
+      slideNumberByTargetId.set(p.id, slideNum);
+    }
+    if (p.kind === "manipulate" && !slideNumberByTargetId.has(p.step.id)) {
+      slideNumberByTargetId.set(p.step.id, slideNum);
+    }
+  });
+
+  const slideBadgeByDiveId: Record<string, string> = {};
+  for (const item of lab.diveDeeper) {
+    const nums: number[] = [];
+    for (const tid of getDiveTargetIds(item)) {
+      const n = slideNumberByTargetId.get(tid);
+      if (n !== undefined && !nums.includes(n)) nums.push(n);
+    }
+    nums.sort((a, b) => a - b);
+    if (nums.length === 1) {
+      slideBadgeByDiveId[item.id] = `Slide ${nums[0]}`;
+    } else if (nums.length > 1) {
+      slideBadgeByDiveId[item.id] = `Slides ${nums.join(", ")}`;
+    }
+  }
+
+  let activeSlideLabel = "";
+  if (activePage) {
+    const resolvedIdx =
+      pageIndex !== undefined && pageIndex >= 0 && pageIndex < pages.length
+        ? pageIndex
+        : pages.findIndex((p) => p.id === activePage.id);
+    const numPrefix = resolvedIdx >= 0 ? `Slide ${resolvedIdx + 1}` : "Current Slide";
+    const title =
+      activePage.kind === "intro" ? activePage.intro.title : activePage.step.title;
+    activeSlideLabel = `${numPrefix}: ${title}`;
+  }
+
+  if (!activePage) {
+    return {
+      activeDives: [],
+      otherDives: lab.diveDeeper,
+      activeSlideLabel,
+      slideBadgeByDiveId
+    };
+  }
+
+  const candidateIds = new Set(getCandidatePageIds(activePage));
+  const activeDives: DiveDeeperItem[] = [];
+  const otherDives: DiveDeeperItem[] = [];
+
+  for (const item of lab.diveDeeper) {
+    const targetIds = getDiveTargetIds(item);
+    if (targetIds.some((tid) => candidateIds.has(tid))) {
+      activeDives.push(item);
+    } else {
+      otherDives.push(item);
+    }
+  }
+
+  return {
+    activeDives,
+    otherDives,
+    activeSlideLabel,
+    slideBadgeByDiveId
+  };
 }

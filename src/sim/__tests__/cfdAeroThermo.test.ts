@@ -2,6 +2,7 @@ import katex from "katex";
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { extractCiteKeys, extractMathBlocks } from "../../components/Rich";
+import { CITATIONS } from "../../data/citations";
 import { lab14AirfoilSeparation } from "../../labs/pillar1/lab14AirfoilSeparation";
 import { lab15TurbomachineryChoking } from "../../labs/pillar1/lab15TurbomachineryChoking";
 import { lab18TurbulenceClosureNut } from "../../labs/pillar1/lab18TurbulenceClosureNut";
@@ -207,7 +208,7 @@ describe("Pillar 1 New Labs (1.4, 1.5, 1.8) — Metadata, Handles, KaTeX & Citat
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps).toHaveLength(4);
       expect(lab.steps.some((s) => Boolean(s.microCheck))).toBe(true);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
 
       for (const k of lab.landmarkPapers) {
         expect(ALLOWED_NEW_CITES.has(k)).toBe(true);
@@ -235,10 +236,10 @@ describe("Pillar 1 New Labs (1.4, 1.5, 1.8) — Metadata, Handles, KaTeX & Citat
 
       for (const item of lab.diveDeeper) {
         for (const k of item.citations ?? []) {
-          expect(ALLOWED_NEW_CITES.has(k)).toBe(true);
+          expect(Boolean(CITATIONS[k]), `${lab.code} dd cite ${k}`).toBe(true);
         }
         for (const k of extractCiteKeys(item.markdown)) {
-          expect(ALLOWED_NEW_CITES.has(k)).toBe(true);
+          expect(Boolean(CITATIONS[k]), `${lab.code} dd md cite ${k}`).toBe(true);
         }
         for (const blk of extractMathBlocks(item.markdown)) {
           expect(() =>

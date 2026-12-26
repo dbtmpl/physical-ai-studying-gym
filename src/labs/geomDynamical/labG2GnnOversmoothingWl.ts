@@ -299,40 +299,40 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
       id: "intro-1",
       kicker: "Neighborhood Aggregation",
       title: "Message Passing on Graphs",
-      body: "Think of two warm copper blocks joined by one thin wire: each block keeps its own temperature at first, yet heat diffuses back and forth until both blocks cool into one lukewarm slab. Message passing in a **Graph Neural Network (GNN)** behaves similarly, averaging each node's feature vector with its neighbors at every layer. On the canvas, the left panel draws an 8-node **barbell graph**: a blue cluster (`v0` to `v3`) and an orange cluster (`v4` to `v7`) linked by one bridge edge. The right panel plots the purple **Dirichlet energy** curve, with a red dot at layer depth $L = 2$.",
-      callout: "Repeated neighborhood averaging diffuses node signals across edges like heat conduction.",
+      body: "Imagine two copper blocks held at different temperatures and joined by one thin metal wire. At first each block keeps its own distinct temperature, yet heat steadily flows across the wire until both blocks cool into one lukewarm average. A **Graph Neural Network (GNN)** learns on meshes, molecules, and social networks using **message passing**, where every node repeatedly updates its own feature vector by blending it with messages from its connected neighbors.\n\nWhy do we need message passing? Because irregular graphs lack a fixed pixel grid, so a layer must aggregate information along edges no matter how nodes are ordered. On the left panel right now, you see an 8-node **barbell graph** drawn in `2D` feature space: a blue community (`v0` to `v3`) and an orange community (`v4` to `v7`) linked by a single bridge edge (`v3` to `v4`), with faint rings marking their starting locations. On the right, the purple curve plots **Dirichlet energy** (total squared difference across edges) across layers $l = 0$ to $16$, with a red dot at layer depth $L = 2$; next we see why repeating this averaging acts like heat diffusion.",
+      callout: "Repeated neighborhood averaging spreads signals across graph edges just like heat diffusing between two connected blocks.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 2, residualAlpha: 0.0, attnSharpness: 1.5 }
     },
     {
       id: "intro-2",
       kicker: "Spectral Filtering",
       title: "Graph Laplacian Smoothing",
-      body: "In a **Graph Convolutional Network (GCN)**, each node averages features from itself and its neighbors while scaling edges by $1 / \\sqrt{d_u d_v}$, where $d_u$ and $d_v$ are node **degrees** (edge counts including self-loops). Plain `Mean` divides evenly by neighbor count, while `Sum` adds neighbors scaled by max degree `4`. Repeated symmetric averaging acts as a low-pass **Graph Laplacian** smoothing filter, damping sharp edge-to-edge jumps while preserving broad averages. This mirrors the Laplacian precision structure derived in [Lab M.2](#lab=gaussian-precision-exponential-family).",
-      callout: "GCN and Mean aggregation dampen high-frequency edge variations like a diffusion operator.",
+      body: "Slide 1 showed two distinct communities starting to pull together after just two message-passing rounds. To see why, look at how a **Graph Convolutional Network (GCN)** combines neighbor vectors. Every node counts its **degree** $d_u$ (how many edges touch it, including a self-loop back to itself) and weights each edge $(u, v)$ by $1 / \\sqrt{d_u d_v}$ so high-degree hubs do not shout louder than quiet nodes. Plain `Mean` divides evenly by neighbor count, while `Sum` adds neighbor vectors scaled by max degree `4`.\n\nMathematically, this degree-normalized averaging applies a low-pass **Graph Laplacian** filter. A low-pass filter damps sharp jumps from one node to its neighbor while preserving slow, smooth trends across the whole graph. That helps denoise messy local features in shallow 2-layer networks, yet watch what happens here at depth $L = 6$: both clusters have already drifted far inward from their ghost rings. This same graph-precision geometry connects back to [Lab M.2](#lab=gaussian-precision-exponential-family), and next we see what breaks if we keep stacking layers.",
+      callout: "GCN and Mean aggregation act as low-pass graph filters that smooth away sharp differences across connected edges.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 6, residualAlpha: 0.0, attnSharpness: 1.5 }
     },
     {
       id: "intro-3",
       kicker: "Dirichlet Energy Decay",
       title: "The Spectral Oversmoothing Collapse",
-      body: "To measure how distinct neighbors remain, we track **Dirichlet energy**, $E(X^{(l)}) = \\frac{1}{2} \\sum_{(u,v)} \\|x_u^{(l)} - x_v^{(l)}\\|^2$, summing squared feature differences across all edges. Every graph admits natural wave modes called Laplacian **eigenvectors**, each paired with a decay rate (**eigenvalue**). Across deep unregularized stacks ($L \\ge 10$), repeated averaging damps every non-constant mode exponentially. Energy plunges from `10.37` at $L = 0$ down to `0.58` at $L = 16$: a collapse called **spectral oversmoothing**.",
-      callout: "Deep message passing erases cluster separation as Dirichlet energy plunges toward zero.",
+      body: "Slide 2 showed that every message-passing layer smooths out differences between adjacent nodes. To track how much contrast remains across the graph, we measure **Dirichlet energy**, written $E(X^{(l)}) = \\frac{1}{2} \\sum_{(u,v)} \\|x_u^{(l)} - x_v^{(l)}\\|^2$, which simply sums the squared distance between every pair of connected nodes at layer $l$. When two communities sit far apart, Dirichlet energy is large; when every node collapses onto the same point, Dirichlet energy falls to zero.\n\nWhy does deep stacking destroy useful features? Every graph supports natural vibration patterns called Laplacian **eigenvectors**, each paired with a decay rate called its **eigenvalue**. Repeating plain averaging $L$ times multiplies every non-constant pattern by a factor smaller than `1` on each layer, shrinking community contrast exponentially. On screen at depth $L = 16$, Dirichlet energy plunges from `10.37` down to `0.58` and the blue and orange clusters crowd into one blended blob: an architectural failure called **spectral oversmoothing**. Next, we introduce two structural defenses that stop this collapse.",
+      callout: "Without safeguards, deep message passing drains Dirichlet energy exponentially until distinct communities merge into one point.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 16, residualAlpha: 0.0, attnSharpness: 1.5 }
     },
     {
       id: "intro-4",
       kicker: "Mitigation Strategies",
       title: "Residual Skips and Attention",
-      body: "Because deep smoothing merges opposite clusters together, practical GNNs add two structural defenses that resist collapse. First, a **residual skip connection** controlled by weight $\\alpha \\in [0, 1]$ blends $(1 - \\alpha)$ times the neighbor average with $\\alpha$ times the node's own previous vector, acting as a local anchor. Second, **Graph Attention Networks (GAT)** replace fixed degree weights with dynamic feature-similarity scores tuned by `GAT Sharpness`. Higher sharpness focuses messages inside each same-color cluster and chokes off cross-bridge diffusion.",
-      callout: "Residual skips keep a local anchor while GAT sharpens similarity-based neighbor focus.",
+      body: "Slide 3 revealed an engineering paradox: deep GNNs need many hops to reach across large meshes or molecules, yet plain stacking erases local node identity via oversmoothing. Modern GNNs resolve this tension with two complementary mechanisms. First, a **residual skip connection** controlled by weight $\\alpha \\in [0, 1]$ mixes $(1 - \\alpha)$ of the incoming neighbor average with $\\alpha$ of the node's own previous vector, anchoring every node to its local signal.\n\nSecond, **Graph Attention Networks (GAT)** replace fixed degree weights with data-dependent edge weights based on feature similarity, tuned by `GAT Sharpness`. Look at the canvas now with GAT and skip anchor active at depth $L = 12$: nodes inside each community happily share messages with matching neighbors, while dissimilar endpoints across the single bridge (`v3` to `v4`) receive near-zero attention weight. Both communities stay crisp near their ghost rings, and next we uncover a separate structural ceiling that persists even when oversmoothing is completely solved.",
+      callout: "Residual skips anchor local identity while GAT uses feature similarity to gate off cross-community leakage.",
       presetPatch: { view: "smooth", aggregation: "gat", depthL: 12, residualAlpha: 0.6, attnSharpness: 3.0 }
     },
     {
       id: "intro-5",
       kicker: "Expressivity Limit",
       title: "The 1-Weisfeiler-Lehman Isomorphism Test",
-      body: "Even without oversmoothing, standard message passing hits a discrete expressivity ceiling called the **1-Weisfeiler-Lehman (1-WL) color refinement** test for **graph isomorphism** (same wiring up to relabeling). It starts every node with color label `c1`. Each round then hashes a node's own color with the **multiset** (unordered bag keeping duplicates) of its neighbor colors. In `1-WL Test` view, the 6-ring $C_6$ and two disjoint triangles $2 \\times C_3$ stay identically colored forever, paralleling [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2).",
-      callout: "Message passing cannot distinguish regular graphs with matching local subtree neighborhoods.",
+      body: "Slides 1 through 4 cured oversmoothing, a continuous failure of deep averaging. Surprisingly, even a shallow, skip-anchored GNN hits a completely separate discrete ceiling: there exist pairs of graphs with different global shapes that standard message passing can never tell apart. Checking whether two graphs have the exact same wiring up to relabeling is called **graph isomorphism**, and standard message passing is bounded by a classic algorithm called the **1-Weisfeiler-Lehman (1-WL) color refinement** test.\n\nHow does 1-WL work? Every node starts with the same color label `c1`. Each round updates a node's color by hashing its own color together with the **multiset** (an unordered bag that counts duplicates) of its neighbor colors. Look at the canvas now: on the left is one connected 6-node ring ($C_6$), and on the right are two disconnected triangles ($2 \\times C_3$). Because every node in both graphs has degree `2`, every node sees the exact same bag `{c1, c1}` forever, leaving all labels stuck at `c1` even though their global connectivity differs, a limit also seen in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2). Next, you will take the controls across both regimes.",
+      callout: "Even without oversmoothing, local neighbor-bag aggregation cannot separate non-isomorphic regular graphs like C6 and 2 x C3.",
       presetPatch: { view: "wl", aggregation: "gcn", depthL: 4, residualAlpha: 0.0, attnSharpness: 1.5 }
     }
   ],
@@ -341,18 +341,27 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
     {
       id: "step-1",
       title: "Preventing Oversmoothing with Residual Skips",
-      body: "The 8-node barbell graph starts collapsed at deep layer $L = 16$ with **Residual Skip** $\\alpha = 0.00$, squeezing the blue cluster (`v0` to `v3`) and orange cluster (`v4` to `v7`) together. Faint ghost rings mark their wide starting spots where **Dirichlet energy** began at `10.37` before plunging to `0.58`. Raise **Residual Skip** $\\alpha$ to $0.50$ or higher (try $0.65$ to push energy above `2.5`, reaching `2.97`). Watch both colored clusters spring back apart while the purple energy curve lifts sharply away from zero.",
-      tryPrompt: "Raise Residual Skip to 0.50 or higher (try 0.65 to push Dirichlet energy past 2.5).",
+      body: "Let us rescue a collapsed deep GNN directly on the 8-node barbell graph. Right now the network runs a 16-layer `GCN` with zero residual skip, so repeated averaging has pulled the blue cluster (`v0` to `v3`) and orange cluster (`v4` to `v7`) tightly together near the center. Faint ghost rings mark where each cluster began when **Dirichlet energy** stood at `10.37`, before plunging down to `0.58` on the right curve.\n\nUse the **Residual Skip** control to anchor each node strongly to its own prior feature vector, giving the self-anchor at least as much weight as the incoming neighbor average. Watch both communities spring back toward their original territories as the purple Dirichlet energy curve lifts decisively away from zero.",
+      tryPrompt: "Strengthen each node's self-retention anchor until it carries at least as much weight as the neighbor average, restoring cluster separation across 16 layers.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 16, residualAlpha: 0.0, attnSharpness: 1.5 },
       visibleControls: ["residualAlpha", "depthL"],
       visibleLayers: ["smooth"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Keeping a fraction $\\alpha$ of each node's previous state injects a persistent self-anchor at every message-passing step. That anchor prevents repeated neighborhood averaging from damping cluster differences all the way down to a single constant equilibrium.",
-      takeaway: "Residual connections anchor node representations against spectral oversmoothing.",
+      whyExplanation: "You just stabilized deep message passing using a residual skip connection. Blending a fraction $\\alpha$ of each node's prior state with $(1 - \\alpha)$ of the normalized neighbor average shifts every contraction eigenvalue closer to `1`. That persistent self-anchor prevents repeated Laplacian averaging from erasing inter-cluster contrast even after 16 hops.",
+      takeaway: "Residual skip connections preserve node identity by anchoring every layer against exponential Laplacian smoothing.",
       goal: {
-        prompt: "Raise Residual Skip to 0.50 or higher in Oversmoothing view.",
+        prompt: "Rescue the 16-layer GCN from collapse by weighting each node's own prior state at least as heavily as the incoming neighbor average.",
+        hint: "Raise the Residual Skip slider until the skip fraction reaches at least half of each layer's update, watching the purple energy curve lift.",
         check: (sim: LabG2Sim) => sim.view === "smooth" && sim.residualAlpha >= 0.5,
-        progressText: (sim: LabG2Sim) => `Skip α = ${sim.residualAlpha.toFixed(2)} (target >= 0.50)`
+        progressText: (sim: LabG2Sim) => {
+          const r = computeGnnOversmoothingAndWl({
+            aggregation: sim.aggregation,
+            depthL: sim.depthL,
+            residualAlpha: sim.residualAlpha,
+            attnSharpness: sim.attnSharpness
+          });
+          return `Skip α = ${sim.residualAlpha.toFixed(2)}, Dirichlet E = ${(r.dirichletHistory[sim.depthL] ?? 0).toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Residual GNN Layer",
@@ -360,41 +369,51 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         citations: ["kipf2017gcn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What physical or mathematical phenomenon does deep GNN message passing mimic without residual skips?",
+        question: "A 16-layer physics GNN predicts heat and stress on two linked machine parts, yet without skip connections every node outputs the exact same average vector. Which physical process does that unregularized averaging mimic?",
         options: [
-          "Heat diffusion on a manifold leading to uniform temperature equilibrium",
-          "Hamiltonian energy conservation in phase space",
-          "Exponentially expanding chaotic divergence",
-          "Exact topological graph coloring"
+          "Heat diffusion on a connected body relaxing toward a single uniform equilibrium temperature.",
+          "Energy-conserving Hamiltonian orbit motion in phase space.",
+          "Chaotic exponential divergence that pushes neighboring nodes infinitely far apart.",
+          "Exact shortest-path routing that preserves sharp boundaries forever."
         ],
         correctIndex: 0,
-        explanation: "Repeated local averaging acts as graph Laplacian smoothing, diffusing all node features toward a constant vector just like heat diffusion."
+        hint: "Think of the two warm copper blocks joined by a thin wire from Slide 1.",
+        explanation: "Repeated normalized neighborhood averaging applies a discrete Graph Laplacian diffusion operator, damping all high-frequency differences across edges until every node converges to one equilibrium state."
       }
     },
     {
       id: "step-2",
       title: "GAT Attention and Selective Aggregation",
-      body: "With `Mean` aggregation at depth $L = 12$ and zero skip weight, uniform averaging pulls the blue and orange clusters inward until **Dirichlet energy** falls to `0.81`. Switch **Aggregation** from `Mean` to `GAT`, then raise **GAT Sharpness** from `1.5` up to `2.2` or higher. Notice how the purple curve holds high near `9.81` instead of plunging toward zero, keeping both cliques widely separated near their ghost rings. Feature-similarity attention gates out the dissimilar cross-bridge edge automatically.",
-      tryPrompt: "Switch Aggregation to GAT and set GAT Sharpness to 2.2 or higher.",
+      body: "In Step 1, you resisted oversmoothing by adding a fixed self-anchor at every node. Now remove the skip anchor completely (`α = 0.00`) and inspect a 12-layer `Mean` network, where uniform neighbor averaging pulls both communities inward until **Dirichlet energy** drops to `0.81`. Because fixed averaging treats the cross-cluster bridge edge (`v3` to `v4`) just like an internal clique edge, signals keep leaking across the bridge.\n\nSwitch the **Aggregation** rule to feature-similarity graph attention and increase its selectivity until cross-bridge leakage is shut down and both clusters hold near their starting ghost rings. Compare the flattened high-energy purple curve against the decaying curve of uniform averaging.",
+      tryPrompt: "Switch to feature-similarity graph attention and sharpen its selectivity until cross-bridge leakage stalls and both clusters remain cleanly separated.",
       presetPatch: { view: "smooth", aggregation: "mean", depthL: 12, residualAlpha: 0.0, attnSharpness: 1.5 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Attention Weights",
           title: "Dynamic Neighborhood Filtering",
-          body: "Fixed topology rules like `GCN` and `Mean` weight incoming edges using node degree alone, ignoring whether a neighbor looks similar or completely different. Consequently, the single bridge edge linking `v3` and `v4` steadily leaks blue signals into orange nodes and vice versa. **Graph Attention Networks (GAT)** fix this blind spot by computing dynamic weights from feature similarity on every edge. Raising `GAT Sharpness` focuses softmax weight inside each cluster and chokes off diffusion across the bridge.",
-          callout: "Notice how higher GAT Sharpness isolates the two communities across the bridge."
+          body: "Step 1 slowed diffusion globally using a fixed skip weight, yet fixed topology rules like `GCN` and `Mean` remain blind to node content. They assign edge weights from node degree alone, so the single bridge edge linking blue `v3` and orange `v4` steadily leaks features between dissimilar communities at every layer.\n\n**Graph Attention Networks (GAT)** fix that blind spot by scoring every edge from how similar its two endpoint feature vectors are, then normalizing those scores with softmax. Raising `GAT Sharpness` acts like lowering softmax temperature: each node concentrates nearly all its weight on matching intra-community neighbors and starves the mismatched bridge edge of weight.",
+          callout: "Higher attention sharpness concentrates weights on similar neighbors and shuts down diffusion across dissimilar bridges."
         }
       ],
       visibleControls: ["aggregation", "attnSharpness"],
       visibleLayers: ["smooth"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Making edge weights depend exponentially on squared feature distance turns the smoothing matrix state-dependent and strongly nonlinear. When two communities sit far apart, the bridge weight collapses near zero, preserving intra-cluster sharpness across many layers.",
-      takeaway: "GAT attention sharpens neighborhood boundaries and preserves cluster distinctness.",
+      whyExplanation: "You just demonstrated anisotropic, state-dependent filtering on a graph. In GAT, edge weights decay exponentially with squared feature distance between connected nodes, scaled by sharpness. Once sharpness is strong enough, the attention coefficient on the cross-community bridge collapses near zero, isolating both cliques cleanly even without residual skip connections.",
+      takeaway: "Feature-similarity attention gates out dissimilar bridge edges, preventing uniform cross-community smoothing.",
       goal: {
-        prompt: "Switch Aggregation to GAT and set GAT Sharpness to 2.2 or higher.",
+        prompt: "Enable selective graph attention and sharpen similarity weighting enough to choke off cross-bridge oversmoothing.",
+        hint: "Switch Aggregation from Mean to GAT, then raise GAT Sharpness until the purple Dirichlet energy curve stays flat near the top of the chart.",
         check: (sim: LabG2Sim) => sim.view === "smooth" && sim.aggregation === "gat" && sim.attnSharpness >= 2.2,
-        progressText: (sim: LabG2Sim) => `Agg: ${sim.aggregation.toUpperCase()}, Sharpness = ${sim.attnSharpness.toFixed(1)} (target >= 2.2)`
+        progressText: (sim: LabG2Sim) => {
+          const r = computeGnnOversmoothingAndWl({
+            aggregation: sim.aggregation,
+            depthL: sim.depthL,
+            residualAlpha: sim.residualAlpha,
+            attnSharpness: sim.attnSharpness
+          });
+          return `Agg: ${sim.aggregation.toUpperCase()}, Sharpness = ${sim.attnSharpness.toFixed(1)}, Dirichlet E = ${(r.dirichletHistory[sim.depthL] ?? 0).toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Graph Attention Coefficient",
@@ -402,41 +421,51 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         citations: ["kipf2017gcn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Why does GAT help mitigate oversmoothing compared to standard GCN?",
+        question: "Two distinct material regions on a finite-element mesh share a narrow interface of edges. Why can a sharp GAT layer preserve the boundary far better than a plain GCN layer?",
         options: [
-          "It assigns data-dependent attention weights that can downweight inter-cluster edges",
-          "It adds infinite residual skip connections automatically",
-          "It removes all graph edges during preprocessing",
-          "It increases the graph diameter to infinity"
+          "GAT assigns data-dependent softmax weights that downweight edges connecting dissimilar features across the interface.",
+          "GAT automatically deletes all mesh edges before training starts.",
+          "GAT enforces exact symmetry between every pair of nodes regardless of distance.",
+          "GAT doubles the graph diameter at every layer so messages never travel."
         ],
         correctIndex: 0,
-        explanation: "GAT weights neighbor contributions based on feature similarity, preventing indiscriminate uniform averaging across cluster bridges."
+        hint: "Contrast fixed degree-based weights in GCN with similarity-scored weights in GAT.",
+        explanation: "GCN weights depend only on node degrees and average blindly across material boundaries, whereas GAT uses feature similarity to reduce attention weight on edges joining mismatched regions."
       }
     },
     {
       id: "step-3",
       title: "Observing Community Collapse Across Depth L",
-      body: "Reset to a shallow `GCN` stack at depth $L = 2$ with zero residual skip, where the blue and orange clusters remain well separated and **Dirichlet energy** reads `5.07` (down from `10.37` at $L = 0$). Raise **Layer Depth** $L$ to $10$ or higher using the slider or bottom canvas handle. Track the red marker sliding down the purple curve past `1.47` at $L = 10$ toward `0.58` at $L = 16$. As energy falls, both colored cliques converge into one blended neighborhood near the center.",
-      tryPrompt: "Raise Layer Depth L to 10 or higher in Oversmoothing view.",
+      body: "Steps 1 and 2 showed how skip anchors and attention preserve community contrast. Now reset to an unregularized `GCN` starting shallow at depth $L = 2$, where the blue and orange cliques remain well separated and **Dirichlet energy** still sits near `5.07` (down from `10.37` at $L = 0$). Many beginners assume that deeper graph networks always learn richer representations just like deep image transformers.\n\nDeepen the unregularized stack using the **Layer Depth** control or the bottom track handle until you enter the deep oversmoothing regime, draining more than four-fifths of the initial energy (below `1.5`). Follow the red dot sliding smoothly down the purple decay curve while both communities crowd inward toward one shared centroid.",
+      tryPrompt: "Deepen the unregularized GCN into the oversmoothing regime where Dirichlet energy drops below 1.5 and the two communities crowd together.",
       presetPatch: { view: "smooth", aggregation: "gcn", depthL: 2, residualAlpha: 0.0, attnSharpness: 1.5 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Dirichlet Decay",
           title: "Exponential Energy Vanishing",
-          body: "Why does unregularized stacking destroy cluster separation so predictably? Every pass of the normalized **Graph Laplacian** filter multiplies each non-constant **eigenvector** mode by a decay factor strictly smaller than `1`. Repeating that multiplication $L$ times shrinks cross-cluster contrast exponentially, just like repeated rounds of heat conduction between two copper blocks. Because **Dirichlet energy** sums squared neighbor differences across every edge, its purple curve drops geometrically toward zero as depth climbs.",
-          callout: "Track the red marker sliding down the Dirichlet energy curve as depth L grows."
+          body: "Why does stacking unregularized `GCN` layers erase cluster differences so predictably? Every pass multiplies node features by the normalized adjacency operator, whose largest non-constant **eigenvalue** sits strictly below `1` on any connected non-bipartite graph.\n\nRepeating that matrix multiplication $L$ times shrinks every non-constant community pattern geometrically by $\\lambda^L$. Because **Dirichlet energy** sums squared neighbor differences across every edge, its purple curve drops exponentially toward zero as depth climbs, leaving deep plain GNNs unable to tell nodes apart unless regularized.",
+          callout: "Watch the red depth marker slide exponentially down the purple Dirichlet energy curve as layers accumulate."
         }
       ],
       visibleControls: ["depthL", "aggregation"],
       visibleLayers: ["smooth"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Degree-normalized averaging acts as a contractive diffusion step whose largest non-trivial eigenvalue sits strictly below unity. Stacking layers compounds that contraction geometrically, erasing high-frequency community distinctions in favor of a flat mean.",
-      takeaway: "Deep GCN stacks suffer inevitable spectral collapse unless regularized.",
+      whyExplanation: "You just traced geometric spectral contraction across network depth. Because every non-trivial eigenmode of the normalized adjacency matrix has magnitude strictly less than one, multiplying by it repeatedly damps cross-community modes exponentially. Past roughly ten layers, Dirichlet energy collapses beneath `1.5`, proving why deep GNNs require skip connections, attention, or norm regularization.",
+      takeaway: "Without structural safeguards, stacking GCN layers shrinks Dirichlet energy geometrically and erases community separation.",
       goal: {
-        prompt: "Raise Layer Depth L to 10 or higher in Oversmoothing view.",
+        prompt: "Deepen the unregularized GCN until oversmoothing drains Dirichlet energy below 1.5 and merges the two clusters inward.",
+        hint: "Drag the bottom depth handle rightward or increase Layer Depth well into the second half of the 16-layer curve.",
         check: (sim: LabG2Sim) => sim.view === "smooth" && sim.depthL >= 10,
-        progressText: (sim: LabG2Sim) => `Depth L = ${sim.depthL} (target >= 10)`
+        progressText: (sim: LabG2Sim) => {
+          const r = computeGnnOversmoothingAndWl({
+            aggregation: sim.aggregation,
+            depthL: sim.depthL,
+            residualAlpha: sim.residualAlpha,
+            attnSharpness: sim.attnSharpness
+          });
+          return `Depth L = ${sim.depthL}, Dirichlet E = ${(r.dirichletHistory[sim.depthL] ?? 0).toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Dirichlet Energy Decay",
@@ -444,39 +473,41 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         citations: ["kipf2017gcn", "xu2019gin"]
       },
       microCheck: {
-        question: "What happens to the Dirichlet energy $E(X^{(l)})$ of a graph as layer depth $L$ goes to infinity under standard GCN?",
+        question: "On a connected barbell graph with zero skip connections, you keep increasing the depth L of a plain GCN without changing its normalization. How does the Dirichlet energy $E(X^{(L)})$ evolve?",
         options: [
-          "It diverges to infinity",
-          "It decays monotonically toward zero",
-          "It oscillates indefinitely with constant amplitude",
-          "It remains exactly equal to its initial value"
+          "It grows exponentially as neighbors sum larger and larger features.",
+          "It decays monotonically toward zero as all node embeddings contract onto a smooth equilibrium.",
+          "It oscillates forever between its initial energy and zero with fixed amplitude.",
+          "It stays frozen at its initial value because normalization preserves all edge differences."
         ],
         correctIndex: 1,
-        explanation: "Graph Laplacian smoothing contracts all node embeddings toward the stationary equilibrium, driving Dirichlet energy monotonically toward zero."
+        hint: "Check what happens to the squared edge differences when every node moves closer to the average of its neighbors.",
+        explanation: "Each normalized GCN pass is a contraction on non-constant modes of the Graph Laplacian, driving pairwise edge differences and Dirichlet energy monotonically toward zero."
       }
     },
     {
       id: "step-4",
       title: "The 1-WL Isomorphism Collision Test",
-      body: "Switch **View Mode** to `1-WL Test` to expose the discrete expressivity ceiling side by side. The left panel draws a single connected 6-ring ($C_6$), while the right panel draws two disjoint triangles ($2 \\times C_3$). Below each graph sits its **Fiedler connectivity** $\\lambda_2$, the second-smallest Laplacian eigenvalue: `1.00 > 0` proves $C_6$ is connected, whereas `0.00` proves $2 \\times C_3$ splits into two islands. Yet every node stays colored `c1` in both panels, proving 1-WL cannot tell them apart.",
-      tryPrompt: "Switch View Mode to 1-WL Test to inspect structural isomorphism collisions.",
+      body: "Steps 1 through 3 explored continuous feature collapse across deep layers. Now confront the discrete expressivity limit from Slide 5: can a message-passing GNN always distinguish two graphs with different global connectivity, even with zero oversmoothing? Switch **View Mode** to the structural isomorphism comparison to place a connected 6-ring ($C_6$) beside two disconnected triangles ($2 \\times C_3$).\n\nLook below each graph at its **Fiedler connectivity** $\\lambda_2$, the second-smallest eigenvalue of the Graph Laplacian: `1.00 > 0` proves $C_6$ is one connected ring, whereas `0.00` proves $2 \\times C_3$ splits into two separate islands. Yet every node in both panels stays colored `c1` forever under 1-WL color refinement, revealing why local neighbor-bag aggregation is blind to global cycles.",
+      tryPrompt: "Switch to the 1-WL isomorphism view to compare the color signatures and Fiedler connectivity of the 6-cycle versus two disjoint triangles.",
       presetPatch: { view: "smooth", aggregation: "sum", depthL: 6, residualAlpha: 0.2, attnSharpness: 1.5 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Concept Bridge",
           title: "From Spectral Oversmoothing to the 1-WL Limit",
-          body: "Oversmoothing is a continuous failure where deep averaging blends node embeddings together. Even with strong skip connections or shallow depth, message-passing GNNs hit a separate discrete ceiling: the **1-Weisfeiler-Lehman (1-WL) color refinement** test. Each round updates a node's label by hashing its own color with the **multiset** (unordered bag with duplicates) of neighbor colors, equivalent to unrolling its **rooted subtree expansion**. Because both $C_6$ and $2 \\times C_3$ are **2-regular** (degree `2` everywhere), they yield identical color histograms forever.",
-          callout: "Even without oversmoothing, local neighborhood trees blind 1-WL GNNs to global cycles."
+          body: "Steps 1 through 3 studied oversmoothing, a continuous optimization problem where deep averaging blends features together. Even with strong skip anchors or shallow depth, standard message-passing GNNs face a separate discrete ceiling set by the **1-Weisfeiler-Lehman (1-WL) color refinement** test.\n\nEach 1-WL step updates a node's color by hashing its own label with the **multiset** (unordered bag with duplicates) of its neighbor labels, which is equivalent to unrolling the node's local **rooted subtree**. Because every vertex in both $C_6$ and $2 \\times C_3$ has degree `2`, unrolling two neighbors at every step produces identical infinite trees and identical `c1` color histograms forever.",
+          callout: "Local neighborhood subtrees look identical in C6 and 2 x C3, blinding 1-WL message passing to global cycle length."
         }
       ],
       visibleControls: ["view"],
       visibleLayers: ["wl"],
       focusHandles: [],
-      whyExplanation: "Because a message-passing layer sees only the multiset of immediate neighbor vectors, it cannot count global loop lengths beyond local degree counts. Every vertex in both 2-regular graphs has an identical infinite tree of degree-2 neighbors, forcing identical 1-WL signatures and GNN outputs.",
-      takeaway: "Standard GNNs cannot distinguish non-isomorphic regular graphs with matching local neighborhoods.",
+      whyExplanation: "You just exposed the fundamental expressivity bound proved by Xu et al. (2019). Because a standard message-passing layer aggregates only the multiset of immediate neighbor vectors, it cannot tell whether a closed walk returns after three hops (a triangle) or six hops (a hexagon). Spectral features like the Fiedler eigenvalue $\\lambda_2$ or explicit cycle counts break that deadlock immediately.",
+      takeaway: "Standard message-passing GNNs are bounded by 1-WL and cannot separate regular graphs with identical local subtrees.",
       goal: {
-        prompt: "Switch View Mode to 1-WL Test.",
+        prompt: "Open the 1-WL Test view to inspect why 1-WL assigns identical colors to a connected 6-cycle and two disconnected triangles.",
+        hint: "Use the View Mode segmented control to switch from Oversmoothing to 1-WL Test.",
         check: (sim: LabG2Sim) => sim.view === "wl",
         progressText: (sim: LabG2Sim) => `View: ${sim.view === "wl" ? "1-WL Test" : "Oversmoothing"}`
       },
@@ -486,15 +517,16 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
         citations: ["xu2019gin", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Why does the 1-Weisfeiler-Lehman test fail to distinguish a 6-cycle from two disjoint 3-cycles?",
+        question: "A molecular GNN must tell a 6-atom benzene-like ring apart from two disconnected 3-atom triangular rings, starting with identical atom features. Why does standard 1-WL message passing fail?",
         options: [
-          "Because both graphs are 2-regular and every node has identical rooted neighborhood trees",
-          "Because 1-WL only operates on directed acyclic graphs",
-          "Because the number of nodes differs between the two graphs",
-          "Because Fiedler values are identical for all graphs"
+          "Every atom in both molecules has degree 2, so every node unrolls the exact same local neighborhood tree at every depth.",
+          "The 1-WL test only runs on directed graphs without cycles.",
+          "The two molecules contain different numbers of atoms and edges.",
+          "Both graphs have the exact same Fiedler eigenvalue lambda_2 = 0."
         ],
         correctIndex: 0,
-        explanation: "In both $C_6$ and $2 \\times C_3$, every node has degree 2 and identical symmetric neighborhoods at every depth, yielding identical 1-WL color signatures."
+        hint: "Count the neighbors of any single node in C6 and in 2 x C3, then count the neighbors of those neighbors.",
+        explanation: "Both $C_6$ and $2 \\times C_3$ are 2-regular 6-node graphs, so every node receives identical neighbor multisets at every round, freezing all 1-WL colors at `c1` even though their Fiedler values (`1.00` vs `0.00`) differ."
       }
     }
   ],
@@ -502,105 +534,189 @@ export const labG2GnnOversmoothingWl: LabDefinition<LabG2Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Spectral Oversmoothing",
-      kicker: "Graph Theory",
-      question: "What is the primary cause of spectral oversmoothing in deep Graph Neural Networks?",
+      title: "Root Cause of Spectral Oversmoothing",
+      kicker: "Spectral Theory",
+      question: "A team trains a 16-layer GCN on a large 3D structural mesh and discovers every node converges to almost the exact same feature vector. What mathematical mechanism drives this collapse?",
       options: [
-        "Vanishing gradients in the backward pass",
-        "Repeated low-pass graph Laplacian filtering that contracts node representations",
-        "Excessive parameter count in linear projection layers",
-        "Non-linear activation functions destroying feature norms"
+        "Gradient clipping forces all layer weights to equal zero after epoch one.",
+        "Repeated normalized neighborhood averaging acts as a low-pass Graph Laplacian filter that damps non-constant eigenmodes exponentially.",
+        "GCN layers use too many attention heads per edge.",
+        "Node degrees grow infinitely large whenever layer depth increases."
       ],
       correctIndex: 1,
-      hint: "Think about how repeated neighborhood averaging affects high-frequency differences across edges.",
-      explanation: "Message passing acts as graph Laplacian smoothing, which dampens high frequencies and collapses all node features into a uniform subspace."
+      hint: "Recall how repeated diffusion across the barbell bridge affected high-frequency differences across edges.",
+      explanation: "Each normalized GCN step contracts non-constant Laplacian eigenvectors toward zero; compounding that contraction over many layers drives all node embeddings toward one uniform subspace."
     },
     {
       id: "quiz-2",
-      title: "Dirichlet Energy",
+      title: "Interpreting Dirichlet Energy",
       kicker: "Metrics",
-      question: "How does the Dirichlet energy $E(X^{(l)}) = \\frac{1}{2} \\sum_{(u,v)} \\|x_u^{(l)} - x_v^{(l)}\\|^2$ behave as layer depth $L$ increases without skip connections?",
+      question: "On the barbell graph, you track Dirichlet energy $E(X^{(l)}) = \\frac{1}{2} \\sum_{(u,v)} \\|x_u^{(l)} - x_v^{(l)}\\|^2$ across an unregularized GCN stack. What does a plunge toward zero signify?",
       options: [
-        "It increases exponentially",
-        "It fluctuates randomly around its initial value",
-        "It decays monotonically toward zero",
-        "It remains constant across all layers"
+        "The model has achieved zero classification loss on both communities.",
+        "The graph has split into disconnected components with zero bridge edges.",
+        "Connected nodes have nearly identical embeddings, erasing the feature contrast needed to distinguish communities.",
+        "The Fiedler eigenvalue of the graph has increased to infinity."
       ],
       correctIndex: 2,
-      hint: "As representations become identical across nodes, consider what happens to pairwise differences.",
-      explanation: "As node embeddings converge toward a common value, pairwise differences across edges vanish, driving Dirichlet energy toward zero."
+      hint: "Inspect the squared difference term inside the Dirichlet energy sum.",
+      explanation: "Because Dirichlet energy sums squared feature differences across all edges, it approaches zero only when adjacent node vectors converge together, signaling severe oversmoothing."
     },
     {
       id: "quiz-3",
-      title: "Residual Mitigation",
-      kicker: "Architecture",
-      question: "How do residual skip connections help mitigate oversmoothing in deep GNNs?",
+      title: "Residual Skips vs Graph Attention",
+      kicker: "Mitigation",
+      question: "How do residual skip connections and GAT attention mitigate oversmoothing through two distinct mechanisms?",
       options: [
-        "By allowing each layer to retain a fraction of its input features from previous layers",
-        "By doubling the number of attention heads",
-        "By removing all edges between different communities",
-        "By enforcing orthogonal weight initializations"
+        "Residual skips anchor each node to a fraction of its own prior vector, whereas GAT dynamically downweights edges connecting dissimilar neighbors.",
+        "Residual skips delete inter-cluster edges permanently, whereas GAT uses fixed inverse-degree weights.",
+        "Both mechanisms convert the graph into a dense fully connected grid.",
+        "Residual skips eliminate the 1-WL limit completely, whereas GAT only works on 1-layer graphs."
       ],
       correctIndex: 0,
-      hint: "Residuals add a direct weighted path from input $X^{(l)}$ to $X^{(l+1)}$.",
-      explanation: "Blending aggregated neighbor features with original node features preserves local cluster separation and prevents energy collapse."
+      hint: "Compare what changed in Step 1 (self-retention anchor) versus Step 2 (data-dependent bridge gating).",
+      explanation: "Skip connections inject an identity path that preserves each node's prior features across layers, while GAT computes similarity-based softmax coefficients that suppress leakage across dissimilar bridges."
     },
     {
       id: "quiz-4",
-      title: "1-WL Expressivity Limit",
-      kicker: "Isomorphism",
-      question: "What theoretical limit governs the distinguishing power of standard message passing GNNs?",
+      title: "Graph Isomorphism and 1-WL",
+      kicker: "Expressivity",
+      question: "Which structural feature immediately distinguishes a connected 6-cycle ($C_6$) from two disjoint triangles ($2 \\times C_3$) even though 1-WL color refinement assigns identical labels to both?",
       options: [
-        "The Universal Approximation Theorem for MLPs",
-        "The 1-Weisfeiler-Lehman (1-WL) graph isomorphism test",
-        "The Nyquist-Shannon sampling theorem",
-        "The Courant-Fischer minimax theorem"
+        "The number of vertices in each graph.",
+        "The degree of every vertex in each graph.",
+        "The 1-WL neighbor multiset hash after 100 rounds.",
+        "Global invariants such as triangle counts or the Laplacian Fiedler eigenvalue $\\lambda_2$ (`1.00` vs `0.00`)."
       ],
-      correctIndex: 1,
-      hint: "Think of the iterative color-refinement algorithm on neighborhood multisets.",
-      explanation: "Standard neighborhood aggregation is at most as powerful as the 1-WL color refinement algorithm in distinguishing non-isomorphic graphs."
+      correctIndex: 3,
+      hint: "Compare the two local properties that match (node count, degree) against the global spectral readout beneath each panel.",
+      explanation: "Both graphs have 6 vertices and uniform degree 2, fooling 1-WL forever. However, $C_6$ is connected ($\\lambda_2 = 1.00$, zero triangles) while $2 \\times C_3$ has two components ($\\lambda_2 = 0.00$, two triangles)."
     },
     {
       id: "quiz-5",
-      title: "Graph Attention Networks",
-      kicker: "GAT",
-      question: "What key mechanism distinguishes GAT from standard GCN aggregation?",
+      title: "Why Sum Beats Mean for Multiset Expressivity",
+      kicker: "GIN Theory",
+      question: "According to Graph Isomorphism Network (GIN) theory, why is injective Sum aggregation strictly more expressive than Mean aggregation for distinguishing local graph neighborhoods?",
       options: [
-        "Fixed uniform edge weights based on inverse square root degrees",
-        "Data-dependent attention coefficients computed from feature similarities",
-        "Global pooling across all nodes in the graph simultaneously",
-        "Random dropout applied to adjacency matrix entries"
+        "Mean aggregation always crashes on graphs with self-loops.",
+        "Mean loses exact neighborhood size (e.g., two identical neighbors average to the same vector as four identical neighbors), whereas Sum preserves multiset cardinality.",
+        "Sum aggregation eliminates oversmoothing completely at infinite depth.",
+        "Mean aggregation requires computing full matrix inverses at every node."
       ],
       correctIndex: 1,
-      hint: "GAT computes dynamic edge weights using feature similarity rather than fixed degrees.",
-      explanation: "GAT evaluates feature-based attention weights for each neighbor, enabling selective filtering and suppressing cross-bridge oversmoothing."
+      hint: "Compare the mean versus the sum of the multiset {a, a} against {a, a, a, a}.",
+      explanation: "Mean pooling captures only the proportion of neighbor features and collapses multisets of different sizes with identical ratios; injective Sum aggregation preserves exact counts and reaches full 1-WL discriminative power."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "Semi-Supervised Classification with Graph Convolutional Networks",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Permutation Equivariance in Message Passing Neural Networks",
+      category: "theory",
+      markdown: "A graph has no canonical node ordering, so re-indexing nodes by any permutation matrix $P$ must permute the layer's output identically: $f(P A P^\\top, P X) = P f(A, X)$. Message Passing Neural Networks (MPNNs) satisfy permutation equivariance automatically by aggregating neighbor messages with a **permutation-invariant** set function (sum, mean, or attention-weighted sum) before applying a shared node update MLP. This architecture underpins physical mesh simulators such as MeshGraphNets.",
+      formula: "h_v^{(l+1)} = \\phi\\!\\left(h_v^{(l)},\\; \\bigoplus_{u \\in \\mathcal{N}(v)} \\psi\\!\\left(h_v^{(l)}, h_u^{(l)}, e_{uv}\\right)\\right)",
+      citations: ["kipf2017gcn", "pfaff2021"]
+    },
+    {
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "First-Order Spectral Approximation in GCNs",
       category: "architecture",
-      markdown: "Kipf and Welling (2017) introduced Graph Convolutional Networks (GCNs), approximating spectral graph convolutions with first-order local neighborhood averaging.",
-      formula: "H^{(l+1)} = \\sigma\\left(\\tilde{D}^{-\\frac{1}{2}} \\tilde{A} \\tilde{D}^{-\\frac{1}{2}} H^{(l)} W^{(l)}\\right)",
+      markdown: "Kipf and Welling (2017) derived the GCN propagation rule by truncating a Chebyshev polynomial spectral filter on the normalized Graph Laplacian $L_{\\text{sym}} = I - D^{-1/2} A D^{-1/2}$ to first order, then applying the **renormalization trick** $\\tilde{A} = A + I$ and $\\tilde{D}_{ii} = \\sum_j \\tilde{A}_{ij}$ to keep eigenvalues inside $[0, 2]$ and prevent numerical blowup. Symmetric degree normalization $1/\\sqrt{\\tilde{d}_u \\tilde{d}_v}$ balances messages between hubs and leaves while keeping the propagation matrix symmetric.",
+      formula: "H^{(l+1)} = \\sigma\\!\\left(\\tilde{D}^{-1/2} \\tilde{A} \\tilde{D}^{-1/2} H^{(l)} W^{(l)}\\right)",
       citations: ["kipf2017gcn"]
     },
     {
-      id: "dd-2",
-      title: "Powerful Graph Neural Networks (GIN)",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Dirichlet Energy as Quadratic Form of the Graph Laplacian",
       category: "theory",
-      markdown: "Xu et al. (2019) proved that message-passing GNNs are at most as powerful as the 1-WL test and formulated Graph Isomorphism Networks (GIN) to achieve maximum expressivity.",
-      formula: "h_v^{(k)} = \\Phi\\left( h_v^{(k-1)} + \\sum_{u \\in \\mathcal{N}_v} \\psi(h_u^{(k-1)}) \\right)",
+      markdown: "Writing node embeddings as rows of $X \\in \\mathbb{R}^{n \\times d}$, the **Dirichlet energy** equals $\\operatorname{Tr}(X^\\top L X) = \\frac{1}{2} \\sum_{(u,v) \\in \\mathcal{E}} \\|x_u - x_v\\|_2^2$, where $L = D - A$ is the unnormalized Graph Laplacian. Expanding $X$ in the orthonormal eigenbasis $L u_k = \\lambda_k u_k$ yields $E(X) = \\sum_{k=1}^n \\lambda_k \\|u_k^\\top X\\|_2^2$. Because repeated averaging scales every non-zero mode $k \\ge 2$ by a factor $|\\mu_k| < 1$, all energy in non-constant modes decays geometrically as $\\mu_k^{2l}$.",
+      formula: "E(X) = \\operatorname{Tr}(X^\\top L X) = \\sum_{k=2}^n \\lambda_k \\|u_k^\\top X\\|_2^2",
+      citations: ["kipf2017gcn", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Anisotropic Diffusion via GAT and Initial Residuals",
+      category: "architecture",
+      markdown: "Oversmoothing stems from isotropic (topology-only) diffusion across heterophilous or inter-community edges. **Residual skips** (including GCNII's initial residual $(1-\\alpha)\\tilde{P}H^{(l)} + \\alpha H^{(0)}$) inject a constant source term so the stationary state preserves node-specific input features. **Graph Attention Networks (GAT)** make the transition matrix state-dependent, acting as nonlinear anisotropic diffusion (analogous to Perona-Malik edge-preserving image smoothing) that preserves sharp boundaries between clusters.",
+      formula: "X^{(l+1)} = (1 - \\alpha) P(X^{(l)}) X^{(l)} + \\alpha X^{(l)}, \\qquad P_{ij}(X) = \\operatorname{softmax}_j\\!\\left(-\\beta \\|x_i - x_j\\|_2^2\\right)",
+      citations: ["kipf2017gcn", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "The 1-WL Hierarchy, GIN, and Higher-Order k-WL",
+      category: "theory",
+      markdown: "Xu et al. (2019) proved that any message-passing GNN is at most as discriminative as the **1-Weisfeiler-Lehman (1-WL)** color refinement test, and achieves that exact bound only when both neighborhood aggregation and readout are injective over multisets (realized by **GIN** using sum pooling plus an MLP). Surpassing 1-WL to distinguish $C_6$ from $2 \\times C_3$ requires higher-order $k$-WL tensor updates, subgraph GNNs, or positional encodings such as Laplacian eigenvectors and cycle counts.",
+      formula: "h_v^{(k)} = \\operatorname{MLP}^{(k)}\\!\\left((1 + \\epsilon^{(k)}) h_v^{(k-1)} + \\sum_{u \\in \\mathcal{N}(v)} h_u^{(k-1)}\\right)",
+      citations: ["xu2019gin", "lino2025dgn"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Spectral Shift Induced by Residual Anchoring",
+      category: "theory",
+      markdown: "Replacing propagation matrix $P$ with the lazy residual operator $P_\\alpha = (1 - \\alpha) P + \\alpha I$ maps every eigenvalue $\\mu_k \\in (-1, 1]$ to $(1 - \\alpha)\\mu_k + \\alpha$. For $\\alpha \\ge 0.5$, every eigenvalue becomes strictly positive and clustered near `1`, eliminating oscillatory sign flips on bipartite edges and dramatically slowing the decay rate of the barbell's Fiedler mode across 16 layers. In practice, pairing residuals with LayerNorm or PairNorm further stabilizes deep GNN training.",
+      formula: "\\mu_k(P_\\alpha) = (1 - \\alpha)\\mu_k(P) + \\alpha \\in [2\\alpha - 1,\\; 1]",
+      citations: ["kipf2017gcn", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Why Degree-Only Weights Leak Across Bottleneck Bridges",
+      category: "systems",
+      markdown: "On the 8-node barbell graph, nodes `v3` and `v4` each have degree `4` (three clique neighbors plus the bridge, plus self-loop gives `5`). Under plain GCN or Mean, roughly `20%` of `v3`'s incoming message at every layer comes straight from the opposite orange clique across the single bridge edge. Over `12` layers, that persistent `20%` cross-bridge flux equilibrates both cliques completely unless edge weights adapt to feature dissimilarity.",
+      formula: "w_{\\text{bridge}}^{\\text{GCN}} = \\frac{1}{\\sqrt{5 \\cdot 5}} = 0.20 \\gg w_{\\text{bridge}}^{\\text{GAT}} \\propto \\exp\\!\\left(-\\beta \\|x_3 - x_4\\|_2^2\\right)",
+      citations: ["kipf2017gcn"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Temperature Scaling and Attention Collapse Tradeoffs",
+      category: "systems",
+      markdown: "In `step-2`, raising `GAT Sharpness` acts as an inverse softmax temperature $\\beta$ on negative squared feature distance. Sharp attention blocks heterophilous bridge leakage cleanly, yet setting $\\beta$ excessively high in real multi-hop tasks introduces an honest engineering tradeoff: if every edge outside a node's immediate cluster receives zero weight, legitimate long-range signals can no longer travel across the graph, causing **over-squashing** or isolated subgraphs. Multi-head attention balances this by mixing sharp local heads with softer long-range heads.",
+      formula: "\\alpha_{ij} = \\frac{\\exp\\!\\left(-\\beta \\|x_i - x_j\\|_2^2\\right)}{\\sum_{k \\in \\mathcal{N}(i) \\cup \\{i\\}} \\exp\\!\\left(-\\beta \\|x_i - x_k\\|_2^2\\right)}",
+      citations: ["lippe2025uvadlc", "pfaff2021"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Oversmoothing vs Over-Squashing in Deep GNNs",
+      category: "theory",
+      markdown: "Deep GNNs actually battle two distinct geometric bottlenecks. **Oversmoothing** (shown here) happens when repeated low-pass averaging collapses node features toward a low-dimensional subspace. **Over-squashing** happens when exponentially many distant nodes must funnel information through a narrow structural bottleneck (like our single bridge edge `v3-v4`), causing Jacobians $\\|\\partial h_v^{(L)} / \\partial x_u^{(0)}\\|$ to vanish with distance. Graph rewiring and transformer-style global attention mitigate both.",
+      formula: "\\left\\| \\frac{\\partial h_v^{(L)}}{\\partial x_u^{(0)}} \\right\\| \\le C\\, \\left(A_{\\text{norm}}^L\\right)_{vu}",
+      citations: ["xu2019gin", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Asymptotic Stationary Subspace of Normalized GCN",
+      category: "theory",
+      markdown: "For a connected, non-bipartite graph, the Perron-Frobenius theorem guarantees that the symmetric normalized adjacency $\\hat{A} = \\tilde{D}^{-1/2} \\tilde{A} \\tilde{D}^{-1/2}$ has a unique top eigenvalue $\\mu_1 = 1$ with eigenvector $v_1 \\propto \\tilde{D}^{1/2} \\mathbf{1}$, while all remaining eigenvalues satisfy $|\\mu_k| < 1$. Therefore, as $L \\to \\infty$, $\\hat{A}^L X$ converges to a rank-1 projection onto $\\tilde{D}^{1/2} \\mathbf{1}$ whose scaled node features become completely indistinguishable up to node degree.",
+      formula: "\\lim_{L \\to \\infty} \\hat{A}^L X = \\frac{\\tilde{D}^{1/2}\\mathbf{1} \\mathbf{1}^\\top \\tilde{D}^{1/2}}{\\sum_i \\tilde{d}_i} X",
+      citations: ["kipf2017gcn", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Unfolding Graphs into Rooted Computation Trees",
+      category: "theory",
+      markdown: "A $t$-layer message-passing GNN computes each node's embedding strictly from its depth-$t$ **unfolded computation tree**, built by branching outward to all immediate neighbors (allowing revisits along edges). Because a tree cannot record whether two distinct branches actually meet back at the same vertex in the underlying graph, any two $d$-regular graphs produce identical infinite $d$-ary unfolding trees at every node, explaining why 1-WL and every standard MPNN collide on $C_6$ versus $2 \\times C_3$.",
+      formula: "T_v^{(0)} = \\{x_v\\}, \\qquad T_v^{(t)} = \\left(x_v,\\; \\{\\!\\{ T_u^{(t-1)} \\mid u \\in \\mathcal{N}(v) \\}\\!\\}\\right)",
       citations: ["xu2019gin"]
     },
     {
-      id: "dd-3",
-      title: "Graph Neural Networks & Spectral Oversmoothing",
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Algebraic Connectivity (Fiedler Eigenvalue) and Breaking 1-WL",
       category: "systems",
-      markdown: "UvA Deep Learning II covers spectral graph theory, Laplacian smoothing, Dirichlet energy decay, and mitigation techniques including residual connections and generalized dropedge.",
-      formula: "E(X) = \\frac{1}{2} \\text{Tr}(X^T L X)",
-      citations: ["lippe2025uvadlc"]
+      markdown: "For any undirected graph, the multiplicity of eigenvalue $\\lambda = 0$ of the Graph Laplacian $L = D - A$ equals the exact number of connected components. Thus the second-smallest eigenvalue $\\lambda_2(L)$, called the **Fiedler value** or **algebraic connectivity**, is strictly positive if and only if the graph is connected. For $C_6$, $\\lambda_2 = 2 - 2\\cos(2\\pi/6) = 1.00$, whereas for $2 \\times C_3$ (two components), $\\lambda_2 = 0.00$. Appending Laplacian positional encodings or local triangle counts to node features lets GNNs separate both graphs cleanly.",
+      formula: "\\lambda_2(L_{C_6}) = 2 - 2\\cos\\!\\left(\\frac{2\\pi}{6}\\right) = 1 > 0, \\qquad \\lambda_2(L_{2\\times C_3}) = 0",
+      citations: ["xu2019gin", "lippe2025uvadlc"]
     }
   ],
 

@@ -331,46 +331,46 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
     {
       id: "intro-1",
       kicker: "Information Basics",
-      title: "1. Surprise and Shannon Entropy",
-      body: "Seeing the sun rise each morning carries almost no surprise, whereas a sudden rare storm alert carries a great deal. Information theory scores an outcome with probability $p(x)$ by its **surprise** $-\\ln p(x)$: common events give small numbers and rare events give large ones. Averaging that surprise over all outcomes produces **Shannon entropy** $H[p] = -\\int p(x)\\ln p(x)\\,dx$, which is nature's unavoidable average surprise (and minimum average code length in nats) for draws from $p$. On the left panel, solid blue $p(x)$ shows a two-peaked (bimodal) target distribution with peaks at $x = -1.5$ and $x = 1.5$. On the right panel, the blue $H[p]$ bar records that fixed baseline uncertainty.",
+      title: "1. Surprise, Message Length, and Shannon Entropy",
+      body: "Imagine checking the weather forecast every morning. Hearing that a normal sunny day arrived feels unsurprising, while hearing a sudden tornado warning carries huge surprise. Information theory turns that feeling into a number using **surprise**, written as $-\\ln p(x)$ for an event with probability $p(x)$. Common events get small surprise numbers, and rare events get large surprise numbers.\n\nWhy does that matter in practice? Suppose you send weather reports using a compact code that gives short labels to common events and long labels to rare events. The shortest possible average label length is **Shannon entropy** $H[p]$, nature's unavoidable average surprise for draws from $p(x)$. We measure it here in **nats**, the natural-logarithm unit of surprise where one nat equals about `1.44` binary yes/no **bits**. On the left, solid blue $p(x)$ shows a two-peaked target curve with peaks at $x = -1.5$ and $x = 1.5$. On the right, the blue $H[p]$ bar sits at `1.88` nats on a labeled y-axis. Because $H[p]$ depends only on reality $p(x)$, watch the y-axis numbers rescale whenever taller bars appear on the next slides while blue $H[p]$ stays anchored at `1.88` nats.",
       callout:
-        "Because $H[p]$ depends only on the true target distribution $p(x)$, no choice of model curve can push that blue bar lower.",
+        "Because $H[p]$ depends only on the true distribution $p(x)$, changing your model never lowers nature's `1.88` nat baseline. Always read the y-axis ticks in nats if the chart zooms out.",
       presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 1.15 }
     },
     {
       id: "intro-2",
       kicker: "Model Mismatch",
-      title: "2. How Entropy Connects to Cross-Entropy and KL Divergence",
-      body: "Now suppose we fit that two-peaked reality $p(x)$ with a simpler single bell curve $q(x)$, drawn in solid amber with center $\\mu_q$ and spread $\\sigma_q$. When nature draws from $p(x)$ while our model scores surprise using $q(x)$, we pay **cross-entropy** $H(p,q) = -\\int p(x)\\ln q(x)\\,dx$, the purple bar on the right. Subtracting baseline entropy yields **Kullback-Leibler (KL) divergence** $KL(p \\parallel q) = H(p,q) - H[p]$, the amber bar of avoidable extra surprise caused by $q$ differing from $p$. Since $H[p]$ never moves, minimizing cross-entropy equals minimizing $KL(p \\parallel q)$.",
+      title: "2. From Entropy to Cross-Entropy and KL Divergence",
+      body: "Slide 1 measured the unavoidable surprise built into reality $p(x)$ itself. In machine learning, we rarely know $p(x)$ directly. Instead, we fit a simpler model curve $q(x)$ to mimic it. On the left, solid amber $q(x)$ is a single bell curve whose center is $\\mu_q$ and whose width is $\\sigma_q$. It tries to represent a two-peaked reality using only one peak.\n\nWhat happens when reality generates outcomes from $p(x)$ while our model charges surprise using $q(x)$? Our average surprise becomes **cross-entropy** $H(p,q)$, shown by the purple bar on the right. Subtracting the fixed blue baseline $H[p]$ leaves **Kullback-Leibler (KL) divergence**, $KL(p \\parallel q) = H(p,q) - H[p]$, shown as the amber bar. That amber bar counts the avoidable extra surprise caused purely by mismatch between $q$ and $p$. Because we cannot change nature's $H[p]$, shrinking cross-entropy during neural network training is identical to shrinking $KL(p \\parallel q)$. Next, we will see why flipping the order of $p$ and $q$ produces completely different model fits.",
       callout:
-        "Watch the right chart verify $H(p,q) = H[p] + KL(p \\parallel q)$ as the purple bar always sits exactly $KL(p \\parallel q)$ above blue $H[p]$.",
+        "Check the right bar chart: purple $H(p,q)$ always equals blue $H[p]$ plus amber $KL(p \\parallel q)$, because the dynamic y-axis rescales without clipping any bar.",
       presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 0.55 }
     },
     {
       id: "intro-3",
       kicker: "Divergence Asymmetry",
       title: "3. Forward Mass-Covering vs. Reverse Mode-Seeking KL",
-      body: "Crucially, KL divergence is not symmetric: $KL(p \\parallel q) \\neq KL(q \\parallel p)$ because each direction averages over a different curve. **Forward KL** $KL(p \\parallel q)$ (amber bar) averages over reality $p(x)$: leaving either true peak uncovered makes $\\ln(p/q)$ explode, forcing a **mass-covering** spread across both peaks like the dashed purple moment-matched fit $q^*(x)$. **Reverse KL** $KL(q \\parallel p)$ (green bar) averages over model draws $q(x)$: putting mass in the empty valley around $x = 0$ where $p(x)$ is tiny draws a steep penalty. That drives amber $q(x)$ to collapse onto one peak in **mode-seeking** fashion.",
+      body: "Slide 2 showed that $KL(p \\parallel q)$ measures extra surprise when averaging over real data $p(x)$. Surprisingly, KL divergence is not symmetric: $KL(p \\parallel q)$ does not equal $KL(q \\parallel p)$ because each direction averages over a different curve. **Forward KL** $KL(p \\parallel q)$ (amber bar) averages over reality $p(x)$. If amber $q(x)$ leaves either blue peak uncovered, $\\ln(p/q)$ grows huge and forces a **mass-covering** fit that stretches across both peaks like dashed purple $q^*(x)$.\n\n**Reverse KL** $KL(q \\parallel p)$ (green bar) flips the perspective and averages over samples drawn from our model $q(x)$. Placing model probability in the empty valley around $x = 0$, where true density $p(x)$ is tiny, triggers a steep penalty. That drives amber $q(x)$ to collapse tightly onto one peak in **mode-seeking** style. This split matters everywhere in Physical AI: imitation learning trained with forward KL can average across two valid paths and hit the obstacle between them, whereas reverse KL commits cleanly to one path at the risk of forgetting the other. Next, we leave pure curve fitting and ask how imperfect probabilities should guide real actions.",
       callout:
-        "Compare the low green $KL(q \\parallel p)$ bar when amber $q(x)$ hugs the right peak against the elevated amber $KL(p \\parallel q)$ bar.",
+        "Notice the y-axis zooming out to hold the tall amber $KL(p \\parallel q)$ bar when $q(x)$ sits on the right peak. Blue $H[p]$ looks shorter on screen only because the scale grew, yet its value stays fixed at `1.88` nats.",
       presetPatch: { view: "kl", muQ: 1.45, sigmaQ: 0.45 }
     },
     {
       id: "intro-4",
       kicker: "High-Stakes Decisions",
       title: "4. From Probabilities to Actions: Asymmetric Loss L12 and Deferral",
-      body: "Accurate probabilities only solve half the problem when errors carry unequal harm. Given biomarker score $x$, blue $p(C_1 \\mid x)$ is the chance of **Healthy** ($C_1$) and red $p(C_2 \\mid x)$ is the chance of **Disease** ($C_2$). Missing Disease incurs **false-negative cost** $L_{12} = L(C_1 \\mid C_2)$, while a false alarm costs $L_{21} = 1$ (an extra biopsy). Specialist review adds fixed **reject (deferral) cost** $\\lambda$. Class risks are $R_1(x) = L_{12} p(C_2 \\mid x)$ and $R_2(x) = L_{21} p(C_1 \\mid x)$, opening the amber deferral zone wherever $\\lambda < \\min(R_1(x), R_2(x))$.",
+      body: "Slides 1 through 3 focused on estimating probabilities $q(x)$ that match reality $p(x)$. In medicine, autonomous driving, and robotics, good probabilities are only half the job because we still must choose an action when mistakes cause unequal harm. Consider a diagnostic test with biomarker score $x$ and two possible true states. **Class** $C_1$ (blue curve) represents a **Healthy** patient, and **Class** $C_2$ (red curve) represents a patient with **Disease**. Predicting Healthy ($C_1$) when the patient truly has Disease ($C_2$) is a **false negative**, assigned penalty $L_{12}$ because illness goes untreated. Predicting Disease ($C_2$) when the patient is Healthy ($C_1$) is a **false alarm**, assigned baseline cost $L_{21} = 1$ for an extra follow-up test.\n\nTo pick the safest action at score $x$, we compute each choice's **expected risk**, multiplying mistake penalty by the chance of that mistake. Saying Healthy risks $R_1(x) = L_{12}\\,p(C_2 \\mid x)$, while saying Disease risks $R_2(x) = L_{21}\\,p(C_1 \\mid x)$. We also add a third option: defer uncertain cases to a human specialist at fixed **reject cost** $\\lambda$. Whenever waiting costs less than either guess, the amber abstention band turns on. That simple rule connects probability theory directly to real-world safety layers such as conformal prediction in later labs, and next we extend entropy to pairs of correlated sensors.",
       callout:
-        "For symmetric $0$-$1$ loss ($L_{12} = L_{21} = 1$), deferral simplifies to $\\max_k p(C_k \\mid x) < 1 - \\lambda$, matching the dashed amber reference line.",
+        "When false-negative and false-alarm costs are equal ($L_{12} = L_{21} = 1$), deferral activates wherever the higher class probability drops below $1 - \\lambda$ (the dashed amber line).",
       presetPatch: { view: "bayes", l12: 3.0, l21: 1.0, lambdaReject: 0.25 }
     },
     {
       id: "intro-5",
       kicker: "Shared Information",
       title: "5. Mutual Information: KL Divergence Against Independence",
-      body: "Entropy and KL divergence extend cleanly to two continuous sensor variables $(X, Y)$ linked by linear correlation coefficient $\\rho \\in (-1, 1)$. **Mutual information** $I(X;Y) = H[X] - H[X \\mid Y] = KL(p(x,y) \\parallel p(x)p(y))$ measures how much uncertainty about $X$ disappears once you read $Y$, or equivalently how far the joint density sits from complete independence. The tilted purple contour shows the 2D Gaussian spread: at $\\rho = 0$ it is circular and $I(X;Y) = 0$. As $|\\rho|$ approaches $1$, the ellipse narrows into a diagonal ridge and $I(X;Y) = -\\frac{1}{2}\\ln(1 - \\rho^2)$ grows rapidly.",
+      body: "Slides 1 through 3 measured surprise along one variable $x$, and Slide 4 turned beliefs into safe actions. Real robots and scientific instruments read many sensors at once, so we need a way to quantify how strongly two signals $X$ and $Y$ inform each other. Their linear coupling is captured by the **correlation coefficient** $\\rho$, which lies between $-1$ and $+1$. **Mutual information** $I(X;Y)$ measures how much average uncertainty about $X$ disappears once we observe $Y$.\n\nHere is why it connects straight back to Slide 2: mutual information is simply the KL divergence between the true joint density $p(x,y)$ and the independent product $p(x)p(y)$. On screen, the tilted purple contour outlines a 2D bell shape. When $\\rho = 0$, the contour is a circle, meaning reading $Y$ tells you nothing about $X$ and $I(X;Y) = 0$. As $|\\rho|$ approaches `1`, the ellipse squeezes into a sharp diagonal ridge and $I(X;Y)$ climbs rapidly, telling designers which sensors are redundant versus complementary. Next, you will take the controls yourself across all three views.",
       callout:
-        "Notice how tight diagonal correlation shrinks the conditional spread of $X$ given $Y$, pushing the green $I(X;Y)$ pill upward.",
+        "Watch how tight diagonal coupling narrows the vertical spread of $X$ at any fixed $Y$, lifting the green $I(X;Y)$ readout in nats.",
       presetPatch: { view: "mi", rho: 0.80 }
     }
   ],
@@ -380,33 +380,34 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       id: "step-1",
       title: "Explore Forward vs Reverse KL Fit",
       presetPatch: { view: "kl", muQ: 0.0, sigmaQ: 1.25 },
-      body: "Amber $q(x)$ starts at $\\mu_q = 0$, straddling the low-density valley between the two blue peaks at $x = -1.5$ and $x = 1.5$. That center choice keeps forward $KL(p \\parallel q)$ moderate while forcing amber $q(x)$ to waste probability over empty space. Drag the amber Mean $\\mu_q$ handle on the plot (or slide the $\\mu_q$ slider) rightward past $1.0$ to seat $q(x)$ directly over the right peak. Compare the amber $KL(p \\parallel q)$ bar with the green $KL(q \\parallel p)$ bar as the model abandons the left peak.",
+      body: "Now let us test the asymmetry from Slide 3 directly on the live plot. Amber $q(x)$ starts centered in the empty valley between the two blue peaks at $x = -1.5$ and $x = 1.5$. That compromise keeps forward $KL(p \\parallel q)$ moderate while forcing $q(x)$ to place probability over space where reality barely exists. On the right, read the y-axis scale in nats carefully as you explore: whenever the tallest bar grows, the axis zooms out so every bar stays unclipped.\n\nRemember that a **mode-seeking** fit focuses on one dense true peak instead of hedging across both. Use the amber Mean handle on the plot or the slider below to move $q(x)$ until it behaves like a mode-seeking fit locked onto the right peak. Watch amber $KL(p \\parallel q)$, green $KL(q \\parallel p)$, and the y-axis ticks respond while blue $H[p]$ remains anchored at `1.88` nats.",
       tryPrompt:
-        "Drag or slide Mean $\\mu_q$ to at least $1.0$ so $q(x)$ locks onto the right peak, then watch the green and amber KL bars split.",
+        "Reposition the bell curve $q(x)$ so it acts as a mode-seeking fit centered on the right peak rather than straddling the empty valley, then watch the two KL bars diverge.",
       whyExplanation:
-        "Because reverse KL weights $\\ln(q/p)$ by $q(x)$, vacating the empty valley around $x = 0$ trims wasted model mass and lowers the green bar. Meanwhile, forward KL weights $\\ln(p/q)$ by true density $p(x)$, so starving the uncovered peak at $x = -1.5$ makes that log-ratio blow up and drives the amber bar skyward.",
+        "You just demonstrated KL divergence asymmetry directly on a bimodal target. Moving the Gaussian onto the right peak cuts wasted model mass inside the empty valley around $x = 0$, keeping reverse $KL(q \\parallel p)$ low because it weights errors by $q(x)$. Meanwhile, forward $KL(p \\parallel q)$ weights errors by reality $p(x)$, so leaving the left peak at $x = -1.5$ uncovered drives the amber bar skyward and forces the y-axis scale in nats to zoom out while blue $H[p]$ stays at `1.88` nats.",
       takeaway:
-        "Forward KL spreads across every true peak to avoid infinite surprise, whereas reverse KL locks onto a single high-density mode.",
+        "Forward KL stretches across every true peak to avoid massive uncovered surprise, whereas reverse KL commits to one dense peak and ignores the other.",
       visibleControls: ["view", "muQ", "sigmaQ"],
       visibleLayers: ["kl-target", "gaussian-approx"],
       focusHandles: ["muQHandle"],
       goal: {
-        prompt: "Adjust Mean $\\mu_q \\ge 1.0$ to trigger reverse mode-seeking behavior.",
+        prompt: "Create a mode-seeking fit committed to the right data mode so forward KL far exceeds reverse KL.",
+        hint: "Look at where the positive blue peak sits along the horizontal axis and move the amber bell center away from the empty middle valley toward that peak.",
         check: (sim) => sim.view === "kl" && sim.muQ >= 1.0
       },
       microCheck: {
         question:
-          "What does forward KL divergence $KL(p\\|q)$ penalize heavily when $q$ is unimodal and $p$ is bimodal?",
+          "An autonomous robot learns from human demonstrations that pass either left or right around a pillar. Why can training a unimodal Gaussian policy with forward KL $KL(p \\parallel q)$ cause a crash?",
         options: [
-          "Regions where $q$ has non-zero density but $p$ is near zero.",
-          "Regions where target density $p(x)$ is high but $q(x)$ is near zero.",
-          "The mean difference between $p$ and $q$ without regard to variance.",
-          "The integral of $q$ over the entire real line."
+          "Forward KL refuses to place any probability on the left or right trajectories.",
+          "Forward KL tries to cover both separated peaks with one bell curve, placing peak probability directly in the obstacle valley between them.",
+          "Forward KL minimizes the exact same objective as reverse KL when the target is bimodal.",
+          "Forward KL lowers nature's Shannon entropy $H[p]$ until the obstacle disappears."
         ],
         correctIndex: 1,
-        hint: "Forward KL weights the log-ratio by target density $p(x)$.",
+        hint: "Ask where a single bell curve must sit to keep probability nonzero over two symmetric modes.",
         explanation:
-          "Forward KL takes an expectation under $p(x)$, so any region where $p(x)$ is large and $q(x)$ is tiny produces a massive positive penalty $\\ln(p/q)$."
+          "Because forward KL averages $\\ln(p/q)$ under true demonstrations $p$, leaving either branch uncovered causes a huge penalty. A single Gaussian compromises by spanning the gap and centering its mass directly on the low-density obstacle valley between the two safe paths."
       },
       formalization: {
         label: "KL Divergence Asymmetry",
@@ -422,25 +423,40 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
         {
           id: "bridge-2",
           kicker: "Bridge to Cross-Entropy",
-          title: "From KL Divergence to Cross-Entropy Loss",
-          body: "When we train a classifier or generative model with maximum likelihood, we adjust $q(x)$ to push down **cross-entropy** $H(p,q) = H[p] + KL(p \\parallel q)$. Notice that the blue bar $H[p]$ stacks underneath the amber bar $KL(p \\parallel q)$ to form the purple bar $H(p,q)$. Since true data entropy $H[p]$ is fixed by nature and ignores model weights, every drop in cross-entropy comes strictly from cutting the avoidable KL gap. That turns an abstract information bound into the everyday objective minimized across modern machine learning.",
+          title: "Why Training Loss Equals Entropy Plus Forward KL",
+          body: "In Step 1, you saw shifting the center of $q(x)$ separate forward KL from reverse KL. Now connect that geometry to how neural networks actually train. When we minimize negative log-likelihood (called **cross-entropy loss**) on real data, we never compute nature's unknown entropy $H[p]$ directly. Instead, we minimize purple $H(p,q)$.\n\nBecause $H(p,q) = H[p] + KL(p \\parallel q)$, the purple bar on the right always equals the fixed blue floor (`1.88` nats) stacked under the amber mismatch bar. Every bit of loss reduction during training therefore comes strictly from narrowing the amber KL gap. Next, you will see what happens to cross-entropy loss when a centered model becomes overly confident and ignores the outer peaks.",
           callout:
-            "Explore [Lab 0.2](#lab=flow-matching-vs-mse) to see density matching in continuous generative flows."
+            "Explore [Lab 0.2](#lab=flow-matching-vs-mse) to see why matching continuous distributions beats single-point MSE averaging."
         }
       ],
-      body: "Here $\\sigma_q = 1.25$ still spans both peaks of $p(x)$ near $x = -1.5$ and $x = 1.5$. That keeps the purple $H(p,q)$ bar fairly close to the blue $H[p]$ baseline. Now tighten the **Approximation Scale** $\\sigma_q$ slider below $0.6$ while leaving $\\mu_q$ near the middle. A skinny bell starves both outer peaks of density, so watch the purple cross-entropy bar surge far above the unmoving blue entropy floor.",
+      body: "Right now, amber $q(x)$ sits centered between the peaks with a broad enough spread to touch both blue modes. That keeps purple cross-entropy $H(p,q)$ close to `2.12` nats, only slightly above the `1.88` nat entropy floor.\n\nWhat happens when a model becomes overconfident around the center and starves the outer tails of probability? Keep the model centered and change its spread until under-covering both peaks inflates cross-entropy $H(p,q)$ well above `4.0` nats. Watch the y-axis ticks in nats rescale smoothly so you can compare the soaring purple bar against the unchanged `1.88` nat blue baseline.",
       tryPrompt:
-        "Reduce Approximation Scale $\\sigma_q$ below $0.6$ to starve the outer peaks and watch purple $H(p,q)$ surge.",
+        "Keep the bell curve centered and make it overly confident so tail starvation drives cross-entropy $H(p,q)$ above `4.0` nats while $H[p]$ stays at `1.88` nats.",
       whyExplanation:
-        "A Gaussian log-density falls off quadratically as $-(x - \\mu_q)^2 / (2\\sigma_q^2)$, so halving $\\sigma_q$ multiplies the surprise charged at both outer peaks at $\\pm 1.5$ by four. Blue $H[p]$ depends only on $p(x)$ and stays pinned, so every bit of that extra tail surprise flows directly into amber $KL(p \\parallel q)$ and purple $H(p,q)$.",
+        "You just triggered **tail starvation**, the exact failure that makes overconfident classifiers suffer exploding cross-entropy loss. A Gaussian log-density falls quadratically away from its center, so narrowing the spread sharply multiplies the surprise charged at both outer peaks at $x = \\pm 1.5$. Blue $H[p]$ stays locked at `1.88` nats because true data never changed, so every extra nat of tail surprise pours straight into amber $KL(p \\parallel q)$ and purple $H(p,q)$.",
       takeaway:
-        "Cross-entropy equals fixed target entropy plus forward KL divergence, so under-covering true tails inflates training loss.",
+        "An overconfident model that starves true data tails pays a steep cross-entropy penalty while nature's entropy floor never budges.",
       visibleControls: ["view", "muQ", "sigmaQ"],
       visibleLayers: ["entropy-bars"],
       focusHandles: ["muQHandle"],
       goal: {
-        prompt: "Set Approximation Scale $\\sigma_q < 0.6$ to observe cross-entropy inflation.",
+        prompt: "Trigger severe tail starvation with a centered curve so cross-entropy exceeds `4.0` nats.",
+        hint: "Leave the center near zero and tighten the Gaussian spread until both outer blue peaks sit far outside the amber bell.",
         check: (sim) => sim.view === "kl" && sim.sigmaQ < 0.6
+      },
+      microCheck: {
+        question:
+          "While tuning the model in Step 2, the blue $H[p]$ bar visibly shrank in pixel height on your screen even though its numeric value stayed at `1.88` nats. Why did that happen?",
+        options: [
+          "Narrowing $q(x)$ slightly reduced the randomness of the true data distribution $p(x)$.",
+          "The right chart automatically zoomed out its y-axis scale in nats so taller purple and amber bars stayed unclipped.",
+          "Shannon entropy depends inversely on the model variance $\\sigma_q^2$.",
+          "Cross-entropy transferred probability mass out of $H[p]$ and into $KL(q \\parallel p)$."
+        ],
+        correctIndex: 1,
+        hint: "Compare the numeric tick labels on the left edge of the bar chart before and after narrowing the model.",
+        explanation:
+          "Entropy $H[p]$ depends strictly on the fixed target $p(x)$, so its true value remains `1.88` nats. When tail starvation drives $H(p,q)$ upward, the y-axis ceiling expands so no bar clips, causing `1.88` nats to occupy a smaller fraction of the taller axis."
       },
       formalization: {
         label: "Cross-Entropy Identity",
@@ -456,39 +472,40 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
         {
           id: "bridge-3",
           kicker: "Bridge to Decision Bounds",
-          title: "Expected Bayes Risks and Deferral",
-          body: "Fitting accurate posteriors $p(C_1 \\mid x)$ (Healthy) and $p(C_2 \\mid x)$ (Disease) tells us what is likely, yet acting requires weighing the cost of each mistake. Predicting Healthy carries expected risk $R_1(x) = L_{12} p(C_2 \\mid x)$, while predicting Disease carries $R_2(x) = L_{21} p(C_1 \\mid x)$ with $L_{21} = 1$. Introducing a specialist review option adds a third action with fixed deferral cost $\\lambda$. The optimal Bayes rule picks whichever of $R_1(x)$, $R_2(x)$, or $\\lambda$ is smallest at every biomarker score $x$.",
+          title: "Turning Class Probabilities Into Safe Actions",
+          body: "In Steps 1 and 2, we saw how cross-entropy and KL divergence push a model toward accurate probabilities. Now we switch to the **Bayes & Reject** view to solve the next problem: choosing an action when mistakes carry unequal harm. Blue $p(C_1 \\mid x)$ is the posterior probability of **Healthy** ($C_1$), and red $p(C_2 \\mid x)$ is the posterior probability of **Disease** ($C_2$).\n\nSaying Healthy risks $R_1(x) = L_{12}\\,p(C_2 \\mid x)$, where $L_{12}$ is the penalty for missing Disease. Saying Disease risks $R_2(x) = L_{21}\\,p(C_1 \\mid x)$, where a false alarm costs $L_{21} = 1$. Asking a human specialist costs a fixed **reject cost** $\\lambda$. The optimal Bayes rule compares all three numbers at every score $x$ and chooses whichever action yields the smallest expected cost.",
           callout:
-            "Explore [Lab 0.3](#lab=adjoints-and-conformal) for conformal prediction sets and robust adjoint bounds."
+            "Explore [Lab 0.3](#lab=adjoints-and-conformal) to see how conformal prediction builds distribution-free uncertainty sets for safe deferral."
         }
       ],
-      body: "Right now this symmetric baseline sets false-negative cost $L_{12} = 1.0$ and reject cost $\\lambda = 0.55$. Because even a coin-flip point gives guessing risk $0.50 < 0.55$, deferral never pays off and there is zero amber band on screen. Raise **False-Neg Cost L12** to at least $2.5$ so missing a sick patient hurts far more than a false alarm, watching the red Disease zone expand leftward. Then lower **Reject Cost** $\\lambda$ to $0.30$ or below to make specialist review cheap enough to open an amber abstention band in the uncertain middle.",
+      body: "Notice the symmetric starting point on screen: missing Disease and raising a false alarm both cost `1.0`, while calling a specialist costs `0.55`. Even at the uncertain 50/50 crossing point, guessing only risks `0.50`, which is cheaper than `0.55`. As a result, no amber abstention zone appears.\n\nImagine deploying this model in a clinic where missing Disease is far worse than an extra scan, and a specialist review is cheap enough to protect borderline patients. Use the controls in this view to configure a safety-critical rule: make missing Disease carry a strongly asymmetric penalty (at least two and a half times a false alarm) AND make specialist review cheap enough to carve out an active amber deferral band around the shifted crossing point.",
       tryPrompt:
-        "Raise False-Neg Cost L12 $\\ge 2.5$ and lower Reject Cost $\\lambda \\le 0.30$ to shift the boundary leftward and open deferral.",
+        "Configure a safety-critical classifier where missing Disease carries a severe penalty relative to a false alarm and specialist review opens an active amber abstention zone.",
       whyExplanation:
-        "Multiplying $p(C_2 \\mid x)$ by $L_{12} \\ge 2.5$ inflates $R_1(x)$ everywhere Disease has non-negligible odds, so the crossover $R_1(x) = R_2(x)$ shifts leftward into lower biomarker scores. Cutting $\\lambda \\le 0.30$ drops deferral cost below $\\min(R_1(x), R_2(x))$ around that crossover, carving out the shaded amber zone where abstaining beats either guess.",
+        "You just derived both halves of asymmetric Bayesian decision theory visually. Inflating the false-negative cost $L_{12}$ multiplies the risk of saying Healthy everywhere Disease is plausible, shifting the decision boundary leftward to catch more sick patients. Making the deferral cost $\\lambda$ cheaper than guessing near the crossover drops $\\lambda$ below $\\min(R_1(x), R_2(x))$, carving out the amber band where abstaining beats either class prediction.",
       takeaway:
-        "Asymmetric false-negative costs push the decision boundary leftward to guard against missed disease, while low deferral cost $\\lambda$ creates an abstention zone.",
+        "Unequal mistake costs shift where you switch decisions, while an affordable deferral option opens an abstention zone around ambiguous inputs.",
       visibleControls: ["view", "l12", "lambdaReject"],
       visibleLayers: ["bayes-posteriors", "abstention-zones"],
       focusHandles: [],
       goal: {
-        prompt: "Set False-Neg Cost L12 $\\ge 2.5$ and Reject Cost $\\lambda \\le 0.30$ to open an abstention band.",
+        prompt: "Protect against missed Disease with a strongly asymmetric penalty (at least `2.5x` a false alarm) and open a visible amber deferral band.",
+        hint: "Increase the false-negative penalty so the red Disease region expands leftward, then make the specialist reject cost cheaper than the risk of guessing at the crossover.",
         check: (sim) => sim.view === "bayes" && sim.l12 >= 2.5 && sim.lambdaReject <= 0.30
       },
       microCheck: {
         question:
           "When does an abstention reject zone activate in general Bayesian decision theory with class risks $R_1(x), R_2(x)$ and reject cost $\\lambda$?",
         options: [
-          "When both posterior class probabilities exceed $0.9$.",
-          "When $\\lambda < \\min(R_1(x), R_2(x))$ (which simplifies to $\\max_k p(C_k \\mid x) < 1 - \\lambda$ under symmetric $0$-$1$ loss).",
-          "When the loss matrix is completely symmetric.",
-          "When prior probabilities are uniform."
+          "Whenever both posterior probabilities rise above `0.9` simultaneously.",
+          "Whenever $\\lambda < \\min(R_1(x), R_2(x))$, because calling the specialist is strictly cheaper than committing to either class.",
+          "Only when the loss matrix is completely symmetric ($L_{12} = L_{21}$).",
+          "Whenever class priors are uniform regardless of error costs."
         ],
         correctIndex: 1,
-        hint: "Deferring beats guessing whenever its fixed cost $\\lambda$ is strictly lower than the smaller expected class risk.",
+        hint: "The Bayes rule picks the action with the lowest expected risk among three options: Healthy, Disease, or Defer.",
         explanation:
-          "The Bayes rule chooses the lowest-risk action, so it defers whenever $\\lambda < \\min(R_1(x), R_2(x))$. In the special symmetric $0$-$1$ case ($L_{12} = L_{21} = 1$), $\\min(R_1, R_2) = 1 - \\max_k p(C_k \\mid x)$, giving $\\max_k p(C_k \\mid x) < 1 - \\lambda$."
+          "At each input $x$, the Bayes rule compares $R_1(x)$, $R_2(x)$, and $\\lambda$. Deferring wins whenever $\\lambda < \\min(R_1(x), R_2(x))$. In the symmetric `0`-`1` case ($L_{12} = L_{21} = 1$), that simplifies to $\\max_k p(C_k \\mid x) < 1 - \\lambda$."
       },
       formalization: {
         label: "Bayes Decision Rule with Reject",
@@ -504,24 +521,25 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
         {
           id: "bridge-4",
           kicker: "Bridge to Multivariate Information",
-          title: "From 1D Entropy to 2D Sensor Correlation",
-          body: "So far we measured surprise and KL divergence along a single axis $x$. In robotics and perception, we routinely track paired variables $(X, Y)$ such as two nearby sensors whose joint Gaussian distribution depends on linear correlation $\\rho$. Applying KL divergence between the true joint density $p(x,y)$ and the independent product $p(x)p(y)$ produces **mutual information** $I(X;Y) = H[X] - H[X \\mid Y]$. It counts exactly how much uncertainty about $X$ vanishes once we observe $Y$.",
+          title: "From One Variable to Two Coupled Sensors",
+          body: "Steps 1 through 3 examined single-variable surprise, cross-entropy loss, and asymmetric actions. Real robots combine pairs of sensors $(X, Y)$ such as an accelerometer and a velocity gauge whose errors often move together. Mutual information $I(X;Y)$ reuses KL divergence from Slide 2 in two dimensions: it compares the true joint distribution $p(x,y)$ against the independent product $p(x)p(y)$.\n\nIf knowing $Y$ changes nothing about $X$, the two contours match and $I(X;Y) = 0$. If $Y$ tightly predicts $X$, conditional uncertainty collapses and $I(X;Y)$ grows large. In the next step, watch the 2D Gaussian contour reshape as linear coupling strengthens.",
           callout:
-            "Watch the nearly circular contour at $\\rho = 0.1$ collapse into a narrow diagonal ridge as $|\\rho|$ increases."
+            "Remember that mutual information cares about the strength of linear coupling $|\\rho|$, not whether the two variables move together or oppositely."
         }
       ],
-      body: "In the Mutual Info view, $\\rho = 0.1$ draws an almost round purple contour. Learning vertical coordinate $Y$ barely narrows where horizontal coordinate $X$ can land, keeping $I(X;Y)$ near zero. Drag the **Correlation** $\\rho$ slider so its magnitude reaches at least $0.7$ (toward $0.95$ or $-0.95$). Watch the contour tilt and squeeze along the diagonal while the green $I(X;Y)$ pill climbs steeply.",
+      body: "On screen right now, the linear correlation is nearly zero, so the purple ellipse is almost a circle. Knowing the vertical sensor reading $Y$ barely narrows down the horizontal reading $X$, keeping mutual information $I(X;Y)$ near `0.005` nats.\n\nUse the correlation control to build a strongly coupled sensor pair (either positive or negative coupling works equally well) so that observing $Y$ eliminates more than half of the conditional variance of $X$ and lifts mutual information above `0.33` nats. Notice how the ellipse squeezes tightly along a diagonal line as shared information climbs.",
       tryPrompt:
-        "Push Correlation $\\rho$ so $|\\rho| \\ge 0.7$ and compare the squeezed diagonal ridge against the green $I(X;Y)$ pill.",
+        "Create a strongly coupled sensor pair (either positive or negative) whose diagonal contour pushes mutual information $I(X;Y)$ above `0.33` nats.",
       whyExplanation:
-        "In a bivariate Gaussian, observing $Y$ shrinks the conditional variance of $X$ by the exact factor $1 - \\rho^2$. Pushing $|\\rho|$ above $0.7$ cuts remaining spread more than in half, and plugging that shrinking factor into $I(X;Y) = -\\frac{1}{2}\\ln(1 - \\rho^2)$ causes mutual information to climb steeply toward infinity as $|\\rho| \\to 1$.",
+        "You just saw why mutual information depends only on coupling magnitude $|\\rho|$ and grows steeply near perfect alignment. In a 2D Gaussian, observing $Y$ shrinks the remaining variance of $X$ by the exact factor $1 - \\rho^2$. Once more than half of that variance disappears, the logarithmic formula $-\\frac{1}{2}\\ln(1 - \\rho^2)$ rises rapidly above `0.33` nats whether the diagonal tilts upward (positive correlation) or downward (negative correlation).",
       takeaway:
-        "Stronger correlation shrinks conditional variance by $1 - \\rho^2$, raising mutual information logarithmically.",
+        "Strong positive or negative correlation shrinks conditional variance by $1 - \\rho^2$, causing mutual information to climb steeply toward infinity.",
       visibleControls: ["view", "rho"],
       visibleLayers: ["correlation-ellipse"],
       focusHandles: [],
       goal: {
-        prompt: "Set correlation magnitude $|\\rho| \\ge 0.7$ to observe high mutual information.",
+        prompt: "Couple the two sensors strongly enough (positive or negative) that $I(X;Y)$ exceeds `0.33` nats.",
+        hint: "Try moving the correlation control far toward either end of its range and watch the ellipse tilt into a narrow diagonal ridge.",
         check: (sim) => sim.view === "mi" && Math.abs(sim.rho) >= 0.7
       },
       formalization: {
@@ -537,110 +555,203 @@ export const labM1DecisionKl: LabDefinition<LabM1Sim> = {
       id: "q1",
       title: "KL Divergence Asymmetry",
       question:
-        "Why is Kullback-Leibler divergence asymmetric, so that $KL(p\\|q) \\neq KL(q\\|p)$ in general?",
+        "Why does swapping the arguments of KL divergence produce two different behaviors, $KL(p \\parallel q) \\neq KL(q \\parallel p)$, on a two-peaked target?",
       options: [
-        "Because differential entropy is always non-negative.",
-        "Because forward KL weights log-errors by target density $p(x)$, whereas reverse KL weights them by approximating density $q(x)$.",
-        "Because cross-entropy is symmetric under coordinate reflection.",
-        "Because continuous probabilities must integrate to one."
+        "Because continuous probability densities can take negative values in the tails.",
+        "Because forward KL averages $\\ln(p/q)$ under reality $p(x)$ (penalizing uncovered true peaks), while reverse KL averages under model $q(x)$ (penalizing mass placed in empty valleys).",
+        "Because Shannon entropy $H[p]$ changes sign when you reverse the integration order.",
+        "Because reverse KL ignores the variance of the approximating Gaussian $q(x)$."
       ],
       correctIndex: 1,
-      hint: "Examine which distribution supplies the outer expectation weight in each integral.",
+      hint: "Look at which curve multiplies the log-ratio inside each integral.",
       explanation:
-        "Forward KL $KL(p\\|q)$ integrates under $p(x)$, penalizing regions where $p$ is high and $q$ is near zero (mass-covering). Reverse KL $KL(q\\|p)$ integrates under $q(x)$, penalizing regions where $q$ is high and $p$ is near zero (mode-seeking)."
+        "Forward KL integrates with respect to true density $p(x)$, so missing any true peak yields a massive penalty and encourages mass-covering fits. Reverse KL integrates with respect to model $q(x)$, penalizing model mass where $p(x)$ is tiny and encouraging mode-seeking fits."
     },
     {
       id: "q2",
-      title: "Abstention Reject Option",
+      title: "Why Entropy Floor Stays Fixed",
       question:
-        "What is the primary operational purpose of introducing a reject (deferral) cost $\\lambda$ in Bayesian decision theory with unequal costs like $L_{12}$?",
+        "In the KL bar chart, you narrow the model bell curve $q(x)$ until the blue $H[p]$ bar looks much shorter on screen. What actually happened to the value of $H[p]$?",
       options: [
-        "To speed up covariance matrix inversion during training.",
-        "To normalize posterior probabilities so they sum to $1.0$.",
-        "To open an abstention zone wherever deferring ($\\lambda$) carries lower expected risk than guessing either class.",
-        "To eliminate prior class probability biases."
+        "It decreased because a narrower model reduces nature's uncertainty.",
+        "It turned negative once cross-entropy crossed `4.0` nats.",
+        "It stayed fixed at `1.88` nats while the dynamic y-axis zoomed out to fit taller mismatch bars.",
+        "It shifted entirely into mutual information $I(X;Y)$."
       ],
       correctIndex: 2,
-      hint: "Compare the fixed deferral cost $\\lambda$ against the expected risks $R_1(x)$ and $R_2(x)$.",
+      hint: "Check whether the formula for $H[p]$ contains $q(x)$ anywhere, and notice the numeric y-axis ticks.",
       explanation:
-        "The reject option introduces a third action with fixed cost $\\lambda$. Whenever $\\lambda < \\min(R_1(x), R_2(x))$, deferring to a specialist achieves strictly lower expected risk than guessing either Healthy ($C_1$) or Disease ($C_2$)."
+        "Shannon entropy $H[p] = -\\int p(x)\\ln p(x)\\,dx$ depends solely on reality $p(x)$, so it stays constant at `1.88` nats. Tall cross-entropy bars cause the y-axis ceiling in nats to scale upward, making `1.88` nats appear visually shorter against a larger axis."
     },
     {
       id: "q3",
-      title: "Cross-Entropy Identity",
+      title: "Cross-Entropy Decomposition",
       question:
-        "How does cross-entropy $H(p,q)$ relate to Shannon entropy $H[p]$ and forward KL divergence $KL(p\\|q)$?",
+        "When training a model with cross-entropy loss $H(p,q)$, why does minimizing $H(p,q)$ automatically minimize forward KL divergence $KL(p \\parallel q)$?",
       options: [
-        "$H(p,q) = H[p] + KL(p\\|q)$",
-        "$H(p,q) = KL(p\\|q) - H[p]$",
-        "$H(p,q) = H[p] \\cdot KL(p\\|q)$",
-        "$H(p,q) = \\frac{1}{2}(H[p] + KL(p\\|q))$"
+        "Because $H(p,q) = H[p] + KL(p \\parallel q)$ and nature's entropy $H[p]$ does not depend on model parameters.",
+        "Because $H(p,q) = KL(p \\parallel q) - H[p]$ and $H[p]$ is always zero.",
+        "Because minimizing cross-entropy drives $KL(q \\parallel p)$ to infinity.",
+        "Because cross-entropy ignores both peaks when data is bimodal."
       ],
       correctIndex: 0,
-      hint: "Cross-entropy equals the true target entropy plus a non-negative divergence penalty.",
+      hint: "Split $-\\int p(x)\\ln q(x)\\,dx$ by adding and subtracting $\\ln p(x)$.",
       explanation:
-        "Expanding $-\\int p(x)\\ln q(x)\\,dx$ yields $-\\int p(x)\\ln p(x)\\,dx + \\int p(x)\\ln(p(x)/q(x))\\,dx = H[p] + KL(p\\|q)$."
+        "Cross-entropy decomposes identically into $H[p] + KL(p \\parallel q)$. Because $H[p]$ is independent of model weights, its gradient is zero, so every improvement in cross-entropy strictly reduces forward KL divergence."
     },
     {
       id: "q4",
-      title: "Mutual Information Limit",
+      title: "Negative Correlation and Mutual Information",
       question:
-        "For a bivariate Gaussian distribution with correlation coefficient $\\rho$, what happens to mutual information $I(X;Y)$ as $|\\rho|$ approaches $1$?",
+        "Suppose two sensors have correlation $\\rho = -0.85$ instead of $\\rho = +0.85$. How does mutual information $I(X;Y)$ compare between the two cases?",
       options: [
-        "It approaches zero.",
-        "It approaches negative infinity.",
-        "It approaches positive infinity.",
-        "It remains constant at $1.0$."
+        "It becomes negative because the slope of the diagonal is negative.",
+        "It drops to zero because opposite movements cancel out.",
+        "It is identical and strictly positive, because both couplings shrink conditional variance by the same factor $1 - \\rho^2$.",
+        "It doubles because negative correlation stores twice as many bits per nat."
       ],
       correctIndex: 2,
-      hint: "Evaluate $-\\frac{1}{2}\\ln(1 - \\rho^2)$ as $1 - \\rho^2$ shrinks toward zero.",
+      hint: "Check how the sign of $\\rho$ enters $-\\frac{1}{2}\\ln(1 - \\rho^2)$.",
       explanation:
-        "As $|\\rho| \\to 1$, $1 - \\rho^2 \\to 0^+$, so $-\\frac{1}{2}\\ln(1 - \\rho^2) \\to +\\infty$ because observing $Y$ eliminates nearly all conditional uncertainty about $X$."
+        "Mutual information measures how much knowing $Y$ shrinks uncertainty about $X$. Squaring $\\rho$ removes the sign, so $\\rho = -0.85$ and $\\rho = +0.85$ produce the exact same strictly positive value of $I(X;Y)$."
     },
     {
       id: "q5",
-      title: "Reject-Option Decision Boundary",
+      title: "Asymmetric Cost and Deferral",
       question:
-        "In a two-class Bayes classifier with symmetric $0$-$1$ loss ($L_{12} = L_{21} = 1$) and reject cost $\\lambda = 0.25$, when should the classifier abstain rather than assign a class?",
+        "In a medical screening test with Healthy ($C_1$) and Disease ($C_2$), suppose missing Disease costs $L_{12} = 4$ while a false alarm costs $L_{21} = 1$, and specialist deferral costs $\\lambda = 0.25$. At a score where $p(C_2 \\mid x) = 0.20$ and $p(C_1 \\mid x) = 0.80$, which Bayes action minimizes expected risk?",
       options: [
-        "Whenever both class likelihoods are strictly positive.",
-        "Whenever the prior probability of class 1 equals $0.5$.",
-        "Whenever the class conditional variances are unequal.",
-        "Whenever the maximum posterior probability $\\max_k p(C_k \\mid x)$ falls below $0.75$."
+        "Predict Healthy ($C_1$) immediately because `0.80` is the higher probability.",
+        "Predict Disease ($C_2$) directly because its expected risk is `0.80`, beating Healthy.",
+        "Never defer, because deferral only applies when both posteriors equal `0.50`.",
+        "Defer to the specialist, because $R_1 = 4(0.20) = 0.80$ and $R_2 = 1(0.80) = 0.80$, both far higher than $\\lambda = 0.25$."
       ],
       correctIndex: 3,
-      hint: "Compare expected $0$-$1$ error $1 - \\max_k p(C_k \\mid x)$ against the reject cost $\\lambda = 0.25$.",
+      hint: "Compute the three expected costs $R_1(x) = L_{12} p(C_2 \\mid x)$, $R_2(x) = L_{21} p(C_1 \\mid x)$, and $\\lambda$, then choose the smallest.",
       explanation:
-        "Under symmetric $0$-$1$ loss, predicting the higher-posterior class incurs expected risk $1 - \\max_k p(C_k \\mid x)$. Abstaining beats either class whenever $\\lambda < 1 - \\max_k p(C_k \\mid x)$, which equals $\\max_k p(C_k \\mid x) < 1 - 0.25 = 0.75$."
+        "Even though Healthy looks `80%` likely, saying Healthy carries risk $R_1 = 4 \\times 0.20 = 0.80$ and saying Disease carries risk $R_2 = 1 \\times 0.80 = 0.80$. Specialist review costs only $\\lambda = 0.25$, so abstaining cuts expected risk by more than a factor of three."
     }
   ],
 
   diveDeeper: [
     {
-      id: "gibbs-inequality",
-      title: "Gibbs Inequality & Non-Negativity Proof",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Source Coding Theorem, Nats vs Bits, and Differential Entropy",
       category: "theory",
       markdown:
-        "Applying Jensen's inequality to the strictly convex function $f(u) = -\\ln u$ shows that $KL(p\\|q) \\ge 0$ with equality if and only if $p(x) = q(x)$ almost everywhere. This guarantees that cross-entropy $H(p,q)$ is always bounded below by the true distribution's entropy $H[p]$.",
-      formula: "KL(p\\|q) \\geq 0",
+        "Shannon's source coding theorem proves that no prefix-free code can achieve an expected length shorter than the entropy of the source in the chosen log base. Using natural logarithms measures surprise in **nats**, whereas base-2 logarithms measure **bits**, with $1\\text{ nat} = 1/\\ln 2 \\approx 1.4427\\text{ bits}$. For continuous densities $p(x)$, **differential entropy** replaces the sum with an integral; unlike discrete entropy, $h[p]$ can become negative for very sharp densities and shifts by $+\\ln|a|$ under coordinate rescaling $x \\mapsto ax$. In this lab's bimodal mixture, $h[p] \\approx 1.878\\text{ nats}$.",
+      formula: "h[p] = -\\int p(x)\\ln p(x)\\,dx = H_2[p]\\cdot\\ln 2",
       citations: ["bishop2006prml"]
     },
     {
-      id: "bayes-risk-derivation",
-      title: "Asymmetric Bayes Risk Derivation",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Gibbs Inequality and Non-Negativity of Forward KL",
       category: "theory",
       markdown:
-        "Minimizing overall expected risk requires weighting each posterior probability $p(C_j \\mid x)$ by the consequence matrix entry $L_{ij}$. When false negatives carry a much larger penalty $L_{12}$ than false positives $L_{21}$, the optimal decision threshold shifts away from the symmetric $0.5$ midpoint.",
-      formula: "R(\\alpha_i \\mid x) = \\sum_j L_{ij} p(C_j \\mid x)",
+        "Expanding cross-entropy by adding and subtracting $\\ln p(x)$ gives $H(p,q) = H[p] + KL(p \\parallel q)$. Because $f(u) = -\\ln u$ is strictly convex, Jensen's inequality guarantees **Gibbs' inequality**: $KL(p \\parallel q) \\ge 0$ with equality if and only if $p(x) = q(x)$ almost everywhere. Unlike differential entropy $h[p]$, relative entropy $KL(p \\parallel q)$ is invariant under smooth invertible coordinate changes, because the Jacobian determinants in the numerator and denominator cancel cleanly.",
+      formula: "KL(p\\|q) = -\\int p(x)\\ln\\frac{q(x)}{p(x)}\\,dx \\ge -\\ln\\int p(x)\\frac{q(x)}{p(x)}\\,dx = 0",
       citations: ["bishop2006prml"]
     },
     {
-      id: "differential-entropy",
-      title: "Differential Entropy vs Discrete Entropy",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Moment Projection (M-Projection) vs Information Projection (I-Projection)",
       category: "theory",
       markdown:
-        "Unlike discrete Shannon entropy, continuous differential entropy $h[p]$ can become negative when a density concentrates within a narrow interval and shifts under coordinate rescaling. Relative entropy $KL(p\\|q)$, however, remains invariant under smooth invertible coordinate transformations.",
-      formula: "h[p] = -\\int p(x) \\ln p(x)\\,dx",
+        "Minimizing forward KL over an exponential family (such as a Gaussian) yields the **moment projection** (M-projection), whose stationary equations force the model's mean and covariance to match the true distribution's exact moments $\\mu^*, \\Sigma^*$. Minimizing reverse KL yields the **information projection** (I-projection), as used in mean-field variational inference; it has multiple local optima on multimodal targets, each locking onto a single mode to keep $q(x)$ near zero wherever $p(x) \\approx 0$.",
+      formula: "\\arg\\min_{q\\in\\mathcal{Q}} KL(p\\|q) \\text{ matches moments; } \\arg\\min_{q\\in\\mathcal{Q}} KL(q\\|p) \\text{ locks modes}",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Optimal Bayes Decision Rule and Asymmetric Abstention",
+      category: "theory",
+      markdown:
+        "With zero diagonal loss ($L_{11} = L_{22} = 0$), expected risk for predicting Healthy ($C_1$) is $R_1(x) = L_{12} p(C_2 \\mid x)$ and for predicting Disease ($C_2$) is $R_2(x) = L_{21} p(C_1 \\mid x)$. Without abstention, the decision boundary shifts from $p(C_2 \\mid x) = 0.5$ to $p(C_2 \\mid x) = L_{21}/(L_{12} + L_{21})$. Adding a fixed deferral action with cost $\\lambda$ partitions the input space into three optimal regions determined by $\\arg\\min\\{R_1(x), R_2(x), \\lambda\\}$. Note that if $\\lambda \\ge L_{12}L_{21}/(L_{12} + L_{21})$, the abstention band vanishes completely.",
+      formula: "p_{\\text{cross}}(C_2\\mid x) = \\frac{L_{21}}{L_{12}+L_{21}}, \\quad \\lambda_{\\max} = \\frac{L_{12}L_{21}}{L_{12}+L_{21}}",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "Joint Differential Entropy and Gaussian Mutual Information",
+      category: "theory",
+      markdown:
+        "For any jointly distributed continuous variables $(X, Y)$, mutual information equals $h[X] + h[Y] - h[X,Y] = KL(p(x,y) \\parallel p(x)p(y))$. For a bivariate Gaussian with standard deviations $\\sigma_X, \\sigma_Y$ and correlation $\\rho$, the determinant of the covariance matrix is $\\sigma_X^2 \\sigma_Y^2 (1 - \\rho^2)$. Plugging this determinant into the Gaussian entropy formula cancels $\\sigma_X, \\sigma_Y$, and $2\\pi e$ identically, proving that $I(X;Y)$ depends purely on $\\rho$ and is invariant to marginal rescaling.",
+      formula: "I(X;Y) = \\frac{1}{2}\\ln\\frac{\\det\\Sigma_X\\,\\det\\Sigma_Y}{\\det\\Sigma_{XY}} = -\\frac{1}{2}\\ln(1-\\rho^2)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Why Multimodal Policies Fail Under Forward KL Regression",
+      category: "architecture",
+      markdown:
+        "In behavioral cloning with Gaussian outputs, maximizing log-likelihood minimizes empirical forward KL $KL(p_{\\text{demo}} \\parallel q_\\theta)$. When demonstrations split equally between passing left and right of an obstacle, the unique Gaussian M-projection averages the two branches and assigns maximum density to the collision zone at $x = 0$. Modern robotics resolves this by replacing unimodal Gaussians with mixture density networks, diffusion policies, or flow matching (Labs `0.2` and `M.7`), which represent multiple modes without averaging them away.",
+      formula: "\\nabla_\\theta KL(p\\|q_\\theta) = -\\mathbb{E}_{x\\sim p}\\!\\left[\\nabla_\\theta \\ln q_\\theta(x)\\right]",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Maximum Likelihood Estimation as Empirical Forward KL Minimization",
+      category: "theory",
+      markdown:
+        "Given $N$ independent samples $x_1, \\dots, x_N$ drawn from $p(x)$, the average negative log-likelihood $-\\frac{1}{N}\\sum_{i=1}^N \\ln q_\\theta(x_i)$ converges by the law of large numbers to the cross-entropy $H(p, q_\\theta) = H[p] + KL(p \\parallel q_\\theta)$. Dropping the parameter-independent term $H[p]$ shows that MLE implicitly minimizes forward KL even when $p(x)$ is completely unknown. This equivalence holds for every cross-entropy classifier and autoregressive language model.",
+      formula: "\\hat{\\theta}_{\\text{MLE}} = \\arg\\min_\\theta \\left(-\\frac{1}{N}\\sum_{i=1}^N \\ln q_\\theta(x_i)\\right) \\approx \\arg\\min_\\theta KL(p\\|q_\\theta)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Quadratic Tail Penalties and Dynamic Scale Stability",
+      category: "systems",
+      markdown:
+        "A Gaussian log-density contains the quadratic penalty $-(x - \\mu_q)^2/(2\\sigma_q^2)$, so shrinking $\\sigma_q$ by a factor of two quadruples the cross-entropy penalty at both bimodal peaks near $x = \\pm 1.5$. On finite floating-point hardware, overconfident models also risk numerical underflow unless computed in log-space (`logsumexp`). In the canvas bar chart, selecting nice integer y-axis ceilings (`[3, 4, 6, 8, 10, 12, 16, 20, 24, 30, 36, 45, 60]`) keeps $H(p,q) = H[p] + KL(p \\parallel q)$ visually unclipped while displaying the active scale in nats.",
+      formula: "-\\ln q(x) = \\frac{1}{2}\\ln(2\\pi\\sigma_q^2) + \\frac{(x - \\mu_q)^2}{2\\sigma_q^2}",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Posterior Calibration vs Decision Threshold Tuning",
+      category: "systems",
+      markdown:
+        "Separating probability estimation from the loss matrix $L_{ij}$ is a key architectural principle in safety-critical ML. You train one calibrated classifier to estimate $p(C_j \\mid x)$ accurately, and then you adjust action thresholds and deferral cost $\\lambda$ downstream as clinical costs or robot operating conditions change without retraining the neural backbone. If you instead bake class weights directly into the loss during training, the raw network outputs no longer represent true calibrated posteriors.",
+      formula: "\\alpha^*(x) = \\arg\\min_{i \\in \\{1, 2, \\text{defer}\\}} R(\\alpha_i \\mid x)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Width of the Asymmetric Deferral Interval",
+      category: "theory",
+      markdown:
+        "Because $p(C_1 \\mid x) + p(C_2 \\mid x) = 1$, the lower boundary of the abstention band occurs where $R_1(x) = \\lambda$, giving $p(C_2 \\mid x) = \\lambda / L_{12}$. The upper boundary occurs where $R_2(x) = \\lambda$, giving $p(C_1 \\mid x) = \\lambda / L_{21}$, or $p(C_2 \\mid x) = 1 - \\lambda / L_{21}$. Consequently, raising $L_{12}$ moves the lower threshold sharply toward zero to catch even unlikely disease cases, while keeping $L_{21} = 1$ holds the upper threshold fixed at $1 - \\lambda$.",
+      formula: "\\frac{\\lambda}{L_{12}} < p(C_2\\mid x) < 1 - \\frac{\\lambda}{L_{21}}",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Data Processing Inequality and Mutual Information Bounds",
+      category: "theory",
+      markdown:
+        "If variables form a Markov chain $X \\to Y \\to Z$ (for instance, true scene state $X$, camera image $Y$, and compressed representation $Z$), the **data processing inequality** proves that $I(X;Z) \\le I(X;Y)$. No deterministic or noisy post-processing can create new mutual information about $X$ that was not already captured by the sensor $Y$. This fundamental bound explains why information bottleneck methods and sensor placement matter before training larger models.",
+      formula: "X \\to Y \\to Z \\implies I(X;Z) \\le I(X;Y)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Divergence as Redundancy Goes to Perfect Linear Coupling",
+      category: "systems",
+      markdown:
+        "Unlike a discrete variable whose mutual information is capped by $\\min(H[X], H[Y])$, continuous Gaussian mutual information grows without bound as $|\\rho| \\to 1$ because knowing $Y$ pins $X$ to an arbitrarily thin slice of the real line. In real hardware, finite sensor quantization noise $\\epsilon$ prevents exact zero conditional variance, capping achievable mutual information at $\\approx \\frac{1}{2}\\ln(\\text{SNR} + 1)$ nats (the Shannon-Hartley channel capacity law).",
+      formula: "\\text{Var}(X \\mid Y=y) = \\sigma_X^2 (1 - \\rho^2), \\quad \\lim_{|\\rho|\\to 1^-} I(X;Y) = +\\infty",
       citations: ["bishop2006prml"]
     }
   ],

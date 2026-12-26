@@ -219,40 +219,40 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "intro-1",
       kicker: "Discrete Bottleneck",
       title: "Routing Gradients Through Discrete Choices",
-      body: "Suppose a robot controller picks one of three actuators (`Cat 0`, `Cat 1`, `Cat 2`) using unnormalized log-scores called **logits** $s_i$. Standard `argmax` is a flat staircase jump, so its zero derivative blocks backpropagation. Left (top on mobile) plots 50 purple draws inside the equilateral **2-simplex** ($y_i \\ge 0$, $y_0 + y_1 + y_2 = 1$), where corners are one-hot picks and the interior holds blends, plus an orange mean ring and blue handle. Right (bottom on mobile) compares amber **REINFORCE** and blue pathwise variance bars above probability bars.",
-      callout: "Relaxing discrete decisions onto the 2-simplex restores smooth gradient flow into upstream logits.",
+      body: "Imagine a robotic arm picking one of three gripper modes (`Cat 0`, `Cat 1`, or `Cat 2`) to grasp a slippery object. A neural network scores each option with an unnormalized number called a **logit**, written $s_i$ where the subscript $i$ indexes the three choices. Choosing the winning mode with a hard `argmax` acts like a staircase step that stays completely flat everywhere except at sudden jumps. Because a flat step has zero slope, standard backpropagation cannot tell the network how to adjust $s_i$ to improve future grasps.\n\nLook at the left panel (top on mobile) right now. The equilateral triangle is the **2-simplex**, the set of all probability triples $(y_0, y_1, y_2)$ with non-negative weights $y_i \\ge 0$ summing to `1`. Its three sharp corners represent pure one-hot picks, while its interior holds soft blends across all three modes. The 50 purple dots show relaxed draws, the orange ring marks their average, and the blue handle at the bottom tunes smoothness. On the right panel (bottom on mobile), amber and blue bars compare gradient noise above the three average mode probabilities. Next, we separate randomness from the learnable logits so gradients can enter this triangle.",
+      callout: "Hard `argmax` has zero slope almost everywhere, so relaxing discrete picks onto the 2-simplex restores smooth gradient flow.",
       presetPatch: { view: "simplex", tau: 2.2, logit0: 1.0, kSelect: 3 }
     },
     {
       id: "intro-2",
       kicker: "Reparameterization",
       title: "The Gumbel-Max Trick",
-      body: "How do you differentiate through a random draw without differentiating through the dice roll itself? Draw independent uniform numbers $u_i \\sim \\mathrm{Uniform}(0, 1)$ and transform them into **Gumbel noise** $g_i = -\\ln(-\\ln u_i)$, inverting the double-exponential CDF $F(g) = \\exp(-\\exp(-g))$. Adding $g_i$ to each logit $s_i$ and taking $\\arg\\max_i (s_i + g_i)$ produces exact samples from `softmax(s)`. Just like the Gaussian reparameterization trick in variational autoencoders ([Lab D.2](#lab=vae-hierarchical-iwae-flow-priors)), this **Gumbel-Max reparameterization** moves all randomness outside the learnable parameters.",
-      callout: "Gumbel noise isolates stochasticity outside the logit node so the sampling step is deterministic given g.",
+      body: "Slide 1 showed why a hard choice blocks gradients, yet another obstacle sits right behind it: picking a mode randomly is a dice roll, and you cannot take a derivative through a dice roll directly. We need a way to pull randomness out of the network's weights so the sampling step becomes a fixed mathematical formula of the logits $s_i$. Without that separation, we would be stuck with noisy black-box trial and error.\n\nThe **Gumbel-Max trick** solves this by drawing independent uniform numbers $u_i$ between `0` and `1` and transforming each into **Gumbel noise**, $g_i = -\\ln(-\\ln u_i)$. Here $g_i$ follows a skewed bell curve from extreme-value statistics that models the maximum of random fluctuations. Remarkably, adding $g_i$ to each logit $s_i$ and picking the largest total, $\\arg\\max_i (s_i + g_i)$, produces an exact categorical draw matching `softmax(s)`. Just like the Gaussian reparameterization trick in [Lab D.2](#lab=vae-hierarchical-iwae-flow-priors), every source of randomness now enters from outside the learnable parameters. Next, we replace that final hard `argmax` cliff with a smooth slope.",
+      callout: "Adding external Gumbel noise $g_i$ to each logit $s_i$ isolates randomness outside the learnable parameters.",
       presetPatch: { view: "simplex", tau: 1.2, logit0: 1.2, kSelect: 3 }
     },
     {
       id: "intro-3",
       kicker: "Continuous Relaxation",
       title: "Gumbel-Softmax on the Probability Simplex",
-      body: "Gumbel-Max solves the randomness placement problem, yet `argmax` itself is still a flat jump with zero gradient. The **Gumbel-Softmax (Concrete) relaxation** swaps `argmax` for a temperature-scaled softmax, $y_i = \\exp((s_i + g_i)/\\tau) / \\sum_j \\exp((s_j + g_j)/\\tau)$, governed by positive **temperature** $\\tau > 0$. Warm values like $\\tau = 2.20$ squash gaps between noisy logits, parking purple dots in the triangle interior as soft blends. Cooling $\\tau$ toward `0.45` and below magnifies the gap for the winning score, snapping samples sharply into the discrete corners.",
-      callout: "Temperature τ smoothly interpolates between discrete one-hot corners and soft interior averages.",
+      body: "Slide 2 moved randomness outside the logits with $s_i + g_i$, yet taking `argmax` over those noisy scores still leaves a flat staircase with zero derivative. To build a trainable bridge, the **Gumbel-Softmax relaxation** (also called the **Concrete distribution**) swaps hard `argmax` for a temperature-scaled softmax. A positive dial called **temperature**, written $\\tau > 0$, divides every noisy logit before exponentiating, producing a smooth probability vector $y_i$ inside the 2-simplex.\n\nWhy is this single dial so interesting? When $\\tau$ is warm (such as `2.20` on Slide 1), dividing by $\\tau$ shrinks the gaps between competing scores and pulls the 50 purple dots into the middle of the triangle as soft fractional mixtures. Those blends never exist on real discrete hardware, creating an approximation artifact called **relaxation bias**. Cooling $\\tau$ down toward `0.45` (shown now on screen) magnifies the winning margin and snaps the purple cloud toward the sharp one-hot corners, shrinking bias. Next, we inspect the hidden cost of cooling $\\tau$ too far.",
+      callout: "Cooling temperature $\\tau$ pushes relaxed purple dots out of the soft interior toward the discrete one-hot corners.",
       presetPatch: { view: "simplex", tau: 0.45, logit0: 1.2, kSelect: 3 }
     },
     {
       id: "intro-4",
       kicker: "Bias vs Variance",
       title: "Pathwise Jacobian vs REINFORCE Score Function",
-      body: "With a smooth sample $y$ available, two estimators compete to compute logit gradients for a payoff vector $r$. **REINFORCE** (amber bar) is an unbiased score-function estimator that avoids differentiating through sampling, but single-draw reward feedback creates high noise. The **Gumbel-Softmax pathwise gradient** (blue bar) differentiates directly through softmax, picking up an explicit $1/\\tau$ Jacobian factor that keeps variance tiny at warm $\\tau$ (`0.003` at $\\tau = 2.20$) at the cost of relaxation bias. Cool $\\tau$ too hard and $1/\\tau$ spikes variance above REINFORCE; compare score-function basics in [Lab M.1](#lab=bayes-decision-kl-divergence).",
-      callout: "Cooling τ lowers relaxation bias while inflating the 1/τ Jacobian variance.",
+      body: "Slide 3 showed that cooling temperature $\\tau$ makes relaxed samples nearly discrete, so you might wonder why we do not set $\\tau$ near zero immediately. Look at the two horizontal variance bars in the right panel while evaluating reward vector $r = [1, 0, -1]$. The amber bar shows **REINFORCE**, a score-function estimator that avoids differentiating through sampling and stays unbiased on average, yet single-draw reward feedback creates steady gradient noise.\n\nThe blue bar shows the **Gumbel-Softmax pathwise gradient**, which differentiates straight through softmax and multiplies every slope by $1/\\tau$. At warm temperatures, $1/\\tau$ is small and blue variance stays tiny at the price of relaxation bias. At cold $\\tau = 0.25$ on screen right now, the softmax cliff turns razor-sharp and $1/\\tau$ inflates blue variance past amber REINFORCE, echoing the score-function basics in [Lab M.1](#lab=bayes-decision-kl-divergence). Next, we scale from one winner to $k$ distinct items.",
+      callout: "Cooling $\\tau$ trims relaxation bias, yet the $1/\\tau$ Jacobian factor can drive pathwise variance above unbiased REINFORCE.",
       presetPatch: { view: "simplex", tau: 0.25, logit0: 1.5, kSelect: 3 }
     },
     {
       id: "intro-5",
       kicker: "Combinatorial Subsets",
       title: "Differentiable Top-K Subset Selection",
-      body: "Many robot perception and routing layers must pick $k$ distinct items out of $N$ (here $N = 8$ sensors) rather than just one winner. Repeating temperature-scaled softmax $k$ times while subtracting previously chosen probability mass yields continuous **inclusion probabilities** $p_i \\in [0, 1]$ (blue bars) without replacement. Normalization preserves the exact **subset cardinality** $\\sum_{i=1}^8 p_i = k$ at every temperature, matching the orange exact top-$k$ mask boxes more sharply as $\\tau$ cools. This extends directly to discrete reward optimization in [Lab 2.3](#lab=agentic-cad-grpo).",
-      callout: "Relaxed top-k selection keeps exact subset budgets differentiable with respect to item scores.",
+      body: "Slides 1 through 4 focused on choosing a single winner out of three categories. Many robotics pipelines face a broader problem: activating a sparse budget of $k$ distinct items out of $N$ candidates, such as selecting the three best cameras out of eight sensors (`Item 0` through `Item 7`). Hard sorting is piecewise constant and blocks gradients just like `argmax`, so neural routing needs a smooth relaxation that picks $k$ items without duplicates.\n\nLook at the switched Top-K Subset view right now. Each horizontal blue bar shows a candidate's continuous **inclusion probability** $p_i$ in $[0, 1]$, built by running $k$ sequential softmax rounds while suppressing prior winners. Orange outlines mark the exact discrete top-$k$ set, and the right panel tracks **subset cardinality**, $\\sum_{i=1}^8 p_i = k$. Normalization preserves that budget at every temperature, feeding into [Lab 2.3](#lab=agentic-cad-grpo) and [Lab D.6](#lab=sinkhorn-birkhoff-ot-permutations).",
+      callout: "Differentiable top-k sampling relaxes hard subset masks into smooth inclusion bars whose total always equals the budget $k$.",
       presetPatch: { view: "topk", tau: 0.8, logit0: 1.2, kSelect: 3 }
     }
   ],
@@ -261,18 +261,27 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
     {
       id: "step-1",
       title: "Cool Temperature to Vertex Concentration",
-      body: "At warm temperature $\\tau = 2.20$, dividing noisy logits $(s_i + g_i)$ by a large number shrinks every gap. Consequently, all 50 purple dots gather inside the 2-simplex (`Cat 0`, `Cat 1`, `Cat 2`). Interior points represent soft fractional blends rather than crisp single actuators, creating relaxation bias during training. Drag the blue handle left or lower Temperature tau to `0.45` or below so samples migrate into the discrete corners and the orange mean ring follows the winner.",
-      tryPrompt: "Lower temperature tau to 0.45 or below so samples concentrate near simplex vertices.",
+      body: "Now put Slide 3's temperature dial to work on the live 2-simplex. Right now, the sampler starts in a warm, heavily blurred regime where dividing noisy logits $(s_i + g_i)$ by a large $\\tau$ compresses every gap between the three modes. As a result, all 50 purple dots hover near the center of the triangle, representing unrealistic fractional mixtures rather than crisp single-actuator choices.\n\nUse the blue handle on the simplex track or the Temperature slider to transition the sampler out of the blurred interior into a sharp, near-discrete regime. Watch the purple sample cloud migrate into the three one-hot corners and observe how the orange sample-mean ring shifts toward the highest-scoring category (`Cat 0`). Notice also what happens to the right-panel gradient variance bars as the sample cloud sharpens.",
+      tryPrompt: "Transition the 2-simplex sampler from a blurred interior cloud into a sharp near-discrete regime concentrated tightly at the one-hot vertices.",
       presetPatch: { view: "simplex", tau: 2.2, logit0: 1.0, kSelect: 3 },
       visibleControls: ["tau", "logit0"],
       visibleLayers: ["simplex"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Shrinkage of $\\tau$ amplifies exponential gaps inside softmax, forcing the largest noisy entry $s_i + g_i$ to dominate and pushing purple dots tightly toward one-hot triangle vertices.",
-      takeaway: "Annealing $\\tau$ transitions training from smooth continuous optimization to sharp discrete decisions.",
+      whyExplanation: "You just eliminated heavy relaxation bias in the Concrete simplex sampler. Reducing $\\tau$ magnifies the numerical gap between the winning noisy logit and its rivals inside the exponential function, collapsing soft interior mixtures onto one-hot triangle corners where forward samples behave like true discrete choices.",
+      takeaway: "Cooling temperature transforms smooth interior mixtures into sharp near-one-hot samples at the simplex corners.",
       goal: {
-        prompt: "Cool temperature tau to 0.45 or lower in Simplex view.",
+        prompt: "Concentrate the purple sample cloud tightly onto the discrete one-hot corners of the 2-simplex.",
+        hint: "Drag the blue handle leftward (or reduce Temperature tau) so winning noisy logit margins expand inside softmax.",
         check: (sim: LabD5Sim) => sim.view === "simplex" && sim.tau <= 0.45,
-        progressText: (sim: LabD5Sim) => `tau = ${sim.tau.toFixed(2)} (target <= 0.45)`
+        progressText: (sim: LabD5Sim) => {
+          const res = computeGumbelSimplex({
+            logits: [sim.logit0, 0.4, -0.8],
+            tau: sim.tau,
+            numSamples: 50,
+            seed: 42
+          });
+          return `tau = ${sim.tau.toFixed(2)} | Cat 0 Mean: ${res.softmaxMean[0].toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Gumbel-Softmax Relaxation",
@@ -280,41 +289,51 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What happens to Gumbel-Softmax samples as temperature tau approaches zero?",
+        question: "A discrete policy trains with Gumbel-Softmax over three robot gaits. If you anneal temperature $\\tau$ close to zero, how do the relaxed outputs $y$ behave inside the 2-simplex?",
         options: [
-          "Samples spread uniformly across the interior of the triangle",
-          "Samples concentrate at the discrete one-hot vertices of the simplex",
-          "Samples collapse to the exact center (1/3, 1/3, 1/3)",
-          "Gumbel noise disappears completely"
+          "They spread evenly across the entire triangle interior to maximize entropy.",
+          "They snap tightly onto the discrete one-hot vertices, matching hard categorical draws.",
+          "They collapse onto the uniform center point $(1/3, 1/3, 1/3)$ regardless of logits.",
+          "The Gumbel noise terms $g_i$ vanish so the same vertex is always chosen deterministically."
         ],
         correctIndex: 1,
-        explanation: "Dividing noisy logits by tiny $\\tau$ amplifies gaps between the largest and remaining entries, pushing softmax outputs toward one-hot corners."
+        hint: "Think about what dividing $(s_i + g_i)$ by a tiny positive number does to the largest score inside softmax.",
+        explanation: "Dividing noisy logits by a very small $\\tau$ amplifies the gap between the maximum entry and all others. Softmax then pushes nearly `100%` of the weight onto the winning vertex while still keeping stochasticity from the Gumbel noise."
       }
     },
     {
       id: "step-2",
       title: "Pathwise 1/tau Variance Blowup",
-      body: "Now look closely at the right panel while starting at cold temperature $\\tau = 0.35$. Why is the blue Gumbel Pathwise variance bar (`0.405`) nearly four times taller than the amber REINFORCE bar (`0.108`)? Cold $\\tau$ sharpens the softmax cliff so the chain rule multiplies every sample fluctuation by $1/\\tau$, destabilizing gradient steps even though bias looks small. Raise Temperature tau to `0.90` or higher to calm that Jacobian multiplier and watch the blue bar drop cleanly below amber REINFORCE.",
-      tryPrompt: "Raise temperature tau to 0.90 or higher to lower pathwise gradient variance.",
+      body: "Step 1 showed how cooling $\\tau$ sharpens samples onto the corners, yet that crispness creates a severe numerical artifact for optimization. Look closely at the right panel right now. Starting in a cold regime, the blue Gumbel Pathwise variance bar sits almost four times higher than the amber REINFORCE bar, even though pathwise gradients are normally chosen for their stability.\n\nWhy does the blue bar explode at cold temperatures? Differentiating through a steep softmax cliff introduces a $1/\\tau$ multiplier that turns tiny random Gumbel perturbations into violent gradient spikes. Adjust the temperature control to calm that Jacobian slope until blue pathwise variance drops well below the amber REINFORCE baseline, showing why real training schedules start warm before cooling gradually.",
+      tryPrompt: "Calm the softmax Jacobian slope until blue Gumbel pathwise gradient variance falls well below the amber REINFORCE baseline.",
       presetPatch: { view: "simplex", tau: 0.35, logit0: 1.2, kSelect: 3 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Jacobian Scaling",
           title: "Why Very Low Temperature Hurts Gradients",
-          body: "Differentiating the relaxed sample $y(s, g; \\tau)$ with respect to logit $s_i$ produces the exact Jacobian multiplier $(y_i / \\tau)(r_i - y \\cdot r)$. Near a sharp transition, tiny Gumbel noise shifts make that slope huge, causing cold temperatures to suffer worse gradient variance than unbiased REINFORCE. In practice, models train warm early on for calm gradients and anneal $\\tau$ down gradually. Watch the blue bar shrink below amber as you warm $\\tau$ next.",
-          callout: "Compare the blue Gumbel pathwise bar against the amber REINFORCE bar while warming τ."
+          body: "Step 1 proved that small $\\tau$ shrinks the visual gap between relaxed samples and discrete corners. Now connect that geometry to the chain rule that updates neural network weights. Differentiating the expected reward $y \\cdot r$ with respect to logit $s_i$ produces the exact pathwise gradient $(y_i / \\tau)(r_i - y \\cdot r)$, where $r_i$ is the payoff of choice $i$.\n\nNotice the explicit $1/\\tau$ factor sitting right in front. Whenever a sample lands near a sharp decision boundary between two corners, small changes in Gumbel noise $g$ swing the slope wildly and inflate gradient variance far past unbiased REINFORCE. That is why practical architectures begin training at a warmer temperature for steady gradient updates and anneal $\\tau$ downward only as logits mature. Next, watch the blue variance bar drop below amber as you warm the sampler.",
+          callout: "Watch the blue Gumbel pathwise bar shrink below the amber REINFORCE bar as the $1/\\tau$ slope calms down."
         }
       ],
       visibleControls: ["tau", "logit0"],
       visibleLayers: ["variance"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Warming $\\tau$ from 0.35 to 0.90 cuts the explicit $1/\\tau$ multiplier by more than half, collapsing blue pathwise variance from 0.405 down to 0.053 (well under amber REINFORCE at 0.108) at the cost of modest relaxation bias.",
-      takeaway: "Warm temperatures stabilize pathwise gradients while cold temperatures reduce bias.",
+      whyExplanation: "You just resolved the cold-temperature Jacobian instability of Gumbel-Softmax. Increasing $\\tau$ flattens the softmax transition cliff and cuts the explicit $1/\\tau$ chain-rule factor, shrinking blue pathwise gradient variance far below unbiased REINFORCE while accepting a modest amount of continuous relaxation bias.",
+      takeaway: "Warm temperatures keep pathwise gradient variance calm, whereas cold temperatures shrink bias at the risk of $1/\\tau$ variance spikes.",
       goal: {
-        prompt: "Raise temperature tau to 0.90 or higher in Simplex view.",
+        prompt: "Stabilize the pathwise estimator so its gradient variance falls well under half of the amber REINFORCE variance.",
+        hint: "Move the blue handle rightward (or warm Temperature tau) to reduce the $1/\\tau$ Jacobian factor and watch the blue bar shorten below amber.",
         check: (sim: LabD5Sim) => sim.view === "simplex" && sim.tau >= 0.9,
-        progressText: (sim: LabD5Sim) => `tau = ${sim.tau.toFixed(2)} (target >= 0.90)`
+        progressText: (sim: LabD5Sim) => {
+          const res = computeGumbelSimplex({
+            logits: [sim.logit0, 0.4, -0.8],
+            tau: sim.tau,
+            numSamples: 50,
+            seed: 42
+          });
+          return `Pathwise Var: ${res.gumbelGradVar.toFixed(3)} vs REINFORCE: ${res.reinforceGradVar.toFixed(3)}`;
+        }
       },
       formalization: {
         label: "Pathwise Logit Gradient",
@@ -322,41 +341,50 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Why does lowering tau too far destabilize Gumbel-Softmax training?",
+        question: "An engineer trains a discrete latent model with Gumbel-Softmax fixed at a very cold $\\tau = 0.05$ from epoch 1, and the training loss oscillates wildly. What is the root cause?",
         options: [
-          "It removes the bias term permanently",
-          "The 1/tau Jacobian factor inflates pathwise gradient variance sharply",
-          "It converts logits into negative probabilities",
-          "It prevents the simplex coordinates from summing to 1"
+          "Cold temperature makes the estimator biased toward uniform probabilities.",
+          "The $1/\\tau$ factor in the softmax Jacobian amplifies sample fluctuations into high-variance gradient spikes.",
+          "Cold temperature turns softmax outputs negative and violates simplex normalization.",
+          "Cold temperature removes the reward signal $r_i$ from the chain rule."
         ],
         correctIndex: 1,
-        explanation: "Differentiating through $(s_i + g_i)/\\tau$ introduces a $1/\\tau$ factor that blows up gradient variance near zero temperature."
+        hint: "Inspect how temperature $\\tau$ appears in the denominator of $\\partial(y \\cdot r)/\\partial s_i$.",
+        explanation: "Differentiating through $(s_i + g_i)/\\tau$ pulls a $1/\\tau$ factor straight into the gradient. At $\\tau = 0.05$, that twentyfold slope multiplier magnifies noise whenever samples sit near a boundary, destabilizing optimization."
       }
     },
     {
       id: "step-3",
       title: "Relaxed Top-K Subset Matching",
-      body: "Switching to Top-K Subset view shows eight ranked candidates (`Item 0` through `Item 7`, scores `2.2` down to `-1.4`). Each blue bar displays its continuous inclusion probability $p_i \\in [0, 1]$, while orange boxes outline the true discrete top-$k$ set (currently $k = 3$). At warm $\\tau = 1.20$, mass smears across all eight bars (`0.53` down to `0.20`), blurring winners and losers together. Cool Temperature tau to `0.35` or below to push mass strongly onto the highest-ranked items and drain the tail.",
-      tryPrompt: "Lower temperature tau to 0.35 or below in Top-K view.",
+      body: "Now we shift from choosing one actuator on a triangle to selecting a sparse bank of $k = 3$ active sensors out of eight ranked candidates (`Item 0` through `Item 7`). Each horizontal blue bar shows that candidate's continuous inclusion probability $p_i \\in [0, 1]$, while the orange outlines mark the true discrete top-$k$ subset.\n\nRight now, the sampler starts warm, so probability mass leaks across all eight bars (`Item 0` barely passes half probability while low-scoring `Item 7` still collects noticeable weight). Adjust the temperature control to sharpen the relaxed selection so probability concentrates strongly inside the orange exact-mask boxes and drains away from the bottom-ranked tail items.",
+      tryPrompt: "Sharpen the relaxed top-k inclusion bars so probability mass concentrates inside the orange exact boxes and drains from the lowest-ranked tail items.",
       presetPatch: { view: "topk", tau: 1.2, logit0: 1.2, kSelect: 3 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Subsets",
           title: "Selecting k Items Differentiably",
-          body: "Picking one actuator uses a single categorical draw, but selecting a sparse bank of $k$ sensors requires choosing $k$ distinct candidates without replacement. To keep that selection differentiable, the layer runs $k$ sequential temperature-scaled softmax passes, subtracting prior probability mass after each round so winners are not picked twice. Normalization then ensures every item stays in $[0, 1]$ and the total matches $k$ exactly. Next, cool $\\tau$ to watch relaxed blue bars sharpen inside the orange exact boxes.",
-          callout: "Watch blue probability bars sharpen onto top-ranked candidates as τ cools."
+          body: "Steps 1 and 2 explored single-choice categorical sampling on the 2-simplex. Real sensor routing, sparse attention, and feature selection often require choosing $k$ distinct items out of $N$ without replacement. A naive trick of taking $k$ independent softmax draws would repeatedly pick the same top-scoring item.\n\nInstead, differentiable top-$k$ relaxation runs $k$ sequential temperature-scaled softmax passes. After each pass, it subtracts a large penalty proportional to the probability just assigned, smoothly masking out earlier winners so subsequent rounds focus on the next best candidates. A final bounded rescaling keeps every inclusion weight $p_i$ inside $[0, 1]$ while locking their sum strictly to $k$. Next, cool $\\tau$ in Top-K Subset view and watch the blue bars snap cleanly toward the orange discrete mask.",
+          callout: "Sequential masked softmax passes select $k$ distinct items without replacement while keeping gradients alive."
         }
       ],
       visibleControls: ["view", "tau", "kSelect"],
       visibleLayers: ["topk"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Sharper sequential softmax rounds allocate much higher probability to the top score first (`Item 0` jumps from 0.53 to 0.73) and starve the lowest item (`Item 7` drops from 0.20 to 0.03), while keeping Sum of Prob fixed at 3.000.",
-      takeaway: "Differentiable top-k layers approximate hard subset selection with smooth gradients.",
+      whyExplanation: "You just tightened a continuous top-k subset relaxation toward the exact discrete mask. Cooling $\\tau$ steepens every sequential softmax round, driving weight upward onto the top three ranked items while starving the lowest-scoring tail candidates near zero without ever breaking smooth differentiability.",
+      takeaway: "Cooling temperature pulls continuous top-k inclusion weights tightly onto the exact combinatorial winners while preserving gradients.",
       goal: {
-        prompt: "Lower temperature tau to 0.35 or below in Top-K view.",
+        prompt: "Sharpen the top-k relaxation until the top-ranked candidates dominate inside the orange boxes and the bottom tail drains near zero.",
+        hint: "Cool Temperature tau leftward (via the blue handle or slider) in Top-K Subset view and watch the bottom blue bars shrink toward `0.00`.",
         check: (sim: LabD5Sim) => sim.view === "topk" && sim.tau <= 0.35,
-        progressText: (sim: LabD5Sim) => `tau = ${sim.tau.toFixed(2)} (target <= 0.35)`
+        progressText: (sim: LabD5Sim) => {
+          const res = computeTopKSubsetSampling({
+            scores: [2.2, 1.8, 1.3, 0.9, 0.3, -0.2, -0.8, -1.4],
+            kSelect: sim.kSelect,
+            tau: sim.tau
+          });
+          return `Top Item: ${res.relaxedInclusion[0].toFixed(2)} | Tail Item: ${res.relaxedInclusion[7].toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Cardinality Constraint",
@@ -364,41 +392,43 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What is the key advantage of a continuous top-k subset relaxation?",
+        question: "Why does a differentiable top-k layer subtract previously assigned weight between sequential softmax passes instead of simply multiplying one softmax vector by $k$?",
         options: [
-          "It allows gradients to flow through discrete subset selection",
-          "It eliminates item scoring completely",
-          "It forces all items to share equal weight",
-          "It ignores the target budget k"
+          "Multiplying one softmax vector by $k$ can exceed `1.0` on top items and fails to model selection without replacement.",
+          "Sequential passes are required to make all eight candidate scores identical.",
+          "One softmax vector cannot be differentiated with respect to item scores.",
+          "Subtracting weight removes the temperature parameter $\\tau$ from the layer."
         ],
         correctIndex: 0,
-        explanation: "Relaxed inclusion weights remain differentiable with respect to item scores while respecting budget $k$."
+        hint: "Check what happens if a single item has softmax probability `0.6` and you multiply by $k = 3$.",
+        explanation: "Scaling one softmax by $k$ would give winning items invalid weights above `1.0` rather than choosing $k$ distinct items. Masking out prior winners across $k$ passes models sampling without replacement while respecting $p_i \\in [0, 1]$."
       }
     },
     {
       id: "step-4",
       title: "Subset Cardinality Conservation",
-      body: "In resource-constrained robots, you might start allowing only $k = 2$ active sensors and later double the compute budget to $k = 4$. Starting at crisp $\\tau = 0.30$ and $k = 2$, look at the right readout: `Target Budget k: 2` and `Sum of Prob: 2.000`. Why does the sum track $k$ instead of `1.000`? Because each of the $k$ selected slots contributes unit expected mass, so total **expected cardinality** equals $\\sum_{i=1}^8 p_i = k$. Raise Subset Size k to `4` or higher and confirm the sum tracks the expanded orange boxes.",
-      tryPrompt: "Raise Subset Size k to 4 or higher and inspect the probability sum readout.",
+      body: "In Step 3, you sharpened the selection for a fixed three-sensor budget, and you may have noticed the green `Sum of Prob` line on the right panel holding steady. Real robots often change compute budgets on the fly, activating only a few sensors during quiet cruising and expanding to half or more of the sensor suite during cluttered navigation.\n\nRight now, the layer runs at a crisp temperature with only two active slots, so `Target Budget k: 2` matches `Sum of Prob: 2.000`. Expand the active budget until at least half of the eight available candidates are enclosed by orange exact-mask outlines, and verify that the continuous inclusion probabilities conserve the new expected cardinality identically.",
+      tryPrompt: "Expand the active subset budget to at least half of the eight candidates and verify that total inclusion probability tracks the expanded orange mask.",
       presetPatch: { view: "topk", tau: 0.3, logit0: 1.2, kSelect: 2 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Budget Conservation",
           title: "Scaling Relaxed Inclusion Mass",
-          body: "Standard categorical probabilities sum to `1.0` because exactly one item wins. For a $k$-element subset, every candidate either belongs (`1`) or stays out (`0`). The expected count of chosen items therefore equals the sum of marginal inclusion probabilities $p_i$. Rescaling after $k$ masked softmax passes keeps each entry inside $[0, 1]$ while guaranteeing that `Sum of Prob` matches target budget $k$ identically across every temperature.",
-          callout: "Notice Sum of Prob tracks Target Budget k exactly at every budget setting."
+          body: "Standard single-choice probabilities on the 2-simplex always sum to `1.0` because exactly one category wins. When selecting a $k$-element subset, every item carries a binary membership indicator $m_i \\in \\{0, 1\\}$ that sums to $k$. By linearity of expectation, the sum of marginal inclusion probabilities $\\sum_i \\mathbb{E}[m_i]$ must also equal $k$ exactly.\n\nIn the relaxed layer, clamped rescaling after the $k$ masked passes enforces both constraints at once: no individual bar can exceed `1.0`, and the green `Sum of Prob` readout locks to $k$ across every temperature from blurry to crisp. This conservation law carries directly into [Lab D.6](#lab=sinkhorn-birkhoff-ot-permutations), where every row and column of a matching matrix must sum to `1` simultaneously.",
+          callout: "Notice that `Sum of Prob` locks onto `Target Budget k` identically at every budget and temperature."
         }
       ],
       visibleControls: ["kSelect", "tau"],
       visibleLayers: ["topk"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Expanding $k$ runs additional masked selection rounds and shifts the normalization target to $k$, so orange exact-mask outlines enclose four items instead of two and total continuous mass rises identically to 4.000.",
-      takeaway: "Top-k relaxations maintain exact expected cardinality across every temperature.",
+      whyExplanation: "You just confirmed exact cardinality conservation across a changing subset budget. Expanding the target slot count executes additional masked softmax rounds and shifts the bounded normalization sum to match the new $k$, widening the orange exact-mask outlines while keeping total continuous inclusion mass equal to the active budget.",
+      takeaway: "Differentiable top-k layers conserve exact expected subset size $\\sum_i p_i = k$ across every budget and temperature.",
       goal: {
-        prompt: "Raise Subset Size k to 4 or higher in Top-K view.",
+        prompt: "Expand the active subset budget to include at least half of the eight candidates while maintaining exact cardinality balance.",
+        hint: "Raise the Subset Size k slider until at least four items show orange outlines and confirm Sum of Prob matches that count.",
         check: (sim: LabD5Sim) => sim.view === "topk" && sim.kSelect >= 4,
-        progressText: (sim: LabD5Sim) => `k = ${sim.kSelect} (target >= 4)`
+        progressText: (sim: LabD5Sim) => `Active Budget: ${sim.kSelect} of 8 candidates`
       },
       formalization: {
         label: "Expected Cardinality",
@@ -406,15 +436,16 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
         citations: ["jang2017gumbel", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What do the relaxed inclusion probabilities sum to in differentiable top-k selection?",
+        question: "A perception network uses a differentiable top-k layer to pick $k = 5$ LiDAR sectors out of $N = 16$ at warm temperature $\\tau = 1.5$. What must the sum of all 16 relaxed inclusion probabilities equal?",
         options: [
-          "Always 1.0 regardless of k",
-          "The target subset cardinality k",
-          "The total candidate count N",
-          "The temperature parameter tau"
+          "Always `1.0`, because probabilities across all 16 sectors must form one categorical distribution.",
+          "Exactly `5.0`, matching the target subset cardinality $k$ regardless of temperature.",
+          "Exactly `16.0`, because every candidate sector is scored during forward inference.",
+          "Roughly `1.5`, scaling linearly with the relaxation temperature $\\tau$."
         ],
         correctIndex: 1,
-        explanation: "Each item has inclusion probability in $[0, 1]$, and their sum equals the selected subset size $k$."
+        hint: "Think about the expected count of active `1` indicators inside any $k$-element binary mask.",
+        explanation: "Every valid binary mask of size $k$ has exactly $k$ ones, so by linearity of expectation the marginal inclusion probabilities always sum to $k = 5$, even when smoothed at warm temperature."
       }
     }
   ],
@@ -424,103 +455,187 @@ export const labD5GumbelSubsetSampling: LabDefinition<LabD5Sim> = {
       id: "quiz-1",
       title: "Discrete Bottleneck",
       kicker: "Gradients",
-      question: "Why does a standard hard argmax operation block backpropagation in neural networks?",
+      question: "A robot planner outputs three actuator logits $s = [s_0, s_1, s_2]$ and chooses an action with hard `argmax`. Why does standard backpropagation fail to train the encoder upstream of `argmax`?",
       options: [
-        "It requires complex matrix inversions at every step",
-        "Its derivative is zero almost everywhere and undefined at ties",
-        "It outputs uniform probabilities across all classes",
-        "It cannot execute on parallel GPUs"
+        "Hard `argmax` requires inverting a dense matrix at every training step.",
+        "Hard `argmax` is piecewise constant, so its derivative is zero almost everywhere and undefined at ties.",
+        "Hard `argmax` always outputs uniform weights $(1/3, 1/3, 1/3)$ regardless of logits.",
+        "Hard `argmax` cannot be evaluated deterministically on GPU hardware."
       ],
       correctIndex: 1,
-      hint: "Think about the slope of a staircase function.",
-      explanation: "Piecewise-constant argmax has zero derivative almost everywhere, leaving upstream parameters with no gradient signal."
+      hint: "Picture the slope along the flat steps of a staircase function.",
+      explanation: "Because tiny changes to a logit do not alter which category wins away from a tie, the local derivative of `argmax` is zero almost everywhere, starving upstream weights of any learning signal."
     },
     {
       id: "quiz-2",
       title: "Gumbel Sampling Formula",
       kicker: "Reparameterization",
-      question: "Which transformation generates standard Gumbel(0, 1) noise from uniform samples $u$ in $(0, 1)$?",
+      question: "To run the Gumbel-Max reparameterization trick from uniform random draws $u \\sim \\mathrm{Uniform}(0, 1)$, which inverse-CDF transform produces standard $\\mathrm{Gumbel}(0, 1)$ noise $g$?",
       options: [
-        "g = ln(u)",
-        "g = -ln(u)",
-        "g = u^2 - 1",
-        "g = -ln(-ln(u))"
+        "$g = \\ln(u)$",
+        "$g = -\\ln(u)$",
+        "$g = 2u - 1$",
+        "$g = -\\ln(-\\ln u)$"
       ],
       correctIndex: 3,
-      hint: "Invert the double-exponential CDF $F(g) = \\exp(-\\exp(-g))$.",
-      explanation: "Solving $u = \\exp(-\\exp(-g))$ gives $g = -\\ln(-\\ln u)$."
+      hint: "Solve $u = F(g) = \\exp(-\\exp(-g))$ for $g$ by taking natural logarithms twice.",
+      explanation: "Inverting the Gumbel cumulative distribution $u = \\exp(-\\exp(-g))$ gives $\\ln u = -\\exp(-g)$, and taking a second logarithm yields $g = -\\ln(-\\ln u)$."
     },
     {
       id: "quiz-3",
       title: "Temperature Tradeoff",
       kicker: "Bias vs Variance",
-      question: "What happens as the Gumbel-Softmax temperature $\\tau$ increases from 0.2 to 2.0?",
+      question: "During Gumbel-Softmax training, an engineer raises temperature $\\tau$ from `0.20` to `1.80`. How do both sample geometry and pathwise gradient variance respond?",
       options: [
-        "Samples move closer to the simplex interior and pathwise gradient variance decreases",
-        "Samples snap harder onto discrete corners and gradient variance explodes",
-        "The approximation bias drops identically to zero",
-        "The Gumbel distribution becomes deterministic"
+        "Samples shift away from discrete vertices into the simplex interior, while pathwise gradient variance decreases sharply.",
+        "Samples snap harder onto discrete one-hot corners, while pathwise gradient variance explodes.",
+        "Both relaxation bias and pathwise gradient variance drop identically to zero.",
+        "Gumbel perturbations vanish and samples become deterministic."
       ],
       correctIndex: 0,
-      hint: "Recall the $1/\\tau$ factor in the pathwise gradient.",
-      explanation: "Warming $\\tau$ smooths samples away from vertices and shrinks the $1/\\tau$ softmax Jacobian variance."
+      hint: "Recall both how $\\tau$ smooths softmax margins and how $1/\\tau$ scales the pathwise Jacobian.",
+      explanation: "Warming $\\tau$ shrinks differences between noisy logits so samples move into the soft interior (more bias), while shrinking the $1/\\tau$ Jacobian factor so pathwise gradient variance drops dramatically."
     },
     {
       id: "quiz-4",
       title: "Pathwise vs Score Function",
       kicker: "Estimators",
-      question: "How does Gumbel-Softmax compare to REINFORCE for optimizing discrete expectations?",
+      question: "How does the Gumbel-Softmax pathwise estimator differ fundamentally from the REINFORCE score-function estimator on discrete reward optimization?",
       options: [
-        "REINFORCE is biased while Gumbel-Softmax is strictly unbiased at all temperatures",
-        "Both estimators have zero variance for small sample counts",
-        "Gumbel-Softmax trades small relaxation bias at positive temperature for pathwise gradient flow",
-        "REINFORCE requires taking derivatives through argmax"
+        "REINFORCE is biased at every temperature, whereas Gumbel-Softmax is strictly unbiased for all $\\tau > 0$.",
+        "Both estimators achieve zero gradient variance even with a single Monte Carlo sample.",
+        "Gumbel-Softmax introduces controllable relaxation bias at positive $\\tau$ in exchange for low-variance pathwise derivatives through the sample.",
+        "REINFORCE differentiates directly through hard `argmax` without using log-probabilities."
       ],
       correctIndex: 2,
-      hint: "Compare unbiased score-function variance against smooth reparameterization.",
-      explanation: "REINFORCE is unbiased but noisy; Gumbel-Softmax introduces controlled temperature bias to differentiate along the sample path."
+      hint: "Compare unbiased black-box reward weighting against differentiating through a smooth relaxation.",
+      explanation: "REINFORCE evaluates the exact discrete choice and stays unbiased, but suffers high variance without baselines. Gumbel-Softmax relaxes the choice continuously, trading modest bias at positive $\\tau$ for smooth pathwise gradients."
     },
     {
       id: "quiz-5",
       title: "Top-K Subset Conservation",
       kicker: "Subsets",
-      question: "In relaxed top-k subset sampling over $N$ items, what exact sum do the inclusion probabilities $p_i$ maintain?",
+      question: "A sparse routing layer uses differentiable top-$k$ sampling to select $k = 4$ experts out of $N = 12$. Which invariant must the relaxed inclusion probabilities $p_1, \\dots, p_{12}$ satisfy at every temperature?",
       options: [
-        "Always 1.0",
-        "The target subset cardinality k",
-        "The total number of items N",
-        "The temperature parameter tau"
+        "Each $p_i \\in [0, 1]$ and $\\sum_{i=1}^{12} p_i = 1$.",
+        "Each $p_i \\in [0, 1]$ and $\\sum_{i=1}^{12} p_i = 4$.",
+        "Each $p_i \\ge 0$ and $\\sum_{i=1}^{12} p_i = 12$.",
+        "Each $p_i$ equals $4/12$ regardless of candidate scores."
       ],
       correctIndex: 1,
-      hint: "Each selected slot contributes expected mass 1.",
-      explanation: "Expectation over a $k$-element subset implies $\\sum_i p_i = k$."
+      hint: "Sum the expected values of 12 binary indicators when exactly 4 experts are chosen.",
+      explanation: "Each binary indicator lies in $\\{0, 1\\}$ and any valid subset has exactly $k = 4$ active experts, so marginal inclusion probabilities satisfy $p_i \\in [0, 1]$ and $\\sum_i p_i = k = 4$."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "Categorical Reparameterization with Gumbel-Softmax",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Why Piecewise-Constant Argmax Kills Backpropagation",
       category: "theory",
-      markdown: "Jang, Gu, and Poole (2017) [@jang2017gumbel] introduced the Concrete / Gumbel-Softmax distribution as a continuous differentiable relaxation of categorical sampling, enabling pathwise backpropagation across discrete latent bottlenecks.",
-      formula: "y_i = \\frac{\\exp((\\log \\pi_i + g_i) / \\tau)}{\\sum_{j=1}^K \\exp((\\log \\pi_j + g_j) / \\tau)}",
-      citations: ["jang2017gumbel"]
-    },
-    {
-      id: "dd-2",
-      title: "Straight-Through Estimators & Annealing Schedules",
-      category: "architecture",
-      markdown: "Straight-Through Gumbel-Softmax [@jang2017gumbel; @lippe2025uvadlc] emits exact one-hot vectors in the forward pass while substituting the continuous softmax Jacobian in the backward pass, pairing discrete decisions with smooth gradient flow.",
-      formula: "\\nabla_\\theta z_{\\text{ST}} \\approx \\nabla_\\theta y(\\theta, g; \\tau)",
+      markdown: "A categorical decision $z = \\mathrm{one\\_hot}(\\arg\\max_i s_i)$ maps $\\mathbb{R}^K$ onto the $K$ vertices of the $(K-1)$-simplex $\\Delta^{K-1} = \\{y \\in \\mathbb{R}_+^K : \\sum_i y_i = 1\\}$. Inside every open decision region where a single logit dominates, the Jacobian $\\partial z / \\partial s$ is identically the zero matrix, and along tie hyperplanes $s_i = s_j$ it is a Dirac delta spike. Relaxing $z$ from the vertices into the interior of $\\Delta^{K-1}$ turns the discrete bottleneck into a smooth differentiable map [@jang2017gumbel; @lippe2025uvadlc].",
+      formula: "\\Delta^{K-1} = \\left\\{ y \\in \\mathbb{R}^K : y_i \\ge 0,\\; \\sum_{i=1}^K y_i = 1 \\right\\}",
       citations: ["jang2017gumbel", "lippe2025uvadlc"]
     },
     {
-      id: "dd-3",
-      title: "Differentiable Subset & Graph Sampling",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Proof Sketch of the Gumbel-Max Categorical Identity",
+      category: "theory",
+      markdown: "Let $g_1, \\dots, g_K \\stackrel{\\text{i.i.d.}}{\\sim} \\mathrm{Gumbel}(0, 1)$ with CDF $F(x) = \\exp(-e^{-x})$ and density $f(x) = \\exp(-x - e^{-x})$. Category $k$ wins the perturbed maximum iff $s_j + g_j < s_k + g_k$ for all $j \\neq k$. Integrating the product of CDFs over $g_k$ yields $P(k = \\arg\\max_j (s_j + g_j)) = \\int_{-\\infty}^{\\infty} f(g_k) \\prod_{j \\neq k} F(s_k - s_j + g_k)\\,dg_k = \\exp(s_k) / \\sum_j \\exp(s_j)$. Thus Gumbel-Max isolates all stochasticity in parameter-free noise $g$ [@jang2017gumbel].",
+      formula: "\\mathbb{P}\\!\\left(k = \\arg\\max_j (s_j + g_j)\\right) = \\frac{\\exp(s_k)}{\\sum_{j=1}^K \\exp(s_j)}",
+      citations: ["jang2017gumbel"]
+    },
+    {
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "The Concrete Density on the Simplex Interior",
+      category: "theory",
+      markdown: "Replacing `argmax` in Gumbel-Max with temperature-scaled softmax defines the **Concrete** (Gumbel-Softmax) random variable $y \\in \\Delta^{K-1}$ [@jang2017gumbel]. Its exact closed-form density on the simplex is $p_{\\pi, \\tau}(y) = (K-1)!\\,\\tau^{K-1} \\prod_{i=1}^K (\\pi_i y_i^{-\\tau-1}) / (\\sum_j \\pi_j y_j^{-\\tau})^K$, where $\\pi_i \\propto e^{s_i}$. Unlike a naive Dirichlet relaxation, its samples converge almost surely to exact categorical one-hot vectors as $\\tau \\to 0^+$ and to the uniform centroid $(1/K, \\dots, 1/K)$ as $\\tau \\to \\infty$.",
+      formula: "y_i = \\frac{\\exp((s_i + g_i)/\\tau)}{\\sum_{j=1}^K \\exp((s_j + g_j)/\\tau)}, \\quad \\lim_{\\tau \\to 0^+} y = \\mathrm{one\\_hot}(\\arg\\max_j (s_j + g_j))",
+      citations: ["jang2017gumbel", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Score-Function (REINFORCE) vs Pathwise Variance",
+      category: "theory",
+      markdown: "For an objective $J(s) = \\mathbb{E}_{z \\sim \\mathrm{Cat}(\\theta)}[z \\cdot r]$ with $\\theta = \\mathrm{softmax}(s)$, REINFORCE uses the log-derivative identity $\\nabla_s J = \\mathbb{E}[(z - \\theta)(z \\cdot r)]$ [@sutton2018rl]. It is strictly unbiased and works for non-differentiable rewards, yet its variance scales with the squared reward magnitude unless variance-reducing baselines or control variates are subtracted. Gumbel-Softmax replaces $z$ with $y(s, g; \\tau)$ so gradients flow directly through $r$, cutting variance dramatically at moderate $\\tau$ at the price of relaxation bias [@jang2017gumbel].",
+      formula: "\\nabla_s^{\\text{REINFORCE}} = (z - \\theta)(z \\cdot r) \\quad \\text{vs.} \\quad \\nabla_s^{\\text{GS}} = \\frac{y}{\\tau} \\odot (r - (y \\cdot r)\\mathbf{1})",
+      citations: ["jang2017gumbel", "sutton2018rl"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "Differentiable Top-K Subset Selection Without Replacement",
+      category: "architecture",
+      markdown: "Selecting $k$ distinct candidates from $N$ logits generalizes categorical sampling to the combinatorial $(N, k)$-subset polytope $[0, 1]^N \\cap \\{\\sum_i p_i = k\\}$ [@lippe2025uvadlc]. Sequential masked softmax passes (and Gumbel-Top-$k$ perturbations without replacement) approximate exact subset draws while remaining differentiable end to end. In robotics and large models, this enables learnable sensor pruning, sparse mixture-of-experts routing, and differentiable subgraph selection without resorting to high-variance policy gradients.",
+      formula: "p^{(t)} = \\mathrm{softmax}\\!\\left(\\frac{s^{(t)}}{\\tau}\\right), \\quad s^{(t+1)} = s^{(t)} - \\alpha\\, p^{(t)}",
+      citations: ["lippe2025uvadlc", "jang2017gumbel"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Straight-Through Gumbel-Softmax (ST-GS) for Discrete Forward Passes",
+      category: "architecture",
+      markdown: "Even at $\\tau = 0.45$, relaxed simplex samples remain slightly fractional, which can break downstream modules expecting hard discrete tokens or actuator IDs. **Straight-Through Gumbel-Softmax** resolves this by emitting the exact discrete vector $z_{\\text{hard}} = \\mathrm{one\\_hot}(\\arg\\max_i y_i)$ in the forward pass while substituting the continuous softmax Jacobian $\\partial y / \\partial s$ in the backward pass via `z = y_hard - stop_grad(y) + y` [@jang2017gumbel]. This gives discrete hardware execution during training at the cost of a gradient-mismatch bias whenever $\\tau$ is warm.",
+      formula: "z_{\\text{ST}} = \\mathrm{one\\_hot}(\\arg\\max_i y_i) + y - \\mathrm{sg}(y), \\quad \\frac{\\partial z_{\\text{ST}}}{\\partial s} = \\frac{\\partial y}{\\partial s}",
+      citations: ["jang2017gumbel", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Exact Jacobian Scaling and Temperature Annealing Schedules",
       category: "systems",
-      markdown: "UvA Deep Learning II [@lippe2025uvadlc] covers relaxing top-k subsets and spanning trees via Gumbel perturbations without replacement, supporting differentiable routing and sparse graph structure learning.",
-      formula: "\\sum_{i=1}^N \\mathbb{E}[m_i] = k",
+      markdown: "Because the softmax Jacobian satisfies $\\partial y_j / \\partial s_i = \\tau^{-1} y_j(\\delta_{ij} - y_i)$, the pathwise gradient norm grows as $O(1/\\tau)$ whenever a perturbed draw lands near a simplex edge where two categories compete ($y_i y_j$ is nontrivial) [@jang2017gumbel]. Production training pipelines therefore anneal $\\tau$ exponentially over steps, $\\tau(t) = \\max(\\tau_{\\min}, \\tau_0 \\exp(-\\gamma t))$ with $\\tau_{\\min} \\approx 0.5$, pairing early low-variance exploration with late low-bias sharpening.",
+      formula: "\\frac{\\partial y_j}{\\partial s_i} = \\frac{1}{\\tau}\\,y_j(\\delta_{ij} - y_i), \\quad \\tau(t) = \\max(\\tau_{\\min}, \\tau_0 e^{-\\gamma t})",
+      citations: ["jang2017gumbel", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Numerical Stability via Log-Sum-Exp Shifting and Clamped Uniforms",
+      category: "systems",
+      markdown: "Implementing Gumbel-Softmax cleanly on floating-point hardware requires two defensive guards [@lippe2025uvadlc]. First, uniform draws $u \\in (0, 1)$ must be clamped away from exact `0` and `1` (for example $[10^{-6}, 1 - 10^{-6}]$) so $-\\ln(-\\ln u)$ never produces `NaN` or `Infinity`. Second, dividing $(s_i + g_i)$ by small $\\tau$ easily overflows `float32` exponentials unless the per-sample maximum $\\max_j (s_j + g_j)/\\tau$ is subtracted before calling `exp`.",
+      formula: "\\log y_i = \\tilde{s}_i - \\log \\sum_{j=1}^K \\exp(\\tilde{s}_j - m) - m, \\quad m = \\max_j \\tilde{s}_j",
       citations: ["lippe2025uvadlc"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "From Single Categorical Draws to Iterative Soft Top-K",
+      category: "architecture",
+      markdown: "In iterative soft top-$k$ sampling, each round computes a softmax distribution $p^{(t)}$ over currently unchosen scores and accumulates marginal inclusion via $q_i \\leftarrow q_i + p_i^{(t)}(1 - q_i)$, mimicking the union probability of being chosen in at least one of $k$ rounds [@lippe2025uvadlc]. Suppressing already selected scores prevents duplicate picks while keeping every operation composed of smooth exponentials and elementwise multiplications amenable to automatic differentiation on GPUs.",
+      formula: "q_i^{(t+1)} = q_i^{(t)} + p_i^{(t)}\\left(1 - q_i^{(t)}\\right)",
+      citations: ["lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Sensitivity of Top-K Margins to Score Spacing and Temperature",
+      category: "theory",
+      markdown: "The sharpness of relaxed top-$k$ selection depends on the ratio between score gaps $\\Delta_k = s_{(k)} - s_{(k+1)}$ at the $k$-th boundary and temperature $\\tau$. When $\\tau \\gg \\Delta_k$, items just inside and just outside the top-$k$ cutoff receive nearly equal inclusion weights, spreading gradients across many candidates. Cooling $\\tau$ below $\\Delta_k$ pushes $p_i$ sharply toward `1` above the cutoff and `0` below it, mimicking exact hard sorting while keeping gradients nonzero near boundary ties [@lippe2025uvadlc; @jang2017gumbel].",
+      formula: "\\Delta_k = s_{(k)} - s_{(k+1)}, \\quad \\frac{\\Delta_k}{\\tau} \\gg 1 \\implies \\tilde{p} \\approx \\mathbf{1}_{\\text{top-}k}",
+      citations: ["lippe2025uvadlc", "jang2017gumbel"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Capped Bisection Projection Onto the Cardinality Polytope",
+      category: "systems",
+      markdown: "After $k$ sequential soft rounds, raw cumulative weights $q_i \\in [0, 1]$ do not automatically sum to $k$ at warm temperatures. To project smoothly onto the bounded cardinality constraint $\\{p \\in [0, 1]^N : \\sum_i p_i = k\\}$, the solver finds a positive scalar $\\alpha$ by bisection such that $\\sum_{i=1}^N \\min(1, \\alpha q_i) = k$ [@lippe2025uvadlc]. Because $f(\\alpha) = \\sum_i \\min(1, \\alpha q_i)$ is continuous and piecewise linear monotonically increasing in $\\alpha$, 50 bisection steps reach machine precision (`1e-12`) deterministically.",
+      formula: "p_i = \\min(1, \\alpha q_i), \\quad \\sum_{i=1}^N \\min(1, \\alpha q_i) = k",
+      citations: ["lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Bridging Cardinality Polytopes to Doubly Stochastic Permutations",
+      category: "theory",
+      markdown: "A $k$-subset mask enforces a single linear budget $\\sum_i p_i = k$ with box bounds $0 \\le p_i \\le 1$. Generalizing from one vector constraint to simultaneous row and column sums ($P\\mathbf{1} = \\mathbf{1}$ and $P^\\top \\mathbf{1} = \\mathbf{1}$) produces the **Birkhoff polytope** of doubly stochastic matrices studied in Lab D.6 [@mena2018sinkhorn; @lippe2025uvadlc]. Both relaxations turn intractable discrete combinatorics into smooth convex polytopes whose vertices are the exact discrete objects of interest.",
+      formula: "\\{p \\in [0,1]^N : \\mathbf{1}^\\top p = k\\} \\;\\longrightarrow\\; \\mathcal{B}_N = \\{P \\in [0,1]^{N\\times N} : P\\mathbf{1}=\\mathbf{1},\\, P^\\top\\mathbf{1}=\\mathbf{1}\\}",
+      citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
     }
   ],
 

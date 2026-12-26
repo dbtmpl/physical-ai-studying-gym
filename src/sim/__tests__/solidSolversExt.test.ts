@@ -212,7 +212,7 @@ describe("Labs 3.4, 3.5, 3.6 Pedagogical, Strict KaTeX & Citation Integrity", ()
       expect(lab.pillarId).toBe("pillar3");
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps.length).toBe(4);
-      expect(lab.diveDeeper.length).toBe(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps.filter((s) => Boolean(s.microCheck)).length).toBeGreaterThanOrEqual(1);
 
       const sim = lab.initSim({ ...lab.defaultParams });

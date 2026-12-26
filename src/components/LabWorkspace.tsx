@@ -11,7 +11,11 @@ import type {
   LabProgress,
   WorkspaceMode
 } from "../types/lab";
-import { buildLessonPages, type LessonPage } from "../utils/lessonPages";
+import {
+  buildLessonPages,
+  resolveSlideDeepDives,
+  type LessonPage
+} from "../utils/lessonPages";
 import { DraftingCanvas, type ZoomControlApi } from "./DraftingCanvas";
 import { FormulaBlock, Rich } from "./Rich";
 import { ThemeToggle, getPillarAccent, type ThemeMode } from "./ThemeToggle";
@@ -226,6 +230,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const hudRef = useRef<HTMLDivElement | null>(null);
   const dockMeasureRef = useRef<HTMLDivElement | null>(null);
   const rightAsideRef = useRef<HTMLElement | null>(null);
+  const deepDiveContentRef = useRef<HTMLDivElement | null>(null);
   const [hudInsets, setHudInsets] = useState<HudInsets | undefined>(undefined);
 
   const [visitedStepIds, setVisitedStepIds] = useState<string[]>(() => {
@@ -340,6 +345,12 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       ? activePage.step
       : lab.steps[0];
   const activeStepIndex = activePage?.stepIndex ?? 0;
+
+  useEffect(() => {
+    if (deepDiveOpen) {
+      deepDiveContentRef.current?.scrollTo({ top: 0 });
+    }
+  }, [deepDiveOpen, activePage?.id]);
 
   // Smart auto-pause when reading Why? popover or Deep Dive drawer
   const autoPlayWanted = useMemo(
@@ -721,7 +732,17 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const activeChallenge = isManipulatePage
     ? activePage.step.simChallenge
     : undefined;
+  const activeManipulateHint = activeChallenge?.hint ?? activeGoal?.hint;
   const activeMc = isQuizPage ? activePage.step.microCheck : undefined;
+  const resolvedDives = useMemo(
+    () =>
+      resolveSlideDeepDives(
+        lab,
+        mode === "guided" ? activePage : null,
+        pageIndex
+      ),
+    [lab, mode, activePage, pageIndex]
+  );
 
   const rawTargetMet = Boolean(
     activeGoal?.check(simRef.current, params) ||
@@ -1251,15 +1272,26 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   <span className="pe-prompt-kicker intro">
                     {activePage.intro.kicker ?? "Physical Intuition"}
                   </span>
-                  <button
-                    type="button"
-                    className="pe-prompt-collapse-btn"
-                    aria-expanded={!promptCollapsed}
-                    aria-label={promptCollapsed ? "Expand explanation" : "Collapse explanation"}
-                    onClick={() => setPromptCollapsed((c) => !c)}
-                  >
-                    {promptCollapsed ? "▾" : "▴"}
-                  </button>
+                  <div className="pe-prompt-meta-right">
+                    <button
+                      type="button"
+                      className="pe-slide-deep-dive-btn"
+                      aria-expanded={deepDiveOpen}
+                      aria-label="Open Deep Dive for this slide"
+                      onClick={() => setDeepDiveOpen((v) => !v)}
+                    >
+                      Deep Dive
+                    </button>
+                    <button
+                      type="button"
+                      className="pe-prompt-collapse-btn"
+                      aria-expanded={!promptCollapsed}
+                      aria-label={promptCollapsed ? "Expand explanation" : "Collapse explanation"}
+                      onClick={() => setPromptCollapsed((c) => !c)}
+                    >
+                      {promptCollapsed ? "▾" : "▴"}
+                    </button>
+                  </div>
                 </div>
                 <h1 className="pe-prompt-title">{activePage.intro.title}</h1>
                 {!promptCollapsed && (
@@ -1288,6 +1320,15 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                         {liveProgressBadge}
                       </span>
                     )}
+                    <button
+                      type="button"
+                      className="pe-slide-deep-dive-btn"
+                      aria-expanded={deepDiveOpen}
+                      aria-label="Open Deep Dive for this slide"
+                      onClick={() => setDeepDiveOpen((v) => !v)}
+                    >
+                      Deep Dive
+                    </button>
                     <button
                       type="button"
                       className="pe-prompt-collapse-btn"
@@ -1338,6 +1379,15 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                         Attempt {mcAttempts[activePage.id]} of 2
                       </span>
                     )}
+                    <button
+                      type="button"
+                      className="pe-slide-deep-dive-btn"
+                      aria-expanded={deepDiveOpen}
+                      aria-label="Open Deep Dive for this slide"
+                      onClick={() => setDeepDiveOpen((v) => !v)}
+                    >
+                      Deep Dive
+                    </button>
                     <button
                       type="button"
                       className="pe-prompt-collapse-btn"
@@ -1426,7 +1476,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             {isManipulatePage && !isManipulateSolved && !hideBehindWhyOnMobile && checkRetryMsg[activePage.id] && (
               <div className="pe-dock-feedback warn">
                 <span>{checkRetryMsg[activePage.id]}</span>
-                {activeChallenge?.hint && (
+                {activeManipulateHint && (
                   <button
                     type="button"
                     className="pe-peek-link"
@@ -1437,9 +1487,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 )}
               </div>
             )}
-            {isManipulatePage && !isManipulateSolved && !hideBehindWhyOnMobile && showChallengeHint && activeChallenge?.hint && (
+            {isManipulatePage && !isManipulateSolved && !hideBehindWhyOnMobile && showChallengeHint && activeManipulateHint && (
               <div className="pe-dock-feedback hint">
-                <Rich text={activeChallenge.hint} />
+                <Rich text={activeManipulateHint} />
               </div>
             )}
 
@@ -1646,7 +1696,59 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             </button>
           </div>
 
-          <div className="pe-deep-dive-content">
+          <div ref={deepDiveContentRef} className="pe-deep-dive-content">
+            {mode === "guided" && resolvedDives.activeDives.length > 0 && (
+              <section className="pe-dd-section pe-dd-active-slide">
+                <span className="pe-dd-kicker">
+                  Deep Dive · {resolvedDives.activeSlideLabel}
+                </span>
+                <div className="pe-dive-list">
+                  {resolvedDives.activeDives.map((item) => (
+                    <details
+                      key={`${activePage?.id ?? "slide"}-${item.id}`}
+                      className="pe-dive is-active-slide"
+                      open
+                    >
+                      <summary>
+                        <span className="pe-dive-title">{item.title}</span>
+                        <span className={`pe-cat-chip pe-cat-${item.category}`}>
+                          {CATEGORY_LABEL[item.category] ?? item.category}
+                        </span>
+                      </summary>
+                      <div className="pe-dive-body">
+                        <Rich text={item.markdown} />
+                        {item.formula && <FormulaBlock tex={item.formula} />}
+                        {item.citations && item.citations.length > 0 && (
+                          <div className="pe-bib">
+                            <span className="pe-bib-label">References</span>
+                            <ul>
+                              {item.citations.map((ckey) => {
+                                const c = CITATIONS[ckey];
+                                if (!c) return <li key={ckey}>@{ckey}</li>;
+                                const isExternal = c.url.startsWith("http");
+                                return (
+                                  <li key={ckey}>
+                                    <a
+                                      href={c.url}
+                                      target={isExternal ? "_blank" : undefined}
+                                      rel={isExternal ? "noopener noreferrer" : undefined}
+                                    >
+                                      <strong>{c.title}</strong>
+                                    </a>. {c.authors} ({c.year}), <em>{c.venue}</em>
+                                    {c.idLabel ? ` [${c.idLabel}]` : ""}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {activeStep?.formalization && (
               <section className="pe-dd-section">
                 <span className="pe-dd-kicker">Current Step Formalization</span>
@@ -1684,50 +1786,64 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               </section>
             )}
 
-            {lab.diveDeeper.length > 0 && (
+            {(mode === "guided" && resolvedDives.activeDives.length > 0
+              ? resolvedDives.otherDives
+              : lab.diveDeeper
+            ).length > 0 && (
               <section className="pe-dd-section">
                 <span className="pe-dd-kicker">
-                  Technical Deep Dives ({lab.diveDeeper.length})
+                  {mode === "guided" && resolvedDives.activeDives.length > 0
+                    ? `Other Slide & Lab Deep Dives (${resolvedDives.otherDives.length})`
+                    : `Technical Deep Dives (${lab.diveDeeper.length})`}
                 </span>
                 <div className="pe-dive-list">
-                  {lab.diveDeeper.map((item) => (
-                    <details key={item.id} className="pe-dive">
-                      <summary>
-                        <span className="pe-dive-title">{item.title}</span>
-                        <span className={`pe-cat-chip pe-cat-${item.category}`}>
-                          {CATEGORY_LABEL[item.category] ?? item.category}
-                        </span>
-                      </summary>
-                      <div className="pe-dive-body">
-                        <Rich text={item.markdown} />
-                        {item.formula && <FormulaBlock tex={item.formula} />}
-                        {item.citations && item.citations.length > 0 && (
-                          <div className="pe-bib">
-                            <span className="pe-bib-label">References</span>
-                            <ul>
-                              {item.citations.map((ckey) => {
-                                const c = CITATIONS[ckey];
-                                if (!c) return <li key={ckey}>@{ckey}</li>;
-                                const isExternal = c.url.startsWith("http");
-                                return (
-                                  <li key={ckey}>
-                                    <a
-                                      href={c.url}
-                                      target={isExternal ? "_blank" : undefined}
-                                      rel={isExternal ? "noopener noreferrer" : undefined}
-                                    >
-                                      <strong>{c.title}</strong>
-                                    </a>. {c.authors} ({c.year}), <em>{c.venue}</em>
-                                    {c.idLabel ? ` [${c.idLabel}]` : ""}
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    </details>
-                  ))}
+                  {(mode === "guided" && resolvedDives.activeDives.length > 0
+                    ? resolvedDives.otherDives
+                    : lab.diveDeeper
+                  ).map((item) => {
+                    const slideBadge = resolvedDives.slideBadgeByDiveId[item.id];
+                    return (
+                      <details key={item.id} className="pe-dive">
+                        <summary>
+                          <span className="pe-dive-title">{item.title}</span>
+                          {slideBadge && (
+                            <span className="pe-dive-slide-tag">{slideBadge}</span>
+                          )}
+                          <span className={`pe-cat-chip pe-cat-${item.category}`}>
+                            {CATEGORY_LABEL[item.category] ?? item.category}
+                          </span>
+                        </summary>
+                        <div className="pe-dive-body">
+                          <Rich text={item.markdown} />
+                          {item.formula && <FormulaBlock tex={item.formula} />}
+                          {item.citations && item.citations.length > 0 && (
+                            <div className="pe-bib">
+                              <span className="pe-bib-label">References</span>
+                              <ul>
+                                {item.citations.map((ckey) => {
+                                  const c = CITATIONS[ckey];
+                                  if (!c) return <li key={ckey}>@{ckey}</li>;
+                                  const isExternal = c.url.startsWith("http");
+                                  return (
+                                    <li key={ckey}>
+                                      <a
+                                        href={c.url}
+                                        target={isExternal ? "_blank" : undefined}
+                                        rel={isExternal ? "noopener noreferrer" : undefined}
+                                      >
+                                        <strong>{c.title}</strong>
+                                      </a>. {c.authors} ({c.year}), <em>{c.venue}</em>
+                                      {c.idLabel ? ` [${c.idLabel}]` : ""}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    );
+                  })}
                 </div>
               </section>
             )}

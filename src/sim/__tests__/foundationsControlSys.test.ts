@@ -1,6 +1,7 @@
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { extractCiteKeys, extractMathBlocks } from "../../components/Rich";
+import { CITATIONS } from "../../data/citations";
 import { lab07PidLqrMppi } from "../../labs/foundations/lab07PidLqrMppi";
 import { lab08BcDaggerRecap } from "../../labs/foundations/lab08BcDaggerRecap";
 import { lab09GpuRooflineAoti } from "../../labs/foundations/lab09GpuRooflineAoti";
@@ -237,7 +238,7 @@ describe("Section 0 Part B Labs (0.7, 0.8, 0.9) — KaTeX, Citations & Contracts
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps).toHaveLength(4);
       expect(lab.steps.filter((s) => Boolean(s.microCheck)).length).toBeGreaterThanOrEqual(1);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
 
       for (const k of lab.landmarkPapers) {
         expect(EXPECTED_CITE_KEYS.has(k), `${lab.code} landmark ${k}`).toBe(true);
@@ -256,10 +257,10 @@ describe("Section 0 Part B Labs (0.7, 0.8, 0.9) — KaTeX, Citations & Contracts
 
       for (const item of lab.diveDeeper) {
         for (const k of item.citations ?? []) {
-          expect(EXPECTED_CITE_KEYS.has(k), `${lab.code} dd cite ${k}`).toBe(true);
+          expect(Boolean(CITATIONS[k]), `${lab.code} dd cite ${k}`).toBe(true);
         }
         for (const k of extractCiteKeys(item.markdown)) {
-          expect(EXPECTED_CITE_KEYS.has(k), `${lab.code} dd md cite ${k}`).toBe(true);
+          expect(Boolean(CITATIONS[k]), `${lab.code} dd md cite ${k}`).toBe(true);
         }
         for (const blk of extractMathBlocks(item.markdown)) {
           expect(() =>

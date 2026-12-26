@@ -389,40 +389,40 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
       id: "intro_vit_patch",
       kicker: "Multimodal Tokenization",
       title: "Slicing Images Into Vision Transformer Patches",
-      body: "A camera frame looks continuous, yet a **Vision Transformer** (ViT) reads it like a tiled mosaic. Slicing an $R \\times R$ pixel image into non-overlapping $P \\times P$ squares and linearly projecting each flat patch into a token vector produces $N_{\\text{vis}} = \\lfloor R / P \\rfloor^2$ visual tokens alongside $N_{\\text{text}} = 64$ prompt tokens. On screen right now in **ViT Patching**, the left (or top) panel overlays a `14 x 14` grid (`196` visual tokens for `224 px` / `16 px`) with a resolution handle `R` below; the right (or bottom) plots visual-versus-text share and quadratic attention pairs.",
-      callout: "Finer image patches preserve small details while multiplying spatial token count quadratically.",
+      body: "A photograph looks smooth and continuous to our eyes, yet a language-model transformer can only read a sequence of discrete vectors called tokens. A **Vision Transformer** (ViT) bridges that gap by slicing a square $R \\times R$ pixel image into a non-overlapping tiled mosaic of $P \\times P$ squares, flattening each tile's pixel values, and projecting it linearly into one visual token. That simple grid produces $N_{\\text{vis}} = \\lfloor R / P \\rfloor^2$ visual tokens that enter the transformer right alongside $N_{\\text{text}} = 64$ text prompt tokens.\n\nWhy do we tile into patches instead of feeding every raw pixel as its own token? Even a modest `224 x 224` frame holds over `50,000` pixels, which would overwhelm self-attention immediately. On screen right now in the `ViT Patching` view, the left (or top) panel overlays a `14 x 14` grid (`196` visual tokens at `224 px` resolution and `16 px` patches) with a draggable resolution handle `R` below. The right (or bottom) panel compares visual versus text token share and total quadratic attention pairs. Next, we see how rapidly finer visual detail collides with the attention compute wall.",
+      callout: "ViT patch tokenization turns a 2D image into (R/P)^2 discrete tokens that join text inside one transformer.",
       presetPatch: { view: "vit_patch", imageRes: 224, patchSize: 16 }
     },
     {
       id: "intro_vit_quadratic",
       kicker: "Attention Compute Wall",
       title: "Why Doubling Resolution Multiplies Attention Over 17x",
-      body: "Doubling image resolution $R$ from `224 px` to `448 px` while shrinking patches $P$ to `14 px` explodes the spatial grid from `14 x 14` (`196` visual tokens) to `32 x 32` (`1,024` visual tokens). Because self-attention in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) compares every token against every other token, total pairwise interactions $(N_{\\text{vis}} + N_{\\text{text}})^2$ jump from `0.068M` ($260^2$) to `1.184M` ($1088^2$), over `17x` higher across the purple bars on the right (or bottom), squeezing context headroom for text and retrieved memory.",
-      callout: "Self-attention pairs grow as the square of visual plus text tokens.",
+      body: "Slide 1 showed how patch tiling keeps a `224 px` image compact at `196` visual tokens. What happens when a robot or document reader needs to spot tiny text or small screws and doubles image width $R$ from `224 px` to `448 px` while tightening patch size $P$ to `14 px`? Because tiling spans both height and width, the mosaic expands from `14 x 14` (`196` tokens) to `32 x 32` (`1,024` visual tokens).\n\nNow recall self-attention from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder): every token computes a pairwise interaction score against every other token in the prompt. Adding `64` text tokens gives $N = N_{\\text{vis}} + N_{\\text{text}}$, so total attention pairs $N^2$ jump from `0.068M` ($260^2$) to `1.184M` ($1088^2$), more than `17x` higher across the purple bars on the right (or bottom) panel! That steep quadratic surge explains why Vision-Language Models often pool or compress visual tokens before feeding them into the LLM backbone. Next, we see a remarkably similar attention crowding problem when models pull external text into the context window.",
+      callout: "Higher visual detail multiplies spatial tokens by (R/P)^2, driving pairwise self-attention compute up quadratically.",
       presetPatch: { view: "vit_patch", imageRes: 448, patchSize: 14 }
     },
     {
       id: "intro_rag_dilution",
       kicker: "Retrieval-Augmented Generation",
       title: "Cosine Ranking and RAG Context Dilution",
-      body: "Instead of memorizing every fact inside model weights, **Retrieval-Augmented Generation** (RAG) embeds a query vector $q$ and external passages $d$, then ranks chunks by normalized cosine similarity $s(q, d) = (q \\cdot d) / (\\|q\\| \\|d\\|) \\in [-1, 1]$ ([Lab M.8](#lab=contrastive-infonce-adversarial-pgd)). In the **RAG & Agents** left (or top) panel, three green gold chunks align right of zero while nine distractors cluster near zero or point left (negative scores). Raising Top-K to `8` keeps Recall@K at 100% yet drops Precision@K to 37.5%, causing **context dilution** over softmax attention.",
-      callout: "Retrieving past the gold passages injects negative or noisy distractors into the context window.",
+      body: "Slide 2 showed how surplus image patches crowd a transformer's fixed attention budget. External knowledge retrieval faces the exact same tradeoff in text form. Instead of freezing every changing fact inside model weights, **Retrieval-Augmented Generation** (RAG) embeds both the user query $q$ and external database passages $d$ as vectors, then ranks chunks by **cosine similarity** $s(q, d) = (q \\cdot d) / (\\|q\\|\\|d\\|) \\in [-1, 1]$ from [Lab M.8](#lab=contrastive-infonce-adversarial-pgd). A score near `+1` means aligned meaning, `0` means unrelated, and negative scores point in an opposing semantic direction.\n\nLook at the left (or top) panel in `RAG & Agents` view right now: three green **gold chunks** carry the true facts to the right of the dashed zero line, while nine distractors cluster near zero or point left into negative territory. Pulling a generous `Top-K = 8` chunks achieves `100%` **Recall@K** (all three gold facts captured), yet **Precision@K** drops to `37.5%` because five noisy distractors now sit inside the prompt. Those irrelevant tokens steal softmax attention mass and cause **context dilution**, degrading answer accuracy. Next, we chain retrieval and tools across multi-step autonomous workflows.",
+      callout: "Retrieving past the relevant gold passages injects noisy or opposing distractors that dilute transformer attention.",
       presetPatch: { view: "rag_agent", ragTopK: 8, distractorNoise: 0.65 }
     },
     {
       id: "intro_react_agents",
       kicker: "Autonomous Tool Loops",
       title: "Compounding Error vs Tool-Verified ReAct Retries",
-      body: "Suppose an agent executes $H = 8$ sequential actions with single-step **Step Reliability** $p = 0.85$. Running blind open-loop requires every single step to succeed without recovery, so reliability decays exponentially as $p^H = 0.85^8 = 27.2\\%$ along the falling orange curve on the right (or bottom). Interleaving **ReAct** (Reason + Act) tool checks with **Tool Verify Prob** $v = 0.90$ catches a failed step and retries at reliability $p$, shrinking per-step failure from $(1 - p)$ to $(1 - p)(1 - vp)$ and lifting survival to 75.0% on the blue curve.",
-      callout: "Tool verification breaks exponential $p^H$ decay over multi-step agent horizons.",
+      body: "Slide 3 grounded a single answer in clean retrieved passages, yet real AI agents must execute long chains of $H$ sequential actions, such as reading a schema, querying a database, writing code, and running tests. Suppose each individual step succeeds with **Step Reliability** $p = 0.85$. Running blind **open-loop** without checking intermediate results requires every single step to pass without recovery, so overall survival collapses exponentially as $p^H$. Over just $H = 8$ steps, $0.85^8$ plunges to `27.2%` along the falling orange curve on the right (or bottom) panel!\n\nHow do reliable agents break this exponential cliff? A **ReAct** (Reason + Act) loop pairs each action with an external tool check (such as a compiler error or API status) that catches a failure with **Tool Verify Prob** $v = 0.90$ and triggers a retry at reliability $p$. That simple checkpoint shrinks per-step failure from $(1 - p)$ to $(1 - p)(1 - vp)$, lifting 8-step survival from `27.2%` up to `75.0%` along the blue curve at the modest cost of extra tool calls. Next, we connect these external multimodal and agent loops to what happens inside transformer activations.",
+      callout: "Tool-verified ReAct retries catch intermediate errors early, breaking brittle p^H exponential decay over long horizons.",
       presetPatch: { view: "rag_agent", stepReliability: 0.85, toolVerifyProb: 0.90, horizonH: 8 }
     },
     {
       id: "intro_interpretability_link",
       kicker: "From Systems to Interpretability",
       title: "Connecting Multimodal Agents to Internal Features",
-      body: "Together, patch budgets, clean RAG retrieval, and verified ReAct loops govern how modern Vision-Language Agents spend context and verify external evidence. Each stage builds directly on quadratic self-attention from [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and unit-sphere cosine geometry from [Lab M.8](#lab=contrastive-infonce-adversarial-pgd). Once you see how external tokens compete for attention mass, continue to [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp) to inspect how layers pack internal concepts via superposition and sparse autoencoders.",
-      callout: "External grounding and tool checks complement mechanistic interpretability of internal representations.",
+      body: "Slides 1 through 4 traced the full external pipeline of a modern Vision-Language Agent: slicing images into spatial patches without blowing up quadratic attention, filtering external RAG memory without context dilution, and verifying multi-step ReAct tool loops against compounding errors. Every bottleneck connects back to foundations from earlier labs: pairwise self-attention in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder), unit-sphere cosine embeddings in [Lab M.8](#lab=contrastive-infonce-adversarial-pgd), and verifiable test-time checking in [Lab L.8](#lab=reasoning-rlvr-test-time-compute-adaptive-depth).\n\nLook at the healthy operating point on screen now (`RAG Top-K = 4`, strong step reliability `0.88`, high tool verification `0.95` across a `10`-step horizon): clean retrieval keeps Precision@K high while verified retries sustain strong long-horizon reliability. Once you master how external tokens and tools compete for attention, continue to [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp) to peer inside hidden layers and untangle superposed internal features using sparse autoencoders. Next, take the controls across both panels yourself.",
+      callout: "Clean patch budgets, sharp RAG cutoffs, and verified ReAct retries work together to keep multimodal agents accurate.",
       presetPatch: { view: "rag_agent", ragTopK: 4, distractorNoise: 0.35, stepReliability: 0.88, toolVerifyProb: 0.95, horizonH: 10 }
     }
   ],
@@ -431,127 +431,139 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
     {
       id: "step_vit_tokenization",
       title: "ViT Patch Grid & Quadratic Attention",
-      body: "In the **ViT Patching** view, a coarse `224 px` frame sliced into `32 px` patches forms only a `7 x 7` (`49` visual tokens) mosaic on the left (or top), yielding `113` total tokens with `64` text tokens and just `0.013M` attention pairs on the right (or bottom). Fine objects like small fasteners vanish inside huge squares. Raise **Image Res** or shrink **Patch Size** (or drag the resolution handle `R`) until visual tokens reach at least `256` and track how rapidly total pairwise attention grows.",
-      tryPrompt: "Raise Image Res or shrink Patch Size in ViT Patching view until visual tokens reach at least 256.",
+      body: "Right now in the `ViT Patching` view, a coarse `224 px` camera frame sliced into large `32 px` tiles produces only a `7 x 7` mosaic (`49` visual tokens) on the left (or top) panel. Combined with `64` text prompt tokens, total sequence length is only `113` tokens and pairwise attention stays tiny at `0.013M` pairs on the right (or bottom), yet fine visual details like small text or fasteners blur away inside huge squares.\n\nUse the image resolution and patch size controls (or drag the resolution handle `R` horizontally) to increase spatial visual granularity until the frame yields at least `256` visual tokens. Watch closely how rapidly the purple pairwise self-attention bar climbs as $(N_{\\text{vis}} + 64)^2$ responds.",
+      tryPrompt: "Increase spatial visual granularity in ViT Patching view until the image produces at least 256 visual tokens, and observe the quadratic surge in attention pairs.",
       presetPatch: { view: "vit_patch", imageRes: 224, patchSize: 32 },
       bridgePages: [
         {
           id: "bridge_vit_1",
           kicker: "Patch Granularity",
           title: "Trading Spatial Detail for Attention FLOPs",
-          body: "Every Vision Transformer faces a geometric tension between visual acuity and quadratic attention compute. Cutting patch width $P$ in half or doubling image side $R$ keeps the same pixel area covered per patch only if you spawn four times as many spatial tokens, because $N_{\\text{vis}} = \\lfloor R / P \\rfloor^2$. Since self-attention compares every token with every other token, quadrupling visual tokens multiplies vision-to-vision interactions by sixteen before text tokens are even added.",
-          callout: "Watch the quadratic attention bars jump whenever $(R/P)^2$ crosses a few hundred tokens."
+          body: "Every Vision-Language Model confronts a sharp geometric tradeoff between visual acuity and transformer compute. Because patch grids tile both width and height, halving patch width $P$ or doubling image side $R$ quadruples visual token count via $N_{\\text{vis}} = \\lfloor R / P \\rfloor^2$.\n\nSelf-attention then compares every token against every other token, so quadrupling visual tokens multiplies vision-to-vision attention pairs by sixteen before text prompt tokens even enter the sum. Engineers balance this cost with dynamic tiling, token merging, or downsampling projectors so high-resolution frames stay fast. Next, trigger that exact scaling jump yourself.",
+          callout: "Doubling spatial grid resolution quadruples visual tokens and multiplies vision-to-vision attention pairs by 16x."
         }
       ],
       visibleControls: ["view", "imageRes", "patchSize"],
       focusHandles: ["handle_vit"],
       goal: {
-        prompt: "Reach at least 256 visual tokens in ViT Patching view by adjusting Image Res or Patch Size.",
+        prompt: "Reach at least 256 visual tokens in ViT Patching view to capture fine spatial detail and inspect the quadratic attention surge.",
+        hint: "Raise Image Res or select a finer Patch Size (or drag the R handle right) so the patch grid side reaches at least 16 tiles across.",
         check: (sim) => sim.view === "vit_patch" && computeMultimodalRagAgentsAndSae(sim).visTokens >= 256,
         progressText: (sim) => {
           const r = computeMultimodalRagAgentsAndSae(sim);
-          return `Visual tokens = ${r.visTokens} (${r.gridSide}x${r.gridSide}, target >= 256)`;
+          return `Visual tokens = ${r.visTokens} (${r.gridSide}x${r.gridSide}) | Attn pairs = ${r.attnCostM.toFixed(2)}M`;
         }
       },
-      takeaway: "Visual token count scales as (R/P)^2, driving quadratic self-attention cost in multimodal prompts.",
-      whyExplanation: "Because patch grids tile both width and height, dividing side $R$ by a smaller patch $P$ increases row and column counts simultaneously. Squaring that side length turns a `2x` finer grid into `4x` more visual tokens and drives $(N_{\\text{vis}} + 64)^2$ attention pairs sharply higher.",
+      takeaway: "Visual token count grows quadratically as (R/P)^2, driving a fourth-power surge in pairwise vision self-attention cost.",
+      whyExplanation: "You just measured the geometric compute wall of Vision Transformers. Because patches tile both rows and columns of the image, raising resolution R or shrinking patch side P squares the increase in visual tokens N_vis = floor(R / P)^2. Feeding those extra spatial tokens into self-attention squares the total token count again, causing pairwise attention cost (N_vis + 64)^2 to jump sharply.",
       formalization: {
         label: "ViT Token & Attention Scaling",
         formula: "N_{\\text{vis}} = \\left(\\frac{R}{P}\\right)^2, \\qquad \\text{Pairs} = (N_{\\text{vis}} + N_{\\text{text}})^2",
         citations: ["dosovitskiy2021vit"]
       },
       microCheck: {
-        question: "If you double the image resolution R from 224 px to 448 px at a fixed patch size P = 16 px, how does the visual token count N change?",
+        question: "A robotics team upgrades its VLM camera input from `224 x 224` to `448 x 448` pixels while keeping a fixed `16 x 16` patch size. How do visual token count and vision-to-vision attention pairs change?",
         options: [
-          "It increases by 4x (from 196 to 784 tokens)",
-          "It doubles (from 196 to 392 tokens)",
-          "It stays constant at 196 tokens",
-          "It drops by half to 98 tokens"
+          "Visual tokens quadruple (`196` to `784`), multiplying vision-to-vision attention pairs by `16x`.",
+          "Visual tokens double (`196` to `392`), doubling self-attention pairs.",
+          "Visual tokens stay constant at `196` because patch projection layers absorb the extra pixels.",
+          "Visual tokens drop by half to `98` because higher resolution needs fewer patches."
         ],
         correctIndex: 0,
-        explanation: "Because visual tokens equal (R / P)^2, doubling R multiplies both grid height and grid width by 2, yielding 4x as many tokens."
+        hint: "First compute $(448/16)^2$ versus $(224/16)^2$, then square the ratio for pairwise self-attention.",
+        explanation: "Doubling image width multiplies both grid rows and columns by `2`, quadrupling $N_{\\text{vis}} = (R/P)^2$ from `196` to `784` and multiplying $N_{\\text{vis}}^2$ attention pairs by $4^2 = 16\\times$."
       }
     },
     {
       id: "step_rag_dilution",
       title: "RAG Retrieval & Context Dilution",
-      body: "Switch to the **RAG & Agents** view to inspect twelve candidate chunks ranked by cosine similarity on the left (or top). The three green gold passages sit near `+1.0` to the right of the dashed zero baseline, while orthogonal orange distractors sit near zero and opposing red distractors stretch left toward `-0.85`. Starting at **RAG Top-K** `= 10` (Recall@K 100%, Precision@K 30%), lower **RAG Top-K** to `4` or fewer (or drag the Top-K handle) to strip away unneeded distractors.",
-      tryPrompt: "Switch to RAG & Agents view and lower RAG Top-K to 4 or fewer.",
+      body: "Now inspect the left (or top) panel in the `RAG & Agents` view showing twelve candidate database passages ranked by signed cosine similarity against the query. Three green **gold chunks** align strongly to the right of the dashed zero line, while orthogonal orange distractors sit near zero and opposing red distractors point left toward `-0.85`.\n\nRight now the retrieval cutoff includes ten chunks, capturing all three gold facts (`100%` Recall@K) while dragging seven irrelevant distractors into the prompt (`30%` Precision@K) and diluting attention. Tighten the retrieval cutoff (using the slider or dragging the Top-K handle) to eliminate context dilution so Precision@K climbs to at least `75%` while keeping all three gold passages.",
+      tryPrompt: "Tighten the retrieval cutoff in RAG & Agents view to strip away irrelevant distractors so Precision@K reaches at least 75% while retaining all gold passages.",
       presetPatch: { view: "rag_agent", ragTopK: 10, distractorNoise: 0.35 },
       bridgePages: [
         {
           id: "bridge_rag_1",
           kicker: "Context Dilution",
           title: "From Visual Tokens to Retrieved Context",
-          body: "Step 1 showed how surplus image patches crowd a fixed self-attention budget; external retrieval creates the same hazard in text form. **Precision@K** measures the fraction of fetched chunks that are truly relevant, whereas **Recall@K** measures the fraction of all gold evidence recovered. Once every gold passage is already inside the cutoff line, adding more low-similarity or negative-cosine chunks cannot raise Recall@K, yet their tokens absorb softmax attention mass and dilute factual grounding.",
-          callout: "Signed cosine similarity separates aligned gold chunks from orthogonal or opposing distractors."
+          body: "Step 1 showed how extra image patches crowd a transformer's finite self-attention budget; retrieved text chunks create the exact same hazard. Two metrics track retrieval quality: **Recall@K** measures what fraction of all true gold facts made it into the top $K$ retrieved chunks, whereas **Precision@K** measures what fraction of the retrieved chunks are actually relevant.\n\nOnce every gold passage already sits above the cutoff line, pulling extra chunks with near-zero or negative cosine similarity cannot improve Recall@K. Instead, those distractor tokens absorb softmax attention weight and confuse generation, a failure known as **context dilution**. Next, tighten the cutoff to cut distractor noise without losing recall.",
+          callout: "Once gold passages are captured, extra low-similarity chunks add zero recall while diluting transformer attention."
         }
       ],
       visibleControls: ["view", "ragTopK", "distractorNoise"],
       focusHandles: ["handle_topk"],
       goal: {
-        prompt: "Switch to RAG & Agents view and set RAG Top-K to 4 or fewer.",
+        prompt: "Eliminate RAG context dilution in RAG & Agents view so Precision@K reaches at least 75% without dropping the three gold passages.",
+        hint: "Pull RAG Top-K lower (slider or Top-K drag handle) so the blue cutoff line sits tightly around the top cluster of green gold bars.",
         check: (sim) => sim.view === "rag_agent" && (sim.ragTopK ?? 0) <= 4,
-        progressText: (sim) => `View: ${sim.view}, Top-K: ${sim.ragTopK} (target <= 4)`
+        progressText: (sim) => {
+          const r = computeMultimodalRagAgentsAndSae(sim);
+          return `Precision@K = ${(r.precisionAtK * 100).toFixed(0)}% | Recall@K = ${(r.recallAtK * 100).toFixed(0)}%`;
+        }
       },
-      takeaway: "Trimming RAG Top-K near the relevant passage count preserves high recall while cutting distractor noise.",
-      whyExplanation: "At low noise, all three gold passages already rank at the very top. Pulling the blue cutoff line up from `10` to `4` removes six irrelevant distractors from the prompt window, keeping Recall@K at 100% while lifting Precision@K from 30% to 75%.",
+      takeaway: "Tightening RAG retrieval near the true relevant passage count maximizes factual grounding by cutting distractor dilution.",
+      whyExplanation: "You just resolved the classic RAG precision-versus-recall tradeoff. Under low embedding noise, all three gold passages already sit at the very top of the cosine ranking. Pulling the retrieval cutoff tighter sheds six irrelevant distractors from the prompt window, holding Recall@K at 100% while lifting Precision@K from 30% to 75% or higher so softmax attention concentrates on factual evidence.",
       formalization: {
         label: "Precision & Recall at K",
         formula: "\\text{Precision@K} = \\frac{|\\text{Gold} \\cap \\text{Top-}K|}{K}, \\qquad \\text{Recall@K} = \\frac{|\\text{Gold} \\cap \\text{Top-}K|}{|\\text{Gold}|}",
         citations: ["lewis2020rag"]
       },
       microCheck: {
-        question: "Why does end-to-end RAG accuracy peak at moderate Top-K and decline as K keeps growing?",
+        question: "On a knowledge-intensive benchmark with 3 relevant documents in a large corpus, why does end-to-end RAG answer accuracy often peak around `Top-K = 3` to `5` and decline when retrieving `Top-K = 12`?",
         options: [
-          "Recall stops rising once gold chunks are retrieved, while extra distractors dilute attention",
-          "Cosine similarity becomes negative for all retrieved chunks past K = 4",
-          "Higher K forces the embedding encoder to drop half of its dimensions",
-          "Gold chunks are automatically deleted when K exceeds 6"
+          "Recall@K saturates at `100%` once the 3 gold passages are included, while extra low-scoring distractors absorb softmax attention mass and dilute grounding.",
+          "Cosine similarity automatically flips sign to negative for every passage ranked past `K = 4`.",
+          "Increasing `K` forces the dense embedding model to discard half of its vector dimensions.",
+          "Retriever indices delete gold chunks from the database whenever `K` exceeds `6`."
         ],
         correctIndex: 0,
-        explanation: "After retrieving the relevant gold chunks, increasing Top-K adds only irrelevant distractors that compete for transformer attention weight and lower accuracy."
+        hint: "Track what happens separately to Recall@K and Precision@K after all three gold passages are already inside the window.",
+        explanation: "Once all gold evidence is inside the prompt, raising `K` adds only noisy distractors. Those extra tokens compete for attention weight and degrade generation accuracy."
       }
     },
     {
       id: "step_react_horizon",
       title: "Multi-Step ReAct Agent Reliability",
-      body: "Now examine the right (or bottom) panel in **RAG & Agents** view, plotting task survival from `H = 1` to `H = 12` steps. With **Step Reliability** `0.88` and **Tool Verify Prob** `0.95`, the orange open-loop curve ($p^H$) starts at 68.1% at **Horizon H Steps** `= 3`, whereas the blue tool-verified ReAct retry curve sits at 94.2%. Raise **Horizon H Steps** to `8` or higher (or drag the horizon handle right) to watch the gap widen drastically as unverified errors compound.",
-      tryPrompt: "Set Horizon H Steps to 8 or higher in the RAG & Agents view.",
+      body: "Now focus on the right (or bottom) panel in `RAG & Agents` view plotting end-to-end task survival across workflow horizons `H = 1` to `12` steps. With strong per-step reliability (`0.88`) and a reliable tool verifier (`0.95`), both curves still look close over a short `3`-step task: unverified open-loop sits at `68.1%` (orange) while tool-verified ReAct sits at `94.2%` (blue).\n\nWhy do short demos mislead teams about autonomous agent reliability? Compounding failure grows exponentially with chain length. Extend the workflow horizon (using the slider or dragging the horizon handle right) into a long multi-step regime where blind open-loop reliability plunges below `40%` while tool-verified ReAct sustains over `80%` success.",
+      tryPrompt: "Extend the multi-step workflow horizon in RAG & Agents view until unverified open-loop reliability plunges below 40% while tool-verified ReAct stays above 80%.",
       presetPatch: { view: "rag_agent", horizonH: 3, stepReliability: 0.88, toolVerifyProb: 0.95 },
       bridgePages: [
         {
           id: "bridge_agent_1",
           kicker: "Agent Reliability",
           title: "Compounding Errors Across Multi-Step Horizons",
-          body: "In Step 2 we kept retrieved facts clean; now the agent must chain those facts across sequential tool calls. Without feedback, one bad API call poisons every downstream action, so blind open-loop execution succeeds only if all $H$ steps pass independently ($p^H$). Interleaving a deterministic check after each step with catch probability $v$ gives failed actions a second chance at reliability $p$, shrinking per-step failure from $(1 - p)$ to $(1 - p)(1 - vp)$ at the tradeoff of extra tool latency.",
-          callout: "Verification checkpoints turn brittle exponential decay into steady long-horizon execution."
+          body: "In Step 2 we kept retrieved facts clean for a single answer; now an autonomous agent must chain multiple tool calls together across $H$ sequential steps. Without runtime feedback, one bad API call or syntax bug corrupts every downstream step, so open-loop execution passes only if all $H$ steps succeed independently: $P_{\\text{open}}(H) = p^H$.\n\nInterleaving deterministic tool checks inside a **ReAct** loop catches a failed action with probability $v$ and retries it at reliability $p$, shrinking effective per-step failure from $(1 - p)$ to $(1 - p)(1 - vp)$. The honest engineering tradeoff is extra tool latency and token cost on retried steps, paid to turn brittle exponential decay into steady long-horizon execution. Next, stress-test that gap over longer chains.",
+          callout: "Verification checkpoints intercept step errors before they compound downstream, protecting long-horizon success."
         }
       ],
       visibleControls: ["view", "stepReliability", "toolVerifyProb", "horizonH"],
       focusHandles: ["handle_horizon"],
       goal: {
-        prompt: "Set Horizon H Steps to 8 or higher in RAG & Agents view.",
+        prompt: "Stress-test the agent over a long horizon in RAG & Agents view where unverified open-loop survival falls below 40% while tool-verified ReAct remains above 80%.",
+        hint: "Increase Horizon H Steps (slider or right-panel drag handle) until the orange open-loop curve drops steeply below 40%.",
         check: (sim) => sim.view === "rag_agent" && (sim.horizonH ?? 0) >= 8,
-        progressText: (sim) => `Horizon H = ${sim.horizonH} (target >= 8)`
+        progressText: (sim) => {
+          const r = computeMultimodalRagAgentsAndSae(sim);
+          return `Open-loop = ${(r.openLoopHorizonH * 100).toFixed(1)}% | ReAct retry = ${(r.reactRetryHorizonH * 100).toFixed(1)}% (H = ${sim.horizonH})`;
+        }
       },
-      takeaway: "Tool-verified agent loops maintain robust reliability across extended reasoning horizons.",
-      whyExplanation: "Extending the chain from three steps to eight exposes exponential decay: unverified $0.88^8$ plunges to 36.0%, while catching failures with probability `0.95` and retrying boosts single-step survival to `0.98032`, raising eight-step success to 85.3%.",
+      takeaway: "Tool-verified ReAct retries suppress per-step failure rates, turning steep open-loop decay into robust long-horizon execution.",
+      whyExplanation: "You just exposed why short 3-step demos hide agent fragility. Extending the workflow to 8 or more steps lets compounding errors crush unverified open-loop reliability (0.88^8 = 36.0%), whereas catching 95% of step failures and retrying lifts single-step survival to 98.03% and sustains 85.3% end-to-end completion.",
       formalization: {
         label: "Verified ReAct Horizon Survival",
         formula: "P_{\\text{retry}}(H) = \\left[1 - (1 - p)(1 - v \\cdot p)\\right]^H",
         citations: ["yao2023react"]
       },
       microCheck: {
-        question: "How does tool-verified retry improve reliability across a long multi-step horizon H?",
+        question: "An autonomous coding agent achieves `p = 0.85` single-step accuracy. Adding a compiler check (`v = 0.90`) that retries a failed step once improves 10-step reliability by changing per-step failure how?",
         options: [
-          "It eliminates the need to execute intermediate reasoning steps altogether",
-          "It shrinks effective per-step failure so survival decays much more slowly than p^H",
-          "It makes image patch attention scale linearly instead of quadratically",
-          "It guarantees 100% accuracy even when step reliability equals 0"
+          "It removes the need to run intermediate steps by predicting the final output in one shot.",
+          "It replaces raw per-step failure $(1 - p) = 0.15$ with $(1 - p)(1 - vp) \\approx 0.035$, curbing exponential decay across all 10 steps.",
+          "It changes image-patch self-attention scaling from quadratic to linear.",
+          "It guarantees `100%` task completion even when single-step accuracy is `p = 0`."
         ],
         correctIndex: 1,
-        explanation: "Catching and retrying a failed step with probability v shrinks the effective failure probability to (1 - p)(1 - v * p), sharply boosting long-horizon success."
+        hint: "A step fails after one verified retry only if the first try fails AND either the verifier misses it or the retry fails too.",
+        explanation: "With verification probability $v$, a first-try failure $(1 - p)$ is recovered with probability $vp$, leaving residual per-step failure $(1 - p)(1 - vp)$ and boosting 10-step survival dramatically."
       }
     }
   ],
@@ -559,113 +571,188 @@ export const labL9MultimodalRagAgentsSae: LabDefinition<LabL9Sim> = {
   masteryQuiz: [
     {
       id: "q1_vit_patches",
-      title: "Vision Transformer Tokenization",
-      question: "In a Vision Transformer with image resolution $R = 224$ and patch size $P = 16$, how many spatial visual tokens are fed into the attention layers?",
+      title: "Vision Transformer Patch Count",
+      question: "A Vision Transformer slices a `224 x 224` pixel camera image into non-overlapping `16 x 16` pixel patches. How many spatial visual tokens enter the transformer sequence?",
       options: [
-        "14 tokens (14 x 1)",
-        "196 tokens (14 x 14)",
-        "256 tokens (16 x 16)",
-        "448 tokens (28 x 16)"
+        "14 tokens (`14 x 1`)",
+        "196 tokens (`14 x 14`)",
+        "256 tokens (`16 x 16`)",
+        "448 tokens (`28 x 16`)"
       ],
       correctIndex: 1,
-      hint: "Calculate grid side $R / P = 224 / 16$, then square it.",
-      explanation: "The grid side is $224 / 16 = 14$. Squaring $14$ yields $196$ spatial tokens fed into self-attention."
+      hint: "Find how many patches fit along one edge ($R / P$), then square it for the 2D grid.",
+      explanation: "Each side holds $224 / 16 = 14$ patches, so tiling both width and height yields $N_{\\text{vis}} = 14^2 = 196$ spatial visual tokens."
     },
     {
       id: "q2_vit_quadratic",
-      title: "Quadratic Visual Attention Cost",
-      question: "Why do Vision-Language Models face a steep compute bottleneck when increasing image resolution from 224 px to 448 px?",
+      title: "Quadratic Visual Attention Scaling",
+      question: "Why does doubling image resolution from `224 px` to `448 px` at fixed patch size create a steep compute bottleneck inside a Vision-Language Model?",
       options: [
-        "Patch projection weights must be retrained for every image",
-        "Text prompt tokens automatically double alongside image width",
-        "Cosine similarity embeddings turn negative at higher resolution",
-        "Visual tokens quadruple (4x), causing pairwise self-attention compute to grow roughly 16x"
+        "Linear patch projection matrices must be retrained from scratch for every new image.",
+        "Text prompt tokens automatically double whenever image resolution doubles.",
+        "Cosine similarity scores turn negative once resolution passes `336 px`.",
+        "Visual tokens quadruple (`4x`) as $(R/P)^2$, which drives pairwise self-attention interactions up roughly `16x`."
       ],
       correctIndex: 3,
-      hint: "Combine $N = (R/P)^2$ with $O(N^2)$ attention scaling.",
-      explanation: "Doubling image side $R$ quadruples $N = (R/P)^2$, and self-attention scales as $N^2$, raising vision attention pairs roughly $16\\times$."
+      hint: "Combine 2D grid scaling $N = (R/P)^2$ with $O(N^2)$ pairwise self-attention.",
+      explanation: "Doubling image side $R$ quadruples $N_{\\text{vis}} = (R/P)^2$, and pairwise self-attention scales as $N^2$, multiplying vision attention interactions by $4^2 = 16\\times$."
     },
     {
       id: "q3_rag_dilution",
-      title: "RAG Context Dilution",
-      question: "Why can retrieving too many chunks in Retrieval-Augmented Generation degrade VLM generation accuracy?",
+      title: "RAG Context Dilution Mechanism",
+      question: "A RAG system retrieves `Top-K = 10` passages for a query that has only `3` relevant gold facts in the index. Why can lowering `Top-K` to `4` actually improve final answer accuracy?",
       options: [
-        "It reduces the embedding vector dimensionality",
-        "It forces the model to use smaller patch sizes",
-        "It adds distractor noise into the prompt without adding new gold facts, diluting attention",
-        "It eliminates all token embeddings"
+        "Lowering `K` increases the vector dimensionality of the embedding model.",
+        "Lowering `K` forces the ViT encoder to switch to finer `14 px` patches.",
+        "Cutting irrelevant distractors raises Precision@K without losing Recall@K, stopping noisy tokens from diluting transformer softmax attention.",
+        "Lowering `K` deletes all positional embeddings from the decoder."
       ],
       correctIndex: 2,
-      hint: "Consider how transformer attention weights distribute across gold vs distractor tokens.",
-      explanation: "Including excessive irrelevant distractors floods the context window with noise, diluting attention on gold facts and lowering accuracy."
+      hint: "Ask what extra chunks beyond the 3 gold facts contribute to Recall@K versus attention noise.",
+      explanation: "Once all gold facts sit above the cutoff, additional passages add zero recall while injecting distractor tokens that steal softmax attention mass from factual evidence."
     },
     {
       id: "q4_negative_cosine",
-      title: "Signed Cosine Retrieval Scores",
-      question: "In the RAG chunk ranking bar chart, what does a negative cosine similarity score (extending left of zero) indicate?",
+      title: "Interpreting Signed Cosine Retrieval Scores",
+      question: "In the RAG cosine ranking chart, several red distractor bars extend to the left of the dashed zero line (negative cosine similarity). What does a negative score mean geometrically?",
       options: [
-        "The chunk's embedding points opposite to the query vector in semantic space",
-        "The chunk contains corrupted image patch pixels",
-        "The retriever failed to compute a valid norm",
-        "The chunk is guaranteed to be a gold answer"
+        "The passage's normalized embedding vector points in an opposing semantic direction to the query vector ($q \\cdot d < 0$).",
+        "The passage contains corrupted image pixels that failed patch projection.",
+        "The vector database suffered a floating-point division-by-zero error.",
+        "The passage is guaranteed to be a gold ground-truth document."
       ],
       correctIndex: 0,
-      hint: "Recall the geometric sign of the normalized dot product $q \\cdot d$.",
-      explanation: "Cosine similarity spans $[-1, +1]$; negative scores mark distractors whose normalized embeddings point in an opposing direction to the query."
+      hint: "Recall that cosine similarity $q \\cdot d / (\\|q\\|\\|d\\|)$ equals $\\cos(\\theta)$ for angle $\\theta$ between vectors.",
+      explanation: "Cosine similarity spans $[-1, +1]$. Scores near `+1` align with the query, scores near `0` are orthogonal (unrelated), and negative scores indicate vectors pointing past $90^\\circ$ in an opposing direction."
     },
     {
       id: "q5_react_reliability",
-      title: "Open-Loop Agent Decay",
-      question: "If an open-loop agent has single-step success probability $p = 0.85$, what is its theoretical success probability over a horizon of $H = 6$ steps?",
+      title: "Compounding Open-Loop Error",
+      question: "An unverified open-loop agent executes a 6-step workflow where each independent step has reliability `p = 0.85`. What is its theoretical probability of completing the full workflow without error?",
       options: [
-        "0.85 * 6 = 5.10",
-        "0.85^6 = 0.377 (37.7%)",
-        "1 - 0.85^6 = 0.623 (62.3%)",
-        "0.85 / 6 = 0.142 (14.2%)"
+        "`0.85 * 6 = 5.10` (`510%`)",
+        "`0.85^6 = 0.377` (`37.7%`)",
+        "`1 - 0.85^6 = 0.623` (`62.3%`)",
+        "`0.85 / 6 = 0.142` (`14.2%`)"
       ],
       correctIndex: 1,
-      hint: "Compound independent step probabilities multiplicatively: $p^H$.",
-      explanation: "Open-loop execution requires all $H$ steps to succeed independently, yielding $0.85^6 \\approx 0.377$ ($37.7\\%$)."
+      hint: "All six independent steps must succeed consecutively: multiply step probabilities as $p^H$.",
+      explanation: "Without verification or recovery, every step must succeed independently, so end-to-end reliability decays exponentially as $p^H = 0.85^6 \\approx 37.7\\%$."
     },
     {
       id: "q6_tool_verification",
-      title: "ReAct Verification Advantage",
-      question: "Why does interleaving tool verification checks dramatically improve long-horizon ReAct agent success?",
+      title: "Why ReAct Checkpoints Beat Blind Execution",
+      question: "Why does adding deterministic tool verification checkpoints inside a ReAct loop dramatically extend the reliable operating horizon of an autonomous agent?",
       options: [
-        "It forces every step to take zero latency",
-        "It increases the number of ViT visual patches per frame",
-        "It detects failed intermediate steps and retries them before errors compound downstream",
-        "It removes all retrieval chunks from the context window"
+        "Because tool checks execute in zero latency and skip LLM forward passes.",
+        "Because tool verification increases the number of ViT patches extracted per camera frame.",
+        "Because catching a failed step immediately and retrying shrinks effective per-step failure from $(1 - p)$ to $(1 - p)(1 - vp)$ before errors compound downstream.",
+        "Because ReAct removes all retrieved RAG passages from the context window."
       ],
       correctIndex: 2,
-      hint: "Think about catching an error at step $t$ instead of carrying it through step $H$.",
-      explanation: "Verifier checkpoints intercept erroneous tool calls immediately and trigger retries, replacing raw failure rate $(1 - p)$ with $(1 - p)(1 - v \\cdot p)$."
+      hint: "Compare how a single mistake propagates in open-loop execution versus a verified retry loop.",
+      explanation: "Detecting failed tool calls at each step with probability $v$ and retrying at reliability $p$ reduces effective per-step failure to $(1 - p)(1 - vp)$, sharply flattening horizon decay."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dive_vit_scaling",
-      title: "ViT Patch Tokenization & Quadratic Attention Scaling",
+      id: "dd-intro-vit-patch",
+      slideId: "intro_vit_patch",
+      title: "ViT Patch Embedding Geometry and Projection FLOPs",
       category: "architecture",
-      markdown: "Vision Transformers partition an $R \\times R$ image into $P \\times P$ patches, projecting $N_{\\text{vis}} = (R/P)^2$ flat patches into transformer tokens alongside $N_{\\text{text}}$ prompt tokens. Because self-attention computes pairwise affinities over $N = N_{\\text{vis}} + N_{\\text{text}}$, increasing image resolution or shrinking patch size raises compute quadratically as $O(N^2)$.",
-      formula: "N_{\\text{vis}} = \\left(\\frac{R}{P}\\right)^2, \\qquad \\text{Attention} = \\text{Softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V",
+      markdown: "Dosovitskiy et al. (2021) replaced convolutional stems with a single strided linear patch projection $E \\in \\mathbb{R}^{(3 P^2) \\times d}$ (implemented as a `P x P` stride-`P` convolution). Slicing an $R \\times R \\times 3$ RGB image yields $N_{\\text{vis}} = \\lfloor R / P \\rfloor^2$ tokens. Notice an interesting invariance: linear patch-projection FLOPs equal $2 N_{\\text{vis}} (3 P^2 d) = 6 R^2 d$, which depends only on total image pixels $R^2$ and stays constant with patch size $P$, whereas downstream attention grows sharply as $P$ shrinks.",
+      formula: "N_{\\text{vis}} = \\left\\lfloor \\frac{R}{P} \\right\\rfloor^2, \\qquad \\text{FLOPs}_{\\text{proj}} = 2 N_{\\text{vis}} (3 P^2 d) \\approx 6 R^2 d",
       citations: ["dosovitskiy2021vit"]
     },
     {
-      id: "dive_rag_grounding",
-      title: "Dense Retrieval, Cosine Geometry & Context Dilution",
+      id: "dd-intro-vit-quadratic",
+      slideId: "intro_vit_quadratic",
+      title: "Fourth-Power Resolution Scaling and VLM Token Compression",
+      category: "systems",
+      markdown: "Because self-attention computes $QK^\\top \\in \\mathbb{R}^{N \\times N}$ over $N = N_{\\text{vis}} + N_{\\text{text}}$, vision-to-vision attention FLOPs scale as $O(N_{\\text{vis}}^2) = O((R/P)^4)$ with image side length $R$. Doubling $R$ raises vision attention `16x` and KV-cache memory `4x`. Modern VLMs (LLaVA-NeXT, PaliGemma, Qwen-VL) curb this cost via spatial `2 x 2` pixel-unshuffle projectors, Perceiver resamplers, or windowed vision encoders before projecting into the LLM.",
+      formula: "\\text{AttnPairs}(R, P) = \\left(\\left\\lfloor\\frac{R}{P}\\right\\rfloor^2 + N_{\\text{text}}\\right)^2 = \\Theta\\!\\left(\\frac{R^4}{P^4}\\right)",
+      citations: ["dosovitskiy2021vit", "llava2023", "paligemma2024"]
+    },
+    {
+      id: "dd-intro-rag-dilution",
+      slideId: "intro_rag_dilution",
+      title: "Dual-Encoder Cosine Geometry and Softmax Attention Dilution",
       category: "theory",
-      markdown: "Retrieval-Augmented Generation ranks external passages by normalized inner product $\\cos(\\theta) = q \\cdot d \\in [-1, 1]$. While gold passages align positively with the query, distractors can sit orthogonal or opposite ($< 0$). Retrieving too far down the ranked list (high Top-$K$) adds distractors that compete in the attention softmax and dilute factual grounding.",
-      formula: "s(q, d) = \\frac{q \\cdot d}{\\|q\\| \\|d\\|} \\in [-1, 1]",
+      markdown: "Dense Passage Retrieval (Lewis et al., 2020) maps queries and documents onto the unit hypersphere $\\mathbb{S}^{d-1}$ via contrastive InfoNCE training so $s(q, d) = q \\cdot d \\in [-1, 1]$. Inside the downstream LLM, concatenating $K$ retrieved chunks exposes all $K$ passages to the same softmax denominator $\\sum_{j} \\exp(q_\\text{attn} \\cdot k_j / \\sqrt{d_h})$. Adding $D$ irrelevant distractors inflates that denominator by $D$ nonzero terms, reducing the attention weight on gold tokens (`context dilution`) and exacerbating lost-in-the-middle degradation.",
+      formula: "\\alpha_{\\text{gold}} = \\frac{\\sum_{g \\in \\text{Gold}} e^{z_g}}{\\sum_{g \\in \\text{Gold}} e^{z_g} + \\sum_{d \\in \\text{Dist}(K)} e^{z_d}}",
+      citations: ["lewis2020rag", "vaswani2017attention"]
+    },
+    {
+      id: "dd-intro-react-agents",
+      slideId: "intro_react_agents",
+      title: "Stochastic Horizon Survival Under Single-Retry Tool Verification",
+      category: "theory",
+      markdown: "Model each ReAct step as an initial attempt succeeding with probability $p$. If it fails (probability $1 - p$), the external tool verifier detects the error with sensitivity $v$ and triggers one retry that succeeds with probability $p$. Thus a step succeeds with probability $p_{\\text{eff}} = p + (1 - p) v p = 1 - (1 - p)(1 - vp)$. Across $H$ independent steps, survival scales as $p_{\\text{eff}}^H$, turning exponential collapse $p^H$ into high long-horizon reliability whenever $v$ is close to `1`.",
+      formula: "p_{\\text{eff}} = p + (1 - p) v p = 1 - (1 - p)(1 - v p), \\qquad P_{\\text{retry}}(H) = p_{\\text{eff}}^H",
+      citations: ["yao2023react"]
+    },
+    {
+      id: "dd-intro-interp-link",
+      slideId: "intro_interpretability_link",
+      title: "From External Grounding Loops to Internal Feature Superposition",
+      category: "architecture",
+      markdown: "Multimodal tokenization, RAG retrieval, and ReAct tool loops govern what evidence enters the transformer externally and how actions are verified against the world. Inside the residual stream, however, networks compress far more concepts than hidden dimensions via **superposition** (Elhage et al., 2022). Continue to [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp) to explore how overcomplete Sparse Autoencoders untangle polysemantic neurons into interpretable monosemantic features.",
+      formula: "x \\approx \\sum_{i=1}^M f_i(x)\\, W_{\\text{dec}, i}, \\qquad M \\gg d, \\;\\; \\|f(x)\\|_0 \\ll d",
+      citations: ["elhage2022superposition", "radford2021clip"]
+    },
+    {
+      id: "dd-bridge-vit-1",
+      slideId: "bridge_vit_1",
+      title: "Multimodal Alignment Projectors: CLIP Encoders to LLM Token Space",
+      category: "architecture",
+      markdown: "Vision-Language Models such as LLaVA and PaliGemma typically couple a contrastively pretrained ViT encoder (CLIP or SigLIP) with a pretrained decoder LLM through a lightweight MLP projector $W_{\\text{proj}}: \\mathbb{R}^{d_{\\text{vis}}} \\to \\mathbb{R}^{d_{\\text{llm}}}$. Freezing the vision backbone during initial alignment aligns visual patch embeddings directly into the LLM's word-embedding geometry so cross-modal attention can query image patches and text words identically.",
+      formula: "H_{\\text{prompt}} = \\big[ W_{\\text{proj}}(Z_{\\text{vis}}) \\;\\|\\; E_{\\text{text}}(X_{\\text{text}}) \\big] \\in \\mathbb{R}^{(N_{\\text{vis}} + N_{\\text{text}}) \\times d_{\\text{llm}}}",
+      citations: ["radford2021clip", "llava2023", "paligemma2024"]
+    },
+    {
+      id: "dd-step-vit-tokenization",
+      slideId: "step_vit_tokenization",
+      title: "KV-Cache Footprint of High-Resolution Images in Multi-Turn VLMs",
+      category: "systems",
+      markdown: "Beyond prefill FLOPs, every visual patch token occupies permanent slots in the decoder's KV cache for the entire conversation. At `448 px` / `14 px`, a single camera frame injects `1,024` tokens into the KV cache, equivalent to roughly `750` words of text; in a multi-frame video or robotics stream at `10 Hz`, unpooled ViT patches would exhaust context limits in seconds. That is why embodied VLAs apply token merging, spatial pooling, or temporal KV eviction.",
+      formula: "\\Delta M_{\\text{KV, frame}} = N_{\\text{vis}} \\cdot (2 L H_{\\text{kv}} d_h b_{\\text{dtype}})",
+      citations: ["dosovitskiy2021vit", "xiao2024streamingllm"]
+    },
+    {
+      id: "dd-bridge-rag-1",
+      slideId: "bridge_rag_1",
+      title: "Two-Stage Retrieve-and-Rerank Pipelines for High Precision@K",
+      category: "systems",
+      markdown: "Bi-encoder cosine search is blazingly fast across millions of chunks (using HNSW or IVF-PQ approximate nearest neighbors), yet independent query and document encoding misses fine-grained word interactions. Production RAG stacks therefore use a **two-stage funnel**: retrieve a broad `Top-50` candidate pool via cosine similarity for near-`100%` recall, then score those `50` pairs with a cross-encoder **reranker** and keep only the crisp `Top-3` to `Top-5` passages for the LLM prompt.",
+      formula: "\\mathcal{D}_{\\text{final}} = \\text{Top-}K_{\\text{rerank}}\\Big(\\text{Top-}M_{\\text{cos}}(q, \\mathcal{C})\\Big), \\quad K \\ll M",
       citations: ["lewis2020rag"]
     },
     {
-      id: "dive_react_agents",
-      title: "ReAct Loops, Tool Verification & Mechanistic Links",
+      id: "dd-step-rag-dilution",
+      slideId: "step_rag_dilution",
+      title: "Distractor Noise, Ranking Inversion, and Calibration Cutoffs",
+      category: "theory",
+      markdown: "When embedding distractor noise rises, random perturbations can push irrelevant chunks above gold passages (`ranking inversion`), forcing systems to raise `Top-K` just to keep Recall@K intact at the cost of lower Precision@K. Rather than fixing a rigid integer $K$, calibrated RAG systems combine a maximum cap $K_{\\max}$ with a minimum cosine similarity threshold $\\tau$ so low-confidence or negative-cosine distractors are rejected automatically.",
+      formula: "\\mathcal{D}_{\\text{kept}} = \\left\\{ d_j \\in \\text{Top-}K_{\\max} \\;:\\; s(q, d_j) \\ge \\tau \\right\\}",
+      citations: ["lewis2020rag"]
+    },
+    {
+      id: "dd-bridge-agent-1",
+      slideId: "bridge_agent_1",
+      title: "Expected Tool Calls and Latency Cost of ReAct Retries",
       category: "systems",
-      markdown: "Autonomous agents alternate reasoning traces with external tool calls (ReAct). Without verification, independent failures compound exponentially as $p^H$. Adding deterministic tool verifiers with catch probability $v$ and retry reduces effective per-step failure to $(1-p)(1-vp)$. To study how transformer internals encode and untangle features inside hidden activations, explore [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp).",
-      formula: "P_{\\text{retry}}(H) = \\prod_{t=1}^{H} \\left[1 - (1 - p)(1 - v \\cdot p)\\right]",
+      markdown: "Verification improves reliability at a quantifiable latency cost. Under single-retry ReAct, each step always executes `1` initial attempt plus `1` verifier check, and triggers a retry with probability $(1 - p)v$. Thus expected attempts per step equal $1 + (1 - p)v$, which is only `1.11` attempts when $p = 0.88, v = 0.95$. Paying an `11%` latency overhead to more than double 8-step completion (`36.0%` to `85.3%`) is one of the highest-leverage systems trades in agent engineering.",
+      formula: "\\mathbb{E}[\\text{Attempts per step}] = 1 + (1 - p) v, \\qquad \\text{Effective Gain} = \\frac{P_{\\text{retry}}(H)}{p^H}",
+      citations: ["yao2023react"]
+    },
+    {
+      id: "dd-step-react-horizon",
+      slideId: "step_react_horizon",
+      title: "Multi-Retry Geometric Bounds and Correlated Failure Limits",
+      category: "theory",
+      markdown: "Allowing up to $R$ independent retries per verified step shrinks per-step failure further to $(1 - p)(1 - v + v(1 - p))^R$ when verifier checks are reliable. However, real-world agent failures are rarely purely independent: if the model holds a persistent misconception or hits a broken API, retrying the exact same prompt yields correlated errors. Combining tool error messages (execution feedback) with diverse re-planning breaks error correlation in practical ReAct systems.",
+      formula: "P_{\\text{fail, } R\\text{ retries}} = (1 - p)\\big(1 - v p\\big)^R \\quad (\\text{independent retries})",
       citations: ["yao2023react"]
     }
   ],

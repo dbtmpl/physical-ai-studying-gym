@@ -477,8 +477,8 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       id: "intro-1",
       kicker: "Data, Context & Tokens",
       title: "Why Tiny Models Trip on Text, Memory & Synthetic Loops",
-      body: "Why does a capable transformer split non-English scripts into extra pieces, break beyond its training window, and forget rare facts when retrained on its own outputs? Everything begins with **Byte-Pair Encoding (BPE)**, which starts from 256 UTF-8 byte tokens and greedily merges the most frequent adjacent pair into new subwords. On the left (or top) panel, the blue curve tracks token count beside merged subword chips as BPE Merge Budget grows; on the right (or bottom), bars show **token fertility** (tokens per word) across English, code, and multilingual text above the green invariant `BPB: 1.45` and Raw PPL readout.",
-      callout: "Token boundaries, phase wavelengths, and data tails govern every stage of an LLM pipeline.",
+      body: "Imagine trying to read a foreign book one letter at a time through a tiny peephole, then rewriting the book from memory ten times in a row. Modern language models hit three closely linked bottlenecks of the exact same kind: how text is chopped into pieces, how positional memory stretches beyond training length, and what happens when models train on their own synthetic outputs. Everything starts with **Byte-Pair Encoding (BPE)**, an algorithm that begins with all `256` raw UTF-8 byte values and greedily merges the most frequent adjacent pair of symbols into a new subword token.\n\nLook at the live canvas right now. On the left panel, the blue curve tracks how total token count shrinks on a technical passage as the BPE merge budget climbs from `0` to `24`, with the orange dot marking the current merge count and merged subword chips displayed below. On the right panel, colored bars show **token fertility**, the average number of tokens needed per word, across blue English prose, orange Code and Digits, and purple Multilingual text, above the green **bits-per-byte (BPB)** readout (`1.45`) and **Raw PPL**. Next, we uncover a surprising metric trap hidden inside those numbers.",
+      callout: "How text is segmented into subwords sets sequence length, attention cost, and cross-language fairness before a single transformer layer runs.",
       presetPatch: {
         view: "bpe",
         bpeMerges: 4,
@@ -495,8 +495,8 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       id: "intro-2",
       kicker: "Subword Compression",
       title: "Why Raw Perplexity Cannot Compare Two Tokenizers",
-      body: "Raising BPE Merge Budget shrinks sequence length $L$, slashing quadratic $O(L^2)$ attention compute while adding rows to the token embedding table. However, predicting a longer multi-byte subword in one step packs more surprise into each token, so **raw per-token perplexity** ($\\exp(\\text{NLL}_{\\text{token}})$) climbs from `2.73` at `0` merges (`137` tokens, `1.00` bytes/token) to `5.98` at `24` merges (`77` tokens, `1.78` bytes/token), while byte tokenizers look artificially low! Dividing by bytes per token restores invariant **bits-per-byte** ($\\text{BPB} = 1.45$) for fair comparisons across vocabularies.",
-      callout: "Compare models across tokenizers with bits-per-byte, never raw per-token perplexity.",
+      body: "Slide 1 showed how merging common character pairs shrinks a document's token count $L$. Because standard self-attention compares every token with every other token, cutting $L$ slashes quadratic $O(L^2)$ attention compute while adding extra rows to the embedding lookup table. Now watch what happens on the right panel as the merge budget climbs toward `20`: the green `Raw PPL` readout actually gets *worse*, jumping from `2.73` at `0` merges (`137` tokens, `1.00` bytes per token) up to `5.98` at `24` merges (`77` tokens, `1.78` bytes per token)!\n\nWhy does a better-compressed tokenizer look worse under raw perplexity? **Perplexity** ($\\exp(\\text{NLL}_{\\text{token}})$) measures how surprised the model is on each individual token prediction. When one merged subword spans almost two bytes instead of one byte, the model must guess twice as much text in a single step, packing more surprise into each token even though its true understanding of the text did not change at all. Dividing per-token cross-entropy by bytes per token restores **bits-per-byte** ($\\text{BPB} = 1.45$), an invariant compression score that compares models fairly across different vocabularies. Next, we see what breaks when sequences stretch past their training window.",
+      callout: "Always compare models with different vocabularies using bits-per-byte rather than raw per-token perplexity.",
       presetPatch: {
         view: "bpe",
         bpeMerges: 20,
@@ -513,8 +513,8 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       id: "intro-3",
       kicker: "Long Context & KV Cache",
       title: "Why Unscaled RoPE Crashes Past Its Training Window",
-      body: "Unscaled **RoPE** ([Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder)) fails past Trained Window `4k` as slow pairs hit unseen angles at `32k` (`31.5%`). **ALiBi** linear penalties score `53.3%`, **NTK** base scaling hits `84.6%`, and **YaRN** interpolates slow bands while keeping fast local bands intact (`96.0%`). **StreamingLLM Attention Sinks** anchor token 0 to absorb leftover softmax mass (error `1.22` to `0.02`). DeepSeek **MLA** caches a low-rank latent $c_t^{KV}$ plus a 64-dim decoupled RoPE key (`7.5x` smaller at `0.125`).",
-      callout: "YaRN fixes phase extrapolation, Sinks stabilize streaming softmax, and MLA cuts KV memory.",
+      body: "Slides 1 and 2 packed more text into each token, yet real tasks like reading whole codebases still stretch context length $L$ far beyond a model's pretraining window. Most modern transformers track token order using **Rotary Position Embeddings (RoPE)** (introduced in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder)), which rotate pairs of query and key dimensions like clock hands spinning at different speeds. On the left panel, the dashed vertical line marks the `4k` trained window while the context extends to `32k`.\n\nWhy does red unscaled **RoPE** collapse to `31.5%` past `4k`? Because its slowest clock hands never completed a full turn during training, so extended positions land on completely unseen rotation angles. Green **ALiBi** replaces rotations with linear distance penalties (`53.3%`), amber **NTK** rescales the rotary base frequency (`84.6%`), and blue **YaRN** smoothly stretches only the slow bands while keeping fast local bands untouched (`96.0%`). On the right panel, notice two hardware companions: **StreamingLLM Attention Sinks** anchor token `0` so sliding-window softmax stays calm (cutting error from `1.22` to `0.02`), and DeepSeek's **Multi-Head Latent Attention (MLA)** compresses cached keys and values into one compact latent vector $c_t^{KV}$ plus a thin 64-dim rotary key (`7.5x` smaller at `0.125`). Next, we examine what happens when training data itself runs dry.",
+      callout: "YaRN repairs long-range rotary phases, Attention Sinks stabilize streaming softmax, and MLA shrinks KV cache traffic dramatically.",
       presetPatch: {
         view: "context",
         bpeMerges: 16,
@@ -531,8 +531,8 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       id: "intro-4",
       kicker: "Data Scaling Limits",
       title: "Repeated Epochs Saturate While Synthetic Loops Collapse",
-      body: "Repeating data triggers **Muennighoff saturation** ($R^* = 4$): returns flatten past four Corpus Epochs (`4.30x` effective data at `8`). Recursive synthetic training triggers **model collapse**: across Synthetic Generation $G$, finite-sample variance decays as $((N-1)/N)^G \\sigma_0^2$, erasing rare tails (**early collapse**) before common modes (**late collapse**). At `G = 8`, variance is `31.0%` and tails `50.6%` unless anchored by real data. See [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence).",
-      callout: "Fresh real data anchors variance against recursive tail truncation and model collapse.",
+      body: "Slide 3 showed how architectures stretch to huge context windows; now we confront the ultimate upstream bottleneck: running out of fresh human training text. What happens if you simply loop over the same corpus again and again, or train new generations of models on text generated by older models? On the right panel, the purple curve traces **Muennighoff saturation** ($R^* = 4$): repeating a fixed dataset gives near-fresh gains for the first few passes, then flattens sharply below the dashed 1:1 fresh-data line (`4.30x` effective data after `8` epochs).\n\nOn the left panel, the red variance curve and orange tail-coverage curve expose a deeper statistical trap called **model collapse**. Every time you draw a finite sample of $N$ synthetic outputs from generation $G$ and retrain generation $G + 1$ without fresh real data, rare facts drop out by chance and empirical variance contracts roughly as $((N-1)/N)^G \\sigma_0^2$. Rare concepts vanish first (**early collapse**) before common phrases degenerate into repetitive loops (**late collapse**), leaving only `31.0%` variance and `50.6%` tail coverage by generation `G = 8` compared to the dashed green real-data anchor. This ties directly to scaling laws in [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence) and [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder); next, you take the controls.",
+      callout: "Repeated epochs hit a diminishing-returns ceiling, while unchecked synthetic self-training erases rare tails unless anchored by fresh real data.",
       presetPatch: {
         view: "collapse",
         bpeMerges: 16,
@@ -551,8 +551,8 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
     {
       id: "step-1",
       title: "BPE Merge Budget & Subword Fertility",
-      body: "Raise BPE Merge Budget from `2` toward `18` or higher and watch the left (or top) blue curve fall from `126` tokens (`1.09` bytes/token) down to `89` tokens (`1.54` bytes/token) as pairs fold into wider subword chips. On the right (or bottom), English fertility drops sharply toward roughly `1.3` tokens per word at full budget, while code digits and non-Latin UTF-8 scripts stay more fragmented. Notice **Raw PPL** climb alongside longer tokens (`2.98` to `4.70`) even though `BPB` remains locked at `1.45`.",
-      tryPrompt: "Raise BPE Merge Budget to 18 or more merges to compress subwords and cut attention compute.",
+      body: "Let us test Byte-Pair Encoding directly inside the **BPE Tokenizer** view. Right now, with only `2` merges applied, the sample passage splits into `126` short tokens (`1.09` bytes per token) on the left blue curve, and all three domain fertility bars on the right sit tall, forcing attention to spend far more compute across extra positions. Notice also the green readout at the bottom right showing invariant `BPB: 1.45` beside `Raw PPL: 2.98`.\n\nUse the merge budget handle or slider to compress the passage until the sequence length drops cleanly below `90` tokens while observing two simultaneous effects: English fertility falls dramatically faster than code digits or multilingual text, and raw per-token perplexity climbs steadily even though true byte-level compression (`BPB`) never moves by a single decimal.",
+      tryPrompt: "Compress the sample passage in BPE Tokenizer view until its length falls below 90 tokens while watching bits-per-byte stay invariant.",
       presetPatch: {
         view: "bpe",
         bpeMerges: 2,
@@ -567,21 +567,24 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       visibleControls: ["view", "bpeMerges"],
       visibleLayers: ["bpe"],
       focusHandles: ["bpe-handle"],
-      takeaway: "More BPE merges lower token fertility and $O(L^2)$ attention FLOPs while holding bits-per-byte fixed.",
-      whyExplanation:
-        "Greedy merges trade extra rows in the input and output embedding matrices for a shorter sequence length $L$, shrinking quadratic attention work by $L^2$. Because each prediction step now spans more UTF-8 bytes, negative log-likelihood per token ($\\text{NLL}_{\\text{token}}$) and raw perplexity rise automatically, yet normalizing by $\\ln(2) \\cdot \\text{bytes/token}$ cancels that granularity shift.",
+      takeaway: "Growing the BPE merge budget cuts token fertility and quadratic attention FLOPs while keeping true bits-per-byte compression unchanged.",
+      whyExplanation: "You just demonstrated the vocabulary-size versus sequence-length tradeoff and the perplexity normalization law. Each greedy BPE merge adds one row to the embedding and unembedding matrices in exchange for shortening sequence length $L$, reducing $O(L^2)$ attention cost. Because each merged token now spans more UTF-8 bytes (`1.54` bytes per token at `18` merges vs `1.09` at `2`), per-token surprise $\\text{NLL}_{\\text{token}}$ and Raw PPL climb automatically, whereas dividing by $\\ln(2) \\cdot \\text{bytes/token}$ cancels that granularity artifact and preserves `BPB = 1.45`.",
       goal: {
-        prompt: "Raise BPE Merge Budget to 18 or higher in the BPE Tokenizer view.",
+        prompt: "Compress the sample passage below `90` tokens in BPE Tokenizer view while confirming bits-per-byte remains fixed.",
+        hint: "Increase BPE Merge Budget so common byte pairs merge into wider subword chips until the orange marker pulls the token count under 90.",
         check: (sim: LabL12Sim) => sim.view === "bpe" && sim.bpeMerges >= 18,
-        progressText: (sim: LabL12Sim) => `Merges: ${sim.bpeMerges} / 18+ target`
+        progressText: (sim: LabL12Sim) => {
+          const res = computeTokenizationLongContextData({ bpeMerges: sim.bpeMerges });
+          return `Merges: ${sim.bpeMerges} | Tokens: ${res.tokenCount} | BPB: ${res.bpbNormalized.toFixed(2)}`;
+        }
       },
       bridgePages: [
         {
           id: "bridge-1",
           kicker: "Cross-Script Equity",
           title: "Fertility Across Languages and Code",
-          body: "Greedy BPE learns merge priorities directly from character frequencies in its training corpus, so high-resource English prose compresses near `1.3` tokens per word at a full vocabulary budget. Indented code, numeric digit strings, and non-Latin UTF-8 scripts occupy smaller corpus fractions and therefore suffer much higher **token fertility** (tokens per word). Extra tokens consume limited context window slots, slow autoregressive decoding, and inflate inference cost proportionally.",
-          callout: "Lower fertility directly multiplies effective context length and decoding speed."
+          body: "Before adjusting the merge budget, look closely at the three colored bars on the right panel: blue **English**, orange **Code & Digits**, and purple **Multilingual**. Because greedy BPE assigns merge slots strictly by character-pair frequency in its training corpus, high-resource English prose wins most early merges and compresses near `1.3` tokens per word at full budget.\n\nIndented code, multi-digit numbers, and non-Latin UTF-8 scripts (whose characters often span two to four raw bytes) occupy smaller shares of typical web corpora and therefore suffer much higher **token fertility** (tokens per word). That tokenizer artifact is not just cosmetic: a language with `2x` higher fertility burns `2x` as much context window, decodes half as fast, and pays twice the API cost for the exact same semantic message.",
+          callout: "Lower token fertility directly multiplies effective context length, decoding speed, and multilingual cost fairness."
         }
       ],
       formalization: {
@@ -590,23 +593,23 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
         citations: ["sennrich2016bpe"]
       },
       microCheck: {
-        question: "Why does raw per-token perplexity climb as you merge more bytes into a larger BPE vocabulary even when model compression stays unchanged?",
+        question: "Team A trains a byte-level language model (raw perplexity 2.73) and Team B trains a large-vocabulary BPE model (raw perplexity 5.98) on the exact same text, yet both achieve 1.45 bits-per-byte. Which model actually compresses text better?",
         options: [
-          "Longer subword tokens pack more bytes of surprise into each prediction step, raising per-token cross-entropy while bits-per-byte stays fixed",
-          "Increasing vocabulary size forces the causal attention mask to become bidirectional",
-          "BPE merges eliminate all positional phase errors inside rotary embeddings",
-          "Embedding matrices require zero gradient updates once merges exceed sixteen"
+          "Neither: both achieve identical byte-level compression, because Team B's longer subwords pack more bytes of uncertainty into each token prediction step.",
+          "Team A is more than twice as accurate because raw per-token perplexity is strictly invariant across tokenizers.",
+          "Team B is broken because increasing vocabulary size disables causal attention masking.",
+          "Team A is worse because byte-level models have zero embedding parameters."
         ],
         correctIndex: 0,
-        hint: "Compare Raw PPL at 0 merges (1.00 bytes/token) against 24 merges (1.78 bytes/token) when BPB stays locked at 1.45.",
-        explanation: "Because Raw PPL equals exp(NLL_token) = exp(BPB * ln(2) * bytes/token), coarser subwords pack more bytes of uncertainty per step and raise Raw PPL (2.73 at 0 merges vs 5.98 at 24 merges), whereas fragmented byte vocabularies look artificially low; dividing by bytes per token restores invariant BPB = 1.45."
+        hint: "Check how $\\text{Raw PPL} = \\exp(\\text{BPB} \\cdot \\ln(2) \\cdot \\text{bytes/token})$ changes when bytes per token increases from 1.00 to 1.78.",
+        explanation: "Raw per-token perplexity depends directly on token length: predicting a multi-byte chunk in one step carries more surprise per token than predicting a single byte. Normalizing by bytes per token shows both models achieve identical `1.45` BPB compression."
       }
     },
     {
       id: "step-2",
       title: "YaRN Extrapolation, ALiBi & Attention Sinks",
-      body: "Switch to Long Context & MLA, where Context Length (k) starts at `32k` past Trained Window (k) `4k` (dashed vertical line on the left or top chart). Unscaled RoPE (red) drops to `31.5%` mean score past `4k`, while ALiBi (green) holds `53.3%` and NTK (amber) reaches `84.6%`. Select **YaRN** (blue, `96.0%`) in Position Method and toggle Attention Sink from `Off` (Sink Error `1.22`) to `Anchored` (`0.02`) on the right (or bottom) pill to stabilize sliding-window softmax distributions.",
-      tryPrompt: "Switch to Long Context & MLA, select YaRN, keep Context Length (k) at 32k or higher, and anchor Attention Sink.",
+      body: "Step 1 compressed text efficiently into tokens; now switch to **Long Context & MLA** to keep long documents coherent far beyond the `4k` trained window (dashed vertical line on the left panel). Starting at `32k` context length (`8x` past training), red unscaled **RoPE** collapses to `31.5%` mean extrapolation score as slow rotary dimensions spin into unvisited angles. Meanwhile, on the right panel, the red status pill warns of a severe streaming softmax spike (`err = 1.22`) because token `0` was evicted from the cache.\n\nKeep the sequence extended in the far extrapolation regime (`32k` or longer), and repair *both* long-context failures simultaneously: select the frequency-band rotary method that lifts extrapolation accuracy past `95%`, and stabilize the sliding-window softmax distribution so sink collapse error drops near zero.",
+      tryPrompt: "In Long Context & MLA view at far-extended context, restore extrapolation accuracy above 95% and eliminate the streaming softmax collapse spike.",
       presetPatch: {
         view: "context",
         bpeMerges: 16,
@@ -621,26 +624,33 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       visibleControls: ["view", "extMethod", "seqLenK", "sinkEnabled"],
       visibleLayers: ["context", "yarn"],
       focusHandles: ["ctx-seq-handle"],
-      takeaway: "YaRN preserves high-frequency local resolution while interpolating low-frequency RoPE bands; Sinks stabilize softmax.",
-      whyExplanation:
-        "Fast-rotating rotary pairs already spin through many full cycles inside the `4k` pretraining window, so stretching them blurs local syntax order and relative punctuation distances. Applying a smooth band-wise ramp keeps short wavelengths exact while dividing only slow wavelengths that never completed one cycle, and anchoring token 0 supplies a learned neutral target for surplus softmax probability mass.",
+      takeaway: "YaRN protects high-frequency local syntax while interpolating slow RoPE wavelengths, and Attention Sinks prevent streaming softmax spikes.",
+      whyExplanation: "You just combined two distinct long-context fixes. Fast rotary pairs already finish many full $2\\pi$ cycles inside the `4k` training window, so uniformly stretching every dimension blurs fine local syntax; **YaRN** applies a smooth frequency ramp that interpolates only slow wavelengths longer than training while leaving fast bands sharp, lifting `32k` score from `31.5%` to `96.0%`. Anchoring initial **Attention Sink** tokens restores the neutral parking spot for leftover softmax probability mass, slashing streaming error from `1.22` to `0.02`.",
       goal: {
-        prompt: "Select YaRN in Position Method, enable Attention Sink, and keep Context Length (k) at 32k or above.",
+        prompt: "Keep context extended far past the trained window, raise extrapolation score above `95%`, and eliminate the streaming softmax spike.",
+        hint: "Choose YaRN in Position Method to smoothly interpolate slow rotary bands, and toggle Attention Sink to Anchored.",
         check: (sim: LabL12Sim) =>
           sim.view === "context" &&
           sim.extMethod === "yarn" &&
           sim.sinkEnabled &&
           sim.seqLenK >= 32,
-        progressText: (sim: LabL12Sim) =>
-          `Method: ${sim.extMethod.toUpperCase()} | Sink: ${sim.sinkEnabled ? "On" : "Off"} | Len: ${sim.seqLenK}k`
+        progressText: (sim: LabL12Sim) => {
+          const res = computeTokenizationLongContextData({
+            seqLenK: sim.seqLenK,
+            extMethod: sim.extMethod,
+            trainLenK: sim.trainLenK,
+            sinkEnabled: sim.sinkEnabled
+          });
+          return `Method: ${sim.extMethod.toUpperCase()} | Score: ${(res.extrapolationMeanScore * 100).toFixed(0)}% | Sink Err: ${res.sinkCollapseError.toFixed(2)}`;
+        }
       },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Streaming Softmax",
           title: "Why Softmax Needs an Attention Sink",
-          body: "Standard causal attention uses **softmax**, forcing weights over all visible keys to sum to exactly `1.0` on every decoding step even when no recent token matches the query. During pretraining, models solve that constraint by parking leftover probability mass on the very first token (`token 0`). When sliding-window streaming evicts `token 0` from the cache, the model loses its dump target and spikes erratically (Sink Error `1.22`); keeping just a few initial sink tokens drops error to `0.02`.",
-          callout: "Retaining just a few initial sink tokens restores infinite-length streaming stability."
+          body: "Step 1 shortened token counts, yet streaming chatbots and agents still run indefinitely inside a fixed sliding KV window. Why does simply dropping the oldest tokens from the window cause perplexity to explode even when recent tokens contain all relevant facts? Because causal self-attention runs through **softmax**, which forces attention weights across visible keys to sum strictly to `1.0` on every single head and step.\n\nWhen a query token has no strong semantic match anywhere inside the recent window, it still has to spend `100%` of its softmax probability somewhere. During pretraining, transformers universally solve this constraint by dumping excess attention mass onto the very first token (`token 0`), which stays visible to every position. Evicting `token 0` breaks that learned pressure valve and triggers wild spikes (`err = 1.22`); keeping just a handful of initial **Attention Sink** tokens alongside the sliding window drops error to `0.02`.",
+          callout: "Keeping just a few initial Attention Sink tokens gives softmax a stable dump target for infinite-length streaming."
         }
       ],
       formalization: {
@@ -649,23 +659,23 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
         citations: ["su2024rope", "peng2023yarn", "xiao2024streamingllm"]
       },
       microCheck: {
-        question: "What happens if you evict token 0 from the KV cache during sliding-window streaming inference?",
+        question: "During long streaming generation with a 4k sliding KV cache, you evict token 0 once the prompt passes 4,096 tokens and the model instantly outputs gibberish. What mechanism broke?",
         options: [
-          "The BPE tokenizer reverts all merged subwords back into raw UTF-8 bytes",
-          "Attention scores lose their learned softmax dump target, causing spikes and perplexity collapse",
-          "Rotary frequencies automatically double to compensate for shorter cache length",
-          "Low-rank MLA latent vectors expand back to full Multi-Head Attention width"
+          "The BPE tokenizer reverted all merged subwords back into raw UTF-8 bytes.",
+          "Softmax weights must sum to one even when no local key matches, so evicting token 0 removed the learned Attention Sink and forced erratic attention spikes.",
+          "Rotary position frequencies automatically doubled to match the sliding window.",
+          "The low-rank MLA latent vector expanded back to full 32-head MHA size."
         ],
         correctIndex: 1,
-        hint: "Softmax weights must sum to 1 even when a query finds no strong local match.",
-        explanation: "Models routinely assign excess softmax mass to early tokens like token 0; removing that sink forces erratic attention spikes on local window boundaries."
+        hint: "Think about where an attention head places leftover softmax probability mass when no recent token is relevant.",
+        explanation: "Because softmax probabilities always sum to `1`, transformers learn during pretraining to park excess attention mass on early tokens like `token 0`. Dropping those sink tokens leaves heads nowhere safe to place unused mass, spiking attention entropy error."
       }
     },
     {
       id: "step-3",
       title: "Multi-Head Latent Attention (MLA) KV Compression",
-      body: "Examine the right (or bottom) memory bars in Long Context & MLA comparing standard **Multi-Head Attention (MHA)** (32 KV heads, `512 KiB/tok`), **Grouped-Query Attention (GQA)** (8 KV heads, `128 KiB/tok`), and **Multi-Head Latent Attention (MLA)**. Starting at MLA Rank Ratio `0.60`, MLA still consumes a large fraction of MHA's high-bandwidth GPU memory (**HBM**) footprint. Lower MLA Rank Ratio to `0.15` or below (`0.15` gives `6.3x` compression at `80.8 KiB/tok`; `0.125` hits `7.5x` at `68.0 KiB/tok`) to slash KV cache traffic per token.",
-      tryPrompt: "Lower MLA Rank Ratio to 0.15 or below so KV compression exceeds 6x over MHA.",
+      body: "Step 2 kept attention mathematically accurate at `32k` tokens, yet storing keys and values for every token across 32 layers creates a massive GPU HBM wall. Look at the right memory bars in **Long Context & MLA**, comparing amber **MHA** (32 KV heads, `512 KiB/tok`), blue **GQA** (8 shared KV heads, `128 KiB/tok`), and purple **MLA** (Multi-Head Latent Attention).\n\nRight now, the latent bottleneck starts wide, leaving purple MLA much heavier than necessary. Narrow the shared latent bottleneck until MLA achieves over `6x` KV cache compression relative to standard Multi-Head Attention (pulling purple KV memory below `85 KiB/tok`). Notice how caching one shared low-rank vector $c_t^{KV}$ per token beats even 8-head GQA while preserving full multi-head expressivity.",
+      tryPrompt: "Tighten the MLA latent bottleneck in Long Context & MLA view until KV cache compression exceeds 6x relative to Multi-Head Attention.",
       presetPatch: {
         view: "context",
         bpeMerges: 16,
@@ -680,21 +690,24 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       visibleControls: ["view", "mlaRankRatio", "seqLenK"],
       visibleLayers: ["context", "mla"],
       focusHandles: ["ctx-mla-handle"],
-      takeaway: "MLA compresses keys and values into a narrow latent bottleneck, shrinking KV memory far below standard MHA.",
-      whyExplanation:
-        "During long-context autoregressive decoding, loading cached per-head K and V matrices from GPU HBM dominates step latency far more than arithmetic FLOPs. Compressing hidden states into one shared low-rank vector $c_t^{KV}$ per token shrinks bytes fetched by over 6x, and matrix associativity lets inference fold the linear up-projection directly into query weights without rebuilding full head tensors.",
+      takeaway: "Projecting keys and values into a single shared low-rank latent vector cuts KV cache traffic over 6x below standard MHA.",
+      whyExplanation: "You just broke the memory-bandwidth bottleneck of long-context decoding. Generating each new token reads every cached past key and value tensor out of GPU HBM, so memory traffic limits speed far more than arithmetic FLOPs. Compressing hidden state $h_t$ into a skinny shared latent $c_t^{KV} = W^{DKV} h_t$ shrinks bytes read per token past `6.3x` at ratio `0.15` (`80.8 KiB/tok`) and `7.5x` at `0.125` (`68.0 KiB/tok`), while matrix associativity absorbs $W^{UK}$ into query projections so full per-head K and V tensors never need to sit in HBM.",
       goal: {
-        prompt: "Reduce MLA Rank Ratio to 0.15 or lower in the Long Context & MLA view.",
+        prompt: "Tighten the MLA latent bottleneck until KV cache compression exceeds `6x` relative to Multi-Head Attention.",
+        hint: "Lower MLA Rank Ratio using the slider or right-panel handle until purple MLA compression rises past 6.0x (below 85 KiB/tok).",
         check: (sim: LabL12Sim) => sim.view === "context" && sim.mlaRankRatio <= 0.15,
-        progressText: (sim: LabL12Sim) => `MLA rank ratio: ${sim.mlaRankRatio.toFixed(3)} (target <= 0.150)`
+        progressText: (sim: LabL12Sim) => {
+          const res = computeTokenizationLongContextData({ mlaRankRatio: sim.mlaRankRatio });
+          return `MLA Comp: ${res.mlaCompressionRatio.toFixed(1)}x | KV: ${(res.mlaKvBytesPerToken / 1024).toFixed(1)} KiB/tok`;
+        }
       },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Absorbable Latents",
           title: "Decoupled RoPE Inside Latent KV Caches",
-          body: "In linear attention without position rotations, query matrix $W^Q$ can absorb the key up-projection $W^{UK}$ once offline, so the GPU only stores and reads the tiny latent vector $c_t^{KV}$ from **HBM** (high-bandwidth GPU memory). Because RoPE inserts a position-dependent rotation matrix $R_m$ between $Q$ and $K$, putting RoPE inside the latent breaks associativity and blocks absorption. MLA fixes this by caching a small separate 64-dim **decoupled rotary key** beside the compressed content latent.",
-          callout: "Absorbable content latents plus a thin rotary key enable 8x+ KV compression."
+          body: "Step 2 relied on RoPE to track relative positions across `32k` tokens, yet combining RoPE with low-rank KV compression hits a clever linear-algebra obstacle. Without position rotations, attention computes $q_t^\\top k_s = (W^Q h_t)^\\top (W^{UK} c_s^{KV})$, so you can multiply $(W^Q)^\\top W^{UK}$ offline once and run attention directly against the tiny cached latent $c_s^{KV}$ without ever reconstructing full key matrices in HBM.\n\nWhy does standard RoPE break that trick? Because RoPE inserts a position-dependent rotation matrix $R_{t-s}$ right between $W^Q$ and $W^{UK}$, blocking matrix absorption and forcing you to rebuild huge keys at every step. **Multi-Head Latent Attention (MLA)** solves this cleanly with **decoupled RoPE**: it keeps the compressed content latent $c_s^{KV}$ completely unrotated and absorbable, and caches a separate tiny 64-dim rotary key vector beside it solely to carry relative position.",
+          callout: "Separating an absorbable content latent from a thin decoupled rotary key unlocks 7x+ KV cache compression."
         }
       ],
       formalization: {
@@ -703,23 +716,23 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
         citations: ["deepseekr1_2025"]
       },
       microCheck: {
-        question: "Why does MLA allocate a small decoupled rotary key alongside the compressed KV latent vector?",
+        question: "Why does DeepSeek's Multi-Head Latent Attention cache a small separate 64-dim decoupled rotary key beside the compressed KV latent vector?",
         options: [
-          "To inject position-dependent RoPE rotations without blocking linear weight absorption",
-          "To increase vocabulary embedding dimensions for multilingual byte fallback",
-          "To disable causal masking during autoregressive code decoding",
-          "To ensure synthetic training data preserves heavy-tailed variance"
+          "Applying position-dependent RoPE rotations directly to the latent blocks linear weight absorption into query weights, so decoupling position preserves full absorption.",
+          "It expands the BPE vocabulary table for multilingual byte fallback.",
+          "It disables causal masking during autoregressive code generation.",
+          "It prevents synthetic training loops from shrinking Gaussian variance."
         ],
         correctIndex: 0,
-        hint: "Think about matrix associativity between query projections and position-dependent rotation matrices.",
-        explanation: "Position-dependent RoPE rotations break matrix absorption of the up-projection into queries; separating a small rotary key keeps content latents fully absorbable."
+        hint: "Check whether $(W^Q)^\\top R_{t-s} W^{UK}$ can be pre-multiplied offline when $R_{t-s}$ depends on token distance $t - s$.",
+        explanation: "Because the rotary matrix $R_{t-s}$ varies with token offset, inserting it between $W^Q$ and $W^{UK}$ breaks matrix associativity and blocks weight absorption. Decoupling a small shared rotary key keeps the content latent $c_t^{KV}$ completely absorbable."
       }
     },
     {
       id: "step-4",
       title: "Recursive Model Collapse & Epoch Saturation",
-      body: "Switch to Data Collapse to inspect two twin ceilings of finite datasets. On the left (or top) plot, advancing Synthetic Generation $G$ shows recursive variance (red) and rare-event tail coverage (orange) plunging far below the dashed green real-data anchor line (`100%` at `G = 0` down to `32.7%` variance and `52.6%` tails at `G = 7`). On the right (or bottom), purple **Muennighoff effective data** bends sharply below the linear 1:1 dashed baseline (`3.85x` at `6` Corpus Epochs, `4.74x` at `12`). Push to `G >= 7` and `6+` Corpus Epochs.",
-      tryPrompt: "Switch to Data Collapse and advance Synthetic Generation to 7+ and Corpus Epochs to 6+.",
+      body: "Steps 1 through 3 engineered efficient tokenization and long-context memory; now switch to **Data Collapse** to explore the two statistical walls facing finite training corpora. On the left plot, advancing recursive synthetic training tracks red empirical variance and orange tail coverage against the dashed green real-data anchor line. On the right plot, the purple curve compares Muennighoff effective data gain against the dashed 1:1 fresh-data baseline as you repeat the same human corpus across epochs.\n\nRight now, both controls sit in the healthy low-repetition, fresh-data zone. Push both regimes into their failure zones simultaneously: drive recursive self-training into late collapse (pulling red variance below `35%`) AND push corpus repetition deep into the Muennighoff saturation plateau (well past four repeated passes). Watch rare tails evaporate while extra epochs yield tiny marginal return.",
+      tryPrompt: "In Data Collapse view, drive recursive synthetic training into severe variance collapse (below 35% variance) while pushing corpus repetition deep into epoch saturation.",
       presetPatch: {
         view: "collapse",
         bpeMerges: 16,
@@ -734,23 +747,25 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
       visibleControls: ["view", "synthGen", "epochs"],
       visibleLayers: ["collapse"],
       focusHandles: ["collapse-handle"],
-      takeaway: "Pure recursive synthetic loops collapse distribution tails; fresh real-data anchoring and curated diversity preserve coverage.",
-      whyExplanation:
-        "Every time a finite sample of size $N$ is drawn from the previous generator and refit, rare outcomes drop out by sampling noise and likelihood bias pulls mass inward, multiplying variance by $(N-1)/N$ per cycle. Mixing verified real observations back into each training round interrupts that contraction loop so the distribution retains broad support rather than collapsing onto a narrow cliché.",
+      takeaway: "Pure synthetic self-training contracts variance and erases rare tails, while repeated epochs saturate; fresh real data anchors both.",
+      whyExplanation: "You just observed two statistical ceilings that limit frontier scaling. On the left, refitting each generation on $N$ finite samples from its predecessor loses rare tail events to sampling noise and contracts expected variance by $(N-1)/N$ per cycle (falling to `32.7%` variance and `52.6%` tail coverage by generation `7`), whereas anchoring each round with real data holds variance flat near the green dashed line. On the right, seeing the exact same tokens past four epochs adds rapidly shrinking novel information (`3.85x` effective data at `6` epochs, saturating toward `5x`).",
       goal: {
-        prompt: "In Data Collapse view, set Synthetic Generation to 7+ and Corpus Epochs to 6+.",
+        prompt: "Push recursive self-training into severe collapse (variance below `35%`) and corpus repetition deep into the epoch saturation plateau.",
+        hint: "Raise Synthetic Generation until red Model Var drops below 35%, and raise Corpus Epochs well past the 4-epoch Muennighoff bend.",
         check: (sim: LabL12Sim) =>
           sim.view === "collapse" && sim.synthGen >= 7 && sim.epochs >= 6,
-        progressText: (sim: LabL12Sim) =>
-          `Gen: G=${sim.synthGen} (target >=7) | Epochs: ${sim.epochs} (target >=6)`
+        progressText: (sim: LabL12Sim) => {
+          const res = computeTokenizationLongContextData({ synthGen: sim.synthGen, epochs: sim.epochs });
+          return `Gen: G=${sim.synthGen} (Var ${(res.activeGenVar * 100).toFixed(0)}%) | Eff: ${res.activeEffectiveDataRatio.toFixed(2)}x (${sim.epochs} ep)`;
+        }
       },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Early vs Late Collapse",
           title: "Early vs Late Collapse Dynamics",
-          body: "Recursive degradation unfolds in two distinct stages. **Early model collapse** quietly trims low-probability **tails** (rare historical facts, niche code idioms, and minority styles) while everyday fluency and the central **modal mean** (most common phrases) still look convincing. **Late collapse** compounds sampling loss until even broad modes vanish, shrinking outputs to repetitive high-probability loops (`8.0%` variance at `G = 10`). Grounding each round with fresh real data stabilizes tails across generations.",
-          callout: "Even a small fraction of verified real data stabilizes variance across generations."
+          body: "Step 3 solved hardware memory for long prompts, yet a model is only as rich as the distribution it was trained on. When web scrapes fill up with AI-generated text, recursive self-consumption unfolds in two distinct phases. **Early model collapse** is deceptively quiet: common phrases and the central **modal mean** still look fluent, while low-probability **tails** (rare historical facts, niche coding idioms, and minority styles) silently disappear from finite resamples.\n\n**Late collapse** compounds that sampling loss and likelihood truncation across generations until even broad modes shrink into narrow, repetitive clichés (`8.0%` variance by `G = 10`). Mixing even a modest fraction of fresh, verified real-world data (or grounded execution feedback) back into every training cycle breaks the contraction loop and preserves tail coverage.",
+          callout: "Early collapse quietly erases rare tails while fluency still looks fine; fresh real data breaks the contraction loop."
         }
       ],
       formalization: {
@@ -759,16 +774,16 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
         citations: ["shumailov2024collapse"]
       },
       microCheck: {
-        question: "Which part of a learned data distribution disappears first during recursive synthetic model collapse?",
+        question: "A company trains Generation 2 of its model exclusively on synthetic outputs from Generation 1. Which part of the original knowledge distribution suffers noticeable loss first?",
         options: [
-          "The central modal mean of the most common English words",
-          "The rotary positional embedding frequencies at short distances",
-          "Low-probability tails and minority concepts that are under-sampled each generation",
-          "The BPE vocabulary merge table stored in the tokenizer"
+          "The most frequent everyday English phrases near the center of the distribution.",
+          "The high-frequency rotary bands inside the attention layers.",
+          "Low-probability tails, niche facts, and minority styles that are under-sampled in finite synthetic draws.",
+          "The static UTF-8 byte merge table saved inside the tokenizer."
         ],
         correctIndex: 2,
-        hint: "Finite samples miss rare events first, and filtering concentrates mass near the mode.",
-        explanation: "Rare tail events fail to appear in finite synthetic resamples, so tail coverage shrinks immediately while the mean can linger near the original center."
+        hint: "In a finite sample drawn from a distribution, ask which events have the highest chance of never being sampled at all.",
+        explanation: "Finite synthetic resamples drop rare low-probability events first (**early collapse**). Those missing tails can never be recovered by subsequent generations, while common central phrases linger longer before late collapse hits."
       }
     }
   ],
@@ -777,102 +792,183 @@ export const labL12TokenizationLongContextData: LabDefinition<LabL12Sim> = {
     {
       id: "quiz-1",
       title: "Tokenizer Comparison Metric",
-      question: "Why must two language models with different BPE vocabulary sizes be compared using bits-per-byte rather than raw per-token perplexity?",
+      question: "A model with a 128k BPE vocabulary reports raw per-token perplexity of 6.1, while a smaller 16k vocabulary model reports 3.9 on the same evaluation corpus. Why is declaring the 16k model superior invalid?",
       options: [
-        "Coarser vocabularies pack more bytes per token, inflating per-token cross-entropy and raw perplexity even at identical byte compression",
-        "Per-token perplexity ignores the softmax temperature used during inference",
-        "Bits-per-byte cancels out the quadratic cost of multi-head causal attention",
-        "Larger BPE vocabularies disable gradient flow through the output head"
+        "Coarser vocabularies pack more bytes into each token prediction, inflating per-token cross-entropy and raw perplexity even at identical or better byte compression; only bits-per-byte is comparable.",
+        "Per-token perplexity ignores causal attention masking during evaluation.",
+        "Larger vocabularies automatically disable rotary position embeddings.",
+        "Bits-per-byte measures GPU HBM bandwidth rather than language modeling loss."
       ],
       correctIndex: 0,
-      hint: "Normalize log-likelihood by the average bytes represented by each token.",
-      explanation: "Longer subwords raise raw per-token perplexity (5.98 at 24 merges vs 2.73 at 0 byte merges) while byte tokenizers appear artificially low; dividing NLL by ln(2) times bytes per token holds BPB invariant at 1.45."
+      hint: "Normalize per-token negative log-likelihood by the average bytes represented by each token.",
+      explanation: "Because $\\text{Raw PPL} = \\exp(\\text{BPB} \\cdot \\ln(2) \\cdot \\text{bytes/token})$, larger vocabularies with higher bytes-per-token naturally produce higher per-token perplexity even when they compress text better. Dividing by $\\ln(2) \\cdot \\text{bytes/token}$ yields fair bits-per-byte."
     },
     {
       id: "quiz-2",
       title: "YaRN vs Naive Position Interpolation",
-      question: "What advantage does YaRN frequency-band interpolation offer over uniformly dividing all RoPE frequencies by a context scale factor?",
+      question: "When extending a 4k-trained RoPE model to 32k context, why does YaRN outperform uniformly dividing every rotary frequency by 8?",
       options: [
-        "It eliminates the need for causal masking in decoder-only transformers",
-        "It preserves fast high-frequency bands for local syntax while smoothly stretching slow low-frequency bands",
-        "It doubles the number of key-value heads stored in GPU HBM",
-        "It replaces rotary rotations with additive sinusoidal embeddings from layer zero"
+        "YaRN removes causal masking so future tokens can attend backward across all 32k positions.",
+        "YaRN preserves fast high-frequency bands for crisp local syntax while smoothly interpolating only slow low-frequency bands that never completed a cycle in training.",
+        "YaRN doubles the number of key-value heads stored in GPU HBM.",
+        "YaRN replaces rotary embeddings with additive linear distance penalties like ALiBi."
       ],
       correctIndex: 1,
-      hint: "High-frequency dimensions complete many rotations inside the training window and do not suffer unseen phases.",
-      explanation: "Uniform scaling blurs fine local relative distances; YaRN leaves high-frequency components untouched and interpolates only wavelengths longer than the training window."
+      hint: "Consider which rotary clock hands already completed many full rotations inside the 4k training window versus which ones did not.",
+      explanation: "Uniform position interpolation slows down high-frequency bands too, blurring fine local word order and punctuation spacing. YaRN uses an NTK-by-parts frequency ramp to leave high-frequency local bands intact while stretching only slow long-range bands."
     },
     {
       id: "quiz-3",
       title: "StreamingLLM Attention Sinks",
-      question: "Why does preserving token 0 as an Attention Sink prevent perplexity collapse in sliding-window streaming generation?",
+      question: "In a sliding-window streaming decoder, keeping the first four prompt tokens permanently pinned in the KV cache prevents sudden perplexity collapse even when those tokens are semantically irrelevant. Why?",
       options: [
-        "Token 0 stores the entire BPE merge dictionary inside its value vector",
-        "Removing token 0 shrinks the MLA latent dimension below rank one",
-        "Softmax weights must sum to one, so retaining token 0 provides a stable sink for unused attention mass",
-        "Token 0 forces all rotary wavelengths to become periodic multiples of the window size"
+        "Those first tokens store the entire BPE merge dictionary inside their key vectors.",
+        "Pinning them forces the MLA latent dimension to expand to full MHA width.",
+        "Softmax attention weights must sum to one on every step, so pinned initial tokens act as a learned Attention Sink that absorbs surplus probability mass smoothly.",
+        "Pinning them doubles the rotary base frequency theta for all later tokens."
       ],
       correctIndex: 2,
-      hint: "Think about the softmax normalization constraint when no recent token strongly matches the query.",
-      explanation: "Because attention weights sum to 1, transformers learn to dump excess attention onto initial tokens; keeping those sink tokens stabilizes softmax distributions."
+      hint: "Recall the normalization constraint $\\sum_j \\alpha_{ij} = 1$ when no recent token strongly matches the current query.",
+      explanation: "Because softmax weights always sum to `1`, pretrained transformers learn to dump unneeded attention weight onto the always-visible initial tokens. Retaining those sink tokens preserves that learned dump valve and prevents erratic local attention spikes."
     },
     {
       id: "quiz-4",
       title: "MLA Memory Advantage",
-      question: "How does Multi-Head Latent Attention (MLA) reduce KV cache memory during long-context inference?",
+      question: "How does Multi-Head Latent Attention (MLA) achieve over 6x smaller KV cache memory than standard Multi-Head Attention while retaining multi-head capacity?",
       options: [
-        "By dropping all attention heads beyond the first four layers",
-        "By quantizing BPE token IDs from 32-bit integers down to 4-bit integers",
-        "By retraining the model on synthetic outputs at every inference prompt",
-        "By projecting keys and values into a shared low-rank latent vector cached per token"
+        "By dropping all attention heads beyond layer four during long-context inference.",
+        "By quantizing token IDs from 32-bit integers down to 4-bit integers.",
+        "By retraining the model on synthetic outputs whenever context exceeds 16k.",
+        "By compressing keys and values into one shared low-rank latent vector per token (plus a thin decoupled rotary key) and absorbing up-projections into query weights."
       ],
       correctIndex: 3,
-      hint: "Instead of caching full per-head K and V tensors, cache one compact bottleneck vector.",
-      explanation: "MLA caches a single low-rank latent vector plus a small decoupled rotary key per token, achieving substantial memory reduction compared to standard MHA."
+      hint: "Think about what is actually written to GPU HBM per token in MLA versus MHA.",
+      explanation: "Instead of caching full per-head K and V tensors for every token, MLA stores a single narrow latent $c_t^{KV}$ plus a thin 64-dim decoupled rotary key, using linear associativity to fold up-projections into query weights."
     },
     {
       id: "quiz-5",
       title: "Mitigating Recursive Model Collapse",
-      question: "What causes variance and tail coverage to decay across recursive synthetic training generations, and how is collapse prevented?",
+      question: "Why does training successive model generations purely on prior synthetic outputs cause progressive model collapse, and what breaks the cycle?",
       options: [
-        "Finite-sample approximation and filtering truncate rare tails; anchoring each generation with fresh real data preserves support",
-        "Increasing BPE merges above 20 forces Gaussian variance to vanish identically",
-        "Using ALiBi position biases deletes minority classes from the training set",
-        "Repeating the same corpus for 12 epochs restores infinite fresh statistical entropy"
+        "Repeating any human corpus for 12 epochs restores infinite fresh statistical entropy.",
+        "Finite-sample approximation and filtering truncate rare tails and contract variance each cycle; anchoring training with fresh real-world data (or grounded verification) preserves broad support.",
+        "Increasing BPE merges past 20 forces empirical variance to vanish identically.",
+        "Using YaRN position scaling deletes minority concepts from the training set."
       ],
-      correctIndex: 0,
-      hint: "Compare recursive self-consumption against mixing real-world observations back into the corpus.",
-      explanation: "Each synthetic resampling step loses rare tail samples and compounds approximation error; mixing verified real data breaks the contraction toward a single mode."
+      correctIndex: 1,
+      hint: "Compare the red recursive curve against the dashed green real-data anchor line in Data Collapse view.",
+      explanation: "Each finite synthetic resampling step drops rare tail outcomes and compounds approximation bias, shrinking variance by roughly $(N-1)/N$ per generation. Mixing fresh real observations back into each cycle anchors the distribution and halts collapse."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dive-bpe-bpb",
-      title: "Byte-Pair Encoding & Bits-Per-Byte Normalization",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Byte-Pair Encoding Algorithm and Merge Complexity",
       category: "architecture",
-      markdown:
-        "Sennrich et al. (2016) adapted Byte-Pair Encoding (BPE) [@sennrich2016bpe] to open-vocabulary neural language modeling by iteratively merging the most frequent adjacent character or byte pairs. Larger merge budgets compress English prose to roughly 1.3 tokens per word while increasing embedding parameter memory and leaving code or non-Latin text more fragmented. To compare models across different tokenizers fairly, perplexity must be normalized by token compression into bits-per-byte.",
-      formula: "\\text{BPB} = \\frac{\\text{NLL}_{\\text{token}}}{\\ln(2) \\cdot \\text{bytes/token}}",
+      markdown: "Sennrich et al. [@sennrich2016bpe] adapted Gage's Byte-Pair Encoding compression algorithm to open-vocabulary neural language models. Byte-level BPE initializes the vocabulary with all `256` UTF-8 bytes so unknown-token errors (`<UNK>`) never occur, then iteratively counts adjacent symbol pairs across the pre-tokenized corpus and merges the most frequent pair into a new vocabulary entry. Each merge monotonically shortens sequence length $L$ at the cost of adding one input embedding row and one output unembedding row ($2 d_{\\text{model}}$ parameters).",
+      formula: "(a^*, b^*) = \\arg\\max_{(a,b)} \\operatorname{count}(a, b), \\qquad |V_m| = 256 + m",
       citations: ["sennrich2016bpe"]
     },
     {
-      id: "dive-yarn-sinks-mla",
-      title: "RoPE Extrapolation, Attention Sinks & MLA",
-      category: "systems",
-      markdown:
-        "Rotary Position Embeddings [@su2024rope] degrade past their pretraining length because low-frequency dimensions encounter unvisited phase angles. YaRN [@peng2023yarn] blends linear interpolation and unscaled high frequencies via an NTK-by-parts ramp, while StreamingLLM [@xiao2024streamingllm] retains initial Attention Sink tokens to stabilize softmax normalization in bounded windows. Multi-Head Latent Attention, popularized in DeepSeek models [@deepseekr1_2025], pairs a compressed KV latent with a small decoupled rotary key for extreme KV memory savings.",
-      formula: "\\text{Compression}_{\\text{MLA}} = \\frac{2 \\cdot H \\cdot d_h}{d_{\\text{latent}} + d_{\\text{rope}}}",
-      citations: ["su2024rope", "peng2023yarn", "xiao2024streamingllm", "deepseekr1_2025"]
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Bits-Per-Byte Information-Theoretic Invariance",
+      category: "theory",
+      markdown: "Let a raw byte sequence $x_{1:B}$ be segmented by two lossless tokenizers into $T_1$ or $T_2$ tokens. Because a lossless tokenizer is a bijection between byte strings and token sequences, the total negative log-likelihood $\\sum_{t=1}^T -\\ln p(u_t \\mid u_{<t})$ measures the exact same joint log-probability of the document in nats. Dividing by total bytes $B$ and converting nats to bits via $1/\\ln 2$ gives **bits-per-byte (BPB)**, which is strictly invariant to vocabulary size, whereas raw per-token perplexity $\\exp(\\text{NLL}/T)$ scales exponentially with bytes-per-token $B/T$ [@sennrich2016bpe].",
+      formula: "\\text{BPB} = \\frac{\\sum_{t=1}^{T} -\\ln p(u_t \\mid u_{<t})}{B \\ln 2} = \\frac{\\text{NLL}_{\\text{token}}}{\\ln(2)\\,(B / T)}, \\qquad \\text{PPL}_{\\text{raw}} = 2^{\\text{BPB}\\cdot (B/T)}",
+      citations: ["sennrich2016bpe"]
     },
     {
-      id: "dive-collapse-epochs",
-      title: "Recursive Model Collapse & Epoch Saturation",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "RoPE Wavelength Spectrum and Out-of-Distribution Phase Angles",
       category: "theory",
-      markdown:
-        "Shumailov et al. (2024) proved that recursively training generative models on outputs sampled from prior generations induces progressive variance shrinkage and tail loss [@shumailov2024collapse]. Meanwhile, repeating a fixed human corpus yields saturating effective data gains past roughly four epochs. Sustaining frontier scaling therefore demands fresh real-world distributions or grounded verification rather than unchecked synthetic self-consumption.",
-      formula: "\\text{Effective Data}(E) \\approx 1 + R^*\\left(1 - e^{-(E-1)/R^*}\\right)",
+      markdown: "RoPE [@su2024rope] rotates each 2D feature pair $j \\in \\{0, \\dots, d_h/2 - 1\\}$ by angle $m \\theta_j$ where $\\theta_j = b^{-2j/d_h}$ (typically $b = 10{,}000$ or $500{,}000$), corresponding to wavelength $\\lambda_j = 2\\pi / \\theta_j$. High-frequency pairs ($\\lambda_j \\ll L_{\\text{train}}$) complete many full $2\\pi$ cycles during training and extrapolate naturally, whereas low-frequency pairs ($\\lambda_j > L_{\\text{train}}$) never finish one rotation. Beyond $L_{\\text{train}}$, those slow pairs enter unseen phase angles, corrupting query-key inner products unless rescaled via NTK or YaRN [@peng2023yarn].",
+      formula: "\\lambda_j = \\frac{2\\pi}{\\theta_j} = 2\\pi \\, b^{2j/d_h}, \\qquad \\langle R_m q, R_n k \\rangle = q^\\top R_{n-m} k",
+      citations: ["su2024rope", "peng2023yarn"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Data-Constrained Scaling Laws and Synthetic Contraction",
+      category: "theory",
+      markdown: "Classical compute-optimal scaling [@hoffmann2022chinchilla] assumed infinite fresh single-epoch tokens. When unique human text is finite, Muennighoff et al. showed that repeated tokens decay exponentially in marginal value with decay constant $R^* \\approx 4$ epochs, capping effective dataset expansion near $1 + R^* \\approx 5\\times$. Attempting to bypass the human data wall via unchecked recursive synthetic generation triggers **model collapse** [@shumailov2024collapse], where finite-sample variance shrinks geometrically and statistical estimation error accumulates irreversibly.",
+      formula: "D_{\\text{eff}}(E) = D_U \\left[1 + R^*\\left(1 - e^{-(E-1)/R^*}\\right)\\right], \\qquad \\mathbb{E}[\\hat{\\sigma}_G^2] = \\left(\\frac{N-1}{N}\\right)^G \\sigma_0^2",
+      citations: ["hoffmann2022chinchilla", "shumailov2024collapse"]
+    },
+    {
+      id: "dd-bridge-1",
+      slideId: "bridge-1",
+      title: "Cross-Lingual Fertility Tax and Quadratic Attention Inflation",
+      category: "systems",
+      markdown: "Token fertility $F = T / W$ (tokens per word) directly multiplies inference latency and effective context consumption. Because prefill attention scales as $O(L^2)$ and KV cache memory scales linearly with $L$, a script whose fertility is $2.5\\times$ higher than English pays up to $6.25\\times$ more prefill attention FLOPs and loses `60%` of its usable context window on equivalent content [@sennrich2016bpe; @vaswani2017attention]. Modern multilingual tokenizers mitigate this by expanding vocabularies to `100k` to `256k` tokens and balancing corpus sampling temperatures across languages and code.",
+      formula: "\\text{Prefill FLOPs} \\propto (F \\cdot W)^2, \\qquad \\text{Effective Words} = \\frac{L_{\\max}}{F}",
+      citations: ["sennrich2016bpe", "vaswani2017attention"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Vocabulary Sizing Tradeoff: Softmax Output Head vs Sequence Compression",
+      category: "systems",
+      markdown: "Growing the BPE vocabulary $|V|$ reduces token count $L$ and accelerates autoregressive decoding per byte, yet enlarges the final linear projection (`lm_head`) of shape $|V| \\times d_{\\text{model}}$ [@sennrich2016bpe]. On small `1B` to `3B` models, a `256k` vocabulary can consume over `20%` of total parameters and memory bandwidth solely inside the unembedding matmul. Frontier systems choose $|V|$ where marginal reduction in sequence FLOPs balances embedding memory and unembedding softmax compute.",
+      formula: "P_{\\text{embed}} = 2 \\, |V| \\, d_{\\text{model}}, \\qquad \\text{FLOPs}_{\\text{step}} \\approx 2 P_{\\text{body}} + 2 |V| d_{\\text{model}}",
+      citations: ["sennrich2016bpe", "hoffmann2022chinchilla"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Attention Sink Formation Under Causal Softmax Normalization",
+      category: "architecture",
+      markdown: "Xiao et al. [@xiao2024streamingllm] revealed that transformer heads allocate disproportionately large attention weights to initial tokens (often token `0` through token `3`) regardless of their semantic content. Because autoregressive causal masking makes initial tokens visible to *every* later position, gradient descent naturally turns them into shared bias-like sink keys that absorb excess mass whenever $\\sum_{j} \\exp(q_i^\\top k_j / \\sqrt{d_h})$ has no strong local match. StreamingLLM retains just `4` sink tokens alongside a rolling window of size $W$, enabling stable generation over millions of tokens.",
+      formula: "\\alpha_{i,j} = \\frac{\\exp(q_i^\\top k_j / \\sqrt{d_h})}{\\sum_{m \\in \\mathcal{S} \\cup \\mathcal{W}_i} \\exp(q_i^\\top k_m / \\sqrt{d_h})}, \\qquad \\mathcal{S} = \\{0, 1, 2, 3\\}",
+      citations: ["xiao2024streamingllm", "vaswani2017attention"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "YaRN NTK-by-Parts Interpolation and Attention Temperature Scaling",
+      category: "architecture",
+      markdown: "YaRN [@peng2023yarn] improves over both linear Position Interpolation and pure NTK base scaling by partitioning RoPE dimensions using the training-cycle count $r_j = L_{\\text{train}} / \\lambda_j$. Dimensions with $r_j > \\beta$ (high frequency) keep $\\theta_j$ untouched to protect local syntax; dimensions with $r_j < \\alpha$ (low frequency) are scaled by $1/s$; intermediate bands blend smoothly via piecewise-linear ramp $\\gamma(r_j)$. YaRN also scales attention logits by $1/t$ where $\\sqrt{1/t} = 0.1 \\ln(s) + 1$ to compensate for entropy growth across longer contexts.",
+      formula: "\\gamma(r_j) = \\operatorname{clip}\\!\\left(\\frac{r_j - \\alpha}{\\beta - \\alpha},\\, 0,\\, 1\\right), \\qquad \\text{logit}' = \\frac{q^\\top k}{t \\sqrt{d_h}}",
+      citations: ["peng2023yarn", "su2024rope"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Matrix Absorption Identity and Decoupled RoPE in MLA",
+      category: "architecture",
+      markdown: "In standard Multi-Head Attention or GQA [@ainslie2023gqa], caching $K$ and $V$ requires storing $2 n_{\\text{kv}} d_h$ elements per layer per token. DeepSeek's Multi-Head Latent Attention [@deepseekr1_2025] down-projects $h_t$ to $c_t^{KV} \\in \\mathbb{R}^{d_c}$ with $d_c \\ll n_h d_h$. For the content channel, $(W_i^Q h_q)^\\top (W_i^{UK} c_s^{KV}) = h_q^\\top ((W_i^Q)^\\top W_i^{UK}) c_s^{KV}$ absorbs $W_i^{UK}$ directly into queries offline. Adding a small separate decoupled rotary key $k_s^R = \\operatorname{RoPE}(W^{KR} h_s)$ preserves exact relative position without blocking content absorption.",
+      formula: "q_t^\\top k_s = h_t^\\top \\underbrace{\\big((W^{Q,C})^\\top W^{UK}\\big)}_{\\text{absorbed offline}} c_s^{KV} + \\operatorname{RoPE}(W^{QR} h_t)^\\top \\operatorname{RoPE}(W^{KR} h_s)",
+      citations: ["deepseekr1_2025", "ainslie2023gqa"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "KV Cache Compression Ratio and Long-Context Batch Concurrency",
+      category: "systems",
+      markdown: "In autoregressive serving, maximum concurrent batch size is bounded directly by how many KV cache tokens fit in residual GPU HBM after loading model weights. Standard 32-head BF16 MHA consumes $2 \\times 2 \\times 32 \\times 32 \\times 128 = 512\\text{ KiB/tok}$ (`16 GiB` for a single `32k` request). At latent rank ratio `0.125`, MLA caches only $d_c + d_R$ elements per layer (`68 KiB/tok`, `7.5x` smaller than MHA and nearly `2x` smaller than 8-head GQA [@ainslie2023gqa]), unlocking `7x` larger serving batches or longer context windows on identical GPUs [@deepseekr1_2025].",
+      formula: "\\text{Compression}_{\\text{MLA}} = \\frac{2 \\, H \\, d_h}{d_{\\text{latent}} + d_{\\text{rope}}}",
+      citations: ["deepseekr1_2025", "ainslie2023gqa"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Three Error Sources Driving Early vs Late Model Collapse",
+      category: "theory",
+      markdown: "Shumailov et al. [@shumailov2024collapse] decompose recursive model collapse into three compounding errors: **statistical approximation error** (finite sample size $N$ misses low-probability events), **functional expressivity error** (the model class cannot represent the true distribution exactly), and **functional approximation error** (imperfect SGD convergence and decoding truncation such as top-$p$/temperature). Even a zero-bias Gaussian estimator suffers martingale random-walk drift of the mean and monotonic variance decay unless real data is mixed into each generation.",
+      formula: "\\operatorname{Var}(\\hat{\\mu}_G) = \\sigma_0^2 \\sum_{j=1}^{G} \\frac{1}{N} \\left(\\frac{N-1}{N}\\right)^{j-1}, \\qquad \\lim_{G \\to \\infty} \\hat{\\sigma}_G^2 = 0",
       citations: ["shumailov2024collapse"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Data Accumulation vs Replacement and Grounded Synthetic Verification",
+      category: "systems",
+      markdown: "Crucial follow-up theory clarifies *when* synthetic data helps versus hurts [@shumailov2024collapse; @deepseekr1_2025]. **Replacing** real data with unverified synthetic outputs drives irreversible collapse, whereas **accumulating** synthetic data alongside a growing or fixed real dataset bounds test error. Furthermore, synthetic data filtered by an external ground-truth verifier (such as unit tests for code or formal proof checkers for math) injects external environmental information rather than recycling internal noise, enabling strong reasoning gains without collapsing distribution support.",
+      formula: "p_{G+1} = (1 - \\alpha)\\, p_{\\text{real}} + \\alpha\\, \\hat{p}_{G,\\text{verified}} \\implies \\liminf_{G \\to \\infty} \\operatorname{Var}(p_G) > 0",
+      citations: ["shumailov2024collapse", "deepseekr1_2025"]
     }
   ],
 

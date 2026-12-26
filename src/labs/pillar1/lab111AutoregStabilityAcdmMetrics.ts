@@ -273,8 +273,8 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
       id: "intro-1-rollout-blowup",
       kicker: "Long-Horizon Rollouts",
       title: "Why 1-Step Accurate Models Explode at Step 60",
-      body: "Whispering a sentence down a row of 100 people garbles it because every tiny error feeds straight into the next speaker; weather and aircraft-wake simulators face the exact same risk over hundreds of steps. **Teacher forcing (`M = 1`)** trains strictly on clean ground-truth input `u_t` for 1 step without feeding its own prediction `û_{t+1}` back in. On screen, **Normalized Energy** (total energy ÷ initial reference energy, `1.0×` = steady) explodes red while the right-hand **`E(k)` spectrum** spikes on fine high-`k` eddies (a feedback distribution-shift artifact).",
-      callout: "Low 1-step validation loss never guarantees long-horizon stability (high Stable Runs %) during free rollout.",
+      body: "Imagine whispering a sentence down a line of `100` people: tiny slips add up until the message turns into pure nonsense. Forecasting weather or turbulent aircraft wakes over hundreds of time steps faces the exact same compounding risk. **Teacher forcing** ($M = 1$) trains a neural simulator to predict only one step ahead ($\\hat{u}_{t+1}$) starting from clean ground truth ($u_t$), never feeding its own slightly imperfect output back as the next input.\n\nWhen deployed freely in an **autoregressive rollout** (feeding each prediction back into the next step), tiny errors nudge the state off the training distribution and amplify step by step. On the left panel, **Normalized Energy** (total predicted energy divided by initial reference energy, where dashed `1.0x` means steady energy) explodes upward in red. On the right panel, the **wake energy spectrum** $E(k)$ plots energy across spatial frequencies called **wavenumbers** $k$ (low $k$ = large swirls, high $k$ = tiny eddies). Notice the purple rollout curve spiking wildly at high $k$: that blowup is a **feedback distribution-shift artifact**, not real fluid turbulence. Next, we compare deterministic ways to tame it.",
+      callout: "Low 1-step validation error never guarantees long-horizon stability during free-running autoregressive rollout.",
       presetPatch: { rolloutMode: "teacher_forced", unrollM: 1, batchSize: 32 },
       canvasStage: "rollout",
       hudIndices: [0],
@@ -283,9 +283,9 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
     {
       id: "intro-2-unroll-koopman",
       kicker: "Deterministic Fixes",
-      title: "Training Noise, Multi-Step Unrolling & Koopman ROM",
-      body: "Thuerey et al. (2021)'s unconditional-stability study tests three deterministic cures on multi-scale encoder-decoder **U-Nets**: injecting **training noise (`tn`)**, training across **unroll horizon `M` (`ut`)** with smaller **mini-batches** (noisy gradients favor flatter basins less sensitive to tiny input nudges), and **Koopman ROM** (a reduced-order model projecting flow onto a compressed linear latent matrix that stays stable by mildly damping fine high-`k` swirls).",
-      callout: "Longer unroll horizon M beats shrinking mini-batch size on training speed per unit stability gained.",
+      title: "Training Noise, Multi-Step Unrolling, and Koopman ROM",
+      body: "Slide 1 showed why a model trained on single clean steps blows up once it must live with its own mistakes. To keep deterministic simulators stable, researchers test three complementary fixes on multi-scale encoder-decoder **U-Nets**. First, **training noise** (`tn`) perturbs clean inputs slightly during training so the network learns to forgive small imperfections. Second, **multi-step unrolling** (`ut`) feeds the network's own output back for $M$ consecutive steps inside the training loop, directly penalizing compounding drift.\n\nInterestingly, pairing longer unroll horizons $M$ with smaller **mini-batches** stabilizes rollouts even further: noisier stochastic gradients steer optimization toward flatter, wider loss basins that react gently to tiny input nudges (though raising $M$ achieves stability faster per hour of GPU training than shrinking batches alone). A third option is a **Koopman Reduced-Order Model (ROM)**, which compresses the fluid into a small latent vector and advances time with a linear matrix; it stays rock-steady, yet tends to damp fine high-$k$ eddies. Next, we meet a probabilistic method that keeps both stability and crisp small swirls.",
+      callout: "Multi-step unrolling exposes compounding rollout error directly during training, lifting Stable Runs far above single-step teacher forcing.",
       presetPatch: { rolloutMode: "unrolled_ut", unrollM: 8, batchSize: 8 },
       canvasStage: "rollout",
       hudIndices: [0],
@@ -295,8 +295,8 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
       id: "intro-3-acdm",
       kicker: "Generative Rollouts",
       title: "ACDM Denoises Every Step Back Onto the Physics Manifold",
-      body: "**Autoregressive Conditional Diffusion (`ACDM`)** runs `R` iterative denoising steps conditioned on prior wake frames and flow parameters `c` (such as Mach number), pulling drifting predictions straight back onto the **data manifold** of physically valid wakes. Notice the green **ensemble uncertainty band** around `1.0×` energy and how tightly the purple `E(k)` curve locks onto the dashed truth spectrum across high wavenumbers `k`.",
-      callout: "Probabilistic denoising preserves sharp high-k turbulence while expressing honest chaotic spread.",
+      body: "Slide 2 showed that deterministic fixes face a stubborn tug-of-war: overly aggressive damping keeps energy bounded at the cost of erasing small high-$k$ swirls, whereas sharp deterministic steps still risk drifting over thousands of frames. Real turbulent wakes are also **chaotic**, meaning tiny unmeasurable disturbances grow into genuinely different yet equally valid eddy patterns.\n\n**Autoregressive Conditional Diffusion Models (ACDM)** break this tradeoff by generating each next frame through $R$ iterative denoising passes conditioned on recent wake frames and flow parameters $c$ (such as Mach number). Every denoising step actively pulls drifting states straight back onto the **data manifold** of physically realistic wakes, preventing runaway blowup natively. On the left, notice the green **ensemble uncertainty band** hugging the `1.0x` energy line honestly as chaotic realizations spread apart; on the right, the purple $E(k)$ spectrum tracks the dashed truth cleanly all the way into fine high-$k$ turbulence. Next, we zoom into frame-to-frame texture coherence in super-resolution.",
+      callout: "Iterative denoising pulls states back onto the physical manifold at every step, preserving crisp high-k turbulence and honest ensemble spread.",
       presetPatch: { rolloutMode: "acdm_diffusion", unrollM: 8, batchSize: 8 },
       canvasStage: "rollout",
       hudIndices: [0],
@@ -306,8 +306,8 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
       id: "intro-4-tempogan",
       kicker: "Temporal Coherence",
       title: "Why Frame-by-Frame GANs Flicker Between Steps",
-      body: "Upscaling coarse wakes to crisp detail (**super-resolution**) one frame at a time with a **Generative Adversarial Network (`Spatial GAN`)** invents sharp curls independently each frame, so details strobe wildly from `t−1` to `t+1`. **`tempoGAN`** adds a temporal discriminator that warps neighboring frames along fluid velocity (`A_{±vΔt}`), keeping **Advected Discrepancy** low and **Sharpness** high as eddies glide smoothly.",
-      callout: "Compare frame triplets: MSE blurs detail, Spatial GAN flickers, and tempoGAN advects swirls smoothly.",
+      body: "Slides 1 through 3 focused on keeping whole-field energy and spectra accurate over long rollouts. Now consider a related task: **super-resolution**, where a neural network upscales a coarse, low-resolution fluid simulation into crisp high-detail video frames (`t - 1`, `t`, `t + 1`). Training with plain squared error (`MSE Blur`) plays it safe by smearing away all fine swirls.\n\nA **Spatial GAN** (Generative Adversarial Network) restores crisp detail on individual snapshots, yet it invents fine curls independently on each frame. Watching the video reveals violent strobing flicker from `t - 1` to `t + 1` (a pure **temporal-inconsistency artifact**). **`tempoGAN`** solves this by adding a temporal discriminator that first warps neighboring frames along the local fluid velocity ($\\mathcal{A}_{\\pm \\mathbf{v}\\Delta t}$) so it can compare each eddy against its own moving past and future. That keeps **Advected Discrepancy** (co-moving flicker) low while keeping **Sharpness** high. Next, we uncover why the standard evaluation metric itself often rewards blurry models.",
+      callout: "Compare frame triplets: MSE smears curls away, Spatial GAN flickers independently, and tempoGAN advects swirls smoothly.",
       presetPatch: { ganMode: "spatial_gan" },
       canvasStage: "tempogan",
       hudIndices: [1],
@@ -316,9 +316,9 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
     {
       id: "intro-5-rmse-paradox",
       kicker: "Double-Penalty Paradox",
-      title: "Why Gridwise RMSE Scores a Dead Blur Above a Real Wake",
-      body: "Shift a crisp vortex street sideways by just `3` pixels (middle tile vs left **Reference**). Any fluid physicist calls that shifted snapshot nearly exact! Yet **Root Mean Squared Error (`RMSE`)** subtracts matching coordinates rigidly, paying a **double penalty** (once where the true peak vanished, once where the shifted peak landed) so the dead blurry wake (`MSE Blur`) *wins* on `RMSE`!",
-      callout: "Training or grading turbulent wakes with pixelwise RMSE rewards models that erase small eddies.",
+      title: "Why Pixelwise RMSE Scores a Dead Blur Above a Real Wake",
+      body: "Imagine grading two weather forecasts of a sharp thunderstorm cell. Forecast A predicts the exact right storm shape and wind speed, only shifted `3` pixels east; Forecast B predicts bland drizzle everywhere with no storm at all. Any scientist immediately prefers Forecast A, yet standard pixelwise **Root Mean Squared Error (RMSE)** routinely scores the bland blur better!\n\nOn screen are three wake tiles: the true **Reference** on the left, a crisp **Shifted** vortex street in the middle, and a washed-out **MSE Blur** on the right. Because `RMSE` subtracts matching pixel coordinates rigidly, shifting a sharp vortex incurs a **double penalty**: one large error where the true peak vanished, and a second large error where the shifted peak landed. A flat blurry wake only pays once per eddy, so it mathematically beats the realistic shifted wake on `RMSE`. Training or benchmarking chaotic flows with pixelwise error alone actively teaches networks to erase turbulence. Next, we introduce two physics-aware metrics that fix this blind spot.",
+      callout: "Pixelwise RMSE double-penalizes slightly shifted eddies, rewarding models that blur turbulent detail into flat gray.",
       presetPatch: { phaseShift: 3.0 },
       canvasStage: "metrics",
       hudIndices: [2],
@@ -327,9 +327,9 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
     {
       id: "intro-6-lsim-psd",
       kicker: "Physics-Aware Metrics",
-      title: "Multiscale LSiM & Power Spectral Density (PSD)",
-      body: "To fix the double-penalty blind spot, **`LSiM`** (*Learned Simulation Metric*) compares multiscale Siamese CNN feature maps `φ_ℓ(u)` that tolerate small spatial shifts, while **Power Spectral Density (`PSD`)** checks wavenumber energy `E(k)` so missing eddies fail immediately. In the HUD, **`Sh/Bl`** compares `Shifted / Blurred` error (lower shifted error than blur means the metric gets the physics right!).",
-      callout: "Even at a 4.5 px shift, LSiM and PSD correctly score the crisp shifted wake far better than MSE Blur.",
+      title: "Multiscale LSiM and Power Spectral Density",
+      body: "Slide 5 exposed the double-penalty paradox: rigid pixel-by-pixel comparison punishes tiny phase shifts more harshly than deleting entire vortices. To grade turbulent simulations honestly, we need metrics that care about physical structure and multi-scale energy rather than exact pixel alignment.\n\n**LSiM** (*Learned Simulation Metric*) passes both the true and predicted fields through a multiscale Siamese convolutional network and compares pooled feature maps $\\phi_\\ell(u)$ across coarse and fine layers. Pooling makes `LSiM` tolerant of small spatial shifts while remaining sharply sensitive to missing swirls. Pairing `LSiM` with **Power Spectral Density (PSD)** error checks energy $E(k)$ across every wavenumber $k$, catching spectral blur immediately. In the HUD, **`Sh/Bl`** prints `Shifted / Blurred` error side by side: a trustworthy metric gives a strictly smaller number to the crisp shifted wake than to the blur. Next, you will take the controls across all four experiments.",
+      callout: "Even at a noticeable phase shift, multiscale LSiM and spectral PSD correctly judge the crisp shifted wake far superior to MSE Blur.",
       presetPatch: { phaseShift: 4.5 },
       canvasStage: "metrics",
       hudIndices: [2, 3],
@@ -380,14 +380,15 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
     {
       id: "step-1-unroll-stability",
       title: "Stabilize 100-Step Rollout Energy via Unrolling",
-      body: "A simulator with tiny 1-step error can still wreck a 100-step forecast once every prediction feeds back as the next input. **Teacher-forced (`M = 1`)** training only ever sees clean ground truth, so small **high-`k` eddy errors** (right spectrum chart) compound every step and blow **Normalized Energy** past **`5×`** (red curve). Switch **Rollout Strategy** to **Unrolled (`ut`)**, push **Unroll Horizon `M >= 8`** (exposing multi-step drift during training), and shrink **Mini-Batch Size `<= 16`** (favoring flatter basins) to settle energy near **`1.0×`**.",
-      tryPrompt: "Select Unrolled (ut) with M >= 8 and Batch Size <= 16 until Stable Runs >= 85%.",
+      body: "Right now the simulator runs with single-step **Teacher forcing** (`M = 1`). Because training only showed clean ground-truth states, feeding predictions back over `100` steps lets tiny high-$k$ eddy errors compound exponentially until the red energy curve blasts off the chart and **Stable Runs** collapses.\n\nStabilize this deterministic U-Net using the two training levers from Slide 2. Switch to multi-step unrolled training so the network sees and corrects its own compounding drift over a substantial horizon $M$, and tighten the mini-batch size so noisier gradient updates settle into a flatter, wider stability basin. Keep tuning until the rollout curve turns green near `1.0x` energy with high run-to-run reliability.",
+      tryPrompt: "Configure multi-step unrolled training with a long rollout horizon and compact mini-batches until the 100-step energy trace turns reliably stable near `1.0x`.",
       presetPatch: { rolloutMode: "teacher_forced", unrollM: 1, batchSize: 32 },
       canvasStage: "rollout",
       hudIndices: [0],
       visibleControls: ["rolloutMode", "unrollM", "batchSize"],
       goal: {
-        prompt: "Stabilize Unrolled (ut) with M >= 8 and Batch <= 16 (Stable >= 85%)",
+        prompt: "Achieve a reliably stable deterministic 100-step rollout using multi-step unrolled training so normalized energy stays bounded near `1.0x`.",
+        hint: "Choose Unrolled (ut) in Rollout Strategy, extend Unroll Horizon (M) well into the upper half of its range, and shrink Mini-Batch Size to help optimization land in a flatter stability basin.",
         check: (sim, p) => {
           ensureSim111(sim, p);
           return String(p.rolloutMode) === "unrolled_ut" && Number(p.unrollM) >= 8 && Number(p.batchSize) <= 16 && sim.rollout.stableRunPct >= 85;
@@ -398,74 +399,76 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
         }
       },
       whyExplanation:
-        "Training across M unrolled steps forces the network to penalize compounding errors inside its own loop, while smaller batches inject mild optimization noise that favors flatter, wider stability basins (less sensitive to tiny input nudges).",
-      takeaway: "Multi-step unrolled training and smaller mini-batches dramatically extend deterministic autoregressive stability.",
+        "Backpropagating through multi-step predictions forces the network to damp the unstable high-wavenumber eigenmodes that normally amplify during closed-loop rollouts. Pairing that multi-step feedback with smaller mini-batches injects stochastic optimization noise that avoids sharp, brittle minima, keeping normalized kinetic energy close to `1.0x` across nearly every test trajectory.",
+      takeaway: "Multi-step unrolled training paired with compact mini-batches dramatically extends deterministic autoregressive stability.",
       formalization: {
         label: "Spectral Stability Over Horizon T",
         formula: "E(t) = \\sum_{k} |\\hat{u}_k(t)|^2 \\;\\sim\\; \\rho_{\\text{eff}}^{2t}",
-        note: "Here ρ_eff is the effective per-step error multiplier (even ρ_eff = 1.02 grows 1.02²⁰⁰ ≈ 52× over 200 steps!); Koopman latent linear ROMs stay stable too, yet often damp fine high-k eddies.",
+        note: "Here $\\rho_{\\text{eff}}$ is the effective per-step error multiplier (even $\\rho_{\\text{eff}} = 1.02$ grows by $1.02^{200} \\approx 52\\times$ over `200` steps); Koopman latent linear ROMs stay stable too, yet often damp fine high-$k$ eddies.",
         citations: ["list2025unrolled", "wiewel2019lss"]
       }
     },
     {
       id: "step-2-acdm-spectra",
-      title: "Switch to ACDM to Preserve High-k Wake Spectra",
+      title: "Recover High-k Wake Spectra With ACDM",
       bridgePages: [
         {
           id: "bridge-111-koopman-to-acdm",
           kicker: "Concept Bridge",
           title: "Koopman ROM Damping vs. Manifold-Preserving Diffusion",
-          body: "Step 1 stabilized energy with multi-step unrolling (`U-Net-ut`). Look right now at **Koopman ROM** (a reduced-order model advancing flow via a linear matrix in compressed latent space): `Stable Runs` stays at `100%`, yet notice how the purple **`E(k)` curve drops below the dashed black truth** at high wavenumbers `k` because linear damping blurs small eddies. Next we switch to **`ACDM`** to keep BOTH stability and sharp high-`k` swirls.",
-          callout: "Notice the missing high-k energy under Koopman ROM on the right spectrum chart before switching to ACDM.",
+          body: "Step 1 stabilized energy with multi-step unrolled training. Now inspect the **Koopman ROM** preset currently on screen, which projects the flow into a compact latent space and steps forward with a linear matrix. Look at the HUD: **Stable Runs** reads `100%`, which looks great at first glance.\n\nHowever, stability alone can hide smeared physics! Look closely at the right-hand energy spectrum $E(k)$: the purple curve drops noticeably below the dashed black truth at high wavenumbers $k$ because linear damping quietly erases small turbulent swirls. Next, you will switch to **ACDM** to preserve both unconditional stability and crisp high-$k$ turbulence.",
+          callout: "Watch the missing high-k tail under Koopman ROM on the right spectrum chart before switching to probabilistic diffusion.",
           presetPatch: { rolloutMode: "koopman_rom", unrollM: 8, batchSize: 16 },
           canvasStage: "rollout",
           hudIndices: [0]
         }
       ],
-      body: "Stability alone can hide blurry physics: **Koopman ROM** (a linear latent reduced-order model) keeps `Stable Runs` at `100%` partly by **spectrally damping** fine high-`k` eddies, dropping the purple `E(k)` curve below the dashed black truth spectrum. Switch **Rollout Strategy** to **ACDM** (**Autoregressive Conditional Diffusion Model**), which iteratively denoises every step conditioned on prior wake frames and flow parameters. Watch the green uncertainty band stay near `1.0×` energy while `ACDM` restores the full high-`k` turbulence spectrum.",
-      tryPrompt: "Switch Rollout Strategy to ACDM to inspect 100% stable rollout and ensemble spread.",
+      body: "On screen, **Koopman ROM** keeps energy from blowing up (`100%` stable runs), yet look at the right-hand spectrum $E(k)$: its purple line falls well short of the dashed truth at high wavenumbers $k$, meaning fine eddies have been damped away into an overly smooth wake.\n\nTo capture both long-horizon stability and sharp turbulent detail simultaneously, switch **Rollout Strategy** to the conditional diffusion model (**ACDM**) that iteratively denoises every forecast step back onto the physical data manifold. Watch the green ensemble spread band appear around `1.0x` energy on the left while the purple $E(k)$ curve locks tightly onto the true high-$k$ spectrum on the right.",
+      tryPrompt: "Replace the spectrally damped Koopman rollout with the manifold-preserving conditional diffusion rollout and inspect both the ensemble band and high-$k$ spectrum.",
       presetPatch: { rolloutMode: "koopman_rom", unrollM: 8, batchSize: 16 },
       canvasStage: "rollout",
       hudIndices: [0],
       visibleControls: ["rolloutMode"],
       goal: {
-        prompt: "Enable ACDM rollout mode",
+        prompt: "Restore the full high-wavenumber turbulence spectrum while maintaining `100%` rollout stability and calibrated chaotic ensemble spread.",
+        hint: "Select ACDM in Rollout Strategy to switch from linear latent damping to autoregressive conditional denoising.",
         check: (_sim, p) => String(p.rolloutMode) === "acdm_diffusion",
         progressText: (_sim, p) => `Mode: ${humanizeCanvasLabel(String(p.rolloutMode))}`
       },
       whyExplanation:
-        "Because diffusion maps noisy states directly back toward the training distribution manifold at every step, errors cannot snowball unchecked even across very long chaotic horizons.",
-      takeaway: "ACDM achieves unconditional long-horizon stability while preserving sharp turbulent spectra and sample spread.",
+        "Unlike deterministic linear operators that gain stability by shrinking high-frequency energy, conditional diffusion projects noisy intermediate states back toward the empirical distribution of real turbulent snapshots at every step. That projection halts unbounded drift while faithfully reproducing the cascade of fine eddies and expressing honest chaotic spread across ensemble draws.",
+      takeaway: "Autoregressive Conditional Diffusion achieves long-horizon stability while preserving sharp turbulent spectra and realistic sample spread.",
       formalization: {
         label: "Autoregressive Conditional Denoising",
         formula: "p_\\theta(u_{t+1} \\mid u_t, u_{t-1}, \\text{Ma}) = \\int p_\\theta(u_{t+1}^0 \\mid u_{t+1}^{1:R}, c)\\, du^{1:R}",
-        note: "Denoises over R iterative steps conditioned on context c (prior flow frames and unseen transonic Mach number Ma) in Kohl et al.",
+        note: "Denoises over $R$ iterative steps conditioned on context $c$ (prior flow frames and transonic Mach number $\\text{Ma}$).",
         citations: ["kohl2023acdm"]
       }
     },
     {
       id: "step-3-tempogan",
-      title: "Cut Sub-Grid Flicker With tempoGAN Advected Triplets",
+      title: "Cut Sub-Grid Flicker With Velocity-Advected Triplets",
       bridgePages: [
         {
           id: "bridge-111-gan",
           kicker: "Concept Bridge",
           title: "From Rollout Energy to Frame-to-Frame Texture",
-          body: "Steps 1 and 2 tracked global wake energy. Now look at **three consecutive vorticity frames** (`t−1`, `t`, `t+1`) during super-resolution. **MSE Blur** smears fine swirls away; **Spatial GAN** draws sharp swirls that flash differently every frame (**Advected Discrepancy** measures flicker after warping frames along fluid velocity `A_{±vΔt}`, while **Sharpness** tracks crisp detail); **`tempoGAN`** rewards eddies that drift smoothly with the flow.",
-          callout: "Lower Advected Discrepancy with high Sharpness means eddies persist physically from frame to frame.",
+          body: "Steps 1 and 2 evaluated whole-field energy and spectral stability over `100` steps. Now we switch views to three consecutive super-resolution vorticity frames (`t - 1`, `t`, `t + 1`) to examine **temporal coherence**, meaning whether small eddies travel smoothly across frames instead of strobing randomly.\n\nAn `MSE Blur` upscaler smears out fine structure completely. A per-frame `Spatial GAN` restores crisp curls yet hallucinates a fresh pattern at every timestamp, inflating **Advected Discrepancy** (the mismatch left after warping frames along fluid velocity $\\mathcal{A}_{\\pm \\mathbf{v}\\Delta t}$). Next, you will activate **`tempoGAN`** to enforce moving-frame consistency.",
+          callout: "Low Advected Discrepancy paired with high Sharpness means fine eddies persist physically as the fluid flows.",
           presetPatch: { ganMode: "spatial_gan" },
           canvasStage: "tempogan",
           hudIndices: [1]
         }
       ],
-      body: "When upscaling coarse wakes into sharp video, independent **Spatial GAN** synthesis invents crisp swirls fresh on every frame (`t−1`, `t`, `t+1`), making eddies strobe unphysically between timesteps. **Advected Discrepancy** measures that frame-to-frame flicker after warping neighbors along fluid velocity (`A_{±vΔt}`). Switch **Super-Res Model** to **`tempoGAN`**, whose temporal discriminator checks velocity-aligned triplets so synthesized eddies glide persistently with the flow, enforcing temporal coherence while keeping **Sharpness** high.",
-      tryPrompt: "Switch Super-Res Model to tempoGAN to cut advected flicker below Spatial GAN.",
+      body: "Look across the three consecutive snapshots (`t - 1`, `t`, `t + 1`) generated by the starting **Spatial GAN**. Each individual tile looks sharp, yet compare the small swirls from one frame to the next: because the spatial discriminator inspects only single isolated frames, synthesized eddies jump and strobe unphysically in time, keeping **Adv. Flicker** (advected discrepancy) high.\n\nSwitch the **Super-Res Model** to the temporally coherent architecture that checks velocity-advected triplets ($\\mathcal{A}_{+\\mathbf{v}\\Delta t}(u_{t-1})$, $u_t$, $\\mathcal{A}_{-\\mathbf{v}\\Delta t}(u_{t+1})$) in the moving fluid frame. Watch advected flicker drop sharply without sacrificing crisp turbulent **Sharpness**.",
+      tryPrompt: "Switch to the velocity-coherent super-resolution model so synthesized eddies glide persistently across frames and advected flicker drops sharply.",
       presetPatch: { ganMode: "spatial_gan" },
       canvasStage: "tempogan",
       hudIndices: [1],
       visibleControls: ["ganMode"],
       goal: {
-        prompt: "Select tempoGAN to cut advected discrepancy < 0.14",
+        prompt: "Eliminate frame-to-frame GAN strobing by activating velocity-advected temporal supervision while retaining crisp sub-grid sharpness.",
+        hint: "Choose tempoGAN in the Super-Res Model selector and compare Adv. Flicker and Sharpness against Spatial GAN and MSE Blur.",
         check: (sim, p) => {
           ensureSim111(sim, p);
           return String(p.ganMode) === "tempogan" && sim.tempo.advectedDiscrepancy < 0.14;
@@ -476,12 +479,12 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
         }
       },
       whyExplanation:
-        "Warping neighboring frames along local fluid velocity lets the temporal discriminator compare each eddy with its own advected past and future, forcing physically persistent turbulent detail.",
-      takeaway: "Velocity-advected temporal discriminators (tempoGAN) keep synthesized sub-grid turbulence coherent across time.",
+        "Checking raw pixel differences between consecutive frames fails because real turbulent swirls move downstream with velocity $\\mathbf{v}$. By warping frames $t - 1$ and $t + 1$ into the co-moving reference frame of time $t$, the temporal discriminator rewards eddies that genuinely advect with the flow and rejects independent frame-by-frame hallucinations.",
+      takeaway: "Velocity-advected temporal discriminators keep synthesized sub-grid turbulence coherent across time without blurring detail.",
       formalization: {
         label: "Lagrangian-Advected Triplet",
         formula: "D_t\\!\\left(\\mathcal{A}_{+\\mathbf{v}\\Delta t}(u_{t-1}),\\; u_t,\\; \\mathcal{A}_{-\\mathbf{v}\\Delta t}(u_{t+1})\\right)",
-        note: "Compares eddies in the co-moving fluid frame rather than fixed pixel coordinates.",
+        note: "Compares neighboring frames in the co-moving fluid frame rather than fixed stationary pixel coordinates.",
         citations: ["xie2018tempogan"]
       }
     },
@@ -493,21 +496,22 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
           id: "bridge-111-metrics",
           kicker: "Concept Bridge",
           title: "Why Your Loss Metric Shapes What Networks Generate",
-          body: "Steps 1 to 3 focused on stability and temporal coherence; now check which grading metric decides whether a wake prediction counts as accurate. Three tiles sit side by side: **Reference**, **Crisp Shifted Wake**, and **Blurred Dead Wake**. Drag the shift handle sideways and compare **RMSE** (pixelwise error) against **LSiM** (multiscale CNN feature maps `φ_ℓ(u)`) and **PSD** (wavenumber energy error). In the HUD, **`Sh/Bl`** lists `Shifted / Blurred` error side by side so you can spot immediately when a metric reverses the physical ranking.",
-          callout: "Notice how a tiny phase mismatch reverses the ranking under naive pixelwise RMSE!",
+          body: "Steps 1 through 3 explored rollout stability and temporal texture; now we inspect the grading ruler that decides which simulator wins. On screen sit three vorticity tiles: the **Reference** wake, a crisp **Shifted** wake offset slightly sideways, and a washed-out **MSE Blur** wake.\n\nBeneath the tiles (and in the HUD `Sh/Bl` readouts showing `Shifted / Blurred` error), compare rigid pixelwise **RMSE** against multiscale **LSiM** (Siamese CNN feature maps $\\phi_\\ell$) and wavenumber **PSD** error. Starting at a tiny offset, all metrics agree that the crisp wake beats the blur. Next, you will shift the wake sideways to trigger the **double-penalty paradox** where `RMSE` reverses the true physical ranking.",
+          callout: "Watch the RMSE Sh/Bl HUD badge flip red the moment pixelwise error starts preferring the blurry wake over the crisp shifted wake.",
           presetPatch: { phaseShift: 0.5 },
           canvasStage: "metrics",
           hudIndices: [2, 3]
         }
       ],
-      body: "Drag **Vortex Phase Shift** to **`>= 2.5 px`**. Look at the metric bars beneath the tiles (and HUD `Sh/Bl`): **RMSE** gives a *lower* (better!) score to the washed-out **Blur** than to the crisp **Shifted** vortex street! Meanwhile, **LSiM** (multiscale feature maps `φ_ℓ`) and **PSD** (frequency energy error) correctly rank the crisp shifted wake far better.",
-      tryPrompt: "Push Vortex Phase Shift >= 2.5 px to verify blur beats shifted on RMSE while losing on LSiM & PSD.",
+      body: "Right now the shifted vortex street sits almost perfectly aligned with the Reference, so `RMSE`, `LSiM`, and `PSD` all rank the crisp wake far better than the washed-out `MSE Blur`. In any real turbulent forecast, however, slight chaotic timing uncertainty inevitably shifts vortices by a few pixels.\n\nIncrease the horizontal vortex displacement (using the slider or dragging the **Shift** handle on the canvas) until you trigger the **double-penalty paradox**: find the regime where rigid pixelwise `RMSE` mistakenly gives a *lower* (better) score to the dead blurry field than to the crisp shifted vortex street, while multiscale `LSiM` and spectral `PSD` still rank the realistic shifted wake clearly superior. Then answer the concept check.",
+      tryPrompt: "Displace the crisp vortex street sideways far enough to trigger the double-penalty paradox where RMSE favors MSE Blur while LSiM and PSD still prefer the crisp shifted wake.",
       presetPatch: { phaseShift: 0.5 },
       canvasStage: "metrics",
       hudIndices: [2, 3],
       visibleControls: ["phaseShift"],
       goal: {
-        prompt: "Shift >= 2.5 px so blurRmse < shiftedRmse while shiftedLsim < blurLsim",
+        prompt: "Trigger the double-penalty paradox where pixelwise RMSE ranks the blurry wake better than the crisp shifted wake while LSiM still favors the shifted wake.",
+        hint: "Drag the Shift handle or move Vortex Phase Shift smoothly rightward until the RMSE readout turns red (blurred score below shifted score) while LSiM stays green.",
         check: (sim, p) => {
           ensureSim111(sim, p);
           return Number(p.phaseShift) >= 2.5 && sim.metrics.blurRmse < sim.metrics.shiftedRmse && sim.metrics.shiftedLsim < sim.metrics.blurLsim;
@@ -518,130 +522,249 @@ export const lab111AutoregStabilityAcdmMetrics: LabDefinition<Lab111Sim> = {
         }
       },
       whyExplanation:
-        "Pointwise L2/RMSE penalizes a misaligned vortex twice (missing where it was, extra where it landed), so predicting low-amplitude mush becomes safer mathematically. Spectral PSD and multiscale LSiM tolerate minor shifts while rejecting missing energy.",
-      takeaway: "Use spectral PSD and learned multiscale metrics (LSiM), never raw RMSE alone, to evaluate chaotic or turbulent flows.",
+        "Subtracting fields pixel by pixel charges a misaligned vortex twice: once for the missing intensity at its original spot and a second time for the extra intensity at its displaced spot. Predicting a low-amplitude blur avoids the second penalty, fooling raw `RMSE` into crowning an unphysical mush as the winner, whereas pooled neural features (`LSiM`) and Fourier energy spectra (`PSD`) remain robust to modest shifts and catch missing vorticity immediately.",
+      takeaway: "Always pair spectral PSD and multiscale learned metrics (`LSiM`) with pointwise error when evaluating chaotic or turbulent flows.",
       formalization: {
         label: "Multiscale Similarity vs. Pixelwise L₂",
         formula: "\\text{LSiM}(u, v) = \\sum_{\\ell} w_\\ell\\, \\|\\phi_\\ell(u) - \\phi_\\ell(v)\\|_2",
-        note: "Pooled multiscale CNN features match human and physical similarity rankings better than L₂.",
+        note: "Pooled multiscale Siamese CNN features align far better with physical similarity rankings than rigid pixelwise $L_2$.",
         citations: ["kohl2020lsim"]
       },
       microCheck: {
-        question: "Why can a washed-out blurred wake score BETTER (lower) RMSE than a physically sharp wake shifted by 3 pixels?",
+        question: "Two neural weather models forecast a sharp vortex street. Model A predicts the exact eddy intensity and shape shifted `3` pixels downstream; Model B predicts a nearly flat gray blur. Why does pixelwise RMSE score Model B better?",
         options: [
-          "Because RMSE divides by total kinetic energy at high wavenumbers.",
-          "Because pixelwise RMSE double-penalizes misaligned peaks (missing peak + shifted peak), favoring a safe low-amplitude average.",
-          "Because real blurred wakes conserve more vorticity than sharp ones.",
-          "Because shifted wakes always contain NaN boundary values."
+          "Because RMSE weights high-wavenumber Fourier modes inversely by $1/k^2$",
+          "Because rigid pixel subtraction charges Model A a double penalty (missing peak at the old site plus extra peak at the new site), whereas flat blur pays only once",
+          "Because blurred wakes strictly conserve total enstrophy and kinetic energy across all spatial scales",
+          "Because shifting a periodic field by `3` pixels introduces floating-point division by zero at boundaries"
         ],
         correctIndex: 1,
-        hint: "Compare the squared error at the old vortex center and the new vortex center versus a flat near-zero field.",
+        hint: "Add up the squared differences at both the reference vortex center and the shifted vortex center for Model A versus Model B.",
         explanation:
-          "Shifting a sharp peak incurs two large squared errors (at both the true and shifted spots), whereas a damped near-zero field only pays once per eddy. Multiscale LSiM and spectral PSD fix this blind spot."
+          "A displaced sharp peak pays squared error at two separate locations (where the reference peak was and where the predicted peak landed), totaling roughly twice the peak's energy, while a flat zero prediction only pays once. Multiscale `LSiM` and spectral `PSD` avoid this double-penalty trap."
       }
     }
   ],
   masteryQuiz: [
     {
       id: "lab111-q1",
-      title: "Rollout Blowup Mechanism",
-      question: "Why does a model trained only with 1-step teacher forcing often explode around step 50 during rollout?",
+      title: "Autoregressive Rollout Blowup Mechanism",
+      question: "A U-Net fluid predictor achieves tiny `1`-step validation error under teacher forcing ($M = 1$), yet its energy explodes past `5x` around step `60` of free-running inference. What drives this failure?",
       options: [
-        "Because every tiny prediction error feeds back into the next input, creating compounding distribution shift.",
-        "Because teacher forcing sets viscosity negative at test time.",
-        "Because Fourier spectra cannot be computed past 40 steps.",
-        "Because batch sizes above 1 erase momentum conservation."
+        "Each step's tiny prediction imperfection feeds back as the next step's input, accumulating out-of-distribution shift that amplifies high-$k$ errors exponentially",
+        "Teacher forcing trains the network with negative kinematic viscosity that flips sign only after step `50`",
+        "Fourier energy spectra $E(k)$ become mathematically undefined past `40` discrete time steps",
+        "Large mini-batches prevent convolutional filters from preserving translational equivariance"
       ],
       correctIndex: 0,
-      hint: "Ask what inputs the network receives during training versus free-running inference.",
+      hint: "Compare what inputs the model sees during 1-step teacher-forced training versus closed-loop multi-step rollout.",
       explanation:
-        "During teacher forcing the network always sees clean ground-truth states. During autoregressive rollout its own tiny errors accumulate step after step until states leave the training manifold."
+        "Under teacher forcing, the model always receives clean ground-truth inputs. During free rollout, its own minor errors enter the next forward pass, pushing states off the training manifold and compounding into spectral blowup."
     },
     {
       id: "lab111-q2",
-      title: "Batch Size vs. Unroll Length",
-      question: "According to Thuerey et al. (2021)'s unconditional stability ablation, how do training rollout length M and mini-batch size compare?",
+      title: "Unroll Horizon vs. Mini-Batch Size",
+      question: "In deterministic U-Net rollout stability studies, how do extending the training unroll horizon $M$ and shrinking the mini-batch size compare as stabilization levers?",
       options: [
-        "Only giant batch sizes stabilize rollouts; unrolling M hurts.",
-        "Both longer unroll horizon M and smaller mini-batches boost stability, with longer unrolls giving faster training times.",
-        "Neither affects stability once Re > 100.",
-        "Training noise makes rollouts blow up immediately."
+        "Only giant mini-batches stabilize rollouts, while longer unroll horizons $M$ always worsen energy blowup",
+        "Both longer unroll horizons $M$ and smaller mini-batches boost rollout stability, with longer unrolls typically buying stability at lower wall-clock training cost",
+        "Neither hyperparameter changes rollout stability once the flow enters the turbulent regime",
+        "Injecting mild training noise (`tn`) causes immediate single-step divergence during inference"
       ],
       correctIndex: 1,
-      hint: "Recall which lever stabilizes energy with the lowest wall-clock cost.",
+      hint: "Recall which training lever directly exposes closed-loop drift while converging faster in wall-clock time.",
       explanation:
-        "Longer unroll windows expose compounding drift directly and converge to stable basins faster than shrinking batch sizes alone, though both levers improve stability percentage."
+        "Unrolling across $M$ steps directly penalizes compounding rollout drift, while smaller mini-batches add stochastic gradient noise that favors flatter, more robust minima. Combining both raises stability strongly, with unroll length offering the stronger speed-to-stability payoff."
     },
     {
       id: "lab111-q3",
-      title: "tempoGAN Temporal Coherence",
-      question: "Why does tempoGAN warp frames t−1 and t+1 by local velocity before feeding them to its temporal discriminator?",
+      title: "Why tempoGAN Warps Neighboring Frames by Velocity",
+      question: "Why does `tempoGAN` advect frames $t - 1$ and $t + 1$ along the local fluid velocity field before feeding the triplet into its temporal discriminator?",
       options: [
-        "To eliminate the spatial discriminator completely.",
-        "To blur high-frequency turbulence down to the MSE mean.",
-        "To compare swirling eddies in the moving fluid frame so genuine advection passes while random frame-to-frame flicker fails.",
-        "To shrink memory usage by compressing 3 frames into 1 scalar."
+        "To disable the spatial discriminator so training relies purely on pixelwise $L_2$ loss",
+        "To average three frames together into a smooth blurred wake that minimizes RMSE",
+        "To align moving swirls in the co-moving fluid frame so genuinely advecting eddies look consistent while frame-to-frame GAN hallucinations fail immediately",
+        "To compress three volumetric grids into one scalar kinetic energy readout"
       ],
       correctIndex: 2,
-      hint: "Think about what happens to a coherent eddy moving right at speed v between t−1, t, and t+1.",
+      hint: "Ask how a real eddy moving rightward at speed $v$ looks across three snapshots before versus after velocity warping.",
       explanation:
-        "Aligned by velocity, a real advecting eddy looks consistent across all three frames. An independent spatial-GAN hallucination strobes wildly and gets caught by the temporal discriminator."
+        "A real eddy shifts position between frames at velocity $\\mathbf{v}$. Warping frames $t - 1$ and $t + 1$ back to time $t$ aligns genuine advecting turbulence cleanly, letting the temporal discriminator catch and suppress random per-frame flicker."
     },
     {
       id: "lab111-q4",
-      title: "ACDM Strength",
-      question: "What key advantage does Autoregressive Conditional Diffusion (ACDM) provide over deterministic rollouts on turbulent wakes?",
+      title: "How ACDM Differs From Deterministic Koopman Rollouts",
+      question: "Both a Koopman linear latent ROM and an Autoregressive Conditional Diffusion Model (`ACDM`) can reach `100%` stable runs over long horizons. What key physical advantage does `ACDM` hold over the Koopman ROM?",
       options: [
-        "It uses zero neural evaluations per time step.",
-        "It samples diverse physically sharp trajectories along the data manifold, preserving high-k spectra and stability.",
-        "It guarantees exact single-point agreement at step 100,000 for chaotic flows.",
-        "It requires no conditioning on prior frames."
+        "`ACDM` runs in zero neural evaluations per time step by reusing a frozen linear matrix",
+        "`ACDM` eliminates chaotic sensitivity so every random sample matches one exact deterministic path at step `100,000`",
+        "`ACDM` requires no conditioning on previous flow frames or Mach number",
+        "`ACDM` iteratively denoises each step back onto the physical manifold, preserving sharp high-$k$ turbulence spectra and realistic ensemble uncertainty instead of damping fine eddies"
       ],
-      correctIndex: 1,
-      hint: "Think about denoising back onto the physical manifold plus ensemble variance.",
+      correctIndex: 3,
+      hint: "Compare the high-wavenumber tail of $E(k)$ and the green uncertainty band between Koopman ROM and ACDM.",
       explanation:
-        "Iterative denoising prevents runaway drift and captures stochastic uncertainty across chaotic wakes, matching high-frequency energy spectra reliably."
+        "Linear Koopman rollouts often buy stability by spectrally damping fine high-$k$ vortices. `ACDM` projects noisy states back onto the realistic data manifold at every step, preserving the full turbulent energy cascade while capturing honest chaotic spread."
     },
     {
       id: "lab111-q5",
-      title: "Choosing a Physics Metric",
-      question: "Which metric duo best guards against both MSE blur and slight vortex phase shifts when evaluating turbulent PDE surrogates?",
+      title: "Selecting Evaluation Metrics for Turbulent Flows",
+      question: "You are benchmarking neural turbulence surrogates where chaotic shedding causes small phase shifts of `2` to `4` pixels. Which pair of metrics best guards against both MSE blur and phase-shift false penalties?",
       options: [
-        "Raw L1 pixel error and maximum boundary value.",
-        "Training-set batch size and wall-clock compile time.",
-        "Corner-cell RMSE alone.",
-        "Multiscale similarity (LSiM) and Power Spectral Density (PSD) error."
+        "Raw pixelwise $L_1$ error paired with the maximum vorticity at a single corner grid cell",
+        "Multiscale learned similarity (`LSiM`) paired with wavenumber Power Spectral Density (`PSD`) error",
+        "Training mini-batch size paired with single-step teacher-forced RMSE",
+        "Wall-clock inference latency paired with mean pressure over the entire domain"
       ],
-      correctIndex: 3,
-      hint: "Pair a shift-tolerant perceptual feature metric with a frequency-space energy check.",
+      correctIndex: 1,
+      hint: "Combine a shift-tolerant multiscale feature metric with a frequency-space energy spectrum check.",
       explanation:
-        "LSiM catches structural/perceptual similarity across spatial scales without double-penalizing tiny shifts, while PSD verifies kinetic energy across every wavenumber k."
+        "Multiscale `LSiM` pools features across scales so tiny phase shifts do not trigger double penalties, while `PSD` verifies that kinetic energy across every wavenumber $k$ matches real turbulence rather than collapsing into a blur."
     }
   ],
   diveDeeper: [
     {
-      id: "dd-111-uncond",
-      title: "Unconditionally Stable 200k-Step Rollouts",
-      category: "architecture",
-      markdown:
-        "The `probmodels-uncond.md` experiments in [@thuerey2021pbdl] compare `U-Net-ut` (unrolled), `U-Net-tn` (training noise), `FNO`, and diffusion (`ACDM` [@kohl2023acdm]) over **200,000 rollout steps** on transonic flows. Diffusion-based prediction achieves unconditional stability natively; deterministic nets rely on long unrolls plus small mini-batches.",
-      citations: ["thuerey2021pbdl", "kohl2023acdm", "list2025unrolled"]
-    },
-    {
-      id: "dd-111-metrics",
-      title: "LSiM, VolSiM & tempoGAN Lineage",
+      id: "dd-111-intro-1",
+      slideId: "intro-1-rollout-blowup",
+      title: "Lyapunov Amplification and Closed-Loop Distribution Shift",
       category: "theory",
+      formula:
+        "\\|\\delta u_t\\|_2 \\approx \\left\\|\\prod_{\\tau=0}^{t-1} J_\\theta(\\hat{u}_\\tau)\\right\\| \\|\\delta u_0\\|_2 \\sim \\rho_{\\text{eff}}^t \\|\\delta u_0\\|_2",
       markdown:
-        "Kohl et al. [@kohl2020lsim] trained multiscale Siamese CNNs (`LSiM`) on PDE perturbations so similarity rankings match physical parameter distance even under spatial shift. Xie et al. [@xie2018tempogan] introduced velocity-advected temporal discriminators for coherent volumetric super-resolution.",
-      citations: ["kohl2020lsim", "xie2018tempogan", "wiewel2019lss"]
+        "Under teacher forcing ($M = 1$), training minimizes $\\|f_\\theta(u_t) - u_{t+1}\\|$ strictly on clean ground-truth trajectories. During autoregressive deployment, each step evaluates $f_\\theta(\\hat{u}_t)$ off the training manifold; if the effective Jacobian spectral radius satisfies $\\rho_{\\text{eff}} > 1$ along high-wavenumber modes, perturbations compound geometrically and trigger finite-time blowup [@list2025unrolled; @thuerey2021pbdl].",
+      citations: ["list2025unrolled", "thuerey2021pbdl"]
     },
     {
-      id: "dd-111-latent-rom",
-      title: "Latent Space Subdivision & Koopman Rollouts",
-      category: "systems",
+      id: "dd-111-intro-2",
+      slideId: "intro-2-unroll-koopman",
+      title: "Unrolled Differentiability, Training Noise, and Flat Minima",
+      category: "architecture",
+      formula:
+        "\\mathcal{L}_{\\text{ut}}(\\theta) = \\frac{1}{M}\\sum_{m=1}^{M} \\left\\|f_\\theta^{(m)}(u_t) - u_{t+m}\\right\\|_2^2",
       markdown:
-        "Wiewel et al. [@wiewel2019lss] compress 3D Eulerian fluid grids into compact latent codes via convolutional autoencoders and advance time via recurrent or Koopman-style linear dynamics operators. Multi-step end-to-end training reduces compounding drift compared to frozen 1-step encodings.",
+        "List et al. [@list2025unrolled] and the unconditional stability studies in Physics-based Deep Learning [@thuerey2021pbdl] compare multi-step unrolling (`U-Net-ut`), Gaussian input noise (`U-Net-tn`), and reduced-order latent dynamics (`Koopman ROM` [@wiewel2019lss]). Backpropagating through $M$ recurrent neural steps explicitly penalizes amplifying eigenmodes, while smaller mini-batches inject stochastic gradient noise that favors flatter stability basins.",
+      citations: ["list2025unrolled", "thuerey2021pbdl", "wiewel2019lss"]
+    },
+    {
+      id: "dd-111-intro-3",
+      slideId: "intro-3-acdm",
+      title: "Why ACDM Achieves Unconditional Stability Over 200k Steps",
+      category: "architecture",
+      formula:
+        "u_{t+1}^{r-1} = \\frac{1}{\\sqrt{\\alpha_r}}\\left(u_{t+1}^r - \\frac{1 - \\alpha_r}{\\sqrt{1 - \\bar{\\alpha}_r}}\\epsilon_\\theta(u_{t+1}^r, r \\mid u_t, u_{t-1}, c)\\right) + \\sigma_r \\mathbf{z}",
+      markdown:
+        "Kohl et al. [@kohl2023acdm] benchmarked Autoregressive Conditional Diffusion Models (`ACDM`) on turbulent transonic wakes over extreme horizons up to `200,000` steps. Because reverse diffusion iteratively follows the learned score field $\\nabla \\log p(u_{t+1} \\mid c)$ from Gaussian noise back onto the physical data manifold at every single step, off-manifold drift is continuously contracted rather than compounded, preserving high-$k$ spectra and calibrated chaotic spread.",
+      citations: ["kohl2023acdm", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-111-intro-4",
+      slideId: "intro-4-tempogan",
+      title: "Co-Moving Advected Temporal Discriminators in tempoGAN",
+      category: "architecture",
+      formula:
+        "\\mathcal{L}_{D_t} = \\mathbb{E}\\left[\\log D_t\\bigl(\\tilde{u}_{t-1}, u_t, \\tilde{u}_{t+1}\\bigr)\\right], \\quad \\tilde{u}_{t\\pm 1} = \\mathcal{A}_{\\mp \\mathbf{v}\\Delta t}(u_{t\\pm 1})",
+      markdown:
+        "Xie et al. [@xie2018tempogan] showed that standard spatial GANs produce realistic isolated fluid slices that flicker violently in animation because the generator has no temporal anchor. `tempoGAN` pairs a spatial discriminator with a temporal discriminator operating on three consecutive frames warped along local velocity $\\mathbf{v}$ via semi-Lagrangian advection $\\mathcal{A}$, plus a physics-guided feature loss so synthesized fine eddies ride smoothly with the bulk flow.",
+      citations: ["xie2018tempogan"]
+    },
+    {
+      id: "dd-111-intro-5",
+      slideId: "intro-5-rmse-paradox",
+      title: "Algebraic Derivation of the Double-Penalty Effect in L₂ Error",
+      category: "theory",
+      formula:
+        "\\|u_{\\text{shift}} - u\\|_2^2 = 2\\|u\\|_2^2 - 2\\langle u_{\\text{shift}}, u\\rangle \\;\\xrightarrow{\\text{disjoint}}\\; 2\\|u\\|_2^2 > \\|0 - u\\|_2^2 = \\|u\\|_2^2",
+      markdown:
+        "Consider a localized vortex $u$ whose displaced prediction $u_{\\text{shift}}$ has nearly zero spatial overlap with the truth ($\\langle u_{\\text{shift}}, u\\rangle \\approx 0$). Expanding the squared $L_2$ distance yields $2\\|u\\|_2^2$, whereas predicting an empty blurred zero field yields only $\\|u\\|_2^2$ (a factor of $\\sqrt{2}$ lower in `RMSE`). Consequently, pixelwise MSE optimization structurally incentivizes over-smoothing whenever phase timing is uncertain [@kohl2020lsim; @thuerey2021pbdl].",
+      citations: ["kohl2020lsim", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-111-intro-6",
+      slideId: "intro-6-lsim-psd",
+      title: "Siamese Feature Calibration in LSiM and Volumetric VolSiM",
+      category: "theory",
+      formula:
+        "\\text{LSiM}(u, v) = \\sum_{\\ell=1}^{L} \\frac{w_\\ell}{H_\\ell W_\\ell} \\sum_{h,w} \\left\\|\\hat{\\phi}_\\ell(u)_{h,w} - \\hat{\\phi}_\\ell(v)_{h,w}\\right\\|_2",
+      markdown:
+        "Kohl et al. [@kohl2020lsim] trained a Siamese convolutional backbone (`LSiM`, later extended to 3D `VolSiM`) on PDE ensembles with known parameter variations (viscosity, Reynolds number, advection speed) using a correlation loss so feature distances track true physical parameter distance. Strided pooling absorbs small phase translations while high-level feature channels and complementary wavenumber `PSD` checks penalize spectral blur decisively.",
+      citations: ["kohl2020lsim"]
+    },
+    {
+      id: "dd-111-step-1",
+      slideId: "step-1-unroll-stability",
+      title: "Gradient Truncation vs. Full Unrolled Backpropagation",
+      category: "systems",
+      formula:
+        "\\nabla_\\theta \\mathcal{L}_{\\text{ut}} = \\sum_{m=1}^{M} \\frac{\\partial \\mathcal{L}_m}{\\partial \\hat{u}_m} \\sum_{j=1}^{m} \\left(\\prod_{k=j+1}^{m} \\frac{\\partial f_\\theta}{\\partial \\hat{u}_{k-1}}\\right) \\frac{\\partial f_\\theta}{\\partial \\theta}",
+      markdown:
+        "Unrolling $M$ steps raises GPU activation memory linearly with $M$ unless gradient checkpointing is used. List et al. [@list2025unrolled] show that retaining differentiability across the unrolled chain outperforms detached push-forward tricks on strongly transient flows, although very large $M$ can trigger exploding gradients through chaotic Jacobians. Practical schedules ramp $M$ gradually (`1 -> 4 -> 8 -> 16`) alongside modest batch sizes.",
+      citations: ["list2025unrolled", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-111-bridge-2",
+      slideId: "bridge-111-koopman-to-acdm",
+      title: "Spectral Radius Constraints in Latent-Space Koopman Rollouts",
+      category: "systems",
+      formula:
+        "z_{t+1} = K z_t, \\qquad \\max_i |\\lambda_i(K)| \\le 1 \\implies \\text{bounded } \\|z_t\\|_2",
+      markdown:
+        "Latent-space physics models [@wiewel2019lss] compress high-dimensional fluid grids via convolutional autoencoders and evolve compact latent states $z_t$ with linear Koopman or recurrent operators. Enforcing eigenvalues $|\\lambda_i(K)| \\le 1$ guarantees bounded energy unconditionally, yet eigenvalues strictly inside the unit circle attenuate high-frequency fine eddies over long rollouts, visibly dropping the high-$k$ tail of $E(k)$.",
       citations: ["wiewel2019lss", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-111-step-2",
+      slideId: "step-2-acdm-spectra",
+      title: "Compute Tradeoff: Multi-Step Denoising Cost vs. Rollout Reliability",
+      category: "systems",
+      formula:
+        "\\text{Cost}_{\\text{ACDM}} = R \\cdot \\text{Cost}_{\\text{U-Net}}, \\qquad \\text{Stable Horizon} \\to \\infty",
+      markdown:
+        "The main systems cost of `ACDM` [@kohl2023acdm] is performing $R$ denoising evaluations (`20` to `50` in classic DDPM, or `4` to `10` with DDIM or flow-matching samplers) per physical time step. In exchange, `ACDM` eliminates catastrophic rollout divergence, generalizes across unseen transonic Mach numbers, and yields calibrated ensembles for turbulent uncertainty quantification without retraining deterministic surrogates.",
+      citations: ["kohl2023acdm"]
+    },
+    {
+      id: "dd-111-bridge-3",
+      slideId: "bridge-111-gan",
+      title: "Why Static Per-Frame Losses Fail on Turbulent Video Synthesis",
+      category: "theory",
+      formula:
+        "\\frac{\\partial \\omega}{\\partial t} + \\mathbf{v} \\cdot \\nabla \\omega = \\nu \\nabla^2 \\omega \\implies \\omega(\\mathbf{x} + \\mathbf{v}\\Delta t, t + \\Delta t) \\approx \\omega(\\mathbf{x}, t)",
+      markdown:
+        "In high-Reynolds-number wakes, vorticity $\\omega$ is transported primarily along fluid streamlines over a single time step ($\\Delta t$). Any frame-by-frame super-resolution network trained only on marginal spatial snapshots treats consecutive frames as independent conditional samples from the high-resolution distribution, breaking the material conservation of vorticity along characteristics [@xie2018tempogan].",
+      citations: ["xie2018tempogan", "thuerey2021pbdl"]
+    },
+    {
+      id: "dd-111-step-3",
+      slideId: "step-3-tempogan",
+      title: "Balancing Spatial Sharpness Against Advected Temporal Weight",
+      category: "systems",
+      formula:
+        "\\mathcal{L}_G = \\lambda_s \\mathcal{L}_{\\text{spatial}} + \\lambda_t \\mathcal{L}_{\\text{temporal}}(\\mathcal{A}_{\\pm \\mathbf{v}\\Delta t}) + \\lambda_f \\mathcal{L}_{\\text{feat}}",
+      markdown:
+        "In `tempoGAN` [@xie2018tempogan], tuning the balance between spatial adversarial weight $\\lambda_s$ and advected temporal weight $\\lambda_t$ controls the sharpness-versus-coherence Pareto frontier. Setting $\\lambda_t = 0$ reverts to flickering `Spatial GAN` frames; making $\\lambda_t$ excessively dominant suppresses new vortex generation and nudges results back toward blurry advection. Adding discriminator feature matching stabilizes adversarial training across 3D volumetric plumes.",
+      citations: ["xie2018tempogan"]
+    },
+    {
+      id: "dd-111-bridge-4",
+      slideId: "bridge-111-metrics",
+      title: "Pointwise Error vs. Distributional and Perceptual Evaluation Suites",
+      category: "theory",
+      formula:
+        "E(k) = \\frac{1}{2}\\oint_{|\\mathbf{k}|=k} |\\hat{\\mathbf{u}}(\\mathbf{k})|^2\\, dS_k",
+      markdown:
+        "Evaluating neural PDE surrogates with a single scalar metric hides major physical defects. A rigorous turbulence benchmark combines three orthogonal checks: short-horizon pointwise accuracy (valid before Lyapunov decorrelation), radial wavenumber energy spectrum $E(k)$ (measuring small-scale energy conservation), and shift-tolerant multiscale similarity `LSiM` [@kohl2020lsim] (detecting structural realism across chaotic phase offsets).",
+      citations: ["kohl2020lsim", "kohl2023acdm"]
+    },
+    {
+      id: "dd-111-step-4",
+      slideId: "step-4-lsim-paradox",
+      title: "Phase Decorrelation Threshold and Spectral Conservation Checks",
+      category: "theory",
+      formula:
+        "\\text{PSD Err} = \\left\\|\\log_{10} E_{\\text{pred}}(k) - \\log_{10} E_{\\text{ref}}(k)\\right\\|_2",
+      markdown:
+        "Because a pure spatial translation $u(x - \\Delta)$ only multiplies Fourier coefficients by a unit-modulus phase factor $e^{-i k \\Delta}$, its power spectrum $|\\hat{u}(k)|^2$ is strictly shift-invariant (`PSD Err = 0`), whereas blurring attenuates high-$k$ amplitudes by orders of magnitude. Pairing log-scale `PSD` error with multiscale `LSiM` [@kohl2020lsim] guarantees that realistic phase-shifted wakes always outscore washed-out mean-averaged blurs.",
+      citations: ["kohl2020lsim", "thuerey2021pbdl"]
     }
   ],
   initSim(params): Lab111Sim {

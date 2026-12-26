@@ -374,8 +374,8 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
       id: "intro-1-wave-steering",
       kicker: "Optimal PDE Control",
       title: "Pushing a Fluid Wave Into a New Shape",
-      body: "Imagine guiding a puff of dye across a water tank to match a target silhouette `16` steps later while spending as little jet energy as possible. On screen right now, the faint gray bump is the starting 1D Burgers wave `u₀` (steepening via **advection** and smoothing via **diffusion**), and the dashed black profile is the target wave `u*` (shifted right with a negative dip). Every spatial cell (`N = 32`) carries its own jet force `a_{t,i}` across `16` steps (`32 × 16 = 512` continuous force knobs); drag the bottom `t = 0..16` scrub dot to replay frames.",
-      callout: "32 spatial actuators × 16 steps = 512 continuous control knobs coupled by fluid advection and diffusion.",
+      body: "Imagine guiding a puff of dye across a closed water tank using tiny underwater jets so that `16` moments later the dye matches a desired silhouette while spending as little pump energy as possible. That is an **optimal PDE control** problem. On screen right now, the faint dotted gray bump is the starting 1D Burgers wave $u_0$ across a tank pinned still at $x = -1$ and $x = +1$, where taller parts naturally steepen forward (**advection**) while friction smooths sharp peaks (**diffusion**).\n\nThe dashed black curve is the target shape $u^*$ we want to match at final step $t = 16$, shifted rightward with a negative dip. The tank is split into $N = 32$ spatial cells, and each cell has its own jet force $a_{t,i}$ at every time step, giving $32 \\times 16 = 512$ continuous control knobs coupled across space and time. Drag the bottom $t = 0\\text{..}16$ scrub dot anytime to replay frames. Next, we ask how a black-box reinforcement learning agent tries to tune all those jets without knowing the fluid equations.",
+      callout: "$32$ spatial actuators $\\times 16$ steps $= 512$ continuous control knobs coupled by fluid advection and diffusion.",
       presetPatch: { method: "both", effortWeight: 0.025, subgoalLevels: 1, chaosGain: 1.0, ppoBudget: 96 },
       canvasStage: "setup",
       hudIndices: [0, 2],
@@ -385,8 +385,8 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
       id: "intro-2-ppo-variance",
       kicker: "Model-Free RL",
       title: "Black-Box PPO Explores Blindly Without Derivatives",
-      body: "**Proximal Policy Optimization (`PPO-clip`)** treats the fluid simulator as an opaque box: to stay tractable, it explores a compact **`6`-mode** spatial policy basis (instead of `512` raw knobs) with random Gaussian nudges, scores the whole `16`-step rollout with **one scalar grade**, and clips probability ratio `r_t = π_new / π_old` inside `[1−ε, 1+ε]` using Generalized Advantage Estimation (`GAE`). On the right convergence chart, orange `PPO` drops noisily and slowly because one scalar grade must guess how every jet pushed.",
-      callout: "RL works even on non-differentiable black-box engines, yet requires many rollouts in high dimensions.",
+      body: "Slide 1 framed our `512`-knob fluid steering puzzle. What if the fluid simulator is a closed legacy binary whose internal math you cannot differentiate? **Model-free Reinforcement Learning** (**RL**) solves that problem by treating the physics engine as an opaque black box. Here we run **Proximal Policy Optimization** (**PPO-clip**): to keep exploration tractable, the agent compresses control into a compact `6`-mode spatial basis, tries random Gaussian nudges over a full `16`-step episode, and receives just **one scalar score** measuring final match and energy spent.\n\nTo avoid destructive jumps from one lucky rollout, PPO estimates each action's credit using **Generalized Advantage Estimation** (**GAE**) and clips the policy probability ratio $r_t = \\pi_{\\text{new}} / \\pi_{\\text{old}}$ inside $[1 - \\epsilon,\\; 1 + \\epsilon]$. Look at the right convergence chart (**Terminal Error vs. Optimization Step**): orange `PPO` drops slowly and noisily because one single scalar grade must guess how every jet helped or hurt. Next, we contrast that blind search against exact solver derivatives.",
+      callout: "Model-free RL works even on non-differentiable black-box engines, yet demands many rollouts to search continuous action spaces.",
       presetPatch: { method: "ppo", effortWeight: 0.025, subgoalLevels: 1, chaosGain: 1.0, ppoBudget: 96 },
       canvasStage: "compare",
       hudIndices: [1],
@@ -396,8 +396,8 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
       id: "intro-3-dp-adjoint",
       kicker: "Exact Adjoint Gradients",
       title: "Differentiable Physics Tells Every Cell How to Push",
-      body: "Contrast `1` scalar report card for `512` moves against `512` exact report cards: by running **exact discrete reverse-mode adjoints** backward through the Burgers solver, **Differentiable Physics (`DP`)** hands every cell-step `(t, i)` its exact sensitivity `∂J/∂a_{t,i}` in one backward sweep! On the left waveform and right convergence curve, green `DP` locks cleanly onto dashed black `u*` using far less wasted energy than undirected exploration.",
-      callout: "One backward adjoint pass computes all 512 exact partial derivatives simultaneously.",
+      body: "Slide 2 showed why black-box PPO climbs slowly: guessing among `512` continuous pushes from one scalar end-of-episode grade produces high Monte Carlo variance. Now open the simulator up using **Differentiable Physics** (**DP**), building straight on the reverse-mode VJP machinery from Lab `0.10`. Instead of one shared report card for the whole episode, running **exact discrete reverse-mode adjoints** backward through the `16` Burgers steps hands every single cell-step $(t, i)$ its own exact sensitivity $\\partial J / \\partial a_{t,i}$ in one backward sweep!\n\nLook at both panels on screen right now. On the left waveform, green `DP` hugs the dashed black target $u^*$ closely while orange `PPO` lags behind. On the right convergence curve, green `DP` plunges smoothly toward near-zero terminal error in a handful of iterations while spending far less wasted jet energy than random trial-and-error. Yet exact gradients are not invincible forever: next, we examine the exact chaotic regime where long backward chains break.",
+      callout: "One reverse-mode adjoint pass computes all $512$ exact partial derivatives $\\partial J / \\partial a_{t,i}$ simultaneously.",
       presetPatch: { method: "both", effortWeight: 0.025, subgoalLevels: 1, chaosGain: 1.0, ppoBudget: 96 },
       canvasStage: "compare",
       hudIndices: [0, 1, 2],
@@ -407,8 +407,8 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
       id: "intro-4-chaos-sbptt",
       kicker: "Long-Horizon Tradeoff",
       title: "When Long Backpropagation Through Time Explodes",
-      body: "Exact gradients are not a free lunch forever: when nonlinear convective gain turns steep or chaotic, multiplying Jacobians backward across `16` steps via **Backpropagation Through Time (`BPTT`)** can amplify error exponentially! Over Steps 1 to 4, you will compare `DP` against `PPO-clip`, trade tracking accuracy against jet penalty `λ_f`, break long solves into **Objective Planner (`OP`)** sub-goals, and stabilize chaotic gradients with truncated **`SBPTT`**.",
-      callout: "Honest engineering tradeoff: exact DP dominates smooth horizons; sub-goals, SBPTT, or RL stabilize chaotic regimes.",
+      body: "Slides 2 and 3 showed how dramatically exact adjoints outperform black-box RL on smooth horizons. In real engineering, however, every tool has a breaking point. When nonlinear fluid motion becomes steep or chaotic, multiplying step-to-step Jacobians backward across `16` or more steps via **Backpropagation Through Time** (**BPTT**) can amplify tiny sensitivities exponentially, just like the butterfly effect in weather forecasting!\n\nOver the next four interactive steps, you will map this honest engineering tradeoff from end to end. First, you will expand PPO's episode budget to measure the sample-efficiency gap against DP. Second, you will raise actuator energy penalty $\\lambda_f$ to balance target accuracy against pump power. Third, you will shorten long control horizons into smooth waypoints using an **Objective Planner** (**OP**) and **Control Force Estimator** (**CFE**). Finally, you will push the wave into chaos to watch raw `BPTT` explode and see how windowed **Stabilized BPTT** (**SBPTT**) restores bounded gradients.",
+      callout: "Honest engineering tradeoff: exact DP dominates smooth horizons; OP sub-goals, SBPTT, or RL stabilize chaotic and discontinuous regimes.",
       presetPatch: { method: "both", effortWeight: 0.001, subgoalLevels: 1, chaosGain: 1.0, ppoBudget: 96 },
       canvasStage: "compare",
       hudIndices: [0, 1, 2, 3],
@@ -469,33 +469,48 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
     {
       id: "step-1-dp-vs-ppo",
       title: "Compare Sample Efficiency: PPO Budget vs. Exact DP",
-      body: "Across `32` spatial cells and `16` time steps (`512` continuous force knobs `a_{t,i}`), green **`DP`** differentiates directly to all `512` knobs, whereas orange **`PPO`** searches a compact **`6`-mode** spatial policy basis using only `72` scalar-scored rollouts. Raise **PPO Rollout Budget** to **`>= 288` episodes** to see how slowly black-box exploration narrows terminal error compared to `DP`, and drag the **`t = 0..16` scrub dot** to replay the wave evolution frame by frame.",
-      tryPrompt: "Drag PPO Rollout Budget >= 288 eps and drag the t = 0..16 scrub dot to compare orange PPO against green DP.",
+      body: "On screen right now, green **DP** uses exact reverse-mode adjoints across all `512` cell-step forces $a_{t,i}$, whereas orange **PPO** explores a reduced `6`-mode spatial policy using only a tiny starting budget of scalar-scored episodes. Notice how short the orange convergence curve on the right is compared to the full axis, and how far the orange waveform sits from the dashed black target $u^*$.\n\nGive the black-box RL agent a substantial multi-hundred-episode exploration budget so its convergence curve extends well past the midpoint of the horizontal axis, and drag the bottom $t = 0\\text{..}16$ scrub dot to inspect how both waves evolve frame by frame. Watch how slowly Monte Carlo exploration narrows the accuracy gap even with hundreds of extra simulator rollouts.",
+      tryPrompt: "Give PPO a large multi-hundred-episode exploration budget to test how slowly black-box RL catches up to DP, and scrub the timeline to inspect the wave evolution.",
       presetPatch: { method: "both", ppoBudget: 72, effortWeight: 0.001, chaosGain: 1.0, subgoalLevels: 1 },
       canvasStage: "compare",
       focusHandles: ["step-scrub"],
       hudIndices: [0, 1],
       visibleControls: ["ppoBudget", "method"],
       goal: {
-        prompt: "Raise PPO Rollout Budget >= 288 episodes",
+        prompt: "Expand PPO's exploration budget well past the halfway mark of the rollout axis to compare high-budget RL against exact DP.",
+        hint: "Slide PPO Rollout Budget well past 228 episodes on the convergence chart and compare the orange and green terminal error pills.",
         check: (_sim, p) => Number(p.ppoBudget) >= 288,
         progressText: (_sim, p) => `Budget = ${Math.round(Number(p.ppoBudget))} eps`
       },
+      microCheck: {
+        question:
+          "Why does black-box PPO-clip require hundreds of rollouts on this 32-cell wave task even after compressing the action space from `512` knobs down to a `6`-mode spatial basis?",
+        options: [
+          "PPO cannot apply negative forces to push fluid velocity below zero.",
+          "PPO observes only a scalar episode reward and must estimate ascent directions from noisy random action perturbations, whereas DP gets exact gradients for every actuator in one pass.",
+          "PPO ignores the final wave target $u^*$ whenever viscosity is nonzero.",
+          "PPO must factor a $512\\times 512$ singular value decomposition at every time step."
+        ],
+        correctIndex: 1,
+        hint: "Contrast the information content of one scalar score per rollout against `512` analytic partial derivatives per backward pass.",
+        explanation:
+          "Model-free policy gradients infer which direction improves reward purely from stochastic perturbations weighted by scalar advantage. Differentiable physics backpropagates straight through the Burgers equations to deliver noise-free analytic credit to every cell and time step at once."
+      },
       whyExplanation:
-        "Even when PPO compresses 512 cell-step forces into a compact 6-mode spatial policy parameterization, it must still infer ascent directions from noisy scalar rewards. Increasing rollouts lowers Monte Carlo variance gradually, whereas DP computes exact analytic gradients across all 512 knobs from step one.",
-      takeaway: "Model-free RL requires orders of magnitude more rollouts than Differentiable Physics whenever exact solver derivatives exist.",
+        "You just quantified the sample-efficiency gap between zero-order black-box RL and first-order differentiable physics. Even when PPO reduces its search space to `6` spatial modes, estimating ascent directions from noisy scalar episode returns shrinks variance only as $1/\\sqrt{N_{\\text{eps}}}$, requiring hundreds of rollouts where exact reverse-mode adjoints lock onto $u^*$ in a handful of iterations.",
+      takeaway: "Model-free RL requires orders of magnitude more simulator rollouts than Differentiable Physics whenever exact solver derivatives exist.",
       formalization: {
         label: "PPO-Clip Objective vs. DP Adjoint",
         formula: "L^{\\text{CLIP}}(\\theta) = \\mathbb{E}\\!\\left[\\min(r_t A_t,\\; \\operatorname{clip}(r_t, 1-\\epsilon, 1+\\epsilon) A_t)\\right]",
-        note: "Advantage A_t estimates credit stochastically via Generalized Advantage Estimation (GAE) rather than differentiating the PDE.",
+        note: "Advantage $A_t$ estimates credit stochastically via Generalized Advantage Estimation (GAE) rather than differentiating the PDE.",
         citations: ["schulman2017ppo", "thuerey2021pbdl"]
       }
     },
     {
       id: "step-2-effort-tradeoff",
       title: "Trade Terminal Accuracy Against Actuator Energy",
-      body: "In Step 1, we ignored how hard the fluid jets were pushing. Real pumps and thrusters pay a quadratic energy cost `½ λ_f Σ ||a_{t,i}||²`. Raising **Force Penalty (`λ_f`)** makes jet power expensive: test the hypothesis by raising **`λ_f >= 0.02`** and watching the green `DP` curve sacrifice sharp peak matching to flatten total control effort in the **Live Inspector** energy readout.",
-      tryPrompt: "Raise Force Penalty λ_f >= 0.02 and inspect both the waveform and Live Inspector energy readout.",
+      body: "In Step 1, jet energy was practically free, so the controller could fire aggressive forces at every cell to trace every sharp corner of $u^*$. Real pumps, thrusters, and robotic motors have strict power limits, so optimal control adds a quadratic **actuator effort penalty** $\\frac{\\lambda_f}{2} \\sum_{t} \\|a_t\\|_2^2$ directly to the terminal tracking error. The scalar **Force Penalty** $\\lambda_f$ sets the price of energy relative to target accuracy.\n\nPush the controller into a high-efficiency regime where actuator power carries significant weight in the objective. Watch both the green `DP` waveform on the left and the **Control Energy Cost** readout inside the **Live Inspector** on the right: notice how the controller smoothly trades a modest drop in sharp peak height for a dramatic reduction in total thruster energy.",
+      tryPrompt: "Enter the high-efficiency energy regime by making actuator effort costly, then inspect how the green waveform and Live Inspector energy readout respond.",
       presetPatch: { method: "dp", effortWeight: 0.001, chaosGain: 1.0, subgoalLevels: 1 },
       canvasStage: "compare",
       focusHandles: ["step-scrub"],
@@ -503,17 +518,18 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
       visibleControls: ["effortWeight", "method"],
       showInspectorInGuided: true,
       goal: {
-        prompt: "Increase Force Penalty λ_f >= 0.02",
+        prompt: "Shift into the energy-constrained control regime where significant force regularization smooths actuation and lowers DP effort.",
+        hint: "Raise Force Penalty toward the upper half of its slider range and watch DP Effort drop in the HUD and Live Inspector.",
         check: (_sim, p) => Number(p.effortWeight) >= 0.02,
         progressText: (_sim, p) => `λ_f = ${Number(p.effortWeight).toFixed(4)}`
       },
       whyExplanation:
-        "Adding quadratic control regularization balances tracking fidelity against actuator power. Because effort sits directly inside the Burgers objective, DP pushes less hard everywhere without sacrificing smooth shock alignment.",
-      takeaway: "Optimal control always balances tracking error against quadratic actuator effort inside the differentiable cost.",
+        "You just moved along the classic **Pareto frontier** of optimal control between tracking precision and energy consumption. Because actuator force enters quadratically as $\\frac{\\lambda_f}{2}\\|a_t\\|_2^2$, heavy spikes are penalized four times harder when doubled; raising $\\lambda_f$ smoothly spreads gentler forces across the whole `16`-step horizon while keeping the bulk wave aligned with $u^*$.",
+      takeaway: "Optimal control always balances terminal tracking fidelity against quadratic actuator energy inside a unified differentiable objective.",
       formalization: {
         label: "Regularized Burgers Control Cost",
         formula: "J(a) = \\tfrac{1}{2}\\|u_T - u^*\\|_2^2 + \\tfrac{\\lambda_f}{2} \\sum_{t=0}^{T-1} \\|a_t\\|_2^2",
-        note: "Mirrors the terminal target plus step-wise force penalty in Thuerey et al. (2021) reinforcement learning benchmarks.",
+        note: "Mirrors the terminal target plus step-wise quadratic force penalty used in differentiable PDE control benchmarks.",
         citations: ["thuerey2021pbdl"]
       }
     },
@@ -525,29 +541,30 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
           id: "bridge-012-op",
           kicker: "Concept Bridge 3A",
           title: "Predictor-Corrector Control Planning (OP + CFE)",
-          body: "Instead of pushing every gradient across all `16` nonlinear steps at once, **Holl et al. (2020)** split control into two networks: an **Objective Planner (`OP`)** that sketches faint purple dashed intermediate checkpoint waves (`t = 4, 8, 12`), and a **Control Force Estimator (`CFE`)** that steers each short segment cleanly from one checkpoint to the next.",
-          callout: "Faint purple dashed curves show intermediate OP checkpoint waves generated along the 16-step horizon.",
+          body: "Steps 1 and 2 ran one single `16`-step differentiable optimization from $t = 0$ straight to $t = 16$. On longer or strongly nonlinear fluid horizons, pushing gradients through dozens of coupled advection steps at once becomes badly conditioned and traps gradient descent in poor local minima.\n\nTo break that long-horizon wall, hierarchical differentiable control splits the job between two cooperating modules. First, an **Objective Planner** (**OP**) sketches intermediate checkpoint wave shapes along the timeline (drawn as faint purple dashed curves at midpoints like $t = 4, 8, 12$). Second, a **Control Force Estimator** (**CFE**) runs short, well-conditioned adjoint control solves from one checkpoint to the next. That keeps every backward gradient chain short while still steering smoothly toward the final target $u^*$.",
+          callout: "Faint purple dashed curves show intermediate OP checkpoint waves subdividing the `16`-step trajectory.",
           presetPatch: { method: "op", subgoalLevels: 4, effortWeight: 0.02, chaosGain: 1.2 },
           canvasStage: "compare",
           hudIndices: [0, 2],
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Running one single 16-step Burgers solve forces gradients to travel across all 16 nonlinear steps at once, causing noisy, ill-conditioned long-horizon updates. Hierarchical control splits the job between two modules: **`OP`** (Objective Planner, predicting intermediate checkpoint sub-goal waves across time) and **`CFE`** (Control Force Estimator, running the local adjoint solver on each short leg between checkpoints). Switch to **`OP+CFE`** and raise **OP Sub-Goal Splits** to **`>= 3`** so 3+ faint purple dashed checkpoint waves keep every adjoint leg shorter and smoother.",
-      tryPrompt: "Select OP+CFE and increase OP Sub-Goal Splits >= 3.",
+      body: "Right now, **OP+CFE** is selected with only `1` single unsplit segment, meaning the controller still has to propagate gradients across the entire `16`-step nonlinear wave in one monolithic shot. That leaves zero intermediate waypoints to guide the fluid across the domain.\n\nSubdivide the `16`-step control problem into a fine multi-stage hierarchy of intermediate checkpoint waves so that multiple faint purple dashed sub-goals appear across the plot and shorten every local `CFE` adjoint leg. Scrub the timeline dot afterward to watch the solid purple controlled wave step smoothly from one intermediate checkpoint to the next until it reaches $u^*$.",
+      tryPrompt: "Partition the 16-step trajectory into a multi-stage OP+CFE waypoint hierarchy so short local adjoint legs guide the wave smoothly to u*.",
       presetPatch: { method: "op", subgoalLevels: 1, effortWeight: 0.025, chaosGain: 1.2 },
       canvasStage: "compare",
       focusHandles: ["step-scrub"],
       hudIndices: [0, 2],
       visibleControls: ["method", "subgoalLevels"],
       goal: {
-        prompt: "Enable OP+CFE with >= 3 sub-goal splits",
+        prompt: "Build a multi-stage OP+CFE hierarchy with multiple intermediate checkpoint waves subdividing the horizon.",
+        hint: "Keep OP+CFE active and raise OP Sub-Goal Splits into the upper half of the slider so several purple dashed waypoint waves appear.",
         check: (_sim, p) => String(p.method) === "op" && Number(p.subgoalLevels) >= 3,
         progressText: (_sim, p) => `Mode=${String(p.method)}, Splits=${Math.round(Number(p.subgoalLevels))}`
       },
       whyExplanation:
-        "Splitting a 16-step nonlinear Burgers control task into 3 or 4 intermediate checkpoint waves cuts each adjoint leg's Jacobian chain depth proportionally. Because OP anchors smooth waypoints and CFE only solves short local intervals, backward sensitivities stay far cleaner and better conditioned than one full-horizon rollout.",
-      takeaway: "Hierarchical OP + CFE planning shortens differentiable control horizons into well-conditioned segments.",
+        "Splitting a `16`-step nonlinear Burgers control task into three or four sub-goal intervals cuts each local adjoint chain depth proportionally. Because `OP` predicts physically reachable intermediate waves while `CFE` solves short, smooth local transitions, backward gradients stay well-conditioned and avoid the local traps of monolithic long-horizon optimization.",
+      takeaway: "Hierarchical OP + CFE planning divides long nonlinear control horizons into short, well-conditioned differentiable segments.",
       formalization: {
         label: "Hierarchical Dyadic Objective Planning",
         formula: "u_{t_{k}} \\xrightarrow{\\text{CFE}} u^*_{t_{k+1}} = \\operatorname{OP}(u_{t_k}, u^*)",
@@ -563,23 +580,24 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
           id: "bridge-012-sbptt",
           kicker: "Concept Bridge 4A",
           title: "Why Backward Gradients Explode Toward t = 0 (BPTT vs. SBPTT)",
-          body: "Read the right gradient-norm plot from **right to left** (backward in time): terminal error starts at `t = 16` and propagates backward via **Backpropagation Through Time (`BPTT`)**. Reaching `t = 15` (right edge) multiplies by just `1` step Jacobian; reaching `t = 0` (left edge) multiplies by **`16` Jacobians in a row**! When nonlinear convective stretch `ρ_max > 1`, red raw `BPTT` explodes exponentially on the left. **Stabilized Backpropagation Through Time (`SBPTT`, green dashed)** truncates and rescales backward windows to keep gradients bounded (trading off long-range credit). Note this right chart compares raw `BPTT` vs `SBPTT` independently of the purple `OP` waveform.",
-          callout: "Notice the left side near t = 0: 16 chained Jacobians turn even slight chaos (ρ_max > 1) into huge gradient spikes.",
+          body: "Now switch the right panel to inspect what happens *inside* the backward gradient pass when fluid dynamics turn strongly nonlinear or chaotic. Read the right **Backward Gradient Norm** chart ($\\log_{10}\\|\\partial J / \\partial a_t\\|$) from **right to left**, moving backward in time from the terminal error at $t = 16$. Reaching late step $t = 15$ (right edge) multiplies by just `1` step Jacobian; reaching early step $t = 0$ (left edge) multiplies by **`16` step Jacobians chained together**!\n\nWhen convective nonlinearity pushes the maximum step stretch factor (spectral radius) $\\rho_{\\max} > 1$, the chained product grows exponentially like $\\rho_{\\max}^{T - t}$, making the red raw **BPTT** curve shoot upward on the left. **Stabilized Backpropagation Through Time** (**SBPTT**, green dashed) cuts and rescales backward gradient windows so gradient norms stay safely bounded, trading long-range credit bias for clean, non-exploding updates. Note that this right chart compares raw `BPTT` vs `SBPTT` directly, independent of the purple `OP` waveform on the left.",
+          callout: "Watch the left edge near $t = 0$: `16` chained Jacobians turn even modest chaos ($\\rho_{\\max} > 1$) into exponential gradient spikes.",
           presetPatch: { method: "op", subgoalLevels: 4, chaosGain: 2.5, effortWeight: 0.025 },
           canvasStage: "grad",
           hudIndices: [3],
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "In Step 3, sub-goals broke the forward trip into shorter legs. Now test what happens if you do *not* shorten the backward gradient chain when fluid nonlinearity turns steep. Raise **Nonlinearity / Chaos `>= 2.2`**: read the right chart right-to-left (`t = 15` is `1` Jacobian; `t = 0` on the left is `16` chained Jacobians). Watch red raw **`BPTT`** spike violently at `t = 0` while green dashed **`SBPTT`** stays bounded by truncating backward windows (at the bias/variance tradeoff of shorter long-range credit).",
-      tryPrompt: "Raise Nonlinearity / Chaos >= 2.2 to expose raw BPTT blowup near t = 0 vs. bounded SBPTT.",
+      body: "Right now, convective nonlinearity is mild, so both red raw **BPTT** and green dashed **SBPTT** remain well-behaved across the entire timeline. In turbulent fluids, contact-rich robotics, and chaotic weather models, however, local Jacobians routinely stretch perturbations by more than `1` per step.\n\nDrive the fluid into the strongly chaotic convective regime until the red raw `BPTT` gradient norm explodes violently near early time $t = 0$ on the right logarithmic chart while green dashed `SBPTT` stays cleanly bounded. Compare the two curves to appreciate the core bias-variance tradeoff of differentiable physics: raw BPTT gives exact unbiased gradients that explode under chaos, whereas SBPTT, OP sub-goals, or stochastic RL trade exact long-range sensitivity for stability.",
+      tryPrompt: "Push the fluid into the strongly chaotic regime so raw BPTT gradient norms spike exponentially toward t = 0 while truncated SBPTT stays bounded.",
       presetPatch: { method: "op", subgoalLevels: 4, chaosGain: 1.1, effortWeight: 0.025 },
       canvasStage: "grad",
       focusHandles: ["step-scrub"],
       hudIndices: [3],
       visibleControls: ["chaosGain", "subgoalLevels"],
       goal: {
-        prompt: "Push Nonlinearity / Chaos >= 2.2 to compare raw BPTT vs. SBPTT",
+        prompt: "Enter the chaotic convective regime where raw BPTT gradients explode near $t = 0$ above bounded SBPTT.",
+        hint: "Increase Nonlinearity / Chaos toward the upper end of its range and watch the red BPTT curve climb sharply on the left edge of the log-scale gradient chart.",
         check: (sim, p) => {
           ensureSim012(sim, p);
           return Number(p.chaosGain) >= 2.2 && Math.max(...sim.res.dpGradNorms) > Math.max(...sim.res.sbpttGradNorms);
@@ -590,26 +608,26 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
         }
       },
       whyExplanation:
-        "Just like chaotic weather sensitivity, multiplying convective Jacobians with spectral stretch ρ_max > 1 across 16 steps blows up gradient magnitude at early time t = 0. Windowed truncation (SBPTT) bounds variance at the cost of shorter long-range credit.",
-      takeaway: "On chaotic or discontinuous systems, raw long-horizon BPTT explodes; SBPTT truncation, OP sub-goals, or stochastic RL restore stability.",
+        "You just observed Lyapunov-style gradient explosion inside a differentiable simulator. When strong nonlinear advection pushes step-to-step Jacobian stretch $\\rho_{\\max} > 1$, multiplying `16` Jacobians backward from $t = 16$ to $t = 0$ amplifies norms exponentially as $\\rho_{\\max}^{16}$. Truncating and rescaling backward windows with `SBPTT` caps gradient variance at the honest tradeoff of shortening how far backward credit travels.",
+      takeaway: "On chaotic or discontinuous systems, raw long-horizon BPTT explodes; SBPTT truncation, OP sub-goals, or stochastic RL restore stable learning.",
       formalization: {
         label: "Truncated Gradient Horizon (SBPTT)",
         formula: "\\left\\|\\prod_{j=t}^{T} J_j\\right\\| \\sim \\rho_{\\max}^{\\,T - t}",
-        note: "When spectral radius ρ_max > 1, unrolled gradients explode exponentially backward in time.",
+        note: "When spectral radius $\\rho_{\\max} > 1$, unrolled adjoint gradients explode exponentially backward in time.",
         citations: ["schnell2024sbptt", "holl2019pdecontrol"]
       },
       microCheck: {
-        question: "When should an engineer consider PPO-style RL or truncated SBPTT instead of raw unrolled BPTT across 16+ steps?",
+        question: "When should an engineer favor PPO-style RL or truncated `SBPTT` over raw unrolled `BPTT` across 16+ simulation steps?",
         options: [
-          "Whenever the fluid has zero viscosity and smooth linear waves.",
-          "When the simulator is a non-differentiable black box, contains sharp discontinuous cliffs, or has chaotic Jacobians whose long product explodes.",
-          "Whenever exact discrete reverse-mode adjoints produce zero variance.",
-          "Only when the spatial grid has fewer than 4 cells."
+          "Whenever the fluid is linear, smooth, and has a small spectral radius $\\rho_{\\max} < 1$.",
+          "When the simulator is a non-differentiable black box, contains discontinuous contact cliffs, or has chaotic Jacobians whose long product explodes.",
+          "Whenever exact discrete reverse-mode adjoints produce zero gradient variance.",
+          "Only when the spatial mesh has fewer than four grid cells."
         ],
         correctIndex: 1,
-        hint: "Think about what happens to a chain of multiplied Jacobians when derivatives spike, vanish, or do not exist.",
+        hint: "Think about what happens to a chain of multiplied Jacobians when derivatives do not exist, jump discontinuously, or amplify past `1` every step.",
         explanation:
-          "Raw BPTT dominates smooth differentiable horizons, but fails on opaque non-differentiable engines and explodes on strongly nonlinear/chaotic systems (ρ_max > 1). Windowed SBPTT, hierarchical sub-goals, or stochastic RL handle those regimes safely."
+          "Raw `BPTT` excels on smooth differentiable horizons, but cannot differentiate opaque black-box engines and suffers exponential explosion on chaotic dynamics ($\\rho_{\\max} > 1$). Windowed `SBPTT`, hierarchical sub-goals, or stochastic RL handle those regimes safely."
       }
     }
   ],
@@ -617,17 +635,17 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
     {
       id: "lab012-q1",
       title: "Why PPO Needs More Samples",
-      question: "Why does black-box PPO-clip converge much slower than DP on 32-cell Burgers wave control?",
+      question: "Why does black-box `PPO-clip` converge much more slowly than Differentiable Physics (`DP`) on 32-cell Burgers wave control?",
       options: [
-        "PPO cannot output negative control forces.",
-        "PPO receives only a scalar reward per rollout and must estimate high-dimensional ascent directions via random exploration.",
-        "PPO always ignores terminal distance error.",
-        "PPO requires computing a full 512×512 SVD at every time step."
+        "PPO cannot output negative control forces in continuous action spaces.",
+        "PPO receives only a scalar episode reward and must estimate high-dimensional ascent directions via random exploration, whereas DP computes exact sensitivities for every actuator.",
+        "PPO ignores terminal target mismatch whenever actuator energy is penalized.",
+        "PPO requires factoring a $512\\times 512$ singular value decomposition at every step."
       ],
       correctIndex: 1,
-      hint: "Compare one scalar score per episode against 512 exact partial derivatives per backward pass.",
+      hint: "Compare one scalar grade per rollout against `512` exact partial derivatives per backward adjoint pass.",
       explanation:
-        "Policy-gradient RL explores via random action perturbations weighted by scalar advantage, incurring high variance across 32 × 16 actuators. DP differentiates straight through the solver to get exact sensitivities simultaneously.",
+        "Model-free policy gradients learn by perturbing actions randomly and weighting them by scalar advantage, incurring high Monte Carlo variance across coupled actuators. DP differentiates straight through the solver to deliver exact sensitivities simultaneously.",
       presetPatch: { method: "both", ppoBudget: 96, effortWeight: 0.025, chaosGain: 1.0, subgoalLevels: 1 },
       canvasStage: "compare",
       hudIndices: [0, 1]
@@ -635,17 +653,17 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
     {
       id: "lab012-q2",
       title: "Role of PPO Clipping",
-      question: "What does the clip(r_t, 1 − ε, 1 + ε) term prevent inside PPO-clip?",
+      question: "What failure mode does the $\\operatorname{clip}(r_t,\\; 1 - \\epsilon,\\; 1 + \\epsilon)$ term prevent inside `PPO-clip`?",
       options: [
-        "It prevents the probability ratio between new and old policies from making destructively large updates.",
-        "It clips the fluid velocity u below Mach 1.",
-        "It enforces exact Dirichlet zero walls at x = ±1.",
-        "It zeroes out small Jacobian singular values."
+        "It prevents the probability ratio between new and old policies from taking destructively large update steps from one noisy rollout batch.",
+        "It caps the physical fluid velocity $u$ below the speed of sound.",
+        "It enforces exact Dirichlet zero boundary walls at $x = \\pm 1$.",
+        "It truncates small Jacobian singular values below $\\tau$."
       ],
       correctIndex: 0,
-      hint: "r_t = π_θ(a|s) / π_old(a|s) measures how much the policy probability shifted.",
+      hint: "Recall that $r_t = \\pi_\\theta(a_t \\mid s_t) / \\pi_{\\text{old}}(a_t \\mid s_t)$ measures how much the action probability changed.",
       explanation:
-        "Clipping r_t keeps each policy update inside a safe trust region around the rollout-collection policy, preventing one lucky or noisy batch from collapsing performance.",
+        "Clipping $r_t$ creates a conservative trust region around the policy that gathered the rollout data, stopping one lucky or high-variance batch from over-updating weights and collapsing control performance.",
       presetPatch: { method: "ppo", ppoBudget: 96, effortWeight: 0.025, chaosGain: 1.0, subgoalLevels: 1 },
       canvasStage: "compare",
       hudIndices: [1]
@@ -653,35 +671,35 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
     {
       id: "lab012-q3",
       title: "Role of OP vs. CFE",
-      question: "In Holl et al.'s hierarchical fluid control architecture, what are the separate jobs of OP and CFE?",
+      question: "In hierarchical differentiable PDE control (`OP + CFE`), what are the separate responsibilities of the two modules?",
       options: [
-        "OP runs the Poisson pressure solve while CFE computes the mesh.",
-        "OP discards all boundary conditions while CFE adds random noise.",
-        "OP predicts intermediate sub-goal states across time while CFE outputs step-by-step control forces reaching each sub-goal.",
-        "OP trains with PPO while CFE trains with k-means clustering."
+        "OP solves the linear Poisson pressure equation while CFE builds the spatial mesh.",
+        "OP removes wall boundary conditions while CFE adds Gaussian exploration noise.",
+        "OP predicts intermediate sub-goal waypoint states across time while CFE computes local step-by-step control forces reaching each waypoint.",
+        "OP trains with PPO-clip while CFE trains with k-means clustering."
       ],
       correctIndex: 2,
-      hint: "Remember OP stands for Objective Planner and CFE stands for Control Force Estimator.",
+      hint: "Match each acronym to its job: Objective Planner (`OP`) versus Control Force Estimator (`CFE`).",
       explanation:
-        "Separating high-level waypoint planning (OP) from local force generation (CFE) cuts adjoint chain lengths into short, manageable segments across long trajectories.",
+        "Separating high-level intermediate state planning (`OP`) from short-horizon local force estimation (`CFE`) keeps each backward adjoint chain short and well-conditioned across long trajectories.",
       presetPatch: { method: "op", subgoalLevels: 4, effortWeight: 0.02, chaosGain: 1.2 },
       canvasStage: "compare",
       hudIndices: [0, 2]
     },
     {
       id: "lab012-q4",
-      title: "Effect of Increasing λ_f",
-      question: "Raising the quadratic effort penalty λ_f inside J(a) pushes optimal controllers toward which behavior?",
+      title: "Effect of Increasing Force Penalty",
+      question: "Raising the quadratic actuator penalty $\\lambda_f$ inside $J(a) = \\frac{1}{2}\\|u_T - u^*\\|_2^2 + \\frac{\\lambda_f}{2}\\sum \\|a_t\\|_2^2$ drives an optimal controller toward which behavior?",
       options: [
-        "Applying maximum actuator spikes on the very last time step.",
-        "Turning off all viscosity inside the PDE.",
-        "Using gentler, smoother forces across time at the expense of slightly higher terminal mismatch.",
-        "Disabling the adjoint tape completely."
+        "Firing one huge actuator spike on the very last time step $t = 15$.",
+        "Turning off physical fluid viscosity $\\nu$ inside the Burgers PDE.",
+        "Disabling reverse-mode adjoints and switching to random search.",
+        "Spreading gentler, smoother forces across time to slash total energy cost at the expense of slightly higher terminal mismatch."
       ],
-      correctIndex: 2,
-      hint: "Because effort enters as ½ λ_f Σ ||a_t||², large spikes are penalized quadratically.",
+      correctIndex: 3,
+      hint: "Because forces enter quadratically as $\\|a_t\\|_2^2$, doubling a spike multiplies its penalty by four.",
       explanation:
-        "Quadratic force regularization spreads actuation smoothly over the horizon and shrinks total energy spent, trading off a modest rise in terminal tracking error.",
+        "Quadratic force regularization heavily penalizes sharp control spikes, encouraging smoother, lower-energy actuation spread across the whole horizon while accepting a modest rise in terminal tracking error.",
       presetPatch: { method: "dp", effortWeight: 0.025, chaosGain: 1.0, subgoalLevels: 1 },
       canvasStage: "compare",
       hudIndices: [0, 2]
@@ -689,17 +707,17 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
     {
       id: "lab012-q5",
       title: "Raw BPTT Under Chaos",
-      question: "When convective nonlinearity pushes Jacobian singular values above 1, why do raw BPTT gradient norms spike largest near t = 0?",
+      question: "When strong convective nonlinearity pushes per-step Jacobian stretch $\\rho_{\\max} > 1$, why do raw `BPTT` gradient norms spike largest near $t = 0$ rather than $t = 15$?",
       options: [
-        "Because early steps accumulate the longest product of multiplied Jacobians backward from the terminal loss.",
-        "Because Dirichlet boundaries sit at t = 0.",
-        "Because effort cost is only charged at t = 0.",
-        "Because PPO variance grows linearly forward in time."
+        "Because early steps at $t = 0$ sit at the end of the longest backward chain of multiplied Jacobians from the terminal loss at $t = 16$.",
+        "Because Dirichlet zero walls only exist at $t = 0$.",
+        "Because actuator energy penalty $\\lambda_f$ is charged exclusively at $t = 0$.",
+        "Because PPO exploration variance grows linearly forward in time."
       ],
       correctIndex: 0,
-      hint: "Count how many time-step Jacobians multiply together to reach t = 0 versus t = 15.",
+      hint: "Count how many step Jacobians multiply together backward from $t = 16$ to reach $t = 0$ versus $t = 15$.",
       explanation:
-        "Terminal error at t = 16 multiplies backward through 16 Jacobians to reach t = 0, versus 1 Jacobian to reach t = 15. When step amplification exceeds 1, early-time gradients blow up exponentially.",
+        "Terminal error at $t = 16$ propagates backward through `16` consecutive Jacobians to reach $t = 0$, versus just `1` Jacobian to reach $t = 15$. Whenever $\\rho_{\\max} > 1$, the product $\\rho_{\\max}^{T - t}$ blows up exponentially toward $t = 0$.",
       presetPatch: { method: "op", subgoalLevels: 4, chaosGain: 2.5, effortWeight: 0.025 },
       canvasStage: "grad",
       hudIndices: [3]
@@ -707,20 +725,104 @@ export const lab012DiffPhysControlRl: LabDefinition<Lab012Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-012-pbdl-rl",
-      title: "Thuerey et al. (2021) Burgers RL vs. DP Benchmark",
+      id: "dd-012-intro-1",
+      slideId: "intro-1-wave-steering",
+      title: "Discrete Optimal PDE Control Formulation on 1D Burgers",
       category: "theory",
       markdown:
-        "In `reinflearn-code.ipynb` [@thuerey2021pbdl], model-free `PPO-clip` across `10` vectorized Burgers environments (`N = 32`, `ν = 0.003`, `Δt = 0.03`) requires hundreds of rollout batches to discover noisy controls. Exact `PhiFlow` DP gradients converge far faster with smoother, lower-energy trajectories.",
+        "In discrete optimal control of a `32`-cell 1D Burgers fluid over $T = 16$ time steps [@thuerey2021pbdl], the actuator sequence $a = (a_0, \\dots, a_{T-1}) \\in \\mathbb{R}^{T \\times N}$ enters as a body force inside each step $u_{t+1} = \\mathcal{P}(u_t, a_t)$. Because nonlinear advection $u\\partial_x u$ couples every cell across space and time, optimizing all $512$ continuous knobs jointly requires coordinating early pushes with later wave steepening.",
+      formula: "\\min_{a_0,\\dots,a_{T-1}} J(a) = \\frac{1}{2}\\|u_T(a) - u^*\\|_2^2 + \\frac{\\lambda_f}{2}\\sum_{t=0}^{T-1}\\|a_t\\|_2^2",
+      citations: ["thuerey2021pbdl"]
+    },
+    {
+      id: "dd-012-intro-2",
+      slideId: "intro-2-ppo-variance",
+      title: "PPO-Clip Surrogate Objective & Zero-Order Gradient Variance",
+      category: "architecture",
+      markdown:
+        "Proximal Policy Optimization [@schulman2017ppo] optimizes a stochastic policy $\\pi_\\theta(a_t \\mid s_t)$ without differentiating environment dynamics by weighting log-policy gradients with Generalized Advantage Estimates $A_t$ inside a clipped trust region. In continuous high-dimensional PDE control [@thuerey2021pbdl; @sutton2018rl], policy-gradient variance scales with action dimension and horizon length, forcing practitioners to compress actions into low-dimensional spatial bases and run hundreds of rollouts.",
+      formula: "\\nabla_\\theta J(\\theta) = \\mathbb{E}_{\\tau \\sim \\pi_\\theta}\\!\\left[\\sum_{t=0}^{T-1} \\nabla_\\theta \\log \\pi_\\theta(a_t \\mid s_t)\\, A_t\\right]",
+      citations: ["schulman2017ppo", "thuerey2021pbdl", "sutton2018rl"]
+    },
+    {
+      id: "dd-012-intro-3",
+      slideId: "intro-3-dp-adjoint",
+      title: "Discrete Reverse-Mode Adjoint Recursion (Pontryagin Backprop)",
+      category: "theory",
+      markdown:
+        "Differentiable Physics computes exact gradients of $J(a)$ in $O(T)$ cost regardless of control dimensionality $N \\times T$ by propagating an adjoint state $\\lambda_t = \\partial J / \\partial u_t$ backward from $\\lambda_T = u_T - u^*$ [@thuerey2021pbdl; @holl2019pdecontrol]. Each backward step evaluates one Vector-Jacobian Product through the Burgers stepper, simultaneously yielding $\\partial J / \\partial a_t = \\lambda_{t+1}^T (\\partial \\mathcal{P} / \\partial a_t) + \\lambda_f a_t$ for every cell at zero sampling variance.",
+      formula: "\\lambda_t = \\left(\\frac{\\partial \\mathcal{P}}{\\partial u_t}\\right)^T \\lambda_{t+1}, \\qquad \\frac{\\partial J}{\\partial a_t} = \\left(\\frac{\\partial \\mathcal{P}}{\\partial a_t}\\right)^T \\lambda_{t+1} + \\lambda_f a_t",
+      citations: ["thuerey2021pbdl", "holl2019pdecontrol"]
+    },
+    {
+      id: "dd-012-intro-4",
+      slideId: "intro-4-chaos-sbptt",
+      title: "Smooth vs Chaotic Regimes: Choosing DP, OP+CFE, SBPTT, or RL",
+      category: "systems",
+      markdown:
+        "No single optimizer wins every physical control regime [@thuerey2021pbdl; @schnell2024sbptt]. On smooth differentiable horizons with bounded Jacobians, direct adjoints dominate sample efficiency by orders of magnitude. When horizons lengthen, hierarchical `OP + CFE` [@holl2019pdecontrol] breaks sensitivity chains; when chaos amplifies Jacobians, `SBPTT` [@schnell2024sbptt] bounds gradient norms; and when dynamics are opaque or non-differentiable, `PPO` [@schulman2017ppo] remains universally applicable.",
+      formula: "\\text{Regime Guide: } \\rho_{\\max} \\le 1 \\Rightarrow \\text{DP / OP+CFE}, \\quad \\rho_{\\max} > 1 \\Rightarrow \\text{SBPTT / RL}",
+      citations: ["thuerey2021pbdl", "holl2019pdecontrol", "schnell2024sbptt", "schulman2017ppo"]
+    },
+    {
+      id: "dd-012-step-1",
+      slideId: "step-1-dp-vs-ppo",
+      title: "Thuerey et al. Burgers RL vs. DP Benchmark Numbers",
+      category: "theory",
+      markdown:
+        "In the Physics-based Deep Learning reinforcement learning benchmark [@thuerey2021pbdl], model-free `PPO-clip` across `10` vectorized Burgers environments ($N = 32$, $\\nu = 0.003$, $\\Delta t = 0.03$) requires hundreds of rollout batches to discover noisy controls even with a compact policy basis. Exact differentiable physics gradients converge far faster with smoother, lower-energy trajectories because analytic Jacobians eliminate Monte Carlo credit-assignment noise [@schulman2017ppo].",
+      formula: "\\mathrm{Var}(\\hat{g}_{\\text{PPO}}) \\propto \\frac{d_{\\text{act}} T}{N_{\\text{eps}}} \\gg \\mathrm{Var}(g_{\\text{DP}}) = 0",
       citations: ["thuerey2021pbdl", "schulman2017ppo"]
     },
     {
-      id: "dd-012-holl-control",
-      title: "Long-Horizon Fluid Control & SBPTT",
+      id: "dd-012-step-2",
+      slideId: "step-2-effort-tradeoff",
+      title: "Quadratic Effort Regularization & LQR-Style Smoothness",
+      category: "theory",
+      markdown:
+        "In classical optimal control and differentiable PDE control [@thuerey2021pbdl], adding $\\frac{\\lambda_f}{2}\\sum_t \\|a_t\\|_2^2$ enforces strict convexity in the control variables and yields the optimality condition $a_t^* = -\\frac{1}{\\lambda_f}(\\partial \\mathcal{P}/\\partial a_t)^T \\lambda_{t+1}$. As $\\lambda_f$ grows, optimal actuation automatically shrinks in peak amplitude and spreads smoothly across early time steps to exploit passive fluid advection.",
+      formula: "\\frac{\\partial J}{\\partial a_t} = 0 \\implies a_t^* = -\\frac{1}{\\lambda_f}\\left(\\frac{\\partial \\mathcal{P}}{\\partial a_t}\\right)^T \\lambda_{t+1}",
+      citations: ["thuerey2021pbdl"]
+    },
+    {
+      id: "dd-012-bridge-3",
+      slideId: "bridge-012-op",
+      title: "Dyadic Predictor-Corrector Architecture (OP + CFE)",
       category: "architecture",
       markdown:
-        "Holl et al. [@holl2019pdecontrol] showed hierarchical `OP + CFE` reaches `94%+` marker placement accuracy across 16-step incompressible smoke control. For chaotic rollouts where raw multi-step adjoints explode, Schnell & Thuerey [@schnell2024sbptt] stabilize unrolled training by truncating and scaling backward gradient flow.",
-      citations: ["holl2019pdecontrol", "schnell2024sbptt"]
+        "Holl, Koltun, and Thuerey [@holl2019pdecontrol] decompose $T$-step fluid control recursively using a dyadic tree. The Objective Planner (`OP`) predicts the midpoint state $u_{T/2}^*$ conditioned on $(u_0, u_T^*)$, then recursively bisects each half into quarter-points, while the Control Force Estimator (`CFE`) executes short differentiable pushes between consecutive waypoints. This reduces effective gradient chain length from $T$ to $T / 2^L$.",
+      formula: "u^*_{t_m} = \\operatorname{OP}\\!\\left(u_{t_a},\\; u^*_{t_b},\\; \\frac{t_b - t_a}{T}\\right), \\qquad t_m = \\frac{t_a + t_b}{2}",
+      citations: ["holl2019pdecontrol"]
+    },
+    {
+      id: "dd-012-step-3",
+      slideId: "step-3-op-subgoals",
+      title: "Long-Horizon Smoke Control Results with Hierarchical OP + CFE",
+      category: "architecture",
+      markdown:
+        "Across 2D incompressible smoke-steering tasks with obstacles, Holl et al. [@holl2019pdecontrol] showed that monolithic end-to-end shooting frequently gets stuck behind barriers, whereas hierarchical `OP + CFE` reaches over `94%` marker placement accuracy across `16`-step and `32`-step horizons. Subdividing the trajectory lets `OP` route around nonlinear bottlenecks before `CFE` computes fine-grained local forces.",
+      formula: "\\text{Sub-goal depth } L \\implies \\text{Segments} = 2^{L-1}, \\quad \\text{Max adjoint length} = \\frac{T}{2^{L-1}}",
+      citations: ["holl2019pdecontrol"]
+    },
+    {
+      id: "dd-012-bridge-4",
+      slideId: "bridge-012-sbptt",
+      title: "Lyapunov Amplification of Chained Jacobians in Raw BPTT",
+      category: "theory",
+      markdown:
+        "In a nonlinear chaotic PDE with positive maximal Lyapunov exponent $\\Lambda > 0$, step Jacobians amplify tangent vectors on average by $\\rho_{\\max} \\approx e^{\\Lambda \\Delta t} > 1$ [@schnell2024sbptt]. Backpropagating terminal loss through $T - t$ steps multiplies these Jacobians together, causing exact gradients at early time $t = 0$ to explode as $e^{\\Lambda (T - t)\\Delta t}$ and destabilize stochastic gradient descent even when forward trajectories remain bounded.",
+      formula: "\\left\\|\\frac{\\partial u_T}{\\partial u_t}\\right\\| = \\left\\|\\prod_{j=t}^{T-1} J_j\\right\\| \\sim e^{\\Lambda (T - t)\\Delta t} = \\rho_{\\max}^{\\,T-t}",
+      citations: ["schnell2024sbptt"]
+    },
+    {
+      id: "dd-012-step-4",
+      slideId: "step-4-chaos-sbptt",
+      title: "Stabilized BPTT (SBPTT) Windowed Gradient Scaling",
+      category: "systems",
+      markdown:
+        "Schnell and Thuerey [@schnell2024sbptt] stabilize unrolled training on chaotic physics by truncating and adaptively rescaling backward gradient flow across short temporal windows (`SBPTT`). Bounding each backward factor keeps early-time gradient variance finite while retaining exact local physical derivatives inside each window, outperforming both exploding raw `BPTT` and slow black-box `PPO` on turbulent and chaotic flows [@holl2019pdecontrol; @schulman2017ppo].",
+      formula: "\\tilde{\\lambda}_t = \\gamma_t\\, J_t^T \\tilde{\\lambda}_{t+1}, \\qquad \\gamma_t = \\min\\!\\left(1,\\; \\frac{c_{\\max}}{\\|J_t^T \\tilde{\\lambda}_{t+1}\\| + \\varepsilon}\\right)",
+      citations: ["schnell2024sbptt", "holl2019pdecontrol", "schulman2017ppo"]
     }
   ],
   initSim(params): Lab012Sim {

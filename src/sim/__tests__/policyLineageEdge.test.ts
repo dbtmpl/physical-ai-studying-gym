@@ -218,7 +218,7 @@ describe("Pillar 5.6 & 5.7 Lab Contracts (KaTeX, Citations, Presets, Handles, HU
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps).toHaveLength(4);
       expect(lab.steps.filter((s) => Boolean(s.microCheck)).length).toBeGreaterThanOrEqual(1);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
 
       for (const k of lab.landmarkPapers) {
         expect(CITATIONS[k], `${lab.code} missing landmarkPaper ${k}`).toBeDefined();

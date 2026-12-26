@@ -525,9 +525,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "intro-1-phase-space",
       kicker: "Classical Mechanics",
-      title: "Tracking a Frictionless Pendulum in Phase Space (q, p)",
-      body: "This plot shows a frictionless pendulum in **phase space**: horizontal `q` is angle (how far left or right it leans), and vertical `p` is momentum (how fast and which way it swings). Each dot is one complete snapshot of motion derived from **Lagrangian** action (`L = T − V`, kinetic minus potential energy) recast into total **Hamiltonian energy `H = T + V`**. The faint gray ovals mark constant-energy contour lines `H = const`: a real frictionless pendulum loops around one closed oval forever, making it our ground-truth benchmark for catching numerical time-stepping bugs and (later in Step 3) testing rotation symmetry.",
-      callout: "One point (q, p) captures both position and speed; a closed gray oval means total energy H stays constant.",
+      title: "1. Watching a Frictionless Pendulum Move in Phase Space",
+      body: "Imagine a heavy brass pendulum swinging inside a vacuum chamber with zero air drag and frictionless bearings. Once you release it, the bob trades height for speed and speed back for height forever without losing a single joule of energy. The plot on screen captures that motion in **phase space**, a map whose horizontal axis $q$ is the pendulum angle in radians (negative means left, positive means right) and whose vertical axis $p$ is angular momentum (how fast and in which direction the bob swings).\n\nEvery single dot $(q, p)$ on this map represents one complete snapshot of motion. Classical mechanics derives these equations from the **Lagrangian** $L = T - V$ (kinetic motion energy minus potential height energy) and recasts them into total **Hamiltonian energy** $H = T + V$. The faint gray ovals are constant-energy contours where $H$ stays fixed. Because a real frictionless pendulum loops around one closed gray oval forever, any computer simulation that drifts off that oval exposes a numerical solver artifact rather than real physics.",
+      callout:
+        "One point $(q, p)$ captures both angle and speed; a closed gray oval marks constant total energy $H$ in real frictionless motion.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "verlet",
@@ -545,9 +546,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "intro-2-liouville",
       kicker: "Area Conservation",
-      title: "Why Naive Time Steppers Invent or Drain Energy",
-      body: "Follow a tiny dashed box of nearby starting states (initial area `A₀` at `t = 0`), traced through faint intermediate ghost boxes to the filled final box (`A_T` at `t = T`). By Liouville's theorem, frictionless physics may **shear** that box like sliding a deck of cards sideways, yet area ratio `A_T / A₀` must stay `1.0000`. Forward Euler's outward red spiral (`A_T / A₀ > 1`) is a **numerical time-stepping artifact** whose one-step area multiplier **`det J`** exceeds `1`.",
-      callout: "A swelling red box reveals artificial numerical energy growth; exact frictionless flow shears area with A_T / A₀ = 1.0000.",
+      title: "2. Liouville Area and Why Naive Time Steppers Invent Energy",
+      body: "Slide 1 tracked one pendulum state around a closed energy oval. Now ask what happens when we launch a whole tiny rectangle of nearby starting states at the same instant. On screen, the dashed gray rectangle marks that initial patch with area $A_0$ at time $t = 0$. Faint ghost outlines show how the patch travels at intermediate ticks until it lands on the filled final box with area $A_T$ at horizon time $t = T$.\n\nIn real frictionless physics, **Liouville's theorem** guarantees that the flow can stretch and **shear** this patch like sliding a deck of playing cards sideways, yet its total area must never grow or shrink, keeping the area ratio $A_T / A_0 = 1.0000$. Look at the red path and swollen red box produced by **Forward Euler** on screen right now. Because each discrete step shoots straight along the old tangent direction, its one-step Jacobian area multiplier $\\det J$ exceeds `1`. That outward spiral and rising energy is strictly a **numerical time-stepping artifact**, not real physical energy creation. Next, we compare four classic time steppers to see which ones respect this area law.",
+      callout:
+        "A swelling red box ($A_T / A_0 > 1$) is artificial numerical energy growth; true frictionless flow shears area while locking $A_T / A_0 = 1.0000$.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "forward_euler",
@@ -565,9 +567,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "intro-3-four-integrators",
       kicker: "Comparing Steppers",
-      title: "Four Time Steppers: Fwd Euler, Bwd Euler, RK4 & Störmer-Verlet",
-      body: "Simulation codes choose among four integrators: **Forward Euler** steps along the current tangent (gaining fake energy, with `det J = 1 + ω²Δt²` on a linear spring), **Backward Euler** solves an implicit future slope (draining energy like fake friction, `det J < 1`), **RK4** averages 4 slopes per tick for high short-term accuracy, and **Störmer-Verlet** alternates half-kick, full-drift, half-kick shears to lock `det J = 1` exactly.",
-      callout: "Notice amber Backward Euler spiraling inward like hidden friction on the spring orbit (`A_T / A₀ < 1`).",
+      title: "3. Four Time Steppers: Fwd Euler, Bwd Euler, RK4 & Störmer-Verlet",
+      body: "Slide 2 showed Forward Euler inflating phase-space area and inventing fake energy. What happens if we switch to other standard integrators on a frictionless spring orbit? On screen right now, amber **Backward Euler** spirals steadily inward toward rest, shrinking the amber box so $A_T / A_0 < 1$. Even though the spring has zero real friction, Backward Euler drains energy through artificial numerical damping.\n\nPhysics engines choose among four classic steppers with very different geometry. **Forward Euler** marches along the current slope and inflates area ($\\det J = 1 + \\omega^2 \\Delta t^2 > 1$ for natural frequency $\\omega$ and step size $\\Delta t$). **Backward Euler** solves an implicit equation at the future slope, which prevents blowup at the cost of shrinking area ($\\det J < 1$). Fourth-order **Runge-Kutta (RK4)** blends four slope evaluations per tick for sharp short-term accuracy, yet it still is not area-preserving over long horizons. **Störmer-Verlet** alternates momentum kicks and position drifts, which are pure area-preserving shears that lock $\\det J = 1$ exactly. Next, we look beyond area to step-size limits and rotation symmetry.",
+      callout:
+        "Amber Backward Euler spirals inward on the frictionless spring ($A_T / A_0 < 1$), exposing artificial numerical damping.",
       presetPatch: {
         hamiltonian: "spring",
         integrator: "backward_euler",
@@ -584,10 +587,11 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     },
     {
       id: "intro-4-roadmap",
-      kicker: "Lab Roadmap",
-      title: "Beyond Area: Step-Size Limits and Frame Rotation Symmetry",
-      body: "Locking phase-space area **`A_T / A₀ = 1.0000`** is only the first pillar of reliable mechanics. Step 1 tests Liouville area conservation across all four time steppers; Step 2 moves to the right **complex stability map**, checking how large a step size `Δt` survives a stiff vibration frequency `ω` without exponential blowup; Step 3 checks **`SO(2)` rotation symmetry**, ensuring internal forces turn rigidly with coordinate axes; and Step 4 combines all three over long horizons.",
-      callout: "Step 1 locks Liouville area; Step 2 tests max safe step size `Δt`; Step 3 verifies rotation symmetry.",
+      kicker: "Structural Pillars",
+      title: "4. Beyond Area: Step-Size Stability and Frame Rotation Symmetry",
+      body: "Slides 1 through 3 focused on the left phase-space panel and how integrators treat energy and area $A_T / A_0$. Reliable mechanics requires two more geometric checks. A second panel has now opened on the right: the **complex stability map**. Its horizontal axis shows real decay or growth rates $\\mathrm{Re}(z)$ and its vertical axis shows pure oscillation rates $\\mathrm{Im}(z)$, where $z = \\lambda \\Delta t$ multiplies a vibration mode's rate $\\lambda$ by step size $\\Delta t$. The bright green vertical bar along $[-2i, +2i]$ marks where Störmer-Verlet stays neutrally stable without blowing up or decaying.\n\nIn the guided steps ahead, you will test all three structural pillars in sequence. Step 1 tests Liouville area conservation across time steppers. Step 2 probes this complex stability map to see how excessive step sizes trigger exponential blowup. Step 3 shifts to **spatial rotation symmetry** ($SO(2)$ equivariance), checking that internal forces rotate rigidly with the coordinate frame. Step 4 unites all three views over long horizons.",
+      callout:
+        "The bright green vertical bar $[-2i, +2i]$ on the right shows the exact pure-oscillation step sizes where Störmer-Verlet stays neutrally stable.",
       presetPatch: {
         hamiltonian: "spring",
         integrator: "verlet",
@@ -728,8 +732,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     {
       id: "liouville-phase-quad",
       title: "Liouville's Theorem & Symplectic Area",
-      body: "In our intro, we tracked angle `q` and momentum `p` along constant-energy ovals (`H = const`). Start with the dashed initial box (`A₀` at `t = 0`), traced through faint ghost boxes to the filled final box (`A_T` at `t = T`). Under Forward Euler, each step pushes along the old tangent so `det J = 1 + ω²Δt²` (exact for a linear spring, and first-order for small pendulum swings) inflates the red box. Switch to **Störmer-Verlet** (half-kick, full-drift, half-kick shears) to lock `A_T / A₀ = 1.0000`, and drag `(q₀, p₀)` to test larger swing amplitudes.",
-      tryPrompt: "Switch Time Integrator from Fwd Euler to Störmer-Verlet and compare Area A_T/A₀.",
+      body: "Let us test Liouville's area law directly on the nonlinear pendulum. The dashed gray rectangle marks a patch of nearby initial angles and momenta with area $A_0$ at $t = 0$, and the filled box shows where those four corners land after `40` discrete steps with area $A_T$. Right now, **Forward Euler** marches straight along each old tangent so its one-step Jacobian determinant exceeds `1`, inflating the red patch outward and inventing fake energy.\n\nCycle through the four **Time Integrator** choices and compare the `Quad Area A_T/A₀` readout and `Max |ΔH|` energy drift. You can also drag the initial state handle $(q_0, p_0)$ to test wider, more nonlinear swings. Notice which method inflates the patch, which method shrinks it like hidden friction, and which symplectic method locks phase-space area exactly while keeping energy bounded.",
+      tryPrompt:
+        "Compare the four time-stepping methods on the pendulum and select the one that preserves exact phase-space area $A_T / A_0 = 1.0000$ without energy inflation or damping.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "forward_euler",
@@ -746,7 +751,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Switch Time Integrator to Störmer-Verlet to lock phase-space area A_T/A₀ to 1.0000.",
+        prompt:
+          "Choose the symplectic time integrator that locks the Liouville area ratio $A_T / A_0$ to exactly `1.0000`.",
+        hint: "Watch how the filled final patch changes across the four integrators: Forward Euler swells it, Backward Euler shrinks it, and only the kick-drift-kick symplectic method preserves exact area.",
         check: (_sim, params) => String(params.integrator ?? "forward_euler") === "verlet",
         progressText: (sim, params) => {
           const res = ensureResult(sim, params);
@@ -754,18 +761,32 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           return `Integrator=${String(params.integrator ?? "forward_euler")} · A_T/A₀=${ratio.toFixed(4)}`;
         },
         insight:
-          "Störmer-Verlet composes shear maps with det J ≡ 1, preserving phase-space volume exactly even over long horizons."
+          "Störmer-Verlet composes alternating momentum kicks and position drifts whose Jacobian determinants equal `1`, preserving phase-space volume exactly."
+      },
+      microCheck: {
+        question:
+          "A frictionless pendulum is simulated with Backward Euler and its swing amplitude steadily shrinks toward zero. What caused the pendulum to slow down?",
+        options: [
+          "Real gravitational potential energy vanishes over long times in nonlinear pendulums.",
+          "Backward Euler shrinks phase-space area on every step ($\\det J < 1$), introducing artificial numerical damping even with zero physical friction.",
+          "Liouville's theorem requires phase-space patches to collapse to a point as $t \\to \\infty$.",
+          "The pendulum crossed the top dead-center unstable equilibrium and reversed gravity."
+        ],
+        correctIndex: 1,
+        hint: "Separate real physical friction from how an implicit backward-slope update scales the Jacobian determinant.",
+        explanation:
+          "A frictionless pendulum conserves energy and phase-space area forever. Backward Euler's inward spiral is a numerical discretization artifact caused by its contracting Jacobian ($\\det J < 1$), which acts like fake viscosity."
       },
       takeaway:
-        "Symplectic integrators preserve phase-space area exactly and bound energy drift without artificial damping.",
+        "Symplectic integrators preserve phase-space area exactly ($\\det J = 1$) and keep conservative energy bounded without artificial damping.",
       whyExplanation:
-        "We tested Liouville phase-space area preservation on the pendulum. Switching from Forward Euler to Störmer-Verlet snapped `A_T / A₀` from spiraling red inflation back to `1.0000` (whereas Backward Euler shrinks `A_T / A₀ < 1` like hidden friction), keeping conservative motion bounded over long horizons.",
+        "You just verified Liouville's conservation law numerically on a nonlinear pendulum. Because Störmer-Verlet splits each step into alternating momentum kicks and position drifts, every substep is a unit-determinant shear map. Multiplying shears keeps the total Jacobian determinant fixed at `1`, stopping both Forward Euler's fake energy growth and Backward Euler's fake friction.",
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Liouville Area & Störmer-Verlet",
         formula:
           "\\det\\!\\left(\\frac{\\partial(q_{n+1}, p_{n+1})}{\\partial(q_n, p_n)}\\right) = 1, \\qquad p_{n+1/2} = p_n - \\frac{\\Delta t}{2}\\nabla V(q_n)",
-        note: "On a linear spring, Forward Euler has $\\det J = 1 + \\omega^2\\Delta t^2 > 1$ and Backward Euler has $\\det J < 1$, whereas Störmer-Verlet preserves a nearby shadow Hamiltonian [@hairer2006].",
+        note: "On a linear spring, Forward Euler expands area with $\\det J = 1 + \\omega^2\\Delta t^2 > 1$ and Backward Euler contracts area with $\\det J < 1$, whereas Störmer-Verlet locks $\\det J = 1$ exactly.",
         citations: ["hairer2006"]
       }
     },
@@ -776,9 +797,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         {
           id: "bridge-2a-stability-plane",
           kicker: "Concept Bridge",
-          title: "Testing Step-Size Blowup With the Complex z-Plane",
-          body: "Step 1 showed how each stepper treats phase-space area; next we ask how large a step `Δt` a solver can survive before blowing up. Linearizing a vibrating or decaying mode gives scalar test equation `ẏ = λy`, where `Re(λ) < 0` is friction decay and `Im(λ) = ω` is swing speed. Multiplying by step size gives `z = λΔt`, and each step scales amplitude by `R(z)` (staying bounded inside the shaded `|R(z)| ≤ 1` footprint). Note: dragging the blue `z` handle probes a standalone test mode on the right panel independent of the left spring orbit, whereas `Δt` or `ω` sliders move both!",
-          callout: "Drag blue `z` to probe the standalone `|R(z)| ≤ 1` stability footprint; adjust `Δt` or `ω` to move both panels together.",
+          title: "Testing Step-Size Blowup on the Complex z-Plane",
+          body: "Step 1 showed how each integrator treats phase-space area at a safe step size. Even an accurate method can explode if the step size $\\Delta t$ is too large for a fast vibration. To measure that limit cleanly, numerical analysts linearize any oscillating or decaying mode into the scalar test equation $\\dot{y} = \\lambda y$. Here the real part $\\mathrm{Re}(\\lambda) < 0$ represents physical damping, while the imaginary part $\\mathrm{Im}(\\lambda) = \\omega$ represents oscillation speed in radians per second.\n\nMultiplying the mode rate by step size creates one dimensionless complex number $z = \\lambda \\Delta t$. Each discrete tick multiplies the amplitude by the **amplification factor** $R(z)$, so $y_{n+1} = R(z) y_n$. Errors stay bounded only when $|R(z)| \\le 1$, shown as the shaded footprint on the right panel. Note how the two panels work: dragging the blue $z$ handle probes a standalone test mode on the right chart independently of the left spring, whereas moving the $\\Delta t$ or $\\omega$ sliders shifts both panels together.",
+          callout:
+            "The shaded footprint marks every $z = \\lambda\\Delta t$ with $|R(z)| \\le 1$; outside that boundary, errors multiply by more than `1` on every step.",
           presetPatch: {
             hamiltonian: "spring",
             integrator: "rk4",
@@ -795,8 +817,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           camera: { scale: 1.06, nx: 0.55, ny: 0.50 }
         }
       ],
-      body: "Step 1 tested phase-space area; now test step-size blowup on the right complex plane. Multiplying a mode's eigenvalue `λ` (decay rate plus oscillation frequency) by step size `Δt` gives the **scaled eigenvalue `z = λΔt`**. Each time step multiplies amplitude by the **amplification factor `|R(z)|`**, so trajectories stay bounded only inside the shaded **RK4 contour `|R(z)| ≤ 1`**. Drag the standalone blue **`z` handle** outside the contour (or raise `Δt` and `ω`) until `|R(z)| > 1.0` triggers exponential growth.",
-      tryPrompt: "Drag the standalone z probe outside the shaded |R(z)| ≤ 1 region (or raise Δt).",
+      body: "Now test linear step-size stability directly on the right complex plane using **RK4**. The shaded blue lobe encloses every scaled eigenvalue $z = \\lambda \\Delta t$ whose one-step amplification factor satisfies $|R(z)| \\le 1$. Inside this region, a damped or oscillatory mode remains bounded; outside it, each step multiplies the state magnitude by $|R(z)| > 1$ and triggers exponential blowup.\n\nUse the standalone blue $z$ probe handle on the right chart (or adjust **Step Size** $\\Delta t$ and **Natural Freq** $\\omega$) to explore where the stability boundary sits. Find a regime where the RK4 integrator crosses out of its safe footprint and becomes linearly unstable, then watch how the `|R(z)|` readout changes as you move farther from the origin.",
+      tryPrompt:
+        "Probe the complex $z$-plane (or tune step size and oscillation frequency) to push the test mode into RK4's linearly unstable blowup regime.",
       presetPatch: {
         hamiltonian: "spring",
         integrator: "rk4",
@@ -813,25 +836,27 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Drag z = λΔt outside the shaded |R(z)| ≤ 1 region until |R(z)| > 1.0.",
+        prompt:
+          "Drive the scaled test mode $z = \\lambda \\Delta t$ into an unstable regime where errors amplify on every time step.",
+        hint: "Drag the blue $z$ probe beyond the edge of the shaded blue RK4 stability contour, or raise step size $\\Delta t$ and natural frequency $\\omega$, until $|R(z)|$ exceeds `1.0`.",
         check: (sim, params) => !ensureResult(sim, params).isStableZ,
         progressText: (sim, params) => {
           const res = ensureResult(sim, params);
-          return `|R(z)| = ${res.amplificationMag.toFixed(3)} (${res.isStableZ ? "inside ≤ 1, drag outside" : "UNSTABLE > 1 ✓"})`;
+          return `|R(z)| = ${res.amplificationMag.toFixed(3)} (${res.isStableZ ? "stable ≤ 1" : "UNSTABLE > 1 ✓"})`;
         },
         insight:
-          "Crossing the |R(z)| = 1 contour flips the amplification factor above 1, causing exponential blowup."
+          "Leaving the shaded $|R(z)| = 1$ contour pushes the per-step multiplier above `1`, causing rapid exponential blowup."
       },
       takeaway:
-        "Linear step stability requires eigenvalues z = λΔt to remain inside the integrator's |R(z)| ≤ 1 contour.",
+        "Linear numerical stability requires every scaled mode $z = \\lambda \\Delta t$ to stay inside the integrator's $|R(z)| \\le 1$ stability region.",
       whyExplanation:
-        "We probed the complex stability function `R(z)` for `z = λΔt`. Crossing outside the shaded `|R(z)| ≤ 1` boundary flipped amplification above `1`, proving even 4th-order RK4 blows up if `Δt` is too large for a system's fastest frequency `ω`.",
+        "You just located the sharp boundary between stable integration and exponential explosion. Because discrete stepping multiplies a mode by $R(z)^n$ after $n$ ticks, even a tiny step past $|R(z)| = 1$ makes errors compound geometrically. That is why stiff springs with large $\\omega$ force explicit solvers like RK4 to take tiny time steps $\\Delta t$.",
       camera: { scale: 1.12, nx: 0.72, ny: 0.48 },
       formalization: {
         label: "Formalize Stability Amplification Factor R(z)",
         formula:
           "y_{n+1} = R(z)\\,y_n, \\qquad z = \\lambda\\,\\Delta t \\in \\mathbb{C}, \\qquad |R(z)| \\le 1",
-        note: "Forward Euler has $|1+z| \\le 1$ (unstable on the imaginary axis), Backward Euler covers the left half-plane, and Verlet keeps $|\\mu|=1$ along $[-2i, 2i]$ [@hairer2006].",
+        note: "Forward Euler is stable only inside the disk $|1+z| \\le 1$ (missing the imaginary axis), Backward Euler stabilizes the entire left half-plane, and Verlet stays neutrally stable along $[-2i, 2i]$.",
         citations: ["hairer2006"]
       }
     },
@@ -842,9 +867,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         {
           id: "bridge-3a-spatial-symmetry",
           kicker: "Concept Bridge 1 of 2",
-          title: "Spatial Symmetry: Forces Must Rotate With the System",
-          body: "Steps 1 and 2 tackled time symmetry (`A_T/A₀ = 1` and `|R(z)| ≤ 1`). Now turn to spatial symmetry: by Newton's laws, empty space has no preferred North, so rotating a particle cluster `X` by angle `θ` (a 2D rotation matrix `R(θ)` in **`SO(2)`**; adding shifts gives **`SE(2)`**, and 3D rigid poses give **`SE(3)`**) must rotate every internal force identically: **`f(RX) = R f(X)`**. Using invariant pairwise distances `‖x_j − x_i‖` times relative vectors `(x_j − x_i)` guarantees `f(RX) = R f(X)` automatically.",
-          callout: "Empty space has no preferred compass direction: pairwise relative vectors guarantee `f(RX) = R f(X)` under `SO(2)` rotation.",
+          title: "Spatial Symmetry: Internal Forces Must Rotate With the Body",
+          body: "Steps 1 and 2 examined how physics behaves across time (area preservation and step-size stability). Now we turn to symmetry across space. Newton's laws work identically no matter which way you point your compass: rotating an isolated cluster of interacting particles by an angle $\\theta$ cannot change its scalar energy and must rotate every internal force vector by that exact same angle $\\theta$.\n\nMathematically, 2D rotations form the **special orthogonal group** $SO(2)$, represented by $2 \\times 2$ rotation matrices $R(\\theta)$. Adding 2D translations produces the planar rigid-motion group $SE(2)$, and extending to 3D rotations plus shifts gives $SE(3)$, the everyday pose group of robotics. A force law $f$ is $SO(2)$ **equivariant** when rotating inputs rotates outputs identically: $f(R X) = R f(X)$. Building forces from invariant pairwise distances $\\|\\mathbf{x}_j - \\mathbf{x}_i\\|$ multiplied by relative displacement vectors $(\\mathbf{x}_j - \\mathbf{x}_i)$ satisfies this symmetry by construction.",
+          callout:
+            "Empty space has no preferred compass axis: scalar energy is invariant ($E(RX)=E(X)$) while vector forces are equivariant ($f(RX)=R f(X)$).",
           presetPatch: {
             hamiltonian: "pendulum",
             integrator: "verlet",
@@ -862,9 +888,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         {
           id: "bridge-3b-reading-clusters",
           kicker: "Concept Bridge 2 of 2",
-          title: "Reading the Reference vs. Rotated Frames & Raw MLP Error",
-          body: "On screen, the left cluster shows reference orientation `θ = 0°` and the right cluster rotates purely by `θ` (`SO(2)` without translation). Solid **green** arrows come from the pairwise relative-vector law; dashed **orange** arrows come from a raw-coordinate **MLP** (neural network) fed absolute `(x, y)` coordinates (which already disagrees subtly at `0°` and breaks badly as `θ` turns, a coordinate artifact!). Read **`‖f_eq(RX) − Rf_eq(X)‖`** in the panel subtitle and HUD (`SO(2) Eq Err` vs `Raw MLP Err`).",
-          callout: "Green arrows stay exact (~`10⁻¹⁶`) under any rotation; dashed orange raw-MLP arrows distort as soon as you turn the purple `Drag θ` dial.",
+          title: "Reading the Reference Frame vs. Rotated Frame & Raw MLP Error",
+          body: "Look at the two particle clusters drawn on screen right now. The left cluster sits in the **reference frame** at $\\theta = 0^\\circ$. The right cluster is the exact same physical object turned by angle $\\theta$ via a pure $SO(2)$ rotation with no shift. On every particle, solid **green** arrows show forces predicted by the pairwise relative-vector kernel, while dashed **orange** arrows show forces predicted by a **raw-coordinate MLP** (a standard neural network fed absolute $(x, y)$ coordinates).\n\nNotice how the dashed orange arrows already distort once $\\theta$ turns away from zero. That distortion is purely a coordinate-representation artifact: because the raw MLP memorized specific $(x, y)$ axes rather than relative geometry, it breaks Newton's rotational symmetry. The panel header and HUD compare the two equivariance errors $\\|f(RX) - R f(X)\\|$ directly (`SO(2) Eq Err` vs `Raw MLP Err`). Next, you will spin the frame yourself to test this gap.",
+          callout:
+            "Green pairwise-vector arrows stay exact to machine precision (~$10^{-16}$) at every angle, whereas dashed orange raw-MLP arrows twist incorrectly.",
           presetPatch: {
             hamiltonian: "pendulum",
             integrator: "verlet",
@@ -880,8 +907,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           camera: { scale: 1.08, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "Leaving time stepping behind, **`SO(2)` planar rotation equivariance** demands that turning a particle cluster by angle `θ` rotates every predicted force vector rigidly (`f(RX) = R f(X)`). Compare the left reference frame (`θ = 0°`) to the right rotated frame (`θ`): solid **green** arrows use invariant pairwise distances and relative vectors, whereas dashed **orange** arrows come from a coordinate-sensitive **raw MLP** fed absolute `(x, y)`. Spin the purple **`Drag θ`** dial past `±60°` to see green `SO(2) Eq Err` stay `~10⁻¹⁶` while orange `Raw MLP Err` diverges.",
-      tryPrompt: "Rotate Frame Rotation θ to at least ±60° (slider or dial) to expose raw MLP error.",
+      body: "Right now both particle clusters sit aligned at $\\theta = 0^\\circ$, so the raw-coordinate MLP error looks deceptively small. Physical simulators and learned force models must remain accurate no matter how a robot, molecule, or bridge rotates in space, obeying $f(RX) = R f(X)$ across every orientation.\n\nUse the purple rotation dial on the right or the **Frame Rotation** slider to turn the particle cluster well away from its reference orientation. Watch how the solid green arrows from the pairwise relative-vector kernel rotate rigidly with the cluster (`SO(2) Eq Err` near $10^{-16}$), while the dashed orange arrows from the raw-coordinate MLP warp and drive `Raw MLP Err` sharply upward.",
+      tryPrompt:
+        "Turn the particle cluster far away from its zero-degree reference frame to expose how badly the raw-coordinate MLP violates rotational symmetry while the pairwise kernel stays exact.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "verlet",
@@ -898,26 +926,28 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Rotate frame angle |θ| ≥ 60° to verify green Equivariant error stays ~0 while orange Raw MLP diverges.",
+        prompt:
+          "Rotate the cluster by a large angle away from the reference frame to contrast exact $SO(2)$ equivariance against raw-coordinate MLP failure.",
+        hint: "Spin the purple rotation dial or move the Frame Rotation slider well away from `0°` (at least a sixth of a full turn in either direction) and compare the green and orange arrows.",
         check: (sim, params) =>
           Math.abs(ensureResult(sim, params).equivariance.thetaDeg) >= 60,
         progressText: (sim, params) => {
           const eq = ensureResult(sim, params).equivariance;
-          return `|θ|=${Math.abs(Math.round(eq.thetaDeg))}° (≥60°) · Eq=${eq.eqErrorL2.toExponential(0)} vs Raw=${eq.rawErrorL2.toFixed(2)}`;
+          return `|θ|=${Math.abs(Math.round(eq.thetaDeg))}° · Eq=${eq.eqErrorL2.toExponential(0)} vs Raw=${eq.rawErrorL2.toFixed(2)}`;
         },
         insight:
-          "Conditioning messages on pairwise distances and multiplying by relative vectors (x_j - x_i) guarantees exact SO(2) equivariance."
+          "Weighting relative vectors $(x_j - x_i)$ by invariant distances $\\|x_j - x_i\\|$ guarantees exact $SO(2)$ equivariance at every angle."
       },
       takeaway:
-        "Relative-vector graph kernels guarantee exact rotation equivariance, whereas raw coordinate MLPs break when rotated.",
+        "Pairwise relative-vector laws enforce exact $SO(2)$ rotation equivariance by construction, whereas raw coordinate MLPs break whenever the frame turns.",
       whyExplanation:
-        "We tested `SO(2)` frame rotation equivariance `f(RX) = R f(X)` across angles `θ`. Because pairwise distances `‖x_j − x_i‖` are invariant and relative displacements `(x_j − x_i)` turn linearly with `R`, green arrows stayed exact to `~10⁻¹⁶` while the raw `(x, y)` MLP broke.",
+        "Spinning the cluster far from its training orientation exposed why coordinate architecture matters. Because Euclidean distances $\\|\\mathbf{x}_j - \\mathbf{x}_i\\|$ never change under rotation and relative vectors $(\\mathbf{x}_j - \\mathbf{x}_i)$ rotate linearly with $R(\\theta)$, the matrix $R$ factors cleanly outside the sum. A raw $(x, y)$ MLP lacks that algebraic structure, so its predicted forces drift off physically valid directions.",
       camera: { scale: 1.10, nx: 0.54, ny: 0.50 },
       formalization: {
         label: "Formalize Pairwise SO(2) Equivariance",
         formula:
           "f_{\\mathrm{eq}}(\\mathbf{X})_i = \\sum_j \\psi(\\|\\mathbf{x}_j - \\mathbf{x}_i\\|)(\\mathbf{x}_j - \\mathbf{x}_i) \\implies f_{\\mathrm{eq}}(R\\mathbf{X}) = R\\,f_{\\mathrm{eq}}(\\mathbf{X})",
-        note: "Pairwise relative displacements transform linearly under $R(\\theta) \\in SO(2)$ as in MeshGraphNets [@pfaff2021] and Lie-group robotics [@lynch2017; @barfoot2017].",
+        note: "Pairwise scalar weights depend only on rotation-invariant distances, so multiplying by relative displacements forces the output vector to transform linearly under every $R(\\theta) \\in SO(2)$.",
         citations: ["pfaff2021", "lynch2017", "barfoot2017"]
       }
     },
@@ -928,9 +958,10 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
         {
           id: "bridge-4a-shadow-hamiltonian",
           kicker: "Concept Bridge",
-          title: "Shadow Hamiltonians H̃ and Verlet's [−2i, +2i] Segment",
-          body: "Steps 1 to 3 separated Liouville area, complex stability `R(z)`, and `SO(2)` rotation symmetry. Now all three panels run together. Why can 2nd-order Störmer-Verlet beat 4th-order **RK4** over long horizons at large `Δt`? Along the pure-oscillation axis (`z = iωΔt`), RK4 has `|R(z)| < 1` so energy slowly drains (**secular drift**), whereas Störmer-Verlet keeps two-step amplification root **`|μ| = 1`** along the green segment **`[−2i, +2i]`** (`ωΔt ≤ 2`) and conserves a nearby **shadow Hamiltonian `H̃ = H + Δt²H₂ + ...`**, keeping `Max |ΔH|` bounded forever.",
-          callout: "RK4 is locally 4th-order yet drifts over long horizons; Verlet keeps `|μ| = 1` on `[−2i, +2i]` and tracks a shadow Hamiltonian `H̃`.",
+          title: "Shadow Hamiltonians and Why 2nd-Order Verlet Beats 4th-Order RK4",
+          body: "Steps 1 through 3 examined Liouville area, complex stability $R(z)$, and $SO(2)$ rotation symmetry separately. Now all three panels run together on a long stiff-spring rollout. Here is a classic puzzle of computational physics: **RK4** is 4th-order accurate on a single step, whereas **Störmer-Verlet** is only 2nd-order accurate. Why does Verlet still win over hundreds or thousands of frictionless orbits?\n\nLook at the imaginary axis ($z = i\\omega\\Delta t$) on the right stability map. For pure oscillations, RK4 has $|R(i\\omega\\Delta t)| < 1$ slightly inside the boundary, so every tick chips away a tiny fraction of amplitude. Over many steps, those tiny one-way losses add up into steady **secular drift**, spiraling the blue orbit inward. By contrast, Störmer-Verlet keeps its two-step characteristic roots strictly on the unit circle ($|\\mu| = 1$) along the green segment $[-2i, +2i]$ whenever $\\omega \\Delta t \\le 2$. Backward error analysis proves Verlet exactly conserves a nearby **shadow Hamiltonian** $\\tilde{H} = H + \\Delta t^2 H_2 + \\dots$, keeping energy oscillations bounded forever.",
+          callout:
+            "Local order measures one-step error, not long-horizon invariants: RK4 slowly leaks energy on pure oscillations while Verlet tracks a conserved shadow Hamiltonian.",
           presetPatch: {
             hamiltonian: "spring",
             integrator: "rk4",
@@ -947,8 +978,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now all three panels run together for a long 100-step stiff spring rollout at `Δt = 0.44 s`. Despite 4th-order local accuracy, dissipative **RK4** has `|R(iωΔt)| < 1` on the pure-oscillation axis, so its phase-space orbit spirals inward (`A_T / A₀ < 1`) and steadily drains energy. Switch **Time Integrator** to symplectic **Störmer-Verlet** (keeping `Horizon Steps ≥ 80`) to lock Liouville area at **`A_T / A₀ = 1.0000`**, stay on the green `[−2i, +2i]` stability segment, and keep **`Max |ΔH|`** bounded around a nearby shadow Hamiltonian.",
-      tryPrompt: "Switch Time Integrator from RK4 to Störmer-Verlet at Steps ≥ 80 and compare Max |ΔH|.",
+      body: "All three structural panels are now live together on a long stiff-spring simulation at large step size $\\Delta t = 0.44\\text{ s}$. Under **RK4**, notice how the blue trajectory spirals slowly inward and `Quad Area A_T/A₀` falls below `1.0` even though the spring has zero real friction. Because RK4 is non-symplectic, its small one-step damping compounds over a long horizon.\n\nKeep the integration horizon long enough to make gradual energy drift unmistakable, and switch the **Time Integrator** to the structure-preserving method that eliminates secular inward drift. Compare the `Quad Area A_T/A₀` ratio, the `Max |ΔH|` energy drift curve, and the green $[-2i, +2i]$ stability segment while verifying that the bottom $SO(2)$ rotation panel remains exact.",
+      tryPrompt:
+        "Maintain a long simulation horizon and switch to the symplectic integrator that stops RK4's inward energy spiral and locks Liouville area.",
       presetPatch: {
         hamiltonian: "spring",
         integrator: "rk4",
@@ -965,7 +997,9 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       usesClock: true,
       autoPlay: true,
       goal: {
-        prompt: "Compare long-horizon drift: switch from RK4 to Störmer-Verlet with Horizon Steps ≥ 80.",
+        prompt:
+          "Over a long horizon, eliminate RK4's secular inward energy drain by switching to the symplectic integrator that locks phase-space area.",
+        hint: "Keep Horizon Steps in the long-rollout range (around its starting value) and select Störmer-Verlet so the orbit stays on a closed shadow-energy loop.",
         check: (_sim, params) =>
           String(params.integrator ?? "rk4") === "verlet" &&
           Number(params.steps ?? 100) >= 80,
@@ -974,32 +1008,32 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
           return `Integ=${String(params.integrator ?? "rk4")} · Max |ΔH|=${res.maxEnergyDrift.toFixed(3)} · Steps=${Math.round(Number(params.steps ?? 100))}`;
         },
         insight:
-          "Störmer-Verlet preserves shadow Hamiltonian H̃ with |μ| = 1 on [−2i, +2i], avoiding RK4's secular energy drift."
+          "Störmer-Verlet conserves a nearby shadow Hamiltonian $\\tilde{H}$ with $|\\mu| = 1$ along $[-2i, +2i]$, preventing secular energy decay."
       },
       microCheck: {
         question:
-          "For conservative oscillatory physics (λ = iω), why does Störmer-Verlet avoid the long-term energy drift of Forward and Backward Euler?",
+          "For conservative oscillatory physics ($\\lambda = i\\omega$), why does Störmer-Verlet avoid the long-horizon energy drift seen in Forward Euler, Backward Euler, and RK4?",
         options: [
-          "Its symplectic Jacobian satisfies det J ≡ 1 and eigenvalues lie on the unit circle |μ| = 1 for ωΔt ≤ 2",
-          "It uses an implicit Newton solve that forces kinetic energy to zero as Δt → 0",
-          "It replaces sin(q) with a linear Taylor expansion at every half-step",
-          "It adds artificial velocity friction proportional to step size Δt at every drift"
+          "Its symplectic Jacobian satisfies $\\det J = 1$ and its two-step roots stay on the unit circle $|\\mu| = 1$ for $\\omega\\Delta t \\le 2$, conserving a nearby shadow Hamiltonian.",
+          "It runs an implicit Newton solver that forces kinetic energy down to zero as $\\Delta t \\to 0$.",
+          "It replaces $\\sin(q)$ with a constant force at every half-step.",
+          "It adds compensating velocity friction proportional to $\\Delta t$ at every position update."
         ],
         correctIndex: 0,
-        hint: "Look at the highlighted green vertical segment [-2i, 2i] in the Stability panel: Verlet sits right on |R(z)| = 1 along the imaginary axis.",
+        hint: "Look at the bright green vertical segment $[-2i, +2i]$ in the Stability panel: Verlet sits right on unit amplification along the imaginary axis.",
         explanation:
-          "Störmer-Verlet preserves a nearby shadow Hamiltonian H̃ and keeps unit-circle spectral radius |μ| = 1 along [-2i, 2i], preventing both artificial expansion and artificial damping over long rollouts."
+          "Störmer-Verlet preserves phase-space area ($\\det J = 1$) and follows the exact trajectory of a nearby shadow Hamiltonian $\\tilde{H} = H + \\Delta t^2 H_2 + \\dots$, keeping energy errors small and oscillatory rather than drifting monotonically."
       },
       takeaway:
-        "Combining symplectic time integration with SE(2)/SE(3) equivariant message passing keeps physical rollouts energy-bounded and frame-invariant.",
+        "Pairing symplectic time integration with $SE(2)/SE(3)$ equivariant force laws keeps long physical rollouts both energy-bounded and frame-consistent.",
       whyExplanation:
-        "We compared long-horizon RK4 vs. Störmer-Verlet integration on a stiff oscillator. Unlike RK4's secular energy drift, Störmer-Verlet keeps `|μ| = 1` along `[−2i, +2i]` and preserves a nearby shadow Hamiltonian `H̃` (`T_{k+1} = T_k exp(Δt [V_k])` in `SE(3)` robotics), pairing naturally with `SO(2)`/`SE(3)` equivariant forces.",
+        "Switching from 4th-order RK4 to 2nd-order Störmer-Verlet on a long horizon demonstrates the power of geometric structure over raw local order. Instead of leaking energy on every oscillation cycle, Verlet stays locked onto a nearby shadow Hamiltonian with $|\\mu| = 1$ on $[-2i, +2i]$. In 3D robotics, pairing this symplectic mindset with Lie-group pose updates $T_{k+1} = T_k \\exp(\\Delta t [\\mathcal{V}_k])$ and equivariant force networks prevents both energy and orientation drift.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Shadow Hamiltonian & SE(3) Rollouts",
         formula:
           "\\tilde{H} = H + \\Delta t^2 H_2 + \\dots, \\qquad T_{k+1} = T_k \\exp\\!\\big(\\Delta t\\,[\\mathcal{V}_k]\\big) \\in SE(3)",
-        note: "Lie-group exponential integration [@lynch2017; @barfoot2017] paired with equivariant graph networks [@pfaff2021] and symplectic splitting [@hairer2006] avoids drift in stiff contact.",
+        note: "Symplectic splitting preserves a nearby shadow Hamiltonian over exponentially long horizons, while Lie-group exponential integration keeps rigid-body poses strictly on $SE(3)$.",
         citations: ["hairer2006", "pfaff2021", "lynch2017", "barfoot2017"]
       }
     }
@@ -1009,17 +1043,17 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "lab05-q1-liouville-euler",
       title: "Forward vs Backward Euler Phase Area",
       question:
-        "On a frictionless pendulum, what happens to the phase-space patch area ratio A_T / A₀ under Forward Euler versus Backward Euler?",
+        "You simulate a frictionless spring oscillator with Forward Euler and then with Backward Euler. How does the phase-space patch area ratio $A_T / A_0$ behave in each case?",
       options: [
-        "Forward Euler shrinks area to zero while Backward Euler inflates it exponentially",
-        "Forward Euler inflates area (det J > 1, fake energy gain) while Backward Euler shrinks it (det J < 1, fake damping)",
-        "Both preserve area exactly at 1.0000 for any step size Δt < 1",
-        "Forward Euler preserves energy exactly while Backward Euler shifts only angle q"
+        "Forward Euler shrinks area toward zero while Backward Euler inflates it exponentially.",
+        "Forward Euler inflates area ($\\det J > 1$, artificial energy gain) while Backward Euler shrinks it ($\\det J < 1$, artificial damping).",
+        "Both integrators lock $A_T / A_0 = 1.0000$ whenever $\\Delta t < 1$.",
+        "Forward Euler conserves total energy exactly while Backward Euler only shifts the angle $q$."
       ],
       correctIndex: 1,
-      hint: "Compare the sign of (det J − 1): Forward Euler steps outward along tangents while Backward Euler damps inward.",
+      hint: "Compare whether each method steps outward along the old tangent or damps inward toward the origin.",
       explanation:
-        "For linear oscillations, Forward Euler gives Jacobian determinant det J = 1 + ω²Δt² > 1 so phase area spirals outward with fake energy, whereas implicit Backward Euler gives det J = 1 / (1 + ω²Δt²) < 1 so area shrinks like artificial friction.",
+        "On a linear oscillator, Forward Euler has Jacobian determinant $\\det J = 1 + \\omega^2\\Delta t^2 > 1$, spiraling outward with fake energy. Implicit Backward Euler has $\\det J = 1 / (1 + \\omega^2\\Delta t^2) < 1$, shrinking area and draining energy like hidden friction.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "forward_euler",
@@ -1035,17 +1069,17 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "lab05-q2-rk4-vs-verlet",
       title: "High Local Accuracy vs Symplectic Structure",
       question:
-        "RK4 is 4th-order accurate per step, whereas Störmer-Verlet is only 2nd-order accurate. Why can Störmer-Verlet outperform RK4 over thousands of conservative orbits at moderate Δt?",
+        "An engineer simulates `10,000` planetary orbits at moderate step size $\\Delta t$. Why can 2nd-order Störmer-Verlet keep orbital energy far more faithful than 4th-order RK4?",
       options: [
-        "RK4 only works for linear springs and crashes immediately on sin(q)",
-        "Verlet computes exact analytical trigonometric solutions at every step",
-        "Verlet conserves a nearby shadow Hamiltonian H̃ with bounded oscillation, whereas RK4 is non-symplectic and slowly drifts energy",
-        "Verlet uses a smaller time step internally by dividing Δt by 100 automatically"
+        "RK4 is restricted to linear springs and crashes immediately on nonlinear forces.",
+        "Störmer-Verlet computes closed-form analytical solutions with zero error at every step.",
+        "Störmer-Verlet is symplectic and conserves a nearby shadow Hamiltonian $\\tilde{H}$ with bounded oscillations, whereas non-symplectic RK4 accumulates one-way secular energy drift.",
+        "Störmer-Verlet automatically subdivides every time step into `100` hidden substeps."
       ],
       correctIndex: 2,
-      hint: "Compare |R(iωΔt)| for RK4 and Verlet along the imaginary axis over many periods.",
+      hint: "Contrast single-step truncation order against long-term conservation of geometric invariants.",
       explanation:
-        "Local accuracy order measures error over a single step, not long-horizon invariants. Because RK4 is non-symplectic, tiny amplitude errors accumulate monotonically (secular drift) as steps grow into thousands, whereas Störmer-Verlet tracks a nearby shadow Hamiltonian H̃ with bounded O(Δt²) oscillation.",
+        "Local accuracy order governs single-step error, not long-horizon invariants. Because RK4 is non-symplectic, small one-way amplitude losses along the imaginary axis accumulate steadily into secular drift, whereas Störmer-Verlet tracks a conserved shadow Hamiltonian $\\tilde{H}$ with bounded $O(\\Delta t^2)$ oscillations.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "rk4",
@@ -1061,17 +1095,17 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "lab05-q3-stability-limit",
       title: "Verlet Imaginary-Axis Step Limit",
       question:
-        "Along the imaginary axis (pure oscillation λ = iω), Störmer-Verlet keeps |μ| = 1 inside [−2i, +2i]. What is the largest stable step size Δt for natural frequency ω = 2.0 rad/s?",
+        "For pure frictionless oscillation ($\\lambda = i\\omega$), Störmer-Verlet stays neutrally stable with $|\\mu| = 1$ along the segment $[-2i, +2i]$. What is the largest stable step size $\\Delta t$ for a spring with natural frequency $\\omega = 2.0\\text{ rad/s}$?",
       options: [
-        "Δt ≤ 0.25 s because |R(z)| ≤ 0.5 is required",
-        "Δt ≤ 4.0 s because ω multiplies the imaginary bound 2",
-        "Unlimited Δt because Verlet is unconditionally A-stable across the whole complex plane",
-        "Δt ≤ 1.0 s because stability requires ωΔt ≤ 2"
+        "$\\Delta t \\le 0.25\\text{ s}$ because stability requires $|R(z)| \\le 0.5$.",
+        "$\\Delta t \\le 4.0\\text{ s}$ because $\\omega$ multiplies the imaginary bound `2`.",
+        "Any arbitrarily large $\\Delta t$ because Verlet is unconditionally A-stable across the entire complex plane.",
+        "$\\Delta t \\le 1.0\\text{ s}$ because stability requires $\\omega \\Delta t \\le 2$."
       ],
       correctIndex: 3,
-      hint: "Set z = iωΔt equal to the green boundary +2i and solve for Δt.",
+      hint: "Set the scaled eigenvalue $z = i\\omega\\Delta t$ equal to the upper endpoint $+2i$ of the green segment and solve for $\\Delta t$.",
       explanation:
-        "Since z = λΔt = iωΔt must lie inside [−2i, +2i], stability requires ωΔt ≤ 2, or Δt ≤ 2/ω. At ω = 2.0 rad/s, the threshold is Δt ≤ 1.0 s; stepping past it pushes the characteristic roots off the unit circle and causes exponential growth.",
+        "Staying inside $[-2i, +2i]$ requires $|\\omega \\Delta t| \\le 2$, so $\\Delta t \\le 2 / \\omega$. When $\\omega = 2.0\\text{ rad/s}$, the stability ceiling is $\\Delta t \\le 1.0\\text{ s}$; exceeding it pushes a root off the unit circle and triggers exponential growth.",
       presetPatch: {
         hamiltonian: "spring",
         integrator: "verlet",
@@ -1085,19 +1119,19 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
     },
     {
       id: "lab05-q4-equivariance-def",
-      title: "Exact Meaning of SO(2) Equivariance",
+      title: "Invariance vs. SO(2) Equivariance",
       question:
-        "If X lists particle positions and R(θ) ∈ SO(2) is a 2D rotation matrix, which condition defines an SO(2)-equivariant force law f?",
+        "If $\\mathbf{X}$ lists particle positions in 2D and $R(\\theta) \\in SO(2)$ rotates the coordinate frame by angle $\\theta$, which condition must a physically valid internal force law $f$ obey?",
       options: [
-        "f(R X) = R f(X): rotating input positions rotates every predicted force vector by the same angle θ",
-        "f(R X) = f(X): rotating input positions leaves every force arrow pointing in its original fixed compass direction",
-        "f(R X) = −f(X): rotating the cluster flips all internal forces backward",
-        "f(R X) = 0 whenever θ ≠ 0° so forces vanish outside the training frame"
+        "$f(R\\mathbf{X}) = R\\,f(\\mathbf{X})$: rotating the particle positions rotates every predicted force vector by the same angle $\\theta$.",
+        "$f(R\\mathbf{X}) = f(\\mathbf{X})$: rotating the particle positions leaves every force arrow pointing in its original world compass direction.",
+        "$f(R\\mathbf{X}) = -f(\\mathbf{X})$: rotating the cluster reverses every internal force vector.",
+        "$f(R\\mathbf{X}) = 0$ whenever $\\theta \\neq 0^\\circ$ so forces vanish outside the training frame."
       ],
       correctIndex: 0,
-      hint: "Total energy is invariant (unchanged by rotation), whereas directional force vectors must rotate with the body.",
+      hint: "Distinguish scalar quantities like energy (which stay unchanged) from directional vectors like force (which must turn with the object).",
       explanation:
-        "Scalar quantities like energy are invariant (E(RX) = E(X)), while vector outputs like forces and velocities must be equivariant (f(RX) = R f(X)) so they turn rigidly alongside the physical object. Leaving forces fixed in world axes (option B) breaks Newton's laws as soon as the frame rotates.",
+        "Scalars such as total energy are rotation-invariant ($E(R\\mathbf{X}) = E(\\mathbf{X})$), whereas vector quantities such as force and velocity must be rotation-equivariant ($f(R\\mathbf{X}) = R\\,f(\\mathbf{X})$) so they turn rigidly alongside the physical body.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "verlet",
@@ -1113,17 +1147,17 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
       id: "lab05-q5-pairwise-design",
       title: "Building Equivariance Into Force Models",
       question:
-        "Why does computing forces as Σ_j ψ(‖x_j − x_i‖)(x_j − x_i) eliminate rotation error compared to feeding raw (x_i, y_i) coordinates into an MLP?",
+        "Why does predicting particle forces as $\\sum_j \\psi(\\|\\mathbf{x}_j - \\mathbf{x}_i\\|)(\\mathbf{x}_j - \\mathbf{x}_i)$ achieve zero rotation error, unlike an MLP fed raw $(x_i, y_i)$ coordinates?",
       options: [
-        "Because summing over neighbors always cancels every vector down to zero",
-        "Because scalar distances ‖x_j − x_i‖ stay unchanged under rotation and translation, while multiplying by relative vector (x_j − x_i) rotates linearly with R",
-        "Because neural weights automatically invert every rotation matrix during Adam updates",
-        "Because subtracting x_i forces all particles onto the positive x-axis"
+        "Because summing over neighbor pairs forces every net vector to cancel to zero.",
+        "Because pairwise distances $\\|\\mathbf{x}_j - \\mathbf{x}_i\\|$ are invariant to rotations and shifts, while multiplying by relative vectors $(\\mathbf{x}_j - \\mathbf{x}_i)$ factors $R$ linearly outside the sum.",
+        "Because gradient descent automatically learns the inverse of every rotation matrix during training.",
+        "Because subtracting $\\mathbf{x}_i$ projects all particles onto the horizontal axis."
       ],
       correctIndex: 1,
-      hint: "Check how both factors behave when you replace every x_k with R x_k + t.",
+      hint: "Substitute $\\mathbf{x}_k \\mapsto R\\mathbf{x}_k + \\mathbf{t}$ into both factors inside the sum.",
       explanation:
-        "Under a rigid transform x_k → R x_k + t, the translation t cancels inside (x_j − x_i), the Euclidean length ‖R(x_j − x_i)‖ = ‖x_j − x_i‖ is invariant so the learned weight ψ stays identical, and R factors straight outside the sum: f(RX + t) = R f(X).",
+        "Under any rigid transform $\\mathbf{x}_k \\mapsto R\\mathbf{x}_k + \\mathbf{t}$, the translation $\\mathbf{t}$ cancels inside $(\\mathbf{x}_j - \\mathbf{x}_i)$, the scalar distance $\\|R(\\mathbf{x}_j - \\mathbf{x}_i)\\| = \\|\\mathbf{x}_j - \\mathbf{x}_i\\|$ leaves the learned weight $\\psi$ unchanged, and $R$ pulls straight outside the sum so $f(R\\mathbf{X}+\\mathbf{t}) = R\\,f(\\mathbf{X})$.",
       presetPatch: {
         hamiltonian: "pendulum",
         integrator: "verlet",
@@ -1138,31 +1172,133 @@ export const lab05SymplecticEquivariance: LabDefinition<Lab05Sim> = {
   ],
   diveDeeper: [
     {
-      id: "shadow-hamiltonian",
-      title: "Modified (Shadow) Hamiltonian & Backward Error Analysis",
+      id: "dd-intro-1-phase-space",
+      slideId: "intro-1-phase-space",
+      title: "Legendre Transform From Lagrangian Action to Hamiltonian Phase Space",
       category: "theory",
       markdown:
-        "Symplectic integrators like Störmer-Verlet do not conserve $H(q, p)$ identically; instead, backward error analysis shows they follow the exact flow of a nearby **shadow Hamiltonian** $\\tilde{H} = H + \\Delta t^2 H_2 + \\dots$ [@hairer2006]. Consequently, energy errors remain bounded $O(\\Delta t^2)$ over exponentially long horizons with zero secular drift.",
+        "Classical mechanics starts from the Lagrangian $L(q, \\dot{q}) = T(\\dot{q}) - V(q)$ and defines conjugate momentum $p = \\partial L / \\partial \\dot{q}$. Applying the Legendre transform $H(q, p) = p\\dot{q} - L(q, \\dot{q})$ converts the second-order Euler-Lagrange equation into two symmetric first-order equations on phase space [@hairer2006]. Because $\\dot{H} = (\\partial H/\\partial q)\\dot{q} + (\\partial H/\\partial p)\\dot{p} = 0$, every true trajectory stays confined to a single constant-energy level set $H(q, p) = H_0$.",
       formula:
-        "p_{n+\\frac{1}{2}} = p_n - \\frac{\\Delta t}{2}\\nabla V(q_n), \\quad q_{n+1} = q_n + \\Delta t\\,M^{-1}p_{n+\\frac{1}{2}}, \\quad \\det J \\equiv 1",
+        "\\dot{q} = \\frac{\\partial H}{\\partial p}, \\qquad \\dot{p} = -\\frac{\\partial H}{\\partial q}, \\qquad \\frac{dH}{dt} = 0",
       citations: ["hairer2006"]
     },
     {
-      id: "equivariant-mpnn",
-      title: "Why Raw-Coordinate MLPs Fail SO(2)/SE(3) Generalization",
+      id: "dd-intro-2-liouville",
+      slideId: "intro-2-liouville",
+      title: "Liouville's Theorem and Divergence-Free Hamiltonian Flows",
+      category: "theory",
+      markdown:
+        "Treat Hamilton's equations as a velocity field $\\mathbf{v}(q, p) = (\\partial H / \\partial p, -\\partial H / \\partial q)$ across phase space. By equality of mixed second derivatives, its divergence vanishes identically: $\\nabla \\cdot \\mathbf{v} = \\partial^2 H / (\\partial q \\partial p) - \\partial^2 H / (\\partial p \\partial q) = 0$ [@hairer2006; @neal2011hmc]. Just like an incompressible fluid, Hamiltonian flow preserves phase-space area (and symplectic two-form $dq \\wedge dp$), so any discrete map with $\\det J \\neq 1$ violates conservative mechanics.",
+      formula:
+        "\\nabla_{(q,p)} \\cdot \\mathbf{v} = \\frac{\\partial^2 H}{\\partial q\\,\\partial p} - \\frac{\\partial^2 H}{\\partial p\\,\\partial q} = 0 \\implies \\det\\!\\left(\\frac{\\partial \\Phi_t}{\\partial (q_0, p_0)}\\right) \\equiv 1",
+      citations: ["hairer2006", "neal2011hmc"]
+    },
+    {
+      id: "dd-intro-3-four-integrators",
+      slideId: "intro-3-four-integrators",
+      title: "One-Step Jacobian Determinants Across Four Classic Integrators",
+      category: "theory",
+      markdown:
+        "For the harmonic oscillator $\\dot{q} = p, \\dot{p} = -\\omega^2 q$, the one-step update matrices reveal why non-symplectic methods drift [@hairer2006]. Forward Euler has update matrix $M_{\\text{FE}}$ with $\\det M_{\\text{FE}} = 1 + \\omega^2\\Delta t^2 > 1$, steadily pumping fake energy. Backward Euler is its inverse with $\\det M_{\\text{BE}} = (1 + \\omega^2\\Delta t^2)^{-1} < 1$, causing artificial damping. RK4 matches the Taylor series to $O(\\Delta t^4)$ yet gives $|R(i\\omega\\Delta t)|^2 = 1 - \\frac{1}{72}(\\omega\\Delta t)^6 + O(\\Delta t^8) < 1$ at moderate steps, whereas Störmer-Verlet composes triangular shear matrices whose product has determinant identically `1`.",
+      formula:
+        "\\det M_{\\text{FE}} = 1 + \\omega^2\\Delta t^2, \\quad \\det M_{\\text{BE}} = \\frac{1}{1 + \\omega^2\\Delta t^2}, \\quad \\det M_{\\text{Verlet}} \\equiv 1",
+      citations: ["hairer2006"]
+    },
+    {
+      id: "dd-intro-4-roadmap",
+      slideId: "intro-4-roadmap",
+      title: "Three Geometric Invariants of Trustworthy Physics Solvers",
+      category: "systems",
+      markdown:
+        "Production physics engines and neural simulators must jointly respect three structural invariants [@hairer2006; @lynch2017]. First, symplectic phase-volume preservation keeps conservative dynamics bounded over long rollouts. Second, linear stability keeps stiff eigenvalues inside $|R(z)| \\le 1$ so high-frequency modes never blow up. Third, Euclidean symmetry ($SE(2)/SE(3)$ equivariance) guarantees that forces, torques, and contact impulses do not depend on an arbitrary world coordinate origin or compass heading.",
+      formula:
+        "\\det J = 1, \\qquad |R(\\lambda\\Delta t)| \\le 1, \\qquad f(R\\mathbf{X} + \\mathbf{t}) = R\\,f(\\mathbf{X})",
+      citations: ["hairer2006", "lynch2017"]
+    },
+    {
+      id: "dd-step-1-liouville-phase-quad",
+      slideId: "liouville-phase-quad",
+      title: "Kick-Drift-Kick Splitting and Symplectic Shear Composition",
+      category: "theory",
+      markdown:
+        "Velocity Störmer-Verlet splits the Hamiltonian $H(q, p) = T(p) + V(q)$ into exact subflows: a half-step momentum kick $\\Phi_{\\Delta t/2}^V$, a full-step position drift $\\Phi_{\\Delta t}^T$, and a second half-step kick $\\Phi_{\\Delta t/2}^V$ [@hairer2006; @neal2011hmc]. Each substep changes only one coordinate as a function of the other, giving a unit-diagonal triangular Jacobian with determinant `1`. Their symmetric composition is time-reversible, 2nd-order accurate, and exactly symplectic for any nonlinear potential $V(q)$.",
+      formula:
+        "p_{n+\\frac{1}{2}} = p_n - \\frac{\\Delta t}{2}\\nabla V(q_n), \\quad q_{n+1} = q_n + \\Delta t\\,M^{-1}p_{n+\\frac{1}{2}}, \\quad p_{n+1} = p_{n+\\frac{1}{2}} - \\frac{\\Delta t}{2}\\nabla V(q_{n+1})",
+      citations: ["hairer2006", "neal2011hmc"]
+    },
+    {
+      id: "dd-bridge-2a-stability-plane",
+      slideId: "bridge-2a-stability-plane",
+      title: "Dahlquist Test Equation and A-Stability of Implicit Solvers",
+      category: "theory",
+      markdown:
+        "Linearizing a coupled dynamical system $\\dot{\\mathbf{y}} = A\\mathbf{y}$ in its eigenbasis yields independent scalar modes $\\dot{y} = \\lambda y$ with complex eigenvalues $\\lambda = \\alpha + i\\omega$ [@hairer2006]. A one-step Runge-Kutta method yields $y_{n+1} = R(\\lambda\\Delta t) y_n$, where $R(z)$ is a polynomial for explicit methods (so $|R(z)| \\to \\infty$ as $|z| \\to \\infty$, bounding $\\Delta t$) and a rational function for implicit methods. Backward Euler satisfies $|1/(1-z)| \\le 1$ across the entire left half-plane $\\mathrm{Re}(z) \\le 0$, making it unconditionally A-stable for stiff dissipative PDEs.",
+      formula:
+        "R_{\\text{FE}}(z) = 1 + z, \\qquad R_{\\text{BE}}(z) = \\frac{1}{1 - z}, \\qquad R_{\\text{RK4}}(z) = 1 + z + \\frac{z^2}{2} + \\frac{z^3}{6} + \\frac{z^4}{24}",
+      citations: ["hairer2006"]
+    },
+    {
+      id: "dd-step-2-stability-region",
+      slideId: "stability-region",
+      title: "Imaginary-Axis Stability Limits of RK4 vs. Störmer-Verlet",
+      category: "systems",
+      markdown:
+        "For explicit RK4 along the pure-oscillation axis $z = iy$, the stability boundary intersects the imaginary axis at $|y| = 2\\sqrt{2} \\approx 2.828$, slightly wider than Störmer-Verlet's limit $|y| = 2$ [@hairer2006]. However, RK4 has $|R(iy)| < 1$ strictly inside $(0, 2\\sqrt{2})$, introducing weak dissipation, whereas Störmer-Verlet's two-step recurrence $q_{n+1} - (2 - \\omega^2\\Delta t^2)q_n + q_{n-1} = 0$ has characteristic roots $|\\mu_{\\pm}| = 1$ identically across the entire interval $\\omega\\Delta t < 2$.",
+      formula:
+        "\\mu^2 - (2 - \\omega^2\\Delta t^2)\\mu + 1 = 0 \\implies |\\mu_{\\pm}| = 1 \\iff \\omega\\Delta t \\le 2",
+      citations: ["hairer2006"]
+    },
+    {
+      id: "dd-bridge-3a-spatial-symmetry",
+      slideId: "bridge-3a-spatial-symmetry",
+      title: "Group Representations, Invariance, and Equivariance on SO(2) and SE(3)",
       category: "architecture",
       markdown:
-        "Feeding absolute coordinates $(x_i, y_i)$ to an MLP memorizes frame orientation. Conditioning edge messages solely on invariant relative distances $\\|\\mathbf{x}_j - \\mathbf{x}_i\\|$ and multiplying by relative displacements $(\\mathbf{x}_j - \\mathbf{x}_i)$ guarantees $f(R\\mathbf{X}+\\mathbf{t}) = R f(\\mathbf{X})$ to floating-point precision [@pfaff2021; @barfoot2017].",
+        "Given a symmetry group $G$ (such as 2D rotations $SO(2)$ or 3D rigid motions $SE(3)$) acting on inputs via $\\rho_{\\text{in}}(g)$ and outputs via $\\rho_{\\text{out}}(g)$, a map $f$ is equivariant if $f(\\rho_{\\text{in}}(g)\\mathbf{x}) = \\rho_{\\text{out}}(g)f(\\mathbf{x})$ [@cohen2016group; @weiler2019e2cnn]. Scalar fields like potential energy use the trivial representation $\\rho_{\\text{out}}(g) = 1$ (invariance), while 2D/3D vector forces use the standard rotation matrix $\\rho_{\\text{out}}(R) = R$. Baking group structure directly into neural layers removes the need to augment datasets over every orientation.",
       formula:
-        "f_{\\mathrm{eq}}(\\mathbf{X})_i = \\sum_{j \\in \\mathcal{N}(i)} \\psi\\!\\big(\\|\\mathbf{x}_j - \\mathbf{x}_i\\|_2, m_i, m_j\\big)\\,(\\mathbf{x}_j - \\mathbf{x}_i) \\implies f_{\\mathrm{eq}}(R\\mathbf{X}) = R f_{\\mathrm{eq}}(\\mathbf{X})",
+        "f\\big(\\rho_{\\text{in}}(g)\\mathbf{x}\\big) = \\rho_{\\text{out}}(g)\\,f(\\mathbf{x}) \\quad \\forall g \\in G",
+      citations: ["cohen2016group", "weiler2019e2cnn"]
+    },
+    {
+      id: "dd-bridge-3b-reading-clusters",
+      slideId: "bridge-3b-reading-clusters",
+      title: "Why Raw-Coordinate MLPs Memorize World Axes",
+      category: "architecture",
+      markdown:
+        "A standard MLP applying affine layers $W\\mathbf{x} + \\mathbf{b}$ and elementwise nonlinearities directly to absolute coordinates $(x_i, y_i)$ couples each neuron to fixed horizontal and vertical world axes [@pfaff2021; @weiler2019e2cnn]. Even if trained perfectly at $\\theta = 0^\\circ$, rotating the cluster mixes $x$ and $y$ across weights that never saw rotated inputs, creating large non-physical torque and force errors. Switching to edge-relative coordinates eliminates axis memorization at every orientation.",
+      formula:
+        "\\mathcal{E}_{\\text{equiv}}(\\theta) = \\frac{1}{N}\\sum_{i=1}^N \\big\\|f(R(\\theta)\\mathbf{X})_i - R(\\theta)f(\\mathbf{X})_i\\big\\|_2",
+      citations: ["pfaff2021", "weiler2019e2cnn"]
+    },
+    {
+      id: "dd-step-3-so2-equivariance",
+      slideId: "so2-equivariance",
+      title: "Pairwise Message Passing and Exact Euclidean Equivariance",
+      category: "architecture",
+      markdown:
+        "Conditioning pairwise edge functions $\\psi$ solely on scalar invariants such as Euclidean distance $\\|\\mathbf{x}_j - \\mathbf{x}_i\\|_2$ and particle masses, then multiplying by the relative displacement vector $(\\mathbf{x}_j - \\mathbf{x}_i)$, guarantees both translation invariance and exact rotation equivariance to floating-point precision [@pfaff2021; @barfoot2017]. Moreover, using symmetric weights $\\psi_{ij} = \\psi_{ji}$ makes every internal force pair equal and opposite ($\\mathbf{f}_{ij} = -\\mathbf{f}_{ji}$), conserving total linear momentum identically.",
+      formula:
+        "f_{\\mathrm{eq}}(\\mathbf{X})_i = \\sum_{j \\in \\mathcal{N}(i)} \\psi\\!\\big(\\|\\mathbf{x}_j - \\mathbf{x}_i\\|_2, m_i, m_j\\big)\\,(\\mathbf{x}_j - \\mathbf{x}_i) \\implies f_{\\mathrm{eq}}(R\\mathbf{X} + \\mathbf{t}) = R f_{\\mathrm{eq}}(\\mathbf{X})",
       citations: ["pfaff2021", "barfoot2017"]
     },
     {
-      id: "lie-group-robotics",
-      title: "Screw Theory, Twists & Symplectic Rollouts in Robotics",
+      id: "dd-bridge-4a-shadow-hamiltonian",
+      slideId: "bridge-4a-shadow-hamiltonian",
+      title: "Backward Error Analysis and Modified (Shadow) Hamiltonians",
+      category: "theory",
+      markdown:
+        "Symplectic integrators like Störmer-Verlet do not conserve the original Hamiltonian $H(q, p)$ identically at finite $\\Delta t$; instead, backward error analysis via the Baker-Campbell-Hausdorff formula proves their discrete snapshots lie exponentially close to the exact flow of a modified **shadow Hamiltonian** $\\tilde{H} = H + \\Delta t^2 H_2 + \\Delta t^4 H_4 + \\dots$ [@hairer2006]. Because $\\tilde{H}$ stays within $O(\\Delta t^2)$ of $H$, energy error oscillates cleanly within a fixed band over exponentially long horizons with zero secular drift.",
+      formula:
+        "\\tilde{H}(q, p) = H(q, p) + \\frac{\\Delta t^2}{12}\\left(\\frac{1}{2}\\{T, \\{T, V\\}\\} - \\{V, \\{V, T\\}\\}\\right) + O(\\Delta t^4)",
+      citations: ["hairer2006"]
+    },
+    {
+      id: "dd-step-4-robotics-lie-groups",
+      slideId: "robotics-lie-groups",
+      title: "Lie-Group Exponential Integration on SE(3) in Robotics",
       category: "systems",
       markdown:
-        "Rigid-body simulators evolve poses $T \\in SE(3)$ and spatial twists $\\mathcal{V} \\in \\mathfrak{se}(3)$ [@lynch2017; @barfoot2017]. Integrating angular momentum in body coordinates via exponential maps $\\exp([\\omega]\\Delta t)$ preserves the $SO(3)$ manifold without quaternion drift, pairing naturally with symplectic contact splitting.",
+        "Rigid-body simulators evolve 3D poses $T \\in SE(3)$ and spatial twists $\\mathcal{V} = (\\omega, v) \\in \\mathfrak{se}(3)$ rather than unconstrained Euclidean vectors [@lynch2017; @barfoot2017]. Naively adding $R_{k+1} = R_k + \\Delta t\\,\\dot{R}_k$ breaks orthogonality ($R^\\top R \\neq I$) and shears rigid links. Updating poses via the matrix exponential $T_{k+1} = T_k \\exp(\\Delta t [\\mathcal{V}_k])$ keeps every step strictly on the $SE(3)$ manifold and pairs cleanly with symplectic momentum splitting.",
       formula:
         "T_{k+1} = T_k \\exp\\!\\big(\\Delta t\\,[\\mathcal{V}_k]\\big) \\in SE(3), \\qquad R^\\top R = I,\\;\\det R = +1",
       citations: ["lynch2017", "barfoot2017"]

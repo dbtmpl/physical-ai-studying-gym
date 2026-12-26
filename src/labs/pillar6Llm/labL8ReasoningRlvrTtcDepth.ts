@@ -324,40 +324,40 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
       id: "intro-1",
       kicker: "Test-Time Scaling",
       title: "Unlocking Latent Capability via Pass@K Scaling",
-      body: "Standard transformers spend identical forward compute on easy arithmetic and hard proofs. Instead, test-time scaling generates a **sample budget** $K$ of independent **rollouts** (complete chain-of-thought attempts). If each rollout has **base pass probability** $p$ of solving the task, all $K$ fail together only with odds $(1 - p)^K$. With a verifier to spot a right trace, Pass@K $= 1 - (1 - p)^K$ jumps from 25.0% at $K = 1$ to 99.0% at $K = 16$ ($p = 0.25$). On the left (or top), the blue Pass@K curve spans $\\log_2 K$ (`1` to `64`) with an orange dot at $K = 16$ and a `p` handle below; the right (or bottom) compares search bars.",
-      callout: "Pass@K scales reliability exponentially with test-time compute budgets when answers are verifiable.",
+      body: "When a person answers `2 + 2`, they respond instantly, yet when solving a tricky competition proof they grab scratch paper and test several approaches. Standard transformers do the opposite: they spend the exact same forward compute per token on easy facts and hard proofs. **Test-time scaling** fixes this by generating a **sample budget** $K$ of independent **rollouts** (complete step-by-step reasoning attempts) at inference time. If a single attempt solves the problem with **base pass probability** $p$, then all $K$ independent tries miss simultaneously with probability $(1 - p)^K$.\n\nWhenever a reliable verifier can recognize a valid solution, the probability that at least one attempt succeeds is **Pass@K** $= 1 - (1 - p)^K$. Even a modest `25.0%` single-try model (`p = 0.25`) leaps to `99.0%` reliability at `K = 16` without changing a single neural weight! On the left (or top) panel right now, the blue Pass@K curve spans a logarithmic $\\log_2 K$ budget axis (`1` to `64`) with an orange dot at `K = 16` and a `p` drag handle below, while the right (or bottom) panel previews search strategies and verifiable training signals. Next, we ask how to pick the winning trace when grading is imperfect.",
+      callout: "Spending extra test-time compute scales verifiable solve rates exponentially without modifying model weights.",
       presetPatch: { view: "ttc", basePassProb: 0.25, sampleBudgetK: 16 }
     },
     {
       id: "intro-2",
       kicker: "ORM vs PRM",
       title: "Outcome Reward Models vs Step-Level Search",
-      body: "Generating many independent traces works, yet selecting the best one depends on when you grade it. An **Outcome Reward Model** (ORM) performs Best-of-N selection by scoring only the final answer, wasting entire traces that went off track on step one. A **Process Reward Model** (PRM) grades each intermediate step with **verifier accuracy** $v$, letting a 4-step beam search of **branch factor** $W = 4$ prune dead ends early. In the right (or bottom) panel across budgets `2` to `64`, purple PRM bars outpace orange ORM bars markedly on this hard task ($p = 0.12$, lifting $N = 64$ from 31.9% to 92.7%).",
-      callout: "Step-level verification avoids squandering search budget on doomed trajectories.",
+      body: "Slide 1 assumed we have an oracle that effortlessly spots the right answer among $K$ finished rollouts. In practice, grading is noisy and when you grade matters enormously. An **Outcome Reward Model** (ORM) waits until every rollout finishes, then runs **Best-of-N** selection by scoring only the final answer. If a derivation makes an arithmetic mistake on step one, the ORM wastes the rest of that rollout's compute completing a doomed chain.\n\nA **Process Reward Model** (PRM) instead grades every intermediate reasoning step with **verifier accuracy** $v$. During a 4-step beam search of width **branch factor** $W = 4$, the PRM prunes broken prefixes early and reallocates compute toward valid partial proofs. Look at the upper-right (or bottom) bar chart across compute budgets `2` through `64` on this tough task (`p = 0.12`): purple PRM bars pull dramatically ahead of orange ORM bars, lifting `N = 64` success from `31.9%` to `92.7%`. The honest engineering tradeoff is data cost, because step-by-step labels are far harder to collect than final answers. Next, we turn verifiable grading into direct weight training.",
+      callout: "Step-level process verification prunes flawed derivations early instead of wasting search budget on doomed chains.",
       presetPatch: { view: "ttc", basePassProb: 0.12, sampleBudgetK: 32, prmBranchFactor: 4 }
     },
     {
       id: "intro-3",
       kicker: "RLVR & GRPO",
       title: "Group Relative Policy Optimization Without Critics",
-      body: "Search boosts inference, while **Reinforcement Learning with Verifiable Rewards** (RLVR) trains reasoning directly into weights. Programmatic unit tests or math checkers return binary rewards $R_i \\in \\{0, 1\\}$ that resist the reward hacking seen in [Lab L.7](#lab=rlhf-ppo-boltzmann-dpo-alignment). DeepSeek-R1 **GRPO** samples a group of $G = 8$ rollouts per prompt and computes standardized advantages $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$ from group mean $\\mu_R$ and spread $\\sigma_R$. Lower-right bars plot these values, dropping PPO's separate neural critic.",
-      callout: "GRPO computes group-relative advantages without maintaining a separate critic model.",
+      body: "Slides 1 and 2 searched over a frozen language model at inference time, yet we also want to bake stronger reasoning straight into the model's weights. **Reinforcement Learning with Verifiable Rewards** (RLVR) trains policies using deterministic graders such as code unit tests or symbolic math checkers that return crisp binary rewards $R_i \\in \\{0, 1\\}$. Because a compiler or proof checker cannot be fooled by verbose filler, RLVR sidesteps the proxy reward hacking we saw in [Lab L.7](#lab=rlhf-ppo-boltzmann-dpo-alignment).\n\nStandard PPO requires training a separate full-size neural **value critic** just to estimate a baseline reward for each prompt, nearly doubling GPU memory. DeepSeek-R1's **Group Relative Policy Optimization** (GRPO) drops that critic entirely: it samples a group of $G = 8$ rollouts for the same prompt and computes each rollout's **standardized advantage** $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$ from the group mean $\\mu_R$ and spread $\\sigma_R$. In the lower-right panel, green positive bars reinforce passing rollouts while orange negative bars suppress failed ones. Next, we explore thinking longer without emitting extra text tokens.",
+      callout: "GRPO replaces PPO's separate neural critic with group-relative reward normalization across verifiable rollouts.",
       presetPatch: { view: "ttc", basePassProb: 0.35, sampleBudgetK: 16 }
     },
     {
       id: "intro-4",
       kicker: "Recurrent Latent Depth",
       title: "Contractive Looped-Depth Fixed Points",
-      body: "Instead of emitting more text tokens, a model can think longer inside its latent space via **recurrent latent depth**: looping hidden state $h_t$ through one shared transformer block, $h_{t+1} = \\gamma R_{\\theta} h_t + (1 - \\gamma) b^*$. Here $R_{\\theta}$ rotates the thought vector, $b^*$ anchors the prompt input, and $\\gamma \\in (0, 1)$ is the **contraction factor**. Because each loop shrinks distance to the answer by $\\gamma < 1$, **Banach's fixed-point theorem** guarantees the 2D phase spiral on the left (or top) pulls inward smoothly to a unique fixed-point attractor $h^*$ rather than exploding or oscillating.",
-      callout: "Looped residual updates contract state trajectories toward fixed-point solutions.",
+      body: "Slides 1 through 3 scaled reasoning by emitting more visible text tokens in parallel or long chains. An emerging frontier alternative lets a model think silently inside its continuous hidden vectors via **recurrent latent depth**: instead of passing through a fixed stack of distinct layers, the hidden state $h_t$ loops repeatedly through one shared transformer block, $h_{t+1} = \\gamma R_{\\theta} h_t + (1 - \\gamma) b^*$. Here $R_{\\theta}$ rotates the latent thought vector, $b^*$ anchors the input prompt, and $\\gamma \\in (0, 1)$ is the **contraction factor**.\n\nWhy must $\\gamma$ stay strictly below `1`? If $\\gamma \\ge 1$, looping amplifies tiny perturbations until hidden activations explode or orbit forever, a pure dynamical instability. When $0 < \\gamma < 1$, the update forms a **contraction mapping**, and **Banach's fixed-point theorem** guarantees every trajectory pulls smoothly inward to a unique stable attractor $h^*$. Look at the `Adaptive Depth` left (or top) phase plane right now: orange iterates spiral along the blue curve straight into the equilibrium fixed point. Next, we see how the model knows when to stop looping.",
+      callout: "Keeping loop contraction strictly below 1 guarantees hidden-state trajectories converge uniquely to a stable fixed point.",
       presetPatch: { view: "depth", loopContractionFactor: 0.68, haltThreshold: 0.05 }
     },
     {
       id: "intro-5",
       kicker: "Adaptive Halting",
       title: "Dynamic Compute Allocation via Residual Thresholds",
-      body: "Fixed layer stacks overthink simple prompts, so adaptive depth tracks the **step residual** $\\|h_{t+1} - h_t\\|_2$ (how far the latent thought vector moved on loop $t + 1$). Once that purple curve on the right (or bottom) crosses the dashed orange **halt threshold** $\\epsilon$, iteration stops automatically. Under $\\epsilon = 0.05$, easy tasks halt at step `5` ($\\gamma = 0.45$) or step `9` ($\\gamma = 0.68$), while hard prompts ($\\gamma = 0.85$) hit the step-`16` cap. See [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence) and [Lab L.7](#lab=rlhf-ppo-boltzmann-dpo-alignment).",
-      callout: "Adaptive halting terminates loops when step residuals drop below epsilon.",
+      body: "Slide 4 showed hidden states spiraling smoothly toward a unique equilibrium $h^*$, yet during inference a model does not know $h^*$ beforehand to measure its true remaining error. How does an adaptive-depth network decide when to stop thinking on an easy query versus keep iterating on a hard one? It watches the observable **step residual** $\\|h_{t+1} - h_t\\|_2$, the Euclidean distance the thought vector moved on iteration $t + 1$.\n\nBecause each contraction shrinks errors geometrically, a tiny step residual bounds the remaining distance to the final answer $h^*$. Look at the purple decay curve on the right (or bottom) panel against the dashed orange **halt threshold** $\\epsilon$: computation terminates automatically the first step the residual crosses below $\\epsilon$. Under $\\epsilon = 0.05$, fast-contracting easy queries halt early at step `5` (`gamma = 0.45`) or step `9` (`gamma = 0.68`), whereas slow-contracting hard queries (`gamma = 0.85`, shown now) keep refining all the way to the `16`-step cap. This ties test-time scaling directly to pretraining laws in [Lab L.2](#lab=chinchilla-scaling-laws-mup-emergence) and alignment in [Lab L.7](#lab=rlhf-ppo-boltzmann-dpo-alignment). Next, take the controls to test every scaling lever yourself.",
+      callout: "Adaptive residual halting exits early on easy queries while spending deeper recurrent loops on hard ones.",
       presetPatch: { view: "depth", loopContractionFactor: 0.85, haltThreshold: 0.02 }
     }
   ],
@@ -366,18 +366,29 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
     {
       id: "step-1",
       title: "Pass@K Exponential Scaling Curve",
-      body: "The left (or top) panel plots **Pass@K** $= 1 - (1 - p)^K$ in blue across a $\\log_2 K$ axis from `1` to `64`, with an orange dot marking the active budget ($K = 8$, giving 90.0% success at **base pass probability** $p = 0.25$). Each additional independent rollout is another ticket at the exit, so even modest single-try accuracy climbs rapidly once a reliable verifier picks the winner. Drag the bottom handle to test how $p$ shifts the whole curve, then raise **Sample Budget K** to `32` or higher so cumulative Pass@K reaches essentially 100.0%.",
-      tryPrompt: "Raise Sample Budget K to 32 or higher in TTC view.",
+      body: "Right now in the `TTC & RLVR` view, the left (or top) panel plots **Pass@K** $= 1 - (1 - p)^K$ in blue across a $\\log_2 K$ budget axis from `1` to `64`. At the default **base pass probability** `p = 0.25` and budget `K = 8`, the orange marker sits at `90.0%` cumulative solve probability: one in ten problems still slips through.\n\nWhy does parallel sampling work so dramatically on verifiable coding and math tasks? Every independent rollout is another ticket at a valid derivation, so joint failure shrinks geometrically as $(1 - p)^K$. Use the generation budget control (and optionally test dragging the bottom `p` handle) to scale the number of rollouts until cumulative **Pass@K** reaches near-certainty above `99.9%` at `p = 0.25`.",
+      tryPrompt: "Expand the test-time rollout budget in TTC & RLVR view until cumulative Pass@K reaches near-certainty (above 99.9%) at the default base solve rate.",
       presetPatch: { view: "ttc", basePassProb: 0.25, sampleBudgetK: 8 },
       visibleControls: ["basePassProb", "sampleBudgetK"],
       visibleLayers: ["passAtK"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Joint failure across $K$ independent attempts demands that every single rollout miss simultaneously, which decays geometrically as $(1 - p)^K$. Multiplying `0.75` thirty-two times drives miss odds near `0.0001`, so a deterministic verifier captures a valid trace almost surely without altering any weights.",
-      takeaway: "Test-time compute scaling unlocks higher accuracy without changing model weights.",
+      whyExplanation: "You just demonstrated exponential test-time reliability scaling under verifiable grading. Failing across all K independent rollouts requires every attempt to miss simultaneously, which decays geometrically as (1 - p)^K. At p = 0.25, raising the budget to 32 or more independent traces shrinks joint failure below 0.0001, lifting Pass@K above 99.99% without touching a single parameter weight.",
+      takeaway: "Independent verifiable rollouts drive joint failure down exponentially as (1 - p)^K without changing model weights.",
       goal: {
-        prompt: "Raise Sample Budget K to 32 or higher in TTC & RLVR view.",
+        prompt: "Scale test-time sampling in TTC & RLVR view until cumulative Pass@K reaches near-certainty (above 99.9%) at the starting solve rate.",
+        hint: "Increase Sample Budget K so the orange marker climbs onto the upper-right plateau of the blue Pass@K curve.",
         check: (sim: LabL8Sim) => sim.view === "ttc" && sim.sampleBudgetK >= 32,
-        progressText: (sim: LabL8Sim) => `Sample Budget K = ${sim.sampleBudgetK} (target >= 32)`
+        progressText: (sim: LabL8Sim) => {
+          const res = computeReasoningTestTimeAndAdaptiveDepth({
+            basePassProb: sim.basePassProb,
+            sampleBudgetK: sim.sampleBudgetK,
+            verifierAccuracy: sim.verifierAccuracy,
+            prmBranchFactor: sim.prmBranchFactor,
+            loopContractionFactor: sim.loopContractionFactor,
+            haltThreshold: sim.haltThreshold
+          });
+          return `Pass@K = ${(res.currentPassAtK * 100).toFixed(2)}% | Budget K = ${sim.sampleBudgetK}`;
+        }
       },
       formalization: {
         label: "Pass@K Success Probability",
@@ -385,41 +396,55 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
         citations: ["deepseekr1_2025", "snell2024ttc"]
       },
       microCheck: {
-        question: "What happens to Pass@K success probability as sample budget K increases?",
+        question: "A coding model solves a hard benchmark task on `10%` of single attempts (`p = 0.10`), and every generated program is checked by an exact unit-test suite. What happens to Pass@K as you scale independent rollouts $K$ from `1` to `32`?",
         options: [
-          "It decays exponentially toward zero",
-          "It remains constant regardless of K",
-          "It approaches 1.0 as 1 - (1 - p)^K",
-          "It oscillates indefinitely"
+          "Success probability decays exponentially toward zero because longer batches accumulate errors.",
+          "Success probability stays stuck at `10%` because model weights were not updated.",
+          "Joint failure drops geometrically as `0.9^K`, lifting Pass@K from `10%` to roughly `96.6%`.",
+          "Success probability increases linearly as `0.10 * K`, reaching `320%` at `K = 32`."
         ],
         correctIndex: 2,
-        explanation: "Each independent sample provides an additional chance to hit the correct solution, driving cumulative success toward 1."
+        hint: "Compute the probability that all $K$ independent tries fail, then subtract it from `1`.",
+        explanation: "Because attempts are independent and checked deterministically, all 32 fail only with probability $0.9^{32} \\approx 0.034$, so Pass@32 jumps to $1 - 0.9^{32} \\approx 96.6\\%$."
       }
     },
     {
       id: "step-2",
       title: "ORM Best-of-N vs PRM Tree Search",
-      body: "Now look at the upper right (or bottom) panel comparing compute-matched success rates between **Outcome Reward Models** (orange Best-of-N bars) and **Process Reward Models** (purple 4-step beam search bars) on a harder problem ($p = 0.15$). Because full-trace ORMs only judge the finished answer, one early arithmetic slip ruins the entire budget slot. Starting from **Verifier Accuracy v** $= 0.78$ (37.8% ORM vs 95.0% PRM at $N = 64$), raise **Verifier Accuracy v** to `0.85` or higher and watch PRM pull even further ahead.",
-      tryPrompt: "Set Verifier Accuracy v to 0.85 or higher to see PRM tree search advantage.",
+      body: "In Step 1 we relied on an exact verifier at the end of each trace. Now inspect the upper-right (or bottom) panel comparing compute-matched success rates between **Outcome Reward Models** (orange Best-of-N bars) and **Process Reward Models** (purple 4-step beam search bars) on a tough proof (`p = 0.15`). Because an ORM only scores completed answers, a single step-one slip ruins an entire budget slot.\n\nRight now with moderate verifier reliability (`0.78`), PRM already leads ORM (`95.0%` vs `37.8%` at `N = 64`), yet false positives can still slip past intermediate pruning. Improve step-level verifier reliability so four-step PRM beam search surpasses `97%` success at budget `64` and widens its advantage over final-answer ORM selection.",
+      tryPrompt: "Sharpen verifier reliability so four-step PRM beam search surpasses 97% success at budget 64 and widens its lead over ORM Best-of-N.",
       presetPatch: { view: "ttc", basePassProb: 0.15, sampleBudgetK: 32, verifierAccuracy: 0.78, prmBranchFactor: 4 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Reward Granularity",
           title: "Why Step-Level Verification Wins",
-          body: "In Step 1, we treated each rollout as an all-or-nothing draw graded only at the end. On multi-step proofs, an Outcome Reward Model wastes compute completing chains that already went wrong on step one, and an imperfect final judge can still pick a plausible-looking mistake over a rare right answer. A Process Reward Model scores each partial derivation as it expands across **PRM Branch Factor W**, letting beam search cut flawed branches early and concentrate compute on valid prefixes. The tradeoff is annotation cost: step labels are harder to gather than final answers.",
-          callout: "PRM tree search dominates ORM Best-of-N on multi-step reasoning tasks."
+          body: "In Step 1 we treated every reasoning chain as an all-or-nothing draw graded only after the final token. On multi-step proofs, an **Outcome Reward Model** wastes most of its compute finishing trajectories that went wrong on step one, and an imperfect final judge can still pick a smooth-sounding blunder over a rare valid proof.\n\nA **Process Reward Model** scores every intermediate step as beam search expands across **PRM Branch Factor W**, cutting broken prefixes early so surviving slots focus on valid partial chains. Notice the honest systems tradeoff: PRMs multiply search efficiency dramatically on hard tasks, yet collecting reliable step-level training annotations is far more expensive than grading only final answers. Next, test how verifier reliability shapes the PRM versus ORM gap.",
+          callout: "Step-level PRM pruning concentrates beam slots on valid prefixes instead of spending budget on doomed trajectories."
         }
       ],
       visibleControls: ["verifierAccuracy", "prmBranchFactor", "basePassProb"],
       visibleLayers: ["prmOrm"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Higher step-judge reliability cuts false positives during each of the four beam-expansion stages, keeping valid prefixes inside the top-$W$ surviving slots. As a result, lifting verifier accuracy from `0.78` to `0.85` raises $N = 64$ PRM success to 97.2% while ORM still sits at 48.9%.",
-      takeaway: "Step-level verification drastically improves search sample efficiency on complex problems.",
+      whyExplanation: "You just saw how step-level verification compounds across search depth. Sharpening verifier accuracy reduces false positives at each of the four beam-expansion stages, ensuring valid partial derivations survive inside the top-W beam slots. At budget N = 64, lifting grading reliability pushes PRM success past 97.2% while final-answer ORM selection still lags below 50%.",
+      takeaway: "Reliable step-level verification multiplies sample efficiency by pruning broken reasoning prefixes before compute is wasted.",
       goal: {
-        prompt: "Raise Verifier Accuracy v to 0.85 or higher in TTC & RLVR view.",
+        prompt: "Sharpen verifier reliability in TTC & RLVR view so PRM tree search exceeds 97% success at budget 64.",
+        hint: "Raise the Verifier Accuracy v slider so intermediate beam pruning reliably keeps valid partial chains over noisy distractors.",
         check: (sim: LabL8Sim) => sim.view === "ttc" && sim.verifierAccuracy >= 0.85,
-        progressText: (sim: LabL8Sim) => `Verifier accuracy: ${sim.verifierAccuracy.toFixed(2)} (target >= 0.85)`
+        progressText: (sim: LabL8Sim) => {
+          const res = computeReasoningTestTimeAndAdaptiveDepth({
+            basePassProb: sim.basePassProb,
+            sampleBudgetK: sim.sampleBudgetK,
+            verifierAccuracy: sim.verifierAccuracy,
+            prmBranchFactor: sim.prmBranchFactor,
+            loopContractionFactor: sim.loopContractionFactor,
+            haltThreshold: sim.haltThreshold
+          });
+          const prm64 = res.prmTreeSearch[res.prmTreeSearch.length - 1] * 100;
+          const orm64 = res.ormBestOfN[res.ormBestOfN.length - 1] * 100;
+          return `PRM@64 = ${prm64.toFixed(1)}% | ORM@64 = ${orm64.toFixed(1)}%`;
+        }
       },
       formalization: {
         label: "PRM Tree Search Success",
@@ -427,83 +452,107 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
         citations: ["deepseekr1_2025", "snell2024ttc"]
       },
       microCheck: {
-        question: "Why do Process Reward Models (PRMs) outperform Outcome Reward Models (ORMs)?",
+        question: "On a hard 4-step math proof (`p = 0.12`), compute-matched PRM beam search achieves `92.7%` accuracy while ORM Best-of-N reaches only `31.9%`. What causes this gap?",
         options: [
-          "They require no verifier models during inference",
-          "They provide dense step-by-step guidance and prune flawed reasoning paths early",
-          "They eliminate the need for sampling multiple rollouts",
-          "They run faster than single-token generation"
+          "PRMs eliminate the need for any verifier network at inference time.",
+          "PRMs score intermediate steps and prune flawed prefixes early, whereas ORMs spend full rollout compute on doomed chains before grading only the final answer.",
+          "PRMs solve the entire proof in a single deterministic forward pass without branching.",
+          "ORMs cannot evaluate numerical math answers and only work on creative essays."
         ],
         correctIndex: 1,
-        explanation: "PRMs evaluate intermediate steps, preventing search budgets from wasting compute on doomed trajectories."
+        hint: "Ask when each verifier catches an error made on step 1 of a 4-step derivation.",
+        explanation: "Because each step has much higher individual success probability ($p^{1/4}$) than the full chain ($p$), pruning flawed steps immediately prevents wasting budget on broken trajectories."
       }
     },
     {
       id: "step-3",
       title: "GRPO Verifiable Rewards & Advantage Bars",
-      body: "In the lower right (or bottom) panel, eight green and orange bars show **Group Relative Policy Optimization** (GRPO) standardized advantages across a rollout group of $G = 8$ attempts on one prompt. Because rewards come from deterministic programmatic verifiers (RLVR), correct solutions score near `1` and wrong ones near `0` (plus small formatting jitter), eliminating learned proxy reward hacking. Starting at **Base Pass Prob p** $= 0.20$, raise **Base Pass Prob p** to `0.40` or higher to watch more positive green bars appear and shift the group mean upward.",
-      tryPrompt: "Adjust Base Pass Prob p to 0.40 or higher to see how group advantage bars shift.",
+      body: "Now look at the lower-right (or bottom) panel displaying eight green and orange bars for **Group Relative Policy Optimization** (GRPO). For one prompt, the model samples a group of $G = 8$ rollouts, grades each with deterministic RLVR checks (returning roughly `1` for passing traces and `0` for failing ones plus small formatting variation), and standardizes them into relative advantages $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$.\n\nRight now at a low single-try solve rate (`p = 0.20`), only a small minority of rollouts pass, creating tall sparse green spikes over a low group mean. Raise the model's underlying single-attempt solve capability (slider or bottom drag handle) to simulate a stronger policy where more rollouts in the group pass verification and lift the group mean substantially.",
+      tryPrompt: "Strengthen the model's single-attempt solve rate in TTC & RLVR view to watch more passing green rollouts appear and lift the eight-rollout GRPO group mean.",
       presetPatch: { view: "ttc", basePassProb: 0.20, sampleBudgetK: 16 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Critic Elimination",
           title: "Group Normalization in GRPO",
-          body: "Steps 1 and 2 searched over a frozen model; now we train policy weights directly. Standard PPO maintains a separate full-size neural value critic just to predict a reward baseline, nearly doubling memory on large models. GRPO drops that critic by sampling $G$ rollouts per prompt, grading them with deterministic checks, and computing $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$ (tiny $\\epsilon = 10^{-6}$ prevents division by zero).",
-          callout: "Group-relative normalization replaces the separate critic neural network."
+          body: "Steps 1 and 2 spent extra inference compute searching over a frozen model; now we move to **training** stronger reasoning weights directly. Standard PPO requires a separate full-size neural value critic just to predict a baseline reward for each prompt, nearly doubling GPU HBM usage on frontier models.\n\n**GRPO** eliminates that critic cleanly: it samples $G$ rollouts per prompt, grades them with programmatic RLVR verifiers, and normalizes each score against the group's own mean and standard deviation: $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$ (where tiny $\\epsilon = 10^{-6}$ guards against zero variance when all rollouts tie). Note one subtle edge case: if a prompt is so hard that all $G$ rollouts fail (`0/8`) or so easy that all pass (`8/8`), advantages collapse near zero and provide no learning signal. Next, observe how group advantages shift as policy pass rate rises.",
+          callout: "Group-relative standardization supplies a zero-centered RL baseline directly from sampled rollouts without a neural critic."
         }
       ],
       visibleControls: ["basePassProb", "sampleBudgetK"],
       visibleLayers: ["grpo"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Policy gradients need a zero-centered baseline so above-average rollouts get reinforced while below-average ones are pushed down. Standardizing rewards within the $G = 8$ sample group supplies that variance-reduced signal directly from verifiable pass rates, saving the HBM memory of a separate critic network.",
-      takeaway: "RLVR with GRPO scales reinforcement learning efficiently for frontier reasoning models.",
+      whyExplanation: "You just observed how GRPO converts verifiable pass rates into critic-free policy gradients. Policy optimization needs a zero-centered advantage baseline so above-average rollouts are reinforced (green bars) while below-average ones are pushed down (orange bars). Standardizing rewards within each G = 8 prompt group generates that variance-reduced learning signal directly as pass rates improve, saving the entire memory footprint of a separate value network.",
+      takeaway: "GRPO uses group-normalized verifiable rewards to compute policy advantages cleanly without maintaining a separate critic network.",
       goal: {
-        prompt: "Set Base Pass Prob p to 0.40 or higher in TTC & RLVR view.",
+        prompt: "Raise the policy's single-attempt solve capability in TTC & RLVR view until the eight-rollout GRPO group mean shifts clearly higher with multiple passing green bars.",
+        hint: "Increase Base Pass Prob p (via the slider or dragging the bottom handle rightward) so a much larger share of the eight sampled rollouts pass verification.",
         check: (sim: LabL8Sim) => sim.view === "ttc" && sim.basePassProb >= 0.40,
-        progressText: (sim: LabL8Sim) => `Base pass prob p = ${sim.basePassProb.toFixed(2)} (target >= 0.40)`
+        progressText: (sim: LabL8Sim) => {
+          const res = computeReasoningTestTimeAndAdaptiveDepth({
+            basePassProb: sim.basePassProb,
+            sampleBudgetK: sim.sampleBudgetK,
+            verifierAccuracy: sim.verifierAccuracy,
+            prmBranchFactor: sim.prmBranchFactor,
+            loopContractionFactor: sim.loopContractionFactor,
+            haltThreshold: sim.haltThreshold
+          });
+          return `GRPO group mean = ${res.grpoMean.toFixed(2)} | Pass prob p = ${sim.basePassProb.toFixed(2)}`;
+        }
       },
       formalization: {
         label: "GRPO Advantage Normalization",
         formula: "A_i = \\frac{R_i - \\text{mean}(R)}{\\text{std}(R) + \\epsilon}",
-        citations: ["deepseekr1_2025"]
+        citations: ["deepseekr1_2025", "shao2024"]
       },
       microCheck: {
-        question: "What is the primary architectural benefit of GRPO compared to standard PPO?",
+        question: "Why does GRPO dramatically lower GPU memory compared to standard PPO when training large reasoning models with RLVR?",
         options: [
-          "It eliminates the separate value critic network",
-          "It requires continuous reward models instead of verifiers",
-          "It prevents models from generating long reasoning chains",
-          "It restricts rollout sampling to a single path per prompt"
+          "It drops the separate full-size neural value critic by computing baseline advantages from the mean and standard deviation of $G$ rollouts per prompt.",
+          "It replaces deterministic unit tests with a smaller continuous neural reward model.",
+          "It forces the language model to stop emitting chain-of-thought reasoning tokens.",
+          "It restricts sampling to exactly one rollout per prompt during every training step."
         ],
         correctIndex: 0,
-        explanation: "GRPO normalizes rewards across the rollout group to compute policy advantages directly without a critic."
+        hint: "Recall which of the four PPO networks GRPO removes by using empirical group statistics.",
+        explanation: "Standard PPO trains a full-size value critic alongside the actor. GRPO estimates the baseline directly from the empirical mean and spread of $G$ verifiable rollouts for the same prompt, freeing roughly half the trainable model memory."
       }
     },
     {
       id: "step-4",
       title: "Contractive Looped-Depth Trajectory",
-      body: "Switching to the **Adaptive Depth** view trades token-level chains for continuous recurrent thinking inside shared layers. On the left (or top) phase plot, each orange dot traces one hidden-state iterate $h_t$ spiraling inward along the blue curve toward the fixed-point attractor $h^*$, turning green at the stopping step. At **Loop Contraction gamma** $= 0.76$, the spiral winds slowly and does not settle until step `12`. Lower **Loop Contraction gamma** to `0.45` or below (or drag the bottom handle left) to watch the trajectory snap inward in only `5` iterations.",
-      tryPrompt: "Switch to Adaptive Depth view and lower Loop Contraction gamma to 0.45 or below.",
+      body: "Now switch into the `Adaptive Depth` view to compare token-level reasoning chains against continuous recurrent thinking inside shared layers. On the left (or top) 2D phase plane, each orange dot marks one hidden-state iterate $h_t$ spiraling along the blue path toward the fixed-point attractor $h^*$ and turning green once the loop halts.\n\nRight now the contraction is relatively gentle (`gamma = 0.76`), so the spiral winds loosely and requires `12` recurrent loops before settling below the halting tolerance. Strengthen the recurrent contraction (using the slider or dragging the bottom handle leftward) so the phase spiral snaps tightly into its fixed point in `5` loops or fewer.",
+      tryPrompt: "Strengthen recurrent contraction in Adaptive Depth view so the hidden-state spiral snaps onto its fixed-point attractor in 5 or fewer loops.",
       presetPatch: { view: "depth", loopContractionFactor: 0.76, haltThreshold: 0.05 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Recurrent Depth",
           title: "Banach Fixed-Point Contraction",
-          body: "Steps 1 to 3 added visible reasoning tokens; here we loop inside hidden-state space instead. Rather than stacking distinct physical layers, a recurrent transformer passes its state repeatedly through one shared block: $h_{t+1} = \\gamma R_{\\theta} h_t + (1 - \\gamma) b^*$. If $\\gamma \\ge 1$, errors can diverge, whereas $0 < \\gamma < 1$ forms a **contraction mapping**. Banach's fixed-point theorem guarantees every trajectory converges uniquely to $h^*$.",
-          callout: "Contractive loops ensure stable recurrent reasoning depth."
+          body: "Steps 1 through 3 scaled reasoning by generating more visible tokens in text space. **Recurrent latent depth** instead thinks silently inside hidden-vector space by looping state $h_t$ repeatedly through one weight-shared transformer block: $h_{t+1} = \\gamma R_{\\theta} h_t + (1 - \\gamma) b^*$.\n\nHere $\\gamma$ is the **contraction factor** controlling how strongly each loop pulls the state toward the prompt-anchored equilibrium $h^*$. If $\\gamma \\ge 1$, repeated looping can blow up activations or trap them in limit cycles. When $0 < \\gamma < 1$, **Banach's fixed-point theorem** proves that error shrinks geometrically as $\\gamma^t$, guaranteeing unique convergence regardless of starting state. Next, control how quickly the spiral locks onto $h^*$.",
+          callout: "Strictly contractive loops (0 < gamma < 1) shrink error geometrically as gamma^t toward a unique fixed point."
         }
       ],
       visibleControls: ["view", "loopContractionFactor", "haltThreshold"],
       visibleLayers: ["depthPhase"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Because a contraction shrinks radial error by $\\gamma$ on every iteration, total distance after $t$ loops decays as $\\gamma^t$. Moving from `0.76` down to `0.45` accelerates exponential damping dramatically: $0.45^5 \\approx 0.018$, reaching equilibrium seven iterations sooner than $0.76^{12} \\approx 0.037$.",
-      takeaway: "Recurrent latent loops expand reasoning depth dynamically using shared parameters.",
+      whyExplanation: "You just experienced Banach contraction rate scaling directly in phase space. Because every recurrent pass shrinks radial distance to the attractor h* by factor gamma, remaining error decays geometrically as gamma^t. Strengthening contraction cuts radial error more than twice as fast per iteration, snapping the trajectory into equilibrium in 5 steps instead of 12.",
+      takeaway: "Stronger contractive damping shrinks recurrent latent error geometrically as gamma^t, reaching equilibrium in far fewer loops.",
       goal: {
-        prompt: "Switch to Adaptive Depth view and lower Loop Contraction gamma to 0.45 or below.",
+        prompt: "Strengthen the recurrent contraction in Adaptive Depth view so the phase spiral settles onto its fixed point in 5 or fewer iterations.",
+        hint: "Lower Loop Contraction gamma (slider or drag handle left) until the green halting dot appears at step 5 or earlier.",
         check: (sim: LabL8Sim) => sim.view === "depth" && sim.loopContractionFactor <= 0.45,
-        progressText: (sim: LabL8Sim) => `Contraction gamma = ${sim.loopContractionFactor.toFixed(2)} (target <= 0.45)`
+        progressText: (sim: LabL8Sim) => {
+          const res = computeReasoningTestTimeAndAdaptiveDepth({
+            basePassProb: sim.basePassProb,
+            sampleBudgetK: sim.sampleBudgetK,
+            verifierAccuracy: sim.verifierAccuracy,
+            prmBranchFactor: sim.prmBranchFactor,
+            loopContractionFactor: sim.loopContractionFactor,
+            haltThreshold: sim.haltThreshold
+          });
+          return `Halt step = ${res.haltStep} | Contraction gamma = ${sim.loopContractionFactor.toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Contraction Mapping",
@@ -511,41 +560,53 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
         citations: ["snell2024ttc"]
       },
       microCheck: {
-        question: "What mathematical property guarantees convergence in looped latent depth models?",
+        question: "What mathematical guarantee ensures that looping a hidden state through a weight-shared recurrent transformer block converges to one unique answer $h^*$ rather than exploding?",
         options: [
-          "Banach fixed-point contraction mapping (0 < gamma < 1)",
-          "Divergent polynomial growth",
-          "Random stochastic resonance",
-          "Piecewise constant step functions"
+          "Banach's fixed-point theorem for contraction mappings ($0 < \\gamma < 1$), which shrinks state distances geometrically on every pass.",
+          "Unbounded polynomial growth in layer normalization scale weights.",
+          "Injecting random Gaussian noise into every residual connection after step 4.",
+          "Replacing matrix multiplications with piecewise-constant lookup tables."
         ],
         correctIndex: 0,
-        explanation: "Banach contraction ensures that repeated application of a contraction mapping converges uniquely to a fixed point."
+        hint: "Recall what condition on the Lipschitz contraction factor $\\gamma$ forces $\\|h_{t+1} - h^*\\| \\le \\gamma \\|h_t - h^*\\|$.",
+        explanation: "When the update operator has contraction factor $0 < \\gamma < 1$, Banach's fixed-point theorem guarantees a unique fixed point $h^*$ and exponential convergence at rate $\\gamma^t$."
       }
     },
     {
       id: "step-5",
       title: "Adaptive Halting via Residual Thresholds",
-      body: "In the right (or bottom) panel, the purple curve plots the Euclidean **step residual** $\\|h_{t+1} - h_t\\|_2$ across loop iterations `1` to `16`, measuring how strongly the internal thought vector is still moving. The dashed orange horizontal line marks **Halt Threshold epsilon**, the stopping tolerance; computation terminates the first time the curve dips at or below that line. Starting from **Halt Threshold epsilon** $= 0.080$ (halting at step `8` for $\\gamma = 0.68$), lower **Halt Threshold epsilon** to `0.015` or below to demand tighter convergence through step `12`.",
-      tryPrompt: "Lower Halt Threshold epsilon to 0.015 or below.",
+      body: "In Step 4 you changed how fast the internal thought vector contracts. Now look at the right (or bottom) panel in `Adaptive Depth` view, where the purple curve plots the **step residual** $\\|h_{t+1} - h_t\\|_2$ across loops `1` to `16` against the dashed orange **halt threshold** $\\epsilon$. Because the model stops the first step the purple curve drops at or below the dashed line, the current loose tolerance (`0.080`) halts early at step `8`.\n\nWhy does a practitioner tune this stopping tolerance? Tighter tolerance buys extra latent refinement precision at the honest cost of more inference loops. Tighten the halting tolerance so the solver continues refining through at least `12` recurrent loops before settling.",
+      tryPrompt: "Tighten the halting tolerance in Adaptive Depth view so the latent solver continues refining through at least 12 iterations before stopping.",
       presetPatch: { view: "depth", loopContractionFactor: 0.68, haltThreshold: 0.08 },
       bridgePages: [
         {
           id: "bridge-5",
           kicker: "Dynamic Compute",
           title: "Adaptive Halting Criteria",
-          body: "Step 4 showed that a stronger contraction pulls the spiral inward faster, yet a real model does not know the hidden answer $h^*$ in advance to check its true error. Instead, it watches the observable **step residual** $\\|h_{t+1} - h_t\\|_2$ between two consecutive iterations. Under a contraction mapping, small movement between successive states bounds the remaining distance to $h^*$. Easy prompts settle quickly and exit early to save FLOPs, while difficult slow-contracting queries keep looping until the residual crosses $\\epsilon$ or hits the maximum step cap.",
-          callout: "Residual thresholding halts computation as soon as internal states stabilize."
+          body: "Step 4 showed how contraction factor $\\gamma$ controls convergence speed, yet at inference time the network cannot see the unknown target fixed point $h^*$ to check true error directly. Instead, adaptive-depth models monitor the observable **step residual** $\\|h_{t+1} - h_t\\|_2$, measuring how much the hidden state changed on the latest loop.\n\nUnder a Banach contraction with factor $\\gamma$, a small step residual rigorously bounds the unseen distance to equilibrium: $\\|h_t - h^*\\|_2 \\le \\frac{\\gamma}{1 - \\gamma} \\|h_t - h_{t-1}\\|_2$. Comparing that residual against tolerance $\\epsilon$ lets easy fast-contracting prompts exit early to save FLOPs while hard slow-contracting queries keep iterating until they stabilize. Next, tune that precision-versus-latency dial.",
+          callout: "Residual thresholding converts unseen convergence error into a live stopping rule that trades latency for precision."
         }
       ],
       visibleControls: ["view", "haltThreshold", "loopContractionFactor"],
       visibleLayers: ["depthResidual"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "Tightening the tolerance $\\epsilon$ lowers the dashed orange stopping line, forcing the solver to wait through extra exponential decay steps until successive updates differ by less than `0.015`. This lets practitioners trade inference latency directly against latent-state precision per query.",
-      takeaway: "Adaptive residual halting optimizes test-time compute efficiency per query.",
+      whyExplanation: "You just calibrated the precision-versus-latency tradeoff of adaptive halting. Tightening the residual threshold lowers the dashed orange stopping line, forcing the recurrent block to run through extra exponential decay steps (from step 8 out to step 12 or beyond) until successive latent states agree within a much tighter Euclidean tolerance.",
+      takeaway: "Residual halting thresholds trade per-query inference latency directly against latent fixed-point convergence precision.",
       goal: {
-        prompt: "Lower Halt Threshold epsilon to 0.015 or below in Adaptive Depth view.",
+        prompt: "Demand tighter latent-state convergence in Adaptive Depth view so the loop refines through at least 12 iterations before halting.",
+        hint: "Lower Halt Threshold epsilon until the dashed orange line drops low enough on the purple residual curve to push Halt Step to 12 or higher.",
         check: (sim: LabL8Sim) => sim.view === "depth" && sim.haltThreshold <= 0.015,
-        progressText: (sim: LabL8Sim) => `Halt threshold = ${sim.haltThreshold.toFixed(3)} (target <= 0.015)`
+        progressText: (sim: LabL8Sim) => {
+          const res = computeReasoningTestTimeAndAdaptiveDepth({
+            basePassProb: sim.basePassProb,
+            sampleBudgetK: sim.sampleBudgetK,
+            verifierAccuracy: sim.verifierAccuracy,
+            prmBranchFactor: sim.prmBranchFactor,
+            loopContractionFactor: sim.loopContractionFactor,
+            haltThreshold: sim.haltThreshold
+          });
+          return `Halt step = ${res.haltStep} | Tolerance epsilon = ${sim.haltThreshold.toFixed(3)}`;
+        }
       },
       formalization: {
         label: "Halting Condition",
@@ -553,15 +614,16 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
         citations: ["snell2024ttc"]
       },
       microCheck: {
-        question: "When does an adaptive-depth model decide to halt its recurrent reasoning loop?",
+        question: "An adaptive-depth model cannot inspect the unknown true fixed point $h^*$ at inference time. Why can it still stop reliably once $\\|h_{t+1} - h_t\\|_2 \\le \\epsilon$?",
         options: [
-          "When the maximum token limit is reached",
-          "When the step residual $\\|h_{t+1} - h_t\\|_2$ drops below threshold epsilon",
-          "When gradient variance reaches zero",
-          "When verifier accuracy exceeds 99%"
+          "Because reaching the maximum token limit automatically zeros all hidden vectors.",
+          "Because under a contraction mapping ($\\gamma < 1$), a small step-to-step change mathematically bounds the remaining distance to $h^*$.",
+          "Because step residuals equal zero whenever batch gradient variance vanishes.",
+          "Because halting triggers only when an external PRM verifier exceeds 99% accuracy."
         ],
         correctIndex: 1,
-        explanation: "Halting triggers automatically as soon as the latent state stabilizes below tolerance $\\epsilon$."
+        hint: "Use the triangle inequality on a geometric series of step sizes shrinking by $\\gamma$ each step.",
+        explanation: "By the Banach a posteriori error bound, $\\|h_{t+1} - h^*\\|_2 \\le \\frac{\\gamma}{1 - \\gamma} \\|h_{t+1} - h_t\\|_2$, so stopping once the observable step residual drops below $\\epsilon$ guarantees closeness to $h^*$."
       }
     }
   ],
@@ -569,104 +631,206 @@ export const labL8ReasoningRlvrTtcDepth: LabDefinition<LabL8Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Pass@K Scaling Form",
+      title: "Pass@K Independent Rollout Scaling",
       kicker: "Test-Time Compute",
-      question: "How does the probability of finding at least one correct solution scale with sample budget $K$ given base pass probability $p$?",
+      question: "A reasoning model solves a verifiable math problem with single-attempt probability $p = 0.25$. If you draw $K$ independent rollouts and check them with an exact verifier, which formula gives the probability that at least one succeeds?",
       options: [
-        "Linear scaling: p * K",
-        "Logarithmic scaling: ln(1 + pK)",
-        "Exponential reliability: 1 - (1 - p)^K",
-        "Inverse square root: 1 / sqrt(K)"
+        "Linear scaling: $p \\cdot K$, capping abruptly once $pK = 1$.",
+        "Logarithmic scaling: $\\ln(1 + pK)$, which grows slowly for large $K$.",
+        "Complement of joint failure: $1 - (1 - p)^K$, approaching `1.0` exponentially with $K$.",
+        "Inverse square-root scaling: $1 - 1 / \\sqrt{K}$, independent of $p$."
       ],
       correctIndex: 2,
-      hint: "Consider the complement probability that all $K$ independent samples fail.",
-      explanation: "The probability that all $K$ independent rollouts fail is $(1 - p)^K$, so at least one succeeds with $1 - (1 - p)^K$."
+      hint: "Compute the probability that every single one of the $K$ independent rollouts fails simultaneously.",
+      explanation: "Each attempt fails independently with probability $(1 - p)$, so all $K$ fail with probability $(1 - p)^K$, leaving Pass@K $= 1 - (1 - p)^K$."
     },
     {
       id: "quiz-2",
-      title: "ORM vs PRM",
+      title: "Process vs Outcome Verification",
       kicker: "Verifiers",
-      question: "What is the primary architectural distinction between Outcome Reward Models (ORMs) and Process Reward Models (PRMs)?",
+      question: "Why does compute-matched Process Reward Model (PRM) beam search beat Outcome Reward Model (ORM) Best-of-N by a wide margin on multi-step proofs?",
       options: [
-        "ORMs evaluate final answers only, whereas PRMs score individual intermediate reasoning steps",
-        "PRMs require no neural network while ORMs require large language models",
-        "ORMs are exclusively used for reinforcement learning without verifiers",
-        "PRMs operate only on single-token completions"
+        "PRMs grade intermediate steps and prune flawed branches early, whereas ORMs wait until full trajectories finish and waste compute on broken chains.",
+        "PRMs require no trained neural network while ORMs require a 70B verifier.",
+        "ORMs can only rank a single rollout ($N = 1$) at a time.",
+        "PRMs operate only on single-token answers without multi-step reasoning."
       ],
       correctIndex: 0,
-      hint: "Think about whether supervision is applied at the end or throughout the trace.",
-      explanation: "ORMs inspect only the final outcome, while PRMs provide granular supervision across intermediate proof steps."
+      hint: "Compare when each grader catches an early derivation error during a 4-step proof.",
+      explanation: "Scoring partial prefixes lets PRM beam search discard wrong paths immediately and dedicate remaining compute to valid derivations, multiplying search sample efficiency."
     },
     {
       id: "quiz-3",
-      title: "GRPO Advantage Calculation",
+      title: "Critic-Free GRPO Advantages",
       kicker: "RLVR",
-      question: "How does Group Relative Policy Optimization (GRPO) compute advantages without a separate value critic?",
+      question: "In DeepSeek-R1 style RLVR training, how does Group Relative Policy Optimization (GRPO) compute policy advantages without keeping a separate neural value critic in GPU memory?",
       options: [
-        "By setting all advantages equal to the global reward sum",
-        "By normalizing rewards relative to the mean and standard deviation within each rollout group",
-        "By using historical running averages across the entire dataset",
-        "By eliminating advantage estimation entirely"
+        "By setting every rollout's advantage equal to the unnormalized sum of rewards across the batch.",
+        "By sampling $G$ rollouts per prompt, grading them with deterministic verifiers, and normalizing each reward against the group's mean and standard deviation.",
+        "By replacing advantages with a fixed global moving average across the entire pretraining corpus.",
+        "By training only on the single longest rollout in each group and discarding shorter correct traces."
       ],
       correctIndex: 1,
-      hint: "Look at group statistics across $G$ sampled rollouts.",
-      explanation: "GRPO normalizes group rewards to zero mean and unit variance, serving as baseline-free advantage estimates."
+      hint: "Recall the formula $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$ computed across $G$ rollouts for the same prompt.",
+      explanation: "GRPO replaces the learned value network with empirical group statistics across $G$ sampled completions per prompt, delivering zero-centered advantages at roughly half the trainable model memory."
     },
     {
       id: "quiz-4",
-      title: "Contractive Latent Loops",
+      title: "Why Recurrent Depth Requires Contraction",
       kicker: "Adaptive Depth",
-      question: "Why is contractive mapping ($\\gamma < 1$) important in recurrent latent depth models?",
+      question: "A looped-depth transformer applies $h_{t+1} = \\gamma R_\\theta h_t + (1 - \\gamma) b^*$ repeatedly through a shared block. What happens if $\\gamma \\ge 1$ instead of $0 < \\gamma < 1$?",
       options: [
-        "It speeds up single-token generation without recurrence",
-        "It guarantees that all training data is memorized perfectly",
-        "It replaces the attention mechanism with convolutions",
-        "It prevents hidden states from exploding and ensures convergence to a unique fixed point"
+        "Single-token inference speeds up while convergence becomes instant in 1 step.",
+        "The network memorizes the entire training corpus with zero generalization error.",
+        "Self-attention automatically simplifies into a 1D convolution.",
+        "Banach contraction fails, allowing hidden states to oscillate indefinitely or explode instead of settling to a unique fixed point."
       ],
       correctIndex: 3,
-      hint: "Banach fixed-point theorem ensures unique stable attractors under contraction.",
-      explanation: "Contractive updates guarantee that recurrent iterations converge stably rather than diverging or oscillating."
+      hint: "Consider how radial error $\\gamma^t$ evolves as $t$ grows when $\\gamma < 1$ versus $\\gamma \\ge 1$.",
+      explanation: "Strict contraction ($0 < \\gamma < 1$) guarantees geometric decay $\\gamma^t \\to 0$ toward a unique attractor $h^*$. At $\\gamma \\ge 1$, perturbations persist or blow up across loops."
     },
     {
       id: "quiz-5",
-      title: "Adaptive Halting Criterion",
+      title: "Tightening the Adaptive Halt Threshold",
       kicker: "Efficiency",
-      question: "What halting condition determines when a looped reasoning model stops processing further recurrent steps?",
+      question: "In an adaptive-depth model with contraction factor $\\gamma = 0.68$, you tighten the halting tolerance $\\epsilon$ from `0.080` down to `0.015`. What is the direct operational effect?",
       options: [
-        "Fixed maximum iteration count of exactly 100",
-        "When the step-to-step hidden state residual $\\|h_{t+1} - h_t\\|_2$ drops at or below epsilon",
-        "When the loss function reaches exact zero",
-        "When the temperature parameter hits zero"
+        "The model halts earlier on every query because smaller $\\epsilon$ is easier to cross.",
+        "The loop runs more recurrent iterations (e.g., from step `8` to step `12`) until the step residual $\\|h_{t+1} - h_t\\|_2$ drops below `0.015`, trading extra compute for tighter convergence.",
+        "The contraction factor $\\gamma$ automatically resets to `0.99` to compensate.",
+        "The model switches from continuous latent looping back to Best-of-N text sampling."
       ],
       correctIndex: 1,
-      hint: "Check when state updates become smaller than tolerance epsilon.",
-      explanation: "Adaptive depth models halt dynamically as soon as the state change residual drops below threshold $\\epsilon$."
+      hint: "Trace where a lower horizontal dashed line intersects a monotonically decaying residual curve.",
+      explanation: "Lowering $\\epsilon$ moves the stopping threshold closer to zero on the decaying residual curve, requiring more recurrent passes to satisfy $\\|h_{t+1} - h_t\\|_2 \\le \\epsilon$ and yielding higher fixed-point precision."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "DeepSeek-R1 Incentivizing Reasoning Capability via RL",
-      category: "architecture",
-      markdown: "DeepSeek-R1 demonstrates that large-scale reinforcement learning with verifiable rewards (RLVR) directly unlocks long-chain reasoning, self-correction, and reflection behaviors without requiring extensive human-annotated chain-of-thought demonstrations.",
-      formula: "A_i = \\frac{R_i - \\mu(R)}{\\sigma(R) + \\epsilon}",
-      citations: ["deepseekr1_2025"]
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Pass@K Estimator, Unbiased Sampling, and Compute-Optimal Scaling",
+      category: "theory",
+      markdown: "Given $n \\ge K$ independent rollouts of which $c$ pass an exact verifier, the unbiased empirical estimator of Pass@K is $1 - \\binom{n-c}{K} / \\binom{n}{K}$, which equals $1 - (1 - p)^K$ in expectation for i.i.d. Bernoulli($p$) draws. Snell et al. (2024) showed that on problems where $p$ is neither near `0` nor near `1`, investing test-time FLOPs in sampling and verification often matches or beats scaling pretraining parameters by over `10x` at fixed total compute.",
+      formula: "\\text{Pass@K} = 1 - (1 - p)^K, \\qquad \\widehat{\\text{Pass@K}} = 1 - \\frac{\\binom{n - c}{K}}{\\binom{n}{K}}",
+      citations: ["snell2024ttc", "deepseekr1_2025"]
     },
     {
-      id: "dd-2",
-      title: "Scaling Test-Time Compute for LLM Reasoning",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "ORM Best-of-N vs 4-Step PRM Beam Markov Chain",
       category: "theory",
-      markdown: "Snell et al. (2024) formalize test-time compute scaling laws, analyzing trade-offs between Best-of-N outcome search, PRM tree search, and compute-optimal allocation across verification and generation budgets.",
-      formula: "\\text{Pass@K} = 1 - (1 - p)^K",
+      markdown: "In this lab's exact simulation, ORM Best-of-N with $N$ rollouts and verifier sensitivity $v$ succeeds with probability $\\sum_{c=1}^N \\binom{N}{c} p^c (1-p)^{N-c} \\frac{c v}{c v + (N-c)(1-v)}$. By contrast, a 4-step PRM beam search with per-step success $q_{\\text{step}} = p^{1/4}$ and beam width $W$ evolves as a Markov chain over the count $g \\in \\{0, \\dots, W\\}$ of valid prefixes, sampling top-$W$ survivors via Wallenius weighted draws without replacement at each depth.",
+      formula: "P_{\\text{ORM}}(N) = \\sum_{c=1}^N \\binom{N}{c} p^c (1-p)^{N-c} \\frac{c v}{c v + (N-c)(1-v)}",
       citations: ["snell2024ttc"]
     },
     {
-      id: "dd-3",
-      title: "Recurrent Latent Depth & Adaptive Halting Systems",
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "DeepSeek-R1 RLVR Objective and GRPO Surrogate Clipping",
+      category: "architecture",
+      markdown: "DeepSeekMath and DeepSeek-R1 optimize the clipped GRPO objective over $G$ rollouts $\\{o_1, \\dots, o_G\\}$ sampled from $\\pi_{\\theta_{\\text{old}}}$ for prompt $q$: each rollout receives binary verifiable accuracy plus format reward $R_i$, standardized into $A_i = (R_i - \\mu_R) / (\\sigma_R + \\epsilon)$ and broadcast across all tokens of $o_i$. Combining PPO-style ratio clipping with a direct KL penalty against $\\pi_{\\mathrm{ref}}$ unlocks emergent self-verification and backtracking behaviors without human chain-of-thought labels.",
+      formula: "\\mathcal{J}_{\\text{GRPO}}(\\theta) = \\frac{1}{G}\\sum_{i=1}^G \\min\\!\\left(\\rho_i A_i,\\; \\text{clip}(\\rho_i, 1-\\varepsilon, 1+\\varepsilon) A_i\\right) - \\beta D_{\\mathrm{KL}}(\\pi_\\theta \\parallel \\pi_{\\mathrm{ref}})",
+      citations: ["deepseekr1_2025", "shao2024"]
+    },
+    {
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Banach Fixed-Point Theorem and Deep Equilibrium Transformers",
+      category: "theory",
+      markdown: "A map $F: \\mathcal{H} \\to \\mathcal{H}$ on a complete metric space is a $\\gamma$-contraction if $\\|F(u) - F(v)\\| \\le \\gamma \\|u - v\\|$ for some $\\gamma \\in (0, 1)$. For the looped update $F(h) = \\gamma R_\\theta h + (1 - \\gamma) b^*$ where $R_\\theta$ is an orthogonal rotation ($\\|R_\\theta\\|_2 = 1$), the Lipschitz constant is exactly $\\gamma$. Banach's theorem guarantees a unique fixed point $h^* = (I - \\gamma R_\\theta)^{-1}(1 - \\gamma) b^*$ and exponential convergence $\\|h_t - h^*\\|_2 = \\gamma^t \\|h_0 - h^*\\|_2$.",
+      formula: "h^* = (I - \\gamma R_\\theta)^{-1}(1 - \\gamma) b^*, \\qquad \\|h_t - h^*\\|_2 \\le \\gamma^t \\|h_0 - h^*\\|_2",
+      citations: ["snell2024ttc", "vaswani2017attention"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "A Posteriori Error Bounds for Residual Halting",
+      category: "theory",
+      markdown: "Using the triangle inequality over future iterates $h_{t+k}$, a $\\gamma$-contraction satisfies $\\|h_t - h^*\\|_2 \\le \\sum_{k=0}^\\infty \\|h_{t+k+1} - h_{t+k}\\|_2 \\le \\frac{1}{1 - \\gamma} \\|h_{t+1} - h_t\\|_2$ and equivalently $\\|h_{t+1} - h^*\\|_2 \\le \\frac{\\gamma}{1 - \\gamma} \\|h_{t+1} - h_t\\|_2$. Consequently, checking the observable step residual $\\|h_{t+1} - h_t\\|_2 \\le \\epsilon$ provides a rigorous upper bound on unseen distance to the fixed-point solution $h^*$, though notice that slow contractions ($\\gamma \\to 1^-$) inflate the multiplier $\\gamma / (1 - \\gamma)$.",
+      formula: "\\|h_{t+1} - h^*\\|_2 \\le \\frac{\\gamma}{1 - \\gamma} \\|h_{t+1} - h_t\\|_2 \\le \\frac{\\gamma}{1 - \\gamma}\\,\\epsilon",
+      citations: ["snell2024ttc"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Coverage vs Precision: Why Pass@K Can Mask Weak Single-Try Calibration",
+      category: "theory",
+      markdown: "Pass@K measures **coverage** (whether the model can generate a valid answer at least once in $K$ tries), not **selection accuracy** when no oracle verifier is available. On tasks without programmatic unit tests, majority voting (self-consistency) converts Pass@K coverage into single-answer accuracy only when the correct answer is the most frequent mode; if a systematic misconception dominates, scaling $K$ without a verifier can actually sharpen confidence in the wrong answer.",
+      formula: "K_{\\text{req}}(p, \\delta) = \\left\\lceil \\frac{\\ln \\delta}{\\ln(1 - p)} \\right\\rceil \\approx \\frac{\\ln(1 / \\delta)}{p}",
+      citations: ["snell2024ttc", "deepseekr1_2025"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Credit Assignment and Monte Carlo Rollout Labeling for PRMs",
+      category: "architecture",
+      markdown: "Training a Process Reward Model traditionally required costly human step-level labels (such as PRM800K). Modern automated pipelines replace manual labeling with **Monte Carlo estimation**: from each intermediate prefix $s_{1:t}$, sample $M$ completions and define the step label as the empirical fraction that reach a verifiable final answer. This converts exact final-answer verifiers into dense step-level supervision for PRM training.",
+      formula: "\\hat{v}(s_{1:t}) = \\frac{1}{M} \\sum_{m=1}^M \\mathbb{1}\\!\\left\\{\\text{Verify}(s_{1:t} \\oplus c^{(m)}) = 1\\right\\}",
+      citations: ["snell2024ttc", "shao2024"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Compute-Optimal Allocation Between Base Model Size and PRM Search",
       category: "systems",
-      markdown: "Adaptive computation architectures share transformer weight layers recurrently, applying contractive fixed-point iterations and residual tolerance checks to allocate variable FLOP budgets dynamically per query.",
-      formula: "\\|h_{t+1} - h_t\\| \\le \\epsilon",
+      markdown: "Snell et al. (2024) demonstrated that optimal test-time strategy depends strongly on prompt difficulty. On easy prompts ($p > 0.5$), sequential revision or lightweight Best-of-N uses fewer FLOPs than tree search. On medium-to-hard prompts ($p \\in [0.05, 0.30]$), a smaller base generator paired with PRM beam search outperforms a `14x` larger model run at $K = 1$, because prefix pruning avoids exponentially wasted token generations.",
+      formula: "C_{\\text{search}} = C_{\\text{gen}}(N, S) + C_{\\text{verif}}(N, S_{\\text{steps}})",
+      citations: ["snell2024ttc", "kaplan2020scaling"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Zero-Variance Groups, Length Bias, and Dr. GRPO Refinements",
+      category: "theory",
+      markdown: "When all $G$ sampled rollouts for a prompt receive identical verifiable reward (all `0` or all `1`), $\\sigma_R = 0$ and every standardized advantage $A_i = 0$, contributing zero gradient while still spending rollout FLOPs. Dynamic sampling filters out zero-variance prompts during batch construction. Furthermore, dividing by $\\sigma_R$ gives harder prompts with rare `1/8` wins extra gradient weight, and removing length normalization biases prevents models from inflating wrong chains to dilute per-token negative penalties.",
+      formula: "\\sigma_R = 0 \\implies A_i = 0 \\;\\;\\forall i \\in \\{1, \\dots, G\\}",
+      citations: ["deepseekr1_2025", "shao2024"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Why RLVR Resists Reward Hacking Compared to Learned RM-RLHF",
+      category: "systems",
+      markdown: "In preference-based RLHF ([Lab L.7](#lab=rlhf-ppo-boltzmann-dpo-alignment)), the neural reward model is a fallible surrogate whose errors grow under KL drift. In RLVR, the reward function is an exact executable check (unit tests, Lean proof kernel, or canonical symbolic equivalence) with zero out-of-distribution approximation error on correctness, though subtle specification loopholes (like hardcoding test inputs or skipping edge cases) must still be guarded by held-out test suites.",
+      formula: "R_{\\text{RLVR}}(x, y) = \\mathbb{1}\\!\\left\\{\\text{Verifier}(x, y) = \\text{Pass}\\right\\} + \\lambda_{\\text{fmt}}\\, R_{\\text{format}}(y)",
+      citations: ["deepseekr1_2025", "ouyang2022instructgpt"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Parameter Efficiency of Looped Transformers vs Deep Unrolled Stacks",
+      category: "architecture",
+      markdown: "Unrolling one shared transformer block for $T$ recurrent iterations achieves effective computational depth $T$ while storing only $1/T$ the weights in HBM. During memory-bound decoding ([Lab L.6](#lab=llm-serving-paged-kv-speculative-peft-ptq)), reusing the same block weights across loops keeps them warm in on-chip SRAM/L2 cache, raising arithmetic intensity while decoupling reasoning depth from total parameter count.",
+      formula: "N_{\\text{params}}(\\text{Looped-}T) = \\frac{1}{T} N_{\\text{params}}(\\text{Unrolled-}T), \\qquad \\text{Depth}_{\\text{eff}} = T",
+      citations: ["vaswani2017attention", "snell2024ttc"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Spectral Radius Stability and Implicit Differentiation Through Fixed Points",
+      category: "theory",
+      markdown: "For general nonlinear recurrent blocks $h_{t+1} = F_\\theta(h_t, x)$, local convergence near $h^*$ requires the Jacobian spectral radius $\\rho(\\partial F_\\theta / \\partial h^*) < 1$. During training, backpropagating through $T$ loops costs $O(T)$ activation memory, whereas the **Implicit Function Theorem** computes exact gradients at $h^*$ in $O(1)$ memory by solving a single linear system $(I - J_F^\\top) v = \\partial \\mathcal{L} / \\partial h^*$ at the equilibrium point.",
+      formula: "\\frac{\\partial h^*}{\\partial \\theta} = \\left(I - \\frac{\\partial F_\\theta}{\\partial h^*}\\right)^{-1} \\frac{\\partial F_\\theta}{\\partial \\theta}",
+      citations: ["snell2024ttc"]
+    },
+    {
+      id: "dd-bridge-5",
+      slideId: "bridge-5",
+      title: "Batching Heterogeneous Halting Times on Parallel GPUs",
+      category: "systems",
+      markdown: "Adaptive halting poses a classic GPU systems challenge: inside a batch of $B$ queries, easy prompts may satisfy $\\|h_{t+1} - h_t\\|_2 \\le \\epsilon$ at step `4` while hard prompts continue to step `16`. Naive synchronous batching wastes FLOPs padding halted rows until the slowest prompt finishes. Production adaptive-depth servers solve this with **token/request compaction** (removing converged entries from the active tensor at each loop step) or **ponder-cost regularization** to bound worst-case loop skew.",
+      formula: "C_{\\text{avg}} = \\frac{1}{B} \\sum_{i=1}^B T_{\\text{halt}}(x_i) \\ll T_{\\max}",
+      citations: ["snell2024ttc"]
+    },
+    {
+      id: "dd-step-5",
+      slideId: "step-5",
+      title: "Log-Linear Iteration Scaling with Halting Tolerance Epsilon",
+      category: "theory",
+      markdown: "Because the step residual decays geometrically as $\\|h_{t+1} - h_t\\|_2 = \\gamma^t \\|h_1 - h_0\\|_2$, solving $\\gamma^t r_0 \\le \\epsilon$ gives the exact halting step $T_{\\text{halt}}(\\epsilon) = \\lceil \\ln(\\epsilon / r_0) / \\ln \\gamma \\rceil$. Consequently, cutting tolerance $\\epsilon$ by a factor of `10x` adds only a constant $\\ln(10) / \\ln(1 / \\gamma)$ extra loops, giving practitioners predictable logarithmic latency control over convergence precision.",
+      formula: "T_{\\text{halt}}(\\epsilon) = \\left\\lceil \\frac{\\ln(\\epsilon / \\|h_1 - h_0\\|_2)}{\\ln \\gamma} \\right\\rceil",
       citations: ["snell2024ttc"]
     }
   ],

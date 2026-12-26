@@ -500,8 +500,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-1-averaging-crash",
       kicker: "Multimodal Averaging",
       title: "Why MSE Loss Averages Two Safe Paths Into a Crash",
-      body: "Suppose a robot must dodge a round center pillar: sweeping cleanly Left (`-z`) and sweeping cleanly Right (`+z`) are both valid demonstrations. Yet a naive neural network trained with **MSE / L1 loss** (minimizing average squared or absolute error) learns to predict the straight-line midpoint between Left and Right, steering right through the obstacle! On screen is that top-down arena showing Left/Right modes alongside the purple path.",
-      callout: "Standard regression loss averages two safe avoidance branches straight into the center obstacle.",
+      body: "Imagine teaching a robot arm to sweep around a round pillar sitting dead center on a table. Half of your human demonstrations curve cleanly around the Left ($-z$), and the other half curve cleanly around the Right ($+z$). Both choices succeed completely, making the task **multimodal** (having multiple distinct valid answers for the exact same camera image).\n\nWhat breaks if we train a standard neural network with **MSE or L1 regression loss** (minimizing average squared or absolute distance to demonstrations)? The mathematical average of going Left and going Right is steering straight through the middle of the pillar! That crash is a **neural-loss artifact**, not a flaw in the demonstrations. On screen right now is that top-down arena showing the two safe dashed branches alongside the purple robot path. Next, we see how ACT adds a latent style dial to choose one branch cleanly.",
+      callout:
+        "Standard regression loss averages two valid avoidance branches straight into the center obstacle.",
       presetPatch: { mode: "act", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena"],
       focusHandles: [],
@@ -513,8 +514,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-2-act-cvae",
       kicker: "ACT & CVAE",
       title: "Style Dial z, KL Regularization β, and Posterior Collapse",
-      body: "**Action Chunking with Transformers (`ACT`)** adds a **CVAE** (Conditional Variational Autoencoder) with a hidden **style dial `z`** telling the decoder which branch to pick (`z < 0` Left, `z > 0` Right). During training, **KL penalty `β · D_KL`** (Kullback-Leibler divergence) pulls `z` gently toward a standard bell curve `N(0, I)` so it generalizes. Crank `β` too high (`1.65` here) and **posterior collapse** crushes effective latent `z_eff -> 0`, erasing the dial and crashing down the middle!",
-      callout: "Too much KL penalty β collapses z_eff -> 0, making the decoder ignore branch cues and crash.",
+      body: "Slide 1 showed why plain regression averages Left and Right demonstrations into a collision. **Action Chunking with Transformers (ACT)** tackles multimodality using a **Conditional Variational Autoencoder (CVAE)** that learns a hidden **style dial** $z$: setting $z < 0$ commits the action decoder to the Left branch, while $z > 0$ commits to the Right branch.\n\nTo keep that style space smooth and sampleable at test time, training adds a **KL divergence penalty** $\\beta\\,D_{\\text{KL}}$ (measuring how far the encoder's latent distribution strays from a standard bell curve $\\mathcal{N}(0, I)$). Watch what happens on screen when weight $\\beta$ is set too strong (`1.65` here): **posterior collapse** crushes effective latent strength $z_{\\text{eff}} \\to 0$. The decoder ignores the style dial altogether and crashes straight back into the center obstacle. Next, we see a second subtle trap inside ACT's overlapping chunk buffer.",
+      callout:
+        "Excessive KL penalty β triggers posterior collapse (z_eff -> 0), erasing branch cues and crashing straight into the pillar.",
       presetPatch: { mode: "act", klBeta: 1.65, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena"],
       focusHandles: [],
@@ -526,8 +528,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-3-temporal-ensembling",
       kicker: "Temporal Ensembling",
       title: "Overlapping Chunks exp(-m·j) and the Mode-Flip Trap",
-      body: "Even with a healthy dial `z`, **ACT** predicts a fresh overlapping action chunk every frame and blends them with exponential weights **`exp(-m·j)`** (shown by the purple/blue bars below: small `m` blends long history smoothly; large `m` trusts the newest chunk). That smooths jitter along one branch, yet if consecutive frames flip modes (Left then Right), linear blending averages them straight back into the pillar!",
-      callout: "Exponential ensembling crashes whenever consecutive chunks alternate between Left and Right branches.",
+      body: "Slide 2 showed how tuning $\\beta$ carefully preserves a healthy style dial $z$. To smooth out jitter between camera frames, **ACT** predicts a fresh overlapping action chunk at every tick and blends old and new predictions with exponential weights $\\exp(-m\\cdot j)$, shown by the purple and blue bars below. Here $j$ counts chunk age: small decay $m$ averages across a long history smoothly, whereas large $m$ trusts the oldest committed chunk.\n\nThat linear blending works beautifully as long as every frame picks the same side of the pillar. Now watch the **mode-flip trap** active on screen right now: if frame $k$ chooses Left ($-z$) and frame $k+1$ flips Right ($+z$), averaging two perfectly safe trajectories cancels their sideways bend straight back into a center collision! Next, we see how Diffusion Policy avoids cross-mode averaging completely.",
+      callout:
+        "Exponential ensembling smooths unimodal jitter, yet linearly averaging alternating Left and Right chunks crashes straight into the obstacle.",
       presetPatch: { mode: "act", klBeta: 0.2, modeSwitch: true, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena", "act-ensemble"],
       focusHandles: [],
@@ -539,8 +542,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-4-diffusion-idea",
       kicker: "Diffusion Policy",
       title: "Denoising One Coherent Chunk Over Receding Horizon (To, Tp, Ta)",
-      body: "**Diffusion Policy** drops single-point averaging altogether: it starts from random Gaussian static noise and iteratively denoises **one coherent action chunk** without mixing branches. It follows a **receding horizon `(T_o, T_p, T_a)`**: read the last `T_o = 2` camera observations, predict `T_p = 32` future motor steps, and execute only the shaded purple slice of `T_a = 8` steps before replanning fresh!",
-      callout: "Executing a short slice T_a of one denoised chunk commits cleanly to one mode before replanning.",
+      body: "Slides 1 through 3 exposed both CVAE collapse and linear chunk-averaging collisions. **Diffusion Policy** replaces single-shot regression with iterative generative denoising: starting from random Gaussian static noise, the network sculpts **one coherent action chunk** belonging cleanly to a single valid mode without ever averaging opposite branches.\n\nLook at the trajectory view now on screen, which illustrates **receding-horizon control** $(T_o, T_p, T_a)$. The policy reads the latest $T_o = 2$ camera frames, denoises a full $T_p = 32$-step future trajectory, and executes only the shaded purple window of $T_a = 8$ steps before replanning fresh. Committing to $T_a$ steps keeps the robot firmly on one side of an obstacle while still adapting fast enough to external disturbances. Next, we compare fast DDIM denoising steps and neural backbones on sharp velocity reversals.",
+      callout:
+        "Executing a short receding-horizon slice T_a from one denoised chunk commits cleanly to one mode without cross-branch averaging.",
       presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["diffusion-traj"],
       focusHandles: [],
@@ -552,8 +556,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-5-ddim-backbone",
       kicker: "DDIM & Backbones",
       title: "DDIM Steps and 1D Conv vs Temporal Self-Attention",
-      body: "Instead of slow 1000-step stochastic `DDPM` sampling, **`DDIM`** runs fast deterministic denoising in ~10 steps (purple RMSE bars below). Backbone wiring still matters at sharp turns: orange **`1D Conv`** kernels average neighboring timesteps and round off the sharp green velocity reversal peak, whereas blue **Temporal Self-Attention** links distant steps directly to keep rapid reversals crisp.",
-      callout: "Temporal Self-Attention preserves sharp velocity reversals that local 1D convolutions smooth down.",
+      body: "Slide 4 introduced Diffusion Policy's receding-horizon chunk execution. Classic stochastic diffusion (**DDPM**) requires up to `1000` slow reverse steps, far too sluggish for a live robot. **DDIM** (Denoising Diffusion Implicit Models) runs deterministic reverse steps so the purple RMSE error bars below collapse cleanly in around `10` steps.\n\nEven with fast DDIM sampling, the neural backbone wiring still governs how accurately a robot executes sudden direction reversals such as tapping or rapid pushing. Look at the sharp green dashed peak on screen right now: an orange **1D Temporal Convolution** kernel averages adjacent timesteps and rounds off that sharp corner, whereas blue **Temporal Self-Attention** links distant steps directly to preserve the crisp velocity reversal. Next, we zoom out to compare real hardware budgets across the 2026 VLA landscape.",
+      callout:
+        "Local 1D temporal convolutions smooth down sharp velocity reversals, whereas Temporal Self-Attention keeps sudden direction switches crisp.",
       presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "conv1d", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["diffusion-traj", "diffusion-ddim"],
       focusHandles: [],
@@ -565,8 +570,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-6-pareto-axes",
       kicker: "Hardware Budgets",
       title: "Reading Latency, VRAM, the Pareto Frontier, and SLA Crosshairs",
-      body: "Now switch to the 2026 architecture scatter: horizontal axis is **inference latency** in ms (left is faster), vertical axis is **VRAM** (GPU memory in GB, log scale), and bubble size shows parameter count (`B`). The dashed purple **Pareto frontier** connects models where no rival beats them on *both* speed and memory. Green **`SLA`** crosshairs (Service-Level Agreement) mark your hard latency and memory deployment box.",
-      callout: "Only models inside the bottom-left green SLA box meet both your control speed and GPU memory limits.",
+      body: "Slides 1 through 5 traced how robot policies evolved from CVAE chunking to attention-based diffusion. Now switch to the 2026 architecture scatter map to examine deployment constraints on real robot GPUs. The horizontal axis shows **inference latency** in milliseconds (left means faster control rate), the vertical axis shows **VRAM** (GPU memory footprint in GB on a log scale), and bubble size encodes parameter count (billions of weights).\n\nLook at two key overlays on this plot. The dashed purple **Pareto frontier** connects models where no rival beats them on *both* speed and memory simultaneously. The green **SLA** (Service-Level Agreement) crosshairs carve out your hard latency and memory deployment box: only architectures sitting inside the bottom-left green quadrant fit your onboard hardware budget. Next, we trace the three architectural waves across this map.",
+      callout:
+        "Only models inside the bottom-left green SLA box satisfy both your real-time latency limit and onboard GPU VRAM budget.",
       presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["lineage-pareto"],
       focusHandles: [],
@@ -578,8 +584,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       id: "intro-7-2026-shift",
       kicker: "2026 Landscape",
       title: "Three Waves: Autoregressive Tokens to Parallel Flow and WAMs",
-      body: "Look at the three waves across the scatter map: (1) early autoregressive token VLAs (`RT-2`, `OpenVLA`, ~3 to 5 Hz) generate discrete bins one by one; (2) 2025 to 2026 parallel continuous `L1` and flow-matching chunks (`OpenVLA-OFT`, `π₀-FAST`, `SmolVLA`, `π₀.₅`, 45 to 71 Hz) shift speed >10×; (3) scaled `14B` video+action World-Action Models (`DreamZero`) trade extra VRAM for broad physical prediction.",
-      callout: "Parallel continuous heads and reusable VLM caches lift edge VLA control rates from ~4 Hz to 45-71 Hz.",
+      body: "Slide 6 taught us how to read the latency-versus-VRAM Pareto map. Now follow the three historical waves spanning the scatter plot from right to left. Wave 1 (early autoregressive token VLAs like **RT-2** and **OpenVLA**) emits `256`-bin discrete tokens sequentially, trapping control speed around `3` to `5 Hz`.\n\nWave 2 (`2025` to `2026` parallel continuous heads like **OpenVLA-OFT**, $\\pi_0$-**FAST**, **SmolVLA**, and $\\pi_{0.5}$) replaces slow sequential decoding with parallel L1 chunks or cached flow-matching experts, leaping more than `10x` leftward to `45` to `71 Hz`. Wave 3 (**DreamZero** and scaled `14B` World-Action Models) trades extra VRAM for joint video-and-action physical prediction. Next, you will explore every failure mode and Pareto tradeoff yourself.",
+      callout:
+        "Parallel continuous heads and reusable VLM caches leapfrogged VLA control rates by more than 10x, from ~4 Hz to 45 to 71 Hz.",
       presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["lineage-pareto"],
       focusHandles: [],
@@ -592,9 +599,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
     {
       id: "act-cvae-collapse",
       title: "ACT CVAE: Bimodal Paths & KL Collapse",
-      body: "We start with Action Chunking with Transformers (`ACT`) dodging a circular obstacle. Its conditional VAE compresses left-or-right choices into latent `z`, while KL weight `β` pulls `z` toward standard normal `N(0, I)`, shrinking effective latent amplitude `z_eff`. Raise `β >= 1.20` to trigger posterior collapse (`z_eff -> 0`) and watch the purple path average straight into the center obstacle.",
+      body: "Let us test ACT's conditional VAE on the circular obstacle arena directly. Right now, KL regularization weight $\\beta$ is modest (`0.25`), so the style latent $z$ retains strong amplitude ($z_{\\text{eff}}$ stays large) and the purple trajectory sweeps safely around one side of the center pillar with plenty of clearance.\n\nRecall from Slide 2 that over-weighting the KL penalty forces the learned posterior $q_\\phi(z \\mid o_t, a)$ back onto the uninformative prior $\\mathcal{N}(0, I)$, erasing branch information. Increase the KL regularization weight until **posterior collapse** shrinks $z_{\\text{eff}}$ toward zero and drags the purple path straight into a collision with the center obstacle.",
       tryPrompt:
-        "Raise **CVAE KL Weight** $\\beta$ to $\\ge 1.20$ until posterior collapse steers the path straight into the obstacle.",
+        "Over-regularize the CVAE latent space with the KL penalty control until posterior collapse wipes out branch separation and crashes the path into the obstacle.",
       presetPatch: {
         mode: "act",
         klBeta: 0.25,
@@ -612,7 +619,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Raise CVAE KL Weight β ≥ 1.20 to trigger posterior collapse and obstacle collision",
+        prompt: "Trigger CVAE posterior collapse so the action decoder ignores left-versus-right style cues and collides with the center obstacle.",
+        hint: "Push the CVAE KL Weight β slider upward while watching effective latent z_eff shrink toward zero and the trajectory bend into the pillar.",
         check: (sim, params) => {
           const act = simulateActEnsemble({
             latentZ: sim.latentZ,
@@ -631,20 +639,20 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
             modeSwitch: Boolean(params.modeSwitch)
           });
           const clear = act.minObstacleDist - act.obstacleRadius;
-          return `β = ${beta.toFixed(2)} / 1.20 · z_eff = ${act.zEffective.toFixed(2)} · ${act.collided ? "COLLISION ✓" : `Clear ${clear.toFixed(3)} m`}`;
+          return `β = ${beta.toFixed(2)} · z_eff = ${act.zEffective.toFixed(2)} · ${act.collided ? "COLLISION ✓" : `Clearance ${clear.toFixed(3)} m`}`;
         },
         insight:
           "Over-weighting KL regularization forces the posterior toward N(0, I), collapsing z_eff → 0 onto the colliding bimodal mean."
       },
       whyExplanation:
-        "Cranking up the KL penalty squeezed the latent style variable toward zero, forcing the action decoder to ignore left-versus-right branch cues and emit the colliding average path. That failure mode explains why robotics teams carefully tune or replace VAEs with generative diffusion and flow heads on multimodal tasks.",
+        "You just triggered classic VAE posterior collapse on a bimodal manipulation task. Cranking up $\\beta$ made matching the standard Gaussian prior cheaper than transmitting the left-versus-right demonstration bit through $z$, driving $z_{\\text{eff}} \\to 0$ and leaving the decoder to minimize L1 loss by predicting the colliding straight-line midpoint.",
       takeaway:
         "Excessive KL penalty β causes CVAE posterior collapse, averaging bimodal left/right trajectories straight into obstacles.",
       formalization: {
         label: "ACT CVAE Objective & Posterior Collapse",
         formula:
           "\\mathcal{L}_{\\text{ACT}} = \\|\\hat{a}_{t:t+K} - a_{t:t+K}\\|_1 + \\beta\\, D_{\\text{KL}}\\!\\left(q_\\phi(z\\mid o_t, a_{t:t+K}) \\,\\|\\, \\mathcal{N}(0, I)\\right)",
-        note: "As $\\beta$ grows, $q_\\phi(z\\mid o_t, a)$ collapses toward $\\mathcal{N}(0,I)$, driving $z_{\\text{eff}} \\to 0$ and merging left/right branches [@act2023].",
+        note: "As $\\beta$ grows, $q_\\phi(z\\mid o_t, a)$ collapses toward $\\mathcal{N}(0,I)$, driving $z_{\\text{eff}} \\to 0$ and merging left/right branches.",
         citations: ["act2023"]
       }
     },
@@ -656,8 +664,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           id: "bridge-cvae-to-ensemble",
           kicker: "Concept Bridge",
           title: "How Overlapping Chunk Buffers Re-Introduce Mode Averaging",
-          body: "Suppose you tune β low enough that ACT never collapses z. To smooth motor jitter, ACT still predicts overlapping action chunks every frame and averages them with exponential weights exp(-m * j). That works wonderfully inside a single path, yet if frame k picks Left (-z) and frame k+1 flips Right (+z), linear averaging cancels them straight into the center obstacle!",
-          callout: "Toggle Chunk Mode Flip ON next to watch two valid avoidance chunks average into a crash.",
+          body: "Step 1 showed how excessive $\\beta$ collapses $z$. Suppose you keep $\\beta$ low (`0.20`) so the CVAE cleanly separates Left ($-z$) from Right ($+z$). To eliminate motor jitter across ticks, ACT predicts overlapping action chunks every frame and averages them with exponential weights $\\exp(-m\\cdot j)$.\n\nNotice the hidden flaw when two modes are equally valid: if consecutive frames flip between a Left chunk and a Right chunk, linear averaging cancels their opposite bends and steers the robot straight into the center pillar! Next, trigger that cross-mode ensembling crash yourself.",
+          callout:
+            "Linear temporal ensembling cancels opposing Left and Right chunks straight into the obstacle whenever consecutive frames flip modes.",
           presetPatch: { mode: "act", klBeta: 0.2, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
           visibleLayers: ["act-arena", "act-ensemble"],
           focusHandles: [],
@@ -666,9 +675,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
         }
       ],
-      body: "Step 1 prevented latent `z` from collapsing to zero, yet `ACT` still blends overlapping action chunks from recent frames to smooth motor jitter. Exponential temporal ensembling weights chunk age `j` by `exp(-m j)` (small `m` averages long history, large `m` trusts the newest chunk). That works along one smooth branch, yet when consecutive frames alternate left (`-z`) and right (`+z`), linear averaging cancels them straight into the center obstacle. Toggle **Chunk Mode Flip** ON to trigger that crash.",
+      body: "On screen right now, KL weight $\\beta$ is safely low (`0.20`) and every overlapping chunk stays consistently on one side, so the weighted sum $\\sum \\exp(-m\\cdot j) a_t^{(j)}$ glides smoothly past the pillar. Look at the exponential weight bars below the arena showing how past chunks contribute to the current command.\n\nTest what breaks when consecutive chunks alternate between the two valid Left ($-z$) and Right ($+z$) avoidance branches. Turn on cross-mode chunk flipping to expose the averaging collision (and try dragging **Decay** $m$ to see how buffer memory shifts the blend), then answer the Concept Check.",
       tryPrompt:
-        "Toggle **Chunk Mode Flip** ON to alternate $\\pm z$ across chunks, drag **Decay** $m$, and answer the Concept Check.",
+        "Trigger alternating Left/Right chunk predictions to watch exponential temporal ensembling average safe branches into an obstacle crash, experiment with **Decay** $m$, and answer the Concept Check.",
       presetPatch: {
         mode: "act",
         klBeta: 0.2,
@@ -686,7 +695,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.04, nx: 0.50, ny: 0.52 },
       goal: {
-        prompt: "Enable Chunk Mode Flip to see exponential temporal ensembling average ±z modes into a collision",
+        prompt: "Expose the temporal-ensembling collision caused by alternating Left and Right chunk predictions.",
+        hint: "Enable the Chunk Mode Flip toggle so consecutive chunks alternate between +z and -z while the exponential buffer blends them linearly.",
         check: (sim, params) => {
           const act = simulateActEnsemble({
             latentZ: sim.latentZ,
@@ -703,26 +713,26 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
             ensembleM: sim.ensembleM,
             modeSwitch: Boolean(params.modeSwitch)
           });
-          return `Mode Flip: ${params.modeSwitch ? "±z ON" : "Fixed z"} · m=${sim.ensembleM.toFixed(3)} · ${act.collided ? "COLLISION ✓" : "CLEAR"}`;
+          return `Chunks: ${params.modeSwitch ? "Alternating ±z" : "Consistent z"} · m=${sim.ensembleM.toFixed(3)} · ${act.collided ? "COLLISION ✓" : "CLEAR"}`;
         },
         insight:
           "Because ACT averages overlapping chunk predictions linearly, consecutive chunks from opposite modes cancel each other into the obstacle."
       },
       whyExplanation:
-        "Alternating between left and right chunks caused the exponential buffer to average opposing steering commands right through the obstacle center. This proves why receding-horizon execution or prefix-conditioned flow stitching is safer than naive linear blending across uncertain decisions.",
+        "You just reproduced the exact failure mode that motivated moving beyond linear temporal ensembling. Even though every individual predicted chunk safely cleared the obstacle on either the Left or Right, forming a convex linear combination $\\sum w_j a_t^{(j)}$ across opposite modes mapped the executed trajectory straight back into the invalid colliding mean.",
       microCheck: {
         question:
-          "Why does ACT exponential temporal ensembling collide when consecutive chunks alternate between Left (-z) and Right (+z) avoidance modes?",
+          "An ACT policy has well-tuned $\\beta = 0.20$ so every individual predicted chunk avoids the center pillar cleanly. Why does enabling exponential temporal ensembling still cause a crash when successive frames alternate between Left ($-z$) and Right ($+z$)?",
         options: [
-          "The weighted sum Σ exp(-m·j) a_t^(j) linearly averages opposing Left and Right predictions straight through the obstacle center",
-          "Exponential weights exp(-m·j) become negative when m is small",
-          "Temporal ensembling disables all visual observations during obstacle crossing",
-          "Chunk switching increases the physical radius of the obstacle twofold"
+          "The weighted sum $\\sum \\exp(-m\\cdot j)\\,a_t^{(j)}$ linearly averages opposing Left and Right steering commands straight through the obstacle center.",
+          "Exponential weights $\\exp(-m\\cdot j)$ turn negative whenever decay $m$ is small.",
+          "Temporal ensembling turns off camera vision inputs while the robot crosses the obstacle.",
+          "Alternating modes physically doubles the radius of the center pillar in the simulator."
         ],
         correctIndex: 0,
-        hint: "Look at the blue and green overlapping chunk traces above the obstacle: what sits halfway between +z and -z?",
+        hint: "Picture adding half of a Left-curving trajectory to half of a symmetric Right-curving trajectory.",
         explanation:
-          "Linearly averaging predictions from two valid avoidance modes produces an invalid mean trajectory passing right through the obstacle."
+          "A linear average of two valid trajectories lying on opposite sides of a non-convex obstacle passes straight through the obstacle center, proving linear ensembling is only safe within a single mode."
       },
       takeaway:
         "Linearly blending overlapping action chunks fails on multimodal tasks whenever successive chunks switch behavioral modes.",
@@ -730,7 +740,7 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
         label: "ACT Exponential Temporal Ensembling",
         formula:
           "\\tilde{a}_t = \\frac{\\sum_{j=0}^{k-1} \\exp(-m j)\\, a_t^{(j)}}{\\sum_{j=0}^{k-1} \\exp(-m j)}",
-        note: "Temporal ensembling [@act2023] smooths unimodal jitter at low $m$, but cross-mode flips average $+z$ and $-z$ chunks into collision.",
+        note: "Temporal ensembling smooths unimodal jitter at low $m$, but cross-mode flips average $+z$ and $-z$ chunks directly into collision.",
         citations: ["act2023"]
       }
     },
@@ -742,8 +752,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           id: "bridge-act-to-diffusion",
           kicker: "Concept Bridge",
           title: "Trading Linear Chunk Averaging for Iterative DDIM Denoising",
-          body: "To eliminate both CVAE collapse and cross-mode averaging, Diffusion Policy predicts a full horizon T_p of actions by denoising pure Gaussian noise through deterministic DDIM steps, then executes only T_a steps before replanning (receding horizon). Even here, backbone choice matters: local 1D temporal convolutions blur sharp velocity reversals, whereas global Temporal Self-Attention captures crisp direction switches accurately.",
-          callout: "Switch 1D Temporal Conv -> Temporal Attention next to hit the full dashed green reversal peak.",
+          body: "Steps 1 and 2 showed why CVAE collapse and linear temporal ensembling break on multimodal avoidance. **Diffusion Policy** avoids both traps by sampling **one coherent trajectory** of length $T_p$ from Gaussian noise via fast deterministic **DDIM** steps, then executing only a short receding-horizon slice $T_a$ before replanning.\n\nEven inside Diffusion Policy, the denoiser architecture shapes dynamic precision. Local `1D` temporal convolutions slide narrow averaging windows across adjacent steps and blunt sudden velocity reversals, whereas global **Temporal Self-Attention** links distant timestamps directly without local blurring. Next, compare both backbones on a sharp velocity kink.",
+          callout:
+            "Compare local 1D temporal convolution blurring against global Temporal Self-Attention on a sharp velocity reversal.",
           presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "conv1d", ddimSteps: 10, execHorizon: 8 },
           visibleLayers: ["diffusion-traj", "diffusion-ddim"],
           focusHandles: [],
@@ -752,9 +763,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "To eliminate cross-mode averaging, **Diffusion Policy** starts from random noise and uses fast deterministic **`DDIM`** (Denoising Diffusion Implicit Models) reverse steps to sculpt and commit to **one coherent action mode** over a receding horizon (execute `T_a` of `T_p` predicted steps from `T_o` frames) instead of mixing bimodal demos. Local `1D` convolutions average adjacent timesteps and round off sharp reversals, whereas global **Temporal Self-Attention** links distant steps cleanly. Switch **Denoiser Backbone** to **Temporal Attention** to restore the green dashed peak.",
+      body: "Look at the sharp green dashed velocity reversal peak on screen right now. Because the active denoiser uses local **1D Temporal Convolutions**, its sliding kernel averages across the sudden direction change and leaves the orange curve noticeably rounded off below the true peak.\n\nChoose the denoiser backbone that connects distant timestamps globally without local smoothing so the denoised trajectory captures the crisp velocity reversal peak cleanly. You can also vary **DDIM Reverse Steps** to watch the purple denoising RMSE bars respond.",
       tryPrompt:
-        "Switch **Denoiser Backbone** from **1D Temporal Conv** to **Temporal Attention** and tune **DDIM Steps** to restore the sharp reversal peak.",
+        "Restore the crisp green dashed velocity reversal peak by choosing the global denoiser backbone, and experiment with **DDIM Reverse Steps** to inspect the speed-accuracy curve.",
       presetPatch: {
         mode: "diffusion",
         klBeta: 0.25,
@@ -772,7 +783,8 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.04, nx: 0.50, ny: 0.48 },
       goal: {
-        prompt: "Switch Denoiser Backbone to Temporal Attention to preserve the sharp velocity reversal",
+        prompt: "Preserve the sharp velocity reversal peak without local convolutional smoothing by selecting the attention-based denoiser.",
+        hint: "Change the Denoiser Backbone control from local 1D convolution to global self-attention and watch the blue curve rise cleanly to the green peak.",
         check: (_sim, params) => String(params.backbone ?? "conv1d") === "attention",
         progressText: (sim, params) => {
           const backbone = String(params.backbone ?? "conv1d") as DiffusionBackbone;
@@ -786,20 +798,20 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           });
           const convPct = (diff.peakPreservedConv / Math.max(0.01, diff.targetPeak)) * 100;
           const attnPct = (diff.peakPreservedAttn / Math.max(0.01, diff.targetPeak)) * 100;
-          return `Backbone: ${backbone === "attention" ? "Temporal Attn ✓" : "1D Conv"} · Conv ${convPct.toFixed(0)}% vs Attn ${attnPct.toFixed(0)}%`;
+          return `Denoiser: ${backbone === "attention" ? "Temporal Attn ✓" : "1D Conv"} · Peak Conv ${convPct.toFixed(0)}% vs Attn ${attnPct.toFixed(0)}%`;
         },
         insight:
           "Temporal Self-Attention avoids smoothing across slope discontinuities, preserving sharp velocity reversals without cross-mode averaging."
       },
       whyExplanation:
-        "Switching to temporal self-attention restored the crisp velocity reversal peak that local 1D convolutions smoothed down. Diffusion and flow transformers rely on global cross-step attention so fast contact-rich maneuvers like tapping, pushing, or reversing keep their exact timing.",
+        "You just observed why modern flow and diffusion transformers beat local convolutional U-Nets on abrupt contact maneuvers. Because a 1D convolution acts as a local low-pass filter across adjacent timesteps, it attenuates high-frequency slope kinks, whereas global self-attention dynamically routes sharp phase transitions straight across the action horizon.",
       takeaway:
         "Conditional DDIM rollouts commit to a single mode, while Temporal Self-Attention preserves sharp velocity reversals that 1D convolutions blur.",
       formalization: {
         label: "DDIM Reverse Step & Receding Horizon",
         formula:
           "x_{t_{\\text{prev}}} = \\sqrt{\\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{\\epsilon}_\\theta(x_t, o_t, t)",
-        note: "Predicting $T_p$ steps from $T_o$ observations and executing $T_a$ steps avoids cross-mode averaging [@chi2023diffusion; @ho2020]. Here $\\bar{\\alpha}_t$ is cumulative signal retention at denoising step $t$ and $\\hat{\\epsilon}_\\theta$ is the network's predicted noise residual.",
+        note: "Predicting $T_p$ steps from $T_o$ observations and executing $T_a$ steps avoids cross-mode averaging. Here $\\bar{\\alpha}_t$ is cumulative signal retention at denoising step $t$ and $\\hat{\\epsilon}_\\theta$ is the network's predicted noise residual.",
         citations: ["chi2023diffusion", "ho2020"]
       }
     },
@@ -811,8 +823,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           id: "bridge-diffusion-to-lineage",
           kicker: "Concept Bridge",
           title: "From Single-Trajectory Denoising to Real-Time Hardware Budgets",
-          body: "Step 3 showed that extra DDIM denoising steps cut error at the cost of extra neural evaluations. In real robots, control rate follows Control Hz = 1000 / (T_VLM + N_denoise · T_expert): for example, a 15 ms VLM prefix plus 5 action-expert steps at 2 ms each yields 1000 / 25 = 40 Hz. Next, inspect how 2026 policies trade latency and VRAM across the Pareto frontier.",
-          callout: "Click model bubbles and drag the green SLA crosshairs next to test which 2026 VLAs fit your compute budget.",
+          body: "Step 3 showed that extra DDIM steps sharpen trajectory precision at the cost of extra neural passes. On real robot computers, closed-loop control speed obeys $\\text{Control Hz} = 1000 / (T_{\\text{VLM}} + N_{\\text{denoise}} T_{\\text{expert}})$. For instance, a `15 ms` cached VLM prefix plus `5` action-expert steps at `2 ms` each yields `1000 / 25 = 40 Hz`.\n\nNext, we move to the 2026 **Pareto frontier** scatter plot comparing early autoregressive token models, parallel continuous L1 and flow-matching VLAs, and scaled `14B` World-Action Models against live latency and VRAM limits.",
+          callout:
+            "Inspect how architectural choices trade GPU VRAM against control frequency across the 2026 Pareto frontier.",
           presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
           visibleLayers: ["lineage-pareto"],
           focusHandles: [],
@@ -821,9 +834,9 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Iterative denoising solves multimodality, leaving one final hurdle: fitting large robot policies inside strict speed and memory budgets (`Control Hz = 1000 / (T_VLM + N_denoise · T_expert)`). The Pareto frontier marks models offering the fastest control rate at each VRAM footprint. Click a model circle on the scatter and drag the green `SLA` crosshairs to check which 2026 designs fit your budget.",
+      body: "Iterative denoising solved multimodality and sharp reversals, leaving one decisive engineering question: which 2026 robot foundation model actually fits your onboard GPU latency and memory envelope? On the scatter plot, horizontal position tracks latency in milliseconds (left is faster), vertical position tracks VRAM in gigabytes (log scale), and the dashed purple curve marks the **Pareto frontier**.\n\nClick any model bubble on the scatter plot to inspect its architecture profile, control frequency, and memory footprint, and drag the green **SLA** crosshairs to test which models survive tight edge budgets.",
       tryPrompt:
-        "Click any model node on the Pareto scatter (e.g. **π₀.₅**, **OpenVLA-OFT**, or **DreamZero**) and drag the **SLA** crosshairs.",
+        "Click any model bubble on the 2026 Pareto scatter to inspect its design notes and SLA fit, then drag the green **SLA** latency and memory crosshairs.",
       presetPatch: {
         mode: "lineage",
         klBeta: 0.25,
@@ -841,28 +854,29 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Click any VLA / WAM model node on the Pareto scatter to inspect its architecture and SLA fit",
+        prompt: "Inspect any 2026 VLA or WAM model node directly on the Pareto scatter to evaluate its latency and VRAM tradeoffs.",
+        hint: "Click one of the colored model circles on the scatter chart (such as SmolVLA, OpenVLA-OFT, π0.5, or DreamZero) to inspect its profile.",
         check: (sim, params) => String(params.mode ?? "lineage") === "lineage" && sim.hasClickedModel,
         progressText: (sim, params) => {
           const sel =
             VLA_LINEAGE_MODELS.find((m) => m.id === sim.selectedModelId) ?? VLA_LINEAGE_MODELS[4];
           const pareto = evaluateVlaParetoBudget(sim.latencyBudgetMs, sim.memoryBudgetGb);
           return String(params.mode ?? "lineage") !== "lineage"
-            ? "Switch Lab Mode back to 2026 Lineage and click a model node"
-            : `Selected: ${sel.name} (${sel.controlHz.toFixed(0)} Hz, ${sel.vramGb.toFixed(1)} GB) · ${pareto.feasibleIds.length}/${VLA_LINEAGE_MODELS.length} fit`;
+            ? "Return to 2026 Lineage mode and click a model bubble"
+            : `Selected: ${sel.name} (${sel.controlHz.toFixed(0)} Hz, ${sel.vramGb.toFixed(1)} GB) · ${pareto.feasibleIds.length}/${VLA_LINEAGE_MODELS.length} fit SLA`;
         },
         insight:
           "Replacing sequential token decoding with continuous L1 or flow-matching experts shifts the Pareto frontier by >10× in control Hz."
       },
       whyExplanation:
-        "Exploring the scatter map showed how moving from sequential token-by-token decoding to parallel continuous heads and lightweight flow experts cuts latency by more than tenfold. Comparing these points against real VRAM and latency budgets lets robotics engineers match model size to onboard edge hardware.",
+        "You just mapped the full architectural lineage from slow `3` to `5 Hz` autoregressive token policies to `45` to `71 Hz` parallel continuous L1 and flow-matching VLAs, and up to `14B` World-Action Models. Seeing latency and VRAM side by side clarifies why no single architecture dominates every robot: onboard edge arms favor compact flow models like SmolVLA, while workstation rigs can leverage larger WAMs.",
       takeaway:
         "Parallel continuous L1, flow matching, and accelerated Video+Action WAMs define the 2026 latency-memory Pareto frontier.",
       formalization: {
         label: "VLA Control Frequency & Joint WAM Loss",
         formula:
           "\\text{Control Hz} = \\frac{1000}{T_{\\text{VLM}} + N_{\\text{denoise}}\\, T_{\\text{expert}}}, \\qquad \\mathcal{L}_{\\text{WAM}} = \\mathcal{L}_{\\text{video}} + \\lambda\\,\\mathcal{L}_{\\text{action}}",
-        note: "Continuous L1 [@openvlaoft2025] and flow matching [@lipman2023; @smolvla2025; @pi05_2025; @recap2025] unlock 45–71 Hz control, while DreamZero [@dreamzero2026] scales joint video-action prediction.",
+        note: "Continuous L1 regression and conditional flow matching unlock 45 to 71 Hz control, while DreamZero scales joint video-action prediction.",
         citations: [
           "lipman2023",
           "openvlaoft2025",
@@ -880,17 +894,17 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       kicker: "Concept Check",
       title: "Why High KL Penalty Breaks ACT on Bimodal Tasks",
       question:
-        "What happens in ACT's CVAE objective when KL regularization weight β is cranked up past 1.20 on a left-or-right obstacle avoidance task?",
+        "An ACT policy trained on equal Left and Right obstacle-avoidance demonstrations uses a very large KL weight $\\beta$. Why does the deployed robot steer straight into the obstacle?",
       options: [
-        "The decoder splits cleanly into 10 distinct avoidance branches.",
-        "Posterior collapse drives z_eff toward zero, so the decoder ignores branch cues and emits the colliding average path straight into the obstacle.",
-        "Latency drops to zero milliseconds automatically.",
-        "The obstacle radius shrinks to zero."
+        "High $\\beta$ splits the decoder into ten separate avoidance paths that cancel numerically.",
+        "Posterior collapse drives $q_\\phi(z\\mid o_t, a) \\to \\mathcal{N}(0, I)$ and $z_{\\text{eff}} \\to 0$, so the decoder ignores branch cues and emits the colliding mean path.",
+        "Large $\\beta$ reduces GPU latency to `0 ms` so the robot outruns its cameras.",
+        "Increasing $\\beta$ shrinks the obstacle radius to zero inside the loss function."
       ],
       correctIndex: 1,
-      hint: "Remember what happens when q_φ(z | o_t, a) is forced to match N(0, I) identically.",
+      hint: "Ask what happens to the branch signal carried by latent $z$ when the KL penalty dominates the reconstruction loss.",
       explanation:
-        "Excessive KL penalty discards demonstration-specific style codes z, collapsing bimodal steering distributions onto their invalid straight-ahead mean.",
+        "Over-weighting KL divergence forces the encoder to discard demonstration-specific style codes $z$, collapsing the bimodal left/right policy back onto its invalid straight-ahead regression average.",
       presetPatch: { mode: "act", klBeta: 1.4, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena"],
       camera: { scale: 1.1, nx: 0.5, ny: 0.5 }
@@ -900,17 +914,17 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       kicker: "Concept Check",
       title: "Comparing 1D Conv vs Temporal Self-Attention",
       question:
-        "In Diffusion Policy, why does Temporal Self-Attention track sharp velocity reversal peaks better than a local 1D temporal convolution?",
+        "During rapid tapping and pushing with sudden velocity reversals, why does a Temporal Self-Attention denoiser outperform a local 1D temporal convolution inside Diffusion Policy?",
       options: [
-        "1D convolutions ignore visual observations completely.",
-        "Attention requires zero DDIM steps during inference.",
-        "Local convolutional kernels average neighboring timesteps and blur sharp kinks, whereas global attention links distant phases without local smoothing.",
-        "1D convolutions cannot run on GPU hardware."
+        "1D temporal convolutions ignore camera observations completely during denoising.",
+        "Temporal Self-Attention finishes denoising in zero DDIM steps.",
+        "Local 1D convolutional kernels average neighboring timesteps and blunt sharp slope kinks, whereas global attention links distant phases cleanly without local blurring.",
+        "1D convolutions cannot run on GPU tensor cores."
       ],
       correctIndex: 2,
-      hint: "Compare the orange conv trace against the blue attention trace right at the green dashed peak.",
+      hint: "Compare how a sliding local filter versus global pairwise attention handles a sharp corner in a time series.",
       explanation:
-        "Convolutional smoothing attenuates high-frequency slope discontinuities, whereas self-attention preserves sharp velocity reversals cleanly.",
+        "Convolutional kernels act as local low-pass filters that round off sharp velocity reversals, whereas global self-attention preserves abrupt direction changes accurately across the predicted horizon.",
       presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["diffusion-traj", "diffusion-ddim"],
       camera: { scale: 1.04, nx: 0.5, ny: 0.48 }
@@ -920,17 +934,17 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       kicker: "Concept Check",
       title: "Receding-Horizon Execution vs Mode-Flip Averaging",
       question:
-        "Why does Diffusion Policy commit to executing T_a steps of one sampled chunk before replanning instead of averaging overlapping ±z chunks linearly?",
+        "Why does Diffusion Policy commit to executing a short slice of $T_a$ steps from a single denoised chunk before replanning instead of linearly averaging overlapping chunks across frames?",
       options: [
-        "Because linear averaging requires 256 discrete tokens.",
-        "Because receding-horizon execution increases obstacle radius.",
-        "Because DDIM steps only work backwards in time.",
-        "Committing to one sampled mode avoids blending opposite left and right branches together into a central collision."
+        "Because linear averaging only works with `256`-bin discrete tokens.",
+        "Because receding-horizon execution increases obstacle clearance automatically.",
+        "Because DDIM reverse steps cannot run when $T_a < T_p$.",
+        "Committing to one coherent sampled mode avoids linearly blending opposite Left and Right branches straight into an obstacle."
       ],
       correctIndex: 3,
-      hint: "Recall what happened when ACT linearly blended a Left chunk and a Right chunk in Step 2.",
+      hint: "Recall what happened in Step 2 when ACT blended a Left chunk with a Right chunk.",
       explanation:
-        "Executing a short prefix from a single coherent denoised mode keeps the robot committed to clearing one side of the obstacle before replanning.",
+        "Executing $T_a$ steps from one coherent denoised sample keeps the robot committed to clearing one side of a multimodal obstacle without cross-branch averaging.",
       presetPatch: { mode: "act", klBeta: 0.2, modeSwitch: true, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["act-arena", "act-ensemble"],
       camera: { scale: 1.04, nx: 0.5, ny: 0.52 }
@@ -938,19 +952,19 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
     {
       id: "lab56-q4",
       kicker: "Concept Check",
-      title: "Unlocking >10× Faster VLA Control Frequency",
+      title: "Unlocking >10x Faster VLA Control Frequency",
       question:
-        "What architectural shift moved 2025-2026 VLAs (such as OpenVLA-OFT, SmolVLA, and π₀.₅) >10× higher on the Control Hz Pareto frontier than early autoregressive token VLAs?",
+        "What architectural shift moved `2025` to `2026` VLAs (such as OpenVLA-OFT, SmolVLA, and $\\pi_{0.5}$) more than `10x` faster on the Control Hz Pareto frontier than early autoregressive token VLAs?",
       options: [
-        "Replacing slow sequential token-by-token action decoding with parallel continuous L1 regression or cached flow-matching action experts.",
-        "Using larger 256-bin text vocabularies decoded one character at a time.",
-        "Removing all camera inputs from the robot.",
-        "Running 1,000 DDPM denoising steps per control tick."
+        "Replacing slow sequential token-by-token action decoding with parallel continuous L1 regression or VLM-cached flow-matching action experts.",
+        "Expanding discrete vocabularies from `256` bins to `65,536` sequential text tokens.",
+        "Removing all camera encoders so policies run strictly on proprioception.",
+        "Running `1,000` stochastic DDPM denoising iterations on every control tick."
       ],
       correctIndex: 0,
-      hint: "Check T_VLM + N_denoise * T_expert in the Control Hz formula.",
+      hint: "Look at how sequential token decoding versus parallel continuous chunk heads affects $T_{\\text{VLM}} + N_{\\text{denoise}} T_{\\text{expert}}$.",
       explanation:
-        "Parallel chunk heads and reusable VLM KV-caches slash per-chunk latency dramatically, turning ~4 Hz token policies into 45-71 Hz controllers.",
+        "Eliminating slow sequential token generation via parallel continuous heads and reusable VLM KV-caches slashes per-chunk latency dramatically, lifting ~`4 Hz` models into `45` to `71 Hz` controllers.",
       presetPatch: { mode: "lineage", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["lineage-pareto"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -960,17 +974,17 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
       kicker: "Concept Check",
       title: "Role of DDIM Steps in Deterministic Denoising",
       question:
-        "In the DDIM reverse step x_{t_prev} = sqrt(α_prev) x̂_0 + sqrt(1 - α_prev) ε̂_θ, what advantage does increasing DDIM steps from 2 toward 10 give?",
+        "In Diffusion Policy, what exact engineering tradeoff occurs when you increase deterministic DDIM reverse steps from `2` up to `10`?",
       options: [
-        "It increases cross-mode averaging between left and right branches.",
-        "It refines denoising accuracy monotonically along one committed trajectory at the cost of higher per-chunk latency (N_denoise * T_expert).",
-        "It converts attention back into 1D temporal convolution.",
-        "It forces KL weight β above 1.2."
+        "Cross-mode averaging increases between Left and Right branches.",
+        "ODE discretization error drops monotonically for crisper trajectories, at the linear latency cost of extra Action Expert passes ($N_{\\text{denoise}} T_{\\text{expert}}$).",
+        "Temporal Self-Attention degrades into a local 1D temporal convolution.",
+        "CVAE KL weight $\\beta$ automatically increases past `1.2`."
       ],
       correctIndex: 1,
-      hint: "Look at both the purple error bars in Diffusion mode and N_denoise inside the Control Hz formula.",
+      hint: "Check both the purple RMSE bars in Diffusion mode and the $N_{\\text{denoise}}$ term inside the Control Hz formula.",
       explanation:
-        "More DDIM steps lower ODE discretization error for crisper paths, trading off linearly against real-time inference speed.",
+        "More DDIM steps reduce numerical integration error along the committed reverse trajectory, trading cleaner tracking accuracy directly against higher per-chunk compute latency.",
       presetPatch: { mode: "diffusion", klBeta: 0.25, modeSwitch: false, backbone: "attention", ddimSteps: 10, execHorizon: 8 },
       visibleLayers: ["diffusion-traj", "diffusion-ddim"],
       camera: { scale: 1.04, nx: 0.5, ny: 0.48 }
@@ -978,33 +992,143 @@ export const lab56ActDiffusionLineage: LabDefinition<Lab56Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-act-cvae",
-      title: "ACT CVAE Objective & Exponential Ensembling",
+      id: "dd-56-intro-1",
+      slideId: "intro-1-averaging-crash",
+      title: "Why L2 and L1 Regression Predict Invalid Midpoints on Multimodal Data",
+      category: "theory",
+      markdown:
+        "Minimizing expected squared error $\\mathbb{E}_{a \\sim p(a\\mid o)}[\\|\\hat{a} - a\\|_2^2]$ has the unique analytical minimizer $\\hat{a}^* = \\mathbb{E}[a \\mid o]$, the conditional mean. When demonstrations split evenly between $+y_0$ (Right) and $-y_0$ (Left), the conditional mean sits at $\\hat{y}^* = 0$, directly inside the obstacle. Even L1 regression (the conditional median) is unstable anywhere between symmetric modes, necessitating latent-variable or generative policies [@act2023; @chi2023diffusion].",
+      formula: "\\arg\\min_{\\hat{a}} \\mathbb{E}_{a \\sim \\frac{1}{2}\\delta_{-y_0} + \\frac{1}{2}\\delta_{+y_0}}\\left[\\|\\hat{a} - a\\|_2^2\\right] = 0 \\notin \\text{supp}(p)",
+      citations: ["act2023", "chi2023diffusion"]
+    },
+    {
+      id: "dd-56-intro-2",
+      slideId: "intro-2-act-cvae",
+      title: "ELBO Derivation and Beta-VAE Posterior Collapse in ACT",
+      category: "theory",
+      markdown:
+        "**ACT** [@act2023] trains a conditional VAE [@kingma2014vae] by minimizing $\\|\\hat{a} - a\\|_1 + \\beta\\,D_{\\text{KL}}(q_\\phi(z\\mid o_t, a) \\parallel \\mathcal{N}(0, I))$. By the information-bottleneck view of the ELBO, the KL term upper-bounds mutual information $I(Z; A \\mid O)$. When $\\beta$ is too large, a powerful transformer decoder minimizes total loss by ignoring $z$ completely ($q_\\phi \\approx \\mathcal{N}(0, I)$, $I(Z; A \\mid O) \\to 0$), causing **posterior collapse**.",
+      formula: "D_{\\text{KL}}\\big(q_\\phi(z\\mid o, a)\\,\\|\\,p(z)\\big) \\ge I_q(Z; A \\mid O) \\xrightarrow{\\beta \\gg 1} 0",
+      citations: ["act2023", "kingma2014vae"]
+    },
+    {
+      id: "dd-56-intro-3",
+      slideId: "intro-3-temporal-ensembling",
+      title: "Exponential Ensembling Weights and Non-Convex Mode Blending",
       category: "architecture",
       markdown:
-        "In **ACT** [@act2023], the encoder compresses demonstration chunks into a diagonal Gaussian $q_\\phi(z \\mid o_t, a_{t:t+K})$. Increasing $\\beta$ forces $q_\\phi \\to \\mathcal{N}(0, I)$, causing **posterior collapse** where the decoder ignores $z$. Even with a sharp decoder, temporal ensembling across $k$ overlapping chunks averages modes when consecutive chunks disagree.",
-      formula:
-        "\\tilde{a}_t = \\frac{\\sum_{j=0}^{k-1} \\exp(-m j)\\, a_t^{(j)}}{\\sum_{j=0}^{k-1} \\exp(-m j)}, \\qquad \\mathcal{L}_{\\text{ACT}} = \\|\\hat{a}_{t:t+K} - a_{t:t+K}\\|_1 + \\beta\\, D_{\\text{KL}}\\!\\left(q_\\phi(z\\mid o_t, a_{t:t+K}) \\,\\|\\, \\mathcal{N}(0, I)\\right)",
+        "In **ACT** [@act2023], maintaining a rolling queue of the last $k$ overlapping chunk predictions yields $\\tilde{a}_t = \\sum_{j=0}^{k-1} w_j a_t^{(j)}$ with normalized weights $w_j \\propto \\exp(-m j)$. While smoothing high-frequency jitter inside a convex unimodal valley, any policy that flips between disjoint modes across consecutive frames produces a weighted sum inside the forbidden non-convex gap between them.",
+      formula: "\\tilde{a}_t = \\frac{\\sum_{j=0}^{k-1} \\exp(-m j)\\,a_t^{(j)}}{\\sum_{j=0}^{k-1} \\exp(-m j)}, \\qquad w_j > 0,\\; \\sum_j w_j = 1",
       citations: ["act2023"]
     },
     {
-      id: "dd-ddim-receding",
-      title: "DDIM Reverse Trajectory & Receding Horizon (To, Tp, Ta)",
+      id: "dd-56-intro-4",
+      slideId: "intro-4-diffusion-idea",
+      title: "Score-Based Sampling and Receding-Horizon Action Chunking",
       category: "theory",
       markdown:
-        "**Diffusion Policy** [@chi2023diffusion] predicts a $T_p$-step chunk conditioned on $T_o$ observations and executes $T_a$ steps before replanning. Deterministic DDIM sampling [@ho2020] integrates the probability-flow reverse step from $x_T \\sim \\mathcal{N}(0, I)$ using $\\bar{\\alpha}_t$ without stochastic jitter.",
-      formula:
-        "\\hat{\\epsilon}_\\theta = \\frac{x_t - \\sqrt{\\bar{\\alpha}_t}\\,\\hat{x}_0}{\\sqrt{1 - \\bar{\\alpha}_t}}, \\qquad x_{t_{\\text{prev}}} = \\sqrt{\\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{\\epsilon}_\\theta",
-      citations: ["chi2023diffusion", "ho2020", "lipman2023"]
+        "**Diffusion Policy** [@chi2023diffusion] models the multimodal action distribution $p(A_t \\mid o_t)$ via its score $\\nabla_{A} \\log p_t(A \\mid o_t)$ [@ho2020; @song2021]. Starting from $A^K \\sim \\mathcal{N}(0, I)$, iterative denoising flows cleanly into one local peak of $p(A_t \\mid o_t)$. Executing $T_a$ of $T_p$ predicted steps from $T_o$ recent observations balances closed-loop reactivity against multimodal temporal commitment.",
+      formula: "A^{k-1} = \\alpha\\!\\left(A^k - \\gamma\\,\\epsilon_\\theta(A^k, o_t, k)\\right) + \\sigma\\,\\xi, \\qquad T_o \\le T_a \\le T_p",
+      citations: ["chi2023diffusion", "ho2020", "song2021"]
     },
     {
-      id: "dd-vla-wam-2026",
-      title: "From Autoregressive VLAs to Continuous Flow & WAMs",
+      id: "dd-56-intro-5",
+      slideId: "intro-5-ddim-backbone",
+      title: "Frequency Response of 1D Temporal Conv vs Self-Attention",
+      category: "architecture",
+      markdown:
+        "A 1D temporal convolution with kernel weights $h_k$ multiplies the action trajectory's discrete Fourier spectrum by $H(\\omega)$, acting as a low-pass smoothing filter that attenuates high-frequency velocity kinks. By contrast, **Temporal Self-Attention** [@vaswani2017attention] computes input-dependent pairwise weights across all $T_p$ timesteps, letting sharp contact reversals pass unattenuated [@chi2023diffusion].",
+      formula: "\\text{Conv}: (h * a)_t = \\sum_k h_k a_{t-k}, \\qquad \\text{Attn}: \\tilde{a}_t = \\sum_{s=1}^{T_p} \\operatorname{softmax}\\!\\left(\\frac{q_t^\\top k_s}{\\sqrt{d}}\\right) v_s",
+      citations: ["chi2023diffusion", "vaswani2017attention"]
+    },
+    {
+      id: "dd-56-intro-6",
+      slideId: "intro-6-pareto-axes",
+      title: "Multi-Objective Pareto Dominance Under Hardware SLA Constraints",
       category: "systems",
       markdown:
-        "**OpenVLA-OFT** [@openvlaoft2025] achieves $26\\times$–$30\\times$ speedup over autoregressive 256-bin decoding via parallel continuous L1 regression. **SmolVLA** [@smolvla2025] and **π₀.₅** [@pi05_2025] pair lightweight flow experts with **RECAP** [@recap2025] advantage conditioning, while **DreamZero** [@dreamzero2026] scales to a 14B joint Video+Action WAM.",
-      formula:
-        "\\text{Control Hz} = \\frac{1000}{T_{\\text{VLM}} + N_{\\text{denoise}}\\, T_{\\text{expert}}}, \\qquad \\mathcal{L}_{\\text{WAM}} = \\mathcal{L}_{\\text{video}}(\\hat{z}_{t:t+H}) + \\lambda\\,\\mathcal{L}_{\\text{action}}(\\hat{a}_{t:t+H})",
+        "An architecture $m_1$ **Pareto-dominates** $m_2$ if $m_1$ achieves both lower latency ($T_1 \\le T_2$) and lower VRAM ($M_1 \\le M_2$) with at least one strict inequality. On real embedded robots, deployment requires solving a constrained feasibility check inside the Service-Level Agreement box $(T \\le T_{\\text{SLA}},\\; M \\le M_{\\text{SLA}})$, exposing why compact flow experts dominate edge arms [@smolvla2025; @openvlaoft2025].",
+      formula: "\\mathcal{F}_{\\text{SLA}} = \\left\\{m : T(m) \\le T_{\\text{SLA}} \\;\\land\\; \\text{VRAM}(m) \\le M_{\\text{SLA}}\\right\\}",
+      citations: ["smolvla2025", "openvlaoft2025"]
+    },
+    {
+      id: "dd-56-intro-7",
+      slideId: "intro-7-2026-shift",
+      title: "Architectural Lineage: Autoregressive Tokens to Flow & 14B WAMs",
+      category: "systems",
+      markdown:
+        "Early VLAs (**RT-2** [@rt2_2023], **OpenVLA** [@openvla2024]) decoded actions autoregressively (`3` to `5 Hz`). **OpenVLA-OFT** [@openvlaoft2025] achieved a `26x` to `30x` speedup by replacing sequential tokens with parallel continuous L1 action chunks, while **SmolVLA** [@smolvla2025] and $\\pi_{0.5}$ [@pi05_2025] paired reusable VLM prefixes with flow-matching experts [@lipman2023]. **DreamZero** [@dreamzero2026] pushes further into `14B` joint video-action world models.",
+      formula: "\\text{Wave 1 (AR)}: \\sim 4\\,\\text{Hz} \\;\\longrightarrow\\; \\text{Wave 2 (Parallel/Flow)}: 45\\text{ to }71\\,\\text{Hz} \\;\\longrightarrow\\; \\text{Wave 3 (14B WAM)}",
+      citations: ["rt2_2023", "openvla2024", "openvlaoft2025", "smolvla2025", "pi05_2025", "dreamzero2026", "lipman2023"]
+    },
+    {
+      id: "dd-56-step-1",
+      slideId: "act-cvae-collapse",
+      title: "Mitigating Posterior Collapse: KL Annealing and Free Bits",
+      category: "theory",
+      markdown:
+        "Because ACT's transformer decoder is expressive enough to ignore $z$ early in training, practitioners prevent posterior collapse via **KL annealing** (ramping $\\beta$ slowly from `0` to its target), **cyclical beta schedules**, or **free-bits** thresholds that stop penalizing $D_{\\text{KL}}$ below a floor $\\lambda_{\\text{bits}}$ per latent dimension [@act2023; @kingma2014vae].",
+      formula: "\\mathcal{L}_{\\text{free-bits}} = \\|\\hat{a} - a\\|_1 + \\beta \\sum_{i=1}^{d_z} \\max\\!\\Big(\\lambda_{\\text{bits}},\\; D_{\\text{KL}}\\big(q_\\phi(z_i\\mid o, a)\\,\\|\\,\\mathcal{N}(0,1)\\big)\\Big)",
+      citations: ["act2023", "kingma2014vae"]
+    },
+    {
+      id: "dd-56-bridge-2",
+      slideId: "bridge-cvae-to-ensemble",
+      title: "Why Temporal Ensembling Decay m Trades Smoothness Against Lag",
+      category: "theory",
+      markdown:
+        "In ACT's exponential queue $w_j \\propto \\exp(-m j)$, the effective averaging window scales as $1/m$ frames. Small $m$ (`0.01`) averages heavily across old predictions, dampening sensor noise at the cost of sluggish response when targets move and severe mode-flip averaging; large $m$ (`0.5`) trusts the newest chunk closely, behaving nearly like raw receding-horizon replanning [@act2023].",
+      formula: "\\bar{j}_{\\text{lag}} = \\frac{\\sum_{j=0}^{k-1} j\\,e^{-mj}}{\\sum_{j=0}^{k-1} e^{-mj}} \\approx \\frac{1}{e^m - 1} \\quad (k \\gg 1)",
+      citations: ["act2023"]
+    },
+    {
+      id: "dd-56-step-2",
+      slideId: "act-temporal-ensembling",
+      title: "Comparing Linear Ensembling vs Prefix-Guided Flow Stitching (RTC)",
+      category: "systems",
+      markdown:
+        "Both ACT ensembling [@act2023] and Lab 5.2's Real-Time Action Chunking (**RTC**) solve chunk-boundary jitter, yet they behave oppositely on multimodal tasks. Linear ensembling combines two independently sampled chunks *after* generation, averaging opposite branches into collision. Prefix-guided flow conditions the *next* sample directly on the committed prefix so the denoiser commits consistently to the active branch.",
+      formula: "\\text{ACT: } \\tilde{a} = \\alpha a^{(1)} + (1-\\alpha) a^{(2)} \\quad \\text{vs} \\quad \\text{RTC: } a^{(2)} \\sim p\\!\\left(a \\mid o_t,\\, a^{(1)}_{0:d}\\right)",
+      citations: ["act2023", "chi2023diffusion"]
+    },
+    {
+      id: "dd-56-bridge-3",
+      slideId: "bridge-act-to-diffusion",
+      title: "Probability Flow ODE and Deterministic DDIM Reverse Steps",
+      category: "theory",
+      markdown:
+        "Every diffusion SDE shares the same marginal distributions as a deterministic **Probability Flow ODE** [@song2021]. **DDIM** [@ho2020] discretizes that ODE directly using cumulative signal schedule $\\bar{\\alpha}_t$, eliminating random injection noise $\\sigma = 0$ and enabling `10`-step deterministic rollouts (`100x` faster than `1000`-step DDPM) suitable for `20` to `50 Hz` robotics [@chi2023diffusion].",
+      formula: "\\hat{x}_0 = \\frac{x_t - \\sqrt{1 - \\bar{\\alpha}_t}\\,\\hat{\\epsilon}_\\theta}{\\sqrt{\\bar{\\alpha}_t}}, \\qquad x_{t_{\\text{prev}}} = \\sqrt{\\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{x}_0 + \\sqrt{1 - \\bar{\\alpha}_{t_{\\text{prev}}}}\\,\\hat{\\epsilon}_\\theta",
+      citations: ["song2021", "ho2020", "chi2023diffusion"]
+    },
+    {
+      id: "dd-56-step-3",
+      slideId: "diffusion-conv-vs-attn",
+      title: "Choosing Execution Horizon T_a Between Reactivity and Coherence",
+      category: "systems",
+      markdown:
+        "Within receding-horizon control $(T_o, T_p, T_a)$, shortening execution horizon $T_a$ increases replanning frequency and disturbance rejection, yet risks mode switching mid-maneuver if the robot hesitates near a symmetric boundary. Longer $T_a$ locks cleanly onto one branch and amortizes GPU inference across more motor ticks at the cost of slower reaction to sudden target shifts [@chi2023diffusion].",
+      formula: "f_{\\text{replan}} = \\frac{f_{\\text{motor}}}{T_a}, \\qquad T_{\\text{commit}} = \\frac{T_a}{f_{\\text{motor}}}",
+      citations: ["chi2023diffusion", "lipman2023"]
+    },
+    {
+      id: "dd-56-bridge-4",
+      slideId: "bridge-diffusion-to-lineage",
+      title: "Amortizing VLM Prefill Across Multi-Step Action Expert Loops",
+      category: "systems",
+      markdown:
+        "In dual-backbone flow VLAs ($\\pi_0$ [@pi0_2024], **SmolVLA** [@smolvla2025]), total chunk latency splits into one VLM prefix pass $T_{\\text{VLM}}$ plus $N_{\\text{denoise}}$ lightweight Action Expert evaluations $T_{\\text{expert}}$. Moving from curved diffusion trajectories to straight **Conditional Flow Matching** [@lipman2023] cuts $N_{\\text{denoise}}$ from `16` down to `4` to `10` steps without losing trajectory fidelity.",
+      formula: "\\text{Control Hz} = \\frac{1000}{T_{\\text{VLM}} + N_{\\text{denoise}}\\,T_{\\text{expert}}}",
+      citations: ["pi0_2024", "smolvla2025", "lipman2023"]
+    },
+    {
+      id: "dd-56-step-4",
+      slideId: "vla-wam-2026-lineage",
+      title: "OpenVLA-OFT Parallel Decoding vs Flow Experts vs 14B DreamZero",
+      category: "architecture",
+      markdown:
+        "**OpenVLA-OFT** [@openvlaoft2025] proves that parallel continuous L1 decoding + FiLM conditioning delivers `70+ Hz` on unimodal tasks, whereas **SmolVLA** [@smolvla2025] and $\\pi_{0.5}$ [@pi05_2025] paired with **RECAP** [@recap2025] preserve full multimodal flow expressivity at `45` to `60 Hz`. At the high-VRAM end, **DreamZero** [@dreamzero2026] scales to `14B` parameters to co-predict future world video and zero-shot actions.",
+      formula: "\\mathcal{L}_{\\text{WAM}} = \\mathcal{L}_{\\text{video}}(\\hat{z}_{t:t+H}) + \\lambda\\,\\mathcal{L}_{\\text{action}}(\\hat{a}_{t:t+H})",
       citations: ["openvlaoft2025", "smolvla2025", "pi05_2025", "recap2025", "dreamzero2026"]
     }
   ],

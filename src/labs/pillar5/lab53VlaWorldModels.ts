@@ -329,8 +329,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-1-tabletop-physics",
       kicker: "Tabletop Sliding Physics",
       title: "Why Stopping Distance Explodes on Hidden Ice",
-      body: "Slide a drink coaster across a bar table and your hand learns how surface grip **μ** (friction coefficient) controls stopping distance: `0.56` is grippy felt, `0.28` is dry wood, and `0.08` is slick ice. On screen right now is a top-down shuffleboard test where a **reactive** pusher launches an orange puck at speed `v₀` across a colored strip toward the blue target coaster. By work-energy balance (kinetic energy `½ m v₀²` drained by friction work `μ m g Δx`, with `g = 9.81 m/s²`), stopping distance scales as `Δx = v₀² / (2μg)`.",
-      callout: "Work-energy balance Δx = v₀² / (2μg) means cutting friction μ to one-third triples stopping distance.",
+      body: "Slide a drink coaster across a smooth bar table and your hand quickly learns how surface grip controls where it stops. We measure that surface grip with the dimensionless **kinetic friction coefficient** $\\mu$: rough felt sits near `0.56`, dry wood near `0.28`, and slick ice near `0.08`. On screen right now is a top-down shuffleboard table where a robot pusher launches an orange puck at speed $v_0$ across a colored friction strip toward a blue target coaster.\n\nSimple energy accounting predicts exactly where the puck comes to rest. Kinetic energy $\\frac{1}{2} m v_0^2$ is drained away by friction braking work $\\mu m g \\Delta x$, where $g = 9.81\\,\\text{m/s}^2$ is gravity. Solving for stopping distance gives $\\Delta x = v_0^2 / (2\\mu g)$. Notice two striking consequences: cutting friction $\\mu$ to one-third triples stopping distance, and doubling launch speed quadruples it. Next, we see why a purely reactive robot policy fails when surface grip changes unexpectedly.",
+      callout:
+        "Work-energy balance gives stopping distance Δx = v₀² / (2μg), so cutting friction to one-third triples slide distance.",
       presetPatch: {
         pattern: "reactive",
         frictionMu: 0.28,
@@ -349,8 +350,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-2-reactive-blindness",
       kicker: "Limits of Reactive VLAs",
       title: "Why Memorized One-Shot Policies Overshoot Ice",
-      body: "A **reactive policy** maps a single camera frame straight to one memorized push impulse (`v_nom`) without simulating what happens after contact. Trained on dry wood (`μ_nom = 0.28` kinetic friction), it offers no forward rollout to notice that the blue strip has turned to slick ice (`μ_true = 0.08`). With less than one-third the braking resistance, the exact same impulse carries excess kinetic energy across the table. Watch the white puck shoot past the blue coaster and fall off the red edge.",
-      callout: "Without forward mental rollouts, a reactive policy is blind to unseen changes in surface friction.",
+      body: "Slide 1 showed the puck stopping cleanly on dry wood ($\\mu = 0.28$). Now watch the exact same **reactive policy** after the middle strip turns into slick blue ice ($\\mu_{\\text{true}} = 0.08$). A reactive policy maps one camera frame directly to a memorized push velocity $v_{\\text{nom}}$ without ever simulating what will happen after the puck leaves the gripper.\n\nBecause the reactive policy was trained on dry wood ($\\mu_{\\text{nom}} = 0.28$), it commands the dry-wood impulse even on ice. With less than one-third the braking resistance, kinetic energy outlasts the entire strip, sending the puck past the blue target coaster and straight off the red table edge. This overshoot is a classic failure of blind single-step mapping rather than faulty actuators. To handle changing physics, a robot needs a **world model** that predicts future motion before acting, starting with Pattern 1 next.",
+      callout:
+        "Without forward physics simulation, a reactive policy repeats its nominal push and shoots straight off icy surfaces.",
       presetPatch: {
         pattern: "reactive",
         frictionMu: 0.08,
@@ -369,8 +371,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-3-p1-mpc",
       kicker: "Pattern 1: Hierarchical MPC",
       title: "Simulating 7 Futures With a System-2 VLM and Shooting MPC",
-      body: "Now look at the top wiring diagram for **Pattern 1** (`V-JEPA 2.1` / `DINO-WM`). A **System-2 VLM** (slower deliberate goal parser, paired with fast System-1 motor execution) reads the scene and passes the goal to **Shooting MPC** (Model Predictive Control). Before moving the real arm, the learned world model rolls out 7 candidate push speeds (dashed **ghost rings** mark imagined stops) and executes the winner.",
-      callout: "Shooting MPC tests candidate actions in imagination first so the puck lands cleanly on ice.",
+      body: "Slide 2 showed why a blind reactive push fails on ice. **Pattern 1** (`V-JEPA 2.1` and `DINO-WM`, drawn in the top architecture diagram) separates high-level understanding from physical planning. A slower deliberate **System-2 VLM** parses the camera scene and goal location, handing the objective to a **Model Predictive Control (MPC)** planner.\n\nBefore moving the physical robot arm, **Shooting MPC** tests seven candidate push velocities inside a learned latent world model. Look at the dashed **ghost rings** plotted along the table: each ring shows where the world model predicts a candidate speed will come to rest, and the solid green ring marks the winning push closest to the blue coaster. By thinking ahead in imagination, the robot automatically softens its push on ice and lands right on target. Next, we see what breaks when the world model's physics estimate is slightly wrong.",
+      callout:
+        "Shooting MPC evaluates multiple candidate pushes inside a learned world model first so the puck lands cleanly on ice.",
       presetPatch: {
         pattern: "hierarchical",
         frictionMu: 0.08,
@@ -388,9 +391,10 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     {
       id: "intro-4-p1-bias",
       kicker: "Model Bias Limit",
-      title: "How World-Model Mismatch Δμ Leaks Into Real Error",
-      body: "Even an optimal shooting **MPC** planner can only trust what its internal physics model predicts. When the world model's friction estimate **`μ_hat`** differs from true icy table friction **`μ_true`** by mismatch bias **`Δμ = μ_hat − μ_true`** (`+0.12` here, imagining grippier wood than ice), every dashed ghost-ring imagined stop sits too short. As a result, the green winning candidate that lands right on target in imagination still carries too much speed and misses the real blue coaster.",
-      callout: "Online MPC accuracy is strictly bounded by how closely the learned world model matches real physics.",
+      title: "How World-Model Mismatch Leaks Into Real Error",
+      body: "Slide 3 landed on target because the world model knew the exact friction of the icy strip. In real deployments, learned world models are never perfect: their internal friction estimate $\\hat{\\mu}$ can differ from real table friction $\\mu_{\\text{true}}$ by a systematic **model bias** $\\Delta\\mu = \\hat{\\mu} - \\mu_{\\text{true}}$.\n\nLook at the tabletop now with bias $\\Delta\\mu = +0.12$: the world model imagines a grippier surface than the real ice underneath. Every dashed ghost ring sits artificially short of where that push will actually travel. Even though Shooting MPC picks the mathematically optimal green winner inside its imagination, that push carries too much speed in reality and glides past the blue coaster. This **sim-to-real model bias** is an estimator artifact, showing that online planning can never outrun errors in its own physics predictor. Next, we merge world modeling and action generation into one shared backbone.",
+      callout:
+        "Online MPC accuracy is strictly bounded by how closely the learned world model's physics matches reality.",
       presetPatch: {
         pattern: "hierarchical",
         frictionMu: 0.08,
@@ -409,8 +413,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-5-p2-wam",
       kicker: "Pattern 2: Unified WAM",
       title: "Co-Training Video and Actions in One Diffusion Transformer",
-      body: "Running a separate world model and planner online adds latency. **Pattern 2: Unified World-Action Models (`WAM`)** (`UVA`, `Cosmos 3`) use one shared **Diffusion Transformer (`DiT`)** to denoise *both* future video latents `ẑ` and action chunks `â` over flow time `τ ∈ [0, 1]`. Because predicting video bakes Newtonian momentum into shared weights, **Action-Only Skip** bypasses video decoding at test time to jump from `12 Hz` to `48 Hz`.",
-      callout: "Joint video-action co-training embeds physics intuition inside weights even when video heads are skipped.",
+      body: "Slide 4 ran a separate world model and shooting planner online, which adds extra rollout latency on every control tick. **Pattern 2: Unified World-Action Models (WAM)** (`UVA` and `Cosmos 3`, shown in the top diagram) merges both jobs inside one shared **Diffusion Transformer (DiT)**. Over flow time $\\tau \\in [0, 1]$, one network jointly denoises future video latents $\\hat{z}$ and future motor chunks $\\hat{a}$ together.\n\nWhy is joint co-training so clever? Predicting future video forces the shared transformer weights to internalize Newtonian momentum and friction braking. Once those physics representations are baked into the backbone, deployment can activate **Action-Only Skip**, turning off the expensive video decoder branch to jump control speed from `12 Hz` to `48 Hz` while keeping the accurate motor predictions intact. Next, we see Pattern 3 move all imagination completely offline.",
+      callout:
+        "Joint video-action training embeds physics intuition inside shared transformer weights even when video decoding is bypassed at test time.",
       presetPatch: {
         pattern: "unified",
         frictionMu: 0.14,
@@ -429,8 +434,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       id: "intro-6-p3-arena",
       kicker: "Pattern 3: Arena Distillation",
       title: "Offline 3DGS Arena RL Distilled Into a 50 Hz Student",
-      body: "**Pattern 3** moves all physics rollouts offline into a **`3DGS`** (3D Gaussian Splatting) imagination arena. Thousands of practice pushes are scored by **advantage `A(s, a)`** (how much better a push performed than average) and weighted exponentially via **`exp(β A)`** (`β` sets sharpness toward winners). **Policy distillation** bakes those winning pushes into a fast **feed-forward** `50 Hz` student with zero online rollout delay.",
-      callout: "Offline RL distillation pays simulation cost once during training to run purely feed-forward at 50 Hz.",
+      body: "Slide 5 sped up online WAM inference to `48 Hz`, yet it still runs iterative denoising during live control. **Pattern 3** pushes all physics imagination completely offline before the robot ever starts moving. Engineers reconstruct the real workspace inside a fast **3D Gaussian Splatting (3DGS)** physics arena and simulate thousands of practice pushes across icy, wooden, and sticky felt strips.\n\nEach simulated push is scored by its **advantage** $A(s, a)$ (how much better it landed than the average try) and weighted exponentially by $\\exp(\\beta A)$, where sharpness $\\beta$ focuses learning sharply on the best pushes while ignoring misses. **Policy distillation** then copies those winning behaviors into a fast **feed-forward** `50 Hz` student policy that executes in one pass with zero online search delay. Next, you will benchmark all four paradigms interactively.",
+      callout:
+        "Offline RL distillation pays simulation cost once during training so deployment runs purely feed-forward at 50 Hz.",
       presetPatch: {
         pattern: "arena",
         frictionMu: 0.56,
@@ -450,9 +456,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     {
       id: "reactive-limits",
       title: "Why Reactive VLAs Slide Off Ice",
-      body: "We begin our tabletop benchmark with a reactive open-loop policy that maps one camera frame directly to a fixed push impulse (`v_nom`), assuming dry kinetic friction (`μ_nom = 0.28`) everywhere without forward physics rollouts. By work-energy balance (`Δx = v₀² / (2μg)`), dropping surface grip triples stopping distance. Lower the strip's true friction `μ_true <= 0.12` to turn it icy blue and watch that memorized impulse send the puck past the blue coaster and off the red table edge.",
+      body: "Let us begin our four-paradigm benchmark with the simplest baseline: a purely **reactive VLA** that maps one camera image straight to a fixed dry-wood push impulse $v_{\\text{nom}}$ without forward rollouts. On screen right now, the middle strip is dry wood ($\\mu = 0.28$), so the orange puck glides smoothly onto the blue target coaster with near-zero stopping error.\n\nRemember the work-energy stopping law $\\Delta x = v_0^2 / (2\\mu g)$ from Slide 1. Test how brittle a single-frame reactive policy becomes when surface physics changes unexpectedly: make the tabletop strip icy enough that the memorized dry-wood push carries the puck completely off the red table edge.",
       tryPrompt:
-        "Lower True Strip Friction μ to 0.12 or below to turn the strip icy and watch the reactive VLA overshoot past the coaster.",
+        "Turn the tabletop strip icy using the friction control until the reactive policy's memorized push sends the puck sliding past the coaster and off the table edge.",
       presetPatch: {
         pattern: "reactive",
         frictionMu: 0.28,
@@ -470,7 +476,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.56, ny: 0.56 },
       goal: {
-        prompt: "Lower True Strip Friction μ ≤ 0.12 to expose reactive VLA overshoot",
+        prompt: "Create a slick icy surface regime where the reactive VLA's fixed nominal push overshoots the coaster and falls off the table.",
+        hint: "Reduce the True Strip Friction control toward icy blue values while watching the Stop Error readout switch to FELL OFF.",
         check: (sim, params) => {
           const mu = Number(params.frictionMu ?? 0.28);
           const res = evalArena(sim, params);
@@ -479,32 +486,33 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         progressText: (sim, params) => {
           const mu = Number(params.frictionMu ?? 0.28);
           const res = evalArena(sim, params);
-          return `Strip μ = ${mu.toFixed(2)} (target ≤ 0.12) · ${res.fellOff ? "OVERSHOT EDGE ✓" : `Error ${res.errorCm.toFixed(1)} cm`}`;
+          return `Strip μ = ${mu.toFixed(2)} · ${res.fellOff ? "OVERSHOT EDGE ✓" : `Error ${res.errorCm.toFixed(1)} cm`}`;
         },
         insight:
           "Without forward physics simulation, a reactive policy assumes nominal friction everywhere and overshoots icy patches."
       },
       whyExplanation:
-        "Lowering strip friction robbed the tabletop of braking resistance, so the fixed nominal push carried far too much kinetic energy and sent the puck off the edge. Reactive VLAs lack an internal forward rollout, making them brittle whenever unseen material properties change.",
+        "You just exposed the fundamental blindness of single-frame reactive policies under shifting physical parameters. Dropping strip friction cut braking work $\\mu m g \\Delta x$ dramatically, yet the reactive network had no forward dynamics model to notice that its memorized wood impulse $v_{\\text{nom}}$ now carried far too much kinetic energy. That failure motivates adding predictive world models in Steps 2 through 4.",
       takeaway:
         "Reactive policies cannot anticipate unseen friction shifts because they never simulate forward stopping dynamics.",
       formalization: {
         label: "Work-Energy Stopping Distance",
         formula: "\\Delta x = \\frac{v_0^2}{2\\mu g}, \\qquad v_{\\text{reactive}} = \\sqrt{2\\mu_{\\text{nom}} g\\,(x_{\\text{goal}} - x_0)}",
-        note: "When true strip friction drops below $\\mu_{\\text{nom}} = 0.28$, kinetic energy $\\frac{1}{2}v_{\\text{reactive}}^2$ outlasts the strip and carries the puck past $x = 1.0\\,\\text{m}$ [@pi05_2025].",
+        note: "When true strip friction drops below $\\mu_{\\text{nom}} = 0.28$, kinetic energy $\\frac{1}{2}v_{\\text{reactive}}^2$ outlasts the strip and carries the puck past $x = 1.0\\,\\text{m}$.",
         citations: ["pi05_2025"]
       }
     },
     {
       id: "pattern1-mpc",
-      title: "Pattern 1: V-JEPA Shooting MPC & Δμ Mismatch",
+      title: "Pattern 1: V-JEPA Shooting MPC & Mismatch",
       bridgePages: [
         {
           id: "bridge-reactive-to-mpc",
           kicker: "Concept Bridge",
           title: "Adding Mental Physics Rollouts Before Executing a Push",
-          body: "Step 1 showed why blind one-shot commands fail when μ drops. Pattern 1 adds a separate latent world model (such as V-JEPA 2.1 or DINO-WM) that simulates 7 candidate push speeds before moving (ghost rings). Shooting MPC picks the push closest to the blue goal coaster! However, if the world model assumes the wrong friction (μ_hat = μ_true + Δμ), even optimal planning inherits that systematic bias.",
-          callout: "Test mismatch |Δμ| >= 0.12 next to see how world-model error leaks directly into landing drift.",
+          body: "Step 1 showed why blind one-shot commands fail when surface grip drops. **Pattern 1** solves that blindness by coupling a **System-2 VLM** with a latent world model (`V-JEPA 2.1` or `DINO-WM`). Before touching the puck, **Shooting MPC** simulates seven candidate push speeds and plots dashed **ghost rings** at each predicted stopping spot, choosing the green winner closest to the blue coaster.\n\nThere is one important catch: planning in imagination only trusts the model's estimated friction $\\hat{\\mu} = \\mu_{\\text{true}} + \\Delta\\mu$. Whenever world-model mismatch $\\Delta\\mu$ is nonzero, even a mathematically optimal planner inherits that physics bias directly into real-world landing error. Next, you will measure how model error leaks straight into execution drift.",
+          callout:
+            "Shooting MPC conquers ice when its world model is accurate, yet any friction bias Δμ leaks directly into landing drift.",
           presetPatch: { pattern: "hierarchical", frictionMu: 0.08, deltaMu: 0.0, tau: 1.0, actionOnlySkip: false, rlEpoch: 12 },
           visibleLayers: ["arena", "diagram"],
           focusHandles: [],
@@ -513,9 +521,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Because reactive guessing fails on ice, Pattern 1 adds a latent world model before pushing. **Shooting `MPC`** evaluates seven candidate impulses in imagination, plotting dashed **ghost rings** at each predicted stopping spot (solid green marks the winner). Yet the model uses its own friction estimate **`μ_hat = μ_true + Δμ`** rather than true grip **`μ_true`**. Push **World-Model Mismatch |Δμ| >= 0.12** to shift the ghost rings and watch bias **`Δμ = μ_hat − μ_true`** leak straight into landing drift.",
+      body: "On screen right now, Pattern 1's latent world model matches the icy strip perfectly ($\\Delta\\mu = 0$), so the green winning ghost ring lands the puck dead center on the blue coaster. Look at the seven dashed ghost rings along the table: they represent where the planner *thinks* each candidate speed will stop under its internal estimate $\\hat{\\mu} = \\mu_{\\text{true}} + \\Delta\\mu$.\n\nStress-test this hierarchical planner by introducing a strong positive or negative **World-Model Mismatch** until the gap between imagined physics and true table friction causes substantial real-world landing drift, then complete the Concept Check.",
       tryPrompt:
-        "Push World-Model Mismatch Δμ to ±0.12 to measure sim-to-real landing drift, then answer the Concept Check.",
+        "Introduce a strong positive or negative world-model friction bias to watch imagined ghost rings diverge from real puck stops, then answer the Concept Check.",
       presetPatch: {
         pattern: "hierarchical",
         frictionMu: 0.08,
@@ -533,7 +541,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Push World-Model Mismatch |Δμ| ≥ 0.12 to expose sim-to-real MPC error",
+        prompt: "Expose sim-to-real MPC bias by creating a strong mismatch between imagined and true strip friction so real stopping error grows large.",
+        hint: "Slide World-Model Mismatch all the way toward either extreme (+ or -) and compare where the green imagined ring sits versus where the actual puck stops.",
         check: (sim, params) => {
           const dMu = Math.abs(Number(params.deltaMu ?? 0));
           const res = evalArena(sim, params);
@@ -542,33 +551,33 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         progressText: (sim, params) => {
           const dMu = Number(params.deltaMu ?? 0);
           const res = evalArena(sim, params);
-          return `|Δμ| = ${Math.abs(dMu).toFixed(2)} / 0.12 · Stop Err = ${res.errorCm.toFixed(1)} cm`;
+          return `Bias Δμ = ${dMu >= 0 ? "+" : ""}${dMu.toFixed(2)} · Stop Err = ${res.errorCm.toFixed(1)} cm`;
         },
         insight:
           "Model-predictive control inherits any bias in its learned world model, so accurate friction estimation is essential."
       },
       whyExplanation:
-        "Introducing a mismatch between the world model's imagined friction and the real table caused even the best-ranked candidate push to miss the coaster. Planning in latent space is only as reliable as the underlying physics predictor, which is why modern MPC systems continuously recalibrate against live observations.",
+        "You just verified the core vulnerability of model-based planning: optimization precision cannot cure dynamics error. Pushing $\\hat{\\mu}$ away from true friction shifted every imagined ghost ring, so the planner confidently selected a push that looked exact inside its biased latent model yet missed the real blue coaster by several centimeters. Real robotics stacks mitigate this by continuously adapting $\\hat{\\mu}$ from live tactile and visual feedback.",
       microCheck: {
         question:
-          "If a puck doubles its initial push speed v₀ across a uniform friction surface, how does its stopping distance Δx = v₀² / (2μg) change?",
+          "During a tabletop shuffleboard rollout across uniform friction $\\mu$, a planner doubles the puck's initial push speed $v_0$. According to work-energy balance $\\Delta x = v_0^2 / (2\\mu g)$, how does the stopping distance change?",
         options: [
-          "It quadruples (4×) because kinetic energy scales with v₀²",
-          "It doubles (2×) linearly with velocity",
-          "It stays constant as long as the friction strip μ > 0.1",
-          "It drops by half because higher speed creates more drag"
+          "It quadruples ($4\\times$), because initial kinetic energy scales quadratically with $v_0^2$ while braking force stays constant.",
+          "It doubles ($2\\times$), because momentum and stopping distance always scale linearly with speed.",
+          "It stays unchanged whenever the strip friction stays above `0.10`.",
+          "It drops by half, because higher speed multiplies kinetic friction force fourfold."
         ],
         correctIndex: 0,
-        hint: "Recall kinetic energy scales with v₀² while friction work equals μ m g Δx.",
+        hint: "Equate initial kinetic energy $\\frac{1}{2} m v_0^2$ with friction work $\\mu m g \\Delta x$ and substitute $2 v_0$.",
         explanation:
-          "Work-energy balance ½ m v₀² = μ m g Δx gives Δx = v₀² / (2μg), so doubling push speed quadruples stopping distance."
+          "Because dry kinetic friction $\\mu m g$ is independent of speed, doubling $v_0$ multiplies kinetic energy $\\frac{1}{2} m v_0^2$ by $4\\times$, requiring $4\\times$ more sliding distance $\\Delta x$ to drain all motion to zero."
       },
       takeaway:
         "Latent shooting MPC finds accurate impulses on ice via rollouts, but its accuracy remains bounded by world-model mismatch Δμ.",
       formalization: {
         label: "Latent World-Model Shooting MPC",
         formula: "a^*_{t:t+H-1} = \\arg\\min_{a} \\left\\| f_{\\text{JEPA}}(z_t, a; \\hat{\\mu}) - z_{\\text{goal}} \\right\\|_2^2, \\qquad \\hat{\\mu} = \\mu_{\\text{true}} + \\Delta\\mu",
-        note: "DINO-WM [@dinowm2024] and V-JEPA 2.1 [@vjepa21_2026] optimize candidate trajectories in latent space; nonzero $\\Delta\\mu$ introduces systematic execution error.",
+        note: "DINO-WM and V-JEPA 2.1 optimize candidate trajectories in latent space; nonzero friction mismatch $\\Delta\\mu$ introduces systematic real-world execution error.",
         citations: ["dinowm2024", "vjepa21_2026"]
       }
     },
@@ -580,8 +589,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           id: "bridge-mpc-to-wam",
           kicker: "Concept Bridge",
           title: "Merging World Model and Policy Into One Unified DiT Backbone",
-          body: "Running a separate planner and world model online adds latency. Pattern 2 (Unified World-Action Models like UVA and Cosmos 3) trains one Diffusion Transformer (DiT) over flow time τ ∈ [0, 1] using joint loss L_WAM = ||ẑ - z||² + λ||â - a||², where λ balances video-latent prediction against action accuracy. At deployment, Action-Only Skip drops the video decoder branch to jump from 12 Hz to 48 Hz while keeping physical intuition.",
-          callout: "Toggle Action-Only Skip ON next to see 4× faster control without losing stopping accuracy.",
+          body: "Step 2 ran a separate latent world model and shooting optimizer online, which adds extra rollout latency on every cycle. **Pattern 2** (`UVA` and `Cosmos 3`) fuses world prediction and action generation inside one shared **Diffusion Transformer (DiT)** trained over flow time $\\tau \\in [0, 1]$.\n\nIts joint objective $\\mathcal{L}_{\\text{WAM}} = \\|\\hat{z} - z\\|^2 + \\lambda\\|\\hat{a} - a\\|^2$ supervises both future video latents $\\hat{z}$ and action chunks $\\hat{a}$ through the same internal weights, where $\\lambda$ balances video versus motor loss. That video supervision teaches the backbone Newtonian momentum during training, unlocking a remarkable deployment shortcut: skipping the heavy video decoder head altogether quadruples control rate while keeping physical precision intact.",
+          callout:
+            "Co-training video and action heads aligns shared weights with physics so test-time video bypass unlocks 4x faster control.",
           presetPatch: { pattern: "unified", frictionMu: 0.14, deltaMu: 0.0, tau: 0.75, actionOnlySkip: false, rlEpoch: 12 },
           visibleLayers: ["arena", "diagram"],
           focusHandles: [],
@@ -590,9 +600,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Step 1 showed how separate world-model and planner modules add latency and inherit friction bias. Pattern 2 merges world prediction and action generation inside one shared Diffusion Transformer (`WAM`, World-Action Model). Co-training future video latents `ẑ` and motor chunks `â` over flow time `τ` embeds Newtonian momentum directly in shared weights, letting purple ghost stops settle on the coaster. Toggle **Action-Only Skip** ON to drop video decoding and jump from `12 Hz` to `48 Hz`.",
+      body: "Look at the unified WAM running on screen right now: it is jointly denoising both future video latents and puck push actions, holding control rate down at `12 Hz`. Notice also that flow denoising starts partway through ($\\tau = 0.65$), leaving residual spread across the purple predicted stops until denoising completes.\n\nFirst scrub **Joint Denoise** $\\tau$ toward completion to watch the predicted trajectory sharpen onto the coaster. Then configure the deployment mode to bypass the heavy video decoder branch so the shared backbone jumps into high-frequency real-time control (`>= 48 Hz`) without sacrificing stopping accuracy.",
       tryPrompt:
-        "Scrub Joint Denoise τ from 0.65 toward 1.0, then toggle Action-Only Skip ON to jump from 12 Hz to 48 Hz control.",
+        "Scrub **Joint Denoise** $\\tau$ toward full refinement, then enable test-time video bypass so control rate jumps from `12 Hz` to `48 Hz` while keeping accurate puck stops.",
       presetPatch: {
         pattern: "unified",
         frictionMu: 0.14,
@@ -610,7 +620,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Toggle Action-Only Skip ON to switch from 12 Hz joint rollout to 48 Hz action inference",
+        prompt: "Accelerate the unified WAM into high-frequency deployment (`>= 48 Hz`) by bypassing online video decoding.",
+        hint: "Flip the Action-Only Skip toggle so the transformer drops the heavy video branch at test time and watch the Rate HUD jump 4x.",
         check: (sim, params) => {
           const skip = Boolean(params.actionOnlySkip);
           const res = evalArena(sim, params);
@@ -619,19 +630,19 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         progressText: (sim, params) => {
           const skip = Boolean(params.actionOnlySkip);
           const res = evalArena(sim, params);
-          return `Skip Video: ${skip ? "ON ✓" : "OFF"} · Rate = ${res.controlHz} Hz · τ = ${Number(params.tau ?? 0.65).toFixed(2)}`;
+          return `Video Bypass: ${skip ? "ON ✓" : "OFF"} · Rate = ${res.controlHz} Hz · τ = ${Number(params.tau ?? 0.65).toFixed(2)}`;
         },
         insight:
           "Joint video-action training aligns internal features with Newtonian physics so the action head stays accurate even when video decoding is skipped."
       },
       whyExplanation:
-        "Bypassing the heavy video generation branch quadrupled control frequency from 12 Hz to 48 Hz without losing stopping accuracy. Because the shared transformer already learned physical momentum during joint video-action training, its action head retains physical intuition even when video rendering is turned off at deployment.",
+        "You just unlocked the key speed-accuracy trick behind Unified Video-Action Models like UVA and Cosmos 3. Because predicting future frames during training already sculpted the shared transformer's internal features to encode momentum and friction braking, turning off the expensive video branch at test time quadrupled loop speed to `48 Hz` while preserving crisp stopping precision.",
       takeaway:
         "Co-training video and action flow inside one transformer enables 48 Hz control when the video decoder is bypassed at test time.",
       formalization: {
         label: "Unified World-Action Co-Training Loss",
         formula: "\\mathcal{L}_{\\text{WAM}} = \\|\\hat{z}_{t+1:t+H} - z_{t+1:t+H}\\|^2 + \\lambda \\|\\hat{a}_{t:t+H-1} - a_{t:t+H-1}\\|^2",
-        note: "UVA [@uva2025] and Cosmos 3 [@cosmos3_2026] share a single backbone over visual latents and action chunks, allowing test-time video bypass for $4\\times$ higher frequency.",
+        note: "UVA and Cosmos 3 share a single transformer backbone over visual latents and action chunks, allowing test-time video bypass for $4\\times$ higher control frequency.",
         citations: ["uva2025", "cosmos3_2026"]
       }
     },
@@ -643,8 +654,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           id: "bridge-wam-to-arena",
           kicker: "Concept Bridge",
           title: "Moving World-Model Imagination From Runtime to Offline Training",
-          body: "Pattern 2 still runs flow denoising online. Pattern 3 shifts imagination completely offline: simulate thousands of pushes in a 3D Gaussian Splatting (3DGS) physics arena, score each push by advantage A(s, a), and weight training samples by exp(β A) (for example, A = +1 receives weight e^β while A = -1 receives e^(-β), nearly ignored, with sharpness β). Distilling winners into a feed-forward student (one fast forward pass, zero online search) conquers sticky high-friction felt (μ = 0.56) at 50 Hz.",
-          callout: "Raise RECAP RL Epoch >= 12 next to tighten offline-distilled pushes onto the coaster on sticky felt.",
+          body: "Step 3 sped up a unified WAM to `48 Hz`, yet it still runs iterative denoising during live control. **Pattern 3** eliminates online world-model overhead altogether by moving physics rollouts completely offline into a **3D Gaussian Splatting (3DGS)** imagination arena.\n\nDuring offline training, thousands of candidate pushes are scored by their **advantage** $A(s, a)$ and weighted exponentially by $\\exp(\\beta A)$: a winning push ($A = +1$) receives sharp positive weight $e^\\beta$, while a failed push ($A = -1$) gets $e^{-\\beta}$ and is effectively ignored. Distilling those winners into a single-pass **feed-forward** student yields a `50 Hz` controller ready for sticky high-friction felt ($\\mu = 0.56$).",
+          callout:
+            "Advantage-weighted offline RL inside a 3DGS physics arena distills world-model awareness into a zero-rollout 50 Hz student.",
           presetPatch: { pattern: "arena", frictionMu: 0.56, deltaMu: 0.0, tau: 1.0, actionOnlySkip: false, rlEpoch: 2 },
           visibleLayers: ["arena", "diagram"],
           focusHandles: [],
@@ -653,9 +665,9 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Running a world model online still costs compute, so Pattern 3 shifts rollouts offline into a physics-coupled `3DGS` arena. Advantage-weighted `RECAP` scores practice pushes (`exp(β A)`) and distills winners straight into a fast feed-forward `50 Hz` student policy. On the orange high-friction strip, raise **RECAP RL Epoch >= 12** to tighten landing accuracy onto the coaster.",
+      body: "Now look at the orange sticky-felt strip ($\\mu = 0.56$) on screen. Early in offline arena training, the distilled `50 Hz` student policy still under-pushes and misses the blue coaster frequently, keeping the **Success** HUD low. Unlike online MPC, this student runs purely feed-forward with zero runtime search delay.\n\nAdvance offline advantage-weighted training inside the `3DGS` arena until the distilled `50 Hz` student concentrates its push distribution onto the coaster and lifts task reliability into the high-success regime (`>= 85%`).",
       tryPrompt:
-        "Raise RECAP RL Epoch from 2 to 12 or higher to watch the imagined policy tighten onto the coaster on high-friction felt (μ = 0.56).",
+        "Advance offline **RECAP RL** training epochs inside the `3DGS` arena until the distilled `50 Hz` student reliably lands on the blue coaster across the sticky high-friction felt.",
       presetPatch: {
         pattern: "arena",
         frictionMu: 0.56,
@@ -673,7 +685,8 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Raise RECAP RL Epoch ≥ 12 to distill a reliable 50 Hz arena policy",
+        prompt: "Distill a high-reliability `50 Hz` arena policy (`>= 85%` success) on the sticky felt strip through offline RECAP training.",
+        hint: "Increase the RECAP RL Epoch slider while watching both the stopping accuracy on the table and the Success percentage in the HUD climb.",
         check: (sim, params) => {
           const ep = Number(params.rlEpoch ?? 2);
           const res = evalArena(sim, params);
@@ -682,19 +695,19 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
         progressText: (sim, params) => {
           const ep = Number(params.rlEpoch ?? 2);
           const res = evalArena(sim, params);
-          return `RECAP Epoch = ${ep} / 12 · Success = ${res.successRatePct.toFixed(0)}% · Err = ${res.errorCm.toFixed(1)} cm`;
+          return `Epoch = ${ep} · Success = ${res.successRatePct.toFixed(0)}% · Err = ${res.errorCm.toFixed(1)} cm`;
         },
         insight:
           "Offline RL in 3DGS arenas pays the simulation cost once during training so deployment runs purely feed-forward at 50 Hz."
       },
       whyExplanation:
-        "Increasing the offline training epochs let advantage-weighted updates concentrate probability on successful pushes across the high-friction felt strip. Distilling those simulated victories into a feed-forward student gives real robots world-model smarts at full 50 Hz speed with zero online planning delay.",
+        "You just observed offline policy distillation converting thousands of simulated physics rollouts into a fast reactive student. Each RECAP epoch multiplied successful pushes by $\\exp(\\beta A)$, sharpening the student's output onto the exact higher velocity needed to overcome sticky felt friction without ever running an online world model during live `50 Hz` execution.",
       takeaway:
         "Training with RECAP inside 3DGS imagination arenas distills dynamics awareness into a zero-rollout 50 Hz policy.",
       formalization: {
         label: "Advantage-Weighted RECAP Policy Update",
         formula: "\\pi_{k+1} = \\arg\\max_{\\pi} \\mathbb{E}_{\\tau \\sim \\text{3DGS}}\\!\\left[\\exp\\!\\left(\\beta\\, A^{\\pi_k}(s, a)\\right) \\log \\pi(a \\mid s)\\right]",
-        note: "Robot3DGS [@robot3dgs2026] supplies fast physics rollouts while RECAP [@recap2025] weights successful trajectories exponentially to converge cleanly without online world-model overhead.",
+        note: "Robot3DGS supplies fast real-to-sim physics rollouts while RECAP weights successful trajectories exponentially to converge cleanly without online world-model overhead.",
         citations: ["robot3dgs2026", "recap2025"]
       }
     }
@@ -705,17 +718,17 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       kicker: "Concept Check",
       title: "Why Reactive Policies Overshoot on Ice",
       question:
-        "Why does a purely reactive single-frame VLA trained on dry tables (μ = 0.28) send the puck flying off the table when the blue strip turns icy (μ = 0.08)?",
+        "A single-frame reactive VLA trained on dry wood ($\\mu = 0.28$) faces an icy strip ($\\mu = 0.08$) and shoots the puck straight off the table edge. What physical mechanism explains this failure?",
       options: [
-        "Icy surfaces double the gravitational constant g.",
-        "Without forward stopping-dynamics prediction, it commands the nominal push velocity v_nom whose kinetic energy greatly exceeds icy braking work.",
-        "Camera frames become unreadable whenever μ drops below 0.2.",
-        "Reactive policies always push backward toward the origin."
+        "Icy surfaces double gravitational acceleration $g$, pulling the puck horizontally off the edge.",
+        "Without forward stopping-dynamics simulation, the policy repeats its nominal push velocity $v_{\\text{nom}}$, whose kinetic energy greatly exceeds icy braking work.",
+        "RGB cameras lose all spatial resolution whenever surface friction drops below `0.20`.",
+        "Reactive policies always command negative push velocities when friction decreases."
       ],
       correctIndex: 1,
-      hint: "Plug μ = 0.08 instead of μ = 0.28 into Δx = v₀² / (2μg).",
+      hint: "Compare stopping distance $\\Delta x = v_0^2 / (2\\mu g)$ at $\\mu = 0.28$ versus $\\mu = 0.08$ for the same launch speed $v_{\\text{nom}}$.",
       explanation:
-        "Lowering μ by 3.5x extends stopping distance by 3.5x for the exact same nominal impulse, sending the puck off the table edge.",
+        "Lowering friction by $3.5\\times$ extends stopping distance by $3.5\\times$ for the exact same nominal impulse. Because a reactive network never simulates forward braking, it overshoots the coaster and leaves the table.",
       presetPatch: { pattern: "reactive", frictionMu: 0.08, deltaMu: 0.0, tau: 1.0, actionOnlySkip: false, rlEpoch: 12 },
       visibleLayers: ["arena"],
       camera: { scale: 1.12, nx: 0.56, ny: 0.56 }
@@ -725,17 +738,17 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       kicker: "Concept Check",
       title: "Sensitivity of Latent MPC to Model Bias",
       question:
-        "In Pattern 1 (V-JEPA shooting MPC), what happens even if the planner finds the exact mathematical minimum inside its learned world model when Δμ = +0.12?",
+        "In Pattern 1 (V-JEPA shooting MPC), the optimizer finds the exact best push inside its learned world model, yet the model overestimates strip friction by $\\Delta\\mu = +0.12$. What happens when the robot executes that winning push on the real icy table?",
       options: [
-        "Real-world accuracy stays exactly zero centimeters error.",
-        "MPC switches automatically into Pattern 3 arena distillation.",
-        "The robot picks an action optimal for the biased friction μ_hat, causing systematic real-world landing drift.",
-        "Kinetic energy becomes negative during sliding."
+        "Real-world stopping error stays `0 cm` because exact optimization cancels out model bias.",
+        "The planner automatically converts into offline Pattern 3 distillation mid-push.",
+        "The puck overshoots systematically, because the planner chose an impulse calibrated for grippier imagined friction $\\hat{\\mu}$ instead of true ice.",
+        "Kinetic energy turns negative as soon as the puck enters the strip."
       ],
       correctIndex: 2,
-      hint: "Distinguish optimization error inside the model from physics error Δμ between model and reality.",
+      hint: "Separate how accurately the optimizer searches inside the world model from how accurately the world model predicts real physics.",
       explanation:
-        "Model-predictive control can only plan as accurately as its dynamics predictor; bias Δμ translates straight into overshoot or undershoot.",
+        "Shooting MPC can only be as accurate as its dynamics predictor. When $\\hat{\\mu} > \\mu_{\\text{true}}$, imagined ghost rings stop artificially short, tricking the planner into pushing too hard on real ice.",
       presetPatch: { pattern: "hierarchical", frictionMu: 0.08, deltaMu: 0.12, tau: 1.0, actionOnlySkip: false, rlEpoch: 12 },
       visibleLayers: ["arena", "diagram"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -745,17 +758,17 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       kicker: "Concept Check",
       title: "Unified World-Action Model Test-Time Video Bypass",
       question:
-        "How does toggling Action-Only Skip ON inside Pattern 2 (UVA / Cosmos 3) boost control frequency from 12 Hz to 48 Hz without losing physical awareness?",
+        "In Pattern 2 (Unified WAM like UVA or Cosmos 3), why does bypassing the video decoder at deployment quadruple control rate from `12 Hz` to `48 Hz` without reverting to blind reactive guesses?",
       options: [
-        "It replaces the transformer with a lookup table of dry pushes.",
-        "It runs 4 separate GPU servers in parallel.",
-        "It drops the action head and runs only the video decoder.",
-        "Joint video-action training aligns internal weights with Newtonian momentum, so bypassing heavy video decoding at test time runs 4× faster while keeping accurate actions."
+        "Skipping video swaps the transformer for an analytical lookup table of wood pushes.",
+        "Bypassing video splits each forward pass across four separate cloud GPU servers.",
+        "The model drops the action head and controls the arm directly from raw video pixels.",
+        "Joint video-action co-training already embedded Newtonian momentum into shared transformer weights, so the action head retains physical intuition even when video rendering is turned off."
       ],
       correctIndex: 3,
-      hint: "Compare training-time supervision (video + actions) versus deployment-time inference (actions only).",
+      hint: "Distinguish what the video prediction loss teaches the shared weights during training from what heads must run during live deployment.",
       explanation:
-        "Video prediction acts as a physics-grounding training signal; skipping pixel/video decoding at test time keeps control fast at 48 Hz.",
+        "Video prediction acts as a rich physics-grounding training signal inside the shared Diffusion Transformer. Once trained, skipping heavy video decoding at test time runs $4\\times$ faster while preserving dynamics-aware actions.",
       presetPatch: { pattern: "unified", frictionMu: 0.14, deltaMu: 0.0, tau: 1.0, actionOnlySkip: true, rlEpoch: 12 },
       visibleLayers: ["arena", "diagram"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -765,17 +778,17 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
       kicker: "Concept Check",
       title: "Benefit of Offline 3DGS Arena Distillation",
       question:
-        "What primary runtime advantage does Pattern 3 (3DGS Arena + RECAP RL distillation) achieve over online shooting MPC?",
+        "What main runtime advantage does Pattern 3 (3DGS Arena + RECAP RL distillation) gain over Pattern 1 (online shooting MPC)?",
       options: [
-        "Simulation rollouts are paid offline during training, so deployment runs purely feed-forward at 50 Hz with zero online rollout delay.",
-        "It requires zero training compute before deployment.",
-        "It guarantees zero error even on surfaces never seen in the arena.",
-        "It removes the need for any neural network weights on the robot."
+        "Simulation rollouts are paid once offline during training, so live deployment runs purely feed-forward at `50 Hz` with zero online planning delay.",
+        "Offline distillation requires zero training compute before real-world deployment.",
+        "It guarantees zero error on any unseen surface friction that never appeared in the 3DGS arena.",
+        "It removes all neural network parameters from the onboard robot computer."
       ],
       correctIndex: 0,
-      hint: "Ask when the physics rollouts happen: during live robot motion or offline before deployment?",
+      hint: "Compare *when* the physics rollouts happen in Pattern 1 versus Pattern 3.",
       explanation:
-        "Distilling winning simulated pushes weighted by exp(β A) bakes dynamics awareness directly into a fast reactive student policy.",
+        "Pattern 3 amortizes thousands of simulated physics rollouts offline inside a 3DGS arena, distilling winning pushes into a fast single-pass `50 Hz` student with no online search overhead.",
       presetPatch: { pattern: "arena", frictionMu: 0.56, deltaMu: 0.0, tau: 1.0, actionOnlySkip: false, rlEpoch: 12 },
       visibleLayers: ["arena", "diagram"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -783,19 +796,19 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
     {
       id: "lab53-q5",
       kicker: "Concept Check",
-      title: "Role of Exponential Weighting exp(β A) in RECAP",
+      title: "Role of Exponential Weighting in RECAP",
       question:
-        "Inside the RECAP update argmax_π E[exp(β * A(s, a)) * log π(a | s)], why do successful arena trajectories receive exponentially larger weight?",
+        "Inside the Pattern 3 update $\\arg\\max_\\pi \\mathbb{E}[\\exp(\\beta A(s,a))\\log\\pi(a\\mid s)]$, why does weighting arena rollouts by $\\exp(\\beta A)$ stabilize offline policy distillation?",
       options: [
-        "To maximize worst-case puck overshoot past the red edge.",
-        "To concentrate policy probability sharply onto high-advantage pushes while discarding failed trajectories without unstable RL gradients.",
-        "To slow the control loop down from 50 Hz to 1 Hz.",
-        "To double the friction mismatch Δμ every epoch."
+        "It forces the student to imitate worst-case overshoots equally with successful landings.",
+        "It concentrates supervised log-likelihood weight sharply onto high-advantage winners while suppressing failed pushes without unstable online policy-gradient variance.",
+        "It slows the distilled student from `50 Hz` down to `1 Hz` for safety.",
+        "It doubles the friction mismatch $\\Delta\\mu$ after every training epoch."
       ],
       correctIndex: 1,
-      hint: "Compare exp(β A) when advantage A is strongly positive versus strongly negative.",
+      hint: "Compare the value of $\\exp(\\beta A)$ for a positive-advantage landing ($A > 0$) against a negative-advantage miss ($A < 0$).",
       explanation:
-        "Exponential advantage weighting acts like soft behavior cloning tilted strictly toward the best imagined rollouts, stabilizing offline distillation.",
+        "Exponential advantage weighting turns reinforcement learning into advantage-weighted regression: successful rollouts dominate the supervised log-likelihood gradient while failures receive near-zero weight.",
       presetPatch: { pattern: "arena", frictionMu: 0.56, deltaMu: 0.0, tau: 1.0, actionOnlySkip: false, rlEpoch: 12 },
       visibleLayers: ["arena", "diagram"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -803,32 +816,134 @@ export const lab53VlaWorldModels: LabDefinition<ArenaSimState> = {
   ],
   diveDeeper: [
     {
-      id: "dd-reactive-vs-mpc",
-      title: "Reactive Limits vs Predictive World Models",
+      id: "dd-53-intro-1",
+      slideId: "intro-1-tabletop-physics",
+      title: "Work-Energy Balance Across Spatially Varying Friction Strips",
       category: "theory",
       markdown:
-        "Direct visuomotor policies (**π₀.₅** [@pi05_2025]) excel at reactive dexterity when training friction matches test conditions, but struggle on quadratic kinetic dynamics $\\Delta x = v_0^2/(2\\mu g)$ under unseen surface shifts. **DINO-WM** [@dinowm2024] and **V-JEPA 2.1** [@vjepa21_2026] resolve this by planning over compact future latent rollouts $z_{t+1:t+H}$ via Model Predictive Control.",
-      formula:
-        "a^*_{t:t+H-1} = \\arg\\min_{a_{t:t+H-1}} \\left\\| f_{\\text{JEPA}}(z_t, a_{t:t+H-1}) - z_{\\text{goal}} \\right\\|_2^2",
-      citations: ["pi05_2025", "dinowm2024", "vjepa21_2026"]
+        "For a sliding puck of mass $m$ crossing a table with piecewise-constant kinetic friction $\\mu(x)$, integrating Newton's second law $m v\\,dv/dx = -\\mu(x) m g$ cancels mass $m$ identically and yields $\\frac{1}{2}v_0^2 = g\\int_{x_0}^{x_{\\text{stop}}} \\mu(x)\\,dx$. Over a uniform strip of friction $\\mu$, stopping distance scales as $\\Delta x = v_0^2 / (2\\mu g)$, so inverse-square sensitivity to $v_0$ and inverse sensitivity to $\\mu$ make push planning unforgiving on slick surfaces.",
+      formula: "\\frac{1}{2}v_0^2 = g\\int_{x_0}^{x_{\\text{stop}}} \\mu(x)\\,dx \\implies \\Delta x = \\frac{v_0^2}{2\\mu g}",
+      citations: ["pi05_2025"]
     },
     {
-      id: "dd-unified-wam",
-      title: "Unified Joint WAM Loss & Architectures",
+      id: "dd-53-intro-2",
+      slideId: "intro-2-reactive-blindness",
+      title: "Why Direct Visuomotor Policies Fail Under Unobserved Dynamics Shifts",
       category: "architecture",
       markdown:
-        "**Unified Video-Action Models (UVA)** [@uva2025] and **Cosmos 3** [@cosmos3_2026] unify world dynamics and policy learning in one shared transformer backbone. Training jointly on video prediction and action flow aligns internal representations with Newtonian momentum; at test time, bypassing the video head keeps action-only inference fast ($48\\,\\text{Hz}$).",
-      formula:
-        "\\mathcal{L}_{\\text{WAM}} = \\|\\hat{z}_{t+1:t+H} - z_{t+1:t+H}\\|^2 + \\lambda \\|\\hat{a}_{t:t+H-1} - a_{t:t+H-1}\\|^2",
+        "A purely reactive visuomotor VLA ($\\pi_{0.5}$ [@pi05_2025]) learns a direct mapping $a_t \\sim \\pi_\\theta(\\cdot \\mid o_t)$ from training demonstrations collected under nominal surface friction $\\mu_{\\text{nom}}$. Without an explicit forward dynamics transition $p(s_{t+1} \\mid s_t, a_t)$ or physical parameter identification from prior interaction, a single static image of a translucent icy strip cannot reliably specify the exact quadratic impulse needed to land on target.",
+      formula: "v_{\\text{nom}} = \\sqrt{2\\mu_{\\text{nom}} g\\,L_{\\text{goal}}}, \\qquad x_{\\text{actual}} - x_{\\text{goal}} = L_{\\text{goal}}\\left(\\frac{\\mu_{\\text{nom}}}{\\mu_{\\text{true}}} - 1\\right)",
+      citations: ["pi05_2025", "ha2018"]
+    },
+    {
+      id: "dd-53-intro-3",
+      slideId: "intro-3-p1-mpc",
+      title: "Latent World Models (JEPA / DINO-WM) vs Pixel Video Rollouts",
+      category: "architecture",
+      markdown:
+        "Predicting raw RGB pixels over long horizons wastes model capacity on irrelevant lighting flicker and background texture. Following **JEPA** [@lecun2022jepa], **DINO-WM** [@dinowm2024], and **V-JEPA 2.1** [@vjepa21_2026] roll out candidate action sequences strictly inside a compact pretrained visual latent space $z_t$. Shooting MPC (**MPPI** [@williams2017mppi] or CEM) scores candidate trajectories directly by latent distance to $z_{\\text{goal}}$ at a fraction of pixel-generation cost.",
+      formula: "z_{t+k+1} = f_\\phi(z_{t+k}, a_{t+k}), \\qquad a^*_{t:t+H-1} = \\arg\\min_{a} \\left\\|z_{t+H}(a) - z_{\\text{goal}}\\right\\|_2^2",
+      citations: ["lecun2022jepa", "dinowm2024", "vjepa21_2026", "williams2017mppi"]
+    },
+    {
+      id: "dd-53-intro-4",
+      slideId: "intro-4-p1-bias",
+      title: "Model Bias Propagation in Receding-Horizon Shooting MPC",
+      category: "theory",
+      markdown:
+        "When an online MPC planner optimizes inside a biased model $\\hat{\\mu} = \\mu_{\\text{true}} + \\Delta\\mu$, it selects $v^* = \\sqrt{2\\hat{\\mu} g L_{\\text{goal}}}$. Executing $v^*$ on the true table produces actual stopping distance $L_{\\text{actual}} = (\\hat{\\mu}/\\mu_{\\text{true}}) L_{\\text{goal}}$, yielding a relative landing error of exactly $\\Delta\\mu / \\mu_{\\text{true}}$. Notice that on low-friction ice ($\\mu_{\\text{true}} = 0.08$), even a modest bias $\\Delta\\mu = +0.08$ causes a `100%` distance overshoot.",
+      formula: "\\frac{x_{\\text{actual}} - x_{\\text{goal}}}{L_{\\text{goal}}} = \\frac{\\hat{\\mu} - \\mu_{\\text{true}}}{\\mu_{\\text{true}}} = \\frac{\\Delta\\mu}{\\mu_{\\text{true}}}",
+      citations: ["dinowm2024", "vjepa21_2026"]
+    },
+    {
+      id: "dd-53-intro-5",
+      slideId: "intro-5-p2-wam",
+      title: "Unified World-Action Models (UVA & Cosmos 3) Joint Denoising",
+      category: "architecture",
+      markdown:
+        "**Unified Video-Action Models (UVA)** [@uva2025] and **Cosmos 3** [@cosmos3_2026] concatenate tokenized visual latents $z_{t+1:t+H}$ and continuous action chunks $a_{t:t+H-1}$ inside a single Diffusion Transformer backbone. Co-training with joint flow-matching loss aligns internal attention features with conservation of momentum and contact dynamics, while separate lightweight output heads let deployment disable video generation to quadruple control frequency.",
+      formula: "\\mathcal{L}_{\\text{WAM}}(\\theta) = \\mathbb{E}_{\\tau}\\!\\left[\\left\\|v_\\theta^z(z^\\tau, a^\\tau, \\tau) - \\dot{z}\\right\\|^2 + \\lambda\\left\\|v_\\theta^a(z^\\tau, a^\\tau, \\tau) - \\dot{a}\\right\\|^2\\right]",
       citations: ["uva2025", "cosmos3_2026"]
     },
     {
-      id: "dd-imagination-arena",
-      title: "Imagination Arena RL (3DGS + Newton & RECAP)",
+      id: "dd-53-intro-6",
+      slideId: "intro-6-p3-arena",
+      title: "Real-to-Sim 3D Gaussian Splatting Arenas and Policy Distillation",
       category: "systems",
       markdown:
-        "Combining differentiable/GPU physics engines with **3D Gaussian Splatting** (**Robot3DGS** [@robot3dgs2026]) turns real-to-sim captures into scalable RL training arenas. Policies updated via advantage-weighted **RECAP** RL post-training [@compvla2026] achieve $>90\\%$ zero-shot success while running purely feed-forward at $50\\,\\text{Hz}$.",
-      citations: ["robot3dgs2026", "compvla2026"]
+        "Combining photorealistic **3D Gaussian Splatting** [@kerbl2023] with GPU rigid-body physics (**Robot3DGS** [@robot3dgs2026]) turns a short phone scan of a real table into a closed-loop visual RL arena. By randomizing friction $\\mu$ across thousands of parallel offline rollouts and distilling advantage-weighted winners into a fast student via **RECAP** [@recap2025], deployment achieves `50 Hz` feed-forward speed with dynamics awareness baked into its weights.",
+      formula: "\\pi_{\\text{student}} = \\arg\\min_\\pi \\mathbb{E}_{(s,a) \\sim \\mathcal{D}_{\\text{3DGS}}}\\!\\left[-w(s,a)\\log\\pi(a\\mid s)\\right], \\quad w = \\exp(\\beta A)",
+      citations: ["kerbl2023", "robot3dgs2026", "recap2025"]
+    },
+    {
+      id: "dd-53-step-1",
+      slideId: "reactive-limits",
+      title: "Covariate Shift vs Physical Parameter Shift in Imitation Learning",
+      category: "theory",
+      markdown:
+        "In behavioral cloning, **covariate shift** occurs when small motor errors carry a robot into unfamiliar camera viewpoints. Here we isolate a distinct failure: **physical parameter shift** ($\\mu_{\\text{true}} \\neq \\mu_{\\text{nom}}$). Even from the exact starting pose seen in training, a reactive one-shot policy fails whenever hidden dynamics parameters change without leaving an obvious cue in single-frame training data [@pi05_2025].",
+      formula: "p_{\\text{test}}(s' \\mid s, a) \\neq p_{\\text{train}}(s' \\mid s, a) \\implies \\mathbb{E}_{\\text{test}}[\\|x_{\\text{stop}} - x_{\\text{goal}}\\|] \\gg 0",
+      citations: ["pi05_2025", "ha2018"]
+    },
+    {
+      id: "dd-53-bridge-2",
+      slideId: "bridge-reactive-to-mpc",
+      title: "System-1 vs System-2 Split in Embodied Planning Architectures",
+      category: "architecture",
+      markdown:
+        "Hierarchical world-model stacks borrow cognitive science's dual-process split: a slow **System-2** VLM runs at `1` to `5 Hz` to parse instructions and specify latent subgoals $z_{\\text{goal}}$, while a faster **System-1** planner (**V-JEPA 2.1** [@vjepa21_2026] or **DINO-WM** [@dinowm2024]) executes shooting MPC over short horizons. This modular split makes goals interpretable and zero-shot re-targetable at the cost of online rollout compute.",
+      formula: "z_{\\text{goal}} = \\text{VLM}_{\\text{Sys2}}(o_t, L), \\qquad a^*_t = \\text{MPC}_{\\text{Sys1}}(z_t, z_{\\text{goal}}; f_{\\text{WM}})",
+      citations: ["vjepa21_2026", "dinowm2024", "vjepa2_2025"]
+    },
+    {
+      id: "dd-53-step-2",
+      slideId: "pattern1-mpc",
+      title: "Online System Identification and Closed-Loop Replanning",
+      category: "systems",
+      markdown:
+        "When a world model suffers friction bias $\\Delta\\mu$, closed-loop MPC can shrink error on multi-step tasks by re-measuring puck deceleration after the first `100 ms` and updating $\\hat{\\mu}$ online via recursive least squares or latent state filtering. For ballistic one-shot pushes where contact ends immediately after launch, however, online replanning is impossible, making prior physical probing or accurate world-model calibration essential [@dinowm2024; @williams2017mppi].",
+      formula: "\\hat{\\mu}_{k+1} = \\hat{\\mu}_k - \\eta\\,\\frac{\\partial}{\\partial\\hat{\\mu}}\\left\\|z_{t+1}^{\\text{obs}} - f_\\phi(z_t, a_t; \\hat{\\mu})\\right\\|_2^2",
+      citations: ["dinowm2024", "williams2017mppi"]
+    },
+    {
+      id: "dd-53-bridge-3",
+      slideId: "bridge-mpc-to-wam",
+      title: "Why Auxiliary Video Prediction Regularizes Motor Representations",
+      category: "theory",
+      markdown:
+        "Action chunks alone provide a sparse, low-dimensional training signal (`7` to `14` numbers per step), making pure action policies prone to memorizing superficial visual shortcuts. Co-training with dense future video latent prediction in **UVA** [@uva2025] and **Cosmos 3** [@cosmos3_2026] imposes thousands of spatiotemporal constraints per frame, forcing shared attention layers to represent object mass, sliding momentum, and contact geometry explicitly.",
+      formula: "\\nabla_\\theta \\mathcal{L}_{\\text{WAM}} = \\nabla_\\theta \\mathcal{L}_{\\text{video}}(\\theta_{\\text{shared}}, \\theta_z) + \\lambda\\,\\nabla_\\theta \\mathcal{L}_{\\text{action}}(\\theta_{\\text{shared}}, \\theta_a)",
+      citations: ["uva2025", "cosmos3_2026"]
+    },
+    {
+      id: "dd-53-step-3",
+      slideId: "pattern2-unified-wam",
+      title: "Compute Asymmetry Between Video Latents and Action Tokens at Test Time",
+      category: "systems",
+      markdown:
+        "In a unified World-Action Transformer, video tokens vastly outnumber action tokens (`256` to `1024` spatiotemporal patches per frame versus `16` to `50` low-dimensional action tokens). Because self-attention cost scales quadratically with token count and video decoding requires a heavy VAE decoder pass, dropping the video output branch during live control (**Action-Only Skip** in **UVA** [@uva2025]) cuts per-tick FLOPs by `4x` without touching the physics-aligned encoder weights.",
+      formula: "\\text{Speedup} = \\frac{T_{\\text{enc}} + T_{\\text{vid-head}} + T_{\\text{act-head}}}{T_{\\text{enc}} + T_{\\text{act-head}}} \\approx 4\\times",
+      citations: ["uva2025", "cosmos3_2026"]
+    },
+    {
+      id: "dd-53-bridge-4",
+      slideId: "bridge-wam-to-arena",
+      title: "Imagination-Based RL Lineage: From DreamerV3 to 3DGS Arenas",
+      category: "architecture",
+      markdown:
+        "Training policies inside learned imagination began with **World Models** [@ha2018] and scaled dramatically in **DreamerV3** [@hafner2023dreamerv3], where an actor-critic trains entirely on latent rollouts. **Robot3DGS** [@robot3dgs2026] brings that principle to real-world robotics by pairing photorealistic 3D Gaussian rendering with exact rigid-body physics engines, eliminating neural hallucination drift over long training horizons.",
+      formula: "J(\\pi) = \\mathbb{E}_{\\tau \\sim p_{\\text{3DGS}}(\\cdot \\mid \\pi)}\\!\\left[\\sum_{t=0}^{H} \\gamma^t r(s_t, a_t)\\right]",
+      citations: ["ha2018", "hafner2023dreamerv3", "robot3dgs2026"]
+    },
+    {
+      id: "dd-53-step-4",
+      slideId: "pattern3-arena",
+      title: "KL-Regularized Policy Extraction and Exponential Advantage Weighting",
+      category: "theory",
+      markdown:
+        "Maximizing expected advantage subject to a KL trust-region penalty $D_{\\text{KL}}(\\pi \\parallel \\pi_k) \\le \\epsilon$ has the exact closed-form optimal solution $\\pi^*(a\\mid s) \\propto \\pi_k(a\\mid s)\\exp(\\beta A^{\\pi_k}(s,a))$, where inverse temperature $\\beta$ is the Lagrange multiplier. Projecting $\\pi^*$ back onto a neural policy via forward KL yields **RECAP**'s [@recap2025] stable advantage-weighted maximum-likelihood update.",
+      formula: "\\pi^*(a\\mid s) = \\frac{1}{Z(s)}\\,\\pi_k(a\\mid s)\\exp\\!\\left(\\beta\\,A^{\\pi_k}(s,a)\\right)",
+      citations: ["recap2025", "robot3dgs2026"]
     }
   ],
   initSim(): ArenaSimState {

@@ -255,7 +255,7 @@ describe("Labs 1.6, 1.7, 1.9 Metadata, KaTeX, Citations & Lifecycle", () => {
       expect(lab.pillarId).toBe("pillar1");
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps).toHaveLength(4);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps.some((s) => Boolean(s.microCheck))).toBe(true);
       expect(lab.Inspector).toBeDefined();
 

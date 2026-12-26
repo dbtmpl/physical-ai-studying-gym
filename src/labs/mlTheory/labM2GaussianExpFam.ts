@@ -427,46 +427,46 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
     {
       id: "intro-1",
       kicker: "Two Sensors Puzzle",
-      title: "Barometer & Altimeter Sensor Fusion",
-      body: "Suppose a drone fuses two noisy sensors: a barometer measuring altitude error $x_1$ and a vertical inertial measurement unit (IMU) tracking vertical drift $x_2$. Before reading $x_2$, our uncertainty about $x_1$ is the **marginal distribution** $p(x_1)$, drawn as the dashed grey curve on the right. Once we measure $x_2$ (the dashed orange horizontal slice line on the left), our updated belief becomes the **conditional distribution** $p(x_1 \\mid x_2)$, drawn in solid purple. The left panel shows joint Gaussian contours ($1\\sigma$ solid blue, $2\\sigma$ dashed grey); at correlation $\\rho = 0$, both right-hand curves overlap identically.",
+      title: "1. Two Correlated Sensors: Marginal vs. Conditional Belief",
+      body: "Imagine a delivery drone trying to hold steady altitude in gusty wind using two noisy sensors. A barometer tracks altitude error $x_1$, and an inertial sensor tracks vertical drift $x_2$. Before reading the inertial sensor, our belief about altitude error $x_1$ is the **marginal distribution** $p(x_1)$, which simply averages over every possible value of $x_2$. Once we read an exact number for $x_2$, our updated belief narrows into the **conditional distribution** $p(x_1 \\mid x_2)$, read as the probability of $x_1$ given $x_2$.\n\nWhy does this distinction matter in practice? Without conditioning, a robot wastes half its sensor suite and keeps wide uncertainty even when a second gauge holds strong clues. On the left panel, the solid blue loop marks one standard deviation ($1\\sigma$) and the dashed gray loop marks two standard deviations ($2\\sigma$) of the joint 2D bell curve, crossed by the dashed orange horizontal slice at $x_2$. On the right panel, dashed gray $p(x_1)$ and solid purple $p(x_1 \\mid x_2)$ overlap completely right now because correlation $\\rho = 0$, meaning the two sensors move independently. Next, we tilt the ellipse to see how coupling turns a reading of $x_2$ into sharper certainty about $x_1$.",
       callout:
-        "When $\\rho = 0$, knowing $x_2$ reveals nothing about $x_1$, so $p(x_1 \\mid x_2)$ matches $p(x_1)$; nonzero $\\rho$ tilts the ellipse and narrows the purple curve.",
+        "At zero correlation ($\\rho = 0$), the joint contours are symmetric circles and reading $x_2$ reveals nothing about $x_1$, so purple $p(x_1 \\mid x_2)$ matches dashed gray $p(x_1)$ identically.",
       presetPatch: { view: "schur", rho: 0.0, x2Val: 0.0 }
     },
     {
       id: "intro-2",
       kicker: "Precision & Schur",
-      title: "Precision Matrices & Schur Complements",
-      body: "Statisticians define **precision** as inverse variance ($1/\\text{variance}$): sharp certainty means high precision, while wide spread means low precision. In Simultaneous Localization and Mapping (SLAM), factor graphs connect robot poses and landmarks using the **precision matrix** $\\Lambda = \\Sigma^{-1}$, because exact zero entries in $\\Lambda$ reveal conditional independence even when covariance $\\Sigma$ is dense. Conditioning on $x_2$ isolates the upper-left precision block $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ via the **Schur complement**. That shrinks conditional variance to $\\Sigma_{11}(1 - \\rho^2)$.",
+      title: "2. Precision Matrices and the Schur Complement",
+      body: "Slide 1 showed that independent sensors cannot help each other. Now the correlation is $\\rho = 0.7$, tilting the blue and gray joint ellipses along a diagonal ridge. Whenever two sensors move together, slicing at $x_2 = 1.0$ shifts our best guess for $x_1$ rightward and squeezes the solid purple conditional curve taller and narrower than the dashed gray marginal curve. To measure that sharpness cleanly, statisticians define **precision** as inverse variance, written $1 / \\sigma^2$, where a narrow, confident bell curve has high precision and a wide, uncertain curve has low precision.\n\nWhy do robotics engineers prefer the **precision matrix** $\\Lambda = \\Sigma^{-1}$ (the inverse of the joint covariance matrix $\\Sigma$) over covariance itself? In Simultaneous Localization and Mapping (SLAM), a robot links thousands of poses and landmarks, making covariance $\\Sigma$ completely dense while exact zeros in $\\Lambda$ record which variables have no direct physical link. When we condition on $x_2$, the remaining precision of $x_1$ equals the upper-left block $\\Lambda_{11}$, whose inverse is the **Schur complement** $\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21}$. That algebra shrinks conditional variance by the exact factor $1 - \\rho^2$. Next, we see what happens when a single bad sensor spike breaks ordinary Gaussian assumptions.",
       callout:
-        "At $\\rho = 0.7$, compare the taller, shifted solid purple $p(x_1 \\mid x_2)$ curve against the wider dashed grey marginal $p(x_1)$.",
+        "Compare the right-hand curves at $\\rho = 0.7$: conditioning on $x_2 = 1.0$ shifts solid purple $p(x_1 \\mid x_2)$ rightward and shrinks its variance below dashed gray $p(x_1)$.",
       presetPatch: { view: "schur", rho: 0.7, x2Val: 1.0 }
     },
     {
       id: "intro-3",
       kicker: "Heavy Tails",
-      title: "Student-t Robustness vs Outlier Spikes",
-      body: "Real lidar and GPS streams occasionally spit out a wild glitch $x_{\\text{out}}$, shown by the red drag handle. Standard Gaussian maximum likelihood estimation (MLE) minimizes squared residuals $(x - \\mu)^2$, so an outlier at distance $9$ pulls $81$ times harder than a point at distance $1$, dragging the dashed orange curve off the blue clean cluster. The heavy-tailed **Student-t** distribution fixes this with degrees of freedom $\\nu$: small $\\nu \\le 3$ yields fat power-law tails, while $\\nu \\to \\infty$ recovers a Gaussian. Inside Expectation-Maximization (EM), each point receives a trust weight $w_i \\in (0,1]$ that drops $w_{\\text{out}} \\to 0$.",
+      title: "3. Heavy Tails: Why Student-t Shrugs Off Outliers",
+      body: "Slides 1 and 2 assumed sensor errors follow clean Gaussian bell curves, which works well until real hardware glitches. A lidar beam bouncing off wet glass or a GPS signal echoing off a tall building can inject one wild outlier measurement $x_{\\text{out}}$, shown by the red drag handle on the left plot. Standard Gaussian **maximum likelihood estimation (MLE)** chooses the center that minimizes squared distances $(x - \\mu)^2$. Because errors are squared, a single spike at distance `9` pulls `81` times harder than a clean blue point at distance `1`, dragging the dashed orange Gaussian curve far away from the true cluster.\n\nHow do we keep one bad reading from hijacking our state estimate without hand-coding brittle deletion thresholds? We swap the Gaussian for a **Student-t distribution**, a bell curve with heavier outer wings controlled by a knob called **degrees of freedom** $\\nu$. Large $\\nu$ looks almost Gaussian, while small $\\nu$ gives thick polynomial tails that treat rare wild spikes as plausible glitches instead of emergencies. During fitting via **Expectation-Maximization (EM)**, each point gets an automatic trust weight $w_i$ between `0` and `1`; distant outliers receive tiny weight $w_{\\text{out}}$ near zero, keeping the solid green Student-t curve locked onto the clean blue dots. Next, we turn to updating beliefs online without storing every past sample.",
       callout:
-        "Look at the right panel: with $\\nu = 3$ and the outlier at $9.0$, the green Student-t estimate stays anchored while the orange Gaussian mean shifts rightward.",
+        "On the right readout at $\\nu = 3$, the outlier earns a tiny EM trust weight $w_{\\text{out}}$, leaving the green Student-t mean anchored while the orange Gaussian mean drifts rightward.",
       presetPatch: { view: "student", xOut: 9.0, nu: 3.0 }
     },
     {
       id: "intro-4",
       kicker: "Exponential Families",
-      title: "Conjugate Priors & Log-Partition Cumulants",
-      body: "A drone logging sensor dropouts at $100$ Hz cannot keep every past reading in memory to refit probabilities. **Exponential family** densities $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$ compress $N$ readings into fixed-size **sufficient statistics** $u(x)$, such as success count $m$ in $N$ trials. The **log-partition (cumulant) function** $A(\\theta)$ generates moments: $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$. Pairing Bernoulli trials with a **conjugate Beta prior** $\\mathrm{Beta}(\\alpha_0, \\beta_0)$ updates simply to $\\mathrm{Beta}(\\alpha_0 + m, \\beta_0 + N - m)$.",
+      title: "4. Exponential Families, Sufficient Statistics, and Beta Priors",
+      body: "Slide 3 handled corrupted readings in a fixed batch of data. Now imagine an autonomous drone checking a radio link `100` times per second to estimate its true success probability $\\theta$ between `0` and `1`. Storing millions of raw pass-or-fail logs on an embedded microcontroller would quickly exhaust memory. **Exponential family** distributions solve this problem by compressing an entire dataset into a tiny fixed-size summary called **sufficient statistics** $u(x)$, such as simply counting $m$ successes out of $N$ trials.\n\nWhy is this family mathematically remarkable? Every member shares one template $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$, where the **log-partition function** $A(\\theta)$ normalizes the density and acts as a moment machine: its first derivative gives the mean of $u(x)$, and its second derivative gives its covariance. Even better, pairing Bernoulli pass-or-fail trials with a **conjugate Beta prior** $\\mathrm{Beta}(\\alpha_0, \\beta_0)$ means the prior and posterior belong to the exact same family. Think of $\\alpha_0$ and $\\beta_0$ as starting pseudo-counts of virtual successes and failures; after $m$ real successes and $N - m$ failures, the updated purple posterior on the right is simply $\\mathrm{Beta}(\\alpha_0 + m, \\beta_0 + N - m)$ with zero numerical integration. Next, we unite all three tools before you take the controls.",
       callout:
-        "On the right panel, $20$ trials with $14$ successes sharpen the purple posterior Beta density tightly around the dashed orange MLE rate $m/N = 0.70$.",
+        "With `20` trials and `14` successes, the purple posterior Beta density on the right sharpens tightly around the dashed orange empirical rate $m/N = 0.70$.",
       presetPatch: { view: "beta", alpha0: 2.0, beta0: 2.0, trialsN: 20, headsM: 14 }
     },
     {
       id: "intro-5",
       kicker: "Connected Toolkit",
-      title: "Three Pillars of Practical Probabilistic Inference",
-      body: "Together, these three ideas form the daily backbone of robot state estimation. First, **Schur conditioning** turns joint correlation into sharper predictions and lets SLAM factor graphs eliminate variables in sparse precision form. Second, **heavy-tailed Student-t weights** keep a single corrupted lidar return or GPS multipath spike from wrecking your fused state estimate. Third, **exponential family conjugacy** lets online beliefs update in constant memory by adding fresh sufficient statistics as new telemetry arrives. In the next four steps, you will stress-test each mechanism directly.",
+      title: "5. One Connected Toolkit for Online State Estimation",
+      body: "Notice how Slides 1 through 4 fit together into the practical backbone of probabilistic robotics and machine learning. First, **Gaussian conditioning and Schur precision** let a robot fuse correlated sensors and eliminate observed variables inside sparse SLAM factor graphs without inverting giant dense covariance matrices. Second, **heavy-tailed Student-t models** act as a built-in shock absorber so a single multipath spike or sensor dropout cannot pull the fused estimate off course.\n\nThird, **exponential family conjugacy** replaces unbounded history buffers with constant-memory counter updates, a pattern that reappears whenever we track online sensor reliability or Bayesian linear weights in [Lab M.3](#lab=bias-variance-evidence-laplace). On screen now, strong positive correlation ($\\rho = 0.8$) and a high slice ($x_2 = 1.5$) shift and sharpen the purple conditional curve dramatically. In the four hands-on steps ahead, you will test each of these three mechanisms yourself and measure how quickly uncertainty responds.",
       callout:
-        "Every curve, precision block $\\Lambda_{11}$, EM weight $w_{\\text{out}}$, and Beta posterior updates analytically as you drag handles or tune sliders.",
+        "Every curve, Schur precision readout, outlier EM weight $w_{\\text{out}}$, and Beta posterior updates analytically as you drag the canvas handles and tune controls.",
       presetPatch: { view: "schur", rho: 0.8, x2Val: 1.5 }
     }
   ],
@@ -474,20 +474,35 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Slice the 2D Gaussian",
+      title: "Slice the Correlated 2D Gaussian",
       presetPatch: { view: "schur", rho: 0.1, x2Val: 0.0, sigma1: 1.0, sigma2: 1.0 },
-      body: "Right now correlation sits near zero ($\\rho = 0.1$) and the orange slice sits at $x_2 = 0$. That leaves the ellipses almost round, so the solid purple conditional curve nearly overlaps the dashed grey marginal curve. To see how one sensor narrows another, raise **Correlation** $\\rho$ above $0.45$ so the contours tilt diagonally. Then drag the orange `x2` slice handle upward past $0.8$ (or use the Slice x2 slider) to watch the conditional mean $\\mu_{1\\mid 2}$ glide rightward along the ridge.",
+      body: "Let us put Slide 1's sensor-fusion idea to work directly on the live plot. Right now the two sensors are barely coupled, so the blue $1\\sigma$ and gray $2\\sigma$ contours are almost round and the orange horizontal slice sits right through zero. Because $x_2$ gives almost no information about $x_1$, the solid purple conditional curve on the right nearly overlaps the dashed gray marginal curve.\n\nTo turn $x_2$ into a strong positive clue for $x_1$, tilt the joint ellipse upward to the right using the correlation control, then slide the orange `x2` handle upward into the positive half of the plane. Watch the purple dot track the center of the tilted ridge while the solid purple curve shifts cleanly rightward and rises taller than the dashed gray marginal bell.",
       tryPrompt:
-        "Raise Correlation $\\rho > 0.45$ and drag the orange slice handle above $x_2 = 0.8$.",
+        "Create a strongly positively correlated joint Gaussian and take a positive horizontal slice so the purple conditional curve shifts rightward and visibly narrows below the dashed marginal curve.",
       whyExplanation:
-        "Nonzero $\\rho$ couples the barometer and IMU variables along a tilted axis, so observing $x_2 > 0.8$ rules out much of the ellipse. Mathematically, the peak shifts to $\\mu_{1\\mid 2} = \\rho(\\sigma_1/\\sigma_2)x_2$ while conditional variance shrinks by $1 - \\rho^2$, making the purple curve both narrower and taller than the dashed marginal.",
+        "You just performed conditional Gaussian sensor fusion in two dimensions. Positive correlation tilts the joint density along an upward diagonal ridge, so measuring a high value of $x_2$ rules out negative values of $x_1$ and slides the conditional peak to $\\mu_{1\\mid 2} = \\rho(\\sigma_1 / \\sigma_2) x_2$. At the same time, conditional variance shrinks by $1 - \\rho^2$, making the solid purple density strictly narrower and taller than the dashed marginal $p(x_1)$.",
       takeaway:
-        "Conditioning on a correlated measurement shifts the posterior mean and reduces uncertainty strictly below the marginal variance.",
+        "Conditioning on a positively correlated measurement shifts the posterior mean along the tilted ridge and shrinks variance strictly below the marginal spread.",
       visibleControls: ["view", "rho", "x2Val"],
       visibleLayers: ["ellipse", "sliceLine"],
       focusHandles: ["x2Handle"],
+      microCheck: {
+        question:
+          "Suppose two drone altitude sensors have strong positive correlation $\\rho = 0.8$, and you slide the measured horizontal slice $x_2$ from $0.0$ up to $+2.0$. How does the conditional variance $\\operatorname{Var}(x_1 \\mid x_2)$ change?",
+        options: [
+          "It grows larger because $+2.0$ lies farther out in the tail of the ellipse.",
+          "It stays completely unchanged, because Gaussian conditional variance depends on $\\sigma_1$ and $\\rho$ rather than the slice height $x_2$.",
+          "It drops to zero as soon as $x_2$ leaves the $1\\sigma$ contour.",
+          "It doubles to match the marginal variance of $x_2$."
+        ],
+        correctIndex: 1,
+        hint: "Inspect the purple curve's width (not its horizontal position) as you drag the orange slice handle up and down at fixed $\\rho$.",
+        explanation:
+          "In a multivariate Gaussian, $\\operatorname{Var}(x_1 \\mid x_2) = \\sigma_1^2(1 - \\rho^2)$ is completely independent of the observed value $x_2$. Changing $x_2$ shifts the conditional mean $\\mu_{1\\mid 2}$, while the slice width stays constant everywhere."
+      },
       goal: {
-        prompt: "Set Correlation $\\rho > 0.45$ and drag the slice handle above $x_2 = 0.8$.",
+        prompt: "Establish strong positive sensor correlation and slice well into the positive $x_2$ region so the conditional bell shifts rightward and narrows below the marginal.",
+        hint: "Increase Correlation ρ until the blue ellipse tilts clearly upward to the right, then drag the orange x2 handle well above the horizontal axis.",
         check: (sim) => {
           const part = computePartitionedGaussian({
             rho: sim.rho,
@@ -518,24 +533,25 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         {
           id: "bridge-2",
           kicker: "Bridge to Robotics",
-          title: "Precision Matrix Sparsity in SLAM",
-          body: "Full-pose covariance matrices $\\Sigma$ become dense as a robot maps thousands of landmarks, making repeated inversion costly. Switching to the **precision matrix** $\\Lambda = \\Sigma^{-1}$ (inverse covariance) restores sparsity. Exact zero entries in $\\Lambda$ encode conditional independence between distant poses, letting solvers skip irrelevant pairs. Each elimination step applies the **Schur complement** $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ to fold out observed variables cleanly.",
+          title: "Why SLAM Prefers Precision Matrices Over Covariance",
+          body: "In Step 1, you saw how a single correlated observation narrows uncertainty along a slice. Now scale that picture up to a mobile robot mapping thousands of hallway landmarks. The joint **covariance matrix** $\\Sigma$ quickly fills with nonzero entries because every pose shares indirect error through the chain of past steps, making direct inversion slow and memory-heavy.\n\nSwitching to the **precision matrix** $\\Lambda = \\Sigma^{-1}$ (inverse covariance) flips the computational story completely. Two variables that never interact directly have an exact zero in $\\Lambda$, keeping the matrix sparse even across huge maps. When a SLAM optimizer marginalizes out landmarks or conditions on measurements, it uses the **Schur complement** $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ to preserve exact conditional precision without inverting dense blocks.",
           callout:
-            "Explore [Lab 4.5](#lab=ekf-factor-graph-slam) to see factor graph precision structures in mobile robotics."
+            "Explore [Lab 4.5](#lab=ekf-factor-graph-slam) to see sparse precision matrices power real-time factor-graph SLAM."
         }
       ],
-      body: "Starting at mild correlation $\\rho = 0.25$ and slice $x_2 = 1.0$, the purple conditional bell is only slightly sharper than the dashed grey marginal bell. Push correlation magnitude $|\\rho|$ to $0.78$ or higher. Optionally test adjusting marginal spreads $\\sigma_1$ and $\\sigma_2$ to see how base sensor widths scale the ellipse. Watch the `Schur` pill and the purple peak as conditional variance collapses and inverse-variance precision $\\Lambda_{11} = 1 / \\operatorname{Var}(x_1 \\mid x_2)$ climbs rapidly.",
+      body: "Right now correlation is mild, so the solid purple conditional curve on the right is only slightly taller than the dashed gray marginal curve, and the `Var` pill sits close to `0.94`. Remember from Slide 2 that conditional variance equals $\\sigma_1^2(1 - \\rho^2)$, which depends on the square of correlation rather than its sign.\n\nDrive the two sensors into a tightly coupled regime (either strongly positive or strongly negative coupling works equally well) so conditioning eliminates more than `60%` of the marginal variance of $x_1$. You can also experiment with the marginal spread sliders $\\sigma_1$ and $\\sigma_2$ to see how base sensor noise scales the joint ellipse while the Schur precision block $\\Lambda_{11}$ climbs sharply.",
       tryPrompt:
-        "Push Correlation magnitude $|\\rho| \\ge 0.78$ to watch conditional variance collapse via the Schur complement.",
+        "Couple the two sensors tightly (positively or negatively) so Schur conditioning eliminates more than `60%` of the marginal variance of $x_1$.",
       whyExplanation:
-        "Because $\\operatorname{Var}(x_1 \\mid x_2) = \\sigma_1^2(1 - \\rho^2)$, raising $|\\rho|$ past $0.78$ cuts remaining variance by more than $60\\%$ regardless of the slice height $x_2$. Taking its reciprocal boosts the diagonal precision block $\\Lambda_{11}$ directly, showing how tightly correlated pairs squeeze conditional uncertainty in factor graphs.",
+        "You just demonstrated how strong correlation collapses conditional variance and spikes diagonal Schur precision. Because $\\operatorname{Var}(x_1 \\mid x_2) = \\sigma_1^2(1 - \\rho^2)$ squares $\\rho$, either strong positive or strong negative coupling removes over `60%` of the marginal variance regardless of slice height $x_2$. Taking the reciprocal drives the conditional precision block $\\Lambda_{11}$ sharply upward, which is the exact algebraic gain exploited during factor-graph elimination.",
       takeaway:
         "Precision matrix diagonal blocks equal conditional inverse covariances determined exactly by the Schur complement.",
       visibleControls: ["view", "rho", "sigma1", "sigma2"],
       visibleLayers: ["precisionMatrix", "conditionalPdf"],
       focusHandles: ["x2Handle"],
       goal: {
-        prompt: "Increase Correlation magnitude $|\\rho| \\ge 0.78$.",
+        prompt: "Create a tightly coupled sensor pair (positive or negative) that cuts conditional variance by more than `60%` relative to the marginal variance.",
+        hint: "Push Correlation ρ far toward either the positive or negative end of its range and watch the purple conditional peak sharpen as conditional variance drops below 0.40 of marginal variance.",
         check: (sim) => {
           const part = computePartitionedGaussian({
             rho: sim.rho,
@@ -554,7 +570,7 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         label: "Schur Complement",
         formula:
           "\\Lambda_{11} = \\left( \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21} \\right)^{-1}",
-        citations: ["bishop2006prml"]
+        citations: ["bishop2006prml", "dellaert2017fg"]
       }
     },
     {
@@ -565,17 +581,17 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         {
           id: "bridge-3",
           kicker: "Bridge to Heavy Tails",
-          title: "Robust Estimation Under Corrupted Data",
-          body: "Laser rangefinders (lidar) and motion sensors (IMUs) occasionally throw extreme multi-path reflections far outside normal measurement noise. Gaussian negative log-likelihood grows quadratically with error. So a single bad reading acts like a huge lever pulling the MLE mean away from the true cluster. Heavy-tailed **Student-t** models treat each point as coming from a Gaussian with random precision scale, automatically bounding outlier leverage without hand-tuned deletion rules.",
+          title: "When One Bad Sensor Spike Breaks Squared Error",
+          body: "Steps 1 and 2 worked inside the clean Gaussian world, where errors decay exponentially fast in the tails. On real robots, lidar beams reflect off glass doors and GPS receivers catch canyon multipath echoes, creating gross outliers far outside normal noise. Under Gaussian maximum likelihood, the penalty grows with the square of the residual error, so one corrupted reading acts like a giant lever dragging the entire estimate away from the true cluster.\n\nA **Student-t** model replaces rigid exponential tails with flexible polynomial tails by imagining each measurement comes from a Gaussian whose precision is drawn randomly from a Gamma distribution. During Expectation-Maximization (EM) fitting, the algorithm computes an automatic trust weight $w_i$ for every reading. Clean readings keep weights near `1`, while distant outliers quietly drop toward `0` without needing hand-tuned rejection rules.",
           callout:
-            "Watch the `Outlier EM Weight w` readout drop toward zero as you lower degrees of freedom $\\nu$."
+            "Watch `Outlier EM Weight w` on the right panel fall toward zero as heavy tails down-weight a distant corrupted reading."
         }
       ],
-      body: "On the Student-t Robust view, the red outlier dot currently sits near the blue clean cluster at $1.0$. High degrees of freedom $\\nu = 15$ make the green Student-t curve nearly identical to the dashed orange Gaussian curve. Drag the red **Out** handle rightward to at least $8.5$ and lower **Student-t d.o.f.** $\\nu$ to $3.5$ or below. Compare the drifting, widened orange Gaussian curve against the green Student-t density, and check how small `Shift S` stays relative to `Shift G`.",
+      body: "On the **Student-t Robust** view, the red outlier dot currently sits harmlessly beside the blue clean cluster, and high degrees of freedom keep the solid green Student-t curve looking nearly identical to the dashed orange Gaussian curve. That calm baseline hides how fragile Gaussian estimation becomes the moment a hardware glitch strikes.\n\nStress-test both estimators by dragging the red **Out** handle far out into the right tail to simulate a severe multipath glitch, then switch the Student-t model into a genuinely heavy-tailed regime. Compare the drifting, flattened orange Gaussian curve against the steady green Student-t peak, and check how `Shift S` stays tiny while `Shift G` grows large.",
       tryPrompt:
-        "Switch to Student-t Robust, drag the red outlier handle to $\\ge 8.5$, and lower degrees of freedom $\\nu \\le 3.5$.",
+        "Drag the red outlier far into the right tail and configure a heavy-tailed Student-t regime so the green Student-t mean resists the drift that hijacks the orange Gaussian mean.",
       whyExplanation:
-        "Lowering $\\nu \\le 3.5$ replaces fast-decaying Gaussian tails with polynomial tails that expect rare extreme spikes. In each EM iteration, the responsibility weight $w_i = (\\nu + 1) / (\\nu + d_i^2)$ divides by squared residual distance $d_i^2$, so the distant red spike earns near-zero weight $w_{\\text{out}}$ and stops hijacking the green mean.",
+        "You just triggered heavy-tailed outlier rejection via EM reweighting. Moving the corrupted point far from the clean cluster multiplies its quadratic pull on the Gaussian MLE mean, inflating `Shift G` and flattening the orange curve. Lowering degrees of freedom $\\nu$ activates heavy polynomial tails so the EM trust weight $w_i = (\\nu + 1) / (\\nu + d_i^2)$ collapses toward zero for the distant residual $d_i$, keeping the green Student-t location locked on the clean blue points.",
       takeaway:
         "Heavy-tailed Student-t estimation automatically down-weights extreme outliers via EM responsibility weights instead of letting squared errors hijack the mean.",
       visibleControls: ["view", "xOut", "nu"],
@@ -583,20 +599,21 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
       focusHandles: ["outlierHandle"],
       microCheck: {
         question:
-          "Why does the Student-t distribution provide robustness against outlier measurements compared to standard Gaussian MLE?",
+          "A self-driving car's rangefinder returns nine clean readings near `0.0 m` and one wet-glass reflection at `10.0 m`. Why does fitting a low-$\\nu$ Student-t location model beat a standard Gaussian MLE here?",
         options: [
-          "It has heavy polynomial tails that down-weight distant outliers via EM responsibility weights.",
-          "It automatically deletes every measurement located on the positive half-axis.",
-          "It forces the scale parameter to equal zero whenever noise appears.",
-          "It replaces all observations with uniform random samples."
+          "Heavy polynomial tails cause EM to assign a tiny precision weight $w_{\\text{out}}$ to the distant residual, capping its leverage on the estimated center.",
+          "Student-t automatically deletes every positive measurement before computing the sample mean.",
+          "Gaussian MLE refuses to converge whenever any reading exceeds one standard deviation.",
+          "Student-t reduces the degrees of freedom to zero so the variance becomes strictly zero."
         ],
         correctIndex: 0,
-        hint: "Compare exponential Gaussian tail decay with polynomial Student-t tail decay.",
+        hint: "Compare how fast Gaussian squared error grows with distance versus how Student-t EM weights scale with $1 / (\\nu + d_i^2)$.",
         explanation:
-          "Student-t heavy tails act as an infinite scale mixture of Gaussians, assigning small EM responsibility weights $w_{\\text{out}}$ to distant residuals so outliers cannot hijack the location estimate."
+          "As an infinite scale mixture of Gaussians, a low-$\\nu$ Student-t model computes EM trust weights $w_i = (\\nu + 1) / (\\nu + d_i^2)$. For the distant `10.0 m` reflection, $d_i^2$ is huge, driving $w_{\\text{out}}$ near zero so the glitch cannot hijack the mean."
       },
       goal: {
-        prompt: "Switch to Student-t Robust, set outlier position $\\ge 8.5$, and set $\\nu \\le 3.5$.",
+        prompt: "Create a severe far-tail outlier glitch and switch into a heavy-tailed Student-t regime where the green Student-t shift stays dramatically smaller than the orange Gaussian shift.",
+        hint: "Drag the red Out handle far to the right past the clean blue cluster, then lower Student-t d.o.f. ν into the heavy-tailed low-ν regime.",
         check: (sim) => {
           const stud = computeStudentTVsGaussian({ xOut: sim.xOut, nu: sim.nu });
           return (
@@ -622,24 +639,25 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
         {
           id: "bridge-4",
           kicker: "Bridge to Exponential Families",
-          title: "Conjugate Updating & Log-Partition Cumulants",
-          body: "In any **exponential family** $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$, the log-partition function $A(\\theta)$ generates moments by differentiation. Its gradient $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ gives expected sufficient statistics, and its Hessian $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$ gives their covariance. **Conjugate priors** match that exact exponential shape. Bayesian updating then needs no numerical integration and simply adds new counts $m$ and $N - m$ to prior pseudo-counts $\\alpha_0$ and $\\beta_0$.",
+          title: "Constant-Memory Belief Updates via Exponential Families",
+          body: "Step 3 used iterative EM to tame outliers in continuous measurements. Now return to online binary telemetry: how can an embedded sensor update its belief about an unknown failure rate $\\theta$ forever using only two numbers in RAM? The answer lies in the **exponential family** canonical form $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$.\n\nIn this family, the **log-partition function** $A(\\theta)$ acts as a cumulant generator whose gradient yields expected sufficient statistics $\\mathbb{E}[u(x)]$ and whose Hessian yields their covariance. Pairing a Bernoulli likelihood with its **conjugate Beta prior** keeps the posterior inside the exact same Beta family, so Bayesian updating needs zero numerical integration and simply adds new counts $m$ and $N - m$ onto the prior pseudo-counts $\\alpha_0$ and $\\beta_0$.",
           callout:
-            "Link forward to [Lab M.1](#lab=bayes-decision-kl-divergence) for Bayesian decision theory and KL divergence."
+            "Compare this online precision growth with Bayesian linear regression in [Lab M.3](#lab=bias-variance-evidence-laplace) and KL mismatch in [Lab M.1](#lab=bayes-decision-kl-divergence)."
         }
       ],
-      body: "On the Beta-Bernoulli view, only $N = 5$ trials with $m = 2$ successes have arrived. The purple posterior curve on the right therefore remains nearly as broad as the grey prior $\\mathrm{Beta}(2, 2)$ on the left. Raise **Trial Count N** to at least $40$, and try shifting **Successes m** or prior strength **Beta Prior** $\\alpha_0$ (with $\\beta_0$ held at $2.0$). Watch the posterior sharpen rapidly while the purple `Post Mean` pulls toward the dashed orange empirical MLE line at $m/N$.",
+      body: "On the **Beta-Bernoulli** view, only a handful of trials have arrived so far, leaving the purple posterior curve on the right nearly as wide as the gray prior curve on the left. With so little evidence, the prior pseudo-counts still pull the purple `Post Mean` noticeably away from the dashed orange empirical rate $m/N$.\n\nSimulate a long stream of incoming binary telemetry by accumulating a large batch of trials, and explore shifting the observed success count or prior pseudo-count $\\alpha_0$. Watch the purple posterior density narrow dramatically around the dashed orange MLE line as real data overwhelm the starting prior.",
       tryPrompt:
-        "Switch to Beta-Bernoulli and raise Trial Count $N \\ge 40$ to concentrate the posterior Beta density.",
+        "Accumulate a large stream of binary trials in the Beta-Bernoulli view so incoming sufficient statistics overwhelm the prior and tightly concentrate the purple posterior around the orange MLE line.",
       whyExplanation:
-        "Because every new trial adds $1$ directly to either $\\alpha_N = \\alpha_0 + m$ or $\\beta_N = \\beta_0 + N - m$, total pseudo-count $\\alpha_N + \\beta_N$ grows linearly with $N$. The posterior variance shrinks roughly as $1/N$, pulling the purple peak tightly around the orange sample frequency $m/N$ once $N$ reaches $40$.",
+        "You just observed Bayesian consistency in closed form through exponential-family conjugacy. Each new Bernoulli observation adds `1` directly to either $\\alpha_N = \\alpha_0 + m$ or $\\beta_N = \\beta_0 + N - m$, so total effective evidence $\\alpha_N + \\beta_N$ grows linearly with $N$. Because Beta posterior variance shrinks roughly as $1 / N$, accumulating dozens of trials squeezes the purple density into a sharp spike centered right on the empirical frequency $m / N$.",
       takeaway:
         "Sufficient statistics accumulate by closed-form addition in exponential family conjugate updating, shrinking posterior variance as $N$ grows.",
       visibleControls: ["view", "alpha0", "trialsN", "headsM"],
       visibleLayers: ["priorPdf", "posteriorPdf"],
       focusHandles: [],
       goal: {
-        prompt: "Switch to Beta-Bernoulli and set Trial Count $N \\ge 40$.",
+        prompt: "Collect enough binary trials in the Beta-Bernoulli view to overwhelm the prior and sharply concentrate the purple posterior bell around the empirical MLE rate.",
+        hint: "Stay in the Beta-Bernoulli view and increase Trial Count N into the dozens while watching the purple posterior density peak narrow around the dashed orange MLE line.",
         check: (sim) => {
           const betaRes = computeBetaBernoulli({
             alpha0: sim.alpha0,
@@ -665,109 +683,205 @@ export const labM2GaussianExpFam: LabDefinition<LabM2Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "Conditional Variance vs Marginal Variance",
+      title: "Conditional Variance vs. Marginal Variance",
       question:
-        "In a bivariate Gaussian distribution with positive correlation $\\rho > 0$, how does the conditional variance $\\operatorname{Var}(x_1 \\mid x_2)$ compare to the marginal variance $\\operatorname{Var}(x_1)$?",
+        "A drone fuses a barometer $x_1$ and an inertial sensor $x_2$ modeled as a bivariate Gaussian with correlation $\\rho = -0.75$. After observing $x_2$, how does the conditional variance $\\operatorname{Var}(x_1 \\mid x_2)$ compare to the marginal variance $\\operatorname{Var}(x_1)$?",
       options: [
-        "Conditional variance is always equal to marginal variance.",
-        "Conditional variance is strictly smaller than marginal variance.",
-        "Conditional variance is strictly larger than marginal variance.",
-        "Conditional variance becomes zero regardless of correlation."
+        "It increases because negative correlation adds opposing sensor noise.",
+        "It is strictly smaller by the factor $1 - \\rho^2$, because knowing a correlated variable removes uncertainty regardless of the sign of $\\rho$.",
+        "It stays identical whenever the observed slice equals $x_2 = 0$.",
+        "It drops to zero as soon as $x_2$ is measured exactly."
       ],
       correctIndex: 1,
-      hint: "Conditioning on correlated observations removes uncertainty proportional to $\\rho^2$.",
+      hint: "Check how $\\rho$ enters the conditional variance formula $\\Sigma_{11}(1 - \\rho^2)$.",
       explanation:
-        "The conditional variance is $\\operatorname{Var}(x_1 \\mid x_2) = \\Sigma_{11}(1 - \\rho^2)$. Whenever $\\rho \\neq 0$, $1 - \\rho^2 < 1$, so conditional variance is strictly smaller than marginal variance $\\Sigma_{11}$."
+        "For any jointly Gaussian pair, $\\operatorname{Var}(x_1 \\mid x_2) = \\Sigma_{11}(1 - \\rho^2)$. Because $\\rho$ is squared, $\\rho = -0.75$ cuts uncertainty by $56.25\\%$ just like $+0.75$, regardless of the slice value $x_2$."
     },
     {
       id: "q2",
-      title: "Schur Complement Role",
+      title: "Why SLAM Uses Precision Matrices",
       question:
-        "What is the primary role of the Schur complement when inverting block covariance matrices in Gaussian factor graphs?",
+        "In a large robot SLAM problem with thousands of poses and landmarks, why do solvers store and eliminate the precision matrix $\\Lambda = \\Sigma^{-1}$ using the Schur complement instead of maintaining the full covariance matrix $\\Sigma$?",
       options: [
-        "It converts non-linear trajectories into linear ordinary differential equations.",
-        "It guarantees positive semi-definiteness without matrix decomposition.",
-        "It eliminates all cross-terms between sensor states instantly.",
-        "It provides exact blockwise inversion and conditional precision blocks."
+        "Because covariance matrices are always singular and cannot be stored in floating point.",
+        "Because precision matrices force all correlation coefficients $\\rho$ to equal zero.",
+        "Because covariance matrices eliminate the need for Gaussian assumptions.",
+        "Because exact zeros in $\\Lambda$ encode conditional independence (keeping $\\Lambda$ sparse), and the Schur complement yields exact conditional precision blocks $\\Lambda_{11}$."
       ],
       correctIndex: 3,
-      hint: "Think about block matrix inversion and conditional inverse covariance $\\Lambda_{11}$.",
+      hint: "Contrast marginal correlations in $\\Sigma$ against direct factor connections in $\\Lambda = \\Sigma^{-1}$.",
       explanation:
-        "The Schur complement arises directly in block matrix inversion, giving exact conditional precisions $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$ and marginal covariances in factor graphs."
+        "Two distant robot poses are marginally correlated through the trajectory chain (making $\\Sigma$ dense), yet conditionally independent given intermediate poses (leaving exact zeros in $\\Lambda$). Block inversion via the Schur complement preserves sparsity while computing exact conditional precisions $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$."
     },
     {
       id: "q3",
       title: "Student-t Outlier Resistance",
       question:
-        "Why are Student-t location models more robust to gross measurement outliers than standard Gaussian MLE?",
+        "A lidar rangefinder stream contains one gross multipath reflection far from a tight cluster of clean readings. Why does a low-$\\nu$ Student-t model remain accurate while Gaussian MLE shifts sharply?",
       options: [
-        "Student-t distributions have heavy tails that assign higher relative likelihood to distant residuals and down-weight them via EM weights.",
-        "Student-t models automatically discard all negative data points.",
-        "Gaussian models have infinite variance, making them numerically unstable.",
-        "Student-t models enforce strict sparsity on the data vector."
+        "Student-t has heavy polynomial tails that act as a scale mixture of Gaussians, assigning small EM trust weights $w_{\\text{out}}$ to distant residuals.",
+        "Student-t drops every observation whose distance from zero exceeds $\\nu$.",
+        "Gaussian MLE assumes infinite variance, which makes the sample mean drift randomly.",
+        "Student-t replaces all residuals with their absolute sign before averaging."
       ],
       correctIndex: 0,
-      hint: "Consider tail decay rates (exponential quadratic vs polynomial power-law).",
+      hint: "Compare quadratic squared-error leverage against EM responsibility weight $w_i = (\\nu + 1)/(\\nu + d_i^2)$.",
       explanation:
-        "Heavy polynomial tails prevent distant outliers from exerting unbounded quadratic leverage on the location estimate, down-weighting outliers via small EM weights $w_{\\text{out}}$."
+        "Gaussian negative log-likelihood grows quadratically with error, giving distant outliers unbounded leverage. Student-t's heavy polynomial tails down-weight distant residuals via $w_i = (\\nu + 1) / (\\nu + d_i^2)$, keeping the estimated location anchored on the clean cluster."
     },
     {
       id: "q4",
-      title: "Conjugate Prior Updating",
+      title: "Constant-Memory Conjugate Updating",
       question:
-        "What makes Beta-Bernoulli conjugate updating computationally efficient for sequential data streams?",
+        "An embedded flight controller monitors radio packet drops over millions of binary trials using a Beta-Bernoulli model. Why can it compute the exact Bayesian posterior in constant memory?",
       options: [
-        "It requires full MCMC sampling for every incoming data point.",
-        "It stores every historical data point in memory indefinitely.",
-        "Hyperparameters update via closed-form addition of sufficient statistics ($m$ and $N - m$) without numerical integration.",
-        "It relies exclusively on neural network backpropagation."
+        "Because it runs Monte Carlo sampling over a sliding window of ten packets.",
+        "Because Beta priors discard all data after the first hundred trials.",
+        "Because conjugacy compresses the entire history into additive sufficient statistics ($m$ successes and $N - m$ failures) added directly to $\\alpha_0$ and $\\beta_0$.",
+        "Because Bernoulli probabilities are always symmetric around `0.5`."
       ],
       correctIndex: 2,
-      hint: "Look at how $\\alpha_0$ and $\\beta_0$ combine with successes $m$ and failures $N - m$.",
+      hint: "Look at what information from $N$ binary trials actually enters $\\mathrm{Beta}(\\alpha_0 + m, \\beta_0 + N - m)$.",
       explanation:
-        "Conjugate priors yield closed-form algebraic updates where incoming sufficient statistics simply add to prior hyperparameters: $\\alpha_N = \\alpha_0 + m$ and $\\beta_N = \\beta_0 + N - m$."
+        "Under a conjugate Beta prior, the exact posterior depends on the entire data stream only through the two scalar sufficient statistics $m$ and $N - m$, updating in $O(1)$ time and memory via $\\alpha_N = \\alpha_0 + m$ and $\\beta_N = \\beta_0 + N - m$."
     },
     {
       id: "q5",
-      title: "Exponential Family Log-Partition Cumulants",
+      title: "Log-Partition Cumulant Generator",
       question:
-        "What is a key property of the log-partition (cumulant) function $A(\\theta)$ in exponential family distributions $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$?",
+        "In an exponential family density $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$, what do the first and second derivatives of the log-partition function $A(\\theta)$ with respect to natural parameter $\\theta$ produce?",
       options: [
-        "It is always constant and independent of the natural parameters $\\theta$.",
-        "Its first derivative yields the expected sufficient statistics $\\mathbb{E}[u(x)]$, and its second derivative yields $\\operatorname{Cov}[u(x)]$.",
-        "It forces all probability mass to concentrate at zero.",
-        "It computes the exact determinant of the data matrix directly."
+        "The prior pseudo-counts $\\alpha_0$ and $\\beta_0$ of the conjugate family.",
+        "The mean $\\mathbb{E}[u(x)]$ and covariance $\\operatorname{Cov}[u(x)]$ of the sufficient statistics.",
+        "The degrees of freedom $\\nu$ and outlier weight $w_{\\text{out}}$ of a Student-t mixture.",
+        "The exact zero entries of the sample covariance matrix $\\Sigma$."
       ],
       correctIndex: 1,
-      hint: "Derivatives of the log-partition function generate cumulants of the sufficient statistics.",
+      hint: "Differentiate $A(\\theta) = \\ln \\int h(x)\\exp(\\theta^\\top u(x))\\,dx$ once and twice with respect to $\\theta$.",
       explanation:
-        "Differentiating $A(\\theta) = \\ln \\int h(x)\\exp(\\theta^\\top u(x))\\,dx$ gives $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and Hessian $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$."
+        "Because $A(\\theta)$ is the log normalizing constant, differentiating once yields $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$, and differentiating twice yields the positive semi-definite Hessian $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$, which also proves $A(\\theta)$ is convex."
     }
   ],
 
   diveDeeper: [
     {
-      id: "schur-proof",
-      title: "Schur Complement & Block Matrix Inversion",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Partitioned Bivariate Gaussian Density and Marginalization",
       category: "theory",
       markdown:
-        "Partitioning a joint covariance matrix $\\Sigma$ into blocks $\\Sigma_{11}, \\Sigma_{12}, \\Sigma_{21}, \\Sigma_{22}$ yields a blockwise inverse precision matrix $\\Lambda = \\Sigma^{-1}$. The Schur complement $S = \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21}$ appears directly as $\\Lambda_{11} = S^{-1}$, enabling sparse factor graph message passing in SLAM.",
+        "For a jointly Gaussian vector $x = (x_1, x_2)^\\top$ with mean $\\mu = (\\mu_1, \\mu_2)^\\top$ and covariance blocks $\\Sigma_{11} = \\sigma_1^2$, $\\Sigma_{22} = \\sigma_2^2$, $\\Sigma_{12} = \\rho\\sigma_1\\sigma_2$, integrating out $x_2$ simply drops the second coordinate block and returns $p(x_1) = \\mathcal{N}(\\mu_1, \\Sigma_{11})$. Completing the square in $x_1$ at fixed $x_2$ reveals that the conditional mean is linear in $x_2$ while conditional variance shrinks by $1 - \\rho^2$ independently of $x_2$.",
+      formula: "p(x_1 \\mid x_2) = \\mathcal{N}\\!\\left(\\mu_1 + \\rho\\frac{\\sigma_1}{\\sigma_2}(x_2 - \\mu_2),\\; \\sigma_1^2(1 - \\rho^2)\\right)",
       citations: ["bishop2006prml"]
     },
     {
-      id: "student-mixture",
-      title: "Student-t as an Infinite Gaussian Scale Mixture",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Block Matrix Inversion and the Schur Complement Identity",
       category: "theory",
       markdown:
-        "The Student-t distribution equals an infinite scale mixture of Gaussians whose precision scale $u$ follows a Gamma prior $\\mathrm{Gam}(u \\mid \\nu/2, \\nu/2)$. Integrating out $u$ produces heavy polynomial tails; in EM updates, the expected weight $w_i = \\mathbb{E}[u_i]$ down-weights corrupted outlier points.",
+        "Writing a partitioned Gaussian exponent $-\\frac{1}{2}(x - \\mu)^\\top \\Lambda (x - \\mu)$ in terms of the precision matrix $\\Lambda = \\Sigma^{-1}$ immediately shows that conditioning on $x_2$ freezes the quadratic term in $x_1$ to $-\\frac{1}{2} x_1^\\top \\Lambda_{11} x_1$. Comparing coefficients with the covariance form proves the block inversion identity $\\Lambda_{11} = (\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21})^{-1}$, where $S = \\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21}$ is the Schur complement of $\\Sigma_{22}$.",
+      formula: "\\Lambda_{11} = S^{-1} = \\left(\\Sigma_{11} - \\Sigma_{12}\\Sigma_{22}^{-1}\\Sigma_{21}\\right)^{-1}",
+      citations: ["bishop2006prml", "barfoot2017"]
+    },
+    {
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Student-t as an Infinite Scale Mixture of Gaussians",
+      category: "theory",
+      markdown:
+        "The Student-t density arises by placing a Gamma prior $\\mathrm{Gam}(u \\mid \\nu/2, \\nu/2)$ on a latent precision multiplier $u$ inside $\\mathcal{N}(x \\mid \\mu, \\sigma^2 / u)$ and integrating $u$ out analytically. Because the integral blends sharp and wide Gaussians at every scale, its density decays algebraically as $|x - \\mu|^{-(\\nu + 1)}$ rather than exponentially as $\\exp(-x^2/2\\sigma^2)$. As $\\nu \\to \\infty$, the Gamma prior concentrates at $u = 1$ and recovers the ordinary Gaussian.",
+      formula: "\\mathrm{St}(x \\mid \\mu, \\sigma^2, \\nu) \\propto \\left(1 + \\frac{(x - \\mu)^2}{\\nu \\sigma^2}\\right)^{-(\\nu + 1)/2}",
       citations: ["bishop2006prml"]
     },
     {
-      id: "exp-family",
-      title: "Exponential Family Canonical Form & Cumulants",
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Canonical Exponential Family Form and Cumulant Generating Property",
       category: "theory",
       markdown:
-        "Exponential family distributions take the canonical form $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$. The log-partition function $A(\\theta)$ acts as a cumulant generator: $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)]$, guaranteeing convexity and closed-form conjugate updates.",
+        "Every exponential family density has the form $p(x \\mid \\theta) = h(x)\\exp(\\theta^\\top u(x) - A(\\theta))$ with log-partition function $A(\\theta) = \\ln \\int h(x)\\exp(\\theta^\\top u(x))\\,dx$. Differentiating under the integral sign gives $\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)]$ and $\\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)] \\succeq 0$. This convexity guarantees that maximum likelihood estimation has a unique global optimum where model expectations match empirical sufficient statistics.",
+      formula: "\\nabla_\\theta A(\\theta) = \\mathbb{E}[u(x)], \\quad \\nabla_\\theta^2 A(\\theta) = \\operatorname{Cov}[u(x)] \\succeq 0",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "Unifying Gaussian Filtering, Robust Kernels, and Conjugate Tracking",
+      category: "systems",
+      markdown:
+        "Production state estimators combine all three mechanisms in one pipeline: sparse Cholesky or Schur elimination updates the Gaussian pose-landmark precision matrix, iteratively reweighted least squares (IRLS) derived from Student-t or Huber M-estimators down-weights corrupted lidar and GPS residuals on every Gauss-Newton step, and conjugate Beta or Dirichlet counters track online sensor health and loop-closure reliability in constant memory.",
+      formula: "\\Delta x = -\\left(J^\\top W J + \\Lambda_{\\text{prior}}\\right)^{-1} J^\\top W r",
+      citations: ["barfoot2017", "dellaert2017fg"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Linear Minimum Mean-Square Error Interpretation of Gaussian Slicing",
+      category: "theory",
+      markdown:
+        "In a bivariate Gaussian, the conditional expectation $\\mathbb{E}[x_1 \\mid x_2] = \\mu_1 + \\Sigma_{12}\\Sigma_{22}^{-1}(x_2 - \\mu_2)$ is strictly linear in $x_2$ and equals the optimal minimum mean-square error (MMSE) predictor. The matrix gain $K = \\Sigma_{12}\\Sigma_{22}^{-1}$ is literally the static **Kalman gain** from [Lab R.1](#lab=hmm-forward-backward-kalman-rts), projecting the innovation $(x_2 - \\mu_2)$ onto the hidden state $x_1$ while subtracting $K\\Sigma_{21}$ from the prior covariance.",
+      formula: "K = \\Sigma_{12}\\Sigma_{22}^{-1}, \\quad \\Sigma_{1\\mid 2} = \\Sigma_{11} - K\\Sigma_{21}",
+      citations: ["bishop2006prml", "kalman1960filter"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Markov Blankets and Conditional Independence Zeros in Precision Matrices",
+      category: "architecture",
+      markdown:
+        "For any jointly Gaussian distribution, $\\Lambda_{ij} = 0$ holds if and only if $x_i$ and $x_j$ are conditionally independent given all remaining variables $x_{\\setminus\\{i,j\\}}$. In factor-graph SLAM, each odometry or landmark factor adds a tiny local Hessian block $J_k^\\top \\Omega_k J_k$ to $\\Lambda$, keeping $\\Lambda$ overwhelmingly sparse even though marginal covariance $\\Sigma = \\Lambda^{-1}$ is completely full. Sparse Cholesky and Schur variable ordering exploit those zeros to achieve near-linear runtime.",
+      formula: "\\Lambda_{ij} = 0 \\iff x_i \\perp\\!\\!\\!\\perp x_j \\mid x_{\\setminus \\{i,j\\}}",
+      citations: ["dellaert2017fg", "bishop2006prml"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Why Precision Grows Without Bound as Correlation Approaches One",
+      category: "systems",
+      markdown:
+        "Because $\\Lambda_{11} = [\\sigma_1^2(1 - \\rho^2)]^{-1}$, conditional precision explodes toward $+\\infty$ as $|\\rho| \\to 1^-$. On finite-precision floating-point hardware, near-collinear sensors ($|\\rho| > 0.999$) make the covariance matrix $\\Sigma$ severely ill-conditioned, with condition number scaling as $(1 + |\\rho|)/(1 - |\\rho|)$. Square-root information filters (QR factorization of the precision factor $R$ where $\\Lambda = R^\\top R$) halve the effective condition number and prevent numerical loss of positive definiteness.",
+      formula: "\\kappa(\\Sigma) \\approx \\frac{1 + |\\rho|}{1 - |\\rho|}, \\quad \\Lambda_{11} = \\frac{1}{\\sigma_1^2(1 - \\rho^2)}",
+      citations: ["barfoot2017", "dellaert2017fg"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Redescending Influence Functions in Robust M-Estimation",
+      category: "theory",
+      markdown:
+        "An estimator's sensitivity to an outlier at position $x$ is measured by its **influence function**, proportional to the derivative of the negative log-likelihood $\\psi(r) = \\partial(-\\ln p)/\\partial r$. For a Gaussian, $\\psi(r) = r/\\sigma^2$ grows linearly without bound as $|r| \\to \\infty$. For a Student-t density, $\\psi(r) = (\\nu + 1)r / (\\nu\\sigma^2 + r^2)$ is **redescending**: its pull peaks at $|r| = \\sqrt{\\nu}\\,\\sigma$ and decays back to zero as $|r| \\to \\infty$, letting extreme glitches exert vanishing influence.",
+      formula: "\\psi_{\\text{St}}(r) = \\frac{(\\nu + 1) r}{\\nu\\sigma^2 + r^2} \\xrightarrow{|r|\\to\\infty} 0",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Expectation-Maximization (EM) Updates for the Student-t Model",
+      category: "systems",
+      markdown:
+        "Treating each observation's latent precision multiplier $u_i$ as missing data yields a clean two-step EM loop. In the E-step, the posterior expectation of $u_i$ equals $w_i = (\\nu + 1) / (\\nu + (x_i - \\mu)^2 / \\sigma^2)$, automatically shrinking toward zero for large squared residuals. In the M-step, $\\mu$ and $\\sigma^2$ update via weighted averages using $w_i$, equivalent to iteratively reweighted least squares (IRLS) with monotone log-likelihood ascent.",
+      formula: "w_i = \\frac{\\nu + 1}{\\nu + (x_i - \\mu)^2 / \\sigma^2}, \\quad \\mu_{\\text{new}} = \\frac{\\sum_i w_i x_i}{\\sum_i w_i}",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Pitman-Koopman-Darmois Theorem and Conjugate Prior Structure",
+      category: "theory",
+      markdown:
+        "The Pitman-Koopman-Darmois theorem states that among smooth distributions whose support does not depend on $\\theta$, only exponential families admit fixed-dimension sufficient statistics for arbitrary sample sizes $N$. Placing the canonical conjugate prior $p(\\theta \\mid \\chi_0, \\nu_0) \\propto \\exp(\\theta^\\top \\chi_0 - \\nu_0 A(\\theta))$ guarantees that multiplying by $N$ likelihood terms simply adds $\\sum_{n=1}^N u(x_n)$ to $\\chi_0$ and $N$ to $\\nu_0$, keeping the posterior algebraically closed.",
+      formula: "p(\\theta \\mid \\mathcal{D}) \\propto \\exp\\!\\left(\\theta^\\top\\Big(\\chi_0 + \\sum_{n=1}^N u(x_n)\\Big) - (\\nu_0 + N) A(\\theta)\\right)",
+      citations: ["bishop2006prml"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Bayesian Shrinkage, Posterior Mean Interpolation, and Variance Scaling",
+      category: "systems",
+      markdown:
+        "The posterior mean of $\\mathrm{Beta}(\\alpha_0 + m, \\beta_0 + N - m)$ is an exact convex combination of the prior mean $\\mu_0 = \\alpha_0 / (\\alpha_0 + \\beta_0)$ and the sample MLE $\\hat{\\theta}_{\\text{MLE}} = m / N$, weighted by effective sample counts $(\\alpha_0 + \\beta_0)$ versus $N$. Even when $m = 0$ or $m = N$ on small batches, the prior pseudo-counts prevent zero-probability collapse (Laplace smoothing), while posterior variance $\\alpha_N\\beta_N / [(\\alpha_N + \\beta_N)^2(\\alpha_N + \\beta_N + 1)]$ decays at rate $\\mathcal{O}(1/N)$.",
+      formula: "\\mathbb{E}[\\theta \\mid \\mathcal{D}] = \\frac{\\alpha_0 + \\beta_0}{\\alpha_0 + \\beta_0 + N}\\,\\mu_0 + \\frac{N}{\\alpha_0 + \\beta_0 + N}\\,\\frac{m}{N}",
       citations: ["bishop2006prml"]
     }
   ],

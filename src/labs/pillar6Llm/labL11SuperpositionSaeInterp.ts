@@ -395,32 +395,32 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
       id: "intro-l11-puzzle",
       kicker: "Polysemantic Neurons",
       title: "How Do Two Neurons Store Five Concepts at Once?",
-      body: "A transformer residual stream has fewer dimensions $D$ than concepts, yet **polysemantic neurons** fire for unrelated topics, unlike **monosemantic features** (one direction per concept). Packing $M > D$ sparse concepts ($M = 5$ unit vectors $F_0..F_4$) into $D = 2$ (**superposition**) forms a regular pentagon ($360^\\circ / 5 = 72^\\circ$ apart) with cosine cross-talk $\\cos 72^\\circ = 0.309$. Left (or top) shows the 2D unit circle, green SAE recall dots, and perimeter handle; right (or bottom) plots pairwise overlap bars.",
-      callout: "Sparsity lets networks pack more features than dimensions by tolerating small non-orthogonal overlaps.",
+      body: "Imagine trying to give five friends completely private corners inside a small two-dimensional room that only has two perpendicular walls. Neural networks face this exact puzzle every day. A transformer's residual stream has far fewer hidden dimensions $D$ than the millions of human concepts it tracks, so individual neurons become **polysemantic**, meaning one neuron fires for unrelated topics like Python loops and French verbs, instead of **monosemantic**, where one direction means one clear concept.\n\nHow do networks pull this off? By packing $M > D$ sparse concepts into overlapping directions, a geometry called **superposition**. On the left panel right now, five blue unit vectors $F_0$ through $F_4$ sit inside $D = 2$ dimensions around a unit circle, forming a regular pentagon spaced $360^\\circ / 5 = 72^\\circ$ apart (with green Sparse Autoencoder recall dots inside and a draggable perimeter handle). On the right, orange bars measure the positive cosine overlap between $F_0$ and each neighbor, reading $\\cos 72^\\circ = 0.309$ for $F_1$ and $F_4$. Next, we drop back to $M = 2$ to see the exact threshold where overlap first turns on.",
+      callout: "Sparsity lets networks pack more features than hidden dimensions by trading tiny angular overlap for massive concept capacity.",
       presetPatch: { view: "superposition", featureCountM: 5, dictExpansion: "2.5", saeL1Lambda: 0.18 }
     },
     {
       id: "intro-l11-orthogonal",
       kicker: "Orthogonal vs Overcomplete",
       title: "When Features Exceed Dimension Capacity",
-      body: "With only $M = 2$ non-negative features in $D = 2$, unit directions sit $90^\\circ$ apart (orthogonal), so their positive dot-product overlap is exactly $0.000$. Even signed axes ($+e_1, -e_1, +e_2, -e_2$, or $2D = 4$ semi-axes) remain at least $90^\\circ$ apart with zero positive overlap. Once Packed Features M reaches $5$ or more, geometry squeezes adjacent directions below $90^\\circ$, forcing positive cross-talk whenever one concept fires. Because real concepts are sparse (rarely co-occurring on the same token), nonlinear ReLU thresholds can suppress a small $0.309$ interference bump while preserving active signals.",
-      callout: "Superposition trades tiny angular interference for superlinear feature capacity when activations are sparse.",
+      body: "Slide 1 showed five concepts squeezed onto a 2D circle with `0.309` positive cross-talk. Now compare that against a roomy orthogonal setup with only $M = 2$ features in $D = 2$ dimensions. On the left circle, $F_0$ and $F_1$ point straight opposite each other ($180^\\circ$ apart), and on the right bar chart every neighbor's positive dot product reads exactly `0.000`. Because ReLU clips negative numbers to zero, even four signed coordinate axes ($+e_1, -e_1, +e_2, -e_2$) stay at least $90^\\circ$ apart with zero positive leakage.\n\nOnce you pack a fifth concept into 2D space, simple geometry guarantees that adjacent vectors squeeze closer than $90^\\circ$, creating unavoidable positive overlap whenever one concept activates. Why does the network tolerate that leakage? Because real-world concepts are **sparse**: on any single token, almost all concepts are off. A small nonlinear threshold easily wipes away a `0.309` leak from one active feature while keeping true signals intact, letting a small layer store far more ideas than it has neurons. Next, we learn how to untangle those overlapping directions back into clean concepts.",
+      callout: "As soon as packed concepts outnumber orthogonal axes, geometry forces positive overlap that sparsity and ReLU can filter out.",
       presetPatch: { view: "superposition", featureCountM: 2, dictExpansion: "2.5", saeL1Lambda: 0.18 }
     },
     {
       id: "intro-l11-sae",
       kicker: "Sparse Dictionary Recovery",
       title: "Untangling Superposition With Sparse Autoencoders",
-      body: "An **overcomplete Sparse Autoencoder (SAE)** lifts $z \\in \\mathbb{R}^D$ to Dictionary Width $M_{\\text{dict}} > D$ (2.5x = 5 slots, 4x = 8) via $f = \\operatorname{ReLU}(W_e z + b_e)$ and $\\hat{z} = W_d f + b_d$. Exact count $L_0$ tracks active slots per token; L1 Penalty Lambda $\\lambda \\sum |f_i|$ acts as soft-threshold $\\max(0, W_i^T z - \\lambda)$. At $\\lambda = 0.04$, ghosts give $L_0 = 1.88$, MSE = $0.014$, $F_1 = 62.3\\%$; $\\lambda = 0.32$ peaks $F_1 = 74.1\\%$ ($L_0 = 0.85$, MSE = $0.064$); $\\lambda = 0.68$ shrinks to $L_0 = 0.44$, MSE = $0.260$, $F_1 = 54.3\\%$.",
-      callout: "Overcomplete sparse coding isolates polysemantic superposition into monosemantic feature slots.",
+      body: "Slides 1 and 2 explained why raw transformer neurons mix concepts together. If you want to inspect or safely edit one idea inside a model, looking at entangled 2D neurons fails because every coordinate belongs to multiple features. An **overcomplete Sparse Autoencoder (SAE)** solves this by projecting the compact state $z \\in \\mathbb{R}^D$ *upward* into a wider dictionary of $M_{\\text{dict}} > D$ latent slots (`2.5x` gives `5` slots, `4x` gives `8` slots), written $f = \\operatorname{ReLU}(W_e z + b_e)$ and reconstructed as $\\hat{z} = W_d f + b_d$.\n\nOn the left panel, green bars show how cleanly each of the five concepts $F_0..F_4$ is recovered. On the right, three curves sweep across **L1 Penalty Lambda** ($\\lambda$), which taxes the sum of active magnitudes $\\lambda \\sum |f_i|$ and acts as a soft threshold $\\max(0, W_i^T z - \\lambda)$. Purple $L_0$ counts how many slots fire per token, orange **MSE** measures reconstruction error, and green $F_1$ balances precision and recall. Too little penalty ($\\lambda = 0.04$) lets cross-talk leak as **ghost activations** ($L_0 = 1.88$, $F_1 = 62.3\\%$); balanced $\\lambda = 0.32$ peaks $F_1 = 74.1\\%$ ($L_0 = 0.85$, MSE `0.064`); extreme $\\lambda = 0.68$ shrinks signals into dead slots ($L_0 = 0.44$, MSE `0.260`). Next, we map this tradeoff onto a Pareto frontier.",
+      callout: "Projecting upward into an overcomplete sparse dictionary isolates entangled superposition into monosemantic feature slots.",
       presetPatch: { view: "sae_tune", featureCountM: 5, dictExpansion: "2.5", saeL1Lambda: 0.32 }
     },
     {
       id: "intro-l11-pareto",
       kicker: "Mechanistic Steering",
       title: "Tracing the L0-Reconstruction Pareto Knee",
-      body: "Sweeping L1 Penalty Lambda traces the **L0-vs-MSE Pareto frontier**, trading sparsity (low $L_0$ active slots per token) against reconstruction fidelity (low mean squared error, MSE). The **Pareto knee** near $\\lambda = 0.32$ keeps monosemantic selectivity high without starving latents into inactivity. That knee yields clean decoder vectors $W_{d,i}$ for **causal activation steering**, adding $\\alpha W_{d,i}$ to steer one concept cleanly. See [Lab L.9](#lab=multimodal-vlm-rag-agents-sae-interpretability) and [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder).",
-      callout: "Clean steering interventions require monosemantic decoder vectors along the L0-MSE Pareto knee.",
+      body: "Slide 3 revealed an unavoidable tension: shrinking the $L_1$ penalty improves reconstruction MSE by letting messy ghost slots stay active, whereas cranking it up yields ultra-sparse codes that lose real signal energy. How do interpretability researchers compare two Sparse Autoencoders fairly? By plotting the full $L_0$-versus-MSE **Pareto frontier**, shown as the purple curve on the right panel. Every point pairs sparsity (horizontal active count $L_0$) against fidelity (vertical reconstruction MSE).\n\nThe green dots highlight the **Pareto knee** near $\\lambda = 0.32$, where both active count and reconstruction distortion stay simultaneously low. Why does hitting this knee matter so much for AI safety? Because each clean decoder column $W_{d,i}$ acts as a surgical dial for **causal activation steering**: adding $\\alpha W_{d,i}$ to the residual stream boosts one concept (shown by the bright green target vector and blue recall dot on the left circle) without scrambling unrelated abilities. This builds directly on interpretability in [Lab L.9](#lab=multimodal-vlm-rag-agents-sae-interpretability) and transformer streams in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder); next, you take the controls.",
+      callout: "Operating near the L0-versus-MSE Pareto knee produces clean, isolated decoder directions for reliable causal steering.",
       presetPatch: { view: "pareto", featureCountM: 5, dictExpansion: "2.5", saeL1Lambda: 0.32, steerFeatureIdx: "0" }
     }
   ],
@@ -429,20 +429,21 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
     {
       id: "step-l11-pack",
       title: "Polysemantic Superposition Geometry",
-      body: "Begin at $M = 2$ perpendicular directions on the left (or top) unit circle, where positive cosine overlap reads $0.000$ on the right (or bottom) bars. Drag the perimeter handle or raise Packed Features M to $5$ or higher. As vectors crowd around the circle, neighbor spacing shrinks from $180^\\circ$ down to $72^\\circ$ at the regular pentagon, pushing positive cosine cross-talk from zero to $\\cos 72^\\circ = 0.309$. That orange bar quantifies how strongly an active concept leaks onto adjacent detectors inside $D = 2$ dimensions.",
-      tryPrompt: "Increase Packed Features M to 5 or more in Superposition view to trigger pentagon interference.",
+      body: "Let us test the geometric crowding threshold from Slide 2 right on the live 2D unit circle. Right now, only two unit vectors sit on the left circle, separated by `180` degrees so every neighbor bar on the right shows `0.000` positive cosine overlap. In two dimensions, ReLU zeros negative projections, meaning even four signed coordinate axes can still sit `90` degrees apart with zero positive cross-talk.\n\nUse the perimeter drag handle or the packed feature slider to keep adding sparse concepts until geometry breaks that right-angle barrier and forces adjacent directions closer than `90` degrees. Watch the polygon tighten on the left circle while orange positive overlap bars suddenly appear on the right chart, quantifying how strongly one active concept leaks onto its neighbors inside a narrow residual stream.",
+      tryPrompt: "Add sparse concepts to the 2D unit circle until adjacent directions squeeze inside 90 degrees and trigger positive cosine cross-talk.",
       presetPatch: { view: "superposition", featureCountM: 2, dictExpansion: "2.5", saeL1Lambda: 0.18 },
       visibleControls: ["view", "featureCountM"],
       visibleLayers: ["superposition"],
       focusHandles: ["pack-handle"],
-      takeaway: "Once packed features exceed orthogonal capacity in D dimensions, vectors form symmetric polytopes with positive cosine interference.",
-      whyExplanation: "In two dimensions, ReLU zeros negative projections, so the four signed coordinate axes ($+e_1, -e_1, +e_2, -e_2$) remain separated by at least $90^\\circ$ with zero positive leakage. Adding a fifth direction breaks that right-angle barrier by pigeonhole geometry, forcing maximum angular spacing to $2\\pi/M$ radians and producing unavoidable positive dot products $\\cos(2\\pi/M)$.",
+      takeaway: "Once packed concepts exceed a space's orthogonal signed capacity, feature vectors arrange into symmetric polytopes with positive cosine cross-talk.",
+      whyExplanation: "You just crossed the exact geometric onset of superposition in $\\mathbb{R}^2$. Because ReLU suppresses negative dot products, up to $2D = 4$ signed coordinate axes remain separated by at least $90^\\circ$ with zero positive interference. Adding a fifth unit vector violates that pigeonhole limit, forcing nearest-neighbor spacing down to $360^\\circ / M$ ($72^\\circ$ for the regular pentagon) and producing positive cosine leakage $\\cos(2\\pi/M) \\approx 0.309$.",
       goal: {
-        prompt: "Raise Packed Features M to 5 or more to observe positive cosine superposition interference.",
+        prompt: "Break the orthogonal right-angle barrier in 2D so positive cosine interference appears between neighboring features.",
+        hint: "Four signed directions still sit 90 degrees apart with zero positive dot product; keep adding features past four until orange overlap bars turn positive.",
         check: (sim: LabL11Sim) => sim.view === "superposition" && sim.featureCountM >= 5,
         progressText: (sim: LabL11Sim) => {
           const poly = computePolygonInterference(sim.featureCountM);
-          return `M=${sim.featureCountM} | Max +cos: ${poly.maxPosCos.toFixed(3)} (target M >= 5)`;
+          return `M=${sim.featureCountM} | Spacing: ${poly.angleDeg.toFixed(0)} deg | Max +cos: ${poly.maxPosCos.toFixed(3)}`;
         }
       },
       bridgePages: [
@@ -450,8 +451,8 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
           id: "bridge-l11-1",
           kicker: "Polytope Symmetry",
           title: "Polytope Packing in Toy Superposition",
-          body: "When concepts are sparse and rarely appear on the same token, minimizing reconstruction loss naturally pushes unit feature vectors into symmetric **polytopes** such as equilateral triangles ($120^\\circ$), regular pentagons ($72^\\circ$), or antipodal pairs. Every added direction narrows the gap to its nearest neighbors, raising worst-case positive overlap $\\cos(2\\pi/M)$ in exchange for storing far more concepts than raw neuron count $D$. Small ReLU thresholds clean up that minor cross-talk whenever co-activation stays rare.",
-          callout: "Regular polygons maximize minimum angular separation when packing $M > D$ directions."
+          body: "Before crowding concepts onto the circle, consider how gradient descent arranges overlapping unit vectors automatically. When features are sparse and rarely fire together on the same token, minimizing reconstruction loss pushes feature directions as far apart as geometry allows, forming symmetric **polytopes** such as equilateral triangles (`120` degrees) or regular pentagons (`72` degrees).\n\nEvery extra concept shrinks the angular margin to its nearest neighbors, raising worst-case positive overlap $\\cos(2\\pi/M)$. That overlap is not a bug in optimization: it is a real mathematical tradeoff that lets a $D$-dimensional layer store far more than $D$ sparse features as long as nonlinear ReLU thresholds filter away small off-diagonal bumps.",
+          callout: "Symmetric regular polygons maximize angular separation when packing more sparse features than hidden dimensions."
         }
       ],
       formalization: {
@@ -460,41 +461,45 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         citations: ["elhage2022superposition"]
       },
       microCheck: {
-        question: "Why does packing 5 non-negative features in 2D produce cos(72 deg) = 0.309 interference?",
+        question: "A 2D hidden layer stores five non-negative sparse concepts arranged evenly around the unit circle. Why does firing concept F0 create a 0.309 bump on its immediate neighbors?",
         options: [
-          "Because 5 vectors evenly spaced around a 2D circle sit 72 degrees apart, giving positive dot product cos(72 deg)",
-          "Because 5 vectors must all point along the same horizontal axis",
-          "Because ReLU flips negative dot products to +1.0",
-          "Because 2D space cannot represent unit-norm vectors"
+          "Five evenly spaced unit vectors around 360 degrees sit 72 degrees apart, so adjacent directions share positive dot product cos(72 deg) = 0.309.",
+          "All five feature vectors collapse onto the exact same horizontal line.",
+          "ReLU flips negative dot products into +0.309 positive activations.",
+          "Two-dimensional vectors cannot have unit Euclidean length once M exceeds four."
         ],
         correctIndex: 0,
-        hint: "Divide 360 degrees by 5 features.",
-        explanation: "Spacing 5 vectors evenly around 360 degrees puts neighbors 72 degrees apart, and cos(72 deg) = 0.309 creates positive interference between adjacent features."
+        hint: "Find the angle between adjacent vertices of a regular pentagon and take its cosine.",
+        explanation: "Dividing a full `360`-degree circle into `5` equal arcs places neighbors `72` degrees apart. Their inner product $\\cos(72^\\circ) \\approx 0.309$ is strictly positive, causing mild cross-talk whenever one neighbor activates."
       }
     },
     {
       id: "step-l11-expand",
       title: "Overcomplete SAE Expansion",
-      body: "Switch to the SAE Sparsity view, where Dictionary Width starts trapped at `1x (2 slots)` for all 5 ground-truth features on the left (or top) panel. Because two dictionary slots cannot assign one dedicated latent to each concept, recall bars collapse into orange mixed estimates. Expand Dictionary Width to `2.5x (5 slots)` or `4x (8 slots)` so the overcomplete SAE supplies at least as many latent slots as true features, letting every pentagon direction claim its own monosemantic coordinate.",
-      tryPrompt: "In SAE Sparsity view, expand Dictionary Width to 2.5x (5 slots) or 4x (8 slots) to untangle the 5 features.",
+      body: "Step 1 packed five sparse concepts into just two dimensions, creating polysemantic overlap. Now we move to **SAE Sparsity** to untangle them. Look at the left panel: all five ground-truth concepts $F_0..F_4$ are trapped inside a `1x` dictionary with only `2` latent slots, turning the recovery bars orange and mixed because two slots cannot possibly assign one clean coordinate to each of five concepts.\n\nThis mirrors why classic compression tools like PCA fail to uncover monosemantic features: squeezing representations narrower only forces more concepts to collide. Your goal is to eliminate that bottleneck by making the Sparse Autoencoder **overcomplete**, supplying at least as many dictionary slots as true superposed features. Watch the orange bottleneck warning flip to green isolated feature recovery bars on the left panel.",
+      tryPrompt: "Eliminate the undercomplete bottleneck in SAE Sparsity view so every one of the five packed features receives its own dedicated dictionary slot.",
       presetPatch: { view: "sae_tune", featureCountM: 5, dictExpansion: "1", saeL1Lambda: 0.18 },
       visibleControls: ["view", "dictExpansion", "saeL1Lambda"],
       visibleLayers: ["sae"],
       focusHandles: ["lambda-handle"],
-      takeaway: "An autoencoder must be overcomplete (dictionary slots >= true features) to assign one monosemantic slot per superposed direction.",
-      whyExplanation: "Linear compression methods like undercomplete bottlenecks squeeze variance onto at most $D$ orthogonal axes, forcing unrelated concepts to share weights and amplifying polysemantic entanglement. Projecting upward to $M_{\\text{dict}} \\ge M$ breaks that pigeonhole constraint so sparse penalties can route each real concept into an isolated basis vector rather than averaging signals together.",
+      takeaway: "Untangling M superposed features out of D dimensions requires an overcomplete dictionary with at least M latent slots.",
+      whyExplanation: "You just overcame the pigeonhole limit of linear dimensionality reduction. An undercomplete or `1x` bottleneck ($M_{\\text{dict}} \\le D$) forces unrelated directions onto shared axes, cementing polysemantic entanglement. Lifting the 2D residual vector upward into an overcomplete space ($M_{\\text{dict}} \\ge 5$) gives each pentagon concept an isolated basis slot so sparsity regularization can switch on only the concepts truly present.",
       goal: {
-        prompt: "Expand Dictionary Width to at least 2.5x (5 slots) in SAE Sparsity view.",
+        prompt: "Make the SAE dictionary overcomplete so all five superposed features can occupy separate monosemantic slots.",
+        hint: "Two slots cannot represent five features one-to-one; widen Dictionary Width so the slot count matches or exceeds five.",
         check: (sim: LabL11Sim) => sim.view === "sae_tune" && Number(sim.dictExpansion) >= 2.5,
-        progressText: (sim: LabL11Sim) => `Width: ${sim.dictExpansion}x | View: ${sim.view}`
+        progressText: (sim: LabL11Sim) => {
+          const slots = sim.dictExpansion === "1" ? 2 : sim.dictExpansion === "4" ? 8 : 5;
+          return `Width: ${sim.dictExpansion}x (${slots} slots for 5 features)`;
+        }
       },
       bridgePages: [
         {
           id: "bridge-l11-2",
           kicker: "Upward Projection",
           title: "Why Overcomplete Dictionaries Untangle Superposition",
-          body: "Standard **PCA** (principal component analysis) or undercomplete autoencoders compress activations into fewer than $D$ axes, which worsens polysemantic mixing because independent concepts collide in a narrow bottleneck. An **overcomplete Sparse Autoencoder** flips that design by projecting residual state $z \\in \\mathbb{R}^D$ upward into a wider dictionary of width $M_{\\text{dict}} > D$, while pairing expansion with an L1 penalty so only a tiny subset of slots fire on any single token.",
-          callout: "Upward projection plus sparsity turns entangled 2D mixtures into isolated 5-slot codes."
+          body: "Step 1 showed how neural networks compress $M > D$ concepts downward into a narrow $D$-dimensional residual stream. Classic representation tools such as **PCA** (principal component analysis) or bottleneck autoencoders compress data *even further*, which makes polysemantic mixing worse because independent ideas collide inside fewer axes.\n\nAn **overcomplete Sparse Autoencoder** runs in the opposite direction: it projects the residual state $z \\in \\mathbb{R}^D$ *upward* into a wider latent layer with $M_{\\text{dict}} > D$ units. By itself, an overcomplete layer could cheat by copying dense mixtures everywhere, so we pair upward expansion with a sparsity penalty that forces only a tiny handful of dictionary slots to fire on each token.",
+          callout: "Upward expansion creates room for every hidden concept, while sparsity forces each slot to stay monosemantic."
         }
       ],
       formalization: {
@@ -503,38 +508,39 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         citations: ["elhage2022superposition"]
       },
       microCheck: {
-        question: "Why must a Sparse Autoencoder dictionary have more latent units than the model hidden dimension D?",
+        question: "Why does PCA (or an undercomplete bottleneck autoencoder) fail to isolate the five superposed features packed inside a 2D residual stream?",
         options: [
-          "To compress the residual stream down to a single scalar",
-          "To provide at least one dedicated latent slot for each superposed feature when M > D",
-          "To replace matrix multiplication with sorting",
-          "To force all activations to be negative"
+          "PCA produces at most D orthogonal axes, so two axes cannot assign a separate monosemantic coordinate to each of five concepts.",
+          "PCA can only operate on integer token indices rather than continuous vectors.",
+          "Undercomplete bottlenecks force all feature activations to become negative.",
+          "PCA automatically deletes the transformer's residual connection weights."
         ],
-        correctIndex: 1,
-        hint: "Can 2 latent units represent 5 features monosemantically at the same time?",
-        explanation: "Because superposition packs M > D features into D neurons, untangling them into one-feature-per-unit slots requires at least M dictionary units."
+        correctIndex: 0,
+        hint: "Count how many orthogonal axes exist in 2D space compared to the five packed concepts.",
+        explanation: "Because superposition packs $M > D$ concepts into $D$ dimensions, any orthogonal or undercomplete basis of width $\\le D$ is pigeonholed into mixing multiple concepts per axis. Only an overcomplete dictionary ($M_{\\text{dict}} \\ge M$) with sparsity can separate them."
       }
     },
     {
       id: "step-l11-lambda",
       title: "Tuning L1 Against Ghosts & Shrinkage",
-      body: "On the right (or bottom) sweep chart in SAE Sparsity view, notice L1 Penalty Lambda starts at $\\lambda = 0.04$, where tiny regularization fails to block pentagon cross-talk. Neighboring inactive features leak upward as false-positive **ghost activations**, pushing mean $L_0$ to $1.88$ (purple), keeping MSE low at $0.014$ (orange), and dragging precision-recall $F_1$ down to $62.3\\%$ (green). Drag the handle or raise L1 Penalty Lambda into $[0.26, 0.42]$ to peak $F_1$ near $74.1\\%$ at $\\lambda = 0.32$ ($L_0 = 0.85$, $\\text{MSE} = 0.064$) before dead latents appear.",
-      tryPrompt: "Tune L1 Penalty Lambda into [0.26, 0.42] to peak feature recovery F1 above 70%.",
+      body: "Step 2 opened enough dictionary slots for all five concepts, yet room alone is not enough when cross-talk still leaks across neighbors. Look at the right sweep chart in **SAE Sparsity** view, where regularization starts near zero (`0.04`). Because the soft threshold sits far below the `0.309` pentagon overlap, inactive neighbors fire as false-positive **ghost activations**, inflating purple mean $L_0$ to `1.88` and dragging green feature recovery $F_1$ down to `62.3%` even though orange reconstruction MSE looks deceptively low (`0.014`).\n\nDrag the blue vertical line handle or raise the L1 penalty carefully until ghost activations vanish and green recovery $F_1$ rises into its monosemantic sweet spot above `68%`, without pushing so high that real features shrink and die. Notice how precision improves rapidly before amplitude shrinkage starts inflating orange MSE.",
+      tryPrompt: "Tune sparsity regularization to eliminate ghost activations without starving real features, lifting feature recovery F1 into its monosemantic peak above 68%.",
       presetPatch: { view: "sae_tune", featureCountM: 5, dictExpansion: "2.5", saeL1Lambda: 0.04 },
       visibleControls: ["view", "saeL1Lambda", "dictExpansion"],
       visibleLayers: ["sae"],
       focusHandles: ["lambda-handle"],
-      takeaway: "Intermediate L1 penalties threshold away cosine-interference ghost activations while preserving true positive feature recall.",
-      whyExplanation: "Adding $\\lambda \\sum_i |f_i|$ behaves like a proximal ReLU soft-threshold $f_i = \\max(0, W_i^T z - \\lambda)$ that subtracts $\\lambda$ from every pre-activation. Raising $\\lambda$ just past the geometric interference floor ($0.309$ times active amplitude) zeroes spurious neighbor responses to lift precision and $F_1$, whereas pushing further steals magnitude from real detections and triggers amplitude shrinkage.",
+      takeaway: "An intermediate L1 threshold strips away cosine-interference ghost hits while preserving true feature recall before shrinkage sets in.",
+      whyExplanation: "You just balanced precision against recall inside the SAE's proximal soft-threshold $f_i = \\max(0, W_i^T z - \\lambda)$. Because an active pentagon feature projects a `0.309` positive bump onto its neighbors, raising $\\lambda$ just above that interference floor zeroes spurious false positives and drives $F_1$ up toward `74.1%`. Pushing $\\lambda$ much higher subtracts the same bias from true detections, starving real amplitudes and creating dead latents.",
       goal: {
-        prompt: "Raise L1 Penalty Lambda into the monosemantic sweet spot [0.26, 0.42].",
+        prompt: "Eliminate ghost cross-talk without triggering severe shrinkage so feature recovery $F_1$ climbs above `68%` in the sweet spot.",
+        hint: "Increase L1 Penalty gradually while watching the green F1 curve peak near the middle of the sweep, stopping before purple L0 plunges and orange MSE shoots upward.",
         check: (sim: LabL11Sim) => {
-          const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda });
+          const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda, dictExpansion: Number(sim.dictExpansion) });
           return sim.view === "sae_tune" && sim.saeL1Lambda >= 0.26 && sim.saeL1Lambda <= 0.42 && res.saeF1 >= 0.68;
         },
         progressText: (sim: LabL11Sim) => {
-          const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda });
-          return `lambda=${sim.saeL1Lambda.toFixed(2)} | F1=${(res.saeF1 * 100).toFixed(1)}% | L0=${res.saeMeanL0.toFixed(2)}`;
+          const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda, dictExpansion: Number(sim.dictExpansion) });
+          return `L1=${sim.saeL1Lambda.toFixed(2)} | F1=${(res.saeF1 * 100).toFixed(1)}% | L0=${res.saeMeanL0.toFixed(2)}`;
         }
       },
       bridgePages: [
@@ -542,8 +548,8 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
           id: "bridge-l11-3",
           kicker: "Threshold vs Bias",
           title: "Soft-Thresholding Ghost Activations vs Shrinkage",
-          body: "Unlike hard gating, an $L_1$ penalty works simultaneously as a noise gate and a magnitude tax inside the encoder ReLU. Weak cross-talk projections from neighboring pentagon vertices fall below $\\lambda$ and snap cleanly to zero, boosting **precision** (fewer false alarms). Yet true active features lose the exact same $\\lambda$ offset (**amplitude shrinkage**), systematically biasing $\\hat{z}$ too short and lowering **recall** (driving slots into dead inactivity) once $\\lambda$ climbs toward $0.68$.",
-          callout: "The optimal $\\lambda$ sits just above geometric interference and well below typical feature amplitudes."
+          body: "Why can we not simply crank the $L_1$ sparsity penalty as high as possible to get cleaner features? Unlike an ideal binary gate that only turns off noise, the $L_1$ penalty $\\lambda \\sum_i |f_i|$ acts as a **soft-threshold** inside the encoder: $f_i = \\max(0, W_i^T z - \\lambda)$. It subtracts the exact same constant $\\lambda$ from every slot.\n\nThat creates a classic double-edged effect. Subtracting $\\lambda$ cleanly wipes out weak `0.309` cross-talk bumps from neighboring features, raising **precision** by eliminating ghost alarms. Yet the exact same subtraction taxes true active features (**amplitude shrinkage**), systematically shortening reconstructed vectors $\\hat{z}$ and eventually starving weaker detections into dead inactivity when $\\lambda$ grows too harsh.",
+          callout: "L1 regularization removes cross-talk noise but taxes true feature amplitudes by the exact same offset."
         }
       ],
       formalization: {
@@ -552,35 +558,36 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         citations: ["elhage2022superposition"]
       },
       microCheck: {
-        question: "What happens in a Sparse Autoencoder when the L1 penalty lambda is set far too high?",
+        question: "While training a Sparse Autoencoder, you notice reconstruction MSE soaring and half of the dictionary slots never firing on any token. What caused this failure mode?",
         options: [
-          "Every feature fires on every input token simultaneously",
-          "Reconstruction MSE drops to exact zero",
-          "True feature amplitudes shrink heavily and latent slots become dead or under-recalled",
-          "The hidden dimension D doubles automatically"
+          "The L1 penalty lambda is set far too high, shrinking true feature amplitudes toward zero and pushing latent slots into dead inactivity.",
+          "The dictionary width is overcomplete, which automatically prevents any latent unit from activating.",
+          "The residual stream became completely orthogonal, causing MSE to diverge.",
+          "Too little L1 regularization allowed ghost activations to drive L0 down to zero."
         ],
-        correctIndex: 2,
-        hint: "Look at the right-hand side of the lambda sweep where L0 drops below 0.5 and MSE rises.",
-        explanation: "Excessive L1 regularization subtracts too much magnitude from active encodings, shrinking amplitudes, suppressing recall, and driving latent units into dead inactivity."
+        correctIndex: 0,
+        hint: "Check what happens to $f_i = \\max(0, W_i^T z - \\lambda)$ when $\\lambda$ approaches or exceeds typical active feature amplitudes.",
+        explanation: "Excessive $L_1$ regularization subtracts too much magnitude from active pre-activations, shrinking reconstructions (spiking MSE) and driving weaker or rarer dictionary units permanently to zero (dead latents)."
       }
     },
     {
       id: "step-l11-pareto",
       title: "L0-MSE Pareto Frontier & Steering",
-      body: "In the L0-MSE Pareto view, L1 Penalty Lambda begins at $\\lambda = 0.68$ in the over-shrunk dead-latent corner on the left of the purple frontier curve, where $L_0 = 0.44$ looks sparse but MSE spikes to $0.260$ and $F_1$ falls to $54.3\\%$. On the left (or top) circle, the blue recall dot for Target Feature shrinks toward the origin, degrading steering fidelity. Lower L1 Penalty Lambda into $[0.20, 0.40]$ to reach the green **Pareto knee**, keeping both active count $L_0$ and reconstruction error MSE low simultaneously.",
-      tryPrompt: "Move L1 Penalty Lambda down from 0.68 onto the Pareto knee [0.20, 0.40] to balance sparsity and steering recall.",
+      body: "Step 3 showed both failure edges of $L_1$ regularization on separate curves. Now switch to the **L0-MSE Pareto** view to see the complete sparsity-versus-fidelity frontier in one plot. On the right panel, the purple curve traces mean active features $L_0$ horizontally against reconstruction MSE vertically, with green dots marking the optimal **Pareto knee**.\n\nRight now, the orange operating dot starts stranded high up in the left dead-latent corner: $L_0 = 0.44$ looks impressively sparse, yet MSE spikes to `0.260` and on the left unit circle the blue recall dot for the highlighted green Target Feature shrinks inward toward the center, ruining causal steering. Relax the excessive penalty until the orange dot settles smoothly onto the green Pareto knee, restoring both faithful steering recall and clean sparsity.",
+      tryPrompt: "Move the orange operating point out of the dead-latent corner and onto the green Pareto knee to balance sparsity and causal steering fidelity.",
       presetPatch: { view: "pareto", featureCountM: 5, dictExpansion: "2.5", saeL1Lambda: 0.68, steerFeatureIdx: "0" },
       visibleControls: ["view", "saeL1Lambda", "steerFeatureIdx"],
       visibleLayers: ["pareto"],
       focusHandles: ["pareto-lambda-handle"],
-      takeaway: "The L0-vs-MSE Pareto knee balances sparse monosemantic selectivity with faithful signal reconstruction for causal steering.",
-      whyExplanation: "Reporting MSE alone invites a degenerate cheat: setting $\\lambda = 0$ turns off sparsity so dense entangled activations reconstruct $z$ effortlessly without isolating concepts. Conversely, extreme pruning corrupts decoder reconstructions, so injecting $z + \\alpha W_{d,i}$ steers a distorted vector. Tracing the full Pareto curve guarantees you evaluate interpretability only where sparse codes still explain residual energy accurately.",
+      takeaway: "The L0-versus-MSE Pareto knee delivers clean, monosemantic decoder directions without corrupting residual reconstruction during steering.",
+      whyExplanation: "You just navigated the central evaluation benchmark of mechanistic interpretability. Judging an SAE by MSE alone rewards a degenerate cheat: setting $\\lambda = 0$ reconstructs $z$ almost perfectly using dense, entangled ghost codes. Conversely, pushing $L_0$ too low shrinks amplitudes so adding $\\alpha W_{d,i}$ injects a distorted steering vector. Operating on the green Pareto knee simultaneously keeps active counts sparse and preserves accurate residual geometry for reliable causal interventions.",
       goal: {
-        prompt: "Lower L1 Penalty Lambda onto the Pareto knee [0.20, 0.40] in the L0-MSE Pareto view.",
+        prompt: "Bring the orange operating dot onto the green Pareto knee so both sparsity and reconstruction fidelity stay balanced.",
+        hint: "Lower the overly harsh L1 penalty from the dead-latent corner until the orange marker sits directly on the green knee dots along the purple frontier.",
         check: (sim: LabL11Sim) => sim.view === "pareto" && sim.saeL1Lambda >= 0.20 && sim.saeL1Lambda <= 0.40,
         progressText: (sim: LabL11Sim) => {
-          const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda });
-          return `lambda=${sim.saeL1Lambda.toFixed(2)} | L0=${res.saeMeanL0.toFixed(2)} | MSE=${res.saeReconMse.toFixed(3)}`;
+          const res = computeMultimodalRagAgentsAndSae({ saeL1Lambda: sim.saeL1Lambda, dictExpansion: Number(sim.dictExpansion) });
+          return `L0=${res.saeMeanL0.toFixed(2)} | MSE=${res.saeReconMse.toFixed(3)} | F1=${(res.saeF1 * 100).toFixed(1)}%`;
         }
       },
       bridgePages: [
@@ -588,8 +595,8 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
           id: "bridge-l11-4",
           kicker: "Fair Benchmarking",
           title: "Evaluating Sparse Autoencoders on the Pareto Knee",
-          body: "Comparing two SAE architectures at one arbitrary penalty value is misleading because one model might appear cleaner solely by spending more active slots $L_0$ per token. Mechanistic interpretability benchmarks therefore sweep $\\lambda$ to plot the full $L_0$-versus-MSE **Pareto frontier** and inspect points near the knee. A better architecture shifts the entire curve downward and leftward, yielding cleaner isolated decoder directions $W_{d,i}$ for causal steering without corrupting unrelated model behavior.",
-          callout: "Knee points on the $L_0$-MSE frontier deliver clean, isolated interventions without corrupting residual state."
+          body: "Step 3 showed why low MSE alone can hide dense ghost activations while low $L_0$ alone can hide dead latents. Comparing two SAE architectures at one fixed penalty is therefore unfair: one model might look cleaner purely because it spends twice as many active slots per token.\n\nTo avoid that confounding trap, interpretability benchmarks sweep $\\lambda$ across its full range to trace the $L_0$-versus-MSE **Pareto frontier**. A genuinely superior SAE architecture (such as JumpReLU or TopK SAEs) shifts the entire curve downward and leftward, achieving lower reconstruction error at every sparsity budget and providing sharper isolated decoder vectors $W_{d,i}$ for causal steering.",
+          callout: "A better SAE shifts the entire L0-versus-MSE Pareto frontier downward and leftward rather than winning on one metric alone."
         }
       ],
       formalization: {
@@ -598,16 +605,16 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
         citations: ["elhage2022superposition"]
       },
       microCheck: {
-        question: "Why do interpretability benchmarks compare Sparse Autoencoders using an L0-vs-MSE Pareto curve instead of MSE alone?",
+        question: "A colleague claims their new Sparse Autoencoder is far better because its reconstruction MSE is 0.01, compared to your model's 0.06. What critical check could expose a misleading comparison?",
         options: [
-          "Because MSE alone can be minimized trivially by turning off sparsity and keeping polysemantic interference",
-          "Because L0 measures GPU clock frequency",
-          "Because Pareto curves eliminate the need for a decoder matrix",
-          "Because MSE is always constant across all values of lambda"
+          "Check mean active count L0: their SAE may have near-zero sparsity regularization, reconstructing accurately only by leaving dense polysemantic ghost activations switched on.",
+          "Check GPU clock frequency, because faster clocks lower reconstruction MSE.",
+          "Check whether their decoder matrix was removed during training.",
+          "Check whether MSE stays constant across every value of L1 penalty."
         ],
         correctIndex: 0,
-        hint: "What happens to MSE if L0 is unrestricted and every feature fires at once?",
-        explanation: "Without constraining L0 sparsity, an autoencoder can reconstruct inputs accurately using dense, entangled activations; the L0-MSE curve exposes how cleanly sparsity and fidelity coexist."
+        hint: "Ask how easily an autoencoder can achieve near-zero MSE if it drops the sparsity constraint.",
+        explanation: "An autoencoder can minimize MSE trivially by turning off sparsity ($\\lambda \\to 0$) and keeping entangled dense activations. Only comparing the full $L_0$-versus-MSE Pareto frontier proves a real gain in sparse monosemantic fidelity."
       }
     }
   ],
@@ -616,99 +623,183 @@ export const labL11SuperpositionSaeInterp: LabDefinition<LabL11Sim> = {
     {
       id: "quiz-l11-capacity",
       title: "Superposition Capacity",
-      question: "How does neural superposition enable a hidden layer of dimension D to represent M > D distinct features?",
+      question: "A transformer residual stream has only D = 1024 dimensions yet accurately tracks tens of thousands of distinct concepts. What statistical property of real-world concepts makes this superposition possible?",
       options: [
-        "By allocating one dedicated orthogonal basis axis per feature",
-        "By packing sparse features into nearly orthogonal unit directions and using nonlinear activations to suppress minor cross-talk",
-        "By increasing floating-point precision from BF16 to FP64",
-        "By discarding all features whose frequency is below 50%"
+        "Every concept fires on every token simultaneously so orthogonal axes can average them out.",
+        "Real concepts are sparse (rarely co-occurring on the same token), so packing M > D nearly orthogonal unit directions lets nonlinear thresholds suppress minor cross-talk.",
+        "Increasing floating-point storage from BF16 to FP64 doubles the vector-space dimension D.",
+        "Transformers discard all features that appear in fewer than half of all prompts."
       ],
       correctIndex: 1,
-      hint: "Think about why sparsity and near-orthogonality work together in low dimensions.",
-      explanation: "When features activate sparsely, packing M > D directions at wide angles keeps pairwise dot products small enough that nonlinear thresholds filter out interference."
+      hint: "Ask why small non-zero dot products between two directions rarely collide if both concepts almost never appear together.",
+      explanation: "Sparsity is the engine of superposition: because only a tiny subset of concepts are active on any token, networks can pack $M \\gg D$ nearly orthogonal directions and rely on nonlinear activations to filter out weak interference."
     },
     {
       id: "quiz-l11-pentagon",
       title: "Pentagon Interference Floor",
-      question: "When 5 non-negative sparse features arrange symmetrically in 2D space, what is the positive cosine similarity between adjacent directions?",
+      question: "In 2D space with ReLU activations, four signed coordinate axes have zero positive cross-talk. What happens geometrically the moment a fifth sparse non-negative feature is added symmetrically?",
       options: [
-        "0.000 (completely orthogonal)",
-        "1.000 (collinear)",
-        "0.309 (cosine of 72 degrees)",
-        "0.866 (cosine of 30 degrees)"
+        "Positive cosine overlap remains 0.000 because five vectors can still be mutually perpendicular in 2D.",
+        "All five vectors collapse into collinear copies with cosine overlap 1.000.",
+        "Adjacent vectors squeeze to 72 degrees apart on a regular pentagon, creating a positive cosine interference floor of cos(72 deg) = 0.309.",
+        "The fifth vector automatically moves into a third orthogonal axis outside 2D space."
       ],
       correctIndex: 2,
-      hint: "Five evenly spaced vectors around 360 degrees sit 72 degrees apart.",
-      explanation: "Adjacent vertices of a regular pentagon are separated by 72 degrees, producing positive interference cos(72 deg) = 0.309."
+      hint: "Divide 360 degrees evenly among five vectors and evaluate the cosine of the angle between neighbors.",
+      explanation: "Five evenly spaced unit vectors in 2D sit `72` degrees apart, breaking the `90`-degree right-angle barrier and creating unavoidable positive neighbor overlap $\\cos(72^\\circ) \\approx 0.309$."
     },
     {
       id: "quiz-l11-ghosts",
       title: "Ghost Activations at Low L1",
-      question: "What causes elevated mean L0 and false-positive feature hits when the SAE L1 penalty is close to zero?",
+      question: "When you evaluate an overcomplete SAE with a near-zero L1 penalty on pentagon-packed features, reconstruction MSE looks great (0.014) yet feature precision drops sharply. What is firing falsely?",
       options: [
-        "Superposition cross-talk projects onto neighboring encoder weights above zero, triggering ghost activations",
-        "All encoder weights become permanently zero",
-        "The decoder matrix becomes strictly diagonal",
-        "Reconstruction error explodes to infinity"
+        "Positive cosine cross-talk from active features leaks onto neighboring encoder weights above zero, creating false-positive ghost activations that inflate L0.",
+        "All encoder weights collapse to zero and stop reconstructing the input.",
+        "The overcomplete dictionary shrinks back to 1x bottleneck width automatically.",
+        "L1 amplitude shrinkage erases true positive detections until MSE explodes."
       ],
       correctIndex: 0,
-      hint: "Remember that W_i^T W_j = 0.309 for neighboring pentagon directions.",
-      explanation: "Because superposed feature vectors have positive dot products, an active feature produces small positive pre-activations on neighboring slots unless thresholded by L1."
+      hint: "Remember that $W_i^T W_j = 0.309 > 0$ for adjacent pentagon directions when $\\lambda \\approx 0$.",
+      explanation: "Without a sufficient threshold $\\lambda$, an active feature $F_i$ creates a positive pre-activation $0.309 a_i$ on adjacent encoder units, triggering false-positive ghost hits that inflate $L_0$ and hurt precision."
     },
     {
       id: "quiz-l11-shrinkage",
       title: "L1 Amplitude Shrinkage",
-      question: "Why does increasing the L1 sparsity penalty degrade reconstruction MSE even before features disappear completely?",
+      question: "Why does classic L1-penalized SAE training degrade reconstruction MSE even at moderate sparsity penalties before features go completely dead?",
       options: [
-        "Because L1 increases the vocabulary size of the tokenizer",
-        "Because L1 enforces soft-thresholding that systematically shrinks true positive feature magnitudes toward zero",
-        "Because L1 forces all decoder vectors to point in the same direction",
-        "Because L1 doubles the number of active features per sample"
+        "Because L1 regularization expands the tokenizer vocabulary during decoding.",
+        "Because L1 forces every decoder vector to point in the exact same direction.",
+        "Because L1 doubles the number of active slots L0 on every input token.",
+        "Because the L1 proximal update soft-thresholds every active slot by subtracting lambda, systematically shrinking true positive feature magnitudes toward zero."
       ],
-      correctIndex: 1,
-      hint: "Inspect f_i = max(0, W_i^T z - lambda): what happens to active amplitudes as lambda grows?",
-      explanation: "L1 regularization penalizes activation magnitude itself, pulling true feature amplitudes downward and under-estimating reconstructed hidden states."
+      correctIndex: 3,
+      hint: "Inspect the magnitude of an active detection inside $f_i = \\max(0, W_i^T z - \\lambda)$.",
+      explanation: "Because $L_1$ penalizes the size of active latents as well as noise, soft-thresholding subtracts $\\lambda$ from every true detection, biasing reconstructed vectors too short and raising MSE."
     },
     {
       id: "quiz-l11-steering",
       title: "Causal Activation Steering",
-      question: "Why do monosemantic SAE decoder vectors provide cleaner causal steering than perturbing raw polysemantic neurons?",
+      question: "You want to steer a language model to write safer code without changing its tone or language. Why does adding a monosemantic SAE decoder vector work far better than boosting a raw hidden neuron?",
       options: [
-        "Because raw neurons carry zero gradient during backpropagation",
-        "Because raw neurons compress activations into 4-bit integers",
-        "Because raw neurons mix multiple unrelated concepts, whereas an SAE decoder slot isolates a single coherent direction",
-        "Because SAE decoder vectors bypass transformer residual connections"
+        "Raw hidden neurons carry zero gradient during backpropagation and cannot affect outputs.",
+        "Raw hidden neurons store weights in 4-bit integers that cannot be added.",
+        "Raw neurons are often polysemantic (mixing unrelated concepts together), whereas an isolated SAE decoder column targets one coherent concept direction cleanly.",
+        "SAE decoder vectors bypass every attention layer straight to the output tokenizer."
       ],
       correctIndex: 2,
-      hint: "Think about what happens when one neuron responds to both Python syntax and French nouns.",
-      explanation: "Perturbing a polysemantic neuron shifts several unrelated concepts at once; clamping a monosemantic SAE decoder vector steers the targeted concept cleanly."
+      hint: "Think about what side effects occur when one raw neuron responds to both code safety and unrelated syntax.",
+      explanation: "Perturbing a polysemantic neuron shifts every unrelated concept packed onto that coordinate at once. Clamping a monosemantic SAE decoder column $W_{d,i}$ selected near the Pareto knee steers the single intended concept with minimal collateral drift."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dive-l11-superposition",
-      title: "Geometric Theory of Superposition & Polytopes",
+      id: "dd-intro-l11-puzzle",
+      slideId: "intro-l11-puzzle",
+      title: "Johnson-Lindenstrauss Geometry and Exponential Feature Packing",
       category: "theory",
-      markdown: "Elhage et al. [@elhage2022superposition] demonstrated that when input features are sparse, linear projections followed by a ReLU nonlinearity pack $M > D$ features into uniform polytopes inside $\\mathbb{R}^D$. Five features in $\\mathbb{R}^2$ form a pentagon with $72^\\circ$ spacing and $\\cos 72^\\circ \\approx 0.309$ interference, allowing a network to store far more concepts than it has neurons (while structures like induction heads [@olsson2022induction] compose across circuits).",
-      formula: "z = \\sum_{i=1}^{M} a_i W_i, \\qquad \\max_{i \\neq j} \\langle W_i, W_j \\rangle > 0 \\;\\text{ for } M > 2D",
+      markdown: "Elhage et al. [@elhage2022superposition] showed why superposition scales explosively in high-dimensional residual streams. By the Johnson-Lindenstrauss lemma, an $\\mathbb{R}^D$ space can hold not just $D$ orthogonal vectors, but exponentially many ($\\exp(c \\epsilon^2 D)$) unit vectors whose pairwise dot products all satisfy $|\\langle W_i, W_j \\rangle| \\le \\epsilon$. In our 2D toy model, packing $M = 5$ non-negative features already demonstrates the exact mechanism at human-readable scale: a regular pentagon with $72^\\circ$ spacing and $\\cos 72^\\circ \\approx 0.309$ cross-talk.",
+      formula: "M_{\\text{pack}}(\\epsilon, D) = \\Omega\\!\\left(\\exp(c \\epsilon^2 D)\\right), \\qquad |\\langle W_i, W_j \\rangle| \\le \\epsilon",
+      citations: ["elhage2022superposition"]
+    },
+    {
+      id: "dd-intro-l11-orthogonal",
+      slideId: "intro-l11-orthogonal",
+      title: "Phase Diagram of Superposition vs Feature Sparsity",
+      category: "theory",
+      markdown: "Superposition is governed by a sharp phase transition in feature density $1 - S$ (where $S$ is the probability a feature is zero) and feature importance [@elhage2022superposition]. When features are dense ($S \\approx 0$), frequent co-activations make cross-talk error $O(\\langle W_i, W_j \\rangle^2)$ prohibitively costly, so gradient descent allocates dedicated orthogonal axes to the most important $D$ features and ignores the rest. As sparsity rises ($S \\to 1$), co-activation probability $(1-S)^2$ vanishes quadratically, flipping the loss optimum into symmetric polytope packing.",
+      formula: "\\mathcal{L}(W) = \\mathbb{E}_{a}\\!\\left\\| a - \\operatorname{ReLU}(W^\\top W a + b) \\right\\|_2^2, \\qquad P(a_i > 0 \\land a_j > 0) = (1 - S)^2",
+      citations: ["elhage2022superposition"]
+    },
+    {
+      id: "dd-intro-l11-sae",
+      slideId: "intro-l11-sae",
+      title: "Sparse Dictionary Learning and Linear Representation Hypothesis",
+      category: "architecture",
+      markdown: "Sparse Autoencoders operationalize classical sparse coding (Olshausen and Field) inside modern transformer residual streams [@elhage2022superposition; @vaswani2017attention]. Under the linear representation hypothesis, each residual activation decomposes as a sparse linear combination $z \\approx \\sum_i f_i W_{d,i}$ of monosemantic directions. Training an overcomplete encoder-decoder with unit-norm decoder columns $\\|W_{d,i}\\|_2 = 1$ prevents the network from cheating the $L_1$ penalty by shrinking encoder outputs $f_i$ while scaling decoder norms up.",
+      formula: "\\mathcal{L}_{\\text{SAE}}(z) = \\|z - (W_d f + b_d)\\|_2^2 + \\lambda \\|f\\|_1, \\qquad \\text{s.t. } \\|W_{d,i}\\|_2 = 1",
+      citations: ["elhage2022superposition", "vaswani2017attention"]
+    },
+    {
+      id: "dd-intro-l11-pareto",
+      slideId: "intro-l11-pareto",
+      title: "Causal Activation Steering and Downstream Circuit Attribution",
+      category: "systems",
+      markdown: "Once an SAE near the $L_0$-MSE Pareto knee extracts clean monosemantic directions, mechanistic interpretability pipelines can move from passive correlation to **causal intervention** [@elhage2022superposition; @olsson2022induction]. Replacing or clamping a single latent slot $f_i \\leftarrow c$ injects $\\Delta z = (c - f_i) W_{d,i}$ into the residual stream during a live forward pass. Measuring downstream logit shifts verifies whether slot $i$ causally drives a behavior (such as code refusal or sycophancy) rather than merely correlating with it.",
+      formula: "z_{\\text{steered}} = z + \\alpha \\, \\hat{r}_i \\, W_{d,i}, \\qquad \\Delta \\text{logit} = W_U \\left(\\text{Layer}_{\\ell:L}(z_{\\text{steered}}) - \\text{Layer}_{\\ell:L}(z)\\right)",
       citations: ["elhage2022superposition", "olsson2022induction"]
     },
     {
-      id: "dive-l11-sae",
-      title: "Overcomplete Sparse Autoencoders & Feature Recovery",
-      category: "architecture",
-      markdown: "As demonstrated by Bricken et al. (2023) and grounded in the dictionary learning framework of [@elhage2022superposition], training an overcomplete autoencoder with an $L_1$ sparsity penalty recovers interpretable, monosemantic directions from polysemantic transformer activations. Tuning $\\lambda$ balances eliminating cosine-interference ghost activations against $L_1$ shrinkage and dead latents.",
-      formula: "\\mathcal{L}_{\\text{SAE}}(z) = \\|z - W_d \\operatorname{ReLU}(W_e z + b_e)\\|_2^2 + \\lambda \\|\\operatorname{ReLU}(W_e z + b_e)\\|_1",
+      id: "dd-bridge-l11-1",
+      slideId: "bridge-l11-1",
+      title: "Tammes Problem, Welch Bounds, and Equiangular Tight Frames",
+      category: "theory",
+      markdown: "Packing $M$ unit vectors into $\\mathbb{R}^D$ to minimize worst-case pairwise interference $\\max_{i \\neq j} |\\langle W_i, W_j \\rangle|$ is a classical geometry problem governed by the **Welch bound**. Whenever equality is achieved, the vectors form an **equiangular tight frame** (ETF) such as an equilateral triangle in 2D, a tetrahedron in 3D, or a regular pentagon for non-negative ReLU activations in 2D [@elhage2022superposition]. Even in noisy SGD training, toy superposition networks spontaneously converge to these exact geometric equilibria.",
+      formula: "\\max_{i \\neq j} |\\langle W_i, W_j \\rangle| \\ge \\sqrt{\\frac{M - D}{D(M - 1)}}",
       citations: ["elhage2022superposition"]
     },
     {
-      id: "dive-l11-pareto",
-      title: "L0-vs-MSE Pareto Frontiers & Activation Steering",
-      category: "systems",
-      markdown: "Mechanistic interpretability pipelines evaluate SAEs along the Pareto frontier of mean active features $L_0$ versus reconstruction MSE [@elhage2022superposition]. Models operating near the Pareto knee achieve high precision and recall while keeping reconstruction distortion low enough that clamping a single decoder slot $W_i$ produces clean behavioral steering.",
-      formula: "z_{\\text{steered}} = z + \\alpha \\, \\hat{r}_i \\, W_i, \\qquad \\text{F1}(\\lambda) = \\frac{2 \\cdot \\text{Prec} \\cdot \\text{Rec}}{\\text{Prec} + \\text{Rec}}",
+      id: "dd-step-l11-pack",
+      slideId: "step-l11-pack",
+      title: "Signed ReLU Capacity (2D) vs Unsigned Positive Cross-Talk",
+      category: "theory",
+      markdown: "A subtle distinction separates linear interference from ReLU interference [@elhage2022superposition]. Linear readouts require pairwise inner products to vanish identically ($\\langle W_i, W_j \\rangle = 0$), capping zero-interference capacity in $\\mathbb{R}^D$ at $M = D$. With non-negative amplitudes $a_i \\ge 0$ and ReLU activation $\\max(0, \\cdot)$, antipodal pairs ($+e_k, -e_k$) have dot product $-1$, which ReLU zeroes cleanly, doubling zero-leakage capacity to $M = 2D$ (`4` features in 2D). The fifth feature ($M = 5$) is therefore the exact threshold where positive cross-talk turns nonzero.",
+      formula: "\\max_{i \\neq j} \\operatorname{ReLU}(\\langle W_i, W_j \\rangle) = 0 \\iff M \\le 2D \\quad (M \\le 4 \\text{ in } \\mathbb{R}^2)",
       citations: ["elhage2022superposition"]
+    },
+    {
+      id: "dd-bridge-l11-2",
+      slideId: "bridge-l11-2",
+      title: "Why Overcomplete Expansion Beats Orthogonal Basis Rotation",
+      category: "architecture",
+      markdown: "Any invertible linear change of basis (such as PCA, ICA on square matrices, or orthogonal rotations of the residual stream) preserves the exact number of coordinates $D$. Because real language models store $M \\gg D$ features in superposition [@elhage2022superposition], no square rotation can align one axis with every concept. Overcomplete dictionary learning lifts activations to $M_{\\text{dict}} = k D$ (often $k \\in [4, 64]$ in frontier LLMs), trading wider matrix multiplications for a non-orthogonal dictionary where every true feature can own a dedicated atom.",
+      formula: "W_e \\in \\mathbb{R}^{M_{\\text{dict}} \\times D}, \\quad W_d \\in \\mathbb{R}^{D \\times M_{\\text{dict}}}, \\quad M_{\\text{dict}} \\ge M_{\\text{true}} > D",
+      citations: ["elhage2022superposition"]
+    },
+    {
+      id: "dd-step-l11-expand",
+      slideId: "step-l11-expand",
+      title: "Feature Splitting and Dictionary Width Scaling",
+      category: "systems",
+      markdown: "Expanding SAE dictionary width $M_{\\text{dict}}$ from undercomplete (`1x`) to matching capacity (`2.5x`, `5` slots) unlocks monosemantic recovery in our toy pentagon. In real LLMs, expanding further (such as `4x`, `16x`, or `64x`) reveals **feature splitting**: a single coarse feature (like \"mathematical notation\") splits into finer sub-features (like \"integral signs\" and \"matrix brackets\") while overall reconstruction loss drops smoothly as a scaling law [@kaplan2020scaling; @elhage2022superposition]. Excess slots beyond true ground-truth concepts either stay unused or split high-frequency concepts.",
+      formula: "\\text{Loss}(M_{\\text{dict}}, L_0) \\approx \\mathcal{L}_\\infty + A \\, M_{\\text{dict}}^{-\\alpha} + B \\, L_0^{-\\beta}",
+      citations: ["elhage2022superposition", "kaplan2020scaling"]
+    },
+    {
+      id: "dd-bridge-l11-3",
+      slideId: "bridge-l11-3",
+      title: "L1 Shrinkage Bias vs JumpReLU and Gated SAEs",
+      category: "architecture",
+      markdown: "The fundamental weakness of classic $L_1$ SAEs is that one scalar parameter $\\lambda$ couples two distinct jobs: deciding *which* features fired (support detection) and estimating *how strongly* they fired (amplitude estimation). Because proximal $L_1$ subtracts $\\lambda$ from every active feature, reconstruction MSE suffers systematic shrinkage bias. Modern frontier architectures break this coupling using **Gated SAEs**, **TopK SAEs**, or **JumpReLU SAEs** ($f_i = z_i \\cdot \\mathbb{I}[z_i > \\theta_i]$), which threshold out cross-talk ghosts without shrinking active amplitudes [@elhage2022superposition].",
+      formula: "\\operatorname{JumpReLU}_\\theta(u) = u \\cdot \\mathbb{I}[u > \\theta], \\qquad \\text{vs} \\qquad \\operatorname{SoftThresh}_\\lambda(u) = \\max(0, u - \\lambda)",
+      citations: ["elhage2022superposition"]
+    },
+    {
+      id: "dd-step-l11-lambda",
+      slideId: "step-l11-lambda",
+      title: "Dead Latent Resampling and Support Recovery F1",
+      category: "systems",
+      markdown: "Evaluating feature recovery on synthetic ground-truth superposition uses precision (fraction of firing SAE slots that correspond to truly active concepts) and recall (fraction of active concepts caught by the SAE), summarized by their harmonic mean $F_1$ [@elhage2022superposition]. When $\\lambda$ pushes encoder bias too negative, units receive zero gradient across entire epochs and become **dead latents**. Production SAE training combats dead latents via auxiliary ghost-gradient losses or periodic resampling of dead encoder directions toward high-reconstruction-error residual vectors.",
+      formula: "\\text{F1}(\\lambda) = \\frac{2 \\cdot \\text{Prec}(\\lambda) \\cdot \\text{Rec}(\\lambda)}{\\text{Prec}(\\lambda) + \\text{Rec}(\\lambda)}, \\qquad \\nabla_{W_{e,i}} \\mathcal{L} = 0 \\text{ whenever } W_{e,i}^\\top z + b_{e,i} \\le 0",
+      citations: ["elhage2022superposition"]
+    },
+    {
+      id: "dd-bridge-l11-4",
+      slideId: "bridge-l11-4",
+      title: "Cross-Entropy Loss Recovered vs L0 Benchmarking Protocol",
+      category: "systems",
+      markdown: "In full-scale transformers, raw vector MSE is supplemented by **cross-entropy loss recovered**: splicing $\\hat{z}$ back into the live transformer forward pass and measuring how close next-token cross-entropy remains to the unmodified model compared to zero-ablation [@vaswani2017attention; @elhage2022superposition]. Plotting CE-loss-recovered (or MSE) against mean $L_0$ prevents cherry-picking dense, non-sparse models and reveals strict Pareto dominance between competing dictionary architectures.",
+      formula: "\\text{CE Recovered} = \\frac{\\mathcal{L}_{\\text{zero}} - \\mathcal{L}_{\\text{SAE}}}{\\mathcal{L}_{\\text{zero}} - \\mathcal{L}_{\\text{clean}}} \\in [0, 1]",
+      citations: ["elhage2022superposition", "vaswani2017attention"]
+    },
+    {
+      id: "dd-step-l11-pareto",
+      slideId: "step-l11-pareto",
+      title: "Absorption, Feature Steering Fidelity, and Circuit Composition",
+      category: "architecture",
+      markdown: "Even along the $L_0$-MSE Pareto knee, SAEs face subtle failure modes such as **feature absorption**, where a specific sub-feature absorbs a parent concept's firing to save $L_1$ cost, causing recall drops during steering. Pairing clean knee-point SAEs with circuit analysis (such as tracing induction circuits in [@olsson2022induction] and Lab L.13) lets researchers decompose multi-layer transformer computations into sparse, human-auditable graphs of interacting monosemantic features rather than opaque dense matrices.",
+      formula: "z^{(\\ell+1)} = z^{(\\ell)} + \\sum_{h} \\text{Attn}_h(W_d f^{(\\ell)}) + \\text{MLP}(W_d f^{(\\ell)})",
+      citations: ["elhage2022superposition", "olsson2022induction"]
     }
   ],
 

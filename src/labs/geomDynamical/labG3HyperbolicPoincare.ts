@@ -393,40 +393,40 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
       id: "intro-1",
       kicker: "Exponential Growth",
       title: "Why Hierarchies Break Euclidean Space",
-      body: "Imagine laying out a family tree or robot kinematic hierarchy on flat paper: every generation doubles the branches ($2^d$ leaves at depth $d$), yet flat Euclidean circumference grows only linearly ($2\\pi r$, curvature $K = 0$). Outer leaves collide and distort tree distances. **Hyperbolic space** solves that crowding via **constant negative curvature** $K < 0$ (saddle-shaped locally like a ruffled coral leaf), expanding circumference exponentially with radius. On the canvas, the blue shortest path bends inward across the **Poincare unit disk** relative to the dashed flat chord.",
-      callout: "Curved hyperbolic space creates exponential room where flat geometry runs out of space.",
+      body: "Imagine drawing a huge family tree or a multi-joint robot kinematic hierarchy on a flat sheet of paper. Every new generation doubles the number of branches ($2^d$ leaves at depth $d$), yet the perimeter of a flat circle grows only linearly with radius ($2\\pi r$, where flat **Gaussian curvature** is $K = 0$). Very quickly, outer leaves run out of perimeter room, pile on top of unrelated cousins, and badly distort true tree distances.\n\n**Hyperbolic space** resolves that geometric bottleneck using **constant negative curvature** $K < 0$, which curves locally like a saddle or a ruffled coral leaf so circumference grows exponentially with radius. On the left panel right now, the circle represents the **Poincare unit disk**, a `2D` map of infinite hyperbolic space. Notice how the solid blue shortest path between draggable orange point $p_1$ and fixed purple anchor $p_2$ bends sharply inward compared to the dashed gray straight line, while the right panel shows hyperbolic distance already dwarfing flat Euclidean distance.",
+      callout: "Negative curvature creates exponential perimeter room, matching tree branching where flat geometry runs out of space.",
       presetPatch: { view: "geodesic", curvatureK: -1.5, p1x: 0.55, p1y: 0.45, treeSpread: 0.85 }
     },
     {
       id: "intro-2",
       kicker: "Tree Capacity",
       title: "Constant Negative Curvature",
-      body: "How can an infinite negatively curved surface fit inside a small circle on screen? The **Poincare unit disk** packs all of hyperbolic space inside radius $|x| < 1$ in a **conformal** map, preserving local angles accurately even as lengths stretch near the edge. Its **conformal metric factor** $2 / (1 - |x|^2)$ diverges toward infinity as $|x| \\to 1$, so each pixel near the rim covers exponentially more hyperbolic distance and the boundary sits infinitely far away. Here the 15-node binary tree fans cleanly into that spacious outer ring without crowding.",
-      callout: "The conformal factor stretches the rim exponentially, packing infinite room inside |x| < 1.",
+      body: "Slide 1 showed that negatively curved space holds exponentially more perimeter than flat paper. How can an infinite surface fit cleanly inside a small unit circle ($|x| < 1$) on your screen? The **Poincare unit disk** compresses the entire hyperbolic plane inside radius `1` using a **conformal** map, meaning local angles between crossing curves stay true even though visual lengths shrink dramatically near the outer rim.\n\nThat visual compression is governed by the **conformal metric factor** $2 / (1 - |x|^2)$, which multiplies Euclidean step lengths at position $x$. Near the center ($|x| \\approx 0$), space looks almost flat; as $|x|$ approaches `1`, the denominator $1 - |x|^2$ shrinks toward zero, so every pixel near the boundary spans exponentially more true hyperbolic distance and the outer circle sits infinitely far away. Look at the 15-node binary tree on screen now: its outer purple leaves fan cleanly around that dilated boundary ring without crowding, keeping green **Hyperbolic Distort** much lower than red **Euclidean Distort**.",
+      callout: "The conformal factor stretches true distance toward infinity near the rim, packing infinite tree room inside |x| < 1.",
       presetPatch: { view: "tree", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     },
     {
       id: "intro-3",
       kicker: "Orthogonal Geodesics",
       title: "Circular Arcs and Mobius Addition",
-      body: "The shortest path (**geodesic**, solid blue circular arc hitting the boundary at $90^\\circ$) bows inward toward `0` instead of following the dashed gray straight chord. Picture crossing a circular bay where shallow water near the center lets you swim fast, while thick mud near the rim slows every pixel to a crawl. Detouring inward beats trudging near the outer edge. To translate points inside $|x| < 1$ without leaving the disk or warping distances, hyperbolic networks use **Mobius vector addition** ($\\oplus$), the curved-space analog of flat translation.",
-      callout: "Geodesics bow inward through fast central space and meet the unit boundary orthogonally.",
+      body: "Slide 2 explained why pixels near the disk rim span far more true distance than pixels near the center. That explains why the shortest path on screen, called a **geodesic**, bows inward toward the origin as a solid blue circular arc instead of following the dashed gray straight chord. Picture crossing a circular bay where clear water in the center lets you swim quickly, while thick mud near the shoreline slows every pixel to a crawl: detouring inward through fast central space beats trudging straight through slow outer mud.\n\nGeometrically, every Poincare geodesic is either a straight diameter through the origin or a circular arc that meets the outer unit circle at exact $90^\\circ$ right angles. In flat space, shifting points by ordinary vector addition $u + v$ can push coordinates outside $|x| < 1$ and warp distances; hyperbolic neural networks replace it with **Mobius vector addition** ($u \\oplus v$), the exact curved-space translation that stays inside the disk and preserves hyperbolic geometry. Next, we see how practitioners avoid floating-point trouble right against the rim.",
+      callout: "Geodesics bow inward through low-cost central space and always meet the unit disk boundary at 90 degrees.",
       presetPatch: { view: "geodesic", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     },
     {
       id: "intro-4",
       kicker: "Lorentz Sheet",
       title: "The Hyperboloid Model and Minkowski Space",
-      body: "Although the Poincare disk aids `2D` intuition, optimizing neural weights inside $|x| < 1$ gets numerically fragile near the rim because $1 - |x|^2$ underflows in float precision. The **Lorentz (hyperboloid) model** removes that boundary wall cleanly. It embeds hyperbolic space as the unbounded upper sheet $-x_0^2 + x_1^2 + x_2^2 = -1$ ($x_0 \\ge 1$) in `3D` **Minkowski space**, where vertical axis $x_0$ enters the squared norm with a minus sign. **Stereographic projection** maps this sheet one-to-one onto the disk as an exact **isometry**.",
-      callout: "Every distance on the 3D Lorentz sheet matches the 2D Poincare disk to machine precision.",
+      body: "Slides 1 through 3 built visual intuition inside the bounded Poincare disk, yet training deep neural networks directly inside $|x| < 1$ exposes a nasty numerical artifact: near the rim, $1 - |x|^2$ underflows in floating-point arithmetic and gradients explode. That instability is a coordinate artifact of compressing infinity into a finite circle, not a flaw in hyperbolic space itself.\n\nThe **Lorentz (hyperboloid) model** removes that artificial wall cleanly. On the left panel now, hyperbolic space unfolds onto the smooth, unbounded upper bowl $-x_0^2 + x_1^2 + x_2^2 = -1$ ($x_0 \\ge 1$) inside `3D` **Minkowski space**, where vertical coordinate $x_0$ enters the squared norm with a minus sign. Dashed drop lines connect orange $L(p_1)$ and purple $L(p_2)$ down to their counterparts on the Poincare disk via **stereographic projection**, an exact **isometry** meaning both models agree on every distance (`Δ = 0e+0`) while Lorentz keeps optimization unbounded and stable.",
+      callout: "Unfolding the disk onto the unbounded 3D Lorentz sheet eliminates boundary underflow while preserving every distance identically.",
       presetPatch: { view: "lorentz", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 }
     },
     {
       id: "intro-5",
       kicker: "Graph Representations",
       title: "Connecting Graph Embeddings to GNNs",
-      body: "Matching manifold curvature to data structure stops neural embeddings from wasting capacity fighting tree branching in flat space. Because negative curvature separates exponentially many branches while keeping root paths short through the center, taxonomies and knowledge graphs embed with low distortion in few dimensions. Deepening negative Gaussian curvature $K$ pushes leaves into the dilated outer ring while preserving ancestor proximity. These hierarchical spaces complement the graph message-passing limits studied in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing).",
-      callout: "Hyperbolic latent spaces prevent structural collapse in hierarchical graph architectures.",
+      body: "Slide 4 showed that the Poincare disk and Lorentz hyperboloid are two isometric views of the exact same negatively curved world. Why does matching manifold curvature to data structure matter so much in machine learning? Whenever data forms a hierarchy, such as word taxonomies, biological phylogenies, scene graphs, or articulated robot limbs, flat Euclidean embeddings waste hundreds of dimensions trying to separate exponentially growing leaves.\n\nIn hyperbolic space, even a low-dimensional embedding keeps ancestors near the origin and fans descendants cleanly around the outer ring, slashing metric distortion. Look at the steeply curved binary tree on screen now ($K = -2.0$): sibling subtrees sit neatly separated while shortest paths between cousins naturally pass near their shared parent toward the center. These curved latent spaces complement the graph message-passing limits in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing), and next you will bend geodesics, embed trees, and verify the Lorentz isometry yourself.",
+      callout: "Hyperbolic embeddings align spatial geometry with hierarchical branching, preventing leaf collapse in low dimensions.",
       presetPatch: { view: "tree", curvatureK: -2.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.95 }
     }
   ],
@@ -435,18 +435,27 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
     {
       id: "step-1",
       title: "Bending Geodesics via Negative Curvature",
-      body: "In `Geodesic` view, the left panel draws the **Poincare unit disk** ($|x| < 1$), where the solid blue **geodesic** links draggable point $p_1$ to fixed anchor $p_2$ (`(-0.50, 0.40)`) and the dashed gray segment marks the straight Euclidean chord. Curvature starts nearly flat at $K = -0.05$, so the blue path runs almost atop the dashed line. Steepen **Curvature** $K$ to $-1.20$ or lower using the slider. Watch the blue arc bow sharply inward toward `0` to duck out of the stretched outer rim.",
-      tryPrompt: "Steepen Curvature K to -1.2 or lower in Geodesic view.",
+      body: "Let us test how curvature shapes shortest paths in the **Geodesic** view. On the left, the circle is the **Poincare unit disk** ($|x| < 1$) containing draggable orange point $p_1$ and fixed purple anchor $p_2$ at `(-0.50, 0.40)`. The dashed gray line marks the straight Euclidean chord, and the solid blue curve draws the true hyperbolic **geodesic**. Right now **Curvature** $K$ starts nearly flat at `-0.05`, so the blue path runs almost directly on top of the flat chord.\n\nSteepen the negative curvature from this nearly flat baseline into a strongly curved hyperbolic regime (past standard unit negative curvature $K = -1$). Watch the blue circular arc bend decisively inward toward the center to avoid the dilated outer ring, while the purple **Hyperbolic Dist** bar grows relative to the blue **Euclidean Dist** bar on the right.",
+      tryPrompt: "Steepen negative curvature past unit hyperbolic curvature so the solid blue geodesic bows sharply inward away from the dashed flat chord.",
       presetPatch: { view: "geodesic", curvatureK: -0.05, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 },
       visibleControls: ["curvatureK", "p1x", "p1y"],
       visibleLayers: ["geodesic"],
       focusHandles: ["p1-handle"],
-      whyExplanation: "Steepening negative curvature $K$ amplifies how rapidly the conformal metric grows near the rim relative to the origin. Taking an inward circular-arc detour that meets the unit circle orthogonally at $90^\\circ$ therefore yields a shorter path than cutting straight across slow outer space.",
-      takeaway: "Stronger negative curvature bends shortest paths inward relative to Euclidean chords.",
+      whyExplanation: "You just watched flat geometry deform continuously into strongly curved hyperbolic geometry. Making $K$ more negative steepens how fast the conformal metric factor inflates near the rim relative to the origin. Because taking a curved circular arc through the cheaper central region saves total length compared to cutting straight across stretched outer space, the geodesic bows strongly inward.",
+      takeaway: "Steepening negative curvature bends shortest paths inward away from flat Euclidean chords.",
       goal: {
-        prompt: "Steepen Curvature K to -1.2 or lower in Geodesic view.",
+        prompt: "Push the disk into a strongly negatively curved regime past unit curvature so the blue geodesic bows sharply inward.",
+        hint: "Slide Curvature K further into negative territory (well past K = -1.0) and watch the blue geodesic bend toward the center.",
         check: (sim: LabG3Sim) => sim.view === "geodesic" && sim.curvatureK <= -1.2,
-        progressText: (sim: LabG3Sim) => `K = ${sim.curvatureK.toFixed(2)} (target <= -1.20)`
+        progressText: (sim: LabG3Sim) => {
+          const r = computeHyperbolicPoincare({
+            p1: [sim.p1x, sim.p1y],
+            p2: P2_FIXED,
+            curvatureK: sim.curvatureK,
+            treeSpread: sim.treeSpread
+          });
+          return `Curvature K = ${sim.curvatureK.toFixed(2)}, Hyp Dist = ${r.hyperbolicDist.toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Poincare Metric Tensor",
@@ -454,41 +463,51 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         citations: ["nickel2017poincare", "snoek2026uvafomo"]
       },
       microCheck: {
-        question: "What shape do shortest paths (geodesics) take in the Poincare disk model?",
+        question: "Two nodes sit near opposite outer edges of the Poincare disk (not along a shared diameter). What shape does the true hyperbolic shortest path between them follow?",
         options: [
-          "Straight Euclidean line segments",
-          "Circular arcs intersecting the unit boundary orthogonally",
-          "Concentric circles around the origin",
-          "Parabolic curves pointing outwards"
+          "A straight Euclidean line segment connecting the two dots directly.",
+          "A circular arc bowing inward toward the origin that would meet the unit boundary circle at 90 degrees.",
+          "A concentric circular arc hugging the outer rim at constant radius.",
+          "A parabola bending outward toward the unit boundary."
         ],
         correctIndex: 1,
-        explanation: "Poincare disk geodesics are Euclidean circle arcs whose endpoints meet the boundary circle at 90-degree right angles."
+        hint: "Think of the bay-swimming analogy: does bowing inward or hugging the muddy outer rim save distance?",
+        explanation: "Poincare disk geodesics not passing through the origin are Euclidean circular arcs orthogonal to the unit circle, bowing inward through low-cost central space."
       }
     },
     {
       id: "step-2",
       title: "Hyperbolic Distance Explosion Near Boundary",
-      body: "Curvature is held at $K = -1.50$ while point $p_1$ starts near the center at radius $r \\approx 0.32$ (`(0.25, 0.20)`). Here the purple **Hyperbolic Dist** bar reads `1.52`, against `0.78` for the blue **Euclidean Dist** bar. Drag $p_1$ outward (or use the Point `p1` X and Y sliders) until its distance from the origin reaches $r \\ge 0.65$. Notice the purple bar surge past `2.14` (and `2.65` at $r = 0.80$) while the blue bar barely rises past `1.01`, exposing exponential stretching near the rim.",
-      tryPrompt: "Move point p1 outward so its radial distance from origin reaches 0.65 or higher.",
+      body: "In Step 1, you increased curvature while holding $p_1$ fixed. Now keep curvature fixed at $K = -1.50$ and move $p_1$ from the quiet interior (currently near radius $r \\approx 0.32$) out toward the disk rim. At this inner starting point, the purple **Hyperbolic Dist** bar reads `1.52` against `0.78` for the blue **Euclidean Dist** bar.\n\nDrag the orange $p_1$ handle outward (or use the `Point p1` sliders) into the outer third of the unit disk so that the conformal stretching takes over and hyperbolic distance accelerates well past `2.1` while flat Euclidean distance barely inches upward. Notice how tiny visual moves near the boundary create huge jumps in hyperbolic distance.",
+      tryPrompt: "Move point p1 outward from the interior into the dilated outer ring so hyperbolic distance accelerates sharply past Euclidean distance.",
       presetPatch: { view: "geodesic", curvatureK: -1.5, p1x: 0.25, p1y: 0.2, treeSpread: 0.85 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Distance Metric",
           title: "Stretching Space Near the Boundary",
-          body: "On flat paper, moving `0.1` units covers the same distance everywhere. Inside the **Poincare unit disk**, the **conformal metric factor** $2 / (1 - |x|^2)$ acts like thickening mud near the rim: one pixel near radius `0.85` spans far more true distance than one pixel near the origin. Because $1 - |x|^2$ vanishes as $|x| \\to 1$, the outer circle sits infinitely far from every interior point. That hidden distance explosion is what gives a finite disk room for infinite trees.",
-          callout: "Watch the Hyperbolic Distance bar outpace Euclidean distance near the rim."
+          body: "Step 1 showed geodesics bowing inward because outer pixels cost more distance than central pixels. On flat paper, a step of `0.1` units covers identical distance everywhere. Inside the **Poincare unit disk**, the **conformal metric factor** $2 / (1 - |x|^2)$ scales every tiny move by an amount that blows up as radius $|x|$ approaches `1`.\n\nBecause the area under $2 / (1 - r^2)$ diverges to infinity at $r = 1$, the outer circle represents an infinitely distant horizon that no interior point ever reaches in finite hyperbolic steps. Next, drag $p_1$ outward to feel that distance explosion firsthand.",
+          callout: "Watch the purple Hyperbolic Dist bar accelerate much faster than the blue Euclidean bar as p1 nears the rim."
         }
       ],
       visibleControls: ["p1x", "p1y", "curvatureK"],
       visibleLayers: ["distance"],
       focusHandles: ["p1-handle"],
-      whyExplanation: "Distance in the Poincare model integrates the diverging factor $2 / (1 - |x|^2)$ via an inverse hyperbolic tangent (`artanh`, which shoots toward infinity as its argument nears `1`). Tiny visual steps near the rim therefore accumulate huge hyperbolic lengths compared to flat chords.",
-      takeaway: "Hyperbolic distance grows exponentially as points approach the unit disk boundary.",
+      whyExplanation: "You just experienced the diverging Poincare metric directly. Integrating $2 / (1 - r^2)$ along a radial path yields an inverse hyperbolic tangent (`artanh`), which climbs slowly near zero and shoots vertically toward infinity near `1`. That nonlinear stretch explains both why hyperbolic distance explodes near the rim and why finite pixels near the boundary hold vast tree capacity.",
+      takeaway: "Hyperbolic distance accelerates without bound as points move into the conformally stretched outer ring.",
       goal: {
-        prompt: "Move point p1 outward so radial distance reaches 0.65 or higher.",
+        prompt: "Pull point p1 into the dilated outer ring of the disk so hyperbolic distance accelerates sharply past the flat chord length.",
+        hint: "Drag the orange p1 handle outward toward the outer third of the unit disk until the radius exceeds two-thirds of the disk radius.",
         check: (sim: LabG3Sim) => sim.view === "geodesic" && Math.hypot(sim.p1x, sim.p1y) >= 0.65,
-        progressText: (sim: LabG3Sim) => `r = ${Math.hypot(sim.p1x, sim.p1y).toFixed(2)} (target >= 0.65)`
+        progressText: (sim: LabG3Sim) => {
+          const r = computeHyperbolicPoincare({
+            p1: [sim.p1x, sim.p1y],
+            p2: P2_FIXED,
+            curvatureK: sim.curvatureK,
+            treeSpread: sim.treeSpread
+          });
+          return `Radius r = ${Math.hypot(sim.p1x, sim.p1y).toFixed(2)}, Hyp Dist = ${r.hyperbolicDist.toFixed(2)} vs Euc = ${r.euclideanDist.toFixed(2)}`;
+        }
       },
       formalization: {
         label: "Poincare Distance Formula",
@@ -496,41 +515,51 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         citations: ["nickel2017poincare", "snoek2026uvafomo"]
       },
       microCheck: {
-        question: "What happens to the hyperbolic distance between two points as they approach the disk boundary?",
+        question: "An embedding point moves radially outward inside the Poincare disk from radius 0.2 to 0.4, and then makes an equal-pixel step from 0.7 to 0.9. How do the two hyperbolic distances compare?",
         options: [
-          "It approaches zero",
-          "It remains constant regardless of position",
-          "It grows without bound toward infinity",
-          "It becomes negative"
+          "The outer step covers far more hyperbolic distance because the conformal factor 2 / (1 - |x|^2) grows rapidly near the rim.",
+          "Both steps cover the exact same hyperbolic distance because both span 0.2 units on screen.",
+          "The outer step covers less hyperbolic distance because the disk edge shrinks all lengths to zero.",
+          "Hyperbolic distance turns negative once radius crosses 0.5."
         ],
-        correctIndex: 2,
-        explanation: "Because the conformal factor diverges as $|x| \\to 1$, hyperbolic distance grows without bound near the unit boundary."
+        correctIndex: 0,
+        hint: "Evaluate 1 / (1 - r^2) at r = 0.3 versus r = 0.8 to compare how strongly each pixel is stretched.",
+        explanation: "Because $2 / (1 - |x|^2)$ diverges as $|x| \\to 1$, equal visual displacements near the boundary traverse dramatically larger hyperbolic distances than displacements near the origin."
       }
     },
     {
       id: "step-3",
       title: "Low-Distortion Tree Hierarchy Embeddings",
-      body: "Switch **View Mode** to `Tree Hierarchy`, which places a 15-node depth-3 binary tree (orange root, blue depth-1 children, purple leaves) inside the disk via **Mobius vector addition**. Curvature starts shallow at $K = -0.10$, leaving the green **Hyperbolic Distort** bar (`0.133`) nearly tied with the red **Euclidean Distort** bar (`0.145`). Steepen **Curvature** $K$ to $-1.00$ or lower. Watch green hyperbolic distortion drop sharply to `0.092` while sibling branches separate cleanly around the ring.",
-      tryPrompt: "Switch to Tree Hierarchy view and steepen Curvature K to -1.0 or lower.",
+      body: "Steps 1 and 2 explored single geodesic pairs. Now switch to the **Tree Hierarchy** view, where a 15-node binary tree (orange root, blue depth-1 children, purple outer descendants) is placed inside the disk using **Mobius vector addition**. Curvature currently starts very shallow at $K = -0.10$, so the space behaves almost like flat `2D` paper: on the right panel, green **Hyperbolic Distort** (`0.133`) sits nearly tied with red **Euclidean Distort** (`0.145`).\n\nSteepen the negative curvature into the true hyperbolic regime until exponential perimeter room lets the tree preserve hop distances cleanly and slashes green hyperbolic distortion well below `0.10`. Compare the gap between the green hyperbolic bar and the stubborn red Euclidean bar.",
+      tryPrompt: "Deepen the negative curvature in Tree Hierarchy view until exponential space separates branches cleanly and slashes green hyperbolic distortion below 0.10.",
       presetPatch: { view: "tree", curvatureK: -0.1, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Tree Distortion",
           title: "Embedding Trees Without Crowding",
-          body: "How faithfully does a continuous embedding preserve a discrete taxonomy or kinematic tree? We measure **embedding distortion**, the average relative gap between embedded pairwise distances and discrete tree-hop counts after optimal scaling (`0.000` is exact). Flat `2D` paper forces cousin leaves together because circumference grows only linearly ($2\\pi r$). Constant negative curvature expands perimeter exponentially, letting every parent-child edge keep a uniform hyperbolic length.",
-          callout: "Compare the green hyperbolic vs red Euclidean distortion bars on the right panel."
+          body: "How do we score whether a continuous geometric space faithfully represents a discrete hierarchy like a taxonomy or robot joint tree? We compute **embedding distortion**, the average relative mismatch between pairwise embedded distances and true discrete tree-hop counts after optimal global scaling (`0.000` means exact preservation).\n\nOn flat `2D` paper, linear circumference ($2\\pi r$) forces cousin leaves from separate branches to sit artificially close together. Giving the disk strong negative curvature expands perimeter exponentially, so uniform parent-child Mobius steps keep cousin distances faithful to true tree hops.",
+          callout: "Watch green Hyperbolic Distort fall far below the fixed red Euclidean Distort bar as curvature steepens."
         }
       ],
       visibleControls: ["view", "curvatureK", "treeSpread"],
       visibleLayers: ["tree"],
       focusHandles: [],
-      whyExplanation: "Because hyperbolic circumference expands exponentially with radius, sibling subtrees stop squeezing into each other at deeper levels. Constant Mobius edge steps therefore keep continuous geodesic lengths closely proportional to discrete tree-hop counts, slashing distortion below flat space.",
-      takeaway: "Hyperbolic embeddings capture hierarchical tree structures with near-zero metric distortion.",
+      whyExplanation: "You just demonstrated why hyperbolic geometry excels at hierarchical embeddings. At shallow curvature ($K = -0.10$), the disk acts almost flat and reproduces Euclidean leaf crowding. Steepening negative curvature unlocks exponential perimeter growth around outer radii, letting constant Mobius parent-child steps align continuous geodesic lengths closely with discrete tree-hop distances.",
+      takeaway: "Strong negative curvature matches exponential tree branching, slashing metric distortion well below flat Euclidean embeddings.",
       goal: {
-        prompt: "Switch to Tree Hierarchy view and set Curvature K to -1.0 or lower.",
+        prompt: "Deepen negative curvature in Tree Hierarchy view so exponential space cuts green hyperbolic distortion clearly below 0.10.",
+        hint: "Stay in Tree Hierarchy view and move Curvature K down to at least unit negative curvature (K <= -1.0) while watching the green distortion bar shrink.",
         check: (sim: LabG3Sim) => sim.view === "tree" && sim.curvatureK <= -1.0,
-        progressText: (sim: LabG3Sim) => `View: ${sim.view}, K = ${sim.curvatureK.toFixed(2)} (target <= -1.00)`
+        progressText: (sim: LabG3Sim) => {
+          const r = computeHyperbolicPoincare({
+            p1: [sim.p1x, sim.p1y],
+            p2: P2_FIXED,
+            curvatureK: sim.curvatureK,
+            treeSpread: sim.treeSpread
+          });
+          return `K = ${sim.curvatureK.toFixed(2)}, Hyp Distort = ${r.hypDistortion.toFixed(3)} vs Euc = ${r.eucDistortion.toFixed(3)}`;
+        }
       },
       formalization: {
         label: "Tree Distortion Metric",
@@ -538,41 +567,51 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         citations: ["nickel2017poincare", "snoek2026uvafomo"]
       },
       microCheck: {
-        question: "Why does hyperbolic geometry achieve lower distortion for hierarchical trees than Euclidean space?",
+        question: "A 2D flat embedding of a deep taxonomy suffers severe distortion because distant cousin leaves sit closer than their true tree distance. Why does switching to a 2D hyperbolic disk fix this?",
         options: [
-          "Hyperbolic space has fewer dimensions",
-          "Hyperbolic volume grows exponentially with radius, matching tree branching",
-          "Euclidean space prohibits tree structures entirely",
-          "Distortion is always zero in any metric space"
+          "Hyperbolic disks have more coordinate axes than 2D Euclidean planes.",
+          "Hyperbolic perimeter grows exponentially with radius, giving every deeper generation enough room so cousin subtrees do not collide.",
+          "Hyperbolic distance ignores edges between parents and children.",
+          "Euclidean space forbids placing more than four nodes in a connected graph."
         ],
         correctIndex: 1,
-        explanation: "Exponential volume growth in hyperbolic space matches the exponential fan-out of binary trees, preventing leaf crowding."
+        hint: "Compare how fast perimeter grows with radius in flat space (linear) versus hyperbolic space (exponential) against binary tree fan-out (2^d).",
+        explanation: "Binary trees double their leaves at every depth. Hyperbolic circumference grows exponentially with radius, matching tree fan-out and eliminating the crowding distortion unavoidable in flat space."
       }
     },
     {
       id: "step-4",
       title: "Leaf Crowding and Tree Spread",
-      body: "Still in `Tree Hierarchy` view with curvature held at $K = -1.20$, the binary tree starts compact at **Tree Spread** `0.60`, where hyperbolic distortion sits at `0.104`. Raise **Tree Spread** to `0.95` or higher using the slider. Watch the eight outer purple leaves fan outward into the spacious ring near the boundary circle while the orange root anchors the center. On the right panel, green **Hyperbolic Distort** falls from `0.104` to `0.082`, well beneath the red Euclidean bar at `0.145`.",
-      tryPrompt: "Raise Tree Spread to 0.95 or higher in Tree Hierarchy view.",
+      body: "In Step 3, you enabled strong negative curvature ($K = -1.20$), yet right now the binary tree starts huddled tightly near the center at small **Tree Spread** (`0.60`), leaving green hyperbolic distortion stuck at `0.104`. Why does a small tree in a strongly curved disk still look somewhat distorted? Because right around the origin ($|x| \\ll 1$), even a curved manifold looks locally flat!\n\nExpand the tree's radial step length using **Tree Spread** so the eight outer purple leaves push out of that nearly flat central patch and into the exponentially dilated outer ring. Watch green **Hyperbolic Distort** drop below `0.085` as outer cousin subtrees gain wide separation while shortest paths still route cleanly through the orange root.",
+      tryPrompt: "Expand Tree Spread so the outer purple leaves move out of the nearly flat center into the dilated boundary ring, driving hyperbolic distortion below 0.085.",
       presetPatch: { view: "tree", curvatureK: -1.2, p1x: 0.45, p1y: 0.35, treeSpread: 0.6 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Perimeter Packing",
           title: "Leaf Nodes at the Boundary",
-          body: "The `Tree Spread` slider scales the constant hyperbolic step length of every parent-child edge constructed via **Mobius vector addition**. Small spread keeps the entire binary tree clustered inside the nearly flat central patch where hyperbolic space resembles Euclidean paper. Larger spread pushes descendant generations outward into the exponentially dilated outer ring of the **Poincare unit disk**. There, sibling subtrees gain wide angular separation while ancestors remain close through the center.",
-          callout: "Watch the outer leaf ring expand smoothly toward the Poincare boundary."
+          body: "Step 3 showed that negative curvature lowers tree distortion, yet curvature only helps once points spread far enough to feel it. **Tree Spread** sets the constant hyperbolic length of every parent-child edge constructed via **Mobius vector addition**.\n\nWhen spread is small, the entire tree stays trapped inside the tiny central disk where $1 - |x|^2 \\approx 1$ and geometry still behaves nearly Euclidean. Widening spread pushes deeper generations outward into the high-capacity boundary annulus where exponential perimeter room separates distant cousins effortlessly.",
+          callout: "Notice how pushing outer leaves toward the rim unlocks the exponential capacity of the Poincare disk."
         }
       ],
       visibleControls: ["treeSpread", "curvatureK"],
       visibleLayers: ["tree"],
       focusHandles: [],
-      whyExplanation: "Widening radial step length moves deeper tree generations out of the nearly flat central patch and into the high-curvature outer annulus. That exponential perimeter budget separates distant cousin leaves cleanly while preserving compact hop paths across the root.",
-      takeaway: "Deep tree leaves naturally occupy the high-capacity Poincare boundary ring.",
+      whyExplanation: "You just saw why scale matters on a curved manifold. Any smooth curved surface looks approximately flat at tiny radii, so a compact tree clustered near zero fails to tap hyperbolic area growth. Enlarging the Mobius edge length pushes outer leaves into the dilated outer ring, increasing cousin geodesic separation relative to parent-child hops and slashing distortion.",
+      takeaway: "Expanding tree edges into the dilated outer ring unlocks hyperbolic perimeter capacity and minimizes hierarchy distortion.",
       goal: {
-        prompt: "Raise Tree Spread to 0.95 or higher in Tree Hierarchy view.",
+        prompt: "Push the binary tree's outer leaves into the high-capacity boundary ring so green hyperbolic distortion drops below 0.085.",
+        hint: "Raise the Tree Spread slider toward the upper end of its range and watch the outer purple nodes expand toward the unit circle.",
         check: (sim: LabG3Sim) => sim.view === "tree" && sim.treeSpread >= 0.95,
-        progressText: (sim: LabG3Sim) => `Tree Spread = ${sim.treeSpread.toFixed(2)} (target >= 0.95)`
+        progressText: (sim: LabG3Sim) => {
+          const r = computeHyperbolicPoincare({
+            p1: [sim.p1x, sim.p1y],
+            p2: P2_FIXED,
+            curvatureK: sim.curvatureK,
+            treeSpread: sim.treeSpread
+          });
+          return `Spread = ${sim.treeSpread.toFixed(2)}, Hyp Distort = ${r.hypDistortion.toFixed(3)}`;
+        }
       },
       formalization: {
         label: "Radial Leaf Scaling",
@@ -580,41 +619,43 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         citations: ["nickel2017poincare", "snoek2026uvafomo"]
       },
       microCheck: {
-        question: "Where do leaf nodes of deep hierarchies tend to accumulate in Poincare disk embeddings?",
+        question: "In a well-trained Poincare embedding of WordNet or a deep robot taxonomy, where do general root concepts sit compared to specific leaf concepts?",
         options: [
-          "In a tight cluster at the exact center origin",
-          "Along the outer circular boundary ring",
-          "Randomly scattered outside the unit disk",
-          "Along the vertical axis only"
+          "General root concepts sit near the origin while specific leaf concepts spread out near the outer boundary ring.",
+          "Specific leaf concepts crowd at the exact origin while root concepts orbit the rim.",
+          "All nodes lie along a single straight horizontal axis regardless of depth.",
+          "Root concepts sit outside the unit disk where |x| > 1."
         ],
-        correctIndex: 1,
-        explanation: "Because volume expands exponentially toward the edge, leaf nodes naturally occupy the outer boundary region."
+        correctIndex: 0,
+        hint: "Match small ancestor counts to the compact center and exponentially many leaves to the spacious outer rim.",
+        explanation: "Root and high-level categories sit near the center so they stay close to all descendants, while exponentially numerous specific leaves occupy the high-capacity outer boundary ring."
       }
     },
     {
       id: "step-5",
       title: "Isometry: Lorentz Sheet to Poincare Disk",
-      body: "Switch **View Mode** to `Lorentz Sheet` to view both models side by side. The left panel renders the `2.5D` upper hyperboloid sheet in **Minkowski space**, with dashed drop lines linking orange $L(p_1)$ and purple $L(p_2)$ down to the unit disk plane; the right panel shows the stereographic **Poincare unit disk**. Drag $p_1$ outward to radius $r \\ge 0.65$ and watch $L(p_1)$ climb smoothly up the unbounded sheet. Check the green parity readout: Lorentz $d_L$ and Poincare $d_B$ stay identical (`Δ = 0e+0`).",
-      tryPrompt: "Switch to Lorentz Sheet view and drag p1 outward to radial distance >= 0.65.",
+      body: "Steps 1 through 4 revealed both the power of the Poincare disk and its practical flaw: deep leaves crowd dangerously close to the unit circle $|x| = 1$, where $1 - |x|^2$ underflows in floating-point training. Switch **View Mode** to **Lorentz Sheet** to inspect the unbounded alternative side by side. The left panel renders the `2.5D` upper hyperboloid bowl $-x_0^2 + x_1^2 + x_2^2 = -1$ in **Minkowski space**, with dashed stereographic drop lines connecting orange $L(p_1)$ and purple $L(p_2)$ down to the Poincare disk on the right.\n\nPull draggable point $p_1$ outward into the outer third of the right disk and watch $L(p_1)$ climb freely up the unbounded hyperboloid wall without hitting any boundary barrier. Check the green parity readout at the bottom right to verify that Lorentz distance $d_L$ and Poincare distance $d_B$ remain locked identically (`Δ = 0e+0`).",
+      tryPrompt: "Switch to Lorentz Sheet view and pull p1 into the outer third of the disk so L(p1) climbs the unbounded hyperboloid while both distances stay identical.",
       presetPatch: { view: "geodesic", curvatureK: -1.0, p1x: 0.45, p1y: 0.35, treeSpread: 0.85 },
       bridgePages: [
         {
           id: "bridge-5",
           kicker: "Concept Bridge",
           title: "Unfolding the Disk onto the Lorentz Hyperboloid",
-          body: "The **Poincare unit disk** excels at visual intuition, yet neural optimizers struggle near $|x| = 1$ because $1 - |x|^2$ underflows in floating-point arithmetic. The **Lorentz (hyperboloid) model** removes that artificial wall cleanly. It lifts every point onto the smooth, unbounded upper sheet $-x_0^2 + x_1^2 + x_2^2 = -1$ ($x_0 \\ge 1$) in `3D` **Minkowski space**, where $x_0$ enters with a minus sign. Inverse **stereographic projection** from south pole `(-1, 0, 0)` acts as an exact **isometry**, matching both geodesic distances identically.",
-          callout: "Watch L(p1) climb the 3D hyperboloid sheet while Lorentz and Poincare distances stay locked."
+          body: "Step 4 pushed outer leaves close to $|x| = 1$ to minimize distortion, which exposes a numerical precision limit of the Poincare disk: tiny float rounding errors near $|x| = 1$ cause $1 - |x|^2$ to underflow and corrupt gradients. That trouble is purely a coordinate-chart artifact.\n\nThe **Lorentz (hyperboloid) model** removes the boundary wall by unfolding the disk onto the smooth, unbounded upper sheet $-x_0^2 + x_1^2 + x_2^2 = -1$ ($x_0 \\ge 1$) in `3D` **Minkowski space**. Inverse **stereographic projection** from south pole `(-1, 0, 0)` maps every point one-to-one as an exact **isometry**, preserving geodesic distances identically while stabilizing Riemannian optimization.",
+          callout: "Watch L(p1) climb freely up the 3D sheet as p1 nears the disk rim, with zero distance mismatch between models."
         }
       ],
       visibleControls: ["view", "p1x", "p1y"],
       visibleLayers: ["lorentz"],
       focusHandles: ["p1-handle"],
-      whyExplanation: "Because inverse stereographic projection is an exact isometry between the Minkowski upper sheet and the Poincare disk, curved geodesic lengths match identically at every point. Moving optimization onto the unbounded hyperboloid avoids boundary clipping and near-zero denominators.",
-      takeaway: "Inverse stereographic projection maps the bounded Poincare disk isometrically onto the Lorentz sheet.",
+      whyExplanation: "You just verified the exact isometry between the Poincare ball and the Lorentz hyperboloid. As $p_1$ moves into the crowded outer ring of the disk, inverse stereographic projection lifts $L(p_1)$ smoothly upward along the unbounded hyperboloid bowl. Because both spaces share the exact same intrinsic curvature, Lorentz distance $\\operatorname{arcosh}(-\\langle u, v \\rangle_{\\mathcal{L}})$ matches Poincare distance to machine precision without risking boundary underflow.",
+      takeaway: "Inverse stereographic projection maps the bounded Poincare disk isometrically onto the unbounded Lorentz sheet for stable training.",
       goal: {
-        prompt: "Switch to Lorentz Sheet view and move p1 to radial distance >= 0.65.",
+        prompt: "Open Lorentz Sheet view and pull p1 outward into the dilated outer ring to watch L(p1) climb the hyperboloid at exact distance parity.",
+        hint: "Select Lorentz Sheet in View Mode, then drag the orange p1 handle outward toward the outer third of the right Poincare disk.",
         check: (sim: LabG3Sim) => sim.view === "lorentz" && Math.hypot(sim.p1x, sim.p1y) >= 0.65,
-        progressText: (sim: LabG3Sim) => `View: ${sim.view}, r = ${Math.hypot(sim.p1x, sim.p1y).toFixed(2)} (target >= 0.65)`
+        progressText: (sim: LabG3Sim) => `View: ${sim.view === "lorentz" ? "Lorentz Sheet" : sim.view}, r = ${Math.hypot(sim.p1x, sim.p1y).toFixed(2)}`
       },
       formalization: {
         label: "Lorentz-Poincare Isometry",
@@ -622,15 +663,16 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
         citations: ["nickel2017poincare", "snoek2026uvafomo"]
       },
       microCheck: {
-        question: "Why do hyperbolic neural networks often optimize parameters on the Lorentz hyperboloid rather than directly on the Poincare disk?",
+        question: "Why do modern hyperbolic foundation models often perform gradient updates on the Lorentz hyperboloid rather than directly inside the Poincare ball?",
         options: [
-          "The Lorentz model eliminates all curvature from the manifold",
-          "It avoids numerical boundary crowding near |x| = 1 while preserving exact hyperbolic distances",
-          "The Lorentz sheet has zero geodesic paths",
-          "Poincare distances cannot be computed in 2D"
+          "The Lorentz model flattens negative curvature back to zero Euclidean curvature.",
+          "The unbounded Lorentz sheet avoids floating-point crowding and division-by-zero near |x| = 1 while preserving exact hyperbolic distances.",
+          "Poincare distances cannot be evaluated in fewer than four dimensions.",
+          "The Lorentz sheet replaces every geodesic with a straight Euclidean line."
         ],
         correctIndex: 1,
-        explanation: "Stereographic projection stretches the crowded Poincare rim onto the smooth unbounded hyperboloid sheet, stabilizing gradients while keeping distances identical."
+        hint: "Compare what happens numerically near the bounded wall |x| = 1 versus climbing smoothly up an unbounded bowl.",
+        explanation: "Because stereographic projection is an isometry, Lorentz and Poincare represent the exact same curved geometry, yet the unbounded hyperboloid avoids `1 - |x|^2` floating-point underflow during optimization."
       }
     }
   ],
@@ -638,105 +680,207 @@ export const labG3HyperbolicPoincare: LabDefinition<LabG3Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Curvature Sign",
-      kicker: "Fundamentals",
-      question: "What characterizes the Gaussian curvature $K$ of hyperbolic space?",
+      title: "Curvature Sign and Volume Growth",
+      kicker: "Hyperbolic Geometry",
+      question: "A geometric model must embed an exponentially branching tree with minimal distortion in low dimensions. What sectional curvature $K$ gives circumference exponential growth with radius?",
       options: [
-        "Constant positive curvature (K > 0)",
-        "Zero flat curvature (K = 0)",
-        "Constant negative curvature (K < 0)",
-        "Variable curvature that changes sign randomly"
+        "Constant positive curvature ($K > 0$), like the surface of a sphere.",
+        "Zero flat curvature ($K = 0$), like Euclidean paper.",
+        "Constant negative curvature ($K < 0$), like the saddle-shaped hyperbolic plane.",
+        "Randomly alternating curvature that averages to zero."
       ],
       correctIndex: 2,
-      hint: "Hyperbolic space is the canonical model for saddle-like constant negative curvature.",
-      explanation: "Hyperbolic space is defined by a constant negative sectional curvature $K = -c < 0$."
+      hint: "Compare perimeter growth on a sphere (shrinks), flat paper (linear 2*pi*r), and a hyperbolic surface (exponential).",
+      explanation: "Constant negative curvature $K < 0$ causes circle circumference and area to grow exponentially with radius ($\\propto \\sinh(\\sqrt{|K|} r)$), naturally matching exponential tree branching."
     },
     {
       id: "quiz-2",
-      title: "Boundary Geodesics",
-      kicker: "Geometry",
-      question: "How do geodesics in the Poincare disk model intersect the unit boundary circle?",
+      title: "Geometry of Poincare Geodesics",
+      kicker: "Geodesics",
+      question: "Why does the shortest hyperbolic path between two off-center points in the Poincare disk bow inward toward the origin instead of following a straight chord?",
       options: [
-        "At zero degrees (tangent)",
-        "At 90 degrees (orthogonal right angles)",
-        "They never touch the boundary",
-        "At 45 degrees"
+        "Because points cannot cross the outer half of the disk legally.",
+        "Because the conformal metric factor $2/(1 - |x|^2)$ makes travel near the rim far more expensive, so an inward circular arc orthogonal to the boundary is shorter.",
+        "Because Mobius addition forces every curve to pass exactly through the origin (0, 0).",
+        "Because Euclidean chords always have infinite length inside the unit circle."
       ],
       correctIndex: 1,
-      hint: "Think about orthogonal circles meeting at the conformal boundary.",
-      explanation: "Poincare disk geodesics are circular arcs that meet the boundary circle perpendicularly at right angles."
+      hint: "Recall the circular-bay analogy comparing fast central water against slow muddy shoreline.",
+      explanation: "Since the metric scales up rapidly toward $|x| = 1$, detouring inward along a circular arc orthogonal to the boundary minimizes the integrated hyperbolic path length."
     },
     {
       id: "quiz-3",
-      title: "Lorentz Hyperboloid",
-      kicker: "Models",
-      question: "Which Minkowski spacetime constraint defines the upper hyperboloid sheet model?",
+      title: "Minkowski Constraint of the Lorentz Sheet",
+      kicker: "Lorentz Model",
+      question: "Which Minkowski space equation defines the upper hyperboloid sheet used in the Lorentz model of unit-curvature hyperbolic space?",
       options: [
-        "x₀² + x₁² + x₂² = 1",
-        "-x₀² + x₁² + x₂² = -1 with x₀ > 0",
-        "x₀² - x₁² - x₂² = 0",
-        "x₀ + x₁ + x₂ = 1"
+        "$x_0^2 + x_1^2 + x_2^2 = 1$ (the unit sphere).",
+        "$-x_0^2 + x_1^2 + x_2^2 = -1$ with $x_0 \\ge 1$ (the upper hyperboloid sheet).",
+        "$x_0^2 - x_1^2 - x_2^2 = 0$ (the null light cone).",
+        "$x_0 + x_1 + x_2 = 1$ (a flat affine hyperplane)."
       ],
       correctIndex: 1,
-      hint: "Look at the Minkowski quadratic form signature (-, +, +) on the upper sheet.",
-      explanation: "The hyperboloid model resides on the upper sheet ($x_0 > 0$) of $-x_0^2 + x_1^2 + x_2^2 = -1$."
+      hint: "Remember that the time-like vertical axis x_0 carries a minus sign in the Minkowski quadratic form.",
+      explanation: "The Lorentz model lives on the upper sheet ($x_0 \\ge 1$) of the hyperboloid $\\langle x, x \\rangle_{\\mathcal{L}} = -x_0^2 + x_1^2 + x_2^2 = -1$ in Minkowski space."
     },
     {
       id: "quiz-4",
-      title: "Tree Distortion",
-      kicker: "ML Embeddings",
-      question: "Why are hyperbolic embeddings preferred over Euclidean spaces for knowledge graphs and taxonomies?",
+      title: "Why Tree Spread Unlocks Negative Curvature",
+      kicker: "Hierarchy Embeddings",
+      question: "You embed a binary tree in a strongly curved hyperbolic disk ($K = -1.2$), yet distortion stays surprisingly high until you increase Tree Spread. Why?",
       options: [
-        "They require fewer floating point operations",
-        "They eliminate the need for gradient descent",
-        "They prevent all overfitting",
-        "They embed hierarchical tree structures with exponentially lower distortion"
+        "Small trees break the Minkowski constraint on the hyperboloid.",
+        "Mobius vector addition only works when radial spread exceeds 2.0.",
+        "Curvature K automatically resets to zero when nodes sit close together.",
+        "Near the origin ($|x| \\ll 1$), any smooth curved manifold looks locally flat, so nodes must expand into the outer annulus to benefit from exponential perimeter growth."
       ],
       correctIndex: 3,
-      hint: "Relate tree branching rate to spatial circumference growth.",
-      explanation: "Hyperbolic space matches exponential tree growth, avoiding the severe crowding distortion seen in Euclidean embeddings."
+      hint: "Check the conformal factor 2 / (1 - |x|^2) when |x| is tiny versus when |x| approaches the outer ring.",
+      explanation: "In a tiny neighborhood of the origin, $1 - |x|^2 \\approx 1$ and hyperbolic space behaves almost like flat paper. Widening tree spread pushes outer leaves into the dilated outer ring where exponential volume separates branches cleanly."
     },
     {
       id: "quiz-5",
-      title: "Distance Metric",
-      kicker: "Calculations",
-      question: "What causes hyperbolic distance to grow rapidly as coordinates approach the unit disk boundary $|x| \\to 1$?",
+      title: "Poincare Boundary vs Lorentz Stability",
+      kicker: "Optimization",
+      question: "When training hyperbolic embeddings for a deep hierarchy, why does optimizing on the Lorentz hyperboloid avoid a major failure mode of the Poincare ball without changing any distances?",
       options: [
-        "The conformal metric scaling factor diverges to infinity",
-        "The coordinate system switches to polar coordinates",
-        "Floating point underflow",
-        "Division by zero in the Euclidean norm"
+        "Inverse stereographic projection is an exact isometry that unfolds the numerically crowded |x| = 1 rim onto an unbounded smooth sheet, avoiding 1 - |x|^2 underflow.",
+        "The Lorentz hyperboloid rounds all hyperbolic distances down to integers.",
+        "The Poincare ball is only valid for trees with at most 3 levels.",
+        "Lorentz optimization uses standard Euclidean vector addition without any manifold projection."
       ],
       correctIndex: 0,
-      hint: "Examine the denominator $(1 - |x|^2)$ in the Poincare metric tensor.",
-      explanation: "The conformal factor $2 / (1 - |x|^2)$ blows up as $|x| \\to 1$, causing distance integrals to diverge."
+      hint: "Recall what happened to L(p1) and the parity readout Delta = 0e+0 in Step 5.",
+      explanation: "Stereographic projection maps the Poincare disk isometrically onto the Lorentz sheet, matching every distance identically while removing the finite boundary wall where $1 - |x|^2$ underflows in floating-point training."
     }
   ],
 
   diveDeeper: [
     {
-      id: "dd-1",
-      title: "Poincare Embeddings for Representing Hierarchical Structures",
+      id: "dd-intro-1",
+      slideId: "intro-1",
+      title: "Exponential Volume Growth and Tree Embeddability",
       category: "theory",
-      markdown: "Nickel and Kiela (2017) introduced Poincare embeddings, demonstrating that continuous representations in hyperbolic space capture taxonomic hierarchies and knowledge graphs with minimal distortion.",
-      formula: "d(u,v) = \\operatorname{arcosh}\\left(1 + \\frac{2||u-v||^2}{(1-||u||^2)(1-||v||^2)}\\right)",
+      markdown: "In `2D` space of constant Gaussian curvature $K = -c < 0$, the circumference of a geodesic circle of hyperbolic radius $R$ is $C(R) = \\frac{2\\pi}{\\sqrt{c}} \\sinh(\\sqrt{c} R) \\sim \\frac{\\pi}{\\sqrt{c}} e^{\\sqrt{c} R}$, and its area grows exponentially at the same rate. Sarkar's construction proves that any finite weighted tree can be embedded into the `2D` hyperbolic plane $\\mathbb{H}^2$ with arbitrarily small multiplicative distortion $(1 + \\epsilon)$, whereas Euclidean space requires dimension growing with tree size to avoid distortion.",
+      formula: "C_{\\text{hyp}}(R) = \\frac{2\\pi}{\\sqrt{|K|}} \\sinh\\!\\left(\\sqrt{|K|}\\, R\\right) \\gg C_{\\text{euc}}(R) = 2\\pi R",
       citations: ["nickel2017poincare"]
     },
     {
-      id: "dd-2",
-      title: "Lorentz Hyperboloid Neural Networks & Optimizers",
-      category: "architecture",
-      markdown: "Riemannian optimization on the Lorentz hyperboloid model avoids numerical instabilities near the Poincare boundary by performing gradient updates directly on the hyperboloid sheet.",
-      formula: "\\exp_x^{(c)}(v) = \\cosh\\left(\\sqrt{c} ||v||_\\text{Lorentz}\\right) x + \\sinh\\left(\\sqrt{c} ||v||_\\text{Lorentz}\\right) \\frac{v}{\\sqrt{c} ||v||_\\text{Lorentz}}",
+      id: "dd-intro-2",
+      slideId: "intro-2",
+      title: "Conformal Metric Tensor of the Poincare Ball",
+      category: "theory",
+      markdown: "The $d$-dimensional Poincare ball of curvature $K = -c < 0$ is the open ball $\\mathbb{B}_c^d = \\{x \\in \\mathbb{R}^d : c\\|x\\|^2 < 1\\}$ equipped with the Riemannian metric $g_x^c = \\lambda_x^2 g^E$, where $g^E = I_d$ is the Euclidean metric and $\\lambda_x = 2 / (1 - c\\|x\\|^2)$ is the **conformal factor**. Because $g_x^c$ is a positive scalar multiple of $I_d$ at every point $x$, angles between tangent vectors equal their Euclidean angles, while infinitesimal lengths scale by $\\lambda_x \\to \\infty$ at the boundary.",
+      formula: "g_x^c = \\left(\\frac{2}{1 - c\\|x\\|^2}\\right)^2 I_d, \\qquad \\lambda_x = \\frac{2}{1 - c\\|x\\|^2}",
+      citations: ["nickel2017poincare", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-intro-3",
+      slideId: "intro-3",
+      title: "Mobius Gyrovector Addition and Orthogonal Geodesics",
+      category: "theory",
+      markdown: "In the Poincare ball of curvature $-c$, ordinary vector addition leaves the ball and breaks isometry. Instead, **Mobius addition** $u \\oplus_c v$ forms a non-associative, non-commutative gyrovector space whose left translations $v \\mapsto u \\oplus_c v$ are exact hyperbolic isometries. Geodesics passing through $u$ and $v$ are circular arcs intersecting the sphere $\\|x\\| = 1/\\sqrt{c}$ orthogonally, which can be mapped to a straight diameter via $-u \\oplus_c v$ to compute closed-form distances.",
+      formula: "u \\oplus_c v = \\frac{(1 + 2c\\langle u,v\\rangle + c\\|v\\|^2)u + (1 - c\\|u\\|^2)v}{1 + 2c\\langle u,v\\rangle + c^2\\|u\\|^2\\|v\\|^2}",
       citations: ["nickel2017poincare", "snoek2026uvafomo"]
     },
     {
-      id: "dd-3",
-      title: "UVAFOMO Frontiers in Geometric Foundation Models",
+      id: "dd-intro-4",
+      slideId: "intro-4",
+      title: "Minkowski Inner Product and the Lorentz Hyperboloid",
+      category: "architecture",
+      markdown: "The Lorentz model embeds $\\mathbb{H}^d$ into $\\mathbb{R}^{d+1}$ with the indefinite **Minkowski bilinear form** $\\langle u, v \\rangle_{\\mathcal{L}} = -u_0 v_0 + \\sum_{i=1}^d u_i v_i$. Restricting this form to tangent spaces of the upper sheet $\\mathcal{L}^d = \\{x \\in \\mathbb{R}^{d+1} : \\langle x, x \\rangle_{\\mathcal{L}} = -1,\\; x_0 > 0\\}$ yields a strictly positive-definite Riemannian metric of constant curvature $-1$. Geodesic distance simplifies to a single inverse hyperbolic cosine with no singular denominator.",
+      formula: "\\langle u, v \\rangle_{\\mathcal{L}} = -u_0 v_0 + u_1 v_1 + u_2 v_2, \\qquad d_{\\mathcal{L}}(u, v) = \\operatorname{arcosh}(-\\langle u, v \\rangle_{\\mathcal{L}})",
+      citations: ["nickel2017poincare", "snoek2026uvafomo"]
+    },
+    {
+      id: "dd-intro-5",
+      slideId: "intro-5",
+      title: "Hyperbolic Graph Neural Networks and Foundation Models",
       category: "systems",
-      markdown: "Snoek et al. (2026) integrate hyperbolic embedding layers into foundation models and graph neural networks to eliminate oversmoothing and preserve long-range hierarchical dependencies.",
-      formula: "\\mathcal{L}_{\\text{hier}} = \\sum_{(u,v) \\in \\mathcal{D}} \\log \\frac{\\exp(-d(u,v))}{\\sum_{v'} \\exp(-d(u,v'))}",
-      citations: ["snoek2026uvafomo"]
+      markdown: "Hyperbolic GNNs perform feature transformation and neighborhood aggregation inside tangent spaces via the Riemannian logarithmic map $\\log_x$ and exponential map $\\exp_x$, or directly on the Lorentz sheet via Lorentz linear layers. Snoek et al. (2026) and hyperbolic vision-language backbones show that embedding hierarchical concepts in hyperbolic space preserves entailment cones, cuts embedding dimensionality sharply, and reduces oversmoothing on tree-like graphs compared to flat Euclidean GNNs.",
+      formula: "h_v^{(l+1)} = \\exp_o^c\\!\\left(\\sum_{u \\in \\mathcal{N}(v)} w_{vu}\\, \\log_o^c\\!\\left(h_u^{(l)}\\right)\\right)",
+      citations: ["snoek2026uvafomo", "kipf2017gcn"]
+    },
+    {
+      id: "dd-step-1",
+      slideId: "step-1",
+      title: "Curvature Scaling and Geodesic Bending Radius",
+      category: "theory",
+      markdown: "Varying curvature $K = -c < 0$ scales the effective Poincare disk radius to $1/\\sqrt{c}$ (equivalently, scaling coordinates by $\\sqrt{c}$ inside the unit disk). As $|K| \\to 0$, $\\frac{2}{\\sqrt{c}}\\operatorname{artanh}(\\sqrt{c}\\|u - v\\|) \\to 2\\|u - v\\|$, recovering flat Euclidean geometry smoothly. Conversely, making $K$ strongly negative shrinks the center of the orthogonal circle defining the geodesic arc, pulling the shortest path sharply inward toward the origin.",
+      formula: "\\lim_{c \\to 0^+} \\frac{2}{\\sqrt{c}} \\operatorname{artanh}\\!\\left(\\sqrt{c}\\|-u \\oplus_c v\\|\\right) = 2\\|u - v\\|_2",
+      citations: ["nickel2017poincare"]
+    },
+    {
+      id: "dd-bridge-2",
+      slideId: "bridge-2",
+      title: "Radial Geodesic Distance Integral to Infinity",
+      category: "theory",
+      markdown: "Along a radial ray from the origin $0$ to radius $r \\in [0, 1)$ in the unit-curvature Poincare disk, the infinitesimal arc length is $ds = \\frac{2\\,dr}{1 - r^2}$. Integrating from $0$ to $r$ gives exact hyperbolic radius $d_{\\mathbb{B}}(0, r) = 2\\operatorname{artanh}(r) = \\ln\\frac{1 + r}{1 - r}$. At $r = 0.5$, distance is `1.10`; at $r = 0.9$, it reaches `2.94`; at $r = 0.999$, it jumps to `7.60`, proving the unit circle is an infinite ideal boundary.",
+      formula: "d_{\\mathbb{B}}(0, r) = \\int_0^r \\frac{2\\,dt}{1 - t^2} = \\ln\\!\\left(\\frac{1 + r}{1 - r}\\right) = 2\\operatorname{artanh}(r)",
+      citations: ["nickel2017poincare"]
+    },
+    {
+      id: "dd-step-2",
+      slideId: "step-2",
+      title: "Closed-Form Poincare Distance and Boundary Sensitivity",
+      category: "systems",
+      markdown: "Nickel and Kiela (2017) compute pairwise Poincare distances using the closed-form $\\operatorname{arcosh}$ formula below. Differentiating with respect to $u$ introduces factors of $(1 - \\|u\\|^2)^{-2}$: in `fp32` arithmetic, once $\\|u\\| > 1 - 10^{-5}$, the denominator loses mantissa bits and gradients can overflow to `NaN`. Implementations therefore clip norms strictly below $1 - \\epsilon$ or perform updates in `fp64` / Lorentz coordinates.",
+      formula: "d_{\\mathbb{B}}(u, v) = \\operatorname{arcosh}\\!\\left(1 + \\frac{2\\|u - v\\|^2}{(1 - \\|u\\|^2)(1 - \\|v\\|^2)}\\right)",
+      citations: ["nickel2017poincare"]
+    },
+    {
+      id: "dd-bridge-3",
+      slideId: "bridge-3",
+      title: "Scale-Invariant Average Distortion Metric",
+      category: "theory",
+      markdown: "Because multiplying all coordinates in Euclidean space changes raw distances without changing shape, fair geometric comparison uses optimal scale-normalized average distortion: find the scalar $\\gamma^* > 0$ minimizing mean relative error between $\\gamma d_{\\text{embed}}(u,v)$ and discrete graph hop count $d_{\\text{tree}}(u,v)$ across all node pairs. In `step-3`, flat Euclidean paper hits a structural floor near `0.145` on the 15-node binary tree regardless of scaling, whereas hyperbolic curvature drops distortion well below `0.10`.",
+      formula: "\\epsilon_{\\text{avg}} = \\min_{\\gamma > 0}\\; \\frac{1}{|\\mathcal{P}|} \\sum_{(u,v) \\in \\mathcal{P}} \\left|\\frac{\\gamma\\, d_{\\text{embed}}(u,v)}{d_{\\text{tree}}(u,v)} - 1\\right|",
+      citations: ["nickel2017poincare", "snoek2026uvafomo"]
+    },
+    {
+      id: "dd-step-3",
+      slideId: "step-3",
+      title: "Sarkar's Mobius Tree Construction Algorithm",
+      category: "architecture",
+      markdown: "The binary tree rendered in `Tree Hierarchy` view follows Sarkar's combinatorial embedding algorithm: place the root at the origin, place its children evenly spaced on a circle of hyperbolic step length $\\tau$, and for each child $p$, translate $p$ to the origin via Mobius shift $-p \\oplus \\cdot$, place its grandchildren in a cone pointing away from its parent at step $\\tau$, and translate back via $p \\oplus \\cdot$. Because Mobius translation is an isometry, every single parent-child edge has exact hyperbolic length $\\tau$.",
+      formula: "x_{\\text{child}} = x_{\\text{parent}} \\oplus_c \\left(\\tanh\\!\\left(\\frac{\\sqrt{c}\\,\\tau}{2}\\right) \\hat{u}_\\theta\\right)",
+      citations: ["nickel2017poincare"]
+    },
+    {
+      id: "dd-bridge-4",
+      slideId: "bridge-4",
+      title: "Gromov Delta-Hyperbolicity and Scale Sensitivity",
+      category: "theory",
+      markdown: "A metric space is **delta-hyperbolic** (parameterized by $\\delta \\ge 0$ in Gromov's sense) if every geodesic triangle is $\\delta$-thin: any point on one side lies within distance $\\delta$ of the union of the other two sides (exact trees have $\\delta = 0$). Rescaling all edge lengths by a factor $\\tau$ (controlled by `Tree Spread`) scales the ratio between edge length and curvature radius $1/\\sqrt{|K|}$: larger $\\tau \\sqrt{|K|}$ makes hyperbolic triangles thinner relative to edge lengths, pushing hyperbolic geodesic triangles closer to exact tree branching.",
+      formula: "d_{\\text{hyp}}(u, v) \\approx d_{\\text{hyp}}(u, \\text{lca}(u,v)) + d_{\\text{hyp}}(\\text{lca}(u,v), v) - O\\!\\left(\\frac{1}{\\sqrt{|K|}}\\right)",
+      citations: ["nickel2017poincare", "lippe2025uvadlc"]
+    },
+    {
+      id: "dd-step-4",
+      slideId: "step-4",
+      title: "Precision vs Distortion Tradeoff in Deep Trees",
+      category: "systems",
+      markdown: "Increasing `Tree Spread` reduces mathematical distortion monotonically by driving leaves closer to $|x| = 1$, yet exposes a real systems tradeoff on finite-precision GPUs. Since Euclidean distance from the boundary shrinks as $1 - r_{\\text{leaf}} \\approx 2\\exp(-\\text{spread} \\cdot \\text{depth})$, `fp32` precision (24 mantissa bits) runs out of distinct radii past hyperbolic radius $\\approx 16$. Practitioners resolve this by tuning spread moderately, using `fp64` for large taxonomies, or moving embeddings onto the Lorentz sheet.",
+      formula: "1 - \\tanh\\!\\left(\\frac{\\tau d}{2}\\right) = \\frac{2}{e^{\\tau d} + 1} \\approx 2 e^{-\\tau d}",
+      citations: ["nickel2017poincare", "snoek2026uvafomo"]
+    },
+    {
+      id: "dd-bridge-5",
+      slideId: "bridge-5",
+      title: "Exact Stereographic Isometry Between Lorentz and Poincare",
+      category: "theory",
+      markdown: "Mapping a point $(x_0, x_1, \\dots, x_d)$ on the Lorentz upper sheet $\\mathcal{L}^d$ to the Poincare ball $\\mathbb{B}^d$ sends a ray from the south pole $(-1, 0, \\dots, 0)$ through $x$ onto the equatorial plane $x_0 = 0$, giving $\\Pi(x) = (x_1, \\dots, x_d)/(x_0 + 1)$. Its exact inverse lifts $y \\in \\mathbb{B}^d$ via $\\Pi^{-1}(y) = \\frac{1}{1 - \\|y\\|^2}(1 + \\|y\\|^2, 2y_1, \\dots, 2y_d)$. Direct algebraic substitution verifies $-\\langle \\Pi^{-1}(u), \\Pi^{-1}(v) \\rangle_{\\mathcal{L}} = 1 + \\frac{2\\|u - v\\|^2}{(1 - \\|u\\|^2)(1 - \\|v\\|^2)}$, proving exact distance parity.",
+      formula: "\\Pi(x_0, \\mathbf{x}) = \\frac{\\mathbf{x}}{x_0 + 1}, \\qquad \\Pi^{-1}(y) = \\left(\\frac{1 + \\|y\\|^2}{1 - \\|y\\|^2},\\; \\frac{2y}{1 - \\|y\\|^2}\\right)",
+      citations: ["nickel2017poincare", "snoek2026uvafomo"]
+    },
+    {
+      id: "dd-step-5",
+      slideId: "step-5",
+      title: "Riemannian Stochastic Gradient Descent on the Lorentz Sheet",
+      category: "systems",
+      markdown: "To optimize weights on $\\mathcal{L}^d$, Riemannian SGD computes the ambient Euclidean gradient $g_E = \\nabla \\mathcal{L}(x)$, applies the Minkowski metric signature $g_{\\mathcal{L}} = (-g_{E,0}, g_{E,1}, \\dots, g_{E,d})$, projects onto the tangent space via $v = g_{\\mathcal{L}} + \\langle x, g_{\\mathcal{L}} \\rangle_{\\mathcal{L}} x$, and steps along the exact geodesic using the Lorentz exponential map $\\exp_x(-\\eta v)$. Because $\\cosh$ and $\\sinh$ stay smooth across unbounded $x_0 \\ge 1$, training avoids boundary clipping completely.",
+      formula: "\\exp_x(v) = \\cosh(\\|v\\|_{\\mathcal{L}})\\, x + \\sinh(\\|v\\|_{\\mathcal{L}})\\, \\frac{v}{\\|v\\|_{\\mathcal{L}}}",
+      citations: ["nickel2017poincare", "snoek2026uvafomo"]
     }
   ],
 

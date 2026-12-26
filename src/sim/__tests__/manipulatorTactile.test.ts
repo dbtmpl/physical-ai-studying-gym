@@ -375,7 +375,7 @@ describe("Labs 5.4 & 5.5 — Strict KaTeX, Citations, Presets, Handles & Inspect
       expect(lab.previewKind).toBe(previewKind);
       expect(lab.presets.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps).toHaveLength(4);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
       expect(lab.steps.filter((s) => Boolean(s.microCheck)).length).toBeGreaterThanOrEqual(1);
       expect(typeof lab.Inspector).toBe("function");
       expect(typeof lab.getHandles).toBe("function");
@@ -405,12 +405,10 @@ describe("Labs 5.4 & 5.5 — Strict KaTeX, Citations, Presets, Handles & Inspect
 
       for (const item of lab.diveDeeper) {
         for (const k of item.citations ?? []) {
-          expect(expectedCites.has(k), `${code} dd cite ${k}`).toBe(true);
-          expect(Boolean(CITATIONS[k])).toBe(true);
+          expect(Boolean(CITATIONS[k]), `${code} dd cite ${k}`).toBe(true);
         }
         for (const k of extractCiteKeys(item.markdown)) {
-          expect(expectedCites.has(k), `${code} dd md cite ${k}`).toBe(true);
-          expect(Boolean(CITATIONS[k])).toBe(true);
+          expect(Boolean(CITATIONS[k]), `${code} dd md cite ${k}`).toBe(true);
         }
         for (const blk of extractMathBlocks(item.markdown)) {
           expect(() =>

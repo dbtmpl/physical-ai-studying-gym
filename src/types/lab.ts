@@ -44,6 +44,8 @@ export interface DiveDeeperItem {
   markdown: string;
   formula?: string;
   citations?: string[];
+  slideId?: string;
+  slideIds?: string[];
 }
 
 export interface MicroCheck {
@@ -59,6 +61,7 @@ export interface InteractiveGoal<S = any> {
   check: (sim: S, params: LabParams) => boolean;
   progressText?: (sim: S, params: LabParams) => string;
   insight?: string;
+  hint?: string;
 }
 
 export interface SimChallenge<S = any> {

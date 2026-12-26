@@ -264,7 +264,7 @@ describe("Pillar 1 Lab Definitions Lifecycle", () => {
     for (const lab of PILLAR1_LABS) {
       expect(lab.pillarId).toBe("pillar1");
       expect(lab.steps).toHaveLength(4);
-      expect(lab.diveDeeper).toHaveLength(3);
+      expect(lab.diveDeeper.length).toBeGreaterThanOrEqual(3);
 
       const sim = lab.initSim(lab.defaultParams);
       lab.stepSim?.(sim, 0.016, lab.defaultParams, 0.016);

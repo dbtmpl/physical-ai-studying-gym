@@ -483,8 +483,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-1-rolling-shutter",
       kicker: "CMOS Shutter Physics",
       title: "Why Spinning CMOS Cameras Bend Straight Corridor Pillars",
-      body: "An ideal **global shutter** camera freezes every pixel at the exact same instant (the straight dashed gray pillars). Real low-cost **CMOS** phone and robot cameras instead use a **rolling shutter**: an electronic sweep scans pixels row by row from top to bottom over **readout time `t_read`** (the green scanline bar). Whenever the camera turns fast at yaw rate `ω_y`, lower rows expose at a rotated `SE(3)` pose (`T(v) = T_0 exp((v/H) t_read ξ^)`), bending vertical walls diagonally orange.",
-      callout: "Orange skewed pillars are a real CMOS row-scan phenomenon; setting t_read = 0 ms recovers the global-shutter reference.",
+      body: "Ever film a passing train or spinning fan on your smartphone and watch straight vertical poles lean diagonally like rubber? That distortion is a real physical hardware phenomenon inside low-cost **CMOS** cameras called a **rolling shutter**. An ideal **global shutter** freezes every pixel across the entire sensor at the exact same instant, keeping the dashed gray corridor pillars straight. A rolling shutter instead sweeps an electronic readout line row by row from top to bottom over a **readout time** $t_{\\text{read}}$ in milliseconds (the green moving scanline on screen).\n\nWhenever a drone or mobile robot turns quickly at **yaw rate** $\\omega_y$ (radians per second), lower pixel rows expose milliseconds later than top rows, at a rotated 3D rigid-body pose $T(v) = T_0 \\exp((v/H)\\,t_{\\text{read}}\\,\\xi^\\wedge)$ in $SE(3)$. Because each scanline $v$ out of image height $H$ views the hallway from a slightly different angle, straight pillars shear diagonally orange. If a visual odometry pipeline assumes global shutter, it mistakes camera motion for curved walls. Next, we examine a second hardware physics limit that appears even when a stereo rig stands completely still.",
+      callout: "Diagonal orange pillars are real CMOS row-scan skew; dropping readout time to $t_{\\text{read}} = 0\\text{ ms}$ recovers the straight global-shutter reference.",
       presetPatch: {
         mode: "sensors",
         yawRateRadS: 2.2,
@@ -509,8 +509,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-2-stereo-triangulation",
       kicker: "Stereo Triangulation",
       title: "Why Stereo Depth Uncertainty Explodes as z² / (fB)",
-      body: "Now switch to the **stereo depth heatmap**. A stereo camera pairs two lenses spaced **baseline `B`** apart: closer objects jump farther in pixels (**disparity `d = fB / z`**). Because distance `z = fB / d` divides by disparity, tiny sub-pixel matching jitter `σ_d` inflates depth noise quadratically: **`σ_z = (z² / (fB)) σ_d`**. The **viridis** heatmap colors depth error from dark purple (accurate) to bright yellow (noisy), while the white curve plots `σ_z` (`0..50 cm` on the right axis) across range `z` for your active `B`.",
-      callout: "Doubling distance z quadruples depth error σ_z; widening camera baseline B shrinks it linearly.",
+      body: "Slide 1 traced motion-driven skew inside a single moving CMOS sensor. Even on a completely frozen robot, measuring distance with a **stereo camera** obeys an unforgiving geometric law. A stereo rig places two identical lenses of focal length $f$ side by side separated by a **baseline** $B$ in meters, just like your two eyes. Nearby objects shift noticeably between left and right images, producing a large pixel **disparity** $d = fB / z$, whereas faraway objects barely shift at all.\n\nBecause recovering depth $z = fB / d$ divides by a tiny disparity at long range, any small sub-pixel matching jitter $\\sigma_d$ gets magnified quadratically: $\\sigma_z = (z^2 / (fB))\\,\\sigma_d$. On screen right now, the **viridis heatmap** maps depth uncertainty across distance $z$ ($1$ to $12\\text{ m}$ horizontally) and baseline $B$ ($0.05$ to $0.35\\text{ m}$ vertically), from dark purple (accurate) to bright yellow (noisy). The white curve plots $\\sigma_z$ in centimeters on the right axis ($0$ to $50\\text{ cm}$) for your active baseline $B$: doubling distance quadruples error, while widening baseline $B$ shrinks error linearly. Next, we see how tiny mechanical mounting tilts corrupt ground maps.",
+      callout: "Stereo depth error grows as $z^2/(fB)$: doubling distance quadruples noise, whereas widening camera baseline $B$ cuts error linearly.",
       presetPatch: {
         mode: "sensors",
         yawRateRadS: 1.8,
@@ -535,8 +535,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-3-extrinsics",
       kicker: "Camera Calibration",
       title: "Intrinsics vs Extrinsic Mount Tilts on Grazing Rays",
-      body: "Even with a perfect lens, engineers separate **intrinsics** (internal focal length `f` and pixel center) from **extrinsics** (how the camera is bolted onto the robot body: pitch tilt `Δθ` and yaw twist `Δψ`). Look at the blue true floor point versus the red arrow inside the dark corridor view: a small `2°` to `3°` pitch tilt swings shallow **grazing rays** across the floor by decimeters, planting systematic bias into obstacle maps.",
-      callout: "Tiny extrinsic mount tilts shift shallow ground rays far farther than steep downward rays.",
+      body: "Slides 1 and 2 showed shutter timing and stereo baseline physics. Even with a pristine global-shutter sensor and wide stereo lenses, a robot must calibrate two separate sets of camera numbers. **Intrinsics** describe internal optics (focal length $f$ and pixel center). **Extrinsics** describe how the camera housing is physically bolted onto the robot chassis, including pitch tilt error $\\Delta\\theta$ and yaw twist error $\\Delta\\psi$ in degrees.\n\nWhy do tiny bolt-hole tolerances matter so much? Look at the blue true ground contact point and the red shifted arrow inside the left corridor view. When a robot looks far ahead along the floor, light rays strike the ground at a shallow **grazing angle** $\\theta_0$. Tilting a forward-looking camera up or down by just $2^\\circ$ to $3^\\circ$ slides the projected floor point across the corridor by decimeters ($z_{\\text{proj}} = h_{\\text{cam}} / \\tan(\\theta_0 - \\Delta\\theta)$), injecting systematic phantom obstacle shifts into navigation maps. Next, we move from sensor geometry to closed-loop physical dynamics mismatch.",
+      callout: "Small extrinsic mounting tilts swing shallow grazing ground rays by decimeters, creating systematic map bias.",
       presetPatch: {
         mode: "sensors",
         yawRateRadS: 2.2,
@@ -561,8 +561,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-4-open-vs-closed",
       kicker: "Sim-to-Real Gap",
       title: "Why Open-Loop Replay Hides Closed-Loop Crashes",
-      body: "Now move from camera geometry to **physical dynamics mismatch**. Our robot **plant** (the physical body driven by motor command `u` and speed `v`) obeys Newton's law with drag: `v̇ = θ₁ u − θ₂ v`, where `θ₁ = 1/m` (inverse mass) and `θ₂ = c/m` (damping). Evaluating a controller on recorded logs (**open-loop replay**, gray dashed) is like judging a driver by watching yesterday's video: errors reset every frame, hiding real crashes when closed-loop feedback acts on a heavier robot (`θ* ≠ θ_prior`).",
-      callout: "Open-loop replay reports illusory near-zero RMSE because logged frames reset errors every tick.",
+      body: "Slides 1 through 3 diagnosed real camera physics before a controller ever issues a command. Now we switch views to the **dynamics sim-to-real gap**. Our robot **plant** (the physical chassis driven by motor force $u$ and moving at velocity $v$) obeys Newton's second law with viscous drag: $\\dot{v} = \\theta_1 u - \\theta_2 v$. Here $\\theta_1 = 1/m$ is inverse mass and $\\theta_2 = c/m$ is the damping-to-mass ratio, so a heavier, stickier real robot has true parameters $\\theta^*$ quite different from the simulator prior $\\theta_{\\text{prior}}$.\n\nLook at the dashed gray **Open Replay** trajectory tracking the black reference almost effortlessly. **Open-loop replay** tests a policy on pre-recorded dataset frames where the state resets to logged ground truth at every tick, like judging a race driver by pausing and resetting their car to the center of the lane every tenth of a second. That benchmark artifact reports an illusory near-zero **RMSE** (root-mean-square tracking error) while completely hiding the instability that erupts once a real policy drives its own next state. Next, we inspect what happens in true closed-loop control under Domain Randomization.",
+      callout: "Open-loop dataset replay resets state every tick, producing illusory low RMSE that hides real closed-loop failures.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -587,8 +587,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-5-domain-rand",
       kicker: "Domain Randomization",
       title: "Why Narrow DR Oscillates and Wide DR Lags Behind",
-      body: "**Domain Randomization (`DR`)** hedges against unknown hardware by training one fixed controller across randomized simulated masses and damping around prior `θ_prior`. Look at the red **Narrow DR** curve: tuned tightly to a lighter simulated robot, it over-steers and oscillates wildly on the heavier physical plant. Widening the training range (**Wide DR**, amber) stabilizes motion yet forces one sluggish compromise across all payloads.",
-      callout: "Fixed randomization faces a sharp tradeoff: Narrow DR rings violently under mismatch, while Wide DR lags behind.",
+      body: "Slide 4 exposed why offline open-loop replay is dangerously misleading. Once the controller runs in **closed loop**, every small acceleration mismatch changes the robot's future velocity and position, feeding back into the next control command. The classic sim-to-real defense is **Domain Randomization** (DR): train a single fixed controller across randomized simulated masses and friction values centered on prior $\\theta_{\\text{prior}}$.\n\nLook at the two fixed DR curves on screen now. Red **Narrow DR** was trained tightly around a lighter simulated robot, so its aggressive gains over-excite the heavier physical robot and ring into dangerous oscillations. Widening the randomization range (**Wide DR**, amber) tames those oscillations so the robot stays stable, yet forces one cautious, sluggish compromise across every possible payload, leaving noticeable lag behind fast reference maneuvers. Next, we see how identifying the real robot's parameters online breaks this tradeoff.",
+      callout: "Fixed randomization faces a sharp dilemma: Narrow DR rings under heavy mismatch, while Wide DR sacrifices agility and lags.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -613,8 +613,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       id: "intro-6-rls-sysid",
       kicker: "Adaptive Control",
       title: "Closing the Gap Online With Recursive Least-Squares SysID",
-      body: "Instead of compromising with one fixed gain, **online System Identification (`RLS`)** watches real acceleration residuals tick by tick and updates `θ̂_k = [1/m, c/m]` recursively without storing old logs. A **forgetting factor `λ`** (`0.985` gives an effective memory window of `1 / (1 − λ) ≈ 67` steps) discounts stale data so payload shifts track rapidly. On the right plane (`θ₁ = 1/m` horizontal, `θ₂ = c/m` vertical), the green spiral races from the red `θ_prior` onto purple `θ*`, cutting tracking **RMSE** below wide DR.",
-      callout: "RLS adapts parameters online in ~67 ticks, locking the green trajectory cleanly onto the dashed black reference.",
+      body: "Slide 5 showed why any single fixed controller must trade off responsiveness against robustness when hardware mass or drag is unknown. Instead of freezing one compromise policy, **online System Identification** uses **Recursive Least-Squares** (RLS) to measure actual acceleration tick by tick and update its estimate $\\hat{\\theta}_k = [1/m, c/m]$ in microseconds without storing old logs. A **forgetting factor** $\\lambda$ (for example $\\lambda = 0.985$, giving an effective memory window of $1/(1 - \\lambda) \\approx 67$ ticks) exponentially discounts stale history so the estimator adapts rapidly whenever the robot picks up a new payload.\n\nLook at the right parameter plane ($\\theta_1 = 1/m$ horizontal, $\\theta_2 = c/m$ vertical): the green trajectory spirals briskly from the wrong red prior $\\theta_{\\text{prior}}$ straight onto the purple true plant $\\theta^*$. On the left, the green **RLS SysID** controller locks crisply onto the dashed black reference, beating both Narrow DR and Wide DR. Next, you take direct control of both sensor physics and online system identification.",
+      callout: "RLS updates $\\hat{\\theta}_k$ online within roughly 67 ticks, spiraling from red prior $\\theta_{\\text{prior}}$ straight onto true plant $\\theta^*$.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -640,9 +640,9 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
     {
       id: "step-rolling-shutter",
       title: "SE(3) Rolling-Shutter Pillar Skew",
-      body: "We begin inside a CMOS camera viewing straight corridor pillars. Unlike a global shutter freezing the whole frame at once, a rolling shutter scans rows sequentially along the green sweep line, advancing each row's `SE(3)` pose via twist `ξ` (`T(v) = T_0 exp((v/H) t_read ξ^)`, just like Lab `4.4`). Raise **Camera Yaw Rate (ω_y)** past `1.8 rad/s` to skew verticals orange, then test `t_read = 0 ms`.",
+      body: "We begin inside a moving CMOS camera viewing straight corridor pillars from Slide 1. Right now, the camera is stationary ($\\omega_y = 0$), so even though electronic row readout takes $28\\text{ ms}$, every scanline sees the same pose and the green pillars align cleanly with the dashed gray global-shutter reference.\n\nNow spin the camera rapidly in the positive yaw direction while rolling-shutter readout stays active, using either the yaw slider or the canvas rail handle. Watch each scanline $v$ advance along the continuous $SE(3)$ twist $T(v) = T_0 \\exp((v/H)\\,t_{\\text{read}}\\,\\xi^\\wedge)$ until vertical walls shear diagonally orange past $12\\text{ px}$ of distortion. Once you see the skew, try sliding readout time down to zero to confirm that an instantaneous global shutter eliminates row shear even at high spin rates.",
       tryPrompt:
-        "Raise **Camera Yaw Rate (ω_y)** to `1.8+ rad/s` (or drag the **ω** handle) to bend the pillars, then test `t_read = 0 ms`.",
+        "Spin the rolling-shutter camera rapidly in the positive yaw direction while row readout is active so corridor pillars cross into the red/orange shear regime ($> 12\\text{ px}$), then inspect the zero-readout global-shutter limit.",
       presetPatch: {
         mode: "sensors",
         yawRateRadS: 0.0,
@@ -667,7 +667,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.50, ny: 0.48 },
       goal: {
-        prompt: "Raise **Camera Yaw Rate** to `ω_y ≥ 1.8 rad/s` (with `t_read > 0`) to observe strong rolling-shutter skew.",
+        prompt: "Induce severe positive-yaw CMOS rolling-shutter distortion so corridor pillar shear crosses into the red distortion zone (`Row Shear > 12 px`) while readout remains nonzero.",
+        hint: "Keep Rolling Readout above 0 ms and increase Camera Yaw Rate in the positive direction until Row Shear exceeds 12 px.",
         check: (sim, params) => {
           syncFromParams(sim, params);
           return (
@@ -688,13 +689,13 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           return `ω_y=${sim.yawRateRadS.toFixed(1)}/1.8 rad/s · Shear=${rs.maxShearPx.toFixed(1)} px`;
         }
       },
-      takeaway: "Rolling-shutter scanlines expose at sequential SE(3) poses, bending straight verticals during fast camera yaw.",
+      takeaway: "Rolling-shutter scanlines expose at sequential $SE(3)$ poses, shearing straight verticals during fast camera yaw.",
       whyExplanation:
-        "Spinning the camera while rows scanned sequentially bent vertical corridor pillars into skewed curves because bottom lines were exposed at a later pose than top lines. Modeling continuous-time motion or switching to global shutter keeps visual odometry from mistaking motion skew for curved walls.",
+        "You just reproduced continuous-time $SE(3)$ rolling-shutter distortion directly from row-by-row CMOS readout physics. Because bottom scanlines capture the hallway milliseconds after top scanlines during rapid yaw, straight vertical walls project as slanted curves unless the perception pipeline models continuous pose twists or upgrades to a global-shutter sensor.",
       formalization: {
         label: "Formalize: Continuous-Time SE(3) Rolling Shutter",
         formula: "T(v) = T_0 \\exp\\!\\left(\\frac{v}{H}\\, t_{\\text{read}}\\, \\xi^\\wedge\\right), \\qquad u(v) = f_x \\frac{X_{\\text{cam}}(v)}{Z_{\\text{cam}}(v)} + c_x",
-        note: "Each scanline $v \\in [0, H]$ advances along body twist $\\xi \\in \\mathfrak{se}(3)$ during CMOS readout [@barfoot2017; @forster2017imu; @robot3dgs2026].",
+        note: "Each scanline $v \\in [0, H]$ advances along body twist $\\xi \\in \\mathfrak{se}(3)$ during electronic CMOS readout.",
         citations: ["barfoot2017", "forster2017imu", "robot3dgs2026"]
       }
     },
@@ -706,8 +707,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           id: "bridge-shutter-to-stereo",
           kicker: "Concept Bridge",
           title: "From Temporal Readout Skew to Geometric Depth & Mount Error",
-          body: "Step 1 isolated time-dependent bending inside a single moving camera. Next, two geometric errors affect even frozen rigs: stereo triangulation maps disparity d = fB / z to range z, so matching noise σ_d gives depth error σ_z = (z² / (fB)) σ_d (the white 0..50 cm curve overlaid on the right viridis heatmap). Meanwhile, extrinsic mount tilts (pitch Δθ and yaw Δψ) swing shallow grazing floor rays by decimeters along the red arrow.",
-          callout: "Wider baseline B reduces far-range depth noise linearly; zeroing Δθ and Δψ removes systematic ground bias.",
+          body: "Step 1 isolated time-dependent bending caused by sequential scanline readout during fast yaw. Now we bring in two geometric hardware errors from Slides 2 and 3 that strike even when a camera rig is completely stationary. On the right **viridis heatmap**, horizontal axis is target range $z$ ($1$ to $12\\text{ m}$) and vertical axis is stereo lens separation $B$ ($0.05$ to $0.35\\text{ m}$), with the white curve plotting depth uncertainty $\\sigma_z = (z^2 / (fB))\\,\\sigma_d$ on the right $0$ to $50\\text{ cm}$ scale.\n\nMeanwhile, on the left corridor view, uncalibrated **extrinsic mount tilts** (pitch error $\\Delta\\theta$ and yaw twist $\\Delta\\psi$) deflect shallow grazing floor rays along the red offset arrow. Next, you will probe the heatmap and upgrade both hardware geometry and mount calibration together.",
+          callout: "Widening lens baseline $B$ lowers far-range depth uncertainty linearly, while zeroing $\\Delta\\theta$ eliminates grazing ground bias.",
           presetPatch: {
             mode: "sensors",
             yawRateRadS: 1.8,
@@ -730,9 +731,9 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Even frozen rigs face two geometric errors. Stereo depth uncertainty **`σ_z = (z² / (fB)) σ_d`** grows with range squared and shrinks with camera **baseline `B`** (lens spacing; `f` focal length, `σ_d` disparity noise). On the right viridis heatmap, horizontal axis is depth **`z` (`1..12 m`)**, vertical is **`B` (`0.05..0.35 m`)**, purple (low) to yellow (high), with the white `σ_z` curve read on the right `0..50 cm` axis. On the left, extrinsic pitch/yaw errors **`Δθ`/`Δψ`** push ground hits along the red arrow. Widen **B >= 0.24 m** and zero **Δθ**.",
+      body: "Right now, the stereo rig starts with a narrow lens separation ($B = 0.12\\text{ m}$) and an uncalibrated mounting pitch offset ($\\Delta\\theta = 2.2^\\circ$), creating both high long-range depth uncertainty $\\sigma_z$ and a large red ground-projection shift on the left. Drag **Stereo Probe** across the right $(z, B)$ viridis heatmap to feel how sharply depth noise shoots upward into yellow territory as target distance $z$ doubles.\n\nNext, perform a combined hardware and calibration upgrade: widen the stereo camera baseline into the wide-baseline regime to slash far-range triangulation noise, and calibrate the vertical extrinsic mounting pitch error close to zero so the red grazing-ray bias collapses back onto the true blue ground point.",
       tryPrompt:
-        "Drag **Stereo Probe** across the `(z, B)` heatmap, then widen **Stereo Baseline (B)** to `0.24+ m` and zero **Extrinsic Pitch Error**.",
+        "Probe the $(z, B)$ heatmap with **Stereo Probe**, then widen the stereo lens separation substantially and calibrate extrinsic vertical pitch error near zero.",
       presetPatch: {
         mode: "sensors",
         yawRateRadS: 1.8,
@@ -757,7 +758,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Widen **Stereo Baseline** to `B ≥ 0.24 m` and calibrate **Extrinsic Pitch Error** within `±0.6°`.",
+        prompt: "Upgrade the stereo rig into a wide-baseline configuration that cuts far-range $\\sigma_z$ in half AND calibrate vertical extrinsic pitch tilt close to zero.",
+        hint: "Double the Stereo Baseline (B) from its 0.12 m starting value (to at least 0.24 m) and bring Extrinsic Pitch Error (Δθ) within about half a degree of zero.",
         check: (sim, params) => {
           syncFromParams(sim, params);
           return sim.stereoBaselineB >= 0.24 && Math.abs(Number(params.pitchErrDeg ?? 2.2)) <= 0.6;
@@ -770,25 +772,25 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       },
       microCheck: {
         question:
-          "If a stereo camera's range to an object doubles from z = 3 m to z = 6 m (at fixed focal length f, baseline B, and disparity noise σ_d), how does depth uncertainty σ_z change?",
+          "A delivery robot's stereo camera tracks a pedestrian who walks from $z = 3\\text{ m}$ to $z = 6\\text{ m}$ away at fixed focal length $f$, baseline $B$, and sub-pixel disparity noise $\\sigma_d$. How does metric depth uncertainty $\\sigma_z$ change?",
         options: [
-          "It stays constant",
-          "It doubles (2×)",
-          "It quadruples (4×) due to the z² scaling",
-          "It decreases by half"
+          "It stays constant because lens focal length $f$ and baseline $B$ did not change.",
+          "It doubles ($2\\times$) in proportion to distance $z$.",
+          "It quadruples ($4\\times$) because stereo triangulation uncertainty scales quadratically as $z^2/(fB)$.",
+          "It drops by half because the pedestrian subtends fewer pixels."
         ],
         correctIndex: 2,
-        hint: "Because disparity is d = fB / z, differentiating gives |dz/dd| = z² / (fB). Try moving Stereo Probe from z = 3 m to z = 6 m!",
+        hint: "Differentiate $z = fB / d$ with respect to disparity $d$, or compare $\\sigma_z$ with Stereo Probe at $z = 3\\text{ m}$ versus $z = 6\\text{ m}$.",
         explanation:
-          "Because disparity $d = f B / z$, differentiating gives $|dz/dd| = z^2 / (f B)$, so doubling distance $z$ quadruples depth error $\\sigma_z$ [@barfoot2017]."
+          "Since $d = fB/z$, error propagation gives $|dz/dd| = fB/d^2 = z^2/(fB)$. Doubling range $z$ therefore multiplies depth uncertainty $\\sigma_z$ by $2^2 = 4\\times$, which is why autonomous vehicles require wider baselines or lidar at highway ranges."
       },
-      takeaway: "Stereo depth uncertainty scales quadratically as z²/(fB), while degree-scale pitch bias yields large ground projection errors.",
+      takeaway: "Stereo depth uncertainty scales quadratically as $z^2/(fB)$, while tiny mounting pitch tilts create decimeter ground offsets.",
       whyExplanation:
-        "Widening the stereo baseline and zeroing the extrinsic pitch tilt slashed both long-range depth uncertainty and phantom ground-projection offsets. Because stereo error grows with the square of distance and grazing rays magnify tiny mounting angles, careful hardware calibration is foundational for real-world navigation.",
+        "You just resolved both geometric calibration bottlenecks of stereo perception. Doubling the stereo baseline $B$ widened triangulation parallax and cut $\\sigma_z$ in half across every range, while zeroing mounting pitch error $\\Delta\\theta$ prevented shallow grazing rays from projecting obstacles decimeters away from their true floor coordinates.",
       formalization: {
         label: "Formalize: Stereo Triangulation & Extrinsic Sensitivity",
         formula: "\\sigma_z = \\frac{z^2}{f B}\\,\\sigma_d, \\qquad z_{\\text{proj}} = \\frac{h_{\\text{cam}}}{\\tan(\\theta_0 - \\Delta\\theta)}",
-        note: "Grazing ground rays amplify small mounting pitch offsets $\\Delta\\theta$, while disparity noise scales quadratically with range $z$ [@barfoot2017; @robot3dgs2026].",
+        note: "Grazing ground rays amplify small mounting pitch offsets $\\Delta\\theta$, while sub-pixel disparity noise scales quadratically with range $z$.",
         citations: ["barfoot2017", "robot3dgs2026"]
       }
     },
@@ -800,8 +802,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           id: "bridge-sensors-to-sysid",
           kicker: "Concept Bridge",
           title: "From Static Sensor Errors to Closed-Loop Dynamics Mismatch",
-          body: "Steps 1 and 2 examined camera errors before control begins. Now step into the feedback loop for a physical plant v̇ = θ₁ u − θ₂ v (motor input u, velocity v, inverse mass θ₁ = 1/m, damping θ₂ = c/m). Under open-loop replay against logged frames, tracking errors never feed back into future ticks, creating an illusory near-zero RMSE. On a heavier real robot (θ* ≠ θ_prior), Narrow DR oscillates while Wide DR lags behind.",
-          callout: "Switch away from Open Replay to see closed-loop feedback errors compound across Narrow DR and Wide DR.",
+          body: "Steps 1 and 2 fixed camera physics and calibration before control commands ever reach the motors. Now we step inside the closed feedback loop for a physical robot obeying $\\dot{v} = \\theta_1 u - \\theta_2 v$, where $u$ is motor force, $v$ is speed, $\\theta_1 = 1/m$ is inverse mass, and $\\theta_2 = c/m$ is damping. On screen right now, the real robot is heavier and higher-damping ($\\theta^* = [0.65, 0.55]$) than the lightweight simulator prior ($\\theta_{\\text{prior}} = [1.75, 0.12]$).\n\nUnder offline **Open Replay** (dashed gray), errors reset to recorded ground truth at every tick, producing a misleadingly tiny RMSE. Only when you switch to a live closed-loop policy do the real dynamics mismatches accumulate across **Narrow DR** and **Wide DR**.",
+          callout: "Leave offline Open Replay behind to watch real closed-loop dynamics mismatch split Narrow DR from Wide DR.",
           presetPatch: {
             mode: "sysid",
             yawRateRadS: 1.8,
@@ -824,9 +826,9 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Leaving camera geometry behind, we test **dynamics mismatch** on a robot plant obeying `v̇ = θ₁ u − θ₂ v` (motor push `u`, velocity `v`, inverse mass `θ₁ = 1/m`, damping `θ₂ = c/m`). **Open-loop replay** (gray dashed) hides crashes because errors reset to logged ground truth every tick. On a heavier real plant (`θ* = [0.65, 0.55]`), red **Narrow DR** (domain randomization) oscillates and amber **Wide DR** lags in tracking **RMSE** (root-mean-square error). Switch **Highlighted Policy** to Narrow or Wide DR to expose the closed-loop gap.",
+      body: "Look at the deceptively calm gray dashed **Open Replay** curve currently highlighted on screen: its HUD RMSE reads near zero because offline replay resets the robot's state back to logged ground truth at every single tick, erasing compounding dynamics errors.\n\nIn real deployment, the robot's own mistaken acceleration shifts its next velocity and position inside a feedback loop. Step out of the offline replay illusion by inspecting one of the fixed **Domain Randomization** policies in closed loop on this heavier physical plant ($\\theta^* = [0.65, 0.55]$), and compare how **Narrow DR** rings with aggressive overshoot while **Wide DR** stays damped at the cost of sluggish tracking lag.",
       tryPrompt:
-        "Switch **Highlighted Policy** from **Open Replay** to **Narrow DR** or **Wide DR** to inspect true closed-loop tracking.",
+        "Leave offline open-loop replay and inspect a real closed-loop domain-randomized policy to expose how plant mismatch causes either aggressive ringing or sluggish lag.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -851,7 +853,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Switch **Highlighted Policy** to **Narrow DR** or **Wide DR** to expose the closed-loop sim-to-real gap.",
+        prompt: "Step out of the offline open-loop replay illusion and evaluate a fixed closed-loop Domain Randomization policy on the mismatched heavy robot.",
+        hint: "Use the Highlighted Policy selector to switch from Open Replay to either Narrow DR or Wide DR and watch the closed-loop RMSE jump.",
         check: (_sim, params) => {
           const f = String(params.focusPolicy ?? "open_loop_replay");
           return f === "narrow_dr" || f === "wide_dr";
@@ -867,13 +870,13 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           return `Focus=${String(params.focusPolicy)} · Narrow=${cl.rmseNarrowDr.toFixed(2)} m · Wide=${cl.rmseWideDr.toFixed(2)} m`;
         }
       },
-      takeaway: "Open-loop dataset replay hides compounding dynamics errors that destabilize Narrow DR and slow down Wide DR.",
+      takeaway: "Offline open-loop replay hides compounding closed-loop dynamics errors that destabilize Narrow DR and slow down Wide DR.",
       whyExplanation:
-        "Switching away from offline dataset replay revealed how small plant mismatches compound over closed-loop feedback steps, making narrow randomization oscillate and wide randomization lag sluggishly. Offline validation hides sim-to-real instabilities that only emerge when a policy's own errors alter its next observation.",
+        "You just uncovered the closed-loop covariate shift that separates offline benchmarks from physical deployment. Once actions actually drive the heavier robot plant $\\theta^* \\neq \\theta_{\\text{prior}}$, unreset tracking errors compound step after step, exposing ringing under narrow randomization and sluggish lag under wide randomization.",
       formalization: {
         label: "Formalize: Closed-Loop Plant Mismatch",
-        formula: "\\dot{v} = \\theta_1 u - \\theta_2 v, \\qquad \\theta_{\\text{prior}} = [1.75, 0.12] \\ne \\theta^* = [0.65, 0.55]",
-        note: "Aggressive feedforward gains calibrated on a lighter prior over-excite the heavier physical plant under feedback [@phystwin2025].",
+        formula: "\\dot{v} = \\theta_1 u - \\theta_2 v, \\qquad \\theta_{\\text{prior}} = [1.75, 0.12] \\neq \\theta^* = [0.65, 0.55]",
+        note: "Aggressive feedforward gains calibrated on a lighter simulated prior over-excite the heavier physical plant under closed-loop feedback.",
         citations: ["phystwin2025"]
       }
     },
@@ -885,8 +888,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           id: "bridge-dr-to-rls",
           kicker: "Concept Bridge",
           title: "From Fixed Randomization to Live One-Tick Parameter Updates",
-          body: "Rather than settling for sluggish Wide DR, Recursive Least-Squares (RLS) learns the true plant parameters θ* on the fly. At each tick k, it packs the known command and speed into regressor vector φ_k = [u_k, −v_k]ᵀ, reads measured acceleration y_k, computes gain K_k from parameter uncertainty matrix P_{k-1} and forgetting factor λ, and nudges θ̂_k toward θ* along the green spiral on the right (1/m, c/m) plane.",
-          callout: "Watch the green spiral race from the wrong red prior θ₀ straight onto your draggable θ* target.",
+          body: "Step 3 showed the unavoidable ceiling of fixed Domain Randomization: Narrow DR rings and Wide DR lags behind fast maneuvers. Instead of freezing one conservative controller forever, **Recursive Least-Squares** (RLS) identifies the robot's true parameters $\\theta^* = [1/m, c/m]$ online during execution.\n\nAt every control tick $k$, RLS packs the applied motor command and measured velocity into the regressor vector $\\phi_k = [u_k, -v_k]^\\top$, reads measured acceleration $y_k$, and computes an adaptive gain $K_k$ from parameter covariance $P_{k-1}$ and exponential forgetting factor $\\lambda$. On the right $(1/m, c/m)$ plane, watch the green spiral race from the wrong red prior $\\theta_0$ straight onto the purple true plant $\\theta^*$.",
+          callout: "Watch the green RLS spiral converge from the wrong red prior $\\theta_0$ straight onto your draggable purple plant $\\theta^*$.",
           presetPatch: {
             mode: "sysid",
             yawRateRadS: 1.8,
@@ -909,9 +912,9 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Conservative **domain randomization (`DR`)** locks one compromise policy across all masses, forcing Narrow DR to ring or Wide DR to lag sluggishly. Online **Recursive Least-Squares (`RLS`)** instead updates inverse mass **`θ₁ = 1/m`** and damping ratio **`θ₂ = c/m`** every tick from live acceleration tracking residuals, weighted by forgetting factor `λ` (memory window `1 / (1 − λ)`). Watch the green spiral converge from red prior `θ₀` onto purple true plant `θ*` on the right `(1/m, c/m)` plane. Enable **RLS SysID** and drag **θ* (True)** to track live.",
+      body: "Right now, cautious **Wide DR** is active and visibly lags the black reference curve because it cannot adapt to the heavier physical payload. Online **Recursive Least-Squares** (RLS) breaks that tradeoff by inferring inverse mass $\\theta_1 = 1/m$ and damping ratio $\\theta_2 = c/m$ directly from live acceleration residuals $y_k - \\phi_k^\\top \\hat{\\theta}_{k-1}$, weighted by exponential forgetting factor $\\lambda$ (effective memory window $1/(1 - \\lambda)$ ticks).\n\nDeploy adaptive online system identification so the controller locks onto the reference trajectory and keeps parameter estimation error $|\\hat{\\theta} - \\theta^*|$ tightly below $0.15$. Then drag the purple **θ* (True)** handle around the right $(1/m, c/m)$ plane and tune forgetting factor $\\lambda$ to watch the green spiral re-acquire new payloads and damping shifts live.",
       tryPrompt:
-        "Switch **Highlighted Policy** to **RLS SysID**, tune **RLS Forgetting Factor (λ)**, and drag **θ* (True)** to watch `θ̂_k` track it.",
+        "Deploy adaptive online system identification to lock parameter error under $0.15$, then drag **θ* (True)** and explore forgetting factor $\\lambda$ to watch live payload tracking.",
       presetPatch: {
         mode: "sysid",
         yawRateRadS: 1.8,
@@ -936,7 +939,8 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Enable **RLS SysID** (`rls_sysid`) and keep converged (`|θ̂ - θ*| < 0.15`) even as you shift **θ***.",
+        prompt: "Activate live online system identification so the adaptive controller converges cleanly onto the physical plant ($|\\hat{\\theta} - \\theta^*| < 0.15$) even when you shift **θ***.",
+        hint: "Switch Highlighted Policy from Wide DR to RLS SysID and keep the forgetting factor in a responsive, noise-tolerant range so |θ̂ - θ*| stays below 0.15.",
         check: (sim, params) => {
           syncFromParams(sim, params);
           const cl = runSim2RealClosedLoop({
@@ -958,13 +962,13 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
           return `Policy=${String(params.focusPolicy)} · |Δθ|=${cl.finalParamError.toFixed(3)} · RLS=${cl.rmseRlsSysId.toFixed(3)} m`;
         }
       },
-      takeaway: "Online Recursive Least-Squares identifies real plant parameters in milliseconds, outperforming both Narrow and Wide DR.",
+      takeaway: "Online Recursive Least-Squares identifies real mass and damping in milliseconds, outperforming both Narrow and Wide DR.",
       whyExplanation:
-        "Enabling online Recursive Least-Squares allowed the controller to infer the robot's true mass and damping directly from live acceleration residuals and lock onto the reference trajectory. Online system identification closes the dynamics sim-to-real gap rapidly without sacrificing responsiveness to overly conservative randomization.",
+        "You just closed the closed-loop dynamics sim-to-real gap via online Recursive Least-Squares. Updating $\\hat{\\theta}_k$ directly from measured acceleration innovations $y_k - \\phi_k^\\top \\hat{\\theta}_{k-1}$ let the controller recover crisp feedforward gains matched to the true payload without suffering either Narrow DR ringing or Wide DR lag.",
       formalization: {
         label: "Formalize: Recursive Least-Squares (RLS) Update",
         formula: "K_k = \\frac{P_{k-1}\\phi_k}{\\lambda + \\phi_k^\\top P_{k-1}\\phi_k}, \\qquad \\hat{\\theta}_k = \\hat{\\theta}_{k-1} + K_k(y_k - \\phi_k^\\top \\hat{\\theta}_{k-1})",
-        note: "Exponential forgetting $\\lambda \\in (0, 1]$ gives effective window $1/(1-\\lambda) \\approx 67$ ticks at $\\lambda=0.985$, adapting $\\hat{\\theta}_k$ rapidly to physical shifts [@phystwin2025; @barfoot2017].",
+        note: "Exponential forgetting $\\lambda \\in (0, 1]$ creates an effective memory window of $1/(1-\\lambda) \\approx 67$ ticks at $\\lambda = 0.985$, adapting $\\hat{\\theta}_k$ rapidly to payload shifts.",
         citations: ["phystwin2025", "barfoot2017"]
       }
     }
@@ -975,17 +979,17 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       kicker: "Concept Check",
       title: "Cause of Rolling-Shutter Pillar Skew",
       question:
-        "Why do straight vertical corridor pillars curve diagonally inside a fast-yawing CMOS rolling-shutter camera?",
+        "A fast-yawing quadrotor equipped with an inexpensive CMOS camera flies past straight vertical corridor pillars, yet the recorded image shows every pillar leaning diagonally. What physical mechanism causes this skew?",
       options: [
-        "Focal length shrinks automatically on lower pixel rows.",
-        "Each horizontal scanline exposes sequentially at a slightly later SE(3) camera pose along the yaw motion.",
-        "Stereo baseline B drops to zero during horizontal rotation.",
-        "Global shutter cameras always curve straight lines into parabolas."
+        "Camera focal length $f$ automatically shrinks on lower pixel rows during high-speed turns.",
+        "Each horizontal scanline $v$ exposes sequentially at a later timestamp and rotated $SE(3)$ pose $T(v) = T_0 \\exp((v/H)\\,t_{\\text{read}}\\,\\xi^\\wedge)$.",
+        "Stereo baseline $B$ drops to zero whenever angular velocity $\\omega_y$ is nonzero.",
+        "Global-shutter sensors always project vertical lines as slanted parabolas."
       ],
       correctIndex: 1,
-      hint: "Look at the moving green scanline sweep and the pose function T(v) = T_0 exp((v/H) t_read ξ^).",
+      hint: "Trace how the green scanline sweeps top to bottom over $t_{\\text{read}}$ milliseconds while the camera rotates.",
       explanation:
-        "Because rows top to bottom expose at different timestamps while the camera spins, bottom rows project from a rotated SE(3) pose relative to top rows.",
+        "A rolling shutter exposes pixel rows sequentially rather than simultaneously. While the camera yaws, bottom scanlines project the corridor from a rotated $SE(3)$ pose relative to top scanlines, shearing vertical pillars diagonally.",
       presetPatch: { mode: "sensors", yawRateRadS: 2.2, readoutTimeMs: 30, stereoDepthZ: 6.5, stereoBaselineB: 0.12, pitchErrDeg: 0, yawErrDeg: 0, trueInvMass: 0.65, trueDamping: 0.55, forgettingFactor: 0.985, measNoise: 0.02, focusPolicy: "rls_sysid" },
       visibleLayers: ["shutter"],
       canvasStage: "shutter-only",
@@ -996,17 +1000,17 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       kicker: "Concept Check",
       title: "Reducing Far-Range Stereo Depth Uncertainty",
       question:
-        "From σ_z = (z² / (fB)) * σ_d, which hardware change cuts depth error σ_z in half at a fixed range z = 6 m?",
+        "From stereo triangulation uncertainty $\\sigma_z = (z^2 / (fB))\\,\\sigma_d$, which hardware change cuts depth error $\\sigma_z$ cleanly in half for an obstacle at fixed range $z = 6\\text{ m}$?",
       options: [
-        "Halving the stereo baseline B between the two lenses.",
-        "Increasing sensor readout time t_read from 0 ms to 30 ms.",
-        "Doubling the stereo baseline B (or focal length f) between the two cameras.",
-        "Adding a 2-degree mounting pitch error Δθ."
+        "Cutting the stereo lens baseline $B$ in half to make the camera housing narrower.",
+        "Increasing electronic rolling-shutter readout time $t_{\\text{read}}$ from $0\\text{ ms}$ to $30\\text{ ms}$.",
+        "Doubling the stereo baseline $B$ (or focal length $f$) between the two lenses.",
+        "Tilting the camera mount downward by an uncalibrated pitch error $\\Delta\\theta = 2^\\circ$."
       ],
       correctIndex: 2,
-      hint: "Look at which hardware parameters sit in the denominator of σ_z = (z² / (fB)) * σ_d.",
+      hint: "Check which camera parameters appear in the denominator of $\\sigma_z = (z^2 / (fB))\\,\\sigma_d$.",
       explanation:
-        "Baseline B and focal length f sit in the denominator; doubling B widens triangulation parallax and cuts range uncertainty σ_z by 2x.",
+        "Baseline $B$ and focal length $f$ sit directly in the denominator of $\\sigma_z$. Doubling $B$ doubles pixel disparity at any fixed depth $z$, cutting range uncertainty in half.",
       presetPatch: { mode: "sensors", yawRateRadS: 1.8, readoutTimeMs: 28, stereoDepthZ: 6.5, stereoBaselineB: 0.24, pitchErrDeg: 0.5, yawErrDeg: 0.5, trueInvMass: 0.65, trueDamping: 0.55, forgettingFactor: 0.985, measNoise: 0.02, focusPolicy: "rls_sysid" },
       visibleLayers: ["shutter", "stereo"],
       canvasStage: "stereo-extrinsics",
@@ -1017,17 +1021,17 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       kicker: "Concept Check",
       title: "The Open-Loop Replay Illusion",
       question:
-        "Why can a policy look nearly error-free during offline open-loop dataset replay yet oscillate or crash on the real robot?",
+        "A visuomotor policy achieves near-zero tracking error on offline dataset replay, yet oscillates wildly the moment it runs on the physical robot. Why did offline validation miss this failure?",
       options: [
-        "Real robots always double camera focal length during replay.",
-        "Offline datasets have zero sensor noise or rolling-shutter bias.",
-        "Open-loop replay disables gravity on the physical hardware.",
-        "In open-loop replay, state resets to the logged ground truth every step, hiding how tiny dynamics mismatches compound under closed-loop feedback."
+        "Physical cameras always double their focal length whenever a policy leaves offline replay.",
+        "Offline datasets contain strictly zero stereo noise or rolling-shutter distortion.",
+        "Offline replay disables gravity on the robot's rigid-body dynamics.",
+        "Open-loop replay resets the state to logged ground truth every tick, preventing small dynamics mismatches from feeding back and compounding across steps."
       ],
       correctIndex: 3,
-      hint: "Contrast predicting one step from a clean logged state against feeding your own drifted output back as the next input.",
+      hint: "Contrast predicting one step from a clean logged state against feeding your own drifted state back as the next control input.",
       explanation:
-        "Under closed-loop control, action and plant mismatches feed into future states step after step, destabilizing Narrow DR policies that looked crisp offline.",
+        "In closed-loop control, plant mismatch $\\theta^* \\neq \\theta_{\\text{prior}}$ shifts the next velocity and position, causing feedback errors to compound into oscillations that one-step open-loop replay completely masks.",
       presetPatch: { mode: "sysid", yawRateRadS: 1.8, readoutTimeMs: 28, stereoDepthZ: 6.5, stereoBaselineB: 0.12, pitchErrDeg: 2.2, yawErrDeg: 1.8, trueInvMass: 0.65, trueDamping: 0.55, forgettingFactor: 0.985, measNoise: 0.02, focusPolicy: "narrow_dr" },
       visibleLayers: ["trajectories"],
       canvasStage: "sysid-replay",
@@ -1038,17 +1042,17 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       kicker: "Concept Check",
       title: "Tradeoff of Wide Domain Randomization",
       question:
-        "If an engineer cranks Domain Randomization very wide to stay safe across unknown heavy and light payloads, what performance penalty appears?",
+        "To prevent Narrow DR from oscillating on heavy payloads, a robotics engineer widens Domain Randomization dramatically across all possible masses and dampings. What unavoidable tradeoff appears?",
       options: [
-        "The single fixed policy becomes overly conservative and sluggish, lagging behind fast reference trajectories.",
-        "Exact plant parameters θ* are identified instantaneously on step 1.",
-        "Rolling-shutter skew disappears from CMOS sensors.",
-        "Closed-loop feedback automatically shuts off."
+        "A single non-adaptive policy must act conservatively across every possible plant, producing sluggish lag behind fast reference trajectories.",
+        "The fixed controller automatically identifies exact plant parameters $\\theta^*$ on step 1.",
+        "Wide Domain Randomization eliminates CMOS rolling-shutter skew on moving cameras.",
+        "Closed-loop feedback automatically turns off once randomization becomes wide."
       ],
       correctIndex: 0,
-      hint: "Compare the sluggish Wide DR curve against the crisp green RLS SysID curve on the left plot.",
+      hint: "Compare the amber Wide DR tracking curve against the crisp green RLS SysID curve on the left plot.",
       explanation:
-        "Without online adaptation, Wide DR must optimize one compromise controller for all possible masses, sacrificing agility and tracking sharpness.",
+        "Without online adaptation, Wide DR optimizes one compromise control law over a broad parameter box, trading away responsiveness and agility to remain stable at the worst-case extreme.",
       presetPatch: { mode: "sysid", yawRateRadS: 1.8, readoutTimeMs: 28, stereoDepthZ: 6.5, stereoBaselineB: 0.12, pitchErrDeg: 2.2, yawErrDeg: 1.8, trueInvMass: 0.65, trueDamping: 0.55, forgettingFactor: 0.985, measNoise: 0.02, focusPolicy: "wide_dr" },
       visibleLayers: ["trajectories", "paramPlane"],
       canvasStage: "sysid-rls",
@@ -1059,17 +1063,17 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
       kicker: "Concept Check",
       title: "Role of Forgetting Factor λ in RLS SysID",
       question:
-        "In Recursive Least-Squares online SysID with forgetting factor λ in (0, 1], what happens if λ is set slightly below 1 (e.g., 0.985) instead of 1.0?",
+        "In online Recursive Least-Squares system identification, why do engineers set the forgetting factor slightly below $1$ (such as $\\lambda = 0.985$) instead of $\\lambda = 1.0$ when a robot picks up and drops payloads mid-mission?",
       options: [
-        "The estimator freezes at its wrong initial red prior forever.",
-        "Older residuals decay exponentially so θ̂_k tracks sudden real-world payload or damping shifts rapidly.",
-        "The Kalman gain K_k becomes identically zero.",
-        "Measurement noise variance σ_d grows quadratically with time."
+        "Because $\\lambda < 1$ freezes $\\hat{\\theta}_k$ permanently at the wrong simulator prior.",
+        "Because exponential forgetting discounts stale pre-grasp data with an effective window of $1/(1 - \\lambda)$ ticks, letting $\\hat{\\theta}_k$ track sudden mass and damping shifts rapidly.",
+        "Because setting $\\lambda = 0.985$ forces the RLS gain $K_k$ identically to zero.",
+        "Because $\\lambda < 1$ makes stereo depth noise grow quadratically with time."
       ],
       correctIndex: 1,
-      hint: "Notice λ sits in the denominator of K_k = P_{k-1} φ_k / (λ + φ_kᵀ P_{k-1} φ_k), weighting recent data over old data.",
+      hint: "Remember how $\\lambda$ enters the RLS covariance update $P_k = (P_{k-1} - K_k \\phi_k^\\top P_{k-1})/\\lambda$ and prevents $P_k$ from shrinking to zero forever.",
       explanation:
-        "Exponential forgetting discounts stale observations, allowing online RLS to stay nimble whenever true mass or damping changes mid-mission.",
+        "When $\\lambda = 1.0$, parameter covariance $P_k$ eventually shrinks toward zero and the estimator stops listening to new data. Choosing $\\lambda \\approx 0.985$ maintains an effective window of roughly 67 ticks so RLS tracks physical payload changes swiftly.",
       presetPatch: { mode: "sysid", yawRateRadS: 1.8, readoutTimeMs: 28, stereoDepthZ: 6.5, stereoBaselineB: 0.12, pitchErrDeg: 2.2, yawErrDeg: 1.8, trueInvMass: 0.65, trueDamping: 0.55, forgettingFactor: 0.985, measNoise: 0.02, focusPolicy: "rls_sysid" },
       visibleLayers: ["trajectories", "paramPlane"],
       canvasStage: "sysid-rls",
@@ -1078,31 +1082,134 @@ export const lab48SensorPhysicsSim2Real: LabDefinition<Lab48Sim> = {
   ],
   diveDeeper: [
     {
-      id: "dd-rolling-se3",
-      title: "Continuous-Time SE(3) Rolling-Shutter Projection",
+      id: "dd-intro-1-rolling-shutter",
+      slideId: "intro-1-rolling-shutter",
+      title: "Continuous-Time SE(3) Rolling-Shutter Projection Model",
       category: "theory",
       markdown:
-        "Modeling scanline $v \\in [0, H]$ along a constant body twist $\\xi \\in \\mathfrak{se}(3)$ via $T(v) = T_0 \\exp\\!\\left(\\frac{v}{H} t_{\\text{read}} \\xi^\\wedge\\right)$ connects Lie-group state estimation [@barfoot2017] [@forster2017imu] directly to CMOS image distortion and 3DGS sim-to-real rendering [@robot3dgs2026].",
-      formula: "u(v) = f_x \\frac{X_{\\text{cam}}(v)}{Z_{\\text{cam}}(v)} + c_x, \\qquad T(v) = T_0 \\exp\\!\\left(\\frac{v}{H} t_{\\text{read}}\\, \\xi^\\wedge\\right)",
+        "Under constant body twist $\\xi = (\\mathbf{v}, \\boldsymbol{\\omega}) \\in \\mathfrak{se}(3)$ during frame readout, scanline $v \\in [0, H]$ observes the world from camera pose $T(v) = T_0 \\exp\\!\\left(\\frac{v}{H} t_{\\text{read}} \\xi^\\wedge\\right)$ [@barfoot2017; @forster2017imu]. Projecting a static 3D vertical pillar through $T(v)$ yields row-dependent horizontal image shifts $u(v)$ proportional to $\\omega_y t_{\\text{read}} f_x$. High-speed VIO and sim-to-real 3DGS renderers either interpolate continuous spline trajectories across scanlines or use global-shutter CMOS sensors [@robot3dgs2026].",
+      formula: "T(v) = T_0 \\exp\\!\\left(\\frac{v}{H} t_{\\text{read}}\\, \\xi^\\wedge\\right), \\qquad u(v) = f_x \\frac{X_{\\text{cam}}(v)}{Z_{\\text{cam}}(v)} + c_x",
       citations: ["barfoot2017", "forster2017imu", "robot3dgs2026"]
     },
     {
-      id: "dd-stereo-sigma",
-      title: "Stereo Triangulation Uncertainty & Extrinsic Sensitivity",
+      id: "dd-intro-2-stereo-triangulation",
+      slideId: "intro-2-stereo-triangulation",
+      title: "Error Propagation of Stereo Disparity Into Quadratic Depth Noise",
+      category: "theory",
+      markdown:
+        "For rectified parallel stereo cameras with focal length $f$ (in pixels) and baseline $B$ (in meters), horizontal pixel disparity satisfies $d = fB/z$, so metric depth is $z(d) = fB/d$. First-order variance propagation yields $\\sigma_z = |\\partial z / \\partial d|\\,\\sigma_d = (fB/d^2)\\,\\sigma_d = (z^2 / (fB))\\,\\sigma_d$ [@barfoot2017]. Because uncertainty grows quadratically with range $z$, doubling $z$ quadruples noise, forcing autonomous cars to use wider baselines ($B \\ge 0.3\\text{ m}$) or fuse active lidar/radar beyond $20\\text{ m}$.",
+      formula: "d = \\frac{f B}{z} \\implies \\sigma_z = \\left|\\frac{dz}{dd}\\right|\\sigma_d = \\frac{z^2}{f B}\\,\\sigma_d",
+      citations: ["barfoot2017"]
+    },
+    {
+      id: "dd-intro-3-extrinsics",
+      slideId: "intro-3-extrinsics",
+      title: "Grazing-Ray Jacobian Sensitivity to Extrinsic Pitch Bias",
       category: "systems",
       markdown:
-        "Sub-pixel stereo matching error $\\sigma_d$ maps nonlinearly into metric depth uncertainty $\\sigma_z = \\frac{z^2}{f B}\\sigma_d$, while small uncalibrated mounting errors $(\\Delta\\theta, \\Delta\\psi)$ amplify range errors on shallow grazing ground rays.",
-      formula: "\\sigma_z = \\frac{z^2}{f B}\\,\\sigma_d, \\qquad z_{\\text{proj}} = \\frac{h_{\\text{cam}}}{\\tan(\\theta_0 - \\Delta\\theta)}",
+        "A camera mounted at height $h_{\\text{cam}}$ viewing a floor point at shallow depression angle $\\theta_0$ projects ground distance as $z_{\\text{proj}} = h_{\\text{cam}} / \\tan(\\theta_0 - \\Delta\\theta)$. Differentiating with respect to pitch error $\\Delta\\theta$ gives $|\\partial z_{\\text{proj}} / \\partial \\Delta\\theta| = h_{\\text{cam}} / \\sin^2(\\theta_0) \\approx z^2 / h_{\\text{cam}}$ for small $\\theta_0$ [@barfoot2017; @robot3dgs2026]. Just like stereo depth error, grazing-ray extrinsic sensitivity scales as $z^2$, making sub-degree hand-eye and IMU-camera calibration mandatory for safe navigation.",
+      formula: "z_{\\text{proj}} = \\frac{h_{\\text{cam}}}{\\tan(\\theta_0 - \\Delta\\theta)}, \\qquad \\left|\\frac{\\partial z_{\\text{proj}}}{\\partial \\Delta\\theta}\\right| = \\frac{h_{\\text{cam}}}{\\sin^2\\theta_0}",
       citations: ["barfoot2017", "robot3dgs2026"]
     },
     {
-      id: "dd-rls-sysid",
-      title: "Recursive Least-Squares (RLS) Online SysID",
+      id: "dd-intro-4-open-vs-closed",
+      slideId: "intro-4-open-vs-closed",
+      title: "Covariate Shift and Compounding Error in Closed-Loop Control",
+      category: "theory",
+      markdown:
+        "In open-loop dataset replay, a policy receives ground-truth states $s_t^*$ at every step and incurs only one-step error $\\varepsilon$. Under closed-loop execution, small control or dynamics errors shift the robot into out-of-distribution states $s_t \\neq s_t^*$, where policy errors compound quadratically with horizon $O(H^2 \\varepsilon)$ [@ross2011dagger]. For feedback controllers tuned on a mismatched plant prior $\\theta_{\\text{prior}} \\neq \\theta^*$, phase lag and excessive proportional gain can even flip closed-loop poles unstable.",
+      formula: "\\dot{v} = \\theta_1 u - \\theta_2 v, \\qquad \\text{Open-loop: } O(\\varepsilon) \\quad\\text{vs}\\quad \\text{Closed-loop: } O(H^2 \\varepsilon)",
+      citations: ["ross2011dagger", "phystwin2025"]
+    },
+    {
+      id: "dd-intro-5-domain-rand",
+      slideId: "intro-5-domain-rand",
+      title: "Minimax Conservatism of Non-Adaptive Domain Randomization",
       category: "architecture",
       markdown:
-        "For linear-in-parameters dynamics $y_{\\text{meas}} = \\phi_k^\\top \\theta_{\\text{true}} + \\nu_k$, RLS with forgetting factor $\\lambda \\in (0, 1]$ recursively minimizes exponentially weighted prediction error, bridging the closed-loop sim-to-real gap faster than wide Domain Randomization [@phystwin2025].",
-      formula: "K_k = \\frac{P_{k-1}\\phi_k}{\\lambda + \\phi_k^\\top P_{k-1}\\phi_k}, \\qquad \\hat{\\theta}_k = \\hat{\\theta}_{k-1} + K_k(y_k - \\phi_k^\\top \\hat{\\theta}_{k-1})",
-      citations: ["phystwin2025", "barfoot2017"]
+        "Domain Randomization trains a single memoryless policy $\\pi(u \\mid s)$ to minimize expected cost over a prior distribution $p(\\theta)$ spanning uncertain masses and friction coefficients. When $p(\\theta)$ is too narrow, out-of-support hardware triggers gain overshoot and oscillation. When $p(\\theta)$ is widened to guarantee stability across all extremes, the Bayes-optimal non-adaptive policy approaches a conservative minimax gain that under-actuates heavy plants and lags fast references [@phystwin2025].",
+      formula: "\\pi^*_{\\text{DR}} = \\arg\\min_\\pi \\mathbb{E}_{\\theta \\sim p(\\theta)}\\!\\left[J(\\pi, \\theta)\\right]",
+      citations: ["phystwin2025"]
+    },
+    {
+      id: "dd-intro-6-rls-sysid",
+      slideId: "intro-6-rls-sysid",
+      title: "Exponentially Weighted Recursive Least-Squares Derivation",
+      category: "theory",
+      markdown:
+        "For linear-in-parameters dynamics $y_k = \\phi_k^\\top \\theta^* + \\nu_k$, exponentially weighted least squares minimizes $\\sum_{i=1}^k \\lambda^{k-i}(y_i - \\phi_i^\\top \\theta)^2$. Applying the Sherman-Morrison matrix inversion lemma converts the batch normal equations into $O(d^2)$ online updates for gain $K_k$, estimate $\\hat{\\theta}_k$, and inverse information matrix $P_k$ [@barfoot2017; @phystwin2025]. Setting $\\lambda \\in (0.95, 0.995)$ yields an effective memory window of $N_{\\text{eff}} = 1/(1 - \\lambda)$ ticks.",
+      formula: "P_k = \\frac{1}{\\lambda}\\left(I - K_k \\phi_k^\\top\\right)P_{k-1}, \\qquad N_{\\text{eff}} = \\frac{1}{1 - \\lambda}",
+      citations: ["barfoot2017", "phystwin2025"]
+    },
+    {
+      id: "dd-step-rolling-shutter",
+      slideId: "step-rolling-shutter",
+      title: "Rolling-Shutter Compensation via IMU Preintegration",
+      category: "systems",
+      markdown:
+        "Because modern smartphones and drones read CMOS rows sequentially over $15\\text{–}33\\text{ ms}$ while an onboard IMU samples angular velocity $\\boldsymbol{\\omega}(t)$ at $200\\text{–}1000\\text{ Hz}$, visual-inertial odometry can integrate the gyro across each scanline timestamp $t(v) = t_0 + (v/H) t_{\\text{read}}$ to unwarp rolling-shutter features back to a single reference pose [@forster2017imu; @sola2017]. Failing to time-sync the IMU and camera shutter leaves residual shear proportional to $\\omega_y \\Delta t_{\\text{offset}}$.",
+      formula: "\\Delta R(v) = \\exp\\!\\left(\\int_{t_0}^{t_0 + (v/H)t_{\\text{read}}} \\boldsymbol{\\omega}(\\tau)^\\wedge\\,d\\tau\\right)",
+      citations: ["forster2017imu", "sola2017"]
+    },
+    {
+      id: "dd-bridge-shutter-to-stereo",
+      slideId: "bridge-shutter-to-stereo",
+      title: "Joint Intrinsic, Stereo, and Hand-Eye Calibration",
+      category: "systems",
+      markdown:
+        "Real robotics rigs calibrate intrinsics ($f_x, f_y, c_x, c_y$, lens distortion), stereo baseline $B$, and camera-to-body extrinsics $T_{\\text{body,cam}} \\in SE(3)$ jointly using bundle adjustment over calibration targets or self-calibration during motion [@barfoot2017]. Thermal expansion and hard landings slowly shift mounting angles $(\\Delta\\theta, \\Delta\\psi)$, which is why industrial fleets run continuous online extrinsic refinement alongside SLAM.",
+      formula: "\\mathbf{p}_{\\text{world}} = T_{\\text{world,body}}\\,T_{\\text{body,cam}}(\\Delta\\theta, \\Delta\\psi)\\,\\mathbf{p}_{\\text{cam}}",
+      citations: ["barfoot2017", "robot3dgs2026"]
+    },
+    {
+      id: "dd-step-stereo-extrinsics",
+      slideId: "step-stereo-extrinsics",
+      title: "Baseline Tradeoffs: Near-Field Blind Zone vs Far-Field Accuracy",
+      category: "architecture",
+      markdown:
+        "Although widening stereo baseline $B$ cuts far-range uncertainty $\\sigma_z = (z^2/(fB))\\sigma_d$ linearly, it introduces two practical tradeoffs: the overlapping field of view between left and right lenses shrinks at close range (creating a near-field blind zone), and wider baselines increase occlusion mismatches around sharp foreground edges [@barfoot2017]. Manipulation wrists therefore use narrow baselines ($5\\text{–}12\\text{ cm}$) for close grasping, while outdoor mobile bases use wide baselines ($25\\text{–}55\\text{ cm}$).",
+      formula: "z_{\\min} = \\frac{f B}{d_{\\max}}, \\qquad \\sigma_z(z) = \\frac{z^2}{f B}\\,\\sigma_d",
+      citations: ["barfoot2017", "robot3dgs2026"]
+    },
+    {
+      id: "dd-bridge-sensors-to-sysid",
+      slideId: "bridge-sensors-to-sysid",
+      title: "Why Closed-Loop Sim-to-Real Requires Coupled Perception and Dynamics",
+      category: "architecture",
+      markdown:
+        "Sensor distortion and dynamics mismatch reinforce each other in real deployment: rolling-shutter skew and extrinsic pitch bias inject delayed or biased state estimates $\\hat{s}_t$ into the controller, while plant parameter errors $\\theta^* \\neq \\theta_{\\text{prior}}$ amplify how strongly those estimation errors excite structural resonances [@robot3dgs2026; @phystwin2025]. Closing the full sim-to-real gap therefore demands accurate sensor rendering during training paired with closed-loop system identification at test time.",
+      formula: "u_t = \\pi(\\hat{s}_t), \\qquad \\hat{s}_t = s_t + \\mathbf{e}_{\\text{sensor}}, \\qquad s_{t+1} = f(s_t, u_t; \\theta^*)",
+      citations: ["robot3dgs2026", "phystwin2025"]
+    },
+    {
+      id: "dd-step-open-loop-illusion",
+      slideId: "step-open-loop-illusion",
+      title: "Closed-Loop Stability Margins Under Mass and Damping Shifts",
+      category: "theory",
+      markdown:
+        "For a second-order tracking loop around $\\dot{v} = \\theta_1 u - \\theta_2 v$ with proportional-derivative gains $(k_p, k_d)$, replacing the light prior $\\theta_{1,\\text{prior}} = 1/m_{\\text{prior}}$ with a heavier true mass $m^* > m_{\\text{prior}}$ drops the effective damping ratio $\\zeta \\propto (\\theta_2 + \\theta_1 k_d) / (2\\sqrt{\\theta_1 k_p})$ whenever feedforward gains over-command acceleration. That explains why Narrow DR exhibits underdamped ringing on heavy hardware while looking flawless on one-step open-loop replay [@phystwin2025; @ross2011dagger].",
+      formula: "\\ddot{e} + (\\theta_2 + \\theta_1 k_d)\\dot{e} + \\theta_1 k_p\\, e = \\text{mismatch forcing}",
+      citations: ["phystwin2025", "ross2011dagger"]
+    },
+    {
+      id: "dd-bridge-dr-to-rls",
+      slideId: "bridge-dr-to-rls",
+      title: "Persistent Excitation and Identifiability of Mass vs Damping",
+      category: "theory",
+      markdown:
+        "Online RLS can uniquely separate inverse mass $\\theta_1 = 1/m$ from damping $\\theta_2 = c/m$ only when the regressor vectors $\\phi_k = [u_k, -v_k]^\\top$ span all directions of $\\mathbb{R}^2$ over time, a condition called **persistent excitation**. If a robot stands still ($u_k = 0, v_k = 0$) or cruises at strictly constant velocity, $\\sum \\phi_k \\phi_k^\\top$ becomes rank-deficient and $\\hat{\\theta}_k$ cannot distinguish mass from drag until acceleration maneuvers excite both components [@barfoot2017; @phystwin2025].",
+      formula: "\\sum_{k=t}^{t+W} \\phi_k \\phi_k^\\top \\succeq \\alpha I \\succ 0 \\quad\\text{(persistent excitation)}",
+      citations: ["barfoot2017", "phystwin2025"]
+    },
+    {
+      id: "dd-step-rls-online-sysid",
+      slideId: "step-rls-online-sysid",
+      title: "Forgetting-Factor Tuning: Tracking Agility vs Noise Rejection",
+      category: "systems",
+      markdown:
+        "Choosing the RLS forgetting factor $\\lambda \\in (0, 1]$ balances adaptation speed against sensor noise rejection. As $\\lambda \\to 1$, the effective averaging window $1/(1 - \\lambda)$ grows wide, smoothing measurement noise $\\nu_k$ nicely while becoming sluggish to sudden payload pickups (and risking covariance wind-up if excitation stops). Lowering $\\lambda$ (e.g., $0.92$) reacts almost immediately to parameter jumps at the cost of higher estimate variance $\\operatorname{Cov}(\\hat{\\theta}_k) \\propto (1 - \\lambda)\\sigma_\\nu^2$ [@barfoot2017; @phystwin2025].",
+      formula: "K_k = \\frac{P_{k-1}\\phi_k}{\\lambda + \\phi_k^\\top P_{k-1}\\phi_k}, \\qquad \\hat{\\theta}_k = \\hat{\\theta}_{k-1} + K_k\\!\\left(y_k - \\phi_k^\\top \\hat{\\theta}_{k-1}\\right)",
+      citations: ["barfoot2017", "phystwin2025"]
     }
   ],
   initSim: (params): Lab48Sim => ({
